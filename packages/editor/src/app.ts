@@ -36,7 +36,7 @@ import { loadExtensions } from "./extensions.ts";
 import { sessionAssetStore } from "./assets.ts";
 import { assetImages } from "./images.ts";
 import { checkDiscardFile, type DiscardFileCheck } from "./recovery.ts";
-import { browserSettingsStorage, UserSettings } from "./user-settings.ts";
+import { browserSettingsStorage, MOTION_SETTING, UserSettings } from "./user-settings.ts";
 
 export type AppPhase =
   | "starting"
@@ -270,6 +270,7 @@ export class EditorApp {
       images,
       assetStore: sessionAssetStore(session),
       adoptAssets: (ids) => this.#adoptAssets(session, ids),
+      motion: () => this.settings.get(MOTION_SETTING),
       ...(this.#options.mode ? { mode: this.#options.mode } : {}),
       ...(this.#options.defaultTool ? { defaultTool: this.#options.defaultTool } : {}),
     });

@@ -23,6 +23,7 @@ import type { ContributionId, Mode } from "@galatsa/extension-api";
 import type {
   EditorServices,
   ElementPlacement,
+  MotionPreference,
   PresentationRequest,
   PreviewChanges,
   TextEditingService,
@@ -54,6 +55,8 @@ export interface ServiceHost {
   present(request: PresentationRequest): boolean;
   /** Whether a presentation is running. */
   presenting(): boolean;
+  /** The user's setting for motion. */
+  motionPreference(): MotionPreference;
   /** The text being edited in place (text-edit.ts). */
   readonly text?: TextEditingService;
 }
@@ -236,5 +239,6 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
       start: (request) => host.present(request ?? {}),
       active: () => host.presenting(),
     },
+    motion: { preference: () => host.motionPreference() },
   };
 }

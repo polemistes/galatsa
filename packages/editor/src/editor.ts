@@ -36,6 +36,7 @@ import type {
   EditorHost,
   EditorServices,
   Modifiers,
+  MotionPreference,
   PresentationRequest,
   ToolKeyEvent,
   SpacePoint,
@@ -129,6 +130,8 @@ export interface EditorOptions {
   readonly background?: string;
   /** Starts in-place text editing; default the renderer's (tests give a stand-in). */
   readonly textSessions?: TextSessionFactory;
+  /** The user's setting for motion (the program's user settings); default "system". */
+  readonly motion?: () => MotionPreference;
 }
 
 /** A pointer event as the editor takes it: a position in CSS pixels of the drawing area. */
@@ -354,6 +357,7 @@ export class Editor {
         notify: (message, values) => this.#notify(message, values),
         present: (request) => this.present(request),
         presenting: () => this.#presenting !== null,
+        motionPreference: () => options.motion?.() ?? "system",
         text: {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),

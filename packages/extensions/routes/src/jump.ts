@@ -31,7 +31,7 @@ import {
   type CameraMotion,
   type ComfortSettings,
 } from "@galatsa/extension-api";
-import type { EditorServices } from "@galatsa/extension-api/editing";
+import type { EditorServices, MotionPreference } from "@galatsa/extension-api/editing";
 import {
   DEFAULT_COMFORT_PREFERENCES,
   REDUCED_MOTION_QUERY,
@@ -77,8 +77,13 @@ type Browserish = {
   performance?: { now(): number };
 };
 
-/** The browser's animation frames, clock and "reduce motion" setting, where there are any. */
-export function browserJumpEnvironment(): JumpEnvironment {
+/**
+ * The browser's animation frames, clock and "reduce motion" setting, where
+ * there are any, under the user's setting for motion.
+ */
+export function browserJumpEnvironment(
+  motion: MotionPreference = "system",
+): JumpEnvironment {
   const g = globalThis as Browserish;
   const raf = g.requestAnimationFrame;
   const caf = g.cancelAnimationFrame;
@@ -88,6 +93,7 @@ export function browserJumpEnvironment(): JumpEnvironment {
   } catch {
     reduced = false;
   }
+  const preferences = { ...DEFAULT_COMFORT_PREFERENCES, motion };
   return {
     schedule:
       typeof raf === "function"
@@ -97,8 +103,8 @@ export function browserJumpEnvironment(): JumpEnvironment {
           }
         : null,
     now: () => g.performance?.now() ?? Date.now(),
-    comfort: resolveComfort(DEFAULT_COMFORT_PREFERENCES, reduced),
-    reducedBySystem: reducedBySystem(DEFAULT_COMFORT_PREFERENCES, reduced),
+    comfort: resolveComfort(preferences, reduced),
+    reducedBySystem: reducedBySystem(preferences, reduced),
   };
 }
 
@@ -209,7 +215,7 @@ export function jumpTo(
   options: { readonly animate: boolean; readonly environment?: JumpEnvironment },
 ): CameraView {
   stopJump(services);
-  const env = options.environment ?? browserJumpEnvironment();
+  const env = options.environment ?? browserJumpEnvironment(services.motion.preference());
   const plan = planJump(doc, services, region, transition, env.comfort);
   if (options.animate && plan.flies && env.comfort.reducedMotion && env.reducedBySystem)
     explainReducedMotion(services);

@@ -13,7 +13,7 @@
 // session. The language is remembered by the translations
 // (@galatsa/i18n, `browserLocaleStorage`), not here.
 
-import type { MotionPreference } from "@galatsa/extension-transitions";
+import type { MotionPreference } from "@galatsa/extension-api/editing";
 import { NAVIGATIONS, type Navigation } from "@galatsa/player";
 
 /** One setting: its key in the store, its default, and what it accepts. */

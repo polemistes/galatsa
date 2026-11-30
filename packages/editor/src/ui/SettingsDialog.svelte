@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { LOCALES, isLocale } from "@galatsa/i18n";
-  import type { MotionPreference } from "@galatsa/extension-transitions";
+  import type { MotionPreference } from "@galatsa/extension-api/editing";
   import type { Navigation } from "@galatsa/player";
   import type { EditorApp } from "../app.ts";
   import { MOTION_SETTING, NAVIGATION_SETTING } from "../user-settings.ts";
