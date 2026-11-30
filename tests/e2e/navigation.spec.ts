@@ -36,6 +36,7 @@ interface DevEditor {
   };
   presenting: {
     presentation: { picture(): { kind: string; view?: View } };
+    stage: { screen: { width: number; height: number } };
   } | null;
 }
 
@@ -441,11 +442,26 @@ test("a presentation follows the setting Navigation", async ({ page, browserName
     await expect(page.locator(".galatsa-player")).toHaveCount(0);
   };
 
-  // Mouse (the default): the wheel zooms.
+  // Mouse (the default): the wheel zooms about the pointer, whose point
+  // stays within a pixel.
   await present();
   let start = await presented();
-  await page.mouse.wheel(0, -100);
-  await expect.poll(async () => (await presented()).zoom).toBeGreaterThan(start.zoom);
+  const screen = await page.evaluate(
+    () => (window as unknown as Dev).galatsaDev.editor()!.presenting!.stage.screen,
+  );
+  const box = (await page.locator(".galatsa-player").boundingBox())!;
+  const pointer = { x: 500 - box.x, y: 300 - box.y };
+  const pointUnder = (v: View) => ({
+    x: v.cx + (pointer.x - screen.width / 2) / v.zoom,
+    y: v.cy + (pointer.y - screen.height / 2) / v.zoom,
+  });
+  const held = pointUnder(start);
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await presented()).zoom).toBeGreaterThan(start.zoom * 3);
+  const zoomed = await presented();
+  const now = pointUnder(zoomed);
+  expect(zoomed.space).toBe(start.space);
+  expect(Math.hypot(now.x - held.x, now.y - held.y) * zoomed.zoom).toBeLessThan(1);
   await stop();
 
   // Trackpad: the wheel moves the canvas, and Ctrl with the wheel zooms.
