@@ -21,12 +21,6 @@ import { metricDistance } from "./flight.ts";
 import { fade, FADE_DURATION, FLIGHT_PEAK_SPEED, fly } from "./transitions.ts";
 
 const VIEWPORT = { width: 1000, height: 600 };
-const NO_LIMITS: ComfortSettings = {
-  ...DEFAULT_COMFORT,
-  maxFlightZoomRatio: Infinity,
-  maxFlightDistance: Infinity,
-  maxFlightDuration: Infinity,
-};
 const REDUCED: ComfortSettings = { ...DEFAULT_COMFORT, reducedMotion: true };
 
 const A: CameraView = { space: null, cx: 0, cy: 0, zoom: 1 };
@@ -161,11 +155,11 @@ function expectSmoothFade(frames: MotionFrame[], allowed: CameraView[]): void {
 
 describe("breaking off a flight", () => {
   it("goes on without a jump in the view or its speed, to any goal", () => {
-    const first = planned(fly, A, B, NO_LIMITS);
+    const first = planned(fly, A, B, DEFAULT_COMFORT);
     for (const share of [0.05, 0.25, 0.5, 0.75, 0.97]) {
       const time = first.duration * share;
       for (const goal of [C, A, B, D]) {
-        const after = breakOff(first, time, NO_LIMITS, next(goal));
+        const after = breakOff(first, time, DEFAULT_COMFORT, next(goal));
         expect(after.frame(0)).toEqual(first.frame(time));
         expect(after.frame(after.duration)).toEqual({ kind: "view", view: goal });
         expectSmoothFlight(timeline(first, time, after));
@@ -174,9 +168,9 @@ describe("breaking off a flight", () => {
   });
 
   it("comes to rest smoothly when the presenter takes over", () => {
-    const first = planned(fly, A, B, NO_LIMITS);
+    const first = planned(fly, A, B, DEFAULT_COMFORT);
     const time = first.duration / 2;
-    const after = breakOff(first, time, NO_LIMITS);
+    const after = breakOff(first, time, DEFAULT_COMFORT);
     expect(after.duration).toBe(BRAKE_DURATION);
     const frames = timeline(first, time, after);
     expectSmoothFlight(frames);
@@ -186,26 +180,26 @@ describe("breaking off a flight", () => {
     if (last.kind !== "view" || beforeLast.kind !== "view") throw new Error("not a view");
     expect(metricDistance(beforeLast.view, last.view, VIEWPORT.width)).toBeLessThan(1e-7);
     // Slower braking when the viewer asks for slower transitions.
-    expect(breakOff(first, time, { ...NO_LIMITS, durationScale: 2 }).duration).toBe(
+    expect(breakOff(first, time, { ...DEFAULT_COMFORT, durationScale: 2 }).duration).toBe(
       2 * BRAKE_DURATION,
     );
     // Near the end there is less room: it never passes the goal.
-    const late = breakOff(first, first.duration - 100, NO_LIMITS);
+    const late = breakOff(first, first.duration - 100, DEFAULT_COMFORT);
     expect(late.duration).toBeCloseTo(200, 9);
     expect(late.frame(late.duration)).toEqual({ kind: "view", view: B });
   });
 
   it("can be broken off again and again", () => {
-    const first = planned(fly, A, B, NO_LIMITS);
+    const first = planned(fly, A, B, DEFAULT_COMFORT);
     const t1 = first.duration * 0.4;
-    const second = breakOff(first, t1, NO_LIMITS, next(C));
+    const second = breakOff(first, t1, DEFAULT_COMFORT, next(C));
     // During the braking.
     const t2 = 250;
-    const third = breakOff(second, t2, NO_LIMITS, next(D));
+    const third = breakOff(second, t2, DEFAULT_COMFORT, next(D));
     // Well into the new flight.
     const t3 = BRAKE_DURATION + 900;
     expect(third.duration).toBeGreaterThan(t3);
-    const fourth = breakOff(third, t3, NO_LIMITS, next(A));
+    const fourth = breakOff(third, t3, DEFAULT_COMFORT, next(A));
     expectSmoothFlight(timeline(first, t1, second).slice(0, 20 + t2));
     expectSmoothFlight(timeline(second, t2, third));
     expectSmoothFlight(timeline(third, t3, fourth));
@@ -213,15 +207,15 @@ describe("breaking off a flight", () => {
   });
 
   it("starts at once from the start or the goal, where the flight is at rest", () => {
-    const first = planned(fly, A, B, NO_LIMITS);
+    const first = planned(fly, A, B, DEFAULT_COMFORT);
     for (const time of [0, -5, Number.NaN]) {
-      const after = breakOff(first, time, NO_LIMITS, next(C));
+      const after = breakOff(first, time, DEFAULT_COMFORT, next(C));
       expect(after.frame(0)).toEqual({ kind: "view", view: A });
-      expect(after.duration).toBe(planned(fly, A, C, NO_LIMITS).duration);
+      expect(after.duration).toBe(planned(fly, A, C, DEFAULT_COMFORT).duration);
     }
-    const after = breakOff(first, first.duration + 10, NO_LIMITS, next(C));
+    const after = breakOff(first, first.duration + 10, DEFAULT_COMFORT, next(C));
     expect(after.frame(0)).toEqual({ kind: "view", view: B });
-    expect(after.duration).toBe(planned(fly, B, C, NO_LIMITS).duration);
+    expect(after.duration).toBe(planned(fly, B, C, DEFAULT_COMFORT).duration);
   });
 });
 
@@ -252,7 +246,7 @@ describe("breaking off a cross-fade", () => {
   it("settles on one of its views before a flight sets off", () => {
     const first = planned(fade, A, B, DEFAULT_COMFORT);
     const time = first.duration * 0.4;
-    const after = breakOff(first, time, NO_LIMITS, next(C));
+    const after = breakOff(first, time, DEFAULT_COMFORT, next(C));
     const frames = timeline(first, time, after);
     // First a cross-fade between A and B only, then a flight from B (it was
     // heading there) that starts at rest.
@@ -282,7 +276,7 @@ describe("reduced motion switched on during a transition", () => {
   }
 
   it("shows nothing but the view on screen and the goal after the switch", () => {
-    const first = planned(fly, A, B, NO_LIMITS);
+    const first = planned(fly, A, B, DEFAULT_COMFORT);
     for (const share of [0.1, 0.5, 0.9]) {
       const time = first.duration * share;
       const onScreen = first.frame(time);
@@ -318,7 +312,7 @@ describe("reduced motion switched on during a transition", () => {
   it("and switched off again, the cross-fade it became finishes smoothly", () => {
     const first = planned(fly, A, B, REDUCED);
     const time = first.duration * 0.5;
-    const after = breakOff(first, time, NO_LIMITS, next(B));
+    const after = breakOff(first, time, DEFAULT_COMFORT, next(B));
     expect(after.frame(after.duration)).toEqual({ kind: "view", view: B });
     expectSmoothFade(timeline(first, time, after), [A, B]);
   });

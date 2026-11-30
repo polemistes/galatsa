@@ -29,11 +29,9 @@ import {
 } from "@galatsa/extension-api";
 import {
   DEFAULT_COMFORT_PREFERENCES,
-  FLIGHT_LIMITS_SETTING,
   fly,
-  readFlightLimits,
+  reducedBySystem,
   resolveComfort,
-  withoutFlightLimits,
   type ComfortPreferences,
 } from "@galatsa/extension-transitions";
 import {
@@ -119,8 +117,6 @@ export class Presentation {
   readonly #hidden = new Map<number, Hidden>();
   #system: boolean;
   #choice: boolean | null = null;
-  /** The document's motion sickness guard (FLIGHT_LIMITS_SETTING). */
-  #limits: boolean;
   #sr: StopsAndRoutes;
   #routes: RouteInfo[];
   #route: RouteId | null;
@@ -138,7 +134,6 @@ export class Presentation {
     this.#transitions = options.transitions ?? (() => undefined);
     this.#preferences = options.preferences ?? DEFAULT_COMFORT_PREFERENCES;
     this.#system = options.systemReducedMotion ?? false;
-    this.#limits = this.#readLimits();
     this.#sr = this.#source.stopsAndRoutes();
     this.#routes = readRoutes(this.#sr);
     const wanted = options.route ?? null;
@@ -189,6 +184,16 @@ export class Presentation {
     const picture = this.#playback.picture(now);
     this.#settle(now);
     return picture;
+  }
+
+  /**
+   * Reduced motion is on because the system asks for it: the user's
+   * preference follows the system, the system's setting is on, and the
+   * presenter has not chosen. The player then says so, so that a cross-fade
+   * where a flight was expected is never left unexplained.
+   */
+  get reducedBySystem(): boolean {
+    return this.#choice === null && reducedBySystem(this.#preferences, this.#system);
   }
 
   /** True while the camera is in motion: more frames are to be drawn. */
@@ -333,18 +338,8 @@ export class Presentation {
     this.#comfortChanged();
   }
 
-  /**
-   * The comfort settings transitions are planned with. With the document's
-   * motion sickness guard off the flight limits do not apply (the camera
-   * flies however far); reduced motion still wins.
-   */
   #comfort(): ComfortSettings {
-    const comfort = resolveComfort(this.#preferences, this.#system, this.#choice);
-    return this.#limits ? comfort : withoutFlightLimits(comfort);
-  }
-
-  #readLimits(): boolean {
-    return readFlightLimits(this.#source.setting?.(FLIGHT_LIMITS_SETTING));
+    return resolveComfort(this.#preferences, this.#system, this.#choice);
   }
 
   #comfortChanged(): void {
@@ -393,13 +388,6 @@ export class Presentation {
       if (this.#at >= 0) this.#at = find(at, this.#at);
       this.#target = find(target, this.#target);
       this.#refit("document", hiddenBefore);
-    }
-    // The motion sickness guard switched: a running transition goes on to
-    // the same goal under the new settings.
-    const limits = this.#readLimits();
-    if (limits !== this.#limits) {
-      this.#limits = limits;
-      this.#playback.setComfort(this.#comfort(), this.#now());
     }
     this.#emit();
   }

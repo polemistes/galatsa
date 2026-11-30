@@ -9,8 +9,5 @@ export default {
   "comfort.motion.reduce": "Reduced motion",
   "comfort.motion.allow": "Allow motion",
   "comfort.presenter-toggle": "Reduced motion",
-  "comfort.max-zoom-ratio": "Largest zoom ratio to fly",
-  "comfort.max-distance": "Longest distance to fly, in screen widths",
-  "comfort.max-duration": "Longest flight time",
   "comfort.duration-scale": "Transition duration, times normal",
 };

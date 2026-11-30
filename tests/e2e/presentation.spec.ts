@@ -210,8 +210,8 @@ async function open(page: Page): Promise<{ made: Made; errors: string[] }> {
   // The new route is the one shown; the long one is chosen in the panel, as a user would.
   await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("Shift+R");
-  const panel = page.getByRole("complementary").filter({ hasText: "Routes" });
-  await panel.getByRole("combobox", { name: "Route" }).selectOption({ label: "Long" });
+  const panel = page.getByRole("complementary").filter({ hasText: "Paths" });
+  await panel.getByRole("combobox", { name: "Path" }).selectOption({ label: "Long" });
   await page.keyboard.press("Shift+R");
   await expect(panel).toHaveCount(0);
   return { made, errors };
@@ -365,7 +365,7 @@ test("F5 presents the open document; keys, clickers, jumps and routes; Escape en
 
   // A number and Enter, Home and End.
   await page.keyboard.press("4");
-  await expect(page.locator(".gp-status")).toHaveText("Go to stop 4: press Enter");
+  await expect(page.locator(".gp-status")).toHaveText("Go to slide 4: press Enter");
   await page.keyboard.press("Enter");
   await atStop(page, 3);
   expect(await camera(page)).toEqual(await fitted(page, BLUE));
@@ -380,7 +380,7 @@ test("F5 presents the open document; keys, clickers, jumps and routes; Escape en
 
   // The list: jump to a stop, by its name (its own, or its frame's).
   await page.keyboard.press("g");
-  const list = page.getByRole("dialog", { name: "Stops and routes" });
+  const list = page.getByRole("dialog", { name: "Slides and paths" });
   await expect(list.getByRole("button")).toHaveText([
     "1. Red",
     "2. Green",
@@ -404,7 +404,7 @@ test("F5 presents the open document; keys, clickers, jumps and routes; Escape en
 
   // Another route that visits the stop shown: it goes on from there.
   await page.keyboard.press("g");
-  const routes = list.getByRole("combobox", { name: "Route" });
+  const routes = list.getByRole("combobox", { name: "Path" });
   await routes.selectOption({ label: "Short" });
   await expect(player(page)).toHaveAttribute("data-route", made.side);
   await atStop(page, 0);
@@ -737,7 +737,7 @@ test("input in the middle of a transition is obeyed without a jump; roaming paus
   await expect(player(page)).toHaveAttribute("data-phase", "roaming");
   await expect(player(page)).toHaveAttribute("data-position", "1");
   await expect(page.locator(".gp-status")).toHaveText(
-    "The route is paused. Backspace goes back to the stop.",
+    "The path is paused. Backspace goes back to the slide.",
   );
   await page.mouse.move(700, 340, { steps: 2 });
   await page.mouse.up();
@@ -772,7 +772,7 @@ test("input in the middle of a transition is obeyed without a jump; roaming paus
   const bar = page.getByRole("toolbar", { name: "Presentation" });
   await bar.getByRole("button", { name: "Previous" }).click();
   await atStop(page, 2);
-  await expect(bar.getByRole("button", { name: "Stops and routes" })).toHaveText(
+  await expect(bar.getByRole("button", { name: "Slides and paths" })).toHaveText(
     "3 of 4",
   );
 
@@ -882,9 +882,9 @@ test("the panel's button and Shift+F5, the laser pointer, touch, and the notes i
   // The routes panel: the second stop is chosen, and "Present" starts there.
   await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("Shift+R");
-  const panel = page.getByRole("complementary").filter({ hasText: "Routes" });
+  const panel = page.getByRole("complementary").filter({ hasText: "Paths" });
   await panel
-    .getByRole("list", { name: "Stops in the route" })
+    .getByRole("list", { name: "Slides in the path" })
     .getByRole("button", { name: "Green" })
     .click();
   await panel.getByRole("button", { name: "Present" }).click();
@@ -972,18 +972,18 @@ test("the panel's button and Shift+F5, the laser pointer, touch, and the notes i
   await notes.getByRole("button", { name: "Next" }).click();
   await atStop(page, 2);
   await expect(notes.locator(".gn-where")).toHaveText("3 of 4 · The yellow one");
-  await expect(notes.locator(".gn-text")).toHaveText("No notes for this stop.");
+  await expect(notes.locator(".gn-text")).toHaveText("No notes for this slide.");
   await expect(notes.locator(".gn-next")).toHaveText("Next: Blue");
   await notes.keyboard.press("PageDown");
   await atStop(page, 3);
-  await expect(notes.locator(".gn-next")).toHaveText("This is the last stop.");
+  await expect(notes.locator(".gn-next")).toHaveText("This is the last slide.");
   await expect(notes.getByRole("button", { name: "Next" })).toBeDisabled();
   await notes.keyboard.press("PageUp");
   await atStop(page, 2);
   // Roaming shows there too.
   await page.mouse.wheel(0, 120);
-  await expect(notes.locator(".gn-paused")).toHaveText("Paused, away from the route");
-  await notes.getByRole("button", { name: "Back to the stop" }).click();
+  await expect(notes.locator(".gn-paused")).toHaveText("Paused, away from the path");
+  await notes.getByRole("button", { name: "Back to the slide" }).click();
   await atStop(page, 2);
   await expect(notes.locator(".gn-paused")).toBeHidden();
   // The time used runs, and can be set back.
@@ -1124,7 +1124,7 @@ test("losing full screen goes on in the window with a button back; the black scr
 
   // In the list, the keyboard stays with the stop it was on when the route changes.
   await page.keyboard.press("g");
-  const list = page.getByRole("dialog", { name: "Stops and routes" });
+  const list = page.getByRole("dialog", { name: "Slides and paths" });
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Shift+Tab");
   await expect(list.getByRole("button", { name: "2. Green" })).toBeFocused();
@@ -1156,5 +1156,56 @@ test("losing full screen goes on in the window with a button back; the black scr
   await expect(notes).toHaveTitle("Presenter notes");
   await page.reload();
   await expect.poll(() => notes.isClosed()).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("when the system asks for reduced motion, the editor and the presentation say why the camera does not fly", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { made, errors } = await open(page);
+  const status = page.locator(".gp-status");
+  const systemSays =
+    "Reduced motion is on because the system asks for reduced motion. M turns it off.";
+
+  // Without reduced motion nothing is said at the start; when the system
+  // switches it on during the presentation, that is said.
+  await present(page);
+  await expect(player(page).locator(".gp-motion")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(status).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(status).toHaveText(systemSays);
+  await expect(player(page).locator(".gp-motion")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await end(page);
+
+  const notice = page.locator(".galatsa-editor-notice");
+  // While editing: the first jump to a slide that would have flown says why.
+  const goTo = (stop: string) =>
+    withEditor(page, (e, s) => e.run("galatsa.routes/go-to-stop", { stop: s }).ok, stop);
+  expect(await goTo(made.stops[1]!)).toBe(true);
+  await expect(notice).toContainText(
+    "The camera jumps to the slide instead of flying, because the system asks for reduced motion.",
+  );
+  await notice.getByRole("button").click();
+  await expect(notice).toHaveCount(0);
+  // Only once.
+  expect(await goTo(made.stops[3]!)).toBe(true);
+  expect(await goTo(made.stops[0]!)).toBe(true);
+  await expect(notice).toHaveCount(0);
+
+  // In the presentation: said at the start, and the toggle shows it is on.
+  await present(page);
+  await expect(status).toHaveText(systemSays);
+  await expect(player(page).locator(".gp-motion")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await end(page);
   expect(errors).toEqual([]);
 });

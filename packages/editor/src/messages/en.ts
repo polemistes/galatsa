@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Text of the editor in English (namespace "editor"). Keys must match nb.ts;
-// `pnpm check` compares them.
+// `pnpm check` compares them. The words of the interface: docs/terminology.md.
+
+/** The word for a rectangle of the canvas ("visible area": the one on screen), written once so it can be changed. */
+const AREA = "area";
 
 export default {
   "canvas.label": "Canvas",
@@ -54,13 +57,13 @@ export default {
   "nav.actualSize": "Actual size",
   "nav.viewAll": "Show everything",
   "nav.viewSelection": "Show the selection",
-  "nav.panLeft": "Move the view left",
-  "nav.panRight": "Move the view right",
-  "nav.panUp": "Move the view up",
-  "nav.panDown": "Move the view down",
+  "nav.panLeft": `Move the visible ${AREA} left`,
+  "nav.panRight": `Move the visible ${AREA} right`,
+  "nav.panUp": `Move the visible ${AREA} up`,
+  "nav.panDown": `Move the visible ${AREA} down`,
   "toolbar.label": "Toolbar",
   "toolbar.tooltip": "{label} ({shortcut})",
-  "toolbar.insertFile": "Insert an image from a file…",
+  "toolbar.insertFile": "Insert an image…",
   "toolbar.open": "Open a presentation file…",
   "toolbar.save": "Save as a file…",
   "toolbar.language": "Language",

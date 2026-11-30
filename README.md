@@ -1,6 +1,6 @@
 # Galatsa
 
-Galatsa is a presentation program built around an infinite canvas. The presenter moves a camera across the canvas and saves routes of camera stops, so a presentation is a path through one large picture. Presentations are meant to work fully offline and without an account.
+Galatsa is a presentation program built around an infinite canvas. The presenter moves a camera across the canvas and saves paths of slides (the places where the camera stops), so a presentation is a path through one large picture. Presentations are meant to work fully offline and without an account.
 
 Galatsa is licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later). See [LICENSE](LICENSE).
 

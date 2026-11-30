@@ -216,7 +216,10 @@ function start(
 
   const motion = watchSystemReducedMotion(
     typeof win.matchMedia === "function" ? (query) => win.matchMedia(query) : undefined,
-    (reduced) => presentation.setSystemReducedMotion(reduced),
+    (reduced) => {
+      presentation.setSystemReducedMotion(reduced);
+      if (reduced) sayReducedBySystem();
+    },
   );
   undo.push(() => motion.dispose());
   const presentation = new Presentation({
@@ -269,14 +272,23 @@ function start(
   bar.setAttribute("aria-label", t("label"));
 
   let statusTimer = 0;
-  const say = (message: string, stay = false): void => {
+  const say = (message: string, stay = false, ms = STATUS_MS): void => {
     win.clearTimeout(statusTimer);
     status.textContent = message;
     status.hidden = false;
     if (!stay)
       statusTimer = win.setTimeout(() => {
         status.hidden = true;
-      }, STATUS_MS);
+      }, ms);
+  };
+  /**
+   * Says that reduced motion is on because the system asks for it, at the
+   * start and when the system switches it on: a cross-fade where the camera
+   * would have flown is never left unexplained.
+   */
+  const sayReducedBySystem = (): void => {
+    if (presentation.reducedBySystem)
+      say(t("status.motion.system", { key: "M" }), false, 2 * STATUS_MS);
   };
 
   const withKey = (label: string, key: string): string => t("with-key", { label, key });
@@ -911,6 +923,7 @@ function start(
   if (stopWatching) undo.push(stopWatching);
   if (options.fullscreen) enterFullscreen();
   update();
+  sayReducedBySystem();
   wake();
   root.focus({ preventScroll: true });
   kick();

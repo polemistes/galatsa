@@ -25,25 +25,16 @@ const MOTION_PREFERENCES: readonly MotionPreference[] = ["system", "reduce", "al
 /** The comfort settings as the user stores them. */
 export interface ComfortPreferences {
   readonly motion: MotionPreference;
-  readonly maxFlightZoomRatio: number;
-  readonly maxFlightDistance: number;
-  readonly maxFlightDuration: number;
   readonly durationScale: number;
 }
 
 export const DEFAULT_COMFORT_PREFERENCES: ComfortPreferences = {
   motion: "system",
-  maxFlightZoomRatio: DEFAULT_COMFORT.maxFlightZoomRatio,
-  maxFlightDistance: DEFAULT_COMFORT.maxFlightDistance,
-  maxFlightDuration: DEFAULT_COMFORT.maxFlightDuration,
   durationScale: DEFAULT_COMFORT.durationScale,
 };
 
 /** Bounds for the stored numbers. */
 const BOUNDS = {
-  maxFlightZoomRatio: [1, 2 ** 64],
-  maxFlightDistance: [0, 1e6],
-  maxFlightDuration: [0, 60_000],
   durationScale: [0.25, 4],
 } as const;
 
@@ -66,21 +57,6 @@ export function readComfortPreferences(value: Json): ComfortPreferences {
   const motion = value["motion"];
   return {
     motion: MOTION_PREFERENCES.find((m) => m === motion) ?? d.motion,
-    maxFlightZoomRatio: readNumber(
-      value["maxFlightZoomRatio"],
-      BOUNDS.maxFlightZoomRatio,
-      d.maxFlightZoomRatio,
-    ),
-    maxFlightDistance: readNumber(
-      value["maxFlightDistance"],
-      BOUNDS.maxFlightDistance,
-      d.maxFlightDistance,
-    ),
-    maxFlightDuration: readNumber(
-      value["maxFlightDuration"],
-      BOUNDS.maxFlightDuration,
-      d.maxFlightDuration,
-    ),
     durationScale: readNumber(
       value["durationScale"],
       BOUNDS.durationScale,
@@ -105,39 +81,21 @@ export function resolveComfort(
       : preferences.motion === "reduce";
   return {
     reducedMotion: presenterReducedMotion ?? fromPreference,
-    maxFlightZoomRatio: preferences.maxFlightZoomRatio,
-    maxFlightDistance: preferences.maxFlightDistance,
-    maxFlightDuration: preferences.maxFlightDuration,
     durationScale: preferences.durationScale,
   };
 }
 
 /**
- * The document setting "motion sickness guard" (docs/adr/0015-presentation.md):
- * a document-wide setting (docs/adr/0001, section 2) whose value false turns
- * the flight limits off for the whole presentation. Missing, or anything
- * else, is on.
+ * Whether reduced motion is on because the system asks for it: the user's
+ * preference follows the system, and the system's setting is on. The editor
+ * and the player say so when they cut or cross-fade for that reason, so a
+ * jump is never left unexplained.
  */
-export const FLIGHT_LIMITS_SETTING = "galatsa.transitions.flightLimits";
-
-/** Whether the motion sickness guard is on, from the setting's value. */
-export function readFlightLimits(value: Json | undefined): boolean {
-  return value !== false;
-}
-
-/**
- * The comfort settings with the flight limits off (the motion sickness guard
- * turned off): the camera flies however far the stops are apart. Reduced
- * motion stays as it is and still wins; a flight that would be very long
- * flies faster instead (MAX_FLIGHT_DURATION, transitions.ts).
- */
-export function withoutFlightLimits(comfort: ComfortSettings): ComfortSettings {
-  return {
-    ...comfort,
-    maxFlightZoomRatio: Infinity,
-    maxFlightDistance: Infinity,
-    maxFlightDuration: Infinity,
-  };
+export function reducedBySystem(
+  preferences: ComfortPreferences,
+  systemReducedMotion: boolean,
+): boolean {
+  return preferences.motion === "system" && systemReducedMotion;
 }
 
 /** The media query of the system's "reduce motion" setting. */
@@ -189,9 +147,6 @@ export const COMFORT_LABELS: {
   readonly motionReduce: Label;
   readonly motionAllow: Label;
   readonly presenterToggle: Label;
-  readonly maxFlightZoomRatio: Label;
-  readonly maxFlightDistance: Label;
-  readonly maxFlightDuration: Label;
   readonly durationScale: Label;
 } = {
   motion: messageKey(transitionMessages, "comfort.motion"),
@@ -199,8 +154,5 @@ export const COMFORT_LABELS: {
   motionReduce: messageKey(transitionMessages, "comfort.motion.reduce"),
   motionAllow: messageKey(transitionMessages, "comfort.motion.allow"),
   presenterToggle: messageKey(transitionMessages, "comfort.presenter-toggle"),
-  maxFlightZoomRatio: messageKey(transitionMessages, "comfort.max-zoom-ratio"),
-  maxFlightDistance: messageKey(transitionMessages, "comfort.max-distance"),
-  maxFlightDuration: messageKey(transitionMessages, "comfort.max-duration"),
   durationScale: messageKey(transitionMessages, "comfort.duration-scale"),
 };

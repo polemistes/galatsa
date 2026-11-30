@@ -34,9 +34,9 @@ export default {
   "notice.content-quarantined":
     "Presentasjonen har innhold som denne versjonen av Galatsa ikke viser. Det blir tatt vare på som det er.",
   "notice.assets-damaged":
-    "{count, plural, one {Ett bilde eller én mediefil er skadet og vises som manglende.} other {# bilder eller mediefiler er skadet og vises som manglende.}}",
+    "{count, plural, one {Én bildefil eller mediefil er skadet og vises som manglende.} other {# bildefiler eller mediefiler er skadet og vises som manglende.}}",
   "notice.assets-missing":
-    "{count, plural, one {Ett bilde eller én mediefil mangler.} other {# bilder eller mediefiler mangler.}}",
+    "{count, plural, one {Én bildefil eller mediefil mangler.} other {# bildefiler eller mediefiler mangler.}}",
   "notice.autosave-failed":
     "De siste endringene dine kunne ikke lagres. Galatsa prøver igjen. Ikke lukk vinduet før denne meldingen er borte.",
   "notice.storage-full":
@@ -57,7 +57,7 @@ export default {
   "notice.save-no-merge-state":
     "Fila ble lagret, men uten historikken som gjør at den kan flettes med andre kopier.",
   "notice.save-without-previews":
-    "Fila ble lagret uten de mindre utgavene av bildene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
+    "Fila ble lagret uten de mindre utgavene av bildefilene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
   "recovery.heading": "Ulagret arbeid",
   "recovery.offer":
     "«{title}» ble ikke lukket som vanlig. Siste endring ble gjort {when, date, medium} klokka {when, time, short}. Vil du fortsette der du slapp?",

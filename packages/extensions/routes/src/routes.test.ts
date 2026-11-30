@@ -29,7 +29,6 @@ import {
   regionOf,
   routeShapes,
   routesExtension,
-  motionGuardOn,
   routesUsing,
   speedOfTransition,
   textChange,
@@ -39,7 +38,6 @@ import {
   type JumpEnvironment,
 } from "./index.ts";
 import { routeSteps, liveRoutes } from "./model.ts";
-import { FLIGHT_LIMITS_SETTING } from "@galatsa/extension-transitions";
 
 const INSERT_FRAME = "test.fixtures/insert-frame";
 
@@ -448,7 +446,7 @@ describe("the route on the canvas", () => {
 });
 
 describe("jumps", () => {
-  function environment(reducedMotion = false) {
+  function environment(reducedMotion = false, reducedBySystem = false) {
     let time = 0;
     const pending: Array<() => void> = [];
     const env: JumpEnvironment = {
@@ -461,6 +459,7 @@ describe("jumps", () => {
       },
       now: () => time,
       comfort: { ...DEFAULT_COMFORT, reducedMotion },
+      reducedBySystem,
     };
     const advance = (ms: number) => {
       time += ms;
@@ -494,6 +493,41 @@ describe("jumps", () => {
     expect(t.editor.camera).toEqual({ space: null, cx: 2000, cy: 0, zoom: 1 });
   });
 
+  it("flies however far apart two stops are, and never jumps", () => {
+    // Two stops a zoom ratio of 2^40 apart, there and back.
+    const t = setup();
+    const out = { space: null, cx: 0, cy: 0, zoom: 2 ** -20 };
+    const deep = { space: null, cx: 100, cy: 100, zoom: 2 ** 20 };
+    t.editor.services.camera.set(out);
+    const a = t.must<AddedStop>(ROUTES.addStopFromView);
+    t.editor.services.camera.set(deep);
+    const b = t.must<AddedStop>(ROUTES.addStopFromView);
+    for (const [stop, from, to] of [
+      [a.stop, deep, out],
+      [b.stop, out, deep],
+    ] as const) {
+      t.editor.services.camera.set(from);
+      const { env, advance, pending } = environment();
+      t.must(ROUTES.goToStop, { stop, environment: env });
+      let last = t.editor.camera.zoom;
+      let between = 0;
+      let frames = 0;
+      for (; frames < 1000 && pending.length > 0; frames++) {
+        advance(16);
+        const zoom = t.editor.camera.zoom;
+        // A smooth zoom: never more than a step of 1.5 times in one frame.
+        expect(Math.max(zoom / last, last / zoom)).toBeLessThan(1.5);
+        if (zoom > 2 ** -10 && zoom < 2 ** 10) between += 1;
+        last = zoom;
+      }
+      expect(pending).toHaveLength(0);
+      expect(between).toBeGreaterThan(10);
+      expect(frames).toBeGreaterThan(100);
+      expect(t.editor.camera.zoom).toBeCloseTo(to.zoom, 9);
+      expect(Math.abs(t.editor.camera.cx - to.cx) * to.zoom).toBeLessThan(1e-6);
+    }
+  });
+
   it("shows only the start and the goal with reduced motion", () => {
     const t = setup();
     const stop = twoStops(t);
@@ -504,6 +538,33 @@ describe("jumps", () => {
       expect([0, 2000]).toContain(t.editor.camera.cx);
     }
     expect(t.editor.camera.cx).toBe(2000);
+    // The user chose reduced motion: nothing to explain.
+    expect(t.editor.notice).toBeNull();
+  });
+
+  it("says once why the camera jumps when the system asks for reduced motion", () => {
+    const t = setup();
+    const stop = twoStops(t);
+    const first = t.must<AddedStop>(ROUTES.addStopFromView);
+    const go = (to: StopId, animate = true) => {
+      const { env, advance, pending } = environment(true, true);
+      t.must(ROUTES.goToStop, { stop: to, environment: env, animate });
+      for (let i = 0; i < 400 && pending.length > 0; i++) advance(16);
+    };
+    // Straight to the goal, without animation: no flight was asked for.
+    go(stop, false);
+    expect(t.editor.notice).toBeNull();
+    // A stop set to fade jumps for its own reason.
+    t.must(ROUTES.setStopSpeed, { stop: first.stop, speed: "fade" });
+    go(first.stop);
+    expect(t.editor.notice).toBeNull();
+    // A flight that becomes a jump: told, once.
+    go(stop);
+    expect(t.editor.notice).toEqual({ message: "galatsa.routes:jump.reduced-motion" });
+    t.editor.dismissNotice();
+    go(first.stop);
+    go(stop);
+    expect(t.editor.notice).toBeNull();
   });
 
   it("stops when the camera is moved by anything else", () => {
@@ -662,25 +723,6 @@ describe("the speed into a stop", () => {
     expect(speedOfTransition({ type: "galatsa.transitions/cut", options: null })).toBe(
       "other",
     );
-  });
-});
-
-describe("the motion sickness guard", () => {
-  it("is on by default, and turned off and on as a document setting, one undo step each", () => {
-    const t = setup();
-    const setting = () => t.doc.getMap("settings").get(FLIGHT_LIMITS_SETTING);
-    expect(motionGuardOn(t.doc)).toBe(true);
-    expect(setting()).toBeUndefined();
-    oneStep(t, ROUTES.setMotionGuard, { on: false });
-    expect(motionGuardOn(t.doc)).toBe(false);
-    expect(setting()).toBe(false);
-    oneStep(t, ROUTES.setMotionGuard, { on: true });
-    expect(motionGuardOn(t.doc)).toBe(true);
-    // The same again changes nothing and makes no undo step.
-    const depth = t.editor.undo.undoStack.length;
-    t.must(ROUTES.setMotionGuard, { on: true });
-    expect(t.editor.undo.undoStack.length).toBe(depth);
-    expect(t.editor.isEnabled(ROUTES.setMotionGuard, { on: "no" })).toBe(false);
   });
 });
 

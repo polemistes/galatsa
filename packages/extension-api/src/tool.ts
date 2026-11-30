@@ -138,6 +138,8 @@ export interface ToolDefinition {
   /** Tool name; the tool id is "<extension id>/<name>". */
   readonly name: string;
   readonly label: Label;
+  /** Longer text for its tooltip, as a command's `description`. */
+  readonly description?: Label;
   readonly icon?: IconRef;
   /** Picks the tool. */
   readonly shortcuts?: readonly Shortcut[];

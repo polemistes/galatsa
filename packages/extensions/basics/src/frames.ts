@@ -313,13 +313,14 @@ function planFrame(ctx: CommandContext, args: unknown): FramePlan | undefined {
  * makes a frame at a rectangle (`{ rect, parent?, ids? }`) with the given
  * elements in it. The elements keep their place on the canvas and their order
  * among each other. Selects the frame and returns its id. One undo step.
+ * Offered in the context menu, not the toolbar: it works on a selection, and
+ * the frame tool has the toolbar's frame button.
  */
 export const frame = defineCommand<FrameArgs, ElementId>({
   name: "frame",
   label: label("frame"),
   undoLabel: label("frame.step"),
   quick: true,
-  toolbar: "arrange",
   icon: "frame",
   enabled: (ctx, args) => planFrame(ctx, args) !== undefined,
   execute(ctx, args) {
