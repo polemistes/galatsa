@@ -10,7 +10,7 @@ export default {
   cancel: "Avbryt",
   failed: "Kunne ikke gjøre dette nå: {action}",
   panel: "Stier",
-  "toggle-panel": "Vis eller skjul stipanelet",
+  "toggle-panel": "Slå stipanelet sammen eller ut",
   route: "Sti",
   "route.untitled": "Sti {n}",
   "route.name": "Navn på stien",
@@ -62,7 +62,7 @@ export default {
   "go-to-stop": "Gå til bildet",
   "jump.reduced-motion":
     "Kameraet hopper til bildet i stedet for å fly, fordi systemet ber om redusert bevegelse (bevegelsesfri modus). Du kan endre det under Innstillinger > Bevegelse.",
-  present: "Presenter",
+  present: "Presenter fra starten",
   "present-from-here": "Presenter fra valgt bilde",
   "present.hint":
     "Presenter fra valgt bilde, ellers fra starten (Shift+F5). F5 starter alltid fra første bilde.",
@@ -85,4 +85,20 @@ export default {
   "delete.used":
     "{count, plural, =0 {Bildet brukes ikke lenger i noen sti.} one {Bildet brukes i # sti. Slettes det, forsvinner det fra stien.} other {Bildet brukes i # stier. Slettes det, forsvinner det fra alle stiene.}}",
   "delete.confirm": "Slett likevel",
+  // Stipanelet med miniatyrer, bildet i egenskapspanelet, måtene å
+  // presentere på og skjermformatet (docs/adr/0018).
+  fold: "Slå sammen stipanelet (Skift+R)",
+  "slides.hint": "Alt+Pil opp og Alt+Pil ned flytter bildet, Delete tar det ut av stien.",
+  "slides.outside": "Bilder utenfor stien ({count})",
+  "add-visit.short": "Legg til",
+  "follows-frame": "Følger rammen {name}",
+  "follows-frame.untitled": "Følger en ramme",
+  "follows-fixed": "Viser et fast utsnitt",
+  "present-with-notes": "Presenter med notatvindu",
+  "screen-format": "Skjermformat",
+  "screen-format.16x9": "16:9 (bred)",
+  "screen-format.16x10": "16:10",
+  "screen-format.4x3": "4:3",
+  "set-screen-format": "Endre skjermformatet",
+  "set-screen-format.step": "skjermformat",
 };

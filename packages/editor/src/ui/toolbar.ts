@@ -7,7 +7,9 @@
 // - the tools, grouped by their `group`, in activation order;
 // - undo and redo: the basics' commands, whose buttons belong to the editor
 //   (docs/adr/0005, section 12.1);
-// - every command with a `toolbar` group, by group.
+// - every command with a `toolbar` group, by group;
+// - the ways to present: the commands of the toolbar group "present", drawn
+//   as one "Present" button with a menu at the end of the bar (docs/adr/0018).
 //
 // Plain TypeScript over the editor, so it is tested in Node; Toolbar.svelte
 // draws it.
@@ -42,7 +44,16 @@ export interface ToolbarModel {
   readonly tools: readonly ToolbarGroup[];
   readonly history: ToolbarGroup | null;
   readonly commands: readonly ToolbarGroup[];
+  /** The ways to present, the first being what the "Present" button does. */
+  readonly present: readonly ToolbarButton[];
 }
+
+/**
+ * The toolbar group of the commands that start a presentation. They are not
+ * buttons of their own: the first is the "Present" button at the end of the
+ * bar, and all of them are its menu.
+ */
+export const PRESENT_GROUP = "present";
 
 /** The shortcut of each command and tool in the current keyboard map: the first one it kept. */
 function shortcutsOf(editor: Editor): Map<ContributionId, Shortcut> {
@@ -99,11 +110,13 @@ export function toolbarModel(editor: Editor): ToolbarModel {
     .filter((b): b is ToolbarButton => b !== null);
 
   const commands: ToolbarGroup[] = [];
+  let present: ToolbarButton[] = [];
   for (const { group, commands: list } of registry.toolbar(editor.mode)) {
     const buttons = list
       .map((entry) => commandButton(entry.id))
       .filter((b): b is ToolbarButton => b !== null);
-    if (buttons.length > 0) commands.push({ key: `commands:${group}`, buttons });
+    if (group === PRESENT_GROUP) present = buttons;
+    else if (buttons.length > 0) commands.push({ key: `commands:${group}`, buttons });
   }
 
   return {
@@ -111,6 +124,7 @@ export function toolbarModel(editor: Editor): ToolbarModel {
     history:
       historyButtons.length > 0 ? { key: "history", buttons: historyButtons } : null,
     commands,
+    present,
   };
 }
 

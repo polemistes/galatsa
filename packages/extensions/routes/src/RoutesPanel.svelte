@@ -1,38 +1,38 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The routes panel: choose, add, rename and delete routes; see the stops of a
-  route in order, choose one and jump to it, move it up or down, add stops
-  from the view, from selected frames or from another route (a shared stop);
-  and for the chosen stop its name, what it shows and hides on arrival, its
-  notes, and removing it from the route or deleting it, with a warning when
-  routes use it. Every change runs a command (one undo step each). The strip
-  of thumbnails is the editor shell's. See docs/adr/0013-routes-and-stops.md.
+  The path panel (docs/adr/0018), in the column at the start of the line.
+  At the top: the path shown, with a list to choose another, its name, "New
+  path" and "Delete path". Under it: the slides of the path in order, as
+  numbered thumbnails as wide as the panel, with their names. A click chooses
+  a slide and flies there; a drag up or down moves it, with a line where it
+  lands; the cross by the pointer takes it out of the path (the slide stays).
+  With the keyboard: the arrows go between the slides, Alt and an arrow moves
+  one, Delete takes it out. At the bottom: a slide from the visible area,
+  slides from selected frames, the screen format, and the slides that are
+  not in the path, folded. The chosen slide's properties are in the
+  properties column (StopPanel.svelte). Every change runs a command, one
+  undo step each.
 -->
 <script lang="ts">
   import type { RouteEntryId, StopId } from "@galatsa/core";
   // Types only: the editor's Svelte binding for custom panels.
   import type { PanelProps } from "@galatsa/editor";
-  import { untrack } from "svelte";
-  import {
-    ROUTES,
-    ROUTES_COMMANDS,
-    ROUTES_PANEL,
-    routesCommandEnabled,
-  } from "./commands.ts";
+  import { tick, untrack } from "svelte";
+  import { ROUTES, ROUTES_PANEL, routesCommandEnabled } from "./commands.ts";
   import DraftField from "./DraftField.svelte";
+  import { aspectOf, SCREEN_FORMATS, screenFormatOf, type ScreenFormat } from "./format.ts";
+  import { liveRoutes, readRoutes, type StopsAndRoutes } from "./model.ts";
   import {
-    elementName,
-    firstPlaces,
-    isLiveStop,
-    liveRoutes,
-    liveStops,
-    readRoutes,
-    routeSteps,
-    routesUsing,
-    type StopsAndRoutes,
-  } from "./model.ts";
-  import { speedOfTransition, STOP_SPEEDS, type StopSpeed } from "./speed.ts";
+    dropPlace,
+    gapAt,
+    slidesOf,
+    slidesOutside,
+    slideThumbnail,
+    type SlideItem,
+  } from "./panel-model.ts";
+  import { keepFocus, runCommand } from "./run-command.ts";
   import { choose, currentChoice, watchChoice } from "./state.ts";
+  import Thumbnail from "./Thumbnail.svelte";
   import { translator } from "./translate.ts";
 
   let { context, i18n, focusCanvas }: PanelProps = $props();
@@ -40,6 +40,8 @@
   const t = $derived(translator(i18n));
   const doc = $derived(context.doc);
   const uid = $props.id();
+  // The services are the editor's, the same in every context it passes.
+  const services = untrack(() => context.services);
 
   // Read again on every change of the document or of the choice.
   let version = $state(0);
@@ -49,12 +51,10 @@
       version++;
     };
     watched.on("update", bump);
-    // The services are the editor's, the same in every context it passes.
-    const overlays = untrack(() => context.services.overlays);
     const stop = watchChoice(watched, () => {
       bump();
       // The route line shows the chosen route and step.
-      overlays.invalidate();
+      services.overlays.invalidate();
     });
     return () => {
       watched.off("update", bump);
@@ -62,18 +62,16 @@
     };
   });
 
-  /** The stop's name, the name of its frame, or its place in a route. */
-  function stopLabel(sr: StopsAndRoutes, stop: StopId, position: number): string {
-    const record = sr.stops[stop];
-    if (record === undefined) return "";
-    if (record.name !== "") return record.name;
-    if (record.view.kind === "frame") {
-      const name = elementName(doc, record.view.frame);
-      if (name !== "") return name;
-    }
-    return position > 0
-      ? t("galatsa.routes:stop.untitled", { n: position })
-      : t("galatsa.routes:stop.unused");
+  /**
+   * The stops and routes for the thumbnails, read once per change of the
+   * document (each thumbnail reads them when it is drawn).
+   */
+  let cached: { version: number; sr: StopsAndRoutes } | null = null;
+  function current(): StopsAndRoutes {
+    const now = untrack(() => version);
+    if (cached === null || cached.version !== now)
+      cached = { version: now, sr: readRoutes(doc) };
+    return cached.sr;
   }
 
   const model = $derived.by(() => {
@@ -85,55 +83,18 @@
       label: sr.routes[id]!.name || t("galatsa.routes:route.untitled", { n: i + 1 }),
       name: sr.routes[id]!.name,
     }));
-    const steps =
-      choice.route === null
-        ? []
-        : routeSteps(sr, choice.route).map((step, i) => ({
-            ...step,
-            label: stopLabel(sr, step.stop, i + 1),
-          }));
-    const chosenIndex = steps.findIndex((step) => step.entry === choice.entry);
-    const chosen = chosenIndex < 0 ? null : steps[chosenIndex]!;
-    const stop = chosen === null ? null : sr.stops[chosen.stop]!;
-    // A stop is numbered by its first place in any route.
-    const firstPlace = firstPlaces(sr);
-    const existing = liveStops(sr).map((id) => ({
-      id,
-      label: stopLabel(sr, id, firstPlace.get(id) ?? 0),
-    }));
-    const usedIn = chosen === null ? 0 : routesUsing(sr, chosen.stop).length;
-    let visits = 0;
-    if (chosen !== null)
-      for (const route of liveRoutes(sr))
-        for (const s of routeSteps(sr, route)) if (s.stop === chosen.stop) visits++;
-    const visibility =
-      stop === null
-        ? []
-        : Object.entries(stop.visibility).map(([id, change]) => ({
-            id,
-            action: change.action,
-            label: elementName(doc, id) || t("galatsa.routes:element.untitled"),
-          }));
-    const notes =
-      stop === null
-        ? ""
-        : stop.notes.delta
-            .map((run) => (typeof run.insert === "string" ? run.insert : ""))
-            .join("");
+    const slides = slidesOf(doc, sr, choice.route, t);
+    const chosenIndex = slides.findIndex((slide) => slide.entry === choice.entry);
+    const format = screenFormatOf(doc);
     return {
       route: choice.route,
       routeName: routes.find((r) => r.id === choice.route)?.name ?? "",
       routes,
-      steps,
+      slides,
       chosenIndex,
-      chosen,
-      stop,
-      existing,
-      usedIn,
-      visits,
-      visibility,
-      notes,
-      speed: stop === null ? "default" : speedOfTransition(stop.transition),
+      outside: slidesOutside(doc, sr, choice.route, t),
+      format,
+      aspect: aspectOf(format),
     };
   });
 
@@ -144,20 +105,8 @@
     return routesCommandEnabled(context, id, args);
   }
 
-  /**
-   * Runs a command. One that cannot run, or fails, is told to the user in the
-   * editor's notice, never passed over in silence.
-   */
   function run(id: string, args?: unknown): void {
-    try {
-      context.run(id, args);
-    } catch (error) {
-      console.error(error);
-      const label = ROUTES_COMMANDS.get(id)?.label;
-      context.services.notices.show("galatsa.routes:failed", {
-        action: label === undefined ? id : i18n.t(label),
-      });
-    }
+    runCommand(context, i18n, id, args);
   }
 
   /**
@@ -172,581 +121,558 @@
     };
   }
 
-  let existingStop = $state<string>("");
-  let deleting = $state<StopId | null>(null);
-  let dialog = $state<HTMLElement | null>(null);
-
-  /** How many routes use the stop being deleted, now: it follows other users' changes. */
-  const deletingCount = $derived.by(() => {
-    void version;
-    return deleting === null ? 0 : routesUsing(readRoutes(doc), deleting).length;
-  });
-
-  // A stop deleted meanwhile (by another user, or an undo) needs no question.
-  $effect(() => {
-    void version;
-    if (deleting !== null && !isLiveStop(readRoutes(doc), deleting)) closeDialog();
-  });
-
-  function chooseRoute(route: string): void {
-    choose(doc, { route, entry: null });
-  }
-
-  function goTo(entry: RouteEntryId, stop: StopId): void {
+  /** Chooses a slide and flies there. */
+  function goTo(slide: SlideItem): void {
     if (model.route === null) return;
-    choose(doc, { route: model.route, entry });
-    if (can(ROUTES.goToStop, { stop })) run(ROUTES.goToStop, { stop });
+    choose(doc, { route: model.route, entry: slide.entry });
+    if (can(ROUTES.goToStop, { stop: slide.stop }))
+      run(ROUTES.goToStop, { stop: slide.stop });
   }
 
-  function move(entry: RouteEntryId, index: number): void {
-    if (model.route === null) return;
-    run(ROUTES.moveVisit, { route: model.route, entry, index });
-  }
-
-  function addExisting(): void {
-    if (existingStop === "") return;
+  function addOutside(stop: StopId): void {
     run(
       ROUTES.addVisit,
-      model.route === null
-        ? { stop: existingStop }
-        : { stop: existingStop, route: model.route },
+      model.route === null ? { stop } : { stop, route: model.route },
     );
   }
 
-  /** Deleting a stop that routes use asks first (the users' decision, E9). */
-  function askDelete(stop: StopId): void {
-    if (routesUsing(readRoutes(doc), stop).length === 0) {
-      run(ROUTES.deleteStop, { stop });
-      focusCanvas();
-      return;
-    }
-    deleting = stop;
+  // -------------------------------------------------------------------------
+  // The list: the keyboard
+  // -------------------------------------------------------------------------
+
+  let list = $state<HTMLElement | null>(null);
+  /** The slide that takes the list's place in the Tab order. */
+  let focusEntry = $state<RouteEntryId | null>(null);
+  const tabIndex = $derived.by(() => {
+    const at = model.slides.findIndex((slide) => slide.entry === focusEntry);
+    if (at >= 0) return at;
+    return model.chosenIndex >= 0 ? model.chosenIndex : 0;
+  });
+
+  async function focusSlide(entry: RouteEntryId | undefined): Promise<void> {
+    if (entry === undefined) return;
+    focusEntry = entry;
+    await tick();
+    list
+      ?.querySelector<HTMLElement>(`li[data-entry="${CSS.escape(entry)}"] button.slide`)
+      ?.focus();
   }
 
-  /** Closes the dialog; the canvas gets the keyboard, so Ctrl+Z undoes at once. */
-  function closeDialog(): void {
-    deleting = null;
+  function slideKey(event: KeyboardEvent, index: number, slide: SlideItem): void {
+    const slides = model.slides;
+    const route = model.route;
+    if (route === null) return;
+    const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    let handled = true;
+    if (plain && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      // Moving keeps the keyboard on the slide, so it can be moved again.
+      const to = index + (event.key === "ArrowUp" ? -1 : 1);
+      if (to >= 0 && to < slides.length)
+        run(ROUTES.moveVisit, { route, entry: slide.entry, index: to });
+      void focusSlide(slide.entry);
+    } else if (plain && !event.altKey && event.key === "ArrowUp")
+      void focusSlide(slides[Math.max(0, index - 1)]?.entry);
+    else if (plain && !event.altKey && event.key === "ArrowDown")
+      void focusSlide(slides[Math.min(slides.length - 1, index + 1)]?.entry);
+    else if (plain && !event.altKey && event.key === "Home")
+      void focusSlide(slides[0]?.entry);
+    else if (plain && !event.altKey && event.key === "End")
+      void focusSlide(slides[slides.length - 1]?.entry);
+    else if (plain && !event.altKey && (event.key === "Delete" || event.key === "Backspace")) {
+      const next = slides[index + 1] ?? slides[index - 1];
+      run(ROUTES.removeVisit, { route, entry: slide.entry });
+      if (next !== undefined) void focusSlide(next.entry);
+      else focusCanvas();
+    } else handled = false;
+    if (handled) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // The list: dragging a slide to another place
+  // -------------------------------------------------------------------------
+
+  /** Pixels a press must move before it is a drag. */
+  const DRAG_START = 5;
+
+  let drag = $state<{
+    readonly pointer: number;
+    readonly entry: RouteEntryId;
+    readonly from: number;
+    readonly y: number;
+    active: boolean;
+    gap: number;
+  } | null>(null);
+  /** A drag just ended: the click that follows it is not a choice. */
+  let dragged = false;
+
+  function items(): HTMLElement[] {
+    return list === null ? [] : [...list.querySelectorAll<HTMLElement>(":scope > li")];
+  }
+
+  function press(event: PointerEvent, index: number, slide: SlideItem): void {
+    if (event.button !== 0 || (event.target as Element).closest(".remove") !== null)
+      return;
+    drag = {
+      pointer: event.pointerId,
+      entry: slide.entry,
+      from: index,
+      y: event.clientY,
+      active: false,
+      gap: index,
+    };
+  }
+
+  function pointerMove(event: PointerEvent): void {
+    if (drag === null || event.pointerId !== drag.pointer) return;
+    if (!drag.active) {
+      if (Math.abs(event.clientY - drag.y) < DRAG_START) return;
+      drag.active = true;
+      list?.setPointerCapture(event.pointerId);
+    }
+    const rects = items().map((item) => item.getBoundingClientRect());
+    drag.gap = gapAt(event.clientY, rects);
+    // Near the ends of the scrolled list, it scrolls.
+    const scroller = list?.parentElement;
+    if (scroller) {
+      const box = scroller.getBoundingClientRect();
+      if (event.clientY < box.top + 24) scroller.scrollBy(0, -12);
+      else if (event.clientY > box.bottom - 24) scroller.scrollBy(0, 12);
+    }
+  }
+
+  function pointerUp(event: PointerEvent): void {
+    if (drag === null || event.pointerId !== drag.pointer) return;
+    const done = drag;
+    drag = null;
+    if (!done.active || model.route === null) return;
+    dragged = true;
+    setTimeout(() => (dragged = false), 0);
+    const to = dropPlace(done.from, done.gap);
+    if (to !== done.from)
+      run(ROUTES.moveVisit, { route: model.route, entry: done.entry, index: to });
     focusCanvas();
   }
 
-  function confirmDelete(): void {
-    if (deleting === null) return;
-    const stop = deleting;
-    run(ROUTES.deleteStop, { stop });
-    closeDialog();
+  function pointerCancel(event: PointerEvent): void {
+    if (drag !== null && event.pointerId === drag.pointer) drag = null;
   }
 
-  /** The dialog's buttons, in order. */
-  function dialogButtons(): HTMLElement[] {
-    return dialog === null ? [] : [...dialog.querySelectorAll<HTMLElement>("button")];
-  }
+  /** Where the line that shows where the slide lands is drawn, in the list's space. */
+  const dropLine = $derived.by(() => {
+    if (drag === null || !drag.active) return null;
+    const all = items();
+    if (all.length === 0) return null;
+    const gap = drag.gap;
+    const item = all[Math.min(gap, all.length - 1)]!;
+    return gap < all.length ? item.offsetTop - 3 : item.offsetTop + item.offsetHeight + 1;
+  });
 
-  /**
-   * While the dialog is open it is modal for the keyboard: Tab and Shift+Tab
-   * go round its buttons, Escape closes it wherever the focus is, and no other
-   * key reaches the canvas or the panel behind it.
-   */
-  function windowKey(event: KeyboardEvent): void {
-    if (deleting === null) return;
-    const buttons = dialogButtons();
-    const inside =
-      dialog !== null && event.target instanceof Node && dialog.contains(event.target);
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      closeDialog();
-      return;
-    }
-    if (event.key === "Tab") {
-      event.preventDefault();
-      event.stopPropagation();
-      if (buttons.length === 0) return;
-      const at = buttons.indexOf(document.activeElement as HTMLElement);
-      const step = event.shiftKey ? -1 : 1;
-      buttons[(at + step + buttons.length) % buttons.length]!.focus();
-      return;
-    }
-    if (!inside) {
-      event.preventDefault();
-      event.stopPropagation();
-      buttons[0]?.focus();
-    }
+  function clickSlide(slide: SlideItem): void {
+    if (dragged) return;
+    goTo(slide);
+    focusCanvas();
   }
-
-  /** The focus may not leave the open dialog (a click behind it, a script). */
-  function windowFocus(event: FocusEvent): void {
-    if (deleting === null || dialog === null) return;
-    if (event.target instanceof Node && dialog.contains(event.target)) return;
-    dialogButtons()[0]?.focus();
-  }
-
-  /**
-   * A press on a button keeps the keyboard focus where it is, and a press on
-   * the dialog's backdrop keeps it in the dialog; a text field being edited
-   * lets it go, so that its change is saved.
-   */
-  function keepFocus(event: MouseEvent): void {
-    const target = event.target;
-    if (!(target instanceof Element)) return;
-    if (target.classList.contains("backdrop")) {
-      event.preventDefault();
-      return;
-    }
-    if (target.closest("button") === null) return;
-    const active = document.activeElement;
-    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)
-      return;
-    event.preventDefault();
-  }
-
-  function focusOnMount(node: HTMLElement): void {
-    node.focus();
-  }
-
-  const selectionSize = $derived(context.services.selection.get().length);
 </script>
 
-<svelte:window onkeydowncapture={windowKey} onfocusin={windowFocus} />
-
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="panel" onmousedown={keepFocus}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section class="panel" aria-labelledby="{uid}-title" onmousedown={keepFocus}>
   <header>
     <h2 id="{uid}-title">{t("galatsa.routes:panel")}</h2>
     <button
       type="button"
       class="icon"
-      aria-label={t("galatsa.routes:close")}
-      title={t("galatsa.routes:close")}
-      onclick={act(() => context.services.panels.close(ROUTES_PANEL))}>×</button
+      aria-label={t("galatsa.routes:fold")}
+      title={t("galatsa.routes:fold")}
+      aria-keyshortcuts="Shift+R"
+      onclick={act(() => services.panels.close(ROUTES_PANEL))}
     >
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M14 6l-6 6 6 6M19 4v16" />
+      </svg>
+    </button>
   </header>
 
-  {#if model.routes.length === 0}
-    <p class="hint">{t("galatsa.routes:no-routes")}</p>
-  {:else}
-    <div class="field">
-      <label for="{uid}-route">{t("galatsa.routes:route")}</label>
+  <div class="paths">
+    {#if model.routes.length === 0}
+      <p class="hint">{t("galatsa.routes:no-routes")}</p>
+    {:else}
+      <div class="field">
+        <label for="{uid}-route">{t("galatsa.routes:route")}</label>
+        <select
+          id="{uid}-route"
+          value={model.route ?? ""}
+          onchange={(e) => {
+            choose(doc, { route: e.currentTarget.value, entry: null });
+            focusCanvas();
+          }}
+        >
+          {#each model.routes as route (route.id)}
+            <option value={route.id}>{route.label}</option>
+          {/each}
+        </select>
+      </div>
+      {#if model.route !== null}
+        {@const route = model.route}
+        <div class="field">
+          <label for="{uid}-route-name">{t("galatsa.routes:route.name")}</label>
+          {#key route}
+            <DraftField
+              id="{uid}-route-name"
+              target={route}
+              value={model.routeName}
+              oncommit={(id, name) => run(ROUTES.renameRoute, { route: id, name })}
+            />
+          {/key}
+        </div>
+      {/if}
+    {/if}
+    <div class="row">
+      <button type="button" onclick={act(() => run(ROUTES.addRoute))}
+        >{t("galatsa.routes:add-route")}</button
+      >
+      {#if model.route !== null}
+        {@const route = model.route}
+        <button type="button" onclick={act(() => run(ROUTES.deleteRoute, { route }))}
+          >{t("galatsa.routes:delete-route")}</button
+        >
+      {/if}
+    </div>
+  </div>
+
+  <div class="scroller">
+    {#if model.slides.length === 0}
+      <p class="hint">{t("galatsa.routes:no-steps")}</p>
+    {:else}
+      <p id="{uid}-hint" class="sr-only">{t("galatsa.routes:slides.hint")}</p>
+      <ol
+        class="slides"
+        class:dragging={drag?.active}
+        bind:this={list}
+        aria-label={t("galatsa.routes:steps")}
+        onpointermove={pointerMove}
+        onpointerup={pointerUp}
+        onpointercancel={pointerCancel}
+      >
+        {#each model.slides as slide, i (slide.entry)}
+          {@const route = model.route!}
+          <li
+            data-entry={slide.entry}
+            class:chosen={i === model.chosenIndex}
+            class:moving={drag?.active && drag.entry === slide.entry}
+            onpointerdown={(e) => press(e, i, slide)}
+          >
+            <button
+              type="button"
+              class="slide"
+              tabindex={i === tabIndex ? 0 : -1}
+              aria-current={i === model.chosenIndex ? "step" : undefined}
+              aria-describedby="{uid}-hint"
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete"
+              onclick={() => clickSlide(slide)}
+              onkeydown={(e) => slideKey(e, i, slide)}
+              onfocus={() => (focusEntry = slide.entry)}
+            >
+              <span class="number">{slide.number}</span>
+              <span class="picture">
+                <Thumbnail
+                  thumbnails={services.thumbnails}
+                  aspect={model.aspect}
+                  read={(size) => slideThumbnail(doc, current(), route, i, size)}
+                />
+                <span class="name">{slide.label}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              class="remove"
+              tabindex="-1"
+              aria-label={t("galatsa.routes:remove-visit")}
+              title={t("galatsa.routes:remove-visit")}
+              onclick={act(() => run(ROUTES.removeVisit, { route, entry: slide.entry }))}
+            >
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </li>
+        {/each}
+      </ol>
+      {#if dropLine !== null}
+        <div class="drop-line" style:top="{dropLine}px" aria-hidden="true"></div>
+      {/if}
+    {/if}
+  </div>
+
+  <footer>
+    <div class="row">
+      <button type="button" onclick={act(() => run(ROUTES.addStopFromView))}
+        ><span class="plus" aria-hidden="true">+</span>{t("galatsa.routes:add-stop-from-view")}</button
+      >
+      {#if can(ROUTES.addStopsFromFrames)}
+        <button type="button" onclick={act(() => run(ROUTES.addStopsFromFrames))}
+          ><span class="plus" aria-hidden="true">+</span>{t(
+            "galatsa.routes:add-stops-from-frames",
+          )}</button
+        >
+      {/if}
+    </div>
+    <div class="field inline">
+      <label for="{uid}-format">{t("galatsa.routes:screen-format")}</label>
       <select
-        id="{uid}-route"
-        value={model.route ?? ""}
+        id="{uid}-format"
+        value={model.format}
         onchange={(e) => {
-          chooseRoute(e.currentTarget.value);
+          run(ROUTES.setScreenFormat, {
+            format: e.currentTarget.value as ScreenFormat,
+          });
           focusCanvas();
         }}
       >
-        {#each model.routes as route (route.id)}
-          <option value={route.id}>{route.label}</option>
+        {#each SCREEN_FORMATS as format (format)}
+          <option value={format}
+            >{t(`galatsa.routes:screen-format.${format.replace(":", "x")}`)}</option
+          >
         {/each}
       </select>
     </div>
-    {#if model.route !== null}
-      {@const route = model.route}
-      <div class="field">
-        <label for="{uid}-route-name">{t("galatsa.routes:route.name")}</label>
-        {#key route}
-          <DraftField
-            id="{uid}-route-name"
-            target={route}
-            value={model.routeName}
-            oncommit={(id, name) => run(ROUTES.renameRoute, { route: id, name })}
-          />
-        {/key}
-      </div>
-    {/if}
-  {/if}
-  <div class="row">
-    <button
-      type="button"
-      class="present"
-      title={t("galatsa.routes:present.hint")}
-      onclick={() => run(ROUTES.presentFromHere)}>{t("galatsa.routes:present")}</button
-    >
-    <button type="button" onclick={act(() => run(ROUTES.addRoute))}
-      >{t("galatsa.routes:add-route")}</button
-    >
-    {#if model.route !== null}
-      {@const route = model.route}
-      <button type="button" onclick={act(() => run(ROUTES.deleteRoute, { route }))}
-        >{t("galatsa.routes:delete-route")}</button
-      >
-    {/if}
-  </div>
-
-  <h3>{t("galatsa.routes:steps")}</h3>
-  {#if model.steps.length === 0}
-    <p class="hint">{t("galatsa.routes:no-steps")}</p>
-  {:else}
-    <ol class="steps" aria-label={t("galatsa.routes:steps")}>
-      {#each model.steps as s, i (s.entry)}
-        <li class:chosen={i === model.chosenIndex}>
-          <button
-            type="button"
-            class="step"
-            aria-current={i === model.chosenIndex ? "step" : undefined}
-            onclick={act(() => goTo(s.entry, s.stop))}
-          >
-            <span class="number">{i + 1}</span>
-            <span class="name">{s.label}</span>
-          </button>
-          <button
-            type="button"
-            class="icon"
-            aria-label={t("galatsa.routes:move-up")}
-            title={t("galatsa.routes:move-up")}
-            disabled={i === 0}
-            onclick={act(() => move(s.entry, i - 1))}>↑</button
-          >
-          <button
-            type="button"
-            class="icon"
-            aria-label={t("galatsa.routes:move-down")}
-            title={t("galatsa.routes:move-down")}
-            disabled={i === model.steps.length - 1}
-            onclick={act(() => move(s.entry, i + 1))}>↓</button
-          >
-        </li>
-      {/each}
-    </ol>
-  {/if}
-  <div class="row">
-    <button type="button" onclick={act(() => run(ROUTES.addStopFromView))}
-      >{t("galatsa.routes:add-stop-from-view")}</button
-    >
-    <button
-      type="button"
-      disabled={selectionSize === 0 || !can(ROUTES.addStopsFromFrames)}
-      onclick={act(() => run(ROUTES.addStopsFromFrames))}
-      >{t("galatsa.routes:add-stops-from-frames")}</button
-    >
-  </div>
-  {#if model.existing.length > 0}
-    <div class="row">
-      <div class="field grow">
-        <label for="{uid}-existing">{t("galatsa.routes:existing")}</label>
-        <select
-          id="{uid}-existing"
-          bind:value={existingStop}
-          onchange={() => focusCanvas()}
+    {#if model.outside.length > 0}
+      <details class="outside">
+        <summary
+          >{t("galatsa.routes:slides.outside", { count: model.outside.length })}</summary
         >
-          <option value=""></option>
-          {#each model.existing as stop (stop.id)}
-            <option value={stop.id}>{stop.label}</option>
-          {/each}
-        </select>
-      </div>
-      <button type="button" disabled={existingStop === ""} onclick={act(addExisting)}
-        >{t("galatsa.routes:add-visit")}</button
-      >
-    </div>
-  {/if}
-
-  {#if model.chosen !== null && model.stop !== null && model.route !== null}
-    {@const chosen = model.chosen}
-    {@const route = model.route}
-    <section aria-labelledby="{uid}-stop">
-      <h3 id="{uid}-stop">{t("galatsa.routes:selected-stop")}</h3>
-      <div class="field">
-        <label for="{uid}-stop-name">{t("galatsa.routes:stop.name")}</label>
-        {#key chosen.stop}
-          <DraftField
-            id="{uid}-stop-name"
-            target={chosen.stop}
-            value={model.stop.name}
-            oncommit={(stop, name) => run(ROUTES.renameStop, { stop, name })}
-          />
-        {/key}
-      </div>
-      <p class="hint">
-        {t("galatsa.routes:used-in", {
-          count: model.usedIn,
-        })}{#if model.stop.view.kind === "frame"}
-          · {t("galatsa.routes:frame-stop")}{/if}
-      </p>
-      <div class="row">
-        <button type="button" onclick={act(() => goTo(chosen.entry, chosen.stop))}
-          >{t("galatsa.routes:go-to-stop")}</button
-        >
-        <button
-          type="button"
-          onclick={act(() => run(ROUTES.updateStopView, { stop: chosen.stop }))}
-          >{t("galatsa.routes:update-stop-view")}</button
-        >
-        {#if model.visits > 1}
-          <button
-            type="button"
-            onclick={act(() =>
-              run(ROUTES.copyStopForRoute, { route, entry: chosen.entry }),
-            )}>{t("galatsa.routes:copy-stop-for-route")}</button
-          >
-        {/if}
-      </div>
-
-      <div class="field">
-        <label for="{uid}-speed">{t("galatsa.routes:speed")}</label>
-        <select
-          id="{uid}-speed"
-          value={model.speed}
-          onchange={(e) =>
-            run(ROUTES.setStopSpeed, {
-              stop: chosen.stop,
-              speed: (e.currentTarget as HTMLSelectElement).value as StopSpeed,
-            })}
-        >
-          {#each STOP_SPEEDS as speed (speed)}
-            <option value={speed}>{t(`galatsa.routes:speed.${speed}`)}</option>
-          {/each}
-          {#if model.speed === "other"}
-            <option value="other" disabled>{t("galatsa.routes:speed.other")}</option>
-          {/if}
-        </select>
-      </div>
-
-      <h4>{t("galatsa.routes:visibility")}</h4>
-      <div class="row">
-        <button
-          type="button"
-          disabled={selectionSize === 0}
-          onclick={act(() =>
-            run(ROUTES.setVisibility, { stop: chosen.stop, action: "show" }),
-          )}>{t("galatsa.routes:show-here")}</button
-        >
-        <button
-          type="button"
-          disabled={selectionSize === 0}
-          onclick={act(() =>
-            run(ROUTES.setVisibility, { stop: chosen.stop, action: "hide" }),
-          )}>{t("galatsa.routes:hide-here")}</button
-        >
-        <button
-          type="button"
-          disabled={selectionSize === 0}
-          onclick={act(() =>
-            run(ROUTES.setVisibility, { stop: chosen.stop, action: null }),
-          )}>{t("galatsa.routes:clear-here")}</button
-        >
-      </div>
-      {#if model.visibility.length === 0}
-        <p class="hint">{t("galatsa.routes:visibility.none")}</p>
-      {:else}
-        <ul class="changes">
-          {#each model.visibility as change (change.id)}
+        <ul aria-label={t("galatsa.routes:existing")}>
+          {#each model.outside as stop (stop.id)}
             <li>
-              <span class="name">{change.label}</span>
-              <span class="action"
-                >{change.action === "show"
-                  ? t("galatsa.routes:visibility.show")
-                  : t("galatsa.routes:visibility.hide")}</span
-              >
+              <span class="name">{stop.label}</span>
               <button
                 type="button"
-                class="icon"
-                aria-label={t("galatsa.routes:visibility.remove")}
-                title={t("galatsa.routes:visibility.remove")}
-                onclick={act(() =>
-                  run(ROUTES.setVisibility, {
-                    stop: chosen.stop,
-                    ids: [change.id],
-                    action: null,
-                  }),
-                )}>×</button
+                aria-label="{t('galatsa.routes:add-visit')}: {stop.label}"
+                title={t("galatsa.routes:add-visit")}
+                onclick={act(() => addOutside(stop.id))}
+                >{t("galatsa.routes:add-visit.short")}</button
               >
             </li>
           {/each}
         </ul>
-      {/if}
-
-      <div class="field">
-        <label for="{uid}-notes">{t("galatsa.routes:notes")}</label>
-        {#key chosen.stop}
-          <DraftField
-            id="{uid}-notes"
-            target={chosen.stop}
-            value={model.notes}
-            multiline
-            oncommit={(stop, text) => run(ROUTES.setStopNotes, { stop, text })}
-          />
-        {/key}
-      </div>
-      <div class="row">
-        <button
-          type="button"
-          onclick={act(() => run(ROUTES.removeVisit, { route, entry: chosen.entry }))}
-          >{t("galatsa.routes:remove-visit")}</button
-        >
-        <button type="button" class="danger" onclick={() => askDelete(chosen.stop)}
-          >{t("galatsa.routes:delete-stop")}</button
-        >
-      </div>
-    </section>
-  {/if}
-</div>
-
-{#if deleting !== null}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="backdrop" onmousedown={keepFocus}>
-    <div
-      bind:this={dialog}
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="{uid}-delete"
-      aria-describedby="{uid}-delete-text"
-      class="dialog"
-      tabindex="-1"
-    >
-      <h2 id="{uid}-delete">{t("galatsa.routes:delete.title")}</h2>
-      <p id="{uid}-delete-text">
-        {t("galatsa.routes:delete.used", { count: deletingCount })}
-      </p>
-      <div class="row end">
-        <button type="button" use:focusOnMount onclick={closeDialog}
-          >{t("galatsa.routes:cancel")}</button
-        >
-        <button type="button" class="danger" onclick={confirmDelete}
-          >{t("galatsa.routes:delete.confirm")}</button
-        >
-      </div>
-    </div>
-  </div>
-{/if}
+      </details>
+    {/if}
+  </footer>
+</section>
 
 <style>
   .panel {
+    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px;
-    background: #fff;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    font-size: 13px;
   }
   header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 8px 8px 4px 12px;
   }
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: 15px;
   }
-  h3,
-  h4 {
-    margin: 4px 0 0;
-    font-size: 13px;
-    color: #475569;
+  .paths {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 12px 8px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .scroller {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 8px 8px 8px 4px;
+  }
+  footer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 12px;
+    border-top: 1px solid #e2e8f0;
+    max-height: 45%;
+    overflow: auto;
   }
   .hint {
     margin: 0;
+    padding: 0 8px;
     color: #64748b;
-    font-size: 13px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .field {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    font-size: 13px;
   }
-  .grow {
-    flex: 1;
-    min-width: 0;
+  .field.inline {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
   }
   select {
     font: inherit;
-    padding: 4px 6px;
+    padding: 3px 6px;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
+    min-width: 0;
   }
   .row {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    align-items: flex-end;
-  }
-  .end {
-    justify-content: flex-end;
   }
   button {
     font: inherit;
-    padding: 4px 8px;
+    padding: 3px 8px;
     border: 1px solid #cbd5e1;
     border-radius: 4px;
     background: #f8fafc;
     color: inherit;
     cursor: pointer;
   }
-  button:disabled {
-    opacity: 0.5;
-    cursor: default;
+  button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
   }
   button.icon {
-    padding: 2px 6px;
-    background: transparent;
+    display: grid;
+    place-items: center;
+    padding: 3px;
+    border-color: transparent;
+    background: none;
   }
-  button.danger {
-    border-color: #fca5a5;
-    color: #b91c1c;
+  button.icon:hover {
+    background: #f1f5f9;
   }
-  .steps,
-  .changes {
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .slides {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 6px;
   }
-  .steps li,
-  .changes li {
+  .slides.dragging {
+    cursor: grabbing;
+  }
+  .slides li {
+    position: relative;
+  }
+  .slides li.moving {
+    opacity: 0.45;
+  }
+  .slide {
+    width: 100%;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 4px;
+    padding: 4px 6px 4px 2px;
+    border-color: transparent;
+    background: none;
+    text-align: left;
   }
-  .steps li.chosen .step {
+  .slide:hover {
+    background: #f8fafc;
+  }
+  li.chosen .slide {
     border-color: #db2777;
     background: #fdf2f8;
   }
-  .step {
+  .number {
+    flex: 0 0 1.5rem;
+    text-align: right;
+    color: #7c3aed;
+    font-weight: 600;
+    padding-top: 2px;
+  }
+  .picture {
     flex: 1;
     min-width: 0;
     display: flex;
-    gap: 8px;
-    text-align: left;
-  }
-  .number {
-    color: #7c3aed;
-    font-weight: 600;
+    flex-direction: column;
+    gap: 3px;
   }
   .name {
-    flex: 1;
-    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .action {
-    color: #475569;
-    font-size: 12px;
-  }
-  .backdrop {
-    position: fixed;
-    inset: 0;
+  .remove {
+    position: absolute;
+    top: 8px;
+    right: 10px;
     display: grid;
     place-items: center;
-    background: rgba(15, 23, 42, 0.25);
-    z-index: 10;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.92);
+    opacity: 0;
   }
-  .dialog {
-    max-width: min(28rem, calc(100% - 32px));
-    padding: 16px 20px;
-    background: #fff;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  .slides li:hover .remove,
+  .slides li:focus-within .remove {
+    opacity: 1;
+  }
+  .slides.dragging .remove {
+    opacity: 0;
+  }
+  .drop-line {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 3px;
+    border-radius: 2px;
+    background: #2563eb;
+    pointer-events: none;
+  }
+  .plus {
+    margin-inline-end: 4px;
+    font-weight: 600;
+  }
+  .outside summary {
+    cursor: pointer;
+    color: #475569;
+  }
+  .outside ul {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 2px;
   }
-  .dialog p {
-    margin: 0;
+  .outside li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .outside .name {
+    flex: 1;
+    min-width: 0;
   }
 </style>

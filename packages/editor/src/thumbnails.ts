@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The editor's thumbnail service (docs/adr/0018): pictures of regions of the
+// open document, drawn by the renderer's `Thumbnails` over the document as it
+// is (a scene of the live resolver without the preview of a gesture), with
+// the viewing parts of the extensions, the document's images and the
+// program's text. Made when the first picture is asked for; the renderer
+// behind it is told of every change of the elements, and the requests are
+// read again after every update of the document (a slide's region or what it
+// hides may have changed).
+
+import type { LiveResolver } from "@galatsa/core";
+import type { Label, ViewHost } from "@galatsa/extension-api";
+import type { ThumbnailService } from "@galatsa/extension-api/editing";
+import type { MessageValues } from "@galatsa/i18n";
+import {
+  Thumbnails,
+  type ImageSource,
+  type SceneAssets,
+  type ThumbnailScheduler,
+} from "@galatsa/renderer";
+import type * as Y from "yjs";
+import { EditorScene } from "./scene-source.ts";
+
+export interface EditorThumbnailOptions {
+  readonly doc: Y.Doc;
+  readonly live: LiveResolver;
+  readonly host: ViewHost;
+  readonly viewing: { readonly images?: ImageSource; readonly assets: SceneAssets };
+  readonly t: (label: Label, values?: MessageValues) => string;
+  readonly background?: string;
+  readonly schedule?: ThumbnailScheduler;
+}
+
+/** The service, and how to end it with the editor. */
+export interface EditorThumbnails {
+  readonly service: ThumbnailService;
+  /** The pictures' drawer, once one was asked for (for tests and measuring). */
+  readonly current: Thumbnails | null;
+  dispose(): void;
+}
+
+export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbnails {
+  let thumbnails: Thumbnails | null = null;
+  const stops: Array<() => void> = [];
+  let disposed = false;
+
+  const make = (): Thumbnails => {
+    if (thumbnails !== null) return thumbnails;
+    const made = new Thumbnails({
+      host: options.host,
+      scene: new EditorScene(options.doc, options.live),
+      ...options.viewing,
+      t: options.t,
+      background: options.background ?? "#ffffff",
+      ...(options.schedule ? { schedule: options.schedule } : {}),
+    });
+    stops.push(
+      options.live.subscribe((changes) =>
+        made.changed([...changes.added, ...changes.changed, ...changes.removed]),
+      ),
+    );
+    // Slides and paths are not elements: their changes come as updates.
+    const update = (): void => made.refreshAll();
+    options.doc.on("update", update);
+    stops.push(() => options.doc.off("update", update));
+    thumbnails = made;
+    return made;
+  };
+
+  return {
+    service: {
+      watch(read, deliver) {
+        if (disposed) return { shown() {}, refresh() {}, dispose() {} };
+        return make().watch(read, deliver);
+      },
+    },
+    get current() {
+      return thumbnails;
+    },
+    dispose() {
+      disposed = true;
+      for (const stop of stops.splice(0)) stop();
+      thumbnails?.dispose();
+      thumbnails = null;
+    },
+  };
+}

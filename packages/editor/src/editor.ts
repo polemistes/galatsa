@@ -51,6 +51,7 @@ import {
   type Canvas2D,
   type ImageSource,
   type SceneAssets,
+  type ThumbnailScheduler,
   type Viewport,
 } from "@galatsa/renderer";
 import type * as Y from "yjs";
@@ -86,6 +87,7 @@ import {
   type StateChange,
 } from "./services.ts";
 import { TextEditController, type TextSessionFactory } from "./text-edit.ts";
+import { editorThumbnails, type EditorThumbnails } from "./thumbnails.ts";
 import { ToolController } from "./tools.ts";
 import {
   IMPORT_CASCADE,
@@ -132,6 +134,8 @@ export interface EditorOptions {
   readonly textSessions?: TextSessionFactory;
   /** The user's setting for motion (the program's user settings); default "system". */
   readonly motion?: () => MotionPreference;
+  /** When thumbnails are drawn; default the browser's idle time. */
+  readonly thumbnailSchedule?: ThumbnailScheduler;
 }
 
 /** A pointer event as the editor takes it: a position in CSS pixels of the drawing area. */
@@ -225,6 +229,8 @@ export class Editor {
   /** What a second view of the document (the player, when presenting) draws images from. */
   readonly viewing: { readonly images?: ImageSource; readonly assets: SceneAssets };
   readonly services: EditorServices;
+  /** The pictures of the path panel's slides (thumbnails.ts, docs/adr/0018). */
+  readonly thumbnails: EditorThumbnails;
   readonly tools: ToolController;
   /** In-place text editing (text-edit.ts, docs/adr/0011). */
   readonly textEdit: TextEditController;
@@ -316,6 +322,16 @@ export class Editor {
     });
     this.renderer.setScene(this.scene);
     this.renderer.setCamera(this.#state.camera);
+    this.thumbnails = editorThumbnails({
+      doc,
+      live: this.live,
+      host: options.host,
+      viewing: this.viewing,
+      t: (label: Label, values?: MessageValues) => this.i18n.t(label, values),
+      background: options.background ?? "#ffffff",
+      ...(options.thumbnailSchedule ? { schedule: options.thumbnailSchedule } : {}),
+    });
+    this.#cleanup.push(() => this.thumbnails.dispose());
     this.renderer.setOverlay((ctx) => this.#drawOverlay(ctx));
     this.#cleanup.push(
       this.live.subscribe((changes) => {
@@ -358,6 +374,7 @@ export class Editor {
         present: (request) => this.present(request),
         presenting: () => this.#presenting !== null,
         motionPreference: () => options.motion?.() ?? "system",
+        thumbnails: this.thumbnails.service,
         text: {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),

@@ -169,6 +169,45 @@ export interface MotionService {
   preference(): MotionPreference;
 }
 
+/** What a thumbnail shows (docs/adr/0018). */
+export interface ThumbnailRequest {
+  /** The region of the canvas, fitted into the picture and centred, as a camera would show it. */
+  readonly region: { readonly space: ElementId | null; readonly rect: Rect };
+  /** Elements left out, with everything inside them (what a slide hides). */
+  readonly hidden?: ReadonlySet<ElementId>;
+  /** The picture's size in pixels (whole numbers). */
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A thumbnail being kept up to date. */
+export interface ThumbnailWatch {
+  /** Whether the picture is on screen now; only those are drawn. Default true. */
+  shown(visible: boolean): void;
+  /** What the request reads may have changed: it is read again, and drawn if it did. */
+  refresh(): void;
+  /** Stops; the last picture's URL is let go. */
+  dispose(): void;
+}
+
+/**
+ * Pictures of regions of the document (docs/adr/0018): the thumbnails of the
+ * path panel. They are drawn with the renderer while the editor is idle, one
+ * at a time, only while shown, and again after the document changes, so that
+ * editing does not stutter.
+ */
+export interface ThumbnailService {
+  /**
+   * Keeps a picture of what `read()` asks for. `deliver` gets a URL an image
+   * element can show (valid until the next is delivered or the watch is
+   * disposed), or null when `read()` gives null.
+   */
+  watch(
+    read: () => ThumbnailRequest | null,
+    deliver: (url: string | null) => void,
+  ): ThumbnailWatch;
+}
+
 /**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
@@ -191,4 +230,5 @@ export interface EditorServices {
   readonly notices: NoticeService;
   readonly presentation: PresentationService;
   readonly motion: MotionService;
+  readonly thumbnails: ThumbnailService;
 }

@@ -27,6 +27,7 @@ import {
   removeRouteEntry,
   removeStop,
   renameRoute,
+  setSetting,
   renameStop,
   setStopTransition,
   setRouteEntryStop,
@@ -54,6 +55,12 @@ import {
   type StopsAndRoutes,
 } from "./model.ts";
 import { isStopSpeed, transitionForSpeed, type StopSpeed } from "./speed.ts";
+import {
+  isScreenFormat,
+  SCREEN_FORMAT_SETTING,
+  screenFormatOf,
+  type ScreenFormat,
+} from "./format.ts";
 import { choose, currentChoice } from "./state.ts";
 
 export { ROUTES_EXTENSION };
@@ -79,10 +86,18 @@ export const ROUTES = {
   goToStop: `${ROUTES_EXTENSION}/go-to-stop`,
   present: `${ROUTES_EXTENSION}/present`,
   presentFromHere: `${ROUTES_EXTENSION}/present-from-here`,
+  presentWithNotes: `${ROUTES_EXTENSION}/present-with-notes`,
+  setScreenFormat: `${ROUTES_EXTENSION}/set-screen-format`,
 } as const;
 
-/** The panel's id. */
+/** The toolbar group of the ways to present: the editor's "Present" button and its menu. */
+export const PRESENT_GROUP = "present";
+
+/** The path panel's id. */
 export const ROUTES_PANEL = `${ROUTES_EXTENSION}/routes`;
+
+/** The id of the chosen slide's panel, in the properties column. */
+export const STOP_PANEL = `${ROUTES_EXTENSION}/slide`;
 
 /** A frame stop shows the frame with this margin, as a share of its larger side. */
 export const FRAME_STOP_PADDING = 0;
@@ -637,8 +652,17 @@ function presentArgsOk(ctx: CommandContext, args: unknown): boolean {
 }
 
 /** Starts presenting through the editor's service; a command that could not start says so. */
-function present(ctx: CommandContext, route: RouteId | null, step: number): void {
-  const started = ctx.services.presentation.start({ route, step });
+function present(
+  ctx: CommandContext,
+  route: RouteId | null,
+  step: number,
+  notes = false,
+): void {
+  const started = ctx.services.presentation.start({
+    route,
+    step,
+    ...(notes ? { notes } : {}),
+  });
   if (!started) throw new Error("The presentation did not start");
 }
 
@@ -653,7 +677,7 @@ const presentCommand = defineCommand<PresentArgs | undefined, void>({
   // F5, as in other presentation programs. Not Alt with a letter (E10).
   shortcuts: ["F5"],
   quick: true,
-  toolbar: "panels",
+  toolbar: PRESENT_GROUP,
   icon: "present",
   undoable: false,
   enabled: (ctx, args) => presentArgsOk(ctx, args) && !ctx.services.presentation.active(),
@@ -696,12 +720,52 @@ const presentFromHere = defineCommand<unknown, void>({
   label: label("present-from-here"),
   shortcuts: ["Shift+F5"],
   quick: true,
+  toolbar: PRESENT_GROUP,
   undoable: false,
   enabled: (ctx) => !ctx.services.presentation.active(),
   execute(ctx) {
     const sr = readRoutes(ctx.doc);
     const choice = currentChoice(ctx.doc, sr);
     present(ctx, choice.route, playedStep(ctx, sr, choice.route, choice.entry));
+  },
+});
+
+/**
+ * Presents the route shown from its first slide with the notes window: the
+ * window is opened first and full screen asked for after it, since a new
+ * window takes the browser out of full screen (docs/adr/0015).
+ */
+const presentWithNotes = defineCommand<unknown, void>({
+  name: "present-with-notes",
+  label: label("present-with-notes"),
+  quick: true,
+  toolbar: PRESENT_GROUP,
+  undoable: false,
+  enabled: (ctx) => !ctx.services.presentation.active(),
+  execute(ctx) {
+    const route = currentChoice(ctx.doc, readRoutes(ctx.doc)).route;
+    present(ctx, route, 0, true);
+  },
+});
+
+export interface ScreenFormatArgs {
+  readonly format: ScreenFormat;
+}
+
+/**
+ * Sets the presentation's screen format (format.ts), the shape of the
+ * thumbnails. One undo step, and none when it is the format already.
+ */
+const setScreenFormat = defineCommand<ScreenFormatArgs, void>({
+  name: "set-screen-format",
+  label: label("set-screen-format"),
+  undoLabel: label("set-screen-format.step"),
+  quick: true,
+  enabled: (_ctx, args) => isRecord(args) && isScreenFormat(args.format),
+  execute(ctx, { format }) {
+    if (!isScreenFormat(format)) throw new Error("Not a screen format");
+    if (screenFormatOf(ctx.doc) === format) return;
+    setSetting(ctx.doc, SCREEN_FORMAT_SETTING, format);
   },
 });
 
@@ -713,8 +777,6 @@ const togglePanel = defineCommand<unknown, void>({
   shortcuts: ["Shift+R"],
   quick: true,
   undoable: false,
-  // A button in the editor's toolbar, pressed while the panel is open.
-  toolbar: "panels",
   icon: "route",
   active: (ctx) => ctx.services.panels.isOpen(ROUTES_PANEL),
   execute(ctx) {
@@ -744,6 +806,8 @@ export const routesCommands = [
   goToStop,
   presentCommand,
   presentFromHere,
+  presentWithNotes,
+  setScreenFormat,
 ];
 
 /** The commands by id, so the panel can ask whether one would run (as a menu greys out entries). */
