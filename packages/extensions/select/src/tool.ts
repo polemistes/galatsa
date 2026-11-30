@@ -32,8 +32,8 @@
 // - A padlock (docs/adr/0019): a click on a locked element clears the
 //   selection and shows a small padlock by it, at its upper right corner
 //   (kept on screen); a click on the padlock unlocks the element, as one
-//   undo step, and selects it. A press anywhere else, Escape, a change of
-//   the selection or editing a text hides it. Where the element is locked by a locked
+//   undo step, and selects it. A press anywhere else, a context menu,
+//   Escape, a change of the selection or editing a text hides it. Where the element is locked by a locked
 //   container, the padlock is the container's.
 
 import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
@@ -1174,6 +1174,22 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         ctx.fill(path, HANDLE_FILL);
         ctx.stroke(path, { color: COLOR, width: 1.5 * px });
       }
+    },
+
+    ownsPress(event) {
+      if (event.button !== 0) return false;
+      if (onPadlock(event.world)) return true;
+      const f = frame();
+      if (f === null) return false;
+      if (handleUnder(f, event.world) !== null) return true;
+      // Between the selection's elements, where a drag moves the selection.
+      if (!f.move || !insideBox(f.box, event.world)) return false;
+      const found = services().scene.elementAt(event.world, PICK / zoom());
+      return found === null && nameUnder(event.world, found) === null;
+    },
+
+    dismiss() {
+      hidePadlock();
     },
 
     stop() {

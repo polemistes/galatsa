@@ -20,7 +20,13 @@ import { FRAME_TYPE, type ElementId, type Point, type Rect } from "@galatsa/core
 import type { ContributionId, Label } from "@galatsa/extension-api";
 import type { CanvasPlace } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
-import { CLICK_FRAME, labelAt, shownFrames } from "@galatsa/extension-select";
+import {
+  CLICK_FRAME,
+  insideBox,
+  labelAt,
+  selectionBox,
+  shownFrames,
+} from "@galatsa/extension-select";
 import type { Editor } from "./editor.ts";
 import { RENAME_FRAME } from "./rename-target.ts";
 import { selectableFor } from "./services.ts";
@@ -276,33 +282,19 @@ export function canvasMenuEntries(
   return out;
 }
 
-/** Whether a point on screen is inside the box around the selection (its bounds). */
+/**
+ * Whether a point on screen is between the selection's elements, inside its
+ * box, where a drag moves the selection: the same box as the selection tool's
+ * (an element's own turned box when one is selected), and only where the
+ * selection can be moved.
+ */
 function insideSelection(editor: Editor, point: Point): boolean {
-  if (editor.selection.length === 0) return false;
-  const p = editor.screenToWorld(point);
-  let box: Rect | null = null;
-  for (const id of editor.selection) {
-    const b = editor.services.scene.bounds(id);
-    if (b === null) continue;
-    if (box === null) box = b;
-    else {
-      const x = Math.min(box.x, b.x);
-      const y = Math.min(box.y, b.y);
-      box = {
-        x,
-        y,
-        w: Math.max(box.x + box.w, b.x + b.w) - x,
-        h: Math.max(box.y + box.h, b.y + b.h) - y,
-      };
-    }
-  }
-  return (
-    box !== null &&
-    p.x >= box.x &&
-    p.x <= box.x + box.w &&
-    p.y >= box.y &&
-    p.y <= box.y + box.h
-  );
+  const ids = editor.selection;
+  if (ids.length === 0) return false;
+  const found = selectionBox(editor.services.scene, ids);
+  if (found === null) return false;
+  if (!editor.isEnabled(BASICS.move, { ids: [...ids], dx: 1, dy: 0 })) return false;
+  return insideBox(found.box, editor.screenToWorld(point));
 }
 
 /**
@@ -311,24 +303,37 @@ function insideSelection(editor: Editor, point: Point): boolean {
  * selection tool (docs/adr/0014), where no element is hit there.
  */
 export function elementForMenu(editor: Editor, point: Point): ElementId | null {
+  return menuTarget(editor, point).id;
+}
+
+/** What a right click is on, and whether it is a frame's background (not its name). */
+function menuTarget(
+  editor: Editor,
+  point: Point,
+): { readonly id: ElementId | null; readonly background: boolean } {
   const found = editor.renderer.hitTest(point.x, point.y, { tolerance: PICK });
   const hit = found === null ? null : selectableFor(editor.live, found);
-  if (hit !== null && editor.live.get(hit)?.type !== FRAME_TYPE) return hit;
+  if (hit !== null && editor.live.get(hit)?.type !== FRAME_TYPE)
+    return { id: hit, background: false };
   const name = labelAt(
     editor.doc,
     shownFrames(editor.services, editor.doc),
     editor.screenToWorld(point),
     editor.services.camera.get().zoom,
   );
-  return name ?? hit;
+  if (name !== null) return { id: name, background: false };
+  return { id: hit, background: hit !== null };
 }
 
 /**
  * Opens the menu at a point on screen (CSS pixels of the canvas). An element
- * there that is not selected is selected first. Inside the box around the
- * selection (between its elements), the menu acts on the selection. Elsewhere
- * on empty canvas the selection is cleared, as a click there clears it, and
- * the canvas's menu opens.
+ * there that is not selected is selected first, and so is a frame by its
+ * name. Inside the box of the selection (between its elements), the menu
+ * acts on the selection. Elsewhere on empty canvas, and on the background of
+ * a frame that is not selected (where a drag moves the canvas), the
+ * selection is cleared, as a click on empty canvas clears it, and the
+ * canvas's menu opens, for the place in the frame. A locked frame's
+ * background is selected, so that it can be unlocked.
  */
 export function openContextMenu(
   editor: Editor,
@@ -336,8 +341,15 @@ export function openContextMenu(
   clipboard: MenuClipboard,
 ): void {
   if (!editor.inputEnabled) return;
-  const hit = elementForMenu(editor, point);
-  if (hit === null && !insideSelection(editor, point)) {
+  // A padlock or the like of the tool goes, as with a press elsewhere.
+  editor.tools.dismiss();
+  const target = menuTarget(editor, point);
+  const hit = target.id;
+  const empty =
+    hit === null ||
+    (target.background && !editor.selection.includes(hit) && !editor.live.isLocked(hit));
+  const inside = insideSelection(editor, point);
+  if (empty && !inside) {
     if (editor.selection.length > 0) editor.services.selection.set([]);
     const place = editor.canvasPlace(point);
     editor.contextMenu.open(
@@ -347,7 +359,9 @@ export function openContextMenu(
     );
     return;
   }
-  if (hit !== null && !editor.selection.includes(hit))
+  // Between the selection's elements, on a frame's background, the menu is
+  // the selection's.
+  if (hit !== null && !(empty && inside) && !editor.selection.includes(hit))
     editor.services.selection.set([hit]);
   editor.contextMenu.open(point.x, point.y, menuEntries(editor, clipboard));
 }

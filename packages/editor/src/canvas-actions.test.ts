@@ -21,6 +21,7 @@ import {
   CLICK_FRAME,
   FRAME_TOOL,
   LABEL_HEIGHT,
+  padlockCentre,
   SELECT_TOOL,
 } from "@galatsa/extension-select";
 import { TEXT_COMMANDS, TEXT_TYPE, textExtension } from "@galatsa/extension-text";
@@ -139,6 +140,11 @@ function texts(editor: Editor): ElementId[] {
   );
 }
 
+function click(editor: Editor, x: number, y: number): void {
+  editor.pointerDown(pointer(x, y));
+  editor.pointerUp(pointer(x, y));
+}
+
 function doubleClick(editor: Editor, x: number, y: number): void {
   for (let i = 0; i < 2; i++) {
     editor.pointerDown(pointer(x, y));
@@ -245,6 +251,57 @@ describe("the context menu on empty canvas", () => {
     editor.contextMenu.choose(entries.find((e) => e.key === "new-frame")!);
     expect(editor.live.logicalParentOf(editor.selection[0]!)).toBe(f);
   });
+
+  it("on the background of a frame that is not selected, is the canvas's, in the frame", () => {
+    const editor = make();
+    const f = frame(editor, 200, 100, 400, 300);
+    editor.services.selection.set([]);
+    openContextMenu(editor, { x: 300, y: 200 }, noClipboard);
+    expect(editor.selection).toEqual([]);
+    const entries = editor.contextMenu.state!.entries;
+    expect(entries.map((e) => e.key)).toContain("new-frame");
+    editor.contextMenu.choose(entries.find((e) => e.key === TEXT_COMMANDS.insert)!);
+    const [text] = texts(editor);
+    expect(editor.live.logicalParentOf(text!)).toBe(f);
+    editor.textEdit.end();
+    // A selected frame, and a frame by its name, give the frame's own menu.
+    editor.services.selection.set([f]);
+    openContextMenu(editor, { x: 300, y: 200 }, noClipboard);
+    expect(editor.selection).toEqual([f]);
+    expect(editor.contextMenu.state!.entries.map((e) => e.key)).toContain(
+      BASICS.removeFrame,
+    );
+    editor.services.selection.set([]);
+    openContextMenu(editor, { x: 220, y: 100 - LABEL_HEIGHT / 2 }, noClipboard);
+    expect(editor.selection).toEqual([f]);
+  });
+
+  it("is the selection's in the turned box of one element, the canvas's outside it", () => {
+    const editor = make();
+    const shape = rect(editor, 400, 300, 200, 20);
+    must(editor, BASICS.rotate, { ids: [shape], by: Math.PI / 4 });
+    editor.services.selection.set([shape]);
+    // The corner of the unturned bounds: outside the turned box.
+    openContextMenu(editor, { x: 430, y: 330 }, noClipboard);
+    expect(editor.selection).toEqual([]);
+    expect(editor.contextMenu.state!.entries.map((e) => e.key)).toContain("new-frame");
+  });
+
+  it("hides the padlock, as a press elsewhere does", () => {
+    const editor = make();
+    const shape = rect(editor, 100, 200, 200, 100);
+    must(editor, BASICS.lock, { ids: [shape] });
+    click(editor, 150, 250);
+    openContextMenu(editor, { x: 700, y: 600 }, noClipboard);
+    editor.contextMenu.close();
+    const lock = padlockCentre(
+      editor.services.scene.bounds(shape)!,
+      editor.services.camera.viewport(),
+      1,
+    );
+    click(editor, lock.x, lock.y);
+    expect(editor.live.get(shape)?.locked).toBe(true);
+  });
 });
 
 describe("a double click on empty canvas", () => {
@@ -301,6 +358,49 @@ describe("a double click on empty canvas", () => {
     editor.pointerDown(pointer(150, 150));
     editor.pointerUp(pointer(150, 150));
     expect(texts(editor)).toEqual([]);
+  });
+
+  it("does nothing on a handle: the rotation handle, a corner outside a small shape", () => {
+    const editor = make();
+    const shape = rect(editor, 100, 100, 200, 100);
+    editor.services.selection.set([shape]);
+    // The rotation handle, 24 px above the box.
+    doubleClick(editor, 200, 100 - 24);
+    expect(texts(editor)).toEqual([]);
+    expect(editor.selection).toEqual([shape]);
+    // A 10 px shape: its handles stand on a box of 28 px, outside it.
+    const small = rect(editor, 500, 500, 10, 10);
+    editor.services.selection.set([small]);
+    doubleClick(editor, 505 - 14, 505 - 14);
+    expect(texts(editor)).toEqual([]);
+    expect(editor.selection).toEqual([small]);
+  });
+
+  it("does nothing between the selection's elements, inside its box", () => {
+    const editor = make();
+    const a = rect(editor, 100, 100, 50, 50);
+    const b = rect(editor, 300, 100, 50, 50);
+    editor.services.selection.set([a, b]);
+    doubleClick(editor, 220, 120);
+    expect(texts(editor)).toEqual([]);
+    expect(editor.selection).toEqual([a, b]);
+  });
+
+  it("does nothing on the padlock: a quick click there unlocks", () => {
+    const editor = make();
+    const shape = rect(editor, -500, -500, 2000, 2000);
+    setLocked(editor.doc, shape, true);
+    const lock = padlockCentre(
+      editor.services.scene.bounds(shape)!,
+      editor.services.camera.viewport(),
+      1,
+    );
+    // The padlock is kept on screen near the corner of the view; a click on
+    // the element there shows it, and a second click, at once, takes it.
+    doubleClick(editor, lock.x, lock.y);
+    expect(texts(editor)).toEqual([]);
+    expect(editor.live.get(shape)?.locked).toBe(false);
+    expect(editor.selection).toEqual([shape]);
   });
 
   it("left empty is taken back without an undo step", () => {

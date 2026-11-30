@@ -163,7 +163,9 @@ export type EditorChange =
   | "notice"
   | "text"
   /** A pointer went down on the canvas for the tool, or came up (`pointerActive`). */
-  | "pointer";
+  | "pointer"
+  /** The drawing area changed size (`screen`): a window, a panel made wider. */
+  | "screen";
 
 /**
  * Presents the editor's document: starts the player and returns how to end
@@ -289,6 +291,8 @@ export class Editor {
     readonly y: number;
     /** What the press was on (unlocked), for a double click on empty canvas. */
     readonly hit: ElementId | null;
+    /** The press was on something of the tool's own (a handle, the padlock). */
+    readonly owned: boolean;
   } | null = null;
   /** A press that started text editing: its moves and release are not the tool's. */
   #swallow = false;
@@ -332,7 +336,10 @@ export class Editor {
       ...this.viewing,
       t: (label: Label, values?: MessageValues) => this.i18n.t(label, values),
       background: options.background ?? "#ffffff",
-      onInvalidate: () => this.invalidate(),
+      onInvalidate: () => {
+        this.#screenChanged();
+        this.invalidate();
+      },
       textEditing: domTextEditing,
     });
     this.renderer.setScene(this.scene);
@@ -564,6 +571,7 @@ export class Editor {
   /** Draws the canvas into a 2D context of one's own (tests, an offscreen canvas). */
   attach(ctx: Canvas2D, viewport: Viewport): void {
     this.renderer.attach(ctx, viewport);
+    this.#screenChanged();
     this.invalidate();
   }
 
@@ -579,7 +587,20 @@ export class Editor {
   /** The size of the drawing area changed (with `attach`; a mounted canvas follows by itself). */
   setViewport(viewport: Viewport): void {
     this.renderer.setViewport(viewport);
+    this.#screenChanged();
     this.invalidate();
+  }
+
+  /** The size last told of (`"screen"`), to tell of a change once. */
+  #lastScreen: ScreenSize | null = null;
+
+  /** Tells listeners when the drawing area's size changed (a mounted canvas follows its container). */
+  #screenChanged(): void {
+    const { width, height } = this.renderer.viewport;
+    const last = this.#lastScreen;
+    if (last !== null && last.width === width && last.height === height) return;
+    this.#lastScreen = { width, height };
+    if (last !== null) this.#emit("screen");
   }
 
   /** The size of the drawing area, in CSS pixels. */
@@ -885,7 +906,9 @@ export class Editor {
    * with the caret where the pointer is, and the press is not the tool's.
    * With the selection tool, on empty canvas or a frame's background (not
    * its name), the canvas's double-click action runs there instead (a new
-   * text, docs/adr/0019); a locked element counts as empty canvas.
+   * text, docs/adr/0019); a locked element counts as empty canvas, the
+   * tool's own places (handles, the padlock, the box of the selection
+   * between its elements) do not.
    */
   #doubleClickEdit(e: PointerInput): boolean {
     if (e.button !== 0) return false;
@@ -894,14 +917,18 @@ export class Editor {
     const hit = this.renderer.hitTest(e.x, e.y, {
       accept: (id) => !this.live.isLocked(id),
     });
-    this.#lastPress = { t: now, x: e.x, y: e.y, hit };
+    const owned = this.tools.ownsPress(this.#toolEvent(e));
+    this.#lastPress = { t: now, x: e.x, y: e.y, hit, owned };
     if (last === null || now - last.t > DOUBLE_CLICK_MS) return false;
     if (Math.hypot(e.x - last.x, e.y - last.y) > DOUBLE_CLICK_PX) return false;
     const point = { x: e.x, y: e.y };
     if (hit === null || !this.textEdit.canEdit(hit)) {
       // Both presses on empty canvas (or the same frame's background): not
-      // a click on an element that was locked in between, say.
-      if (last.hit !== hit || !this.#emptyForDoubleClick(point, hit)) return false;
+      // a click on an element that was locked in between, say, nor on a
+      // handle, the padlock or between the selection's elements, which are
+      // the tool's.
+      if (last.hit !== hit || last.owned || owned) return false;
+      if (!this.#emptyForDoubleClick(point, hit)) return false;
       const action = this.canvasActions().find((c) => c.definition.canvas?.doubleClick);
       if (action === undefined) return false;
       this.#lastPress = null;
