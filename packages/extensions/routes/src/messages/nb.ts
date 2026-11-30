@@ -60,6 +60,8 @@ export default {
   "copy-stop-for-route": "Eget bilde for denne stien",
   "copy-stop-for-route.step": "eget bilde for sti",
   "go-to-stop": "Gå til bildet",
+  "jump.reduced-motion":
+    "Kameraet hopper til bildet i stedet for å fly, fordi systemet ber om redusert bevegelse (bevegelsesfri modus).",
   present: "Presenter",
   "present-from-here": "Presenter fra valgt bilde",
   "present.hint":

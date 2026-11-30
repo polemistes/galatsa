@@ -4,7 +4,8 @@
 // built-in transitions (fly, fade, cut; docs/adr/0005, section 7.1) under the
 // comfort guard. The editor has no cross-fade, so a fade shows the start
 // until half way and then the goal; with reduced motion the guard makes every
-// transition such a fade, so the camera never shows other views. Presenting
+// transition such a fade, so the camera never shows other views; when that
+// is because the system asks for it, the first such jump says so. Presenting
 // is the player's (packages/player); this is only for finding one's way
 // while editing.
 //
@@ -24,6 +25,7 @@ import { yLookup } from "@galatsa/core/ydoc";
 import {
   contributionId,
   guardComfort,
+  messageKey,
   readTransitionValue,
   type AnyTransition,
   type CameraMotion,
@@ -37,9 +39,11 @@ import {
   cut,
   fade,
   fly,
+  reducedBySystem,
   resolveComfort,
 } from "@galatsa/extension-transitions";
 import type * as Y from "yjs";
+import { routesMessages } from "./messages/index.ts";
 import { cameraForRegion, screenOf } from "./model.ts";
 
 /** Calls `frame` before the next repaint; returns how to cancel. */
@@ -52,6 +56,11 @@ export interface JumpEnvironment {
   /** Milliseconds, from any fixed start. */
   now(): number;
   readonly comfort: ComfortSettings;
+  /**
+   * Reduced motion is on because the system asks for it (reducedBySystem):
+   * the first jump that cuts where it would have flown says so.
+   */
+  readonly reducedBySystem?: boolean;
 }
 
 const BUILT_IN: ReadonlyMap<string, AnyTransition> = new Map(
@@ -89,6 +98,7 @@ export function browserJumpEnvironment(): JumpEnvironment {
         : null,
     now: () => g.performance?.now() ?? Date.now(),
     comfort: resolveComfort(DEFAULT_COMFORT_PREFERENCES, reduced),
+    reducedBySystem: reducedBySystem(DEFAULT_COMFORT_PREFERENCES, reduced),
   };
 }
 
@@ -138,7 +148,13 @@ export function planJump(
   region: Region,
   transition: Json,
   comfort: ComfortSettings,
-): { readonly goal: CameraView; readonly motion: CameraMotion; readonly to: CameraView } {
+): {
+  readonly goal: CameraView;
+  readonly motion: CameraMotion;
+  readonly to: CameraView;
+  /** The stop's transition is a flight to another view: it moves the camera unless motion is reduced. */
+  readonly flies: boolean;
+} {
   const screen = screenOf(services);
   const goal = cameraForRegion(region, screen);
   const start = services.camera.get();
@@ -158,7 +174,26 @@ export function planJump(
   } catch {
     motion = { duration: 0, frame: () => ({ kind: "view", view: to }) };
   }
-  return { goal, to, motion: guardComfort(motion, from, to, comfort) };
+  return {
+    goal,
+    to,
+    motion: guardComfort(motion, from, to, comfort),
+    flies: definition.name === fly.name && !sameView(from, to),
+  };
+}
+
+/** Editors (by their notice service) that were told why the camera does not fly. */
+const told = new WeakSet<object>();
+
+/**
+ * The first time a jump in this editor cuts where it would have flown because
+ * the system asks for reduced motion, the editor says so: a jump is never
+ * left unexplained.
+ */
+function explainReducedMotion(services: EditorServices): void {
+  if (told.has(services.notices)) return;
+  told.add(services.notices);
+  services.notices.show(messageKey(routesMessages, "jump.reduced-motion"));
 }
 
 /**
@@ -176,6 +211,8 @@ export function jumpTo(
   stopJump(services);
   const env = options.environment ?? browserJumpEnvironment();
   const plan = planJump(doc, services, region, transition, env.comfort);
+  if (options.animate && plan.flies && env.comfort.reducedMotion && env.reducedBySystem)
+    explainReducedMotion(services);
   const schedule = env.schedule;
   const duration = Number.isFinite(plan.motion.duration)
     ? Math.max(0, plan.motion.duration)

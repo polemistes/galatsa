@@ -446,7 +446,7 @@ describe("the route on the canvas", () => {
 });
 
 describe("jumps", () => {
-  function environment(reducedMotion = false) {
+  function environment(reducedMotion = false, reducedBySystem = false) {
     let time = 0;
     const pending: Array<() => void> = [];
     const env: JumpEnvironment = {
@@ -459,6 +459,7 @@ describe("jumps", () => {
       },
       now: () => time,
       comfort: { ...DEFAULT_COMFORT, reducedMotion },
+      reducedBySystem,
     };
     const advance = (ms: number) => {
       time += ms;
@@ -537,6 +538,33 @@ describe("jumps", () => {
       expect([0, 2000]).toContain(t.editor.camera.cx);
     }
     expect(t.editor.camera.cx).toBe(2000);
+    // The user chose reduced motion: nothing to explain.
+    expect(t.editor.notice).toBeNull();
+  });
+
+  it("says once why the camera jumps when the system asks for reduced motion", () => {
+    const t = setup();
+    const stop = twoStops(t);
+    const first = t.must<AddedStop>(ROUTES.addStopFromView);
+    const go = (to: StopId, animate = true) => {
+      const { env, advance, pending } = environment(true, true);
+      t.must(ROUTES.goToStop, { stop: to, environment: env, animate });
+      for (let i = 0; i < 400 && pending.length > 0; i++) advance(16);
+    };
+    // Straight to the goal, without animation: no flight was asked for.
+    go(stop, false);
+    expect(t.editor.notice).toBeNull();
+    // A stop set to fade jumps for its own reason.
+    t.must(ROUTES.setStopSpeed, { stop: first.stop, speed: "fade" });
+    go(first.stop);
+    expect(t.editor.notice).toBeNull();
+    // A flight that becomes a jump: told, once.
+    go(stop);
+    expect(t.editor.notice).toEqual({ message: "galatsa.routes:jump.reduced-motion" });
+    t.editor.dismissNotice();
+    go(first.stop);
+    go(stop);
+    expect(t.editor.notice).toBeNull();
   });
 
   it("stops when the camera is moved by anything else", () => {

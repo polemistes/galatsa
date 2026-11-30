@@ -11,6 +11,8 @@
 import type { CameraView, ElementId, RouteId } from "@galatsa/core";
 import type { ViewHost } from "@galatsa/extension-api";
 import {
+  DEFAULT_COMFORT_PREFERENCES,
+  reducedBySystem,
   watchSystemReducedMotion,
   type ComfortPreferences,
 } from "@galatsa/extension-transitions";
@@ -269,14 +271,14 @@ function start(
   bar.setAttribute("aria-label", t("label"));
 
   let statusTimer = 0;
-  const say = (message: string, stay = false): void => {
+  const say = (message: string, stay = false, ms = STATUS_MS): void => {
     win.clearTimeout(statusTimer);
     status.textContent = message;
     status.hidden = false;
     if (!stay)
       statusTimer = win.setTimeout(() => {
         status.hidden = true;
-      }, STATUS_MS);
+      }, ms);
   };
 
   const withKey = (label: string, key: string): string => t("with-key", { label, key });
@@ -911,6 +913,13 @@ function start(
   if (stopWatching) undo.push(stopWatching);
   if (options.fullscreen) enterFullscreen();
   update();
+  // Reduced motion because the system asks for it: said at the start, so a
+  // cross-fade where the camera would have flown is never left unexplained.
+  if (
+    presentation.state.reducedMotion &&
+    reducedBySystem(options.preferences ?? DEFAULT_COMFORT_PREFERENCES, motion.reduced())
+  )
+    say(t("status.motion.system", { key: "M" }), false, 2 * STATUS_MS);
   wake();
   root.focus({ preventScroll: true });
   kick();

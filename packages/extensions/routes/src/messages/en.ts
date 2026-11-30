@@ -62,6 +62,8 @@ export default {
   "copy-stop-for-route": "Separate slide for this path",
   "copy-stop-for-route.step": "separate slide for a path",
   "go-to-stop": "Go to slide",
+  "jump.reduced-motion":
+    "The camera jumps to the slide instead of flying, because the system asks for reduced motion.",
   present: "Present",
   "present-from-here": "Present from the chosen slide",
   "present.hint":

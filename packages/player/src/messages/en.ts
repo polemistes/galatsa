@@ -29,6 +29,8 @@ export default {
   "status.paused": "The path is paused. {key} goes back to the slide.",
   "status.motion.on": "Reduced motion is on",
   "status.motion.off": "Reduced motion is off",
+  "status.motion.system":
+    "Reduced motion is on because the system asks for less motion. {key} turns it off.",
   "status.laser.on": "The laser pointer is on",
   "status.laser.off": "The laser pointer is off",
   "status.goto": "Go to slide {number}: press Enter",

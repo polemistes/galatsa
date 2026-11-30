@@ -29,6 +29,8 @@ export default {
   "status.paused": "Stien er på pause. {key} går tilbake til bildet.",
   "status.motion.on": "Bevegelsesfri modus er på",
   "status.motion.off": "Bevegelsesfri modus er av",
+  "status.motion.system":
+    "Bevegelsesfri modus er på fordi systemet ber om redusert bevegelse. {key} slår den av.",
   "status.laser.on": "Laserpekeren er på",
   "status.laser.off": "Laserpekeren er av",
   "status.goto": "Gå til bilde {number}: trykk Enter",
