@@ -395,6 +395,21 @@ test("the setting Navigation: Trackpad scrolls with the wheel, Mouse zooms; kept
   await expect(page.locator(".galatsa-canvas")).toBeFocused();
   await corner.getByRole("button", { name: "Mouse" }).click();
 
+  // The wheel over the controls does what it does over the canvas, with
+  // Ctrl too, and the page itself is never zoomed.
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  const over = (await corner.getByRole("button", { name: "Zoom in" }).boundingBox())!;
+  await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
+  start = await camera(page);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(start.zoom);
+  start = await camera(page);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(start.zoom);
+  expect(await page.evaluate(() => window.devicePixelRatio)).toBe(ratio);
+
   expect(errors, browserName).toEqual([]);
 });
 

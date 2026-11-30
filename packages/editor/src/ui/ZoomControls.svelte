@@ -84,6 +84,23 @@
    * button pressed with the keyboard (Enter or Space: a click without a
    * pointer, `detail` 0) keeps the focus, so it can be pressed again.
    */
+  let bar: HTMLDivElement | undefined = $state();
+
+  // The controls lie on the canvas: the wheel over them does what it does
+  // over the canvas (and Ctrl with it never zooms the page). The event is
+  // passed to the canvas, whose handler reads where the pointer is.
+  $effect(() => {
+    const node = bar;
+    if (node === undefined) return;
+    const wheel = (event: WheelEvent): void => {
+      event.preventDefault();
+      const canvas = node.ownerDocument.querySelector(".galatsa-canvas");
+      canvas?.dispatchEvent(new WheelEvent("wheel", event));
+    };
+    node.addEventListener("wheel", wheel, { passive: false });
+    return () => node.removeEventListener("wheel", wheel);
+  });
+
   function pressed(event: MouseEvent): void {
     if (event.detail > 0) editor.focusCanvas();
   }
@@ -93,7 +110,12 @@
   }
 </script>
 
-<div class="galatsa-zoom" role="toolbar" aria-label={t("editor:zoom.label")}>
+<div
+  class="galatsa-zoom"
+  role="toolbar"
+  aria-label={t("editor:zoom.label")}
+  bind:this={bar}
+>
   <div class="group" role="group" aria-label={t("editor:settings.navigation")}>
     {#each CHOICES as choice (choice.id)}
       {@const name = t(`editor:settings.navigation.${choice.id}`)}
