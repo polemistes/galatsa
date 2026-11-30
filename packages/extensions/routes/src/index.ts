@@ -79,7 +79,10 @@ export {
 } from "./model.ts";
 export {
   KNOB_OFFSET,
+  dragDistance,
   knobPoint,
+  markPoint,
+  STACK_STEP,
   MARK,
   pathTool,
   plusPoint,

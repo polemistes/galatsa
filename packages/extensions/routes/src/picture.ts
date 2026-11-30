@@ -23,7 +23,13 @@ import {
 } from "@galatsa/core";
 import type * as Y from "yjs";
 import { aspectOf, screenFormatOf } from "./format.ts";
-import { readRoutes, resolverOf, routeSteps, type StopsAndRoutes } from "./model.ts";
+import {
+  entryOrder,
+  readRoutes,
+  resolverOf,
+  routeSteps,
+  type StopsAndRoutes,
+} from "./model.ts";
 import { currentChoice, storedChoice } from "./state.ts";
 
 /** A slide of the path, as the canvas shows it. */
@@ -42,6 +48,14 @@ export interface PictureSlide {
   /** What a screen of the presentation's format shows of it, in root space. */
   readonly shown: Rect;
   readonly centre: Point;
+  /**
+   * How many slides before it in the path have the same centre (the same
+   * element twice, two overviews): its mark is drawn that many steps below the
+   * centre, so that every mark can be reached.
+   */
+  readonly stack: number;
+  /** How many slides before it show a rectangle with the same corner: its number is moved aside. */
+  readonly tagStack: number;
 }
 
 /** A free area that is not in the path shown: drawn dashed, without a number. */
@@ -60,6 +74,13 @@ export interface PathPicture {
   readonly outside: readonly PictureArea[];
   /** Width over height of the presentation's screen. */
   readonly aspect: number;
+  /**
+   * The last entry of the path, whatever it shows (also one that shows
+   * nothing now): what a slide put last comes after. Null for none.
+   */
+  readonly lastEntry: RouteEntryId | null;
+  /** The element the last step of the path follows, if it follows one. */
+  readonly lastFollows: ElementId | null;
 }
 
 /**
@@ -108,8 +129,18 @@ export function pictureOf(doc: Y.Doc, sr: StopsAndRoutes): PathPicture {
   const slides: PictureSlide[] = [];
   let chosen = -1;
   const visited = new Set<StopId>();
+  let lastEntry: RouteEntryId | null = null;
+  let lastFollows: ElementId | null = null;
+  /** Whether two points are the same, within what float64 arithmetic leaves. */
+  const same = (a: Point, b: Point): boolean =>
+    Math.abs(a.x - b.x) <= 1e-9 * Math.max(1, Math.abs(a.x)) &&
+    Math.abs(a.y - b.y) <= 1e-9 * Math.max(1, Math.abs(a.y));
   if (choice.route !== null) {
-    routeSteps(sr, choice.route).forEach((step, i) => {
+    lastEntry = entryOrder(sr, choice.route).at(-1) ?? null;
+    const steps = routeSteps(sr, choice.route);
+    const lastView = steps.length > 0 ? sr.stops[steps.at(-1)!.stop]?.view : undefined;
+    lastFollows = lastView?.kind === "element" ? lastView.element : null;
+    steps.forEach((step, i) => {
       visited.add(step.stop);
       const region = stopRegion(sr, r, step.stop);
       if (region === null) return;
@@ -117,6 +148,8 @@ export function pictureOf(doc: Y.Doc, sr: StopsAndRoutes): PathPicture {
       const world = regionToWorld(r, region);
       const shown = fitToAspect(world, aspect);
       if (step.entry === choice.entry) chosen = slides.length;
+      const centre = { x: world.x + world.w / 2, y: world.y + world.h / 2 };
+      const corner = { x: shown.x, y: shown.y };
       slides.push({
         entry: step.entry,
         stop: step.stop,
@@ -126,7 +159,11 @@ export function pictureOf(doc: Y.Doc, sr: StopsAndRoutes): PathPicture {
         region,
         world,
         shown,
-        centre: { x: world.x + world.w / 2, y: world.y + world.h / 2 },
+        centre,
+        stack: slides.filter((other) => same(other.centre, centre)).length,
+        tagStack: slides.filter((other) =>
+          same({ x: other.shown.x, y: other.shown.y }, corner),
+        ).length,
       });
     });
   }
@@ -139,5 +176,5 @@ export function pictureOf(doc: Y.Doc, sr: StopsAndRoutes): PathPicture {
     const world = regionToWorld(r, region);
     outside.push({ stop: id, region, world, shown: fitToAspect(world, aspect) });
   }
-  return { route: choice.route, slides, chosen, outside, aspect };
+  return { route: choice.route, slides, chosen, outside, aspect, lastEntry, lastFollows };
 }

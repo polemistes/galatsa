@@ -9,7 +9,7 @@
 // world unit.
 
 import { fitToAspect, type ElementId, type Rect } from "@galatsa/core";
-import { setStopView } from "@galatsa/core/ydoc";
+import { addStop, insertRouteEntry, setStopView } from "@galatsa/core/ydoc";
 import { Editor, loadExtensions, menuEntries, openContextMenu } from "@galatsa/editor";
 import { BASICS } from "@galatsa/extension-basics";
 import { fixturesExtension, visibleState } from "@galatsa/extension-basics/testing";
@@ -18,6 +18,7 @@ import { FRAME_TOOL, SELECT_TOOL } from "@galatsa/extension-select";
 import { TEXT_COMMANDS, TEXT_TYPE, textExtension } from "@galatsa/extension-text";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
 import { viewOfRegion } from "@galatsa/player";
+import type { DrawContext, Path } from "@galatsa/extension-api";
 import type { Canvas2D } from "@galatsa/renderer";
 import { afterEach, describe, expect, it } from "vitest";
 import * as Y from "yjs";
@@ -36,7 +37,8 @@ import {
   routesExtension,
   type AddedStop,
 } from "./index.ts";
-import { routeSteps, liveRoutes } from "./model.ts";
+import { entryOrder, routeSteps, liveRoutes } from "./model.ts";
+import { markPoint, plusPoint, targetAt } from "./path-tool.ts";
 
 const INSERT_FRAME = "test.fixtures/insert-frame";
 
@@ -166,6 +168,33 @@ function key(t: Setup, k: string) {
     metaKey: false,
     altGraph: false,
   });
+}
+
+/** A drawing context that records paths, fills and strokes. */
+function recorder() {
+  const calls: string[] = [];
+  const path = (): Path =>
+    new Proxy({} as Path, {
+      get:
+        (_t, name) =>
+        (...args: number[]) =>
+          calls.push(`${String(name)} ${args.join(" ")}`),
+    });
+  const ctx: DrawContext = {
+    scale: 1,
+    detail: "full",
+    createPath: path,
+    fill: (_p, color) => calls.push(`fill ${color}`),
+    stroke: (_p, style) => calls.push(`stroke ${style.color}`),
+    withOpacity: (_a, draw) => draw(),
+    withClip: (_p, draw) => draw(),
+    withOffset: (_x, _y, draw) => draw(),
+    drawImage: () => "drawn",
+    layoutText: () => ({ width: 10, height: 10, lineCount: 1 }),
+    drawText: (_l, x, y) => calls.push(`text ${x} ${y}`),
+    t: (label) => label,
+  };
+  return { ctx, calls };
 }
 
 /** Runs `act` and checks that it made exactly one undo step, which undo takes back whole. */
@@ -423,6 +452,157 @@ describe("the path tool", () => {
     click(t, box.x + 2, box.y + 2);
     click(t, box.x + 2, box.y + 2);
     expect(t.editor.textEdit.current()).toBeNull();
+  });
+});
+
+describe("the path tool, after the review", () => {
+  const clipboard = { copy() {}, cut() {}, paste() {} };
+
+  it("leaves nothing selected for Delete, Ctrl+A or the editing keys, also after a right click", () => {
+    const t = setup();
+    const s = t.shape(400, 300, 100, 100);
+    t.editor.services.selection.set([s]);
+    t.edit();
+    expect(t.editor.selection).toEqual([]);
+    // A right click selects the element for its menu; the menu closes.
+    openContextMenu(t.editor, { x: 450, y: 350 }, clipboard);
+    expect(t.editor.selection).toEqual([s]);
+    t.editor.contextMenu.close();
+    noStep(t, () => {
+      expect(key(t, "Delete")).toEqual({ kind: "tool-key" });
+      expect(key(t, "Backspace")).toEqual({ kind: "tool-key" });
+    });
+    expect(t.editor.live.isGone(s)).toBe(false);
+    expect(t.editor.selection).toEqual([]);
+    // Select all selects nothing here.
+    noStep(t, () => {
+      expect(
+        t.editor.keyDown({
+          key: "a",
+          code: "KeyA",
+          ctrlKey: true,
+          altKey: false,
+          shiftKey: false,
+          metaKey: false,
+          altGraph: false,
+        }),
+      ).toEqual({ kind: "tool-key" });
+    });
+    expect(t.editor.selection).toEqual([]);
+    // Duplicate after a right click finds nothing selected either.
+    openContextMenu(t.editor, { x: 450, y: 350 }, clipboard);
+    t.editor.contextMenu.close();
+    noStep(t, () =>
+      t.editor.keyDown({
+        key: "d",
+        code: "KeyD",
+        ctrlKey: true,
+        altKey: false,
+        shiftKey: false,
+        metaKey: false,
+        altGraph: false,
+      }),
+    );
+  });
+
+  it("spreads marks that would fall together, so that each mark and each plus can be reached", () => {
+    const t = setup();
+    const a = t.shape(100, 100, 100, 100);
+    const b = t.shape(600, 100, 100, 100);
+    // Overview, a, overview, b: the two overviews have the same centre.
+    t.must(ROUTES.addOverview);
+    t.must(ROUTES.addStopsFromElements, { ids: [a] });
+    t.must(ROUTES.addOverview);
+    t.must(ROUTES.addStopsFromElements, { ids: [b] });
+    // And a twice.
+    t.must(ROUTES.addStopsFromElements, { ids: [a] });
+    const picture = pathPicture(t.doc);
+    expect(picture.slides.map((s) => s.stack)).toEqual([0, 0, 1, 0, 1]);
+    const zoom = 1;
+    const knobs = new Set<number>();
+    const none = () => null;
+    const marks = picture.slides.map((slide) => markPoint(slide, zoom));
+    // Every mark is where it is drawn, and is found there.
+    marks.forEach((at, i) =>
+      expect(targetAt(picture, at, zoom, knobs, none)).toEqual({
+        kind: "mark",
+        slide: i,
+      }),
+    );
+    expect(new Set(marks.map((m) => `${m.x} ${m.y}`)).size).toBe(5);
+    // Every plus is found where it is drawn.
+    for (let i = 0; i < picture.slides.length - 1; i++)
+      expect(targetAt(picture, plusPoint(picture, i, zoom)!, zoom, knobs, none)).toEqual({
+        kind: "plus",
+        slide: i,
+      });
+    // The second overview's mark is dragged to b from where it is drawn: it follows b.
+    t.edit();
+    const second = marks[2]!;
+    oneStep(t, "a drag of a mark spread below another", () =>
+      drag(t, second, { x: 690, y: 190 }),
+    );
+    expect(t.follows()[2]).toBe(b);
+  });
+
+  it("puts a clicked element after the path's last entry, also one that shows nothing", () => {
+    const t = setup();
+    const a = t.shape(100, 100);
+    const b = t.shape(600, 100);
+    t.edit();
+    click(t, 120, 120);
+    // A slide that shows nothing (its element is missing entirely), last in the path.
+    const empty = addStop(t.doc, {
+      view: { kind: "element", element: "missing", padding: 0 },
+    });
+    insertRouteEntry(t.doc, t.route()!, empty);
+    click(t, 620, 120);
+    const entries = entryOrder(readRoutes(t.doc), t.route()!);
+    const stops = readRoutes(t.doc).routes[t.route()!]!.entries;
+    expect(entries.map((e) => stops[e]!.stop)).toEqual(t.steps());
+    // After the slide that shows nothing, not before it.
+    expect(t.follows()).toEqual([a, "missing", b]);
+  });
+
+  it("measures 48 pixels from the mark in the drawing and on letting go, and marks no target on what the slide follows", () => {
+    const t = setup();
+    const a = t.shape(100, 100, 100, 100);
+    t.must(ROUTES.addStopsFromElements, { ids: [a] });
+    t.must(ROUTES.addStopsFromElements, { ids: [t.shape(600, 100, 100, 100)] });
+    t.edit();
+    const mark = markPoint(pathPicture(t.doc).slides[1]!, 1);
+    // Pressed 8 pixels right of the mark's centre, let go 50 below the centre
+    // (under 48 from the press, over it from the mark): out of the path.
+    oneStep(t, "a mark dragged 50 pixels from where it stands", () =>
+      drag(t, { x: mark.x + 8, y: mark.y }, { x: mark.x, y: mark.y + 300 }),
+    );
+    // Over the element the slide follows: no target, and letting go does nothing.
+    const first = markPoint(pathPicture(t.doc).slides[0]!, 1);
+    const { ctx, calls } = recorder();
+    t.editor.pointerMove(input(first.x, first.y));
+    t.editor.pointerDown(input(first.x, first.y));
+    t.editor.pointerMove(input(first.x + 30, first.y + 30));
+    t.editor.tools.drawOverlay(ctx);
+    expect(calls).not.toContain("stroke #059669");
+    noStep(t, () => t.editor.pointerUp(input(first.x + 30, first.y + 30)));
+  });
+
+  it("works out what Delete acts on where the pointer is with the camera as it is now", () => {
+    const t = setup();
+    t.edit();
+    const added = t.must<AddedStop>(ROUTES.addStopFromView);
+    t.must(ROUTES.addRoute);
+    t.must(ROUTES.removeVisit, {
+      route: added.route,
+      entry: routeSteps(readRoutes(t.doc), added.route)[0]!.entry,
+    });
+    const area = pathPicture(t.doc).outside[0]!;
+    const edge = { x: area.shown.x, y: 400 };
+    t.editor.pointerMove(input(edge.x, edge.y));
+    // The wheel zooms: the edge is no longer under the pointer.
+    t.editor.services.camera.set({ space: null, cx: 500, cy: 400, zoom: 3 });
+    noStep(t, () => key(t, "Delete"));
+    expect(pathPicture(t.doc).outside).toHaveLength(1);
   });
 });
 

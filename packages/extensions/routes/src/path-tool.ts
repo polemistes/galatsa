@@ -54,6 +54,10 @@ export const MARK = 11;
 export const PLUS = 8;
 /** How far the "+" by a mark stands from its centre, to the right. */
 export const KNOB_OFFSET = MARK + PLUS + 4;
+/** How far below the last a mark that would fall on another is drawn, in CSS pixels. */
+export const STACK_STEP = 2 * MARK + 6;
+/** How far aside a slide's number is moved from another at the same corner, in CSS pixels. */
+const TAG_STEP = 28;
 /** How near the edge of a free area a press takes the area, in CSS pixels. */
 const EDGE = 6;
 /** Size of a corner handle of a free area, in CSS pixels. */
@@ -96,7 +100,10 @@ type Drag =
       readonly from: Point;
       at: Point;
       moving: boolean;
+      /** The frame or element under the pointer that letting go would use. */
       target: ElementId | null;
+      /** A mark over the element its slide follows already: letting go does nothing. */
+      own: boolean;
     }
   | {
       readonly kind: "move" | "corner";
@@ -121,17 +128,39 @@ function label(key: Parameters<typeof messageKey<typeof routesMessages>>[1]) {
   return messageKey(routesMessages, key);
 }
 
-/** Midpoint of the line from slide `i` to the next. */
-export function plusPoint(picture: PathPicture, i: number): Point | null {
+/**
+ * Where a slide's numbered mark stands, at a zoom (CSS pixels per root
+ * unit): at the centre of what it shows, and a step lower for each slide
+ * before it with the same centre, so that marks that would fall together
+ * can all be seen and reached.
+ */
+export function markPoint(slide: PictureSlide, zoom: number): Point {
+  return { x: slide.centre.x, y: slide.centre.y + (slide.stack * STACK_STEP) / zoom };
+}
+
+/** Midpoint of the line from slide `i`'s mark to the next one's. */
+export function plusPoint(picture: PathPicture, i: number, zoom: number): Point | null {
   const a = picture.slides[i];
   const b = picture.slides[i + 1];
   if (a === undefined || b === undefined) return null;
-  return { x: (a.centre.x + b.centre.x) / 2, y: (a.centre.y + b.centre.y) / 2 };
+  const pa = markPoint(a, zoom);
+  const pb = markPoint(b, zoom);
+  return { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
 }
 
-/** Where the "+" by a mark stands, at a zoom (CSS pixels per root unit). */
+/** Where the "+" by a mark stands, at a zoom. */
 export function knobPoint(slide: PictureSlide, zoom: number): Point {
-  return { x: slide.centre.x + KNOB_OFFSET / zoom, y: slide.centre.y };
+  const at = markPoint(slide, zoom);
+  return { x: at.x + KNOB_OFFSET / zoom, y: at.y };
+}
+
+/**
+ * How far a mark has been dragged, in CSS pixels at the zoom now: from where
+ * its mark stood to the pointer. The same measure decides what is drawn and
+ * what letting go does.
+ */
+export function dragDistance(from: Point, at: Point, zoom: number): number {
+  return Math.hypot(at.x - from.x, at.y - from.y) * zoom;
 }
 
 function near(a: Point, b: Point, radius: number): boolean {
@@ -175,10 +204,10 @@ export function targetAt(
     if (knobs.has(i) && near(point, knobPoint(slides[i]!, zoom), (PLUS + 2) * px))
       return { kind: "knob", slide: i };
   for (let i = slides.length - 1; i >= 0; i--)
-    if (near(point, slides[i]!.centre, (MARK + 2) * px))
+    if (near(point, markPoint(slides[i]!, zoom), (MARK + 2) * px))
       return { kind: "mark", slide: i };
   for (let i = slides.length - 2; i >= 0; i--) {
-    const at = plusPoint(picture, i);
+    const at = plusPoint(picture, i, zoom);
     if (at !== null && near(point, at, (PLUS + 2) * px))
       return { kind: "plus", slide: i };
   }
@@ -275,11 +304,39 @@ export function startPathTool(session: ToolSession): ToolHandler {
     }
   };
 
-  /** Where the pointer was last, in root space: what a key acts on is worked out there again. */
+  /**
+   * Where the pointer was last, on screen: what a key acts on is worked out
+   * there again, with the camera as it is then (a wheel may have zoomed).
+   */
   let pointerAt: Point | null = null;
 
+  /** A point on screen in root space, with the camera as it is now. */
+  const worldOf = (screen: Point): Point => {
+    const shown = services().camera.viewport();
+    const k = zoom();
+    return { x: shown.x + screen.x / k, y: shown.y + screen.y / k };
+  };
+
+  /** Nothing selected while the path is edited: the selection is not shown here. */
+  const clearSelection = (): void => {
+    if (services().selection.get().length > 0) services().selection.set([]);
+  };
+
+  /** Delete with the pointer on a free area that is not in the path: deleted, if no path uses it. */
+  const deleteAreaUnderPointer = (): void => {
+    // From the document as it is now: another user may have changed it.
+    const under = pointerAt === null ? null : targetFor(worldOf(pointerAt));
+    if (under?.kind !== "outside") return;
+    const area: PictureArea | undefined = pathPicture(doc()).outside[under.area];
+    if (area === undefined) return;
+    const used = routesUsing(readRoutes(doc()), area.stop).length;
+    if (used > 0) services().notices.show(label("stop.in-use"), { count: used });
+    else session.run(ROUTES.deleteStop, { stop: area.stop });
+    hovered = { kind: "empty" };
+  };
+
   const hover = (event: ToolPointerEvent): void => {
-    pointerAt = event.world;
+    pointerAt = event.screen;
     const next = targetFor(event.world);
     if (JSON.stringify(next) !== JSON.stringify(hovered)) {
       hovered = next;
@@ -291,9 +348,9 @@ export function startPathTool(session: ToolSession): ToolHandler {
   const far = (event: ToolPointerEvent, start: ToolPointerEvent): number =>
     Math.hypot(event.screen.x - start.screen.x, event.screen.y - start.screen.y);
 
-  /** The last entry of the path shown: what a slide put last comes after. */
+  /** The last entry of the path shown (also one that shows nothing): what a slide put last comes after. */
   const lastEntry = (picture: PathPicture): string | undefined =>
-    picture.slides[picture.slides.length - 1]?.entry;
+    picture.lastEntry ?? undefined;
 
   const place = (picture: PathPicture, after: string | undefined) => ({
     ...(picture.route !== null ? { route: picture.route } : {}),
@@ -303,8 +360,7 @@ export function startPathTool(session: ToolSession): ToolHandler {
   /** A click on an element: a slide that follows it, last in the path. */
   const addLast = (id: ElementId): void => {
     const picture = pathPicture(doc());
-    const last = picture.slides[picture.slides.length - 1];
-    if (last?.element === id) return;
+    if (picture.lastFollows === id) return;
     session.run(ROUTES.addStopsFromElements, {
       ids: [id],
       ...place(picture, lastEntry(picture)),
@@ -352,7 +408,11 @@ export function startPathTool(session: ToolSession): ToolHandler {
         session.run(ROUTES.pointStopAt, { stop: d.slide.stop, element: d.target });
         return;
       }
-      if (route !== null && far(event, d.start) >= REMOVE_DISTANCE)
+      if (
+        route !== null &&
+        !d.own &&
+        dragDistance(d.from, event.world, zoom()) >= REMOVE_DISTANCE
+      )
         session.run(ROUTES.removeVisit, { route, entry: d.slide.entry });
       return;
     }
@@ -392,7 +452,10 @@ export function startPathTool(session: ToolSession): ToolHandler {
       case "knob":
       case "plus": {
         d.at = event.world;
-        d.target = elementAt(event.world, PICK / zoom());
+        const under = elementAt(event.world, PICK / zoom());
+        // A mark over what its slide follows already: nothing to point it at.
+        d.own = d.kind === "mark" && under !== null && under === d.slide.element;
+        d.target = d.own ? null : under;
         setCursor(
           d.target !== null ? "pointer" : d.kind === "mark" ? "move" : "crosshair",
         );
@@ -441,6 +504,8 @@ export function startPathTool(session: ToolSession): ToolHandler {
 
   const handler: ToolHandler & { drawOverlay(ctx: DrawContext): void } = {
     pointerDown(event) {
+      clearSelection();
+      pointerAt = event.screen;
       if (event.button !== 0) return;
       const picture = pathPicture(doc());
       const target = targetAt(picture, event.world, zoom(), knobs(picture), elementAt);
@@ -452,10 +517,10 @@ export function startPathTool(session: ToolSession): ToolHandler {
           const slide = picture.slides[target.slide]!;
           const from =
             target.kind === "plus"
-              ? plusPoint(picture, target.slide)!
+              ? plusPoint(picture, target.slide, zoom())!
               : target.kind === "knob"
                 ? knobPoint(slide, zoom())
-                : slide.centre;
+                : markPoint(slide, zoom());
           drag = {
             kind: target.kind,
             start: event,
@@ -464,6 +529,7 @@ export function startPathTool(session: ToolSession): ToolHandler {
             at: event.world,
             moving: false,
             target: null,
+            own: false,
           };
           return;
         }
@@ -527,21 +593,18 @@ export function startPathTool(session: ToolSession): ToolHandler {
     },
 
     keyDown(event) {
+      // Nothing is selected here: keys that act on the selection (Delete,
+      // a cut, a copy) find none, also after a right click selected something.
+      clearSelection();
       if (event.key === "Escape") {
         if (drag !== null) cancel();
         else session.done();
         return true;
       }
-      if ((event.key === "Delete" || event.key === "Backspace") && drag === null) {
-        // From the document as it is now: another user may have changed it.
-        const under = pointerAt === null ? null : targetFor(pointerAt);
-        if (under?.kind !== "outside") return false;
-        const area: PictureArea | undefined = pathPicture(doc()).outside[under.area];
-        if (area === undefined) return false;
-        const used = routesUsing(readRoutes(doc()), area.stop).length;
-        if (used > 0) services().notices.show(label("stop.in-use"), { count: used });
-        else session.run(ROUTES.deleteStop, { stop: area.stop });
-        hovered = { kind: "empty" };
+      // Select all would select what is not shown here.
+      if (event.modifiers.mod && event.key.toLowerCase() === "a") return true;
+      if (event.key === "Delete" || event.key === "Backspace") {
+        if (drag === null) deleteAreaUnderPointer();
         return true;
       }
       return false;
@@ -635,12 +698,14 @@ function drawPicture(
       drag.moving;
     outline(slide.shown, color, (i === picture.chosen ? 2.5 : 1.5) * px);
     if (moving) outline(drag.shown, color, 2 * px, [6 * px, 4 * px]);
-    // The number at the top-left corner of the rectangle.
+    // The number at the top-left corner of the rectangle, moved aside where
+    // another slide's number stands there.
     const tag = ctx.createPath();
     const w = (String(slide.number).length * 7 + 10) * px;
-    tag.rect(slide.shown.x, slide.shown.y, w, 18 * px);
+    const tx = slide.shown.x + slide.tagStack * TAG_STEP * px;
+    tag.rect(tx, slide.shown.y, w, 18 * px);
     ctx.fill(tag, color);
-    text(String(slide.number), slide.shown.x + w / 2, slide.shown.y + 9 * px, w, 11);
+    text(String(slide.number), tx + w / 2, slide.shown.y + 9 * px, w, 11);
     if (slide.kind === "rect")
       for (const u of [0, 1] as const)
         for (const v of [0, 1] as const) {
@@ -652,15 +717,16 @@ function drawPicture(
         }
   });
 
-  // The line through the centres, in playing order.
+  // The line through the marks, in playing order.
   if (slides.length > 1) {
     const line = ctx.createPath();
     slides.forEach((slide, i) => {
-      if (i === 0) line.moveTo(slide.centre.x, slide.centre.y);
-      else line.lineTo(slide.centre.x, slide.centre.y);
+      const at = markPoint(slide, zoom);
+      if (i === 0) line.moveTo(at.x, at.y);
+      else line.lineTo(at.x, at.y);
     });
     ctx.stroke(line, { color: LINE, width: 2 * px, join: "round", cap: "round" });
-    for (let i = 0; i < slides.length - 1; i++) plus(plusPoint(picture, i)!, LINE);
+    for (let i = 0; i < slides.length - 1; i++) plus(plusPoint(picture, i, zoom)!, LINE);
   }
 
   // What a drag does: the element it lands on, the line to the pointer.
@@ -676,9 +742,8 @@ function drawPicture(
     const removing =
       drag.kind === "mark" &&
       drag.target === null &&
-      Math.hypot(drag.at.x - drag.slide.centre.x, drag.at.y - drag.slide.centre.y) *
-        zoom >=
-        REMOVE_DISTANCE;
+      !drag.own &&
+      dragDistance(drag.from, drag.at, zoom) >= REMOVE_DISTANCE;
     const color = drag.target !== null ? TARGET : removing ? REMOVE : LINE;
     const link = ctx.createPath();
     link.moveTo(drag.from.x, drag.from.y);
@@ -704,14 +769,15 @@ function drawPicture(
   // The numbered marks, the later on top, with the "+" by the last and the hovered one.
   slides.forEach((slide, i) => {
     const color = i === picture.chosen ? CHOSEN : LINE;
+    const centre = markPoint(slide, zoom);
     const mark = ctx.createPath();
-    mark.arc(slide.centre.x, slide.centre.y, MARK * px, 0, Math.PI * 2);
+    mark.arc(centre.x, centre.y, MARK * px, 0, Math.PI * 2);
     ctx.fill(mark, color);
-    text(String(slide.number), slide.centre.x, slide.centre.y, 2 * MARK * px, 11);
+    text(String(slide.number), centre.x, centre.y, 2 * MARK * px, 11);
     if (knobs.has(i)) {
       const at = knobPoint(slide, zoom);
       const stem = ctx.createPath();
-      stem.moveTo(slide.centre.x + MARK * px, slide.centre.y);
+      stem.moveTo(centre.x + MARK * px, centre.y);
       stem.lineTo(at.x - PLUS * px, at.y);
       ctx.stroke(stem, { color, width: 1.5 * px });
       plus(at, color);

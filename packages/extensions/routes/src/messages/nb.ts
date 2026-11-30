@@ -130,5 +130,4 @@ export default {
   "follows-overview": "Viser alt innholdet",
   "stop.in-use":
     "{count, plural, one {Bildet brukes i # sti, så det slettes ikke her. Slett det i stipanelet.} other {Bildet brukes i # stier, så det slettes ikke her. Slett det i stipanelet.}}",
-  "mark.remove": "Slipp for å ta bildet ut av stien",
 };

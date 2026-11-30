@@ -131,5 +131,4 @@ export default {
   "follows-overview": "Shows all the content",
   "stop.in-use":
     "{count, plural, one {The slide is used in # path, so it is not deleted here. Delete it in the path panel.} other {The slide is used in # paths, so it is not deleted here. Delete it in the path panel.}}",
-  "mark.remove": "Let go to take the slide out of the path",
 };
