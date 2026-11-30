@@ -68,8 +68,29 @@
   const widest = $derived(
     Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, Math.floor(windowWidth * 0.4))),
   );
-  const startWidth = $derived(Math.min(widest, dragging.start ?? stored.current.start));
-  const endWidth = $derived(Math.min(widest, dragging.end ?? stored.current.end));
+  /** The narrow edge of a folded start column, in CSS pixels. */
+  const STRIP = 40;
+  /**
+   * The columns' widths: as the user wants them, but always leaving the
+   * canvas at least 320 pixels or 30 % of the window; on a narrow window
+   * both are made narrower in proportion, below the narrowest if need be.
+   */
+  const widths = $derived.by(() => {
+    const start =
+      startState === "open"
+        ? Math.min(widest, dragging.start ?? stored.current.start)
+        : 0;
+    const end = Math.min(widest, dragging.end ?? stored.current.end);
+    const canvas = Math.max(320, Math.floor(windowWidth * 0.3));
+    const room = Math.max(
+      0,
+      windowWidth - canvas - (startState === "folded" ? STRIP : 0),
+    );
+    const scale = start + end > room ? room / (start + end) : 1;
+    return { start: Math.floor(start * scale), end: Math.floor(end * scale) };
+  });
+  const startWidth = $derived(widths.start);
+  const endWidth = $derived(widths.end);
 
   // Which panels of the start column are open: the user's setting when an
   // editor is shown, and remembered when the user folds or unfolds one.
@@ -165,7 +186,7 @@
             <Splitter
               column="start"
               width={startWidth}
-              min={PANEL_MIN_WIDTH}
+              min={Math.min(PANEL_MIN_WIDTH, startWidth)}
               max={widest}
               label={t("editor:panels.resize", {
                 name: t(startPanels.shown[0]!.definition.label),
@@ -203,7 +224,7 @@
         <Splitter
           column="end"
           width={endWidth}
-          min={PANEL_MIN_WIDTH}
+          min={Math.min(PANEL_MIN_WIDTH, endWidth)}
           max={widest}
           label={t("editor:panels.resize", { name: t("editor:properties.label") })}
           onchange={(width) => (dragging.end = width)}
@@ -259,6 +280,10 @@
   .column.start {
     left: 0;
     border-right: 1px solid #cbd5e1;
+  }
+  /* The narrow edge of a folded column (STRIP). */
+  .column.start.folded {
+    width: 40px;
   }
   .column.end {
     right: 0;

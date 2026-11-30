@@ -19,7 +19,7 @@ The routes panel ([0013](0013-routes-and-stops.md)) lay over the canvas at its r
 
 The toolbar stays across the top. Under it, the **start column** (the left in a left-to-right language) holds the side panels that ask for it, the path panel; the **end column** holds the properties and, under them, the other side panels. The canvas lies between them, under neither (`EditorApp.setStageInsets` takes `right` too). The zoom controls, the document's bar, the editor's notice and the context menu follow the canvas's edges (`--galatsa-stage-right`).
 
-- **Widths.** Each column is dragged wider or narrower at its edge towards the canvas, between 200 and 560 CSS pixels and at most 40 % of the window. The edge is an ARIA separator reached with Tab: the arrow keys change the width by 16 pixels (64 with Shift), Home and End give the narrowest and the widest. The width is kept in the user's settings ([0017](0017-navigation-and-user-settings.md)) when the drag ends, not on every move: `panels.startWidth` (default 280) and `panels.endWidth` (default 272).
+- **Widths.** Each column is dragged wider or narrower at its edge towards the canvas, between 200 and 560 CSS pixels and at most 40 % of the window; together they always leave the canvas at least 320 pixels or 30 % of the window, so on a narrow window both are made narrower in proportion, below 200 if need be. The edge is an ARIA separator reached with Tab: the arrow keys change the width by 16 pixels (64 with Shift), Home and End give the narrowest and the widest. The width is kept in the user's settings ([0017](0017-navigation-and-user-settings.md)) when the drag ends, not on every move: `panels.startWidth` (default 280) and `panels.endWidth` (default 272).
 - **Folding.** The start column's panels are opened and closed with the panel service. A closed one is folded to a narrow edge with a button that unfolds it ("Show the panel: Paths"); `Shift+R` (`toggle-panel`) folds and unfolds the path panel, as it opened and closed it before. The folded panels are kept in the user's settings (`panels.folded`, a list of panel ids); a panel not listed is open, so the path panel is there at the first start. Panels of extensions this editor does not have keep their entry.
 
 ### Where a panel stands: `side`
@@ -78,7 +78,7 @@ The toolbar ends with a **Present** button, larger and coloured, with a menu bes
 
 These were decided by Claude, not by the users, and can be changed when the users have tried them:
 
-1. The columns are 200 to 560 pixels wide and at most 40 % of the window; 280 and 272 at the start.
+1. The columns are 200 to 560 pixels wide and at most 40 % of the window, and leave the canvas at least 320 pixels or 30 % of the window; 280 and 272 at the start.
 2. The path panel is open at the first start; `Shift+R` folds it to a narrow edge rather than hiding it.
 3. The element's fields come before the chosen slide's in the properties column.
 4. The cross takes a slide out of the path without asking; Delete on a slide in the list does the same.

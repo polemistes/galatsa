@@ -566,6 +566,11 @@ test("the panels' widths and the folded path panel are kept after a reload", asy
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Shift+ArrowLeft");
   await expect(end).toHaveAttribute("aria-valuenow", String(endWidth + 80));
+  // The canvas has taken its new size (it follows the columns a frame later).
+  const expected = (await page.viewportSize())!.width - (startWidth + 60) - (endWidth + 80);
+  await expect
+    .poll(async () => Math.abs((await surface.boundingBox())!.width - expected))
+    .toBeLessThanOrEqual(2);
   const canvas = (await surface.boundingBox())!;
 
   // Folded with Shift+R on the canvas.

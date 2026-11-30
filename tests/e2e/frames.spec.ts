@@ -218,15 +218,15 @@ test("a picture at the back of a frame with text on top, and the frame moved wit
 
   // The text dragged out of the frame onto the canvas, and back in. (No
   // click first: a second press there soon after would edit the text.)
-  await dragFrom([260, 175], [760, 575]);
+  await dragFrom([260, 175], [680, 575]);
   await expect.poll(() => where(page, text)).toMatchObject({ parent: null });
   await undo();
   await expect.poll(() => where(page, text)).toMatchObject({ parent: frame });
   // Not a double click on the text (that would edit it).
   await page.waitForTimeout(600);
-  await dragFrom([260, 175], [760, 575]);
+  await dragFrom([260, 175], [680, 575]);
   await expect.poll(() => where(page, text)).toMatchObject({ parent: null });
-  await dragFrom([760, 575], [300, 200]);
+  await dragFrom([680, 575], [300, 200]);
   await expect.poll(() => where(page, text)).toMatchObject({ parent: frame });
   // Back in, it went in front.
   expect(await children(page, frame!)).toEqual([picture, text]);
