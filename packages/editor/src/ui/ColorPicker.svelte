@@ -131,6 +131,19 @@
       : (colorAt(draft, stop) ?? noneColor),
   );
   const shownHex = $derived(hsvToHex(hsv));
+  /** What the swatch shows, in words, for its tooltip and a screen reader. */
+  const valueText = $derived.by(() => {
+    if (mixed) return t("editor:colors.mixed");
+    if (value === null) return t("editor:colors.none");
+    if (typeof value === "string") return value;
+    if (value.kind === "linear")
+      return t("editor:colors.linear", {
+        from: value.from,
+        to: value.to,
+        angle: value.angle,
+      });
+    return t("editor:colors.radial", { from: value.from, to: value.to });
+  });
 
   // The value changed outside (another user, undo) while nothing is dragged:
   // the panel follows it.
@@ -297,16 +310,42 @@
     setColor(hsvToHex(hsv), "commit");
   }
 
+  /** The colour edited when the slider began to move, or null while it is still. */
+  let hueFrom: FillColor | null = null;
+
   function hueInput(event: Event): void {
+    if (hueFrom === null) hueFrom = opaque(target);
     dragging = true;
     hsv = { ...hsv, h: Number((event.currentTarget as HTMLInputElement).value) };
     setColor(hsvToHex(hsv), "preview");
   }
 
-  function hueChange(event: Event): void {
+  /**
+   * The slider let go (its change, or the pointer or key released, since a
+   * slider moved back to where it was sends no change): one undo step, or
+   * nothing and the preview dropped when the colour is the one it started from.
+   */
+  function hueDone(): void {
+    if (hueFrom === null) return;
+    const from = hueFrom;
+    hueFrom = null;
     dragging = false;
-    hsv = { ...hsv, h: Number((event.currentTarget as HTMLInputElement).value) };
-    setColor(hsvToHex(hsv), "commit");
+    const color = hsvToHex(hsv);
+    if (color === from) dropPreview();
+    else setColor(color, "commit");
+  }
+
+  /** Drops a colour shown but not chosen. */
+  function dropPreview(): void {
+    if (editingPalette) {
+      slotDraft = null;
+      return;
+    }
+    draft = value;
+    if (previewing) {
+      previewing = false;
+      oncancel?.();
+    }
   }
 
   function codeChange(): void {
@@ -337,8 +376,13 @@
 
   function angleChange(event: Event): void {
     if (draft === null || typeof draft === "string" || draft.kind !== "linear") return;
-    const angle = Number((event.currentTarget as HTMLInputElement).value);
-    if (!Number.isFinite(angle)) return;
+    const input = event.currentTarget as HTMLInputElement;
+    // An emptied field changes nothing: the angle it had comes back.
+    const angle = input.value.trim() === "" ? NaN : Number(input.value);
+    if (!Number.isFinite(angle)) {
+      input.value = String(draft.angle);
+      return;
+    }
     const next = withAngle(draft, angle);
     if (next.kind === "linear" && next.angle === draft.angle) return;
     draft = next;
@@ -419,8 +463,8 @@
   class:mixed
   data-id={dataId}
   data-galatsa-color-picker=""
-  title={label}
-  aria-label={label}
+  title="{label}: {valueText}"
+  aria-label="{label}: {valueText}"
   aria-haspopup="dialog"
   aria-expanded={open}
   {disabled}
@@ -570,7 +614,10 @@
       aria-label={t("editor:colors.hue")}
       data-hue=""
       oninput={hueInput}
-      onchange={hueChange}
+      onchange={hueDone}
+      onpointerup={hueDone}
+      onkeyup={hueDone}
+      onblur={hueDone}
     />
     <div class="row">
       <label class="code">

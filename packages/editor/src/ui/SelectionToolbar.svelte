@@ -81,19 +81,9 @@
     if (pointer) editor.focusCanvas();
   }
 
+  /** The swatch's name; the picker adds what it shows (a colour, a gradient, none). */
   function colorTitle(field: PropertyField): string {
-    const name = t(field.label);
-    if (field.mixed)
-      return t("editor:selectionBar.colorState", {
-        field: name,
-        state: t("editor:properties.mixed"),
-      });
-    if (field.value === null)
-      return t("editor:selectionBar.colorState", {
-        field: name,
-        state: t("editor:properties.none"),
-      });
-    return t("editor:selectionBar.colorOf", { field: name });
+    return t("editor:selectionBar.colorOf", { field: t(field.label) });
   }
 
   function tooltip(button: SelectionButton): string {

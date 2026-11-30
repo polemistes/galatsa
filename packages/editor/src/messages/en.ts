@@ -136,7 +136,6 @@ export default {
   "canvasMenu.newFrame": "New frame here",
   "selectionBar.label": "Selection tools",
   "selectionBar.colorOf": "Colour: {field}",
-  "selectionBar.colorState": "Colour: {field} ({state})",
 
   // Colours and the canvas's background (F1-27).
   "colors.label": "Colour picker: {field}",

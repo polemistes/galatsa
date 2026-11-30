@@ -275,13 +275,53 @@ test("the colour picker: the palette first, gradients, the keyboard, one step ea
     .poll(() => stored(page, shape, "data", "fill"))
     .toMatchObject({ to: "#112233" });
   expect(await steps(page)).toBe(before + 4);
+  // The swatch says what it shows.
+  await expect(swatch).toHaveAttribute(
+    "aria-label",
+    "Fill: straight gradient from " + palette[2] + " to #112233, 90 degrees",
+  );
+
+  // The hue slider moved away and back, and let go: a slider back where it
+  // was sends no change; nothing is written, and the preview is dropped.
+  await picker.locator("[data-hue]").evaluate((element) => {
+    const slider = element as HTMLInputElement;
+    const start = slider.value;
+    for (const value of [String(Number(start) + 40), start]) {
+      slider.value = value;
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    slider.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  });
+  expect(await steps(page)).toBe(before + 4);
+  await expect
+    .poll(() => stored(page, shape, "data", "fill"))
+    .toMatchObject({ to: "#112233" });
+  // A key on it: one step when it is let go.
+  await picker.locator("[data-hue]").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => steps(page)).toBe(before + 5);
+  // Dragged with the mouse to another hue: one step.
+  const hue = (await picker.locator("[data-hue]").boundingBox())!;
+  await page.mouse.move(hue.x + hue.width * 0.2, hue.y + hue.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(hue.x + hue.width * 0.5, hue.y + hue.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(() => steps(page)).toBe(before + 6);
+  await page.waitForTimeout(300);
+  expect(await steps(page)).toBe(before + 6);
+  // An emptied angle changes nothing.
+  await picker.locator("[data-angle]").fill("");
+  await picker.locator("[data-angle]").press("Enter");
+  await picker.locator("[data-code]").focus();
+  expect(await steps(page)).toBe(before + 6);
+  await expect(picker.locator("[data-angle]")).toHaveValue("90");
 
   // Escape closes it, back on the swatch; undo takes the steps back one by one.
   await page.keyboard.press("Escape");
   await expect(picker).toHaveCount(0);
   await expect(swatch).toBeFocused();
   await page.locator(".galatsa-canvas").focus();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ControlOrMeta+z");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => stored(page, shape, "data", "fill")).toBe(palette[2]);
 
   // None, from the toolbar over the selection's picker.

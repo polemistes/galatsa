@@ -77,11 +77,9 @@
     changeField(editor, field, clamped);
   }
 
+  /** The swatch's name; the picker adds what it shows (a colour, a gradient, none). */
   function colorLabel(field: PropertyField): string {
-    const name = t(field.label);
-    if (field.mixed) return `${name} (${t("editor:properties.mixed")})`;
-    if (field.value === null) return `${name} (${t("editor:properties.none")})`;
-    return name;
+    return t(field.label);
   }
 
   function setChoice(field: PropertyField, event: Event): void {
