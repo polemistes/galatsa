@@ -50,7 +50,7 @@ function frame(
     purged: false,
     refs: [],
     ext: {},
-    data: { fill },
+    data: { style: "rect", fill, stroke: null },
   };
 }
 

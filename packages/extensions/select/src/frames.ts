@@ -4,10 +4,10 @@
 // each frame on screen gets its name above its top-left corner, at a fixed
 // size on screen, and an invisible frame (docs/adr/0022) a thin dashed
 // outline, so that frames that draw nothing of their own can be seen and
-// taken. The name is a handle: a press on it
-// selects the frame and a drag moves it. Not document content: drawn as an
-// overlay, never exported and never shown by the player. And where a drag of
-// the selection puts it: into a frame, out of one, or where it is.
+// taken. The name is a handle: a press on it selects the frame and a drag
+// moves it. Not document content: drawn as an overlay, never exported and
+// never shown by the player. And where a drag of the selection puts it: into
+// a frame, out of one, or where it is.
 
 import {
   FRAME_TYPE,
