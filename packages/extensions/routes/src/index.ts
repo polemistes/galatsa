@@ -30,11 +30,16 @@ export {
   ROUTES,
   ROUTES_PANEL,
   STOP_PANEL,
+  listedBuilds,
   routesCommandEnabled,
+  slideHolding,
   textChange,
   type AddedStop,
   type AddRouteArgs,
   type AreaArgs,
+  type BuildArgs,
+  type MoveBuildArgs,
+  type OneAtATimeArgs,
   type ElementsArgs,
   type EntryArgs,
   type PointArgs,
@@ -109,6 +114,7 @@ export {
   type ScreenFormat,
 } from "./format.ts";
 export {
+  buildsOf,
   dropPlace,
   dropTarget,
   followsLabel,
@@ -118,6 +124,7 @@ export {
   slideThumbnail,
   stopLabel,
   thumbnailSize,
+  type BuildItem,
   type SlideItem,
 } from "./panel-model.ts";
 export {

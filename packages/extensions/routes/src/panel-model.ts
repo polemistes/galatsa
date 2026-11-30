@@ -10,6 +10,8 @@ import {
   FRAME_TYPE,
   Resolver,
   hiddenAt,
+  stopBuilds,
+  type ElementId,
   type RouteEntryId,
   type RouteId,
   type StopId,
@@ -20,9 +22,11 @@ import type { ThumbnailRequest } from "@galatsa/extension-api/editing";
 import type * as Y from "yjs";
 import {
   elementName,
+  elementText,
   firstPlaces,
   liveStops,
   regionOf,
+  resolverOf,
   routeSteps,
   type StopsAndRoutes,
 } from "./model.ts";
@@ -75,6 +79,43 @@ export function stopLabel(
     : t("galatsa.routes:stop.unused");
 }
 
+/** An element a slide shows by itself, in the slide's list (docs/adr/0024). */
+export interface BuildItem {
+  readonly element: ElementId;
+  /** Its name, else the beginning of its text, else what kind of element it is. */
+  readonly label: string;
+}
+
+/**
+ * The elements a slide shows one at a time, in the order they are shown,
+ * named: those that are there to show (an element that is deleted falls out
+ * of the list). `typeLabel` names an element by its type, where it has
+ * neither a name nor a text.
+ */
+export function buildsOf(
+  doc: Y.Doc,
+  sr: StopsAndRoutes,
+  stop: StopId,
+  t: Translate,
+  typeLabel?: (type: string) => string | undefined,
+): BuildItem[] {
+  const record = Object.hasOwn(sr.stops, stop) ? sr.stops[stop] : undefined;
+  if (record === undefined || Object.keys(record.builds).length === 0) return [];
+  const resolver = resolverOf(doc);
+  const out: BuildItem[] = [];
+  for (const element of stopBuilds(record)) {
+    const envelope = resolver.get(element);
+    if (envelope === undefined || resolver.isGone(element)) continue;
+    const label =
+      elementName(doc, element) ||
+      elementText(doc, element) ||
+      typeLabel?.(envelope.type) ||
+      t("galatsa.routes:element.untitled");
+    out.push({ element, label });
+  }
+  return out;
+}
+
 /** A slide in the list of a path. */
 export interface SlideItem {
   readonly entry: RouteEntryId;
@@ -82,14 +123,17 @@ export interface SlideItem {
   /** Its place in the path, 1 for the first. */
   readonly number: number;
   readonly label: string;
+  /** The elements it shows one at a time, in order. */
+  readonly builds: readonly BuildItem[];
 }
 
-/** The slides of a path in order, numbered and named. */
+/** The slides of a path in order, numbered and named, with what each shows one at a time. */
 export function slidesOf(
   doc: Y.Doc,
   sr: StopsAndRoutes,
   route: RouteId | null,
   t: Translate,
+  typeLabel?: (type: string) => string | undefined,
 ): SlideItem[] {
   if (route === null) return [];
   return routeSteps(sr, route).map((step, i) => ({
@@ -97,6 +141,7 @@ export function slidesOf(
     stop: step.stop,
     number: i + 1,
     label: stopLabel(doc, sr, step.stop, i + 1, t),
+    builds: buildsOf(doc, sr, step.stop, t, typeLabel),
   }));
 }
 

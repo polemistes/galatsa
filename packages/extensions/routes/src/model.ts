@@ -52,6 +52,25 @@ export function elementName(doc: Y.Doc, id: ElementId): string {
   return envelopeField.name(record.get("name"), new Problems(0));
 }
 
+/** The longest text of an element shown as its name in a list. */
+const TEXT_LABEL = 40;
+
+/**
+ * The beginning of the text an element holds (the shared text under `text`
+ * in its data, as a text box has it), on one line: what to call an element
+ * without a name. "" for none.
+ */
+export function elementText(doc: Y.Doc, id: ElementId): string {
+  const record = roots(doc).elements.get(id);
+  if (record === undefined || typeof record.get !== "function") return "";
+  const data = record.get("data") as { get?(key: string): unknown } | undefined;
+  const text = typeof data?.get === "function" ? data.get("text") : undefined;
+  if (typeof (text as { toDelta?: unknown } | undefined)?.toDelta !== "function")
+    return "";
+  const line = String(text).replace(/\s+/g, " ").trim();
+  return line.length > TEXT_LABEL ? `${line.slice(0, TEXT_LABEL - 1).trimEnd()}…` : line;
+}
+
 /** A stop that exists and is not removed. */
 export function isLiveStop(sr: StopsAndRoutes, id: unknown): id is StopId {
   if (typeof id !== "string" || !Object.hasOwn(sr.stops, id)) return false;

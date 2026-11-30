@@ -96,10 +96,17 @@ const LIMIT = 100_000;
  * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
  * background (docs/adr/0021) took the whole player to 352 kB, and slides
  * that follow any element and the overview slide (docs/adr/0020) with
- * them to 363 kB; its ceiling is 370 kB until the budget is decided.
+ * them to 363 kB (the core 175 kB). Elements shown one at a time, the
+ * overview and the zoom as detours, and pictures in the notes
+ * (docs/adr/0024) took the core to 190 kB and the whole player to 394 kB
+ * (measured 2026-11-30: 190 020 and 394 278 bytes; the bundle without the
+ * player 99 815, of which the path panel's new texts are 1.2 kB): the
+ * presentation's and the camera's new states are 13 kB of the core, and the
+ * renderer's thumbnails, which draw the notes' pictures, 12 kB of the whole
+ * player. The ceilings are 195 kB and 400 kB until the budget is decided.
  */
-const PLAYER_CORE_CEILING = 175_000;
-const PLAYER_CEILING = 370_000;
+const PLAYER_CORE_CEILING = 195_000;
+const PLAYER_CEILING = 400_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

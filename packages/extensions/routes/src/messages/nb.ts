@@ -130,4 +130,17 @@ export default {
   "follows-overview": "Viser alt innholdet",
   "stop.in-use":
     "{count, plural, one {Bildet brukes i # sti, så det slettes ikke her. Slett det i stipanelet.} other {Bildet brukes i # stier, så det slettes ikke her. Slett det i stipanelet.}}",
+
+  // Elementer som vises ett om gangen i et bilde (docs/adr/0024).
+  "show-one-at-a-time": "Vis ett om gangen",
+  "show-one-at-a-time.step": "visning ett om gangen",
+  "show-one-at-a-time.description":
+    "Vis de valgte elementene ett om gangen i bildet de står i: ett for hvert trykk på «neste»",
+  "move-build": "Endre rekkefølgen elementene vises i",
+  "move-build.step": "ny rekkefølge for ett om gangen",
+  "remove-build": "Vis sammen med bildet igjen",
+  "remove-build.step": "element som ikke lenger vises for seg",
+  builds: "Vises ett om gangen",
+  "builds.hint":
+    "Alt+Pil opp og Alt+Pil ned flytter elementet i rekkefølgen, Delete tar det ut av lista.",
 };

@@ -49,6 +49,8 @@ export const ICONS: { readonly [name: string]: string } = {
   unlock: "M6 11h12v10H6ZM8 11V7a4 4 0 0 1 7.5-2",
   delete: "M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6M14 10v6",
   "route-add": "M3 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 18c6 0 4-8 8-9M18 3v6M15 6h6",
+  // Elements shown one at a time: three rows, the first with its number filled in.
+  "one-at-a-time": "M3 4h4v4H3ZM4 6h2M11 6h10M3 12h4M11 12h10M3 18h4M11 18h10",
   // Editing the path on the canvas: numbered marks joined by a line, and a pencil.
   "route-edit":
     "M2 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5.5 15.5L12.5 6.5M14 21l1-3 6-6 2 2-6 6Z",

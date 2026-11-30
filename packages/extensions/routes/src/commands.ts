@@ -13,6 +13,9 @@ import {
   OVERVIEW_PADDING,
   Resolver,
   defaultElementPadding,
+  fitToAspect,
+  regionToWorld,
+  stopBuilds,
   unionRect,
   viewRegion,
   type ElementId,
@@ -30,6 +33,7 @@ import {
   edit,
   insertRouteEntry,
   moveRouteEntry,
+  removeBuild,
   removeRoute,
   removeRouteEntry,
   removeStop,
@@ -37,6 +41,7 @@ import {
   setSetting,
   renameStop,
   setStopTransition,
+  setBuild,
   setRouteEntryStop,
   setStopView,
   setVisibility,
@@ -68,6 +73,7 @@ import {
 } from "./model.ts";
 import { isStopSpeed, transitionForSpeed, type StopSpeed } from "./speed.ts";
 import {
+  aspectOf,
   isScreenFormat,
   SCREEN_FORMAT_SETTING,
   screenFormatOf,
@@ -102,6 +108,9 @@ export const ROUTES = {
   updateStopView: `${ROUTES_EXTENSION}/update-stop-view`,
   copyStopForRoute: `${ROUTES_EXTENSION}/copy-stop-for-route`,
   setVisibility: `${ROUTES_EXTENSION}/set-visibility`,
+  showOneAtATime: `${ROUTES_EXTENSION}/show-one-at-a-time`,
+  moveBuild: `${ROUTES_EXTENSION}/move-build`,
+  removeBuild: `${ROUTES_EXTENSION}/remove-build`,
   goToStop: `${ROUTES_EXTENSION}/go-to-stop`,
   present: `${ROUTES_EXTENSION}/present`,
   presentFromHere: `${ROUTES_EXTENSION}/present-from-here`,
@@ -826,6 +835,10 @@ const copyStopForRoute = defineCommand<EntryArgs, AddedStop>({
         change.action,
         change.ext ? { ext: change.ext } : {},
       );
+    for (const element of stopBuilds(source)) {
+      const ext = source.builds[element]!.ext;
+      setBuild(ctx.doc, stop, element, ext ? { ext } : {});
+    }
     if (source.transition !== null) setStopTransition(ctx.doc, stop, source.transition);
     setRouteEntryStop(ctx.doc, route, entry, stop);
     choose(ctx.doc, { route, entry });
@@ -864,6 +877,214 @@ const setVisibilityCommand = defineCommand<VisibilityArgs, void>({
       const now = Object.hasOwn(current, element) ? current[element]!.action : null;
       if (now !== action) setVisibility(ctx.doc, stop, element, action);
     }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Elements shown one at a time (docs/adr/0024)
+// ---------------------------------------------------------------------------
+
+export interface OneAtATimeArgs {
+  /**
+   * The slide that shows them one at a time; default: the slide they are in
+   * (`slideHolding`).
+   */
+  readonly stop?: StopId;
+  /** The elements, in the order they are shown; default: the selection, in the order it was made. */
+  readonly ids?: readonly ElementId[];
+  /**
+   * True: shown one at a time; false: shown with the slide again. Default:
+   * true unless all of them are shown one at a time already.
+   */
+  readonly on?: boolean;
+}
+
+/** How well a slide holds a set of boxes: all inside what it shows, all touching it, or not. */
+type Holding = "inside" | "touching" | null;
+
+function holding(area: Rect, boxes: readonly Rect[]): Holding {
+  const inside = (b: Rect): boolean =>
+    b.x >= area.x &&
+    b.y >= area.y &&
+    b.x + b.w <= area.x + area.w &&
+    b.y + b.h <= area.y + area.h;
+  const touching = (b: Rect): boolean =>
+    b.x <= area.x + area.w &&
+    area.x <= b.x + b.w &&
+    b.y <= area.y + area.h &&
+    area.y <= b.y + b.h;
+  if (boxes.every(inside)) return "inside";
+  return boxes.every(touching) ? "touching" : null;
+}
+
+/**
+ * The slide a set of elements is in, of the path shown: the chosen slide if
+ * what it shows on the screen (its area in the screen format) touches all of
+ * them; otherwise the slide that shows the least of the canvas among those
+ * that hold all of them, and failing that among those that touch all of
+ * them; the first in the path where several show as much. Null when no
+ * slide of the path shows them.
+ */
+export function slideHolding(
+  ctx: CommandContext,
+  sr: StopsAndRoutes,
+  elements: readonly ElementId[],
+): StopId | null {
+  const choice = currentChoice(ctx.doc, sr);
+  if (choice.route === null || elements.length === 0) return null;
+  const r = freshResolver(ctx);
+  const boxes: Rect[] = [];
+  for (const id of elements) {
+    const box = r.bounds(id);
+    if (box === null) return null;
+    boxes.push(box);
+  }
+  const aspect = aspectOf(screenFormatOf(ctx.doc));
+  const areaOf = (stop: StopId): Rect | null => {
+    const region = regionOf(ctx.doc, sr, stop, r);
+    return region === null ? null : fitToAspect(regionToWorld(r, region), aspect);
+  };
+  const steps = routeSteps(sr, choice.route);
+  const chosen = steps.find((step) => step.entry === choice.entry)?.stop;
+  if (chosen !== undefined) {
+    const area = areaOf(chosen);
+    if (area !== null && holding(area, boxes) !== null) return chosen;
+  }
+  let best: { stop: StopId; how: Holding; size: number } | null = null;
+  for (const { stop } of steps) {
+    const area = areaOf(stop);
+    const how = area === null ? null : holding(area, boxes);
+    if (area === null || how === null) continue;
+    const size = area.w * area.h;
+    const better =
+      best === null ||
+      (how === "inside" && best.how !== "inside") ||
+      (how === best.how && size < best.size);
+    if (better) best = { stop, how, size };
+  }
+  return best?.stop ?? null;
+}
+
+/** The slide and the elements a command about showing one at a time is for; null when there are none. */
+function oneAtATime(
+  ctx: CommandContext,
+  args: unknown,
+): { stop: StopId; elements: ElementId[]; builds: ElementId[] } | null {
+  if (args !== undefined && !isRecord(args)) return null;
+  const given = args as OneAtATimeArgs | undefined;
+  if (given?.ids !== undefined && !Array.isArray(given.ids)) return null;
+  if (given?.on !== undefined && typeof given.on !== "boolean") return null;
+  const elements = elementsOf(ctx, given?.ids);
+  if (elements.length === 0) return null;
+  const sr = readRoutes(ctx.doc);
+  let stop: StopId | null;
+  if (given?.stop !== undefined) stop = isLiveStop(sr, given.stop) ? given.stop : null;
+  else stop = slideHolding(ctx, sr, elements);
+  if (stop === null) return null;
+  return { stop, elements, builds: stopBuilds(sr.stops[stop]!) };
+}
+
+/**
+ * Shows the selected elements one at a time at the slide they are in: each
+ * press of "next" in a presentation shows one more, in the order they were
+ * selected, before the path goes on (docs/adr/0024). They are put after
+ * those the slide shows one at a time already. Run on elements that all are
+ * shown one at a time, it shows them with the slide again. One undo step.
+ */
+const showOneAtATime = defineCommand<OneAtATimeArgs | undefined, StopId>({
+  name: "show-one-at-a-time",
+  label: label("show-one-at-a-time"),
+  undoLabel: label("show-one-at-a-time.step"),
+  description: label("show-one-at-a-time.description"),
+  quick: true,
+  icon: "one-at-a-time",
+  selectionToolbar: { label: label("show-one-at-a-time") },
+  selectionMenu: { group: "routes" },
+  enabled: (ctx, args) => oneAtATime(ctx, args) !== null,
+  active: (ctx) => {
+    const found = oneAtATime(ctx, undefined);
+    return found !== null && found.elements.every((id) => found.builds.includes(id));
+  },
+  execute(ctx, args) {
+    const found = oneAtATime(ctx, args);
+    if (found === null) throw new Error("No slide shows these elements");
+    const { stop, elements, builds } = found;
+    const on = args?.on ?? !elements.every((id) => builds.includes(id));
+    for (const element of elements) {
+      if (on && !builds.includes(element)) setBuild(ctx.doc, stop, element);
+      else if (!on && builds.includes(element)) removeBuild(ctx.doc, stop, element);
+    }
+    return stop;
+  },
+});
+
+export interface BuildArgs extends StopArgs {
+  /** An element the slide shows by itself. */
+  readonly element: ElementId;
+}
+
+export interface MoveBuildArgs extends BuildArgs {
+  /** The place it gets, counted from 0 among the elements the slide's list shows. */
+  readonly index: number;
+}
+
+/**
+ * The elements a slide shows one at a time as its list shows them: those
+ * that are there to show (an element that is deleted falls out of the list,
+ * and comes back with an undo).
+ */
+export function listedBuilds(
+  doc: CommandContext["doc"],
+  sr: StopsAndRoutes,
+  stop: StopId,
+) {
+  const record = Object.hasOwn(sr.stops, stop) ? sr.stops[stop] : undefined;
+  if (record === undefined) return [];
+  const r = new Resolver(yLookup(doc));
+  return stopBuilds(record).filter((id) => r.get(id) !== undefined && !r.isGone(id));
+}
+
+function buildArgsOk(ctx: CommandContext, args: unknown): boolean {
+  if (!stopArgsOk(ctx, args) || !isString((args as BuildArgs).element)) return false;
+  const { stop, element } = args as BuildArgs;
+  return Object.hasOwn(readRoutes(ctx.doc).stops[stop]!.builds, element);
+}
+
+/** Gives one of the elements a slide shows one at a time another place in that order. One undo step, none where it stays. */
+const moveBuild = defineCommand<MoveBuildArgs, void>({
+  name: "move-build",
+  label: label("move-build"),
+  undoLabel: label("move-build.step"),
+  quick: true,
+  enabled: (ctx, args) =>
+    buildArgsOk(ctx, args) &&
+    Number.isInteger((args as MoveBuildArgs).index) &&
+    (args as MoveBuildArgs).index >= 0,
+  execute(ctx, { stop, element, index }) {
+    const sr = readRoutes(ctx.doc);
+    const all = stopBuilds(sr.stops[stop]!);
+    const listed = listedBuilds(ctx.doc, sr, stop);
+    const from = listed.indexOf(element);
+    const to = Math.min(index, Math.max(0, listed.length - 1));
+    if (from === to) return;
+    // Among all the slide's builds, also those whose element is gone: before
+    // the one that is at that place now among the others.
+    const others = all.filter((id) => id !== element);
+    const shown = listed.filter((id) => id !== element);
+    const at = to >= shown.length ? others.length : others.indexOf(shown[to]!);
+    setBuild(ctx.doc, stop, element, { index: at });
+  },
+});
+
+/** The element is shown with the slide again, not by itself. One undo step. */
+const removeBuildCommand = defineCommand<BuildArgs, void>({
+  name: "remove-build",
+  label: label("remove-build"),
+  undoLabel: label("remove-build.step"),
+  quick: true,
+  enabled: buildArgsOk,
+  execute(ctx, { stop, element }) {
+    removeBuild(ctx.doc, stop, element);
   },
 });
 
@@ -1074,6 +1295,9 @@ export const routesCommands = [
   updateStopView,
   copyStopForRoute,
   setVisibilityCommand,
+  showOneAtATime,
+  moveBuild,
+  removeBuildCommand,
   goToStop,
   presentCommand,
   presentFromHere,

@@ -45,6 +45,11 @@ export interface SelectionButton {
   /** The shortcut that reaches the command in the current mode, if any. */
   readonly shortcut: Shortcut | null;
   readonly enabled: boolean;
+  /**
+   * For a command that switches something on and off for the selection
+   * (`active`): whether it is on now, shown as pressed. Null for the others.
+   */
+  readonly pressed: boolean | null;
 }
 
 /** The toolbar's colour: a field of the selected elements' type. */
@@ -226,6 +231,7 @@ function buttons(editor: Editor): SelectionButton[] {
       icon: iconPath(icon, id),
       shortcut: shortcuts.get(id) ?? null,
       enabled: editor.isEnabled(id, args),
+      pressed: entry.definition.active === undefined ? null : commands.isActive(id, env),
     });
   };
   add(BASICS.bringToFront, "front");
