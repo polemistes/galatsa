@@ -110,6 +110,7 @@ export const TEXT_COMMANDS = {
 
 /** The panel that changes a style ("Change the style …"), one per style. */
 export const STYLE_PANELS: { readonly [S in StyleId]: ContributionId } = {
+  // i18n-ignore: a panel id, not text
   title: `${TEXT_EXTENSION}/style-title`,
   subtitle: `${TEXT_EXTENSION}/style-subtitle`,
   body: `${TEXT_EXTENSION}/style-body`,
