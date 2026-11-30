@@ -517,6 +517,11 @@ function start(
     const full = doc.fullscreenElement === root;
     const left = wasFull && !full;
     wasFull = full;
+    if (full) {
+      // Hidden in full screen; from now on it takes the presentation back.
+      fullBack.hidden = true;
+      fullBack.textContent = withKey(t("fullscreen.back"), "F");
+    }
     if (left && win.performance.now() > leaving) {
       fullBack.hidden = false;
     }
@@ -930,7 +935,10 @@ function start(
     enterFullscreen(
       options.notes
         ? () => {
-            if (!disposed && doc.fullscreenElement !== root) fullBack.hidden = false;
+            if (disposed || doc.fullscreenElement === root) return;
+            // Never in full screen yet: the button offers it, not a way back.
+            fullBack.textContent = withKey(t("fullscreen"), "F");
+            fullBack.hidden = false;
           }
         : undefined,
     );
