@@ -686,3 +686,65 @@ test("a band in a frame, and removing the frame, leave its background image unse
   expect(order.indexOf(behind)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test("gradients keep their colours at a zoom of 2^30, turned too", async ({ page }) => {
+  const errors = collect(page);
+  await open(page);
+  const red = { r: 255, g: 0, b: 0 };
+  const blue = { r: 0, g: 0, b: 255 };
+  const mix = (t: number) => [
+    Math.round(red.r + (blue.r - red.r) * t),
+    Math.round(red.g + (blue.g - red.g) * t),
+    Math.round(red.b + (blue.b - red.b) * t),
+  ];
+  // A 400 x 200 box centred on (300, 200); the point looked at is 100 units
+  // from its centre along the box's own x axis.
+  const cases = [
+    {
+      name: "round",
+      fill: { kind: "radial", from: "#ff0000", to: "#0000ff" },
+      rot: 0,
+      at: { x: 400, y: 200 },
+      // 100 of a radius of 200√2.
+      expected: mix(100 / (200 * Math.SQRT2)),
+    },
+    {
+      name: "round, turned",
+      fill: { kind: "radial", from: "#ff0000", to: "#0000ff" },
+      rot: Math.PI / 2,
+      at: { x: 300, y: 300 },
+      expected: mix(100 / (200 * Math.SQRT2)),
+    },
+    {
+      name: "straight, turned",
+      fill: { kind: "linear", from: "#ff0000", to: "#0000ff", angle: 90 },
+      rot: Math.PI / 2,
+      at: { x: 300, y: 300 },
+      // Across the box from its left edge: 300 of 400.
+      expected: mix(0.75),
+    },
+  ];
+  for (const c of cases) {
+    const id = await run(page, "galatsa.shape/insert", {
+      kind: "rect",
+      x: 100,
+      y: 100,
+      w: 400,
+      h: 200,
+      rot: c.rot,
+      style: { fill: c.fill, stroke: null },
+    });
+    await page.evaluate(
+      ([x, y]) => {
+        const editor = (window as unknown as Dev).galatsaDev.editor()!;
+        editor.services.selection.set([]);
+        editor.services.camera.set({ space: null, cx: x!, cy: y!, zoom: 2 ** 30 });
+      },
+      [c.at.x, c.at.y] as const,
+    );
+    const seen = await pixel(page, EDITOR_CANVAS, 0.5, 0.5);
+    expect(near(seen, c.expected, 8), `${c.name}: ${seen} for ${c.expected}`).toBe(true);
+    await run(page, "galatsa.basics/delete", { ids: [id] });
+  }
+  expect(errors).toEqual([]);
+});

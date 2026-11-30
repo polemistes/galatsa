@@ -5,7 +5,7 @@ Steps of tests/e2e/colors.spec.ts in the system's WebKitGTK (the engine of the
 Linux desktop app), where Playwright's WebKit cannot run: a straight gradient
 as the canvas's background, dark at the top and light at the bottom, drawn the
 same at a zoom of 2^-20 and 2^20; a round gradient as a shape's fill, light in
-the middle and dark at the edge; the program's colour picker opened from the
+the middle and dark at the edge, and right at a zoom of 2^30; the program's colour picker opened from the
 toolbar over the selection with a click, and a palette colour chosen with a
 click as one undo step; and an element used as a background, which a click
 does not select and a drag on moves the canvas. Mouse and keys are sent to the
@@ -115,6 +115,23 @@ ZOOMS = """
 })()
 """
 
+# The round gradient at a zoom of 2^30, 50 units right of its centre: a
+# share 50 / (100 * sqrt 2) of the way from white to black in the middle.
+DEEP = """
+(() => {
+  const editor = window.galatsaDev.editor();
+  const canvas = document.querySelector(".galatsa-canvas canvas");
+  editor.services.camera.set({ space: null, cx: 550, cy: 200, zoom: 2 ** 30 });
+  editor.renderer.render();
+  const d = canvas.getContext("2d")
+    .getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data;
+  const { width, height } = editor.screen;
+  editor.services.camera.set({ space: null, cx: width / 2, cy: height / 2, zoom: 1 });
+  editor.renderer.render();
+  return JSON.stringify([d[0], d[1], d[2]]);
+})()
+"""
+
 # Marks A as a background, as "Use as background" does for an image.
 MARK = """
 (() => {
@@ -173,6 +190,8 @@ def scenario():
     assert max(state["edge"]) < 120, ("edge", state)
     zooms = yield ("js", ZOOMS)
     assert zooms["same"] and zooms["length"] > 100, ("zooms", zooms)
+    deep = yield ("js", DEEP)
+    assert close(deep, [165, 165, 165], 8), ("round gradient at 2^30", deep)
 
     # The picker over the selection: a click opens it, a click on the
     # palette's red chooses it, one undo step.

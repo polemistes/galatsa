@@ -17,6 +17,7 @@ import {
 } from "@galatsa/extension-api";
 import { FRAME_TYPE } from "@galatsa/core";
 import { describe, expect, it } from "vitest";
+import { mix } from "./paint.ts";
 import { CanvasRenderer } from "./renderer.ts";
 import { sceneFromSnapshot } from "./scene.ts";
 import { box, RecordedGradient, RecordingContext, record } from "./test-support.ts";
@@ -113,20 +114,60 @@ describe("filling with a gradient", () => {
     ]);
   });
 
-  it("places a round gradient as the unit circle under the ellipse's transform", () => {
+  it("places a round gradient as a circle of the ellipse's radius under its turn and proportions", () => {
     const { renderer, ctx } = setup({ kind: "radial", from: "#ffffff", to: "#000000" });
     renderer.setCamera({ space: null, cx: 100, cy: 50, zoom: 1 });
     renderer.render();
-    expect(ctx.named("createRadialGradient")[0]?.args).toEqual([0, 0, 0, 0, 0, 1]);
-    // The last transform before the element's fill: the ellipse through the
-    // box's corners (radii 100√2 and 50√2) centred on the screen's centre.
+    // Radii 100√2 and 50√2: the circle has the larger, the transform squeezes
+    // the other way by a half, and it is centred on the screen's centre.
+    const args = ctx.named("createRadialGradient")[0]!.args as number[];
+    expect(args.slice(0, 5)).toEqual([0, 0, 0, 0, 0]);
+    expect(args[5]).toBeCloseTo(100 * Math.SQRT2);
     const fill = ctx.calls.findLastIndex((c) => c.name === "fill");
     const transform = ctx.calls.slice(0, fill).findLast((c) => c.name === "setTransform")!
       .args as number[];
-    expect(transform[0]).toBeCloseTo(100 * Math.SQRT2);
-    expect(transform[3]).toBeCloseTo(50 * Math.SQRT2);
+    expect(transform[0]).toBeCloseTo(1);
+    expect(transform[3]).toBeCloseTo(0.5);
     expect(transform[4]).toBeCloseTo(400);
     expect(transform[5]).toBeCloseTo(300);
+  });
+
+  it("gives a round gradient at a zoom of 2^30 in numbers of the screen's size, right in the middle", () => {
+    const { renderer, ctx } = setup({ kind: "radial", from: "#ffffff", to: "#000000" });
+    // 50 units right of the centre (100, 50): a share 50 / (100√2) out.
+    renderer.setCamera({ space: null, cx: 150, cy: 50, zoom: 2 ** 30 });
+    renderer.render();
+    expect(ctx.named("createRadialGradient")).toHaveLength(0);
+    const [x0, y0, x1, y1] = ctx.named("createLinearGradient")[0]!.args as number[];
+    for (const v of [x0!, y0!, x1!, y1!]) expect(Math.abs(v)).toBeLessThan(2000);
+    const gradient = fillStyles(ctx).find(
+      (s) => s instanceof RecordedGradient,
+    ) as RecordedGradient;
+    // The colour at the screen's middle (400, 300), from the gradient given.
+    const share =
+      ((400 - x0!) * (x1! - x0!) + (300 - y0!) * (y1! - y0!)) /
+      ((x1! - x0!) ** 2 + (y1! - y0!) ** 2);
+    const middle = mix(gradient.stops[0]![1], gradient.stops[1]![1], share);
+    const expected = mix("#ffffff", "#000000", 50 / (100 * Math.SQRT2));
+    const channel = (c: string, i: number) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16);
+    for (let i = 0; i < 3; i++)
+      expect(Math.abs(channel(middle, i) - channel(expected, i))).toBeLessThanOrEqual(1);
+  });
+
+  it("gives a round gradient seen at its centre at a zoom of 2^30 as a circle as far as the screen", () => {
+    const { renderer, ctx } = setup({ kind: "radial", from: "#ffffff", to: "#000000" });
+    renderer.setCamera({ space: null, cx: 100, cy: 50, zoom: 2 ** 30 });
+    renderer.render();
+    const radius = (ctx.named("createRadialGradient")[0]!.args as number[])[5]!;
+    // The screen's corner is 500 pixels from its middle (squeezed: at most 1000).
+    expect(radius).toBeGreaterThan(500);
+    expect(radius).toBeLessThan(1100);
+    const fill = ctx.calls.findLastIndex((c) => c.name === "fill");
+    const transform = ctx.calls.slice(0, fill).findLast((c) => c.name === "setTransform")!
+      .args as number[];
+    expect(transform.map((v) => Math.round(v * 1e6) / 1e6)).toEqual([
+      1, 0, 0, 0.5, 400, 300,
+    ]);
   });
 
   it("keeps a colour a plain colour", () => {

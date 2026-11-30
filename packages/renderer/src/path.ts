@@ -786,7 +786,7 @@ export function paintPath(
   if (pattern) ctx.setLineDash(pattern);
   if (direct) {
     emitDirect(state, path, m);
-    finish(state, paint, path, m);
+    finish(state, paint, path, m, view);
   } else {
     const clip = [view[0]! - pad, view[1]! - pad, view[2]! + pad, view[3]! + pad];
     const polys = flatten(path, m, clip);
@@ -799,7 +799,7 @@ export function paintPath(
         for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i]!, pts[i + 1]!);
         ctx.closePath();
       }
-      finish(state, paint, path, m);
+      finish(state, paint, path, m, view);
     } else {
       strokeClipped(state, polys, clip, pattern);
     }
@@ -813,10 +813,11 @@ function finish(
   paint: PathPaint,
   path: RecordedPath,
   m: Matrix,
+  view: readonly number[],
 ): void {
   if (paint.kind === "fill") {
     if (typeof paint.fill === "string") state.fill(paint.fill);
-    else setFill(state, paint.fill, paint.box ?? localBounds(path), m);
+    else setFill(state, paint.fill, paint.box ?? localBounds(path), m, view);
     state.ctx.fill();
   } else if (paint.kind === "stroke") state.ctx.stroke();
   else state.ctx.clip();
