@@ -35,6 +35,7 @@ import {
   FRAME_STROKE_PIXELS,
   MAX_FRAME_STROKE_WIDTH,
   defineCommand,
+  frameDrawsNothing,
   frameValueProblem,
   insideFrameShape,
   isBackground,
@@ -476,9 +477,7 @@ function planFrameChange(
     const before = readFrameLook(data);
     const writes: { [key: string]: Json } = { [key]: written(key, value) };
     if (key === "style" && value !== "none") {
-      const shows =
-        before.fill !== null || (before.stroke !== null && before.strokeWidth > 0);
-      if (!shows) {
+      if (frameDrawsNothing({ ...before, style: value as FrameStyle })) {
         if (before.stroke === null) writes["stroke"] = DEFAULT_FRAME_STROKE;
         if (!(before.strokeWidth > 0)) writes["strokeWidth"] = newStrokeWidth(ctx);
       }

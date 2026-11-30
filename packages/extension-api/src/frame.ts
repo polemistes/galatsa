@@ -47,6 +47,16 @@ export function frameIsVisible(look: FrameLook): boolean {
   return look.style !== "none";
 }
 
+/**
+ * True if a frame in this look draws nothing on the canvas: invisible, or in
+ * a visible style without a fill and without an outline (none, or of width
+ * 0). The editor shows such a frame as it shows an invisible one.
+ */
+export function frameDrawsNothing(look: FrameLook): boolean {
+  if (look.style === "none") return true;
+  return look.fill === null && (look.stroke === null || !(look.strokeWidth > 0));
+}
+
 type DataLike = { readonly [key: string]: unknown };
 
 function own(data: DataLike, key: string): unknown {
