@@ -2,11 +2,14 @@
 """Checks the editor's camera in WebKitGTK, with real input.
 
 The steps of tests/e2e/camera.spec.ts that real mouse and keyboard input can
-take in the system's WebKitGTK (the engine of the Linux desktop app): the
-wheel scrolls the canvas; Ctrl with the wheel zooms about the pointer, whose
-point stays within a pixel; Ctrl and +, Ctrl and =, Ctrl and - and Ctrl+0
-zoom; the middle button and Space with a drag move the canvas; Shift+1 shows
-everything. Mouse and keys are sent to the X server with xdotool (XTEST).
+take in the system's WebKitGTK (the engine of the Linux desktop app): with
+the setting "Navigation" at "Mouse" (the default) the wheel zooms about the
+pointer, whose point stays within a pixel, with Ctrl and without; Ctrl and +,
+Ctrl and =, Ctrl and - and Ctrl+0 zoom; a drag on empty canvas, the middle
+button and Space with a drag move the canvas; Shift and a drag select; with
+"Trackpad" (the switch at the canvas's corner) the wheel scrolls the canvas
+and Ctrl with the wheel zooms; Shift+1 shows everything. Mouse and keys are
+sent to the X server with xdotool (XTEST).
 Touch cannot be sent that way and is left to the browser tests.
 
 Runs with the window and helpers of editor_check.py; see there for what it
@@ -38,7 +41,14 @@ check.PROBE = """
   const editor = dev && dev.editor();
   if (!editor) return JSON.stringify(null);
   const rect = document.querySelector(".galatsa-canvas").getBoundingClientRect();
+  const button = (choice) => {
+    const r = document.querySelector(`[data-navigation="${choice}"]`).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
   return JSON.stringify({
+    mouse: button("mouse"),
+    trackpad: button("trackpad"),
+
     camera: editor.camera,
     projection: editor.projection(null),
     left: rect.left,
@@ -47,6 +57,10 @@ check.PROBE = """
     height: rect.height,
     selection: [...editor.selection],
     shapes: [...editor.live.ids()].filter((id) => !editor.live.isGone(id)).length,
+    shape: (() => {
+      const id = [...editor.live.ids()].find((id) => !editor.live.isGone(id));
+      return id === undefined ? null : editor.renderer.screenBounds(id);
+    })(),
   });
 })()
 """
@@ -65,6 +79,10 @@ def scenario():
     # The window's real size: without a window manager it can be the size of
     # the X screen rather than the size asked for.
     W, H = state["width"], state["height"]
+
+    def on(state, x: float, y: float):
+        """A point of the canvas (CSS pixels from its corner), in the window."""
+        return ("xdo", ["mousemove", "--window", window, str(round(state["left"] + x)), str(round(state["top"] + y))])
 
     def at(x: float, y: float):
         return ("xdo", ["mousemove", "--window", window, str(round(x)), str(round(y))])
@@ -88,31 +106,38 @@ def scenario():
     state = yield ("probe",)
     assert state["shapes"] == 1, state
 
-    # The wheel scrolls the canvas down.
-    before = state["camera"]
+    # The wheel zooms about the pointer, without Ctrl and with it; its point
+    # stays within a pixel.
     px, py = W * 0.7, H * 0.3
     yield at(px, py)
-    yield ("xdo", ["click", "5"])
-    yield ("wait", 300)
+    yield ("wait", 100)
     state = yield ("probe",)
-    assert state["camera"]["cy"] > before["cy"], ("wheel", before, state)
-    assert state["camera"]["zoom"] == before["zoom"], ("wheel", before, state)
-
-    # Ctrl and the wheel zoom about the pointer; its point stays.
     p = state["projection"]
     local = (px - state["left"], py - state["top"])
     target = ((local[0] - p["ox"]) / p["scale"], (local[1] - p["oy"]) / p["scale"])
+
+    def stays(state, what):
+        p = state["projection"]
+        seen = (target[0] * p["scale"] + p["ox"], target[1] * p["scale"] + p["oy"])
+        assert math.hypot(seen[0] - local[0], seen[1] - local[1]) < 1, (what, local, seen)
+
+    for _ in range(6):
+        yield ("xdo", ["click", "4"])
+        yield ("wait", 40)
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["camera"]["zoom"] > 2, ("wheel", state)
+    stays(state, "wheel")
+    zoomed = state["camera"]["zoom"]
     yield ("xdo", ["keydown", "ctrl"])
-    for _ in range(12):
+    for _ in range(6):
         yield ("xdo", ["click", "4"])
         yield ("wait", 40)
     yield ("xdo", ["keyup", "ctrl"])
     yield ("wait", 300)
     state = yield ("probe",)
-    assert state["camera"]["zoom"] > 4, ("ctrl+wheel", state)
-    p = state["projection"]
-    seen = (target[0] * p["scale"] + p["ox"], target[1] * p["scale"] + p["oy"])
-    assert math.hypot(seen[0] - local[0], seen[1] - local[1]) < 1, ("pointer", local, seen)
+    assert state["camera"]["zoom"] > zoomed * 2, ("ctrl+wheel", state)
+    stays(state, "ctrl+wheel")
 
     # The keyboard: actual size, then in and out.
     for keys, zoom in [
@@ -126,6 +151,47 @@ def scenario():
         yield ("wait", 200)
         state = yield ("probe",)
         assert state["camera"]["zoom"] == zoom, (keys, state)
+
+    # A drag on empty canvas moves the canvas; the selection stays.
+    before = state["camera"]
+    selected = state["selection"]
+    # Away from the rectangle.
+    s = state["shape"]
+    ex = W * (0.15 if s["x"] + s["w"] / 2 > W / 2 else 0.75)
+    ey = H * (0.2 if s["y"] + s["h"] / 2 > H / 2 else 0.7)
+    yield on(state, ex, ey)
+    yield ("xdo", ["mousedown", "1"])
+    for i in range(1, 5):
+        yield on(state, ex + 10 * i, ey + 5 * i)
+        yield ("wait", 30)
+    yield ("xdo", ["mouseup", "1"])
+    yield ("wait", 200)
+    state = yield ("probe",)
+    assert abs(state["camera"]["cx"] - (before["cx"] - 40)) < 0.01, ("drag", before, state)
+    assert abs(state["camera"]["cy"] - (before["cy"] - 20)) < 0.01, ("drag", before, state)
+    assert state["selection"] == selected, ("drag", selected, state)
+
+    # A click on empty canvas clears the selection; Shift and a drag across
+    # the rectangle select it.
+    yield on(state, 30, H - 30)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 200)
+    state = yield ("probe",)
+    assert state["selection"] == [], ("click", state)
+    before = state["camera"]
+    s = state["shape"]
+    yield ("xdo", ["keydown", "shift"])
+    yield on(state, s["x"] - 30, s["y"] - 30)
+    yield ("xdo", ["mousedown", "1"])
+    for i in range(1, 6):
+        yield on(state, s["x"] - 30 + (s["w"] + 60) * i / 5, s["y"] - 30 + (s["h"] + 60) * i / 5)
+        yield ("wait", 30)
+    yield ("xdo", ["mouseup", "1"])
+    yield ("xdo", ["keyup", "shift"])
+    yield ("wait", 200)
+    state = yield ("probe",)
+    assert len(state["selection"]) == 1, ("shift+drag", state)
+    assert state["camera"] == before, ("shift+drag", before, state)
 
     # The middle button drags the canvas.
     before = state["camera"]
@@ -157,7 +223,38 @@ def scenario():
     assert abs(state["camera"]["cx"] - (before["cx"] + 60)) < 0.01, ("space", before, state)
     assert state["selection"] == selected, ("space", selected, state)
 
+    # With the setting "Trackpad" the wheel scrolls the canvas, and Ctrl with
+    # the wheel zooms.
+    yield at(state["trackpad"]["x"], state["trackpad"]["y"])
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 200)
+    yield at(W * 0.5, H * 0.5)
+    yield ("wait", 100)
+    state = yield ("probe",)
+    before = state["camera"]
+    yield ("xdo", ["click", "5"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["camera"]["cy"] > before["cy"], ("trackpad wheel", before, state)
+    assert state["camera"]["zoom"] == before["zoom"], ("trackpad wheel", before, state)
+    before = state["camera"]
+    yield ("xdo", ["keydown", "ctrl"])
+    yield ("xdo", ["click", "4"])
+    yield ("xdo", ["keyup", "ctrl"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["camera"]["zoom"] > before["zoom"], ("trackpad ctrl+wheel", before, state)
+    # Back to "Mouse", and the canvas takes the keys again.
+    yield at(state["mouse"]["x"], state["mouse"]["y"])
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 200)
+    yield on(state, 30, H - 30)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 200)
+
     # Shift+1 shows everything: the rectangle fills the view.
+
+
     yield key("shift+1")
     yield ("wait", 200)
     state = yield ("probe",)
