@@ -191,6 +191,14 @@ describe("showing elements one at a time", () => {
       s.two.stop,
     );
     expect(builds(s, s.two.stop)).toEqual([s.d, s.c]);
+    // Elements a slide shows one at a time already are that slide's: the
+    // button is pressed for them, and takes them out there (the overview's
+    // a, though the first frame's slide shows less around it).
+    s.select(s.a);
+    expect(active(s)).toBe(true);
+    expect(s.must(ROUTES.showOneAtATime)).toBe(all.stop);
+    expect(builds(s, all.stop)).toEqual([s.d, s.first, s.second]);
+    expect(active(s)).toBe(false);
   });
 
   it("is refused without elements, and where no slide of the path shows them", () => {

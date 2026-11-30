@@ -976,17 +976,37 @@ function oneAtATime(
   const sr = readRoutes(ctx.doc);
   let stop: StopId | null;
   if (given?.stop !== undefined) stop = isLiveStop(sr, given.stop) ? given.stop : null;
-  else stop = slideHolding(ctx, sr, elements);
+  else stop = slideShowing(ctx, sr, elements) ?? slideHolding(ctx, sr, elements);
   if (stop === null) return null;
   return { stop, elements, builds: stopBuilds(sr.stops[stop]!) };
+}
+
+/**
+ * The first slide of the path shown that shows all of these elements one at
+ * a time already: the slide the command is for then, so that it takes them
+ * out where they are, whichever slide shows the least around them.
+ */
+function slideShowing(
+  ctx: CommandContext,
+  sr: StopsAndRoutes,
+  elements: readonly ElementId[],
+): StopId | null {
+  const route = currentChoice(ctx.doc, sr).route;
+  if (route === null) return null;
+  for (const { stop } of routeSteps(sr, route)) {
+    const builds = sr.stops[stop]!.builds;
+    if (elements.every((id) => Object.hasOwn(builds, id))) return stop;
+  }
+  return null;
 }
 
 /**
  * Shows the selected elements one at a time at the slide they are in: each
  * press of "next" in a presentation shows one more, in the order they were
  * selected, before the path goes on (docs/adr/0024). They are put after
- * those the slide shows one at a time already. Run on elements that all are
- * shown one at a time, it shows them with the slide again. One undo step.
+ * those the slide shows one at a time already. Run on elements that a slide
+ * of the path all shows one at a time, it shows them with that slide again.
+ * One undo step.
  */
 const showOneAtATime = defineCommand<OneAtATimeArgs | undefined, StopId>({
   name: "show-one-at-a-time",

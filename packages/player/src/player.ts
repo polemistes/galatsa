@@ -696,6 +696,8 @@ function start(
 
   let digits = "";
   let digitsTimer = 0;
+  /** The wait of a click of the mouse for a second one (see `click`). */
+  let clickTimer = 0;
   const forgetDigits = (): void => {
     win.clearTimeout(digitsTimer);
     if (digits !== "") status.hidden = true;
@@ -902,7 +904,6 @@ function start(
   let press: { x: number; y: number; moved: boolean } | null = null;
   /** A click of the mouse that goes on unless a second one makes it a double click. */
   let clicked: { x: number; y: number; time: number } | null = null;
-  let clickTimer = 0;
 
   /**
    * A click of the mouse at `at`. It goes on in the route when the limit for
