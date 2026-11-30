@@ -8,11 +8,13 @@
   and Escape gives the keyboard back to the canvas.
 -->
 <script lang="ts">
-  import type { Json } from "@galatsa/core";
+  import { readFill, type Fill } from "@galatsa/extension-api";
   import { tick } from "svelte";
+  import { SET_PALETTE_COLOR } from "../background.ts";
   import type { Editor } from "../editor.ts";
+  import ColorPicker from "./ColorPicker.svelte";
   import Icon from "./Icon.svelte";
-  import { changeField, FieldGesture, type PropertyField } from "./properties.ts";
+  import { ColorDrag, type PropertyField } from "./properties.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
   import {
     placeSelectionToolbar,
@@ -50,66 +52,33 @@
       : placeSelectionToolbar(geometry, { width, height }, watched.current.canvas),
   );
 
-  /** The colour being dragged in the picker (not shown, so not reactive state). */
-  let dragging: { readonly field: PropertyField; readonly gesture: FieldGesture } | null =
-    null;
-  /** The colour field was last taken with the pointer, not the keyboard. */
-  let pickedWithPointer = false;
-
-  /** Drops a colour being dragged that was never chosen: nothing is written. */
-  function cancelColor(): void {
-    dragging?.gesture.cancel();
-    dragging = null;
-  }
+  /** The colour being dragged in the picker: one gesture, for one field of one selection. */
+  const colorDrag = $derived(new ColorDrag(editor));
+  const palette = $derived(
+    new Watched(selectionContentChanges(editor), () => editor.palette.join(" ")),
+  );
 
   // The toolbar or its colour goes (the selection changed, a drag began)
   // while the picker is open: the preview goes with it.
   $effect(() => {
-    if (model?.color === null || model === null) cancelColor();
+    if (model?.color == null) colorDrag.cancel();
+    else colorDrag.keepOnly([model.color.field]);
   });
-  $effect(() => () => cancelColor());
+  $effect(() => {
+    const drag = colorDrag;
+    return () => drag.cancel();
+  });
 
-  /** A colour as a colour input takes it (#rrggbb). */
-  function hex(value: Json): string {
-    if (typeof value !== "string") return "#000000";
-    if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
-    const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
-    if (short !== null)
-      return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
-    return "#000000";
-  }
-
-  function previewColor(field: PropertyField, event: Event): void {
-    if (dragging !== null && dragging.field !== field) cancelColor();
-    dragging ??= { field, gesture: new FieldGesture(editor, field) };
-    dragging.gesture.preview((event.currentTarget as HTMLInputElement).value);
+  function fillOf(field: PropertyField): Fill | null {
+    return readFill(field.value) ?? null;
   }
 
   /**
-   * The colour chosen: one undo step. Chosen with the mouse, the canvas has
-   * the keyboard again (Delete, Ctrl+Z), as after the toolbar's buttons.
+   * The picker closed. After a choice with the mouse the canvas has the
+   * keyboard again (Delete, Ctrl+Z), as after the toolbar's buttons.
    */
-  function commitColor(field: PropertyField, event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).value;
-    const gesture = dragging?.field === field ? dragging.gesture : null;
-    if (gesture === null) cancelColor();
-    dragging = null;
-    if (gesture !== null) gesture.commit(value);
-    else changeField(editor, field, value);
-    if (pickedWithPointer) editor.focusCanvas();
-    pickedWithPointer = false;
-  }
-
-  /**
-   * The picker closed without a choice (a colour previewed, then the one it
-   * had taken again, sends no change): the preview is dropped once the field
-   * has lost the focus.
-   */
-  function leaveColor(event: FocusEvent): void {
-    const input = event.currentTarget as HTMLInputElement;
-    setTimeout(() => {
-      if (document.activeElement !== input) cancelColor();
-    }, 0);
+  function colorClosed(pointer: boolean): void {
+    if (pointer) editor.focusCanvas();
   }
 
   function colorTitle(field: PropertyField): string {
@@ -163,11 +132,15 @@
 
   function controls(): HTMLElement[] {
     return [
-      ...(element?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? []),
+      ...(element?.querySelectorAll<HTMLElement>(
+        ":scope > button:not([disabled]), :scope > .color > button:not([disabled])",
+      ) ?? []),
     ];
   }
 
   function keydown(event: KeyboardEvent): void {
+    // The colour picker's panel has keys of its own.
+    if ((event.target as HTMLElement | null)?.closest(".galatsa-color-panel")) return;
     if (event.key === "Escape") {
       event.preventDefault();
       editor.focusCanvas();
@@ -206,27 +179,27 @@
       {#if model.color !== null}
         {@const field = model.color.field}
         <!-- None and mixed values are marked over the swatch, as the properties panel says them. -->
-        <label
-          class="color"
-          class:none={field.value === null && !field.mixed}
-          class:mixed={field.mixed}
-          title={colorTitle(field)}
-        >
-          <input
-            type="color"
-            data-id="color"
-            aria-label={colorTitle(field)}
-            value={hex(field.value)}
+        <span class="color">
+          <ColorPicker
+            {t}
+            compact
+            dataId="color"
+            kind={field.control.kind === "fill" ? "fill" : "color"}
+            value={fillOf(field)}
+            mixed={field.mixed}
+            allowNone={field.control.kind === "color" || field.control.kind === "fill"
+              ? (field.control.allowNone ?? false)
+              : false}
+            palette={palette.current.split(" ")}
+            label={colorTitle(field)}
             disabled={!model.color.enabled}
-            onpointerdown={() => (pickedWithPointer = true)}
-            onkeydown={(event) => {
-              if (event.key !== "Escape") pickedWithPointer = false;
-            }}
-            oninput={(event) => previewColor(field, event)}
-            onchange={(event) => commitColor(field, event)}
-            onblur={leaveColor}
+            onpreview={(value) => colorDrag.preview(field, value)}
+            oncommit={(value) => colorDrag.commit(field, value)}
+            oncancel={() => colorDrag.cancel()}
+            onpalette={(index, color) => editor.run(SET_PALETTE_COLOR, { index, color })}
+            onclose={colorClosed}
           />
-        </label>
+        </span>
       {/if}
       {#each model.buttons as button (button.id)}
         <button
@@ -288,8 +261,7 @@
   .color:hover {
     background: #e0e7ff;
   }
-  button:focus-visible,
-  input:focus-visible {
+  button:focus-visible {
     outline: 2px solid #2563eb;
     outline-offset: -2px;
   }
@@ -298,42 +270,5 @@
   }
   .color {
     position: relative;
-  }
-  /* No colour: a red stroke across the swatch. Values that differ: a "?". */
-  .none::after,
-  .mixed::after {
-    position: absolute;
-    inset: 4px;
-    pointer-events: none;
-    content: "";
-  }
-  .none::after {
-    background: linear-gradient(
-      to top right,
-      transparent calc(50% - 1px),
-      #dc2626 calc(50% - 1px) calc(50% + 1px),
-      transparent calc(50% + 1px)
-    );
-  }
-  .mixed::after {
-    content: "?";
-    font:
-      600 14px/22px system-ui,
-      sans-serif;
-    text-align: center;
-    color: #1e293b;
-    background: rgba(255, 255, 255, 0.75);
-  }
-  input[type="color"][disabled] {
-    opacity: 0.4;
-  }
-  input[type="color"] {
-    width: 22px;
-    height: 22px;
-    padding: 0;
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    background: none;
-    cursor: default;
   }
 </style>

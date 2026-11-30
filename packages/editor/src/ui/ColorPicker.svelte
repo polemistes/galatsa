@@ -1,0 +1,916 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  The program's colour picker (color-picker.ts, docs/adr/0021), in place of
+  the browser's: a swatch that opens a small panel with the presentation's
+  palette first, then any colour (a square of saturation and brightness, a
+  hue slider and a colour code), and "None" where the field allows it. For a
+  fill it also offers a straight or round gradient between two colours, each
+  end edited the same way, and the straight one's angle.
+
+  Every choice is told once (`oncommit`: one undo step); a colour being
+  dragged in the square or on the slider is told as a preview first
+  (`onpreview`), and dropped (`oncancel`) if the panel closes before it is
+  let go. The palette can be changed from here: "Change the palette", then a
+  colour of it, which the square, the slider and the code then change
+  (`onpalette`, one undo step each).
+
+  Keyboard: the swatch opens it with Enter or Space, and the keyboard goes to
+  the panel; Tab goes through it, the arrow keys move along the palette and
+  move the point in the square, Escape closes it and gives the keyboard back
+  to the swatch. A press outside closes it.
+-->
+<script lang="ts">
+  import { fillCss, type Fill, type FillColor } from "@galatsa/extension-api";
+  import { tick, untrack } from "svelte";
+  import {
+    colorAt,
+    hexToHsv,
+    hsvFor,
+    hsvToHex,
+    modeOf,
+    opaque,
+    paletteKey,
+    parseHex,
+    placePopup,
+    shadeAt,
+    shadeKey,
+    withAngle,
+    withColor,
+    withMode,
+    type FillMode,
+    type Hsv,
+    type PickerKind,
+    type Stop,
+  } from "./color-picker.ts";
+
+  let {
+    value,
+    mixed = false,
+    kind,
+    allowNone = false,
+    palette,
+    label,
+    disabled = false,
+    t,
+    compact = false,
+    id,
+    dataId,
+    onpreview,
+    oncommit,
+    oncancel,
+    onpalette,
+    onclose,
+  }: {
+    /** The value shown (the first element's when they differ); null for none. */
+    value: Fill | null;
+    /** The elements' values differ. */
+    mixed?: boolean;
+    /** A colour only, or a fill (a colour or a gradient). */
+    kind: PickerKind;
+    /** "None" is offered. */
+    allowNone?: boolean;
+    /** The presentation's palette. */
+    palette: readonly FillColor[];
+    /** The swatch's accessible name (the field it is for, and its state). */
+    label: string;
+    disabled?: boolean;
+    /** The program's translations. */
+    t: (key: string, values?: Record<string, string | number>) => string;
+    /** A small swatch, as in the toolbar over the selection. */
+    compact?: boolean;
+    /** The swatch's id, for a label. */
+    id?: string;
+    /** The swatch's `data-id`, for tests. */
+    dataId?: string;
+    onpreview?: (value: Fill) => void;
+    oncommit: (value: Fill | null) => void;
+    oncancel?: () => void;
+    /** A colour of the palette changed (index 0 to 7). */
+    onpalette?: (index: number, color: FillColor) => void;
+    /** The panel closed; `pointer` when the last thing done in it was with a pointer. */
+    onclose?: (pointer: boolean) => void;
+  } = $props();
+
+  let open = $state(false);
+  /** The fill being edited: the value, and what was chosen since it opened. */
+  let draft = $state<Fill | null>(null);
+  /** Which end of a gradient is edited. */
+  let stop = $state<Stop>("from");
+  /** The square's and the slider's position (kept for greys, whose hue is not in their code). */
+  let hsv = $state<Hsv>({ h: 0, s: 0, v: 0 });
+  /** "Change the palette" is on. */
+  let editingPalette = $state(false);
+  /** The palette colour being changed, while the palette is being changed. */
+  let slot = $state<number | null>(null);
+  /** A palette colour being dragged, shown before it is let go. */
+  let slotDraft = $state<FillColor | null>(null);
+  /** The text of the colour code field. */
+  let code = $state("");
+  let place = $state<{ x: number; y: number } | null>(null);
+  let trigger: HTMLButtonElement | undefined = $state();
+  let panel: HTMLElement | undefined = $state();
+  /** A preview was told and not yet committed or dropped. */
+  let previewing = false;
+  /** A drag in the square is going on. */
+  let dragging = $state(false);
+  /** The last thing done in the panel was with a pointer. */
+  let byPointer = false;
+  /** The palette swatch that takes the keyboard (one stop in the Tab order). */
+  let paletteFocus = $state(0);
+
+  const uid = Math.random().toString(36).slice(2, 9);
+
+  const mode = $derived(modeOf(draft));
+  /** The colour the square, the slider and the code edit now. */
+  const target = $derived<FillColor>(
+    editingPalette && slot !== null
+      ? (slotDraft ?? palette[slot] ?? "#000000")
+      : (colorAt(draft, stop) ?? "#000000"),
+  );
+  const shownHex = $derived(hsvToHex(hsv));
+
+  // The value changed outside (another user, undo) while nothing is dragged:
+  // the panel follows it.
+  $effect(() => {
+    const next = value;
+    if (dragging) return;
+    draft = next;
+  });
+  // The square and the code follow the colour edited.
+  $effect(() => {
+    const color = target;
+    if (dragging) return;
+    hsv = hsvFor(
+      color,
+      untrack(() => hsv),
+    );
+    code = opaque(color);
+  });
+
+  function swatchCss(fill: Fill | null): string {
+    return fill === null ? "transparent" : fillCss(fill);
+  }
+
+  async function openPanel(): Promise<void> {
+    if (disabled || open) return;
+    draft = value;
+    stop = "from";
+    editingPalette = false;
+    slot = null;
+    slotDraft = null;
+    const color = colorAt(value, "from") ?? "#000000";
+    hsv = hexToHsv(color);
+    code = opaque(color);
+    const index = palette.findIndex((p) => opaque(p) === opaque(color));
+    paletteFocus = index < 0 ? 0 : index;
+    place = null;
+    open = true;
+    await tick();
+    position();
+    panel?.querySelector<HTMLElement>("[data-focus-first]")?.focus();
+  }
+
+  function position(): void {
+    if (trigger === undefined || panel === undefined) return;
+    const r = trigger.getBoundingClientRect();
+    place = placePopup(
+      r,
+      { width: panel.offsetWidth, height: panel.offsetHeight },
+      { width: window.innerWidth, height: window.innerHeight },
+    );
+  }
+
+  /** Closes the panel; a preview not committed is dropped. */
+  function close(focusSwatch: boolean): void {
+    if (!open) return;
+    if (previewing) {
+      previewing = false;
+      oncancel?.();
+    }
+    dragging = false;
+    open = false;
+    editingPalette = false;
+    slot = null;
+    slotDraft = null;
+    if (focusSwatch) trigger?.focus();
+    onclose?.(byPointer && !focusSwatch);
+    byPointer = false;
+  }
+
+  /** The colour edited changes: shown at once, told as a preview or a choice. */
+  function setColor(color: FillColor, how: "preview" | "commit"): void {
+    if (editingPalette) {
+      if (slot === null) return;
+      if (how === "preview") slotDraft = color;
+      else {
+        slotDraft = null;
+        if (opaque(palette[slot] ?? "") !== color) onpalette?.(slot, color);
+      }
+      return;
+    }
+    const next = kind === "color" ? color : withColor(draft, stop, color);
+    draft = next;
+    if (how === "preview") {
+      previewing = true;
+      onpreview?.(next);
+    } else {
+      previewing = false;
+      oncommit(next);
+    }
+  }
+
+  function choosePalette(index: number, event: MouseEvent): void {
+    byPointer = event.detail > 0;
+    paletteFocus = index;
+    if (editingPalette) {
+      slot = index;
+      slotDraft = null;
+      return;
+    }
+    const color = palette[index];
+    if (color === undefined) return;
+    setColor(opaque(color), "commit");
+    // One colour chosen: done. A gradient's ends are chosen one after the other.
+    if (mode === "solid") close(!byPointer);
+  }
+
+  function paletteKeys(event: KeyboardEvent): void {
+    const next = paletteKey(event.key, paletteFocus, palette.length);
+    if (next === null) return;
+    event.preventDefault();
+    paletteFocus = next;
+    panel?.querySelector<HTMLElement>(`[data-palette="${next}"]`)?.focus();
+  }
+
+  function shadeFrom(event: PointerEvent, element: HTMLElement): Hsv {
+    const { s, v } = shadeAt(
+      element.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
+    );
+    return { h: hsv.h, s, v };
+  }
+
+  function shadeDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const element = event.currentTarget as HTMLElement;
+    element.setPointerCapture(event.pointerId);
+    element.focus();
+    byPointer = true;
+    dragging = true;
+    hsv = shadeFrom(event, element);
+    setColor(hsvToHex(hsv), "preview");
+  }
+
+  function shadeMove(event: PointerEvent): void {
+    if (!dragging) return;
+    hsv = shadeFrom(event, event.currentTarget as HTMLElement);
+    setColor(hsvToHex(hsv), "preview");
+  }
+
+  function shadeUp(): void {
+    if (!dragging) return;
+    dragging = false;
+    setColor(hsvToHex(hsv), "commit");
+  }
+
+  /** The arrow keys preview; letting go of the key chooses (one step per press). */
+  function shadeKeyDown(event: KeyboardEvent): void {
+    const next = shadeKey(event.key, event.shiftKey, hsv);
+    if (next === null) return;
+    event.preventDefault();
+    byPointer = false;
+    dragging = true;
+    hsv = next;
+    setColor(hsvToHex(hsv), "preview");
+  }
+
+  function shadeKeyUp(event: KeyboardEvent): void {
+    if (!dragging || shadeKey(event.key, false, hsv) === null) return;
+    dragging = false;
+    setColor(hsvToHex(hsv), "commit");
+  }
+
+  function hueInput(event: Event): void {
+    dragging = true;
+    hsv = { ...hsv, h: Number((event.currentTarget as HTMLInputElement).value) };
+    setColor(hsvToHex(hsv), "preview");
+  }
+
+  function hueChange(event: Event): void {
+    dragging = false;
+    hsv = { ...hsv, h: Number((event.currentTarget as HTMLInputElement).value) };
+    setColor(hsvToHex(hsv), "commit");
+  }
+
+  function codeChange(): void {
+    const color = parseHex(code);
+    if (color === null) {
+      code = opaque(target);
+      return;
+    }
+    byPointer = false;
+    hsv = hsvFor(color, hsv);
+    code = color;
+    if (color !== opaque(target)) setColor(color, "commit");
+  }
+
+  function chooseMode(next: FillMode): void {
+    if (next === mode) return;
+    const fill = withMode(draft, next);
+    draft = fill;
+    stop = "from";
+    oncommit(fill);
+  }
+
+  function chooseStop(next: Stop): void {
+    stop = next;
+    editingPalette = false;
+    slot = null;
+  }
+
+  function angleChange(event: Event): void {
+    if (draft === null || typeof draft === "string" || draft.kind !== "linear") return;
+    const angle = Number((event.currentTarget as HTMLInputElement).value);
+    if (!Number.isFinite(angle)) return;
+    const next = withAngle(draft, angle);
+    if (next.kind === "linear" && next.angle === draft.angle) return;
+    draft = next;
+    oncommit(next);
+  }
+
+  function chooseNone(event: MouseEvent): void {
+    byPointer = event.detail > 0;
+    draft = null;
+    previewing = false;
+    oncommit(null);
+    close(!byPointer);
+  }
+
+  function togglePalette(): void {
+    editingPalette = !editingPalette;
+    slot = editingPalette ? paletteFocus : null;
+    slotDraft = null;
+  }
+
+  function panelKeys(event: KeyboardEvent): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close(true);
+    }
+  }
+
+  /** The keyboard left the panel (and its swatch): it closes. */
+  function focusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next !== null && (panel?.contains(next) || trigger?.contains(next))) return;
+    // Focus that went nowhere (a click on the panel's background) stays in it.
+    if (next === null) return;
+    close(false);
+  }
+
+  // A press outside the panel and its swatch closes it.
+  $effect(() => {
+    if (!open) return;
+    const press = (event: PointerEvent): void => {
+      const at = event.target as Node | null;
+      if (at !== null && (panel?.contains(at) || trigger?.contains(at))) return;
+      byPointer = true;
+      close(false);
+    };
+    const reposition = (): void => position();
+    window.addEventListener("pointerdown", press, true);
+    window.addEventListener("resize", reposition);
+    return () => {
+      window.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("resize", reposition);
+    };
+  });
+  // Gone with the field: a preview is dropped.
+  $effect(() => () => {
+    if (previewing) oncancel?.();
+  });
+
+  function toggle(event: MouseEvent): void {
+    byPointer = event.detail > 0;
+    if (open) close(false);
+    else void openPanel();
+  }
+
+  const stopLabel = (which: Stop): string =>
+    t(mode === "radial" ? `editor:colors.${which}.radial` : `editor:colors.${which}`);
+  const MODES: readonly FillMode[] = ["solid", "linear", "radial"];
+</script>
+
+<button
+  bind:this={trigger}
+  type="button"
+  {id}
+  class="swatch"
+  class:compact
+  class:none={value === null && !mixed}
+  class:mixed
+  data-id={dataId}
+  data-galatsa-color-picker=""
+  title={label}
+  aria-label={label}
+  aria-haspopup="dialog"
+  aria-expanded={open}
+  {disabled}
+  onclick={toggle}
+>
+  <span class="fill" style:background={swatchCss(value)}></span>
+</button>
+
+{#if open}
+  <div
+    bind:this={panel}
+    class="galatsa-color-panel"
+    class:unplaced={place === null}
+    role="dialog"
+    tabindex="-1"
+    aria-label={t("editor:colors.label", { field: label })}
+    style:left="{place?.x ?? 0}px"
+    style:top="{place?.y ?? 0}px"
+    onkeydown={panelKeys}
+    onfocusout={focusOut}
+  >
+    {#if kind === "fill"}
+      <div class="modes" role="radiogroup" aria-label={t("editor:colors.kind")}>
+        {#each MODES as each (each)}
+          <label class="mode" class:chosen={mode === each}>
+            <input
+              type="radio"
+              name="galatsa-fill-mode-{uid}"
+              value={each}
+              checked={mode === each}
+              data-mode={each}
+              onchange={() => chooseMode(each)}
+            />
+            <span>{t(`editor:colors.kind.${each}`)}</span>
+          </label>
+        {/each}
+      </div>
+      {#if mode !== "solid" && draft !== null && typeof draft !== "string"}
+        <div class="preview" style:background={fillCss(draft)} aria-hidden="true"></div>
+        <div class="stops">
+          {#each ["from", "to"] as const as which (which)}
+            <button
+              type="button"
+              class="stop"
+              data-stop={which}
+              aria-pressed={!editingPalette && stop === which}
+              onclick={() => chooseStop(which)}
+            >
+              <span class="dot" style:background={colorAt(draft, which)}></span>
+              {stopLabel(which)}
+            </button>
+          {/each}
+          {#if draft.kind === "linear"}
+            <label class="angle">
+              <span>{t("editor:colors.angle")}</span>
+              <input
+                type="number"
+                min="0"
+                max="359"
+                step="15"
+                value={draft.angle}
+                data-angle=""
+                onchange={angleChange}
+              />
+              <span class="unit">{t("editor:colors.angle.unit")}</span>
+            </label>
+          {/if}
+        </div>
+      {/if}
+    {/if}
+
+    <div class="heading">
+      <span id="galatsa-palette-{uid}">{t("editor:colors.palette")}</span>
+      <button
+        type="button"
+        class="link"
+        data-edit-palette=""
+        aria-pressed={editingPalette}
+        onclick={togglePalette}
+      >
+        {editingPalette
+          ? t("editor:colors.editPalette.done")
+          : t("editor:colors.editPalette")}
+      </button>
+    </div>
+    <div class="palette" role="group" aria-labelledby="galatsa-palette-{uid}">
+      {#each palette as color, index (index)}
+        {@const shown =
+          editingPalette && slot === index && slotDraft !== null ? slotDraft : color}
+        <button
+          type="button"
+          class="color"
+          data-palette={index}
+          data-focus-first={index === paletteFocus ? "" : undefined}
+          tabindex={index === paletteFocus ? 0 : -1}
+          style:background={shown}
+          title="{t('editor:colors.paletteColor', { number: index + 1 })}: {shown}"
+          aria-label="{t('editor:colors.paletteColor', { number: index + 1 })}: {shown}"
+          aria-pressed={editingPalette
+            ? slot === index
+            : opaque(color) === opaque(target) && draft !== null}
+          onkeydown={paletteKeys}
+          onclick={(event) => choosePalette(index, event)}
+        ></button>
+      {/each}
+    </div>
+    {#if editingPalette}
+      <p class="hint">{t("editor:colors.editPalette.hint")}</p>
+    {/if}
+
+    <div
+      class="shade"
+      class:dragging
+      role="slider"
+      tabindex="0"
+      aria-label={t("editor:colors.shade")}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(hsv.s * 100)}
+      aria-valuetext={t("editor:colors.shade.value", {
+        saturation: Math.round(hsv.s * 100),
+        value: Math.round(hsv.v * 100),
+      })}
+      data-shade=""
+      style:background-color={hsvToHex({ h: hsv.h, s: 1, v: 1 })}
+      onpointerdown={shadeDown}
+      onpointermove={shadeMove}
+      onpointerup={shadeUp}
+      onpointercancel={shadeUp}
+      onkeydown={shadeKeyDown}
+      onkeyup={shadeKeyUp}
+    >
+      <span
+        class="knob"
+        style:left="{hsv.s * 100}%"
+        style:top="{(1 - hsv.v) * 100}%"
+        style:background={shownHex}
+      ></span>
+    </div>
+    <input
+      class="hue"
+      type="range"
+      min="0"
+      max="359"
+      step="1"
+      value={Math.round(hsv.h)}
+      aria-label={t("editor:colors.hue")}
+      data-hue=""
+      oninput={hueInput}
+      onchange={hueChange}
+    />
+    <div class="row">
+      <label class="code">
+        <span>{t("editor:colors.hex")}</span>
+        <input
+          type="text"
+          spellcheck="false"
+          autocomplete="off"
+          maxlength="9"
+          bind:value={code}
+          data-code=""
+          onchange={codeChange}
+          onkeydown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              codeChange();
+            }
+          }}
+        />
+      </label>
+      <span class="current" style:background={shownHex} aria-hidden="true"></span>
+    </div>
+    <div class="row end">
+      {#if allowNone}
+        <button type="button" data-none="" onclick={chooseNone}>
+          {t("editor:colors.none")}
+        </button>
+      {/if}
+      <button type="button" data-close="" onclick={() => close(true)}>
+        {t("editor:colors.close")}
+      </button>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .swatch {
+    position: relative;
+    display: inline-flex;
+    width: 40px;
+    height: 28px;
+    padding: 3px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+  }
+  .swatch.compact {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 4px;
+  }
+  .swatch[disabled] {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .swatch:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+  .fill {
+    flex: 1;
+    border-radius: 3px;
+    /* A checkerboard behind, for colours that are not opaque. */
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
+  }
+  /* No colour: a red stroke across the swatch. Values that differ: a "?". */
+  .none::after,
+  .mixed::after {
+    position: absolute;
+    inset: 3px;
+    pointer-events: none;
+    content: "";
+  }
+  .none::after {
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      #dc2626 calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    );
+  }
+  .mixed::after {
+    content: "?";
+    font:
+      600 14px/20px system-ui,
+      sans-serif;
+    text-align: center;
+    color: #1e293b;
+    background: rgba(255, 255, 255, 0.75);
+  }
+  .compact.mixed::after,
+  .compact.none::after {
+    inset: 0;
+    line-height: 22px;
+  }
+
+  .galatsa-color-panel {
+    position: fixed;
+    z-index: 60;
+    box-sizing: border-box;
+    width: 248px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #fff;
+    color: #1e293b;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
+    pointer-events: auto;
+    font:
+      13px/1.35 system-ui,
+      sans-serif;
+    outline: none;
+  }
+  .unplaced {
+    visibility: hidden;
+  }
+  .modes {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    background: #f1f5f9;
+    border-radius: 6px;
+  }
+  .mode {
+    flex: 1;
+    position: relative;
+    text-align: center;
+    padding: 3px 2px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .mode input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .mode.chosen {
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15);
+  }
+  .mode:has(input:focus-visible) {
+    outline: 2px solid #2563eb;
+  }
+  .preview {
+    height: 18px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+  }
+  .stops {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .stop {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .stop[aria-pressed="true"] {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 1px #2563eb;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(15, 23, 42, 0.25);
+  }
+  .angle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .angle input {
+    width: 3.6rem;
+    font: inherit;
+    padding: 1px 4px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+  .unit {
+    color: #64748b;
+  }
+  .heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: #475569;
+    font-size: 12px;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #2563eb;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+  }
+  .color {
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid rgba(15, 23, 42, 0.25);
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .color[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px #fff,
+      0 0 0 4px #2563eb;
+  }
+  .color:focus-visible,
+  .shade:focus-visible,
+  .link:focus-visible,
+  .stop:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+  .hint {
+    margin: 0;
+    color: #64748b;
+    font-size: 12px;
+  }
+  .shade {
+    position: relative;
+    height: 120px;
+    border-radius: 4px;
+    background-image:
+      linear-gradient(to top, #000, transparent),
+      linear-gradient(to right, #fff, transparent);
+    cursor: crosshair;
+    touch-action: none;
+  }
+  .knob {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    margin: -7px 0 0 -7px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.6);
+    pointer-events: none;
+  }
+  .hue {
+    width: 100%;
+    margin: 0;
+    height: 14px;
+    appearance: none;
+    border-radius: 7px;
+    background: linear-gradient(
+      to right,
+      #f00 0%,
+      #ff0 16.67%,
+      #0f0 33.33%,
+      #0ff 50%,
+      #00f 66.67%,
+      #f0f 83.33%,
+      #f00 100%
+    );
+  }
+  .hue::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.6);
+  }
+  .hue::-moz-range-thumb {
+    width: 10px;
+    height: 10px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.6);
+  }
+  .hue:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .row.end {
+    justify-content: flex-end;
+  }
+  .code {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+  }
+  .code input {
+    width: 6rem;
+    font:
+      12px/1.4 ui-monospace,
+      monospace;
+    padding: 2px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+  .current {
+    width: 28px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+  }
+  .row button {
+    padding: 3px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .row button:hover {
+    background: #f1f5f9;
+  }
+  .row button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+</style>
