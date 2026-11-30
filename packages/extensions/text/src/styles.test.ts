@@ -31,6 +31,7 @@ import * as Y from "yjs";
 import {
   DEFAULT_STYLES,
   LINE_HEIGHT,
+  MAX_SIZE,
   STYLE_PANELS,
   TEXT_COMMANDS,
   TEXT_TYPE,
@@ -90,7 +91,7 @@ describe("a text's style", () => {
   });
 
   it("refuses a style this version does not write, and a change that changes nothing", () => {
-    const { insert, run } = setup();
+    const { insert, run, doc } = setup();
     const id = insert();
     expect(
       run(TEXT_COMMANDS.setStyle, { ids: [id], key: "style", value: "quote" }).ok,
@@ -98,6 +99,16 @@ describe("a text's style", () => {
     expect(
       run(TEXT_COMMANDS.setStyle, { ids: [id], key: "style", value: "body" }).ok,
     ).toBe(false);
+    // Body text where the key is missing or null: choosing body text is no step.
+    for (const missing of [null, undefined]) {
+      edit(doc, () => {
+        if (missing === null) dataMap(doc, id).set("style", null);
+        else dataMap(doc, id).delete("style");
+      });
+      expect(
+        run(TEXT_COMMANDS.setStyle, { ids: [id], key: "style", value: "body" }).ok,
+      ).toBe(false);
+    }
   });
 
   it("keeps a style of a later version, drawn as body text", () => {
@@ -280,6 +291,16 @@ describe("what a text sets itself", () => {
       insert: "one",
       attributes: { bold: true, color: "#ff0000" },
     });
+  });
+
+  it("updates the style with a size it can hold, from a text made far zoomed in", () => {
+    const { insert, must, doc, model } = setup();
+    const tiny = insert({ style: "title", scale: 2 ** -40 });
+    const other = insert({ style: "title" });
+    must(TEXT_COMMANDS.setStyle, { ids: [tiny], key: "fontSize", value: 1000 });
+    must(TEXT_COMMANDS.updateStyle, { ids: [tiny] });
+    expect(roots(doc).settings.get(styleSetting("title", "fontSize"))).toBe(MAX_SIZE);
+    expect(model(other).fontSize).toBe(MAX_SIZE);
   });
 
   it("updates the style it uses: every text of the style changes, as one undo step", () => {

@@ -56,6 +56,7 @@ import {
   ALIGNS,
   FAMILIES,
   LINE_HEIGHT,
+  MAX_SIZE,
   LOOK_KEYS,
   STYLES,
   TEXT_EXTENSION,
@@ -445,7 +446,7 @@ function fieldWrites(
   const out = new Map<ElementId, Record<string, Json>>();
   for (const id of change.ids) {
     if (key === "style") {
-      if (dataMap(ctx.doc, id).get("style") !== value) out.set(id, { style: value });
+      if (modelOf(ctx, id).style !== value) out.set(id, { style: value });
       continue;
     }
     const model = modelOf(ctx, id);
@@ -575,7 +576,8 @@ function styleUpdate(
   const keys: Record<string, unknown> = {};
   for (const key of LOOK_KEYS) {
     if (!models.some((m) => m.own[key] !== undefined)) continue;
-    keys[key] = key === "fontSize" ? first.fontSize / first.scale : first[key];
+    keys[key] =
+      key === "fontSize" ? Math.min(MAX_SIZE, first.fontSize / first.scale) : first[key];
   }
   if (Object.keys(keys).length === 0) return undefined;
   return { style, keys: keys as Partial<TextLook>, ids };
