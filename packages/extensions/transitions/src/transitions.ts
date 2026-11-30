@@ -2,9 +2,10 @@
 
 // The built-in transitions: a flight along the path of van Wijk and Nuij with
 // a smooth start and stop, a cross-fade and a cut. The flight honours the
-// comfort settings: with reduced motion, and above the flight limits, it
-// cross-fades instead. See section 7 of docs/adr/0005-extension-interface.md
-// for the numbers and where they come from.
+// comfort settings: with reduced motion it cross-fades instead. Otherwise it
+// flies however far apart the start and the goal are, faster when it would
+// take very long. See section 7 of docs/adr/0005-extension-interface.md for
+// the numbers and where they come from.
 
 import type { CameraView } from "@galatsa/core";
 import {
@@ -14,7 +15,6 @@ import {
   EXTENSION_API_VERSION,
   messageKey,
   type CameraMotion,
-  type ComfortSettings,
   type ContributionId,
   type MotionFrame,
   type TransitionRequest,
@@ -48,11 +48,8 @@ export const MIN_FLIGHT_DURATION = 500;
 
 /**
  * The longest a flight takes, in milliseconds before `durationScale`: a longer
- * one flies faster instead. Within the default flight limits no flight comes
- * near it (they stop at 4.2 s at normal speed, 6 s calm); it bounds flights
- * when the limits are off (the motion sickness guard turned off,
- * withoutFlightLimits), or set higher than this. Claude's choice, see
- * docs/adr/0015-presentation.md.
+ * one flies faster instead, so a flight between slides however far apart
+ * takes at most this long. Claude's choice, see docs/adr/0015-presentation.md.
  */
 export const MAX_FLIGHT_DURATION = 6000;
 
@@ -90,7 +87,7 @@ export const FADE_DURATION = 700;
 
 /**
  * Above this length in the metric a flight would reach numbers that overflow
- * (it is far beyond any limit a user can set; a zoom by 2^64 is 31 units).
+ * (a zoom by 2^64 is 31 units, a pan of 10^90 screen widths about 300).
  */
 const MAX_FLIGHT_LENGTH = 300;
 
@@ -157,36 +154,20 @@ export function flightDuration(length: number, durationScale: number, speed = 1)
 }
 
 /**
- * True if the comfort settings say that a flight from `from` to `to` should
- * be a cross-fade: the zoom ratio, the distance (in widths of the wider view)
- * or the duration at normal speed is above its limit or the limit is not a
- * number, or the views are in different spaces.
+ * True if there is no flight from `from` to `to` that can be computed, so a
+ * cross-fade must take its place: the views are in different spaces (the
+ * player and the editor carry both into one space before they plan, so this
+ * is a fault of the caller), or they are so far apart that the numbers of a
+ * flight would overflow. Two usable views in one space within the range of
+ * numbers a camera can hold, a zoom ratio of 2^40 for example, always fly.
  */
-export function exceedsFlightLimits(
+export function cannotFly(
   from: CameraView,
   to: CameraView,
   viewport: { readonly width: number },
-  comfort: ComfortSettings,
 ): boolean {
   if (from.space !== to.space) return true;
-  const width = widthOf(viewport);
-  const small = Math.min(from.zoom, to.zoom);
-  if (!within(Math.max(from.zoom, to.zoom) / small, comfort.maxFlightZoomRatio))
-    return true;
-  const distance = (Math.hypot(to.cx - from.cx, to.cy - from.cy) * small) / width;
-  if (!within(distance, comfort.maxFlightDistance)) return true;
-  const length = metricDistance(from, to, width);
-  if (!(length <= MAX_FLIGHT_LENGTH)) return true;
-  return !within(flightDuration(length, 1), comfort.maxFlightDuration);
-}
-
-/**
- * True if `value` is at most `limit`. False when either is not a number (NaN,
- * or a limit missing from an older or damaged settings object), so that such
- * a limit gives a cross-fade rather than letting any flight through.
- */
-function within(value: number, limit: unknown): boolean {
-  return typeof limit === "number" && value <= limit;
+  return !(metricDistance(from, to, widthOf(viewport)) <= MAX_FLIGHT_LENGTH);
 }
 
 /** A cross-fade from `from` to `to`, gentle at both ends. */
@@ -219,7 +200,7 @@ export function planFlight(
 ): CameraMotion {
   const { from, to, comfort, viewport } = request;
   if (!isUsable(from) || !isUsable(to) || sameView(from, to)) return settle(from, to);
-  if (comfort.reducedMotion || exceedsFlightLimits(from, to, viewport, comfort))
+  if (comfort.reducedMotion || cannotFly(from, to, viewport))
     return planFade(from, to, comfort.durationScale);
   const path = flightPath(from, to, widthOf(viewport));
   const duration = flightDuration(

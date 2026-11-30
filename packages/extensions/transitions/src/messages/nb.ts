@@ -12,8 +12,5 @@ export default {
   "comfort.motion.reduce": "Bevegelsesfri",
   "comfort.motion.allow": "Med bevegelse",
   "comfort.presenter-toggle": "Bevegelsesfri modus",
-  "comfort.max-zoom-ratio": "Største zoomforhold som flys",
-  "comfort.max-distance": "Lengste avstand som flys, i skjermbredder",
-  "comfort.max-duration": "Lengste flytid",
   "comfort.duration-scale": "Varighet for overganger, ganger normal",
 };

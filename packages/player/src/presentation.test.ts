@@ -18,7 +18,6 @@ import {
 } from "@galatsa/extension-api";
 import {
   BRAKE_DURATION,
-  FLIGHT_LIMITS_SETTING,
   MAX_FLIGHT_DURATION,
   cut,
   fade,
@@ -149,14 +148,18 @@ function setup(
 }
 
 /**
- * The most a picture may change in 5 ms. A flight at its peak moves 0.85
- * units of the metric of van Wijk and Nuij per second, which is at most 0.009
- * of the measure used here per 5 ms; a cross-fade's mix changes by at most
- * 0.011 per 5 ms at its steepest.
+ * The most a picture may change in 5 ms; a jump changes it by about 1. A
+ * flight at its peak moves 0.85 units of the metric of van Wijk and Nuij per
+ * second, which is at most 0.009 of the measure used here per 5 ms; a
+ * cross-fade's mix changes by at most 0.011 per 5 ms at its steepest. But a
+ * flight that would take longer than MAX_FLIGHT_DURATION flies faster
+ * instead: the one from s3 to s4, 2^40 units apart, and the flights that
+ * break off from it or steer onto it, change the picture by up to about 0.085
+ * in 5 ms.
  */
-const MAX_STEP = 0.03;
+const MAX_STEP = 0.1;
 
-/** Long enough for any transition to end (the longest flight is 4.2 s, a fade 0.7 s). */
+/** Long enough for any transition to end (the longest flight is 6 s, a fade 0.7 s). */
 const LONG = 8000;
 
 function single(picture: Picture): CameraView {
@@ -798,55 +801,74 @@ describe("the surroundings", () => {
     expect(times["fast"]! / times["normal"]!).toBeCloseTo(1 / 1.4, 1);
   });
 
-  it("flies however far with the document's motion sickness guard off; reduced motion still wins", () => {
-    // From the fourth stop to the fifth, 2^40 away: a cross-fade with the guard on.
-    const kindHalfway = (
+  it("flies however far apart two stops are; with reduced motion it shows only the two", () => {
+    // Two stops a zoom ratio of 2^40 apart, there and back; and the stops of
+    // the test document, the farthest of them 2^40 units apart.
+    // (Each within the zoom range of one space, 2^-32 to 2^32.)
+    const k = 2 ** 20;
+    const deep: TestDocument = {
+      elements: {},
+      stops: {
+        z0: stop(rect(-800 * k, -450 * k, 1600 * k, 900 * k)),
+        z1: stop(rect(100, 100, 1600 / k, 900 / k)),
+      },
+      routes: { main: route(["z0", "z1", "z0"]) },
+    };
+    /** Goes from step `from` to the next, and returns every picture on the way. */
+    const go = (
       doc: TestDocument,
+      from: number,
       options: Partial<PresentationOptions> = {},
+      presenterReduced = false,
     ) => {
-      const t = setup(doc, { step: 3, ...options });
+      const t = setup(doc, { step: from, ...options });
+      const steps = t.p.state.steps;
+      const start = t.p.picture();
+      // The presenter's toggle (M), before the move.
+      if (presenterReduced) t.p.setReducedMotion(true);
       t.p.next();
-      // A flight this far is faster than the normal peak speed (it is held to
-      // the longest time a flight takes), but it never jumps.
+      const pictures: Picture[] = [];
       let taken = 0;
-      let last = t.p.picture();
+      let last = start;
       while (t.p.state.phase === "moving" && taken < LONG) {
-        if (taken === 300) kinds.push(t.p.picture().kind);
         t.clock.advance(5);
         taken += 5;
         const next = t.p.picture();
+        pictures.push(next);
+        // A flight this far is faster than the normal peak speed (it is held
+        // to the longest time a flight takes), but it never jumps.
         expect(pictureGap(t.source.resolver, last, next, SCREEN.width).gap).toBeLessThan(
-          0.1,
+          MAX_STEP,
         );
         last = next;
       }
-      expect(single(t.p.picture())).toEqual(t.viewOf("s4"));
-      return taken;
+      const goal = t.viewOf(steps[from + 1]!.stop);
+      expect(single(t.p.picture())).toEqual(goal);
+      return { pictures, taken, start: single(start), goal };
     };
-    let kinds: string[] = [];
-    kindHalfway(document());
-    expect(kinds).toEqual(["blend"]);
-    const off = (): TestDocument =>
-      ({
-        ...document(),
-        settings: { [FLIGHT_LIMITS_SETTING]: false },
-      }) as TestDocument;
-    kinds = [];
-    const taken = kindHalfway(off());
-    expect(kinds).toEqual(["view"]);
-    expect(taken).toBeLessThanOrEqual(MAX_FLIGHT_DURATION + 5);
-    kinds = [];
-    kindHalfway(off(), { systemReducedMotion: true });
-    expect(kinds).toEqual(["blend"]);
-    // Turned off while presenting: the next transition flies.
-    const t = setup(document(), { step: 3 });
-    (t.doc as TestDocument & { settings?: Record<string, unknown> }).settings = {
-      [FLIGHT_LIMITS_SETTING]: false,
-    };
-    t.p.documentChanged();
-    t.p.next();
-    t.clock.advance(300);
-    expect(t.p.picture().kind).toBe("view");
+    const flights = [go(deep, 0), go(deep, 1), go(document(), 2), go(document(), 3)];
+    for (const flight of flights) {
+      expect(flight.pictures.every((picture) => picture.kind === "view")).toBe(true);
+      expect(flight.taken).toBeGreaterThan(1000);
+      expect(flight.taken).toBeLessThanOrEqual(MAX_FLIGHT_DURATION + 5);
+    }
+    const [zoomIn] = flights;
+    expect(zoomIn!.goal.zoom / zoomIn!.start.zoom).toBeCloseTo(2 ** 40, -3);
+    // Reduced motion, from the system or the presenter: no picture in
+    // between, only a cross-fade of the two.
+    for (const step of [0, 1]) {
+      for (const reduced of [
+        go(deep, step, { systemReducedMotion: true }),
+        go(deep, step, {}, true),
+      ]) {
+        for (const picture of reduced.pictures) {
+          const shots = picture.kind === "view" ? [picture] : [picture.from, picture.to];
+          for (const shot of shots)
+            expect([reduced.start, reduced.goal]).toContainEqual(shot.view);
+        }
+        expect(reduced.pictures.some((picture) => picture.kind === "blend")).toBe(true);
+      }
+    }
   });
 
   it("steers onto the new fit when the screen changes size in the middle of a flight", () => {

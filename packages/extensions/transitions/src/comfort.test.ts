@@ -10,6 +10,7 @@ import {
   DEFAULT_COMFORT_PREFERENCES,
   readComfortPreferences,
   REDUCED_MOTION_QUERY,
+  reducedBySystem,
   resolveComfort,
   watchSystemReducedMotion,
   type MediaQueryListLike,
@@ -17,12 +18,9 @@ import {
 import { transitionMessages } from "./messages/index.ts";
 
 describe("comfort preferences", () => {
-  it("default to following the system, with the calm limits", () => {
+  it("default to following the system, at normal speed", () => {
     expect(DEFAULT_COMFORT_PREFERENCES).toEqual({
       motion: "system",
-      maxFlightZoomRatio: DEFAULT_COMFORT.maxFlightZoomRatio,
-      maxFlightDistance: DEFAULT_COMFORT.maxFlightDistance,
-      maxFlightDuration: DEFAULT_COMFORT.maxFlightDuration,
       durationScale: DEFAULT_COMFORT.durationScale,
     });
   });
@@ -30,38 +28,17 @@ describe("comfort preferences", () => {
   it("are read from anything, keeping what is valid", () => {
     expect(readComfortPreferences(null)).toEqual(DEFAULT_COMFORT_PREFERENCES);
     expect(readComfortPreferences([1, 2])).toEqual(DEFAULT_COMFORT_PREFERENCES);
-    expect(
-      readComfortPreferences({
-        motion: "reduce",
-        maxFlightZoomRatio: 16,
-        maxFlightDistance: 2,
-        maxFlightDuration: 2500,
-        durationScale: 1.5,
-      }),
-    ).toEqual({
+    expect(readComfortPreferences({ motion: "reduce", durationScale: 1.5 })).toEqual({
       motion: "reduce",
-      maxFlightZoomRatio: 16,
-      maxFlightDistance: 2,
-      maxFlightDuration: 2500,
       durationScale: 1.5,
     });
     // Unknown and wrong values fall back to the defaults; numbers are kept
     // within sensible bounds.
-    expect(
-      readComfortPreferences({
-        motion: "sometimes",
-        maxFlightZoomRatio: 0.5,
-        maxFlightDistance: -3,
-        maxFlightDuration: "long",
-        durationScale: 100,
-      }),
-    ).toEqual({
+    expect(readComfortPreferences({ motion: "sometimes", durationScale: 100 })).toEqual({
       motion: "system",
-      maxFlightZoomRatio: 1,
-      maxFlightDistance: 0,
-      maxFlightDuration: DEFAULT_COMFORT.maxFlightDuration,
       durationScale: 4,
     });
+    expect(readComfortPreferences({ durationScale: "slow" }).durationScale).toBe(1);
     expect(readComfortPreferences({ durationScale: 0.01 }).durationScale).toBe(0.25);
     expect(readComfortPreferences({ motion: "allow" }).motion).toBe("allow");
   });
@@ -83,10 +60,17 @@ describe("resolving comfort", () => {
       resolveComfort({ ...prefs, motion: "reduce" }, true, false).reducedMotion,
     ).toBe(false);
     expect(resolveComfort(prefs, true, null).reducedMotion).toBe(true);
-    // The limits come from the preferences.
-    expect(
-      resolveComfort({ ...prefs, maxFlightDistance: 2 }, false).maxFlightDistance,
-    ).toBe(2);
+    // The duration scale comes from the preferences.
+    expect(resolveComfort({ ...prefs, durationScale: 2 }, false).durationScale).toBe(2);
+  });
+
+  it("knows when reduced motion is the system's doing", () => {
+    const prefs = DEFAULT_COMFORT_PREFERENCES;
+    expect(reducedBySystem(prefs, true)).toBe(true);
+    expect(reducedBySystem(prefs, false)).toBe(false);
+    // The user chose: then it is not the system's doing.
+    expect(reducedBySystem({ ...prefs, motion: "reduce" }, true)).toBe(false);
+    expect(reducedBySystem({ ...prefs, motion: "allow" }, true)).toBe(false);
   });
 });
 
