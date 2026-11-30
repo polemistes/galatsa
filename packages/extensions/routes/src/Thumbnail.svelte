@@ -24,6 +24,15 @@
     read: (size: { width: number; height: number }) => ThumbnailRequest | null;
   } = $props();
 
+  /** The nearest ancestor that scrolls, or null for the page. */
+  function scrollerOf(element: HTMLElement): HTMLElement | null {
+    for (let at = element.parentElement; at !== null; at = at.parentElement) {
+      const overflow = getComputedStyle(at).overflowY;
+      if (overflow === "auto" || overflow === "scroll") return at;
+    }
+    return null;
+  }
+
   let box = $state<HTMLElement | null>(null);
   let width = $state(0);
   let url = $state<string | null>(null);
@@ -41,12 +50,13 @@
       (next) => (url = next),
     );
     watch = made;
-    // Drawn only while on screen (in the panel's scrolled list).
+    // Drawn only while in or near the visible part of the panel's scrolled
+    // list: the list is the observer's root, so the margin reaches into it.
     const seen =
       typeof IntersectionObserver === "function"
         ? new IntersectionObserver(
             (entries) => made.shown(entries.some((entry) => entry.isIntersecting)),
-            { rootMargin: "200px 0px" },
+            { root: scrollerOf(element), rootMargin: "200px 0px" },
           )
         : null;
     seen?.observe(element);

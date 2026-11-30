@@ -239,8 +239,11 @@
   }
 
   function press(event: PointerEvent, index: number, slide: SlideItem): void {
-    if (event.button !== 0 || (event.target as Element).closest(".remove") !== null)
-      return;
+    const target = event.target as Element;
+    if (event.button !== 0 || target.closest(".remove") !== null) return;
+    // A finger drags by the number, the slide's grip; elsewhere it scrolls
+    // the list.
+    if (event.pointerType === "touch" && target.closest(".number") === null) return;
     drag = {
       pointer: event.pointerId,
       entry: slide.entry,
@@ -251,28 +254,75 @@
     };
   }
 
+  /** Where the pointer of the drag is, for the list's scrolling while it stands still. */
+  let pointerY = 0;
+  let scrolling = 0;
+
   function pointerMove(event: PointerEvent): void {
     if (drag === null || event.pointerId !== drag.pointer) return;
     if (!drag.active) {
       if (Math.abs(event.clientY - drag.y) < DRAG_START) return;
       drag.active = true;
-      list?.setPointerCapture(event.pointerId);
+      try {
+        list?.setPointerCapture(event.pointerId);
+      } catch {
+        // A pointer the browser no longer tracks: the list's own events carry on.
+      }
+      scrolling = requestAnimationFrame(scrollStep);
     }
-    const rects = items().map((item) => item.getBoundingClientRect());
-    drag.gap = gapAt(event.clientY, rects);
-    // Near the ends of the scrolled list, it scrolls.
+    pointerY = event.clientY;
+    regap();
+  }
+
+  function regap(): void {
+    if (drag === null) return;
+    drag.gap = gapAt(
+      pointerY,
+      items().map((item) => item.getBoundingClientRect()),
+    );
+  }
+
+  /**
+   * Near the ends of the scrolled list, it scrolls, frame by frame, also
+   * while the pointer stands still there.
+   */
+  function scrollStep(): void {
+    if (drag === null || !drag.active) return;
     const scroller = list?.parentElement;
     if (scroller) {
       const box = scroller.getBoundingClientRect();
-      if (event.clientY < box.top + 24) scroller.scrollBy(0, -12);
-      else if (event.clientY > box.bottom - 24) scroller.scrollBy(0, 12);
+      const before = scroller.scrollTop;
+      if (pointerY < box.top + 24) scroller.scrollBy(0, -8);
+      else if (pointerY > box.bottom - 24) scroller.scrollBy(0, 8);
+      if (scroller.scrollTop !== before) regap();
     }
+    scrolling = requestAnimationFrame(scrollStep);
+  }
+
+  /** Ends a drag without moving anything. */
+  function abandon(): void {
+    if (drag === null) return;
+    const pointer = drag.pointer;
+    drag = null;
+    cancelAnimationFrame(scrolling);
+    if (list?.hasPointerCapture(pointer)) list.releasePointerCapture(pointer);
+  }
+
+  /** Escape during a drag puts the slide back where it was. */
+  function dragKey(event: KeyboardEvent): void {
+    if (drag === null || !drag.active || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragged = true;
+    setTimeout(() => (dragged = false), 0);
+    abandon();
   }
 
   function pointerUp(event: PointerEvent): void {
     if (drag === null || event.pointerId !== drag.pointer) return;
     const done = drag;
     drag = null;
+    cancelAnimationFrame(scrolling);
     if (!done.active || model.route === null) return;
     dragged = true;
     setTimeout(() => (dragged = false), 0);
@@ -292,7 +342,7 @@
   }
 
   function pointerCancel(event: PointerEvent): void {
-    if (drag !== null && event.pointerId === drag.pointer) drag = null;
+    if (drag !== null && event.pointerId === drag.pointer) abandon();
   }
 
   /** Where the line that shows where the slide lands is drawn, in the list's space. */
@@ -311,6 +361,8 @@
     focusCanvas();
   }
 </script>
+
+<svelte:window onkeydowncapture={dragKey} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="panel" aria-labelledby="{uid}-title" onmousedown={keepFocus}>
@@ -645,6 +697,19 @@
     color: #7c3aed;
     font-weight: 600;
     padding-top: 2px;
+    /* The grip a finger drags the slide by (the rest of the slide scrolls). */
+    touch-action: none;
+    cursor: grab;
+  }
+  /* On a touch screen the grip is easier to hit, and the cross is always there. */
+  @media (pointer: coarse) {
+    .number {
+      flex-basis: 2.25rem;
+      align-self: stretch;
+    }
+    .remove {
+      opacity: 1 !important;
+    }
   }
   .picture {
     flex: 1;

@@ -697,3 +697,115 @@ test("the panels' edges keep the widths the user wants: a click changes nothing,
   await page.keyboard.press("ArrowLeft");
   await expect.poll(stored).toEqual([524, 560]);
 });
+
+test("thumbnails near the visible part of the list are drawn before they are scrolled in; far ones are not", async ({
+  page,
+}) => {
+  await open(page);
+  await withEditor(
+    page,
+    (editor) => {
+      for (let i = 0; i < 12; i++) editor.run("galatsa.routes/add-stop-from-view");
+    },
+    null,
+  );
+  const panel = page.getByRole("region", { name: "Paths" });
+  const items = panel
+    .getByRole("list", { name: "Slides in the path" })
+    .getByRole("listitem");
+  await expect(items).toHaveCount(12);
+  const places = () =>
+    page.evaluate(() => {
+      const scroller = document.querySelector(".scroller")!.getBoundingClientRect();
+      return [...document.querySelectorAll('[aria-label="Slides in the path"] > li')].map(
+        (li) => {
+          const box = li.getBoundingClientRect();
+          return {
+            below: box.top - scroller.bottom,
+            drawn: li.querySelector("img") !== null,
+          };
+        },
+      );
+    });
+  // The first item that starts below the visible part, within 200 pixels: drawn.
+  await expect
+    .poll(async () => (await places()).find((p) => p.below > 0 && p.below < 150)?.drawn)
+    .toBe(true);
+  // One far below is not.
+  const far = (await places()).find((p) => p.below > 600);
+  expect(far?.drawn).toBe(false);
+});
+
+test("a drag in the list: Escape puts the slide back, a finger drags by the number and scrolls elsewhere", async ({
+  page,
+}) => {
+  await open(page);
+  await withEditor(
+    page,
+    (editor) => {
+      for (let i = 0; i < 3; i++) editor.run("galatsa.routes/add-stop-from-view");
+    },
+    null,
+  );
+  const panel = page.getByRole("region", { name: "Paths" });
+  const items = panel
+    .getByRole("list", { name: "Slides in the path" })
+    .getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  const start = await routes(page);
+
+  // The mouse: the third slide dragged above the first, then Escape.
+  const third = (await items.nth(2).boundingBox())!;
+  const first = (await items.nth(0).boundingBox())!;
+  await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2, first.y + 5, { steps: 8 });
+  await expect(panel.locator(".drop-line")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator(".drop-line")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await routes(page)).toEqual(start);
+
+  // A finger (pointer events of a touch): on the thumbnail it does not drag,
+  // on the number it does, as one undo step.
+  const touchDrag = (from: string, toY: number) =>
+    page.evaluate(
+      ([selector, y]) => {
+        const li = document.querySelectorAll(
+          '[aria-label="Slides in the path"] > li',
+        )[2]!;
+        const grip = li.querySelector(selector!)!;
+        const list = li.parentElement!;
+        const b = grip.getBoundingClientRect();
+        const at = (target: Element, type: string, cy: number) =>
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: "touch",
+              isPrimary: true,
+              button: type === "pointermove" ? -1 : 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              clientX: b.x + b.width / 2,
+              clientY: cy,
+            }),
+          );
+        at(grip, "pointerdown", b.y + b.height / 2);
+        for (let i = 1; i <= 8; i++)
+          at(
+            list,
+            "pointermove",
+            b.y + b.height / 2 + ((y! - b.y - b.height / 2) * i) / 8,
+          );
+        at(list, "pointerup", y!);
+      },
+      [from, toY] as const,
+    );
+  await touchDrag(".thumbnail", first.y + 5);
+  expect(await routes(page)).toEqual(start);
+  await touchDrag(".number", first.y + 5);
+  await expect
+    .poll(async () => (await routes(page)).routes[0])
+    .toEqual([start.routes[0]![2], start.routes[0]![0], start.routes[0]![1]]);
+  expect((await routes(page)).undoSteps).toBe(start.undoSteps + 1);
+});
