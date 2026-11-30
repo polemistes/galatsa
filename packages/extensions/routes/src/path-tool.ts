@@ -275,7 +275,11 @@ export function startPathTool(session: ToolSession): ToolHandler {
     }
   };
 
+  /** Where the pointer was last, in root space: what a key acts on is worked out there again. */
+  let pointerAt: Point | null = null;
+
   const hover = (event: ToolPointerEvent): void => {
+    pointerAt = event.world;
     const next = targetFor(event.world);
     if (JSON.stringify(next) !== JSON.stringify(hovered)) {
       hovered = next;
@@ -528,11 +532,11 @@ export function startPathTool(session: ToolSession): ToolHandler {
         else session.done();
         return true;
       }
-      if (
-        (event.key === "Delete" || event.key === "Backspace") &&
-        hovered.kind === "outside"
-      ) {
-        const area: PictureArea | undefined = pathPicture(doc()).outside[hovered.area];
+      if ((event.key === "Delete" || event.key === "Backspace") && drag === null) {
+        // From the document as it is now: another user may have changed it.
+        const under = pointerAt === null ? null : targetFor(pointerAt);
+        if (under?.kind !== "outside") return false;
+        const area: PictureArea | undefined = pathPicture(doc()).outside[under.area];
         if (area === undefined) return false;
         const used = routesUsing(readRoutes(doc()), area.stop).length;
         if (used > 0) services().notices.show(label("stop.in-use"), { count: used });
