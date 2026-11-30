@@ -1,0 +1,29 @@
+# Terminology
+
+The words the program shows its users are not always the names the code uses. The interface changed its words after the code was written, and the code kept its names: `path` already means a file path, an SVG path and a drawing order in the code, and renaming `route` to `path` there would confuse more than it would help. This page links the two.
+
+What stays as it is in the code:
+
+- names of types, functions, variables and files (`RouteId`, `addStop`, `routes.ts`);
+- command ids (`galatsa.routes/add-stop-from-view`) and the extension id `galatsa.routes`;
+- field names in the file format (`stops`, `routes`, `view`);
+- the keys in the message files (`"stop.untitled"`): only their text follows the interface.
+
+## Words
+
+| In the interface (English) | In the interface (Norwegian) | In the code                                                        | What it is                                                                                                                         |
+| -------------------------- | ---------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| path                       | sti                          | `route`, `RouteId`, `routes`                                       | An ordered list of slides the presentation goes through. A document can have several.                                              |
+| slide                      | bilde                        | `stop`, `StopId`, `stops`                                          | A place the camera stops: a frame it follows, or a rectangle of the canvas. A slide can be in several paths.                       |
+| path panel                 | stipanel                     | the panel of the extension `galatsa.routes` (`RoutesPanel.svelte`) | The panel where paths and their slides are made, ordered and changed.                                                              |
+| area, visible area         | utsnitt                      | `view`, `RectView`, `CameraView`                                   | A rectangle of the canvas: the one a slide shows, or the one on screen now ("visible area").                                       |
+| image                      | bildefil                     | the element type of `galatsa.image`                                | A picture inserted from a file. In Norwegian "bilde" always means a slide; "bakgrunnsbilde" is an image used as a background.      |
+| frame                      | ramme                        | `core/frame`, `FrameView`                                          | A container on the canvas that groups its contents and that a slide can follow.                                                    |
+| reduced motion             | bevegelsesfri modus          | `reducedMotion`, `ComfortSettings`                                 | The camera does not move: transitions cut or cross-fade. It follows the system's setting unless the user or the presenter chooses. |
+
+## Where the words are kept
+
+- Every user-visible text is in the message files, `src/messages/nb.ts` and `src/messages/en.ts` of each package ([0003](adr/0003-translations.md)).
+- The English word "area" is written once in each English message file that uses it, as a constant (`AREA`), so that it can be changed in one place per file.
+- `scripts/lib/terminology.test.ts` checks every message file for the older words: "rute" and "stopp" in Norwegian, "route", "stop" and "view" in English, and "bilde" in Norwegian where the English text says "image".
+- The notes in `docs/adr/` were written before the change and use the older words (route, stop, view) as the code does.
