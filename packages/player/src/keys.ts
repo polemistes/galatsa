@@ -26,6 +26,8 @@ export type KeyAction =
   | "blank"
   /** The list of stops and routes. */
   | "list"
+  /** The overview: all the content, as a detour from the route; again, back to the stop. */
+  | "overview"
   | "laser"
   /** Reduced motion, on and off. */
   | "motion"
@@ -56,6 +58,7 @@ const BY_KEY: { readonly [key: string]: KeyAction } = {
   b: "blank",
   ".": "blank",
   g: "list",
+  o: "overview",
   l: "laser",
   m: "motion",
   s: "notes",

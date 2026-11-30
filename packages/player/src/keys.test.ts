@@ -33,6 +33,8 @@ describe("keys of a presentation", () => {
     expect(keyAction(key("Home"))).toBe("first");
     expect(keyAction(key("End"))).toBe("last");
     expect(keyAction(key("g"))).toBe("list");
+    expect(keyAction(key("o"))).toBe("overview");
+    expect(keyAction(key("O"))).toBe("overview");
     expect(keyAction(key("l"))).toBe("laser");
     expect(keyAction(key("m"))).toBe("motion");
     expect(keyAction(key("s"))).toBe("notes");

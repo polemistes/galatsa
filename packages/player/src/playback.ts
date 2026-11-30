@@ -8,6 +8,11 @@
 // jump (docs/adr/0005, section 7). Knows nothing of routes: the presentation
 // (presentation.ts) says where to go.
 //
+// At rest, what is hidden in the view can change by fading (an element a stop
+// shows by itself): the picture is then a cross-fade of the one view with what
+// was hidden before and with what is hidden now. A transition asked for while
+// such a fade runs starts when it has ended.
+//
 // Time is a number of milliseconds the caller gives with every call, so the
 // camera is a function of what was asked and when, and is tested without a
 // browser.
@@ -68,6 +73,12 @@ export interface Leg {
   readonly transition: AnyTransition;
   /** The stop's options, as read by the transition's `read`. */
   readonly options: unknown;
+  /**
+   * What is hidden in the goal's view a moment after the camera has arrived:
+   * faded to from what the goal hides, when it is there (`fadeTo`). For
+   * elements a stop shows by itself that were asked for on the way.
+   */
+  readonly then?: Hidden;
 }
 
 /** What the camera needs of the document. */
@@ -101,6 +112,29 @@ export type GoalChange = "resize" | "document";
  * motion is broken off and the next planned. A smaller move is steered onto.
  */
 export const STEER_LIMIT = 0.5;
+
+/**
+ * How long an element a stop shows by itself takes to fade in or out, in
+ * milliseconds (times the viewer's `durationScale`).
+ */
+export const BUILD_FADE = 300;
+
+/**
+ * A change of what is hidden in the view at rest, by fading: the picture goes
+ * from the view with `from` hidden to the view with the playback's `#hidden`.
+ * The mix moves at a constant rate, so one that turns back goes on from
+ * where it is.
+ */
+interface Fade {
+  readonly from: Hidden;
+  /** When it began, and the mix it began at (one that turned back begins part of the way). */
+  readonly start: number;
+  readonly mix: number;
+  /** How long the whole way from 0 to 1 takes. */
+  readonly duration: number;
+  /** What to fade to after this one, when more was asked for meanwhile. */
+  next: Hidden | null;
+}
 
 /** A motion being played. */
 interface Run {
@@ -191,9 +225,16 @@ export class Playback {
   #screen: Screen;
   /** The view at rest (while a motion runs: where it started). */
   #view: CameraView;
-  /** What is hidden in the view on screen (in a cross-fade: in a view no mark knows). */
+  /**
+   * What is hidden in the view on screen (in a cross-fade: in a view no mark
+   * knows; while `#fade` runs: what it fades to).
+   */
   #hidden: Hidden;
   #run: Run | null = null;
+  /** At rest: what is hidden is changing by fading. Never while a motion runs. */
+  #fade: Fade | null = null;
+  /** Where to go when `#fade` has ended: a transition asked for while it ran. */
+  #waiting: Leg | null = null;
 
   constructor(options: PlaybackOptions) {
     this.#spaces = options.spaces;
@@ -203,10 +244,13 @@ export class Playback {
     this.#hidden = options.hidden;
   }
 
-  /** True while a motion is running at `now`. */
+  /**
+   * True while the picture is changing by itself at `now`: a motion is
+   * running, what is hidden is fading, or a transition waits for that.
+   */
   moving(now: number): boolean {
     this.#advance(now);
-    return this.#run !== null;
+    return this.#run !== null || this.#fade !== null || this.#waiting !== null;
   }
 
   /** The view at rest, or null while a motion is running. */
@@ -215,10 +259,10 @@ export class Playback {
     return this.#run === null ? this.#view : null;
   }
 
-  /** The goal of the motion that is running, if it has one. */
+  /** The goal of the motion that is running (or waits for a fade), if it has one. */
   heading(now: number): Shot | null {
     this.#advance(now);
-    return this.#run?.leg?.goal ?? null;
+    return this.#run?.leg?.goal ?? this.#waiting?.goal ?? null;
   }
 
   get screen(): Screen {
@@ -230,25 +274,111 @@ export class Playback {
     this.#screen = screen;
   }
 
-  /** Shows `shot` at once: a cut. */
+  /**
+   * Shows `shot` at once: a cut. A fade of what is hidden that is on its way
+   * to what the shot hides goes on, in the shot's view.
+   */
   rest(shot: Shot): void {
     this.#run = null;
+    this.#waiting = null;
     this.#view = shot.view;
+    const fade = this.#fade;
+    if (fade !== null && sameMembers(fade.next ?? this.#hidden, shot.hidden)) return;
+    this.#fade = null;
     this.#hidden = shot.hidden;
   }
 
-  /** Changes what is hidden in the view on screen, at once (the camera stays). */
+  /**
+   * Changes what is hidden in the view on screen, at once (the camera stays),
+   * and in the goal of a motion that is on its way. While what is hidden is
+   * fading, the change is faded to after it instead, so that the picture
+   * does not jump.
+   */
   setHidden(hidden: Hidden, now: number): void {
     this.#advance(now);
+    // A motion on its way (a detour) arrives with the same hidden as the view
+    // it left.
+    const run = this.#run;
+    if (run !== null && run.leg !== null)
+      run.leg = { ...run.leg, goal: { view: run.leg.goal.view, hidden } };
+    const waiting = this.#waiting;
+    if (waiting !== null)
+      this.#waiting = { ...waiting, goal: { view: waiting.goal.view, hidden } };
+    if (this.#fade !== null) {
+      this.fadeTo(hidden, now);
+      return;
+    }
     this.#hidden = hidden;
-    if (this.#run !== null) this.#run.marks = [];
+    if (run !== null) run.marks = [];
+  }
+
+  /**
+   * Changes what is hidden in the view at rest by fading, within BUILD_FADE:
+   * an element a stop shows by itself fades in, and out again when the
+   * presenter goes back. Asked for again before it has ended, the fade turns
+   * back from where it is (to what it came from) or goes on to the new state
+   * after it. With reduced motion the change is shown at once. While a
+   * motion runs this is `setHidden`.
+   */
+  fadeTo(hidden: Hidden, now: number): void {
+    this.#advance(now);
+    if (this.#run !== null) {
+      this.setHidden(hidden, now);
+      return;
+    }
+    const fade = this.#fade;
+    if (fade === null) {
+      this.#beginFade(hidden, now);
+      return;
+    }
+    if (sameMembers(hidden, this.#hidden)) fade.next = null;
+    else if (sameMembers(hidden, fade.from)) {
+      // Back to what it came from: the same two pictures change places, and
+      // the mix goes on from where it is.
+      this.#fade = {
+        from: this.#hidden,
+        start: now,
+        mix: 1 - this.#mix(fade, now),
+        duration: fade.duration,
+        next: null,
+      };
+      this.#hidden = fade.from;
+    } else fade.next = hidden;
+  }
+
+  /** Starts fading from what is hidden now to `hidden`; with reduced motion, shows it at once. */
+  #beginFade(hidden: Hidden, now: number): void {
+    if (sameMembers(hidden, this.#hidden)) return;
+    const scale = this.#comfort.durationScale;
+    const duration = BUILD_FADE * (Number.isFinite(scale) && scale > 0 ? scale : 1);
+    if (!this.#comfort.reducedMotion)
+      this.#fade = { from: this.#hidden, start: now, mix: 0, duration, next: null };
+    this.#hidden = hidden;
+  }
+
+  /** How far a fade has come at `now`: 0 shows what was hidden before, 1 what is hidden now. */
+  #mix(fade: Fade, now: number): number {
+    const mix = fade.mix + (now - fade.start) / fade.duration;
+    return Math.min(1, Math.max(0, mix));
   }
 
   /** What the screen shows at `now`. */
   picture(now: number): Picture {
     this.#advance(now);
     const run = this.#run;
-    if (run === null) return { kind: "view", view: this.#view, hidden: this.#hidden };
+    if (run === null) {
+      const fade = this.#fade;
+      const mix = fade === null ? 1 : this.#mix(fade, now);
+      if (fade === null || mix >= 1)
+        return { kind: "view", view: this.#view, hidden: this.#hidden };
+      if (!(mix > 0)) return { kind: "view", view: this.#view, hidden: fade.from };
+      return {
+        kind: "blend",
+        from: { view: this.#view, hidden: fade.from },
+        to: { view: this.#view, hidden: this.#hidden },
+        mix,
+      };
+    }
     const frame = this.#frame(run, now - run.start);
     const mark = (view: CameraView): Shot | undefined =>
       run.marks.find((m) => sameView(m.view, view));
@@ -282,6 +412,11 @@ export class Playback {
   to(leg: Leg, now: number): void {
     this.#advance(now);
     const run = this.#run;
+    if (run === null && this.#fade !== null) {
+      // What is hidden is fading: the transition starts when that has ended.
+      this.#waiting = leg;
+      return;
+    }
     if (run === null) {
       const space = this.#common(this.#view.space, leg.goal.view.space);
       const from = this.#in(this.#view, space);
@@ -322,8 +457,12 @@ export class Playback {
     } catch {
       motion = still(to);
     }
+    // The views on screen keep what they show, also a view no mark knows
+    // (after `setHidden`) that is the goal's view: the goal's own state is
+    // shown when the camera has arrived.
     this.#begin(motion, now, run.space, leg, to, [
       ...this.#marks(run, now),
+      ...this.#onScreen(run, now),
       { view: to, hidden: leg.goal.hidden },
     ]);
   }
@@ -452,6 +591,8 @@ export class Playback {
    */
   #takeOver(now: number): Run | null {
     this.#advance(now);
+    // A transition that waited for a fade is not started.
+    this.#waiting = null;
     const run = this.#run;
     if (run === null || run.leg === null) return run;
     return this.#halt(run, now);
@@ -498,21 +639,41 @@ export class Playback {
     return this.#run;
   }
 
-  /** Ends the motion if its time is up. */
+  /** Ends the fades and the motion whose time is up. */
   #advance(now: number): void {
-    const run = this.#run;
-    if (run === null || now - run.start < run.duration) return;
-    this.#run = null;
-    if (run.leg !== null) {
-      // Arrived: exactly the goal, in the space it is anchored in.
-      this.#view = run.leg.goal.view;
-      this.#hidden = run.leg.goal.hidden;
+    for (;;) {
+      const fade = this.#fade;
+      if (fade !== null) {
+        const end = fade.start + (1 - fade.mix) * fade.duration;
+        if (now < end) return;
+        this.#fade = null;
+        // More was asked for while it ran: that follows, from when it ended.
+        if (fade.next !== null) this.#beginFade(fade.next, end);
+        const waiting = this.#waiting;
+        if (this.#fade === null && waiting !== null) {
+          // The transition that waited starts where the fade ended.
+          this.#waiting = null;
+          this.to(waiting, end);
+        }
+        continue;
+      }
+      const run = this.#run;
+      if (run === null || now - run.start < run.duration) return;
+      this.#run = null;
+      const end = run.start + run.duration;
+      if (run.leg !== null) {
+        // Arrived: exactly the goal, in the space it is anchored in.
+        this.#view = run.leg.goal.view;
+        this.#hidden = run.leg.goal.hidden;
+        if (run.leg.then !== undefined) this.#beginFade(run.leg.then, end);
+        continue;
+      }
+      const view = dominant(this.#frame(run, run.duration));
+      const known = run.marks.find((m) => sameView(m.view, view));
+      if (known !== undefined) this.#hidden = known.hidden;
+      this.#view = this.#spaces.place(this.#show(run, view, end));
       return;
     }
-    const view = dominant(this.#frame(run, run.duration));
-    const known = run.marks.find((m) => sameView(m.view, view));
-    if (known !== undefined) this.#hidden = known.hidden;
-    this.#view = this.#spaces.place(this.#show(run, view, run.start + run.duration));
   }
 
   /** A view of the motion as it is on screen at `now`: corrected and nudged. */
@@ -579,6 +740,16 @@ export class Playback {
     return run.marks.map((m) => ({
       view: nudgeView(shiftView(m.view, this.#shift(run, m.view, time)), nudge),
       hidden: m.hidden,
+    }));
+  }
+
+  /** The views on screen at `now`, as they are shown, with what is hidden in them. */
+  #onScreen(run: Run, now: number): Shot[] {
+    const frame = this.#frame(run, now - run.start);
+    const views = frame.kind === "view" ? [frame.view] : [frame.from, frame.to];
+    return views.map((view) => ({
+      view: this.#show(run, view, now),
+      hidden: run.marks.find((m) => sameView(m.view, view))?.hidden ?? this.#hidden,
     }));
   }
 
