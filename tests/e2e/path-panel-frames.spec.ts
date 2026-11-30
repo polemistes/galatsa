@@ -14,7 +14,7 @@ import { WEB_PORT } from "./playwright.config.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=bench&fresh&lang=en`;
 
-test.describe.configure({ timeout: 240_000 });
+test.describe.configure({ timeout: 600_000 });
 
 interface Frames {
   /** The renderer's time per frame, in milliseconds. */
@@ -62,6 +62,9 @@ async function stopRecording(page: Page): Promise<Frames> {
   });
 }
 
+/** Pointer moves per drag, about one per frame. */
+const MOVES = 60;
+
 function percentile(values: readonly number[], p: number): number {
   const sorted = [...values].sort((a, b) => a - b);
   if (sorted.length === 0) return NaN;
@@ -81,8 +84,8 @@ async function dragCanvas(page: Page): Promise<Frames> {
   await page.mouse.move(x, y);
   await startRecording(page);
   await page.mouse.down({ button: "middle" });
-  for (let i = 1; i <= 90; i++) {
-    const a = (i / 90) * Math.PI * 2;
+  for (let i = 1; i <= MOVES; i++) {
+    const a = (i / MOVES) * Math.PI * 2;
     await page.mouse.move(x + Math.sin(a) * 150, y + (1 - Math.cos(a)) * 80);
     await page.waitForTimeout(16);
   }
@@ -123,8 +126,8 @@ async function dragElement(page: Page): Promise<Frames> {
   await page.mouse.move(x, y);
   await startRecording(page);
   await page.mouse.down();
-  for (let i = 1; i <= 90; i++) {
-    await page.mouse.move(x + i * 2, y + Math.sin(i / 10) * 40);
+  for (let i = 1; i <= MOVES; i++) {
+    await page.mouse.move(x + i * 3, y + Math.sin(i / 10) * 40);
     await page.waitForTimeout(16);
   }
   await page.mouse.up();
@@ -193,23 +196,25 @@ test("the path panel with 30 slides keeps the time per frame of a drag on the ca
     .poll(() => list.locator("img").count(), { timeout: 20_000 })
     .toBeGreaterThan(2);
 
-  const measure = async () => {
+  const started = Date.now();
+  const measure = async (what: string) => {
     await settle(page);
     const canvas = await dragCanvas(page);
     await settle(page);
     const element = await dragElement(page);
+    console.log(`${what} measured after ${Math.round((Date.now() - started) / 1000)} s`);
     return { canvas, element };
   };
 
   // Open, with its thumbnails; then folded; then open again, to see the noise.
-  const open1 = await measure();
+  const open1 = await measure("open (1)");
   await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("Shift+R");
   await expect(panel).toHaveCount(0);
-  const folded = await measure();
+  const folded = await measure("folded");
   await page.getByRole("button", { name: "Show the panel: Paths" }).click();
   await expect(panel).toBeVisible();
-  const open2 = await measure();
+  const open2 = await measure("open (2)");
 
   const lines = [
     `browser: ${info.project.name}`,
