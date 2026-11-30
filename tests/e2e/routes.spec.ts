@@ -199,9 +199,8 @@ function thumbnailPixel(
 ): Promise<number[]> {
   return page.evaluate(
     async ([i, px, py, rw, rh]) => {
-      const img = document
-        .querySelectorAll('[aria-label="Slides in the path"] > li')
-        [i!]?.querySelector("img");
+      const items = document.querySelectorAll('[aria-label="Slides in the path"] > li');
+      const img = items[i!]?.querySelector("img");
       if (!img || !img.complete || img.naturalWidth === 0) return [255, 255, 255];
       await img.decode().catch(() => {});
       const canvas = document.createElement("canvas");
