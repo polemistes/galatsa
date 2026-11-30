@@ -36,6 +36,7 @@ import { loadExtensions } from "./extensions.ts";
 import { sessionAssetStore } from "./assets.ts";
 import { assetImages } from "./images.ts";
 import { checkDiscardFile, type DiscardFileCheck } from "./recovery.ts";
+import { browserSettingsStorage, UserSettings } from "./user-settings.ts";
 
 export type AppPhase =
   | "starting"
@@ -81,6 +82,8 @@ export interface EditorAppOptions {
   readonly renderUi?: (app: EditorApp, container: HTMLElement) => () => void;
   /** Called when an editor is created over a document (after it is fitted). */
   readonly onEditor?: (editor: Editor) => void;
+  /** The user's settings; default those kept in the browser's localStorage. */
+  readonly settings?: UserSettings;
 }
 
 /** How long opening a file waits for the open document's last changes to be stored. */
@@ -99,6 +102,8 @@ function encoderFor(createWorker: (() => WorkerLike) | undefined) {
 export class EditorApp {
   readonly i18n: I18n;
   readonly storage: DocumentStorage;
+  /** The user's settings (user-settings.ts), for every document. */
+  readonly settings: UserSettings;
   /** Reads of original image files by the renderer, for the open document (tests, diagnosis). */
   readonly imageStats = { originalReads: 0 };
   readonly #options: EditorAppOptions;
@@ -120,6 +125,7 @@ export class EditorApp {
     this.#options = options;
     this.i18n = options.i18n;
     this.storage = storage;
+    this.settings = options.settings ?? new UserSettings(browserSettingsStorage());
     this.#loaded = loadExtensions(options.i18n, options.extensions);
     const root = options.root;
     root.replaceChildren();
@@ -267,7 +273,7 @@ export class EditorApp {
       ...(this.#options.mode ? { mode: this.#options.mode } : {}),
       ...(this.#options.defaultTool ? { defaultTool: this.#options.defaultTool } : {}),
     });
-    this.#unmountCanvas = mountEditor(editor, this.#stage, this.i18n);
+    this.#unmountCanvas = mountEditor(editor, this.#stage, this.i18n, this.settings);
     const created = editor;
     this.#stopEditor = editor.subscribe((change) => {
       if (change === "mode")

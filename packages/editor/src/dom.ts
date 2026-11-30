@@ -9,11 +9,13 @@
 //   it goes up; other buttons are ignored, and a pointer whose pointerup never
 //   came is dropped (pointers.ts).
 // - The camera (docs/adr/0009): the middle button drags the canvas, and so
-//   does the primary button while Space is held (the editor's hand). Two fingers pan
-//   and pinch. The wheel and two fingers on a trackpad scroll the canvas
-//   (Shift turns a mouse wheel sideways); with Ctrl or Cmd, which is also what
-//   browsers send for a pinch on a trackpad, they zoom about the pointer.
-//   Safari sends its own gesture events for a trackpad pinch; they zoom too.
+//   does the primary button while Space is held (the editor's hand); the
+//   selection tool drags the canvas on empty canvas too. Two fingers pan and
+//   pinch. What the wheel does follows the user's setting "Navigation"
+//   (wheelAction in @galatsa/player): with "mouse" it zooms about the
+//   pointer; with "trackpad" two fingers scroll the canvas and, with Ctrl or
+//   Cmd (what browsers send for a pinch on a trackpad), zoom. Safari sends
+//   its own gesture events for a trackpad pinch; they zoom in both.
 // - Keys go to the editor while the canvas has focus. It takes focus when it
 //   is clicked, and lets go of held keys (Space) when it loses it.
 // - Copy, cut and paste carry the system clipboard; a right click opens the
@@ -23,6 +25,7 @@
 //   (import.ts, docs/adr/0012).
 
 import type { I18n } from "@galatsa/i18n";
+import { wheelAction } from "@galatsa/player";
 import type { Editor, PointerInput } from "./editor.ts";
 import {
   readClipboard,
@@ -35,39 +38,7 @@ import { openContextMenu, type MenuClipboard } from "./context-menu.ts";
 import { keyInput } from "./keymap.ts";
 import { editorPresenter } from "./present.ts";
 import { PointerTracker, type PointerAction, type PointerFacts } from "./pointers.ts";
-
-/** One wheel "line" in pixels, for wheels that report lines. */
-const LINE = 16;
-/** Zoom per pixel of wheel movement with Ctrl or Cmd (e^0.01 per pixel). */
-const ZOOM_PER_PIXEL = 0.01;
-/**
- * The most wheel movement one event zooms by, in pixels. A mouse wheel's
- * notch is 100 pixels in Chromium and 3 lines (48 pixels) in Firefox; capped,
- * a notch zooms by e^0.25 (about 1.28) in both, while the small steps of a
- * trackpad pinch (a few pixels each) pass unchanged.
- */
-const MAX_ZOOM_PIXELS = 25;
-
-/** The zoom factor for a wheel event with Ctrl or Cmd, `dy` in pixels. */
-export function wheelZoomFactor(dy: number): number {
-  const capped = Math.max(-MAX_ZOOM_PIXELS, Math.min(MAX_ZOOM_PIXELS, dy));
-  return Math.exp(-capped * ZOOM_PER_PIXEL);
-}
-
-/**
- * A wheel event's movement in pixels. Wheels may report lines (16 pixels
- * each) or pages: a page is the width of the canvas across and its height
- * down.
- */
-export function wheelPixels(
-  e: { readonly deltaX: number; readonly deltaY: number; readonly deltaMode: number },
-  width: number,
-  height: number,
-): { dx: number; dy: number } {
-  if (e.deltaMode === 2) return { dx: e.deltaX * width, dy: e.deltaY * height };
-  const line = e.deltaMode === 1 ? LINE : 1;
-  return { dx: e.deltaX * line, dy: e.deltaY * line };
-}
+import { NAVIGATION_SETTING, type UserSettings } from "./user-settings.ts";
 
 /**
  * A clipboard event's data, with files that are only listed as items (some
@@ -156,6 +127,7 @@ export function mountEditor(
   editor: Editor,
   container: HTMLElement,
   i18n: I18n,
+  settings: UserSettings,
 ): () => void {
   const surface = document.createElement("div");
   surface.className = "galatsa-canvas";
@@ -178,7 +150,7 @@ export function mountEditor(
     if (surface.isConnected) surface.focus({ preventScroll: true });
   });
   // Presenting takes the whole page (docs/adr/0015).
-  editor.setPresenter(editorPresenter(editor, container.ownerDocument.body, i18n));
+  editor.setPresenter(editorPresenter(editor, container.ownerDocument.body, i18n, settings));
 
   const offList: Array<() => void> = [];
   const on = <K extends keyof HTMLElementEventMap>(
@@ -280,19 +252,16 @@ export function mountEditor(
     "wheel",
     (e) => {
       e.preventDefault();
-      let { dx, dy } = wheelPixels(e, surface.clientWidth, surface.clientHeight);
-      if (e.ctrlKey || e.metaKey) {
+      const action = wheelAction(
+        e,
+        settings.get(NAVIGATION_SETTING),
+        surface.clientWidth,
+        surface.clientHeight,
+      );
+      if (action.kind === "zoom") {
         const rect = surface.getBoundingClientRect();
-        editor.zoomAt(
-          { x: e.clientX - rect.left, y: e.clientY - rect.top },
-          wheelZoomFactor(dy),
-        );
-        return;
-      }
-      // Shift and a mouse wheel scroll sideways; most browsers already turn
-      // the movement, some do not.
-      if (e.shiftKey && dx === 0) [dx, dy] = [dy, 0];
-      editor.pan(-dx, -dy);
+        editor.zoomAt({ x: e.clientX - rect.left, y: e.clientY - rect.top }, action.factor);
+      } else if (action.kind === "pan") editor.pan(action.dx, action.dy);
     },
     { passive: false },
   );

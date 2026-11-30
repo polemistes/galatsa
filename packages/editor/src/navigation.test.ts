@@ -9,7 +9,6 @@ import { SHAPE_TYPE } from "@galatsa/extension-examples";
 import { addElement } from "@galatsa/core/ydoc";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Editor } from "./editor.ts";
-import { wheelPixels, wheelZoomFactor } from "./dom.ts";
 import { NAVIGATION } from "./navigation.ts";
 import { key, pointer, testEditor } from "./test-support.ts";
 
@@ -223,32 +222,6 @@ describe("two fingers", () => {
     // The tool picked before the press is back.
     expect(editor.tools.current).toBe("examples.text/text");
     expect(editor.services.scene.placement(kept)).toMatchObject({ x: 605, y: 600 });
-  });
-});
-
-describe("the wheel", () => {
-  it("zooms by the same step for a notch of every browser's mouse wheel, and finely for a pinch", () => {
-    // Chromium: 100 pixels a notch; Firefox: 3 lines of 16 pixels.
-    expect(wheelZoomFactor(-100)).toBeCloseTo(Math.exp(0.25), 12);
-    expect(wheelZoomFactor(-48)).toBeCloseTo(Math.exp(0.25), 12);
-    expect(wheelZoomFactor(100)).toBeCloseTo(Math.exp(-0.25), 12);
-    // A trackpad pinch: small steps, as they come.
-    expect(wheelZoomFactor(-4)).toBeCloseTo(Math.exp(0.04), 12);
-  });
-
-  it("reads pixels, lines and pages, a page across being the canvas's width", () => {
-    expect(wheelPixels({ deltaX: 3, deltaY: -5, deltaMode: 0 }, 1000, 800)).toEqual({
-      dx: 3,
-      dy: -5,
-    });
-    expect(wheelPixels({ deltaX: 1, deltaY: 3, deltaMode: 1 }, 1000, 800)).toEqual({
-      dx: 16,
-      dy: 48,
-    });
-    expect(wheelPixels({ deltaX: 1, deltaY: -1, deltaMode: 2 }, 1000, 800)).toEqual({
-      dx: 1000,
-      dy: -800,
-    });
   });
 });
 

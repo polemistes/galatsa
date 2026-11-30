@@ -83,7 +83,20 @@ export {
   registerEditorMessages,
   type LoadedExtensions,
 } from "./extensions.ts";
-export { mountEditor, wheelZoomFactor } from "./dom.ts";
+export { mountEditor } from "./dom.ts";
+export {
+  MOTION_SETTING,
+  NAVIGATION_SETTING,
+  SETTINGS_STORAGE_KEY,
+  UserSettings,
+  booleanSetting,
+  browserSettingsStorage,
+  choiceSetting,
+  memorySettingsStorage,
+  numberSetting,
+  type SettingsStorage,
+  type UserSetting,
+} from "./user-settings.ts";
 export { editorPresenter, presentEditor } from "./present.ts";
 export {
   FRAGMENT_MIME,

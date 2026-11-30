@@ -22,6 +22,7 @@ import type { PresentationSource } from "./model.ts";
 import { openNotes, positionText, stepName, type NotesView } from "./notes.ts";
 import { Presentation } from "./presentation.ts";
 import { Stage } from "./stage.ts";
+import { wheelAction, type Navigation } from "./wheel.ts";
 
 export interface PlayerOptions {
   /** The extensions: only their viewing parts are used (element types, transitions). */
@@ -46,6 +47,8 @@ export interface PlayerOptions {
   /** What to show when there is no stop to start at. */
   readonly view?: CameraView;
   readonly preferences?: ComfortPreferences;
+  /** What the wheel does (wheel.ts): "mouse" (default) zooms, "trackpad" moves the view. */
+  readonly navigation?: Navigation;
   /** Ask for full screen at once. Only works from a key press or a click. */
   readonly fullscreen?: boolean;
   /** CSS colour behind the canvas; default white. */
@@ -110,9 +113,6 @@ const IDLE_MS = 2500;
 const STATUS_MS = 2500;
 /** A stop's number typed on the keyboard is forgotten after this long. */
 const DIGITS_MS = 3000;
-/** Zoom per pixel of wheel movement with Ctrl or Cmd, and the most per event (as in the editor). */
-const ZOOM_PER_PIXEL = 0.01;
-const MAX_ZOOM_PIXELS = 25;
 const KEY_ZOOM = 1.5;
 
 /** Whether the browser runs on a Mac (or an iPhone or iPad), where keys have other names. */
@@ -887,16 +887,10 @@ function start(
     "wheel",
     (e) => {
       e.preventDefault();
-      const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.screen.height : 1;
-      let dx = e.deltaX * scale;
-      let dy = e.deltaY * scale;
-      if (e.ctrlKey || e.metaKey) {
-        const capped = Math.max(-MAX_ZOOM_PIXELS, Math.min(MAX_ZOOM_PIXELS, dy));
-        presentation.zoomAt(point(e), Math.exp(-capped * ZOOM_PER_PIXEL));
-      } else {
-        if (e.shiftKey && dx === 0) [dx, dy] = [dy, 0];
-        presentation.pan(-dx, -dy);
-      }
+      const { width, height } = stage.screen;
+      const action = wheelAction(e, options.navigation ?? "mouse", width, height);
+      if (action.kind === "zoom") presentation.zoomAt(point(e), action.factor);
+      else if (action.kind === "pan") presentation.pan(action.dx, action.dy);
       kick();
     },
     { passive: false },

@@ -12,3 +12,12 @@ export { keyAction, type KeyAction, type PlayerKey } from "./keys.ts";
 export { Stage, type StageOptions } from "./stage.ts";
 export { mountPlayer, type MountedPlayer, type PlayerOptions } from "./player.ts";
 export { playerMessages } from "./messages/index.ts";
+export {
+  NAVIGATIONS,
+  wheelAction,
+  wheelPixels,
+  wheelZoomFactor,
+  type Navigation,
+  type WheelAction,
+  type WheelFacts,
+} from "./wheel.ts";

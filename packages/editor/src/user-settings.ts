@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The user's settings: choices that belong to the person using the program,
+// not to the presentation (how the wheel navigates, whether the camera may
+// move), remembered in the browser. A presentation's own settings are in the
+// document; these are not.
+//
+// Every setting is declared once (`choiceSetting`, `booleanSetting`,
+// `numberSetting`) with its key and its default, and read and written through
+// `UserSettings`. A stored value that is not one the setting accepts reads as
+// the default. All settings are kept together as one JSON object under one
+// key of localStorage; where localStorage cannot be used, they last for the
+// session. The language is remembered by the translations
+// (@galatsa/i18n, `browserLocaleStorage`), not here.
+
+import type { MotionPreference } from "@galatsa/extension-transitions";
+import { NAVIGATIONS, type Navigation } from "@galatsa/player";
+
+/** One setting: its key in the store, its default, and what it accepts. */
+export interface UserSetting<T> {
+  readonly key: string;
+  readonly fallback: T;
+  /** The value, if `stored` is one this setting accepts; otherwise undefined. */
+  read(stored: unknown): T | undefined;
+}
+
+/** A setting that is one of a list of strings. */
+export function choiceSetting<T extends string>(
+  key: string,
+  choices: readonly T[],
+  fallback: T,
+): UserSetting<T> & { readonly choices: readonly T[] } {
+  return {
+    key,
+    fallback,
+    choices,
+    read: (stored) => choices.find((choice) => choice === stored),
+  };
+}
+
+/** A setting that is on or off. */
+export function booleanSetting(key: string, fallback: boolean): UserSetting<boolean> {
+  return {
+    key,
+    fallback,
+    read: (stored) => (typeof stored === "boolean" ? stored : undefined),
+  };
+}
+
+/** A number within bounds; a stored number outside them is brought within. */
+export function numberSetting(
+  key: string,
+  fallback: number,
+  min: number,
+  max: number,
+): UserSetting<number> {
+  return {
+    key,
+    fallback,
+    read: (stored) =>
+      typeof stored === "number" && Number.isFinite(stored)
+        ? Math.min(max, Math.max(min, stored))
+        : undefined,
+  };
+}
+
+/**
+ * How the wheel moves the view: "mouse" (the wheel zooms) or "trackpad" (two
+ * fingers move the view, and a pinch or Ctrl with the wheel zooms). The
+ * program does not guess which the user has.
+ */
+export const NAVIGATION_SETTING = choiceSetting<Navigation>(
+  "navigation",
+  NAVIGATIONS,
+  "mouse",
+);
+
+/**
+ * Whether the camera may move: follow the system's "reduce motion", never
+ * move, or move even if the system asks for reduced motion.
+ */
+export const MOTION_SETTING = choiceSetting<MotionPreference>(
+  "motion",
+  ["system", "reduce", "allow"],
+  "system",
+);
+
+/** Where the settings are kept: one text, the JSON object of all of them. */
+export interface SettingsStorage {
+  /** The stored text, or null if there is none or it cannot be read. */
+  read(): string | null;
+  /** Stores the text. Must not throw. */
+  write(text: string): void;
+}
+
+/** Key under which the settings are kept in localStorage. */
+export const SETTINGS_STORAGE_KEY = "galatsa.settings";
+
+interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** Storage that lives as long as the object: for tests, and where nothing else works. */
+export function memorySettingsStorage(initial: string | null = null): SettingsStorage {
+  let text = initial;
+  return {
+    read: () => text,
+    write: (next) => {
+      text = next;
+    },
+  };
+}
+
+/**
+ * The browser's localStorage. It may be missing or throw (private browsing,
+ * blocked site data, a full quota); the settings then last for the session.
+ */
+export function browserSettingsStorage(
+  key: string = SETTINGS_STORAGE_KEY,
+): SettingsStorage {
+  const fallback = memorySettingsStorage();
+  const storage = (): StorageLike | undefined => {
+    try {
+      return (globalThis as { localStorage?: StorageLike }).localStorage;
+    } catch {
+      return undefined;
+    }
+  };
+  return {
+    read() {
+      try {
+        const text = storage()?.getItem(key);
+        if (typeof text === "string") return text;
+      } catch {
+        // The copy kept for the session, below.
+      }
+      return fallback.read();
+    },
+    write(text) {
+      fallback.write(text);
+      try {
+        storage()?.setItem(key, text);
+      } catch {
+        // Kept for the session only.
+      }
+    },
+  };
+}
+
+/** The user's settings, read and written through their declarations. */
+export class UserSettings {
+  readonly #storage: SettingsStorage;
+  #values: Record<string, unknown>;
+  readonly #listeners = new Set<() => void>();
+  #version = 0;
+
+  constructor(storage: SettingsStorage = memorySettingsStorage()) {
+    this.#storage = storage;
+    this.#values = UserSettings.#parse(storage.read());
+  }
+
+  static #parse(text: string | null): Record<string, unknown> {
+    if (text === null) return {};
+    try {
+      const value: unknown = JSON.parse(text);
+      return value !== null && typeof value === "object" && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** Increases on every change. */
+  get version(): number {
+    return this.#version;
+  }
+
+  get<T>(setting: UserSetting<T>): T {
+    return setting.read(this.#values[setting.key]) ?? setting.fallback;
+  }
+
+  /** Stores a value the setting accepts (anything else is refused) and tells listeners. */
+  set<T>(setting: UserSetting<T>, value: T): void {
+    const accepted = setting.read(value);
+    if (accepted === undefined) throw new Error(`Not a value of "${setting.key}"`);
+    if (Object.is(this.get(setting), accepted) && setting.key in this.#values) return;
+    this.#values = { ...this.#values, [setting.key]: accepted };
+    this.#storage.write(JSON.stringify(this.#values));
+    this.#version++;
+    for (const listener of [...this.#listeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error(error);
+      }
+    }
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+}

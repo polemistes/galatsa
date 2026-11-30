@@ -12,14 +12,17 @@ import { Problems, envelopeField, type ElementId } from "@galatsa/core";
 import { roots, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import type { PresentationRequest } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
+import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
 import { mountPlayer, type MountedPlayer } from "@galatsa/player";
 import type { Editor, Presenter } from "./editor.ts";
+import { MOTION_SETTING, NAVIGATION_SETTING, type UserSettings } from "./user-settings.ts";
 
 /**
  * Starts the player on the editor's document, in `parent` (over everything
  * else in the page), in full screen where the browser allows it. It starts
  * at the given step of the given route, or, when the document has no stops,
- * with what the editor shows.
+ * with what the editor shows. The wheel and the camera's motion follow the
+ * user's settings.
  */
 export function presentEditor(
   editor: Editor,
@@ -27,6 +30,7 @@ export function presentEditor(
   i18n: I18n,
   request: PresentationRequest,
   ended: () => void,
+  settings: UserSettings,
 ): MountedPlayer {
   const doc = editor.doc;
   return mountPlayer(parent, {
@@ -73,6 +77,8 @@ export function presentEditor(
     ...(request.route !== undefined ? { route: request.route } : {}),
     ...(request.step !== undefined ? { step: request.step } : {}),
     view: editor.camera,
+    navigation: settings.get(NAVIGATION_SETTING),
+    preferences: { ...DEFAULT_COMFORT_PREFERENCES, motion: settings.get(MOTION_SETTING) },
     fullscreen: true,
     mac: editor.platform.mac,
     onExit: ended,
@@ -84,6 +90,8 @@ export function editorPresenter(
   editor: Editor,
   parent: HTMLElement,
   i18n: I18n,
+  settings: UserSettings,
 ): Presenter {
-  return (request, ended) => presentEditor(editor, parent, i18n, request, ended);
+  return (request, ended) =>
+    presentEditor(editor, parent, i18n, request, ended, settings);
 }
