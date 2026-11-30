@@ -192,6 +192,7 @@ export default {
   "background.refused": "Det kunne ikke gjøres.",
   // Panels of fields (docs/adr/0023)
   "panel.close": "Lukk",
+  "properties.unknown": "En annen verdi",
 
   // Frame styles: the heading of a frame's properties.
   "properties.frame": "Ramme",

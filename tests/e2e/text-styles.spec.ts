@@ -218,6 +218,24 @@ test("changing a style changes every text of it, with new line breaks, as one un
   expect(await shown(page, b)).toEqual(before.b);
   await expect(size).toHaveValue("64");
 
+  // A font of a later version is shown as another value, as in the properties.
+  await page.evaluate(() => {
+    const editor = (window as unknown as Dev).galatsaDev.editor() as DevEditor;
+    const settings = editor.doc.getMap("settings") as unknown as {
+      set(key: string, value: unknown): void;
+    };
+    editor.doc.transact(
+      () => settings.set("galatsa.text.style.title.fontFamily", "handwriting"),
+      "galatsa:local",
+    );
+  });
+  await expect(
+    panel.locator('[data-key="title.fontFamily"] select option:checked'),
+  ).toHaveText("Another value");
+  await expect(
+    properties.locator('[data-key="fontFamily"] select option:checked'),
+  ).toHaveText("Another value");
+
   // The panel closes with its button.
   await panel.getByRole("button", { name: "Close" }).click();
   await expect(panel).toHaveCount(0);

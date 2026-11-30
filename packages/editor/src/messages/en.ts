@@ -195,6 +195,7 @@ export default {
   "background.refused": "That could not be done.",
   // Panels of fields (docs/adr/0023)
   "panel.close": "Close",
+  "properties.unknown": "Another value",
 
   // Frame styles: the heading of a frame's properties.
   "properties.frame": "Frame",

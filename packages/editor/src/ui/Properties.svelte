@@ -8,10 +8,9 @@
 -->
 <script lang="ts">
   import type { Json } from "@galatsa/core";
-  import { readFill, type Fill } from "@galatsa/extension-api";
   import { SET_PALETTE_COLOR } from "../background.ts";
   import type { Editor } from "../editor.ts";
-  import ColorPicker from "./ColorPicker.svelte";
+  import FieldControl from "./FieldControl.svelte";
   import {
     changeField,
     ColorDrag,
@@ -50,11 +49,6 @@
     return () => drag.cancel();
   });
 
-  /** A field's value as the colour picker shows it: a fill, or null for none. */
-  function fillOf(value: Json): Fill | null {
-    return readFill(value) ?? null;
-  }
-
   /** A colour of the palette changed from a picker: one undo step. */
   function setPalette(index: number, color: string): void {
     editor.run(SET_PALETTE_COLOR, { index, color });
@@ -64,47 +58,11 @@
     return `galatsa-field-${type}-${field.key}`.replace(/[^A-Za-z0-9_-]/g, "-");
   }
 
-  function setNumber(field: PropertyField, event: Event): void {
-    const input = event.currentTarget as HTMLInputElement;
-    if (input.value.trim() === "") return;
-    const value = Number(input.value);
-    if (!Number.isFinite(value)) return;
-    const control = field.control;
-    if (control.kind !== "number") return;
-    const clamped = Math.min(
-      control.max ?? Infinity,
-      Math.max(control.min ?? -Infinity, value),
-    );
-    changeField(editor, field, clamped);
-  }
-
-  /** The swatch's name; the picker adds what it shows (a colour, a gradient, none). */
-  function colorLabel(field: PropertyField): string {
-    return t(field.label);
-  }
-
-  function setChoice(field: PropertyField, event: Event): void {
-    if (field.control.kind !== "select") return;
-    const index = Number((event.currentTarget as HTMLSelectElement).value);
-    const option = field.control.options[index];
-    if (option !== undefined) changeField(editor, field, option.value);
-  }
-
-  function chosenIndex(field: PropertyField): string {
-    if (field.mixed || field.control.kind !== "select") return "";
-    const value = JSON.stringify(field.value);
-    const index = field.control.options.findIndex(
-      (o) => JSON.stringify(o.value) === value,
-    );
-    return index < 0 ? "" : String(index);
-  }
-
-  function setToggle(field: PropertyField, event: Event): void {
-    changeField(editor, field, (event.currentTarget as HTMLInputElement).checked);
-  }
-
-  function setText(field: PropertyField, event: Event): void {
-    changeField(editor, field, (event.currentTarget as HTMLInputElement).value);
+  /** A change: a colour through its drag (committed once), anything else at once. */
+  function change(field: PropertyField, value: Json): void {
+    if (field.control.kind === "color" || field.control.kind === "fill")
+      colorDrag.commit(field, value);
+    else changeField(editor, field, value);
   }
 </script>
 
@@ -128,80 +86,22 @@
       </h2>
       {#each section.fields as field (field.key)}
         {@const id = fieldId(section.type, field)}
-        {@const control = field.control}
         <div class="field" data-key={field.key}>
           <label for={id}>{t(field.label)}</label>
           <div class="control">
-            {#if control.kind === "number"}
-              <input
-                {id}
-                type="number"
-                min={control.min}
-                max={control.max}
-                step={control.step ?? "any"}
-                value={field.mixed || typeof field.value !== "number" ? "" : field.value}
-                placeholder={field.mixed ? t("editor:properties.mixed") : ""}
-                onchange={(event) => setNumber(field, event)}
-              />
-              {#if control.unit !== undefined}
-                <span class="unit">{t(control.unit)}</span>
-              {/if}
-            {:else if control.kind === "color" || control.kind === "fill"}
-              <ColorPicker
-                {id}
-                {t}
-                kind={control.kind}
-                value={fillOf(field.value)}
-                mixed={field.mixed}
-                allowNone={control.allowNone ?? false}
-                palette={colors}
-                label={colorLabel(field)}
-                onpreview={(value) => colorDrag.preview(field, value)}
-                oncommit={(value) => colorDrag.commit(field, value)}
-                oncancel={() => colorDrag.cancel()}
-                onpalette={setPalette}
-              />
-              {#if field.mixed}
-                <span class="mixed">{t("editor:properties.mixed")}</span>
-              {:else if field.value === null}
-                <span class="mixed">{t("editor:properties.none")}</span>
-              {/if}
-            {:else if control.kind === "select"}
-              <select
-                {id}
-                value={chosenIndex(field)}
-                onchange={(event) => setChoice(field, event)}
-              >
-                {#if chosenIndex(field) === ""}
-                  <option value="" disabled>{t("editor:properties.mixed")}</option>
-                {/if}
-                {#each control.options as option, index (index)}
-                  <option value={String(index)}>{t(option.label)}</option>
-                {/each}
-              </select>
-            {:else if control.kind === "toggle"}
-              <input
-                {id}
-                type="checkbox"
-                checked={field.value === true && !field.mixed}
-                indeterminate={field.mixed}
-                onchange={(event) => setToggle(field, event)}
-              />
-            {:else if control.multiline}
-              <textarea
-                {id}
-                value={field.mixed || typeof field.value !== "string" ? "" : field.value}
-                placeholder={field.mixed ? t("editor:properties.mixed") : ""}
-                onchange={(event) => setText(field, event)}></textarea>
-            {:else}
-              <input
-                {id}
-                type="text"
-                value={field.mixed || typeof field.value !== "string" ? "" : field.value}
-                placeholder={field.mixed ? t("editor:properties.mixed") : ""}
-                onchange={(event) => setText(field, event)}
-              />
-            {/if}
+            <FieldControl
+              {id}
+              {t}
+              control={field.control}
+              value={field.value}
+              mixed={field.mixed}
+              label={t(field.label)}
+              palette={colors}
+              onchange={(value) => change(field, value)}
+              onpreview={(value) => colorDrag.preview(field, value)}
+              oncancel={() => colorDrag.cancel()}
+              onpalette={setPalette}
+            />
           </div>
         </div>
       {/each}
@@ -258,27 +158,6 @@
     flex-wrap: wrap;
     gap: 6px;
     min-width: 0;
-  }
-  input[type="number"],
-  input[type="text"],
-  select,
-  textarea {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    font: inherit;
-    padding: 3px 6px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: #fff;
-    color: inherit;
-  }
-  input[type="number"] {
-    width: 5.5rem;
-  }
-  .mixed,
-  .unit {
-    color: #64748b;
   }
   .actions {
     display: flex;

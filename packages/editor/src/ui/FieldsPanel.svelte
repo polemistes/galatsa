@@ -6,8 +6,6 @@
   so it is one undo step; a colour is written when it is chosen or let go.
 -->
 <script lang="ts">
-  import type { Json } from "@galatsa/core";
-  import { readFill, type Fill } from "@galatsa/extension-api";
   import type {
     CommandContext,
     PanelDefinition,
@@ -15,8 +13,8 @@
   } from "@galatsa/extension-api/editing";
   import { SET_PALETTE_COLOR } from "../background.ts";
   import type { Editor } from "../editor.ts";
-  import ColorPicker from "./ColorPicker.svelte";
-  import { changePanelField, panelFields, type PanelField } from "./panel-fields.ts";
+  import FieldControl from "./FieldControl.svelte";
+  import { changePanelField, panelFields } from "./panel-fields.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
 
   let {
@@ -48,39 +46,6 @@
     editor.services.panels.close(panel.id);
     editor.focusCanvas();
   }
-
-  function setNumber(field: PanelField, event: Event): void {
-    const input = event.currentTarget as HTMLInputElement;
-    if (input.value.trim() === "" || field.control.kind !== "number") return;
-    const value = Number(input.value);
-    if (!Number.isFinite(value)) return;
-    const control = field.control;
-    const clamped = Math.min(
-      control.max ?? Infinity,
-      Math.max(control.min ?? -Infinity, value),
-    );
-    changePanelField(editor, field, clamped);
-  }
-
-  function setChoice(field: PanelField, event: Event): void {
-    if (field.control.kind !== "select") return;
-    const index = Number((event.currentTarget as HTMLSelectElement).value);
-    const option = field.control.options[index];
-    if (option !== undefined) changePanelField(editor, field, option.value);
-  }
-
-  function chosenIndex(field: PanelField): string {
-    if (field.control.kind !== "select") return "";
-    const value = JSON.stringify(field.value);
-    const index = field.control.options.findIndex(
-      (o) => JSON.stringify(o.value) === value,
-    );
-    return index < 0 ? "" : String(index);
-  }
-
-  function fillOf(value: Json): Fill | null {
-    return readFill(value) ?? null;
-  }
 </script>
 
 <section class="galatsa-fields-panel" data-panel={panel.id} aria-labelledby={headingId}>
@@ -90,70 +55,19 @@
   </header>
   {#each fields as field (field.key)}
     {@const id = idOf(field.key)}
-    {@const control = field.control}
     <div class="field" data-key={field.key}>
       <label for={id}>{t(field.label)}</label>
       <div class="control">
-        {#if control.kind === "number"}
-          <input
-            {id}
-            type="number"
-            min={control.min}
-            max={control.max}
-            step={control.step ?? "any"}
-            value={typeof field.value === "number" ? field.value : ""}
-            onchange={(event) => setNumber(field, event)}
-          />
-          {#if control.unit !== undefined}
-            <span class="unit">{t(control.unit)}</span>
-          {/if}
-        {:else if control.kind === "color" || control.kind === "fill"}
-          <ColorPicker
-            {id}
-            {t}
-            kind={control.kind}
-            value={fillOf(field.value)}
-            allowNone={control.allowNone ?? false}
-            palette={colors}
-            label={t(field.label)}
-            oncommit={(value) => changePanelField(editor, field, value)}
-            onpalette={(index, color) => editor.run(SET_PALETTE_COLOR, { index, color })}
-          />
-        {:else if control.kind === "select"}
-          <select
-            {id}
-            value={chosenIndex(field)}
-            onchange={(event) => setChoice(field, event)}
-          >
-            {#each control.options as option, index (index)}
-              <option value={String(index)}>{t(option.label)}</option>
-            {/each}
-          </select>
-        {:else if control.kind === "toggle"}
-          <input
-            {id}
-            type="checkbox"
-            checked={field.value === true}
-            onchange={(event) =>
-              changePanelField(
-                editor,
-                field,
-                (event.currentTarget as HTMLInputElement).checked,
-              )}
-          />
-        {:else}
-          <input
-            {id}
-            type="text"
-            value={typeof field.value === "string" ? field.value : ""}
-            onchange={(event) =>
-              changePanelField(
-                editor,
-                field,
-                (event.currentTarget as HTMLInputElement).value,
-              )}
-          />
-        {/if}
+        <FieldControl
+          {id}
+          {t}
+          control={field.control}
+          value={field.value}
+          label={t(field.label)}
+          palette={colors}
+          onchange={(value) => changePanelField(editor, field, value)}
+          onpalette={(index, color) => editor.run(SET_PALETTE_COLOR, { index, color })}
+        />
       </div>
     </div>
   {/each}
@@ -205,24 +119,5 @@
     flex-wrap: wrap;
     gap: 6px;
     min-width: 0;
-  }
-  input[type="number"],
-  input[type="text"],
-  select {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    font: inherit;
-    padding: 3px 6px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: #fff;
-    color: inherit;
-  }
-  input[type="number"] {
-    width: 5.5rem;
-  }
-  .unit {
-    color: #64748b;
   }
 </style>
