@@ -749,11 +749,13 @@ test("input in the middle of a transition is obeyed without a jump; roaming paus
   await atStop(page, 1);
   expect(await camera(page)).toEqual(await fitted(page, GREEN));
 
-  // The wheel moves the canvas, and zooms with Ctrl; "next" goes on from the route.
-  await page.mouse.wheel(0, 240);
+  // The wheel zooms (the setting "Mouse"), with Ctrl too; "next" goes on
+  // from the route.
+  const atRest = await camera(page);
+  await page.mouse.wheel(0, -100);
   await expect(player(page)).toHaveAttribute("data-phase", "roaming");
   const scrolled = await camera(page);
-  expect(scrolled.cy).toBeGreaterThan(225);
+  expect(scrolled.zoom).toBeGreaterThan(atRest.zoom);
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
