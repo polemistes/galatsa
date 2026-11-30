@@ -19,6 +19,7 @@ interface DevEditor {
   palette: readonly string[];
   services: {
     camera: { set(view: { space: null; cx: number; cy: number; zoom: number }): void };
+    selection: { set(ids: readonly string[]): void };
   };
   live: {
     ids(): Iterable<string>;
