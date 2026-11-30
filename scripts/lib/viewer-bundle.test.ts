@@ -93,10 +93,12 @@ const LIMIT = 100_000;
  * renderer's in-place editing, which came with F1-08, was taken out of it.
  * The speed per stop (E12) and the motion sickness guard (E13) then took the
  * core to 167 kB (the whole player 343 kB, the bundle without it 94 kB), and
- * its ceiling was raised to 175 kB.
+ * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
+ * background (docs/adr/0021) took the whole player to 352 kB, and its
+ * ceiling was raised to 360 kB.
  */
 const PLAYER_CORE_CEILING = 175_000;
-const PLAYER_CEILING = 350_000;
+const PLAYER_CEILING = 360_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {
