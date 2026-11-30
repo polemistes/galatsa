@@ -458,3 +458,74 @@ describe("shortcuts", () => {
     expect(normalizeShortcut("")).toBeUndefined();
   });
 });
+
+describe("follow-up commands", () => {
+  function setupFollowUps() {
+    const t = makeDoc();
+    const seen: unknown[] = [];
+    let on = true;
+    let fail = false;
+    const host = new EditorHost();
+    host.load([
+      {
+        view: { id: "f", version: "1.0.0", api: EXTENSION_API_VERSION },
+        contributes: {
+          commands: [
+            defineCommand<string, string>({
+              name: "title",
+              label: "common:a",
+              execute: (ctx, title) => {
+                setTitle(ctx.doc, title);
+                return title.toUpperCase();
+              },
+            }),
+            defineCommand<{ args: unknown; result: unknown }, void>({
+              name: "after-title",
+              label: "common:a",
+              follows: "f/title",
+              enabled: () => on,
+              execute: (ctx, args) => {
+                seen.push(args);
+                moveElement(ctx.doc, t.frames[0]!, 42, 0);
+                if (fail) throw new Error("no");
+              },
+            }),
+          ],
+        },
+      },
+    ]);
+    return {
+      t,
+      host,
+      seen,
+      set: (value: boolean) => (on = value),
+      breaks: () => (fail = true),
+    };
+  }
+
+  it("runs right after the command it follows, in its undo step, with its arguments and result", () => {
+    const f = setupFollowUps();
+    const outcome = f.host.commands.execute("f/title", f.t.env(), "hello");
+    expect(outcome).toEqual({ ok: true, value: "HELLO" });
+    expect(f.seen).toEqual([{ args: "hello", result: "HELLO" }]);
+    expect(f.t.x()).toBe(42);
+    expect(f.t.undo.undoStack).toHaveLength(1);
+    f.t.undo.undo();
+    expect(f.t.title()).toBe("");
+    expect(f.t.x()).toBe(0);
+  });
+
+  it("does not run where it is not enabled, and makes the whole command fail when it throws", () => {
+    const f = setupFollowUps();
+    f.set(false);
+    f.host.commands.execute("f/title", f.t.env(), "quiet");
+    expect(f.seen).toEqual([]);
+    expect(f.t.x()).toBe(0);
+    f.set(true);
+    f.breaks();
+    const outcome = f.host.commands.execute("f/title", f.t.env(), "broken");
+    expect(outcome.ok).toBe(false);
+    expect(f.t.title()).toBe("quiet");
+    expect(f.t.x()).toBe(0);
+  });
+});
