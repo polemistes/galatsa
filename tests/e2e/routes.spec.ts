@@ -185,6 +185,40 @@ function picture(page: Page, index: number): Promise<string | null> {
     .catch(() => null);
 }
 
+/**
+ * The colour of a thumbnail's picture at a point of the canvas (root space),
+ * for a slide showing the area from (0, 0), `w` by `h`, fitted into it and
+ * centred; white while there is no picture yet.
+ */
+function thumbnailPixel(
+  page: Page,
+  index: number,
+  point: { x: number; y: number },
+  w: number,
+  h: number,
+): Promise<number[]> {
+  return page.evaluate(
+    async ([i, px, py, rw, rh]) => {
+      const img = document
+        .querySelectorAll('[aria-label="Slides in the path"] > li')
+        [i!]?.querySelector("img");
+      if (!img || !img.complete || img.naturalWidth === 0) return [255, 255, 255];
+      await img.decode().catch(() => {});
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const scale = Math.min(canvas.width / rw!, canvas.height / rh!);
+      const x = (canvas.width - rw! * scale) / 2 + px! * scale;
+      const y = (canvas.height - rh! * scale) / 2 + py! * scale;
+      const d = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!];
+    },
+    [index, point.x, point.y, w, h] as const,
+  );
+}
+
 test("paths and slides through the path panel, each action one undo step", async ({
   page,
 }) => {
@@ -271,19 +305,29 @@ test("paths and slides through the path panel, each action one undo step", async
   ]).toContainEqual(mark);
 
   // Drag the frame with the mouse, once it is selected: the slide follows it,
-  // and the thumbnail of the first slide, which shows it, is drawn again
-  // within a second.
-  await expect.poll(() => picture(page, 0)).not.toBeNull();
-  const before = await picture(page, 0);
+  // and the thumbnail of the first slide, which shows it, shows it where it
+  // went within a second. Read in the picture: a point of the canvas the
+  // frame covers only after the move (the first slide shows the area of the
+  // canvas from (0, 0), box.width by box.height, fitted into 16:9).
+  const where = { x: 450, y: 340 };
+  const thumbColor = () => thumbnailPixel(page, 0, where, box.width, box.height);
+  await expect.poll(thumbColor).toEqual([255, 255, 255]);
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
   await page.mouse.move(box.x + 250, box.y + 120);
   await page.mouse.down();
   await page.mouse.move(box.x + 330, box.y + 180, { steps: 8 });
   await page.mouse.up();
   const dropped = Date.now();
+  // The frame's fill, #fef3c7, within a step or two of rounding.
   await expect
-    .poll(() => picture(page, 0), { timeout: 1000, intervals: [50] })
-    .not.toBe(before);
+    .poll(
+      async () => {
+        const [r, g, b] = await thumbColor();
+        return Math.abs(r! - 0xfe) + Math.abs(g! - 0xf3) + Math.abs(b! - 0xc7) < 12;
+      },
+      { timeout: 1000, intervals: [50] },
+    )
+    .toBe(true);
   expect(Date.now() - dropped).toBeLessThan(1000);
   const moved = await withEditor(
     page,
