@@ -18,13 +18,16 @@ import {
 } from "@galatsa/extension-api";
 import {
   BRAKE_DURATION,
+  FLIGHT_SPEED,
+  FLIGHT_SPEEDS,
   MAX_FLIGHT_DURATION,
   cut,
   fade,
   fly,
+  metricDistance,
   TRANSITIONS_EXTENSION_ID,
 } from "@galatsa/extension-transitions";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sameView, sourceFromSnapshot, viewOfRegion } from "./model.ts";
 import type { Picture } from "./playback.ts";
 import { Presentation, type PresentationOptions } from "./presentation.ts";
@@ -115,19 +118,81 @@ function document(): TestDocument {
   };
 }
 
+/** A flight planned by a presentation of setup(): while it may move, and how much faster than normal. */
+interface Flight {
+  readonly from: number;
+  readonly until: number;
+  readonly speedup: number;
+}
+
+/** Where the flights planned now are noted: the presentation of setup() being called. */
+let noting: { readonly flights: Flight[]; readonly now: () => number } | null = null;
+
+/** The mean speed of the fastest flight that is not held to MAX_FLIGHT_DURATION, metric units per second. */
+const FASTEST = FLIGHT_SPEED * FLIGHT_SPEEDS.fast;
+
+// Every flight a presentation plans (a stop's own, the route's default, and
+// the next one after a break-off) is noted with how much faster than the
+// fastest normal flight it goes, so that the steps of a long flight, which
+// flies faster instead of longer, are held to a limit that follows its speed.
+const planFlight = fly.plan.bind(fly);
+vi.spyOn(fly, "plan").mockImplementation((request) => {
+  const motion = planFlight(request);
+  if (noting !== null && motion.duration > 0) {
+    const length = metricDistance(request.from, request.to, request.viewport.width);
+    const speed = length / (motion.duration / 1000);
+    const now = noting.now();
+    const scale = Math.max(1, request.comfort.durationScale);
+    noting.flights.push({
+      from: now,
+      until: now + motion.duration + 2 * BRAKE_DURATION * scale,
+      speedup: Math.max(1, speed / FASTEST),
+    });
+  }
+  return motion;
+});
+
 function setup(
   doc: TestDocument = document(),
   options: Partial<PresentationOptions> = {},
 ) {
   const clock = testClock();
   const source = sourceFromSnapshot(doc);
-  const p = new Presentation({
+  const mine = { flights: [] as Flight[], now: clock.now };
+  noting = mine;
+  const presentation = new Presentation({
     source,
     screen: SCREEN,
     now: clock.now,
     transitions: (id) => TRANSITIONS.get(id),
     ...options,
   });
+  // Every call on the presentation notes its flights here, also when the
+  // test has more than one presentation.
+  const p = new Proxy(presentation, {
+    get(target, key) {
+      noting = mine;
+      const value: unknown = Reflect.get(target, key, target);
+      return typeof value === "function"
+        ? (...args: unknown[]) => {
+            noting = mine;
+            return (value as (...a: unknown[]) => unknown).apply(target, args);
+          }
+        : value;
+    },
+  });
+  /**
+   * The most the picture may change in the 5 ms up to now: MAX_STEP, times
+   * how much faster than normal the fastest flight that may be moving goes.
+   */
+  const stepLimit = (): number => {
+    const now = clock.now();
+    let speedup = 1;
+    for (const flight of mine.flights)
+      if (flight.from <= now && now <= flight.until)
+        speedup = Math.max(speedup, flight.speedup);
+    return MAX_STEP * speedup;
+  };
   /** The view of a stop at rest, in its own space. */
   const viewOf = (stopId: string, screen = SCREEN): CameraView =>
     viewOfRegion(stopRegion(doc, source.resolver, stopId)!, screen);
@@ -139,25 +204,24 @@ function setup(
       const next = p.picture();
       expect(usable(next)).toBe(true);
       const { gap } = pictureGap(source.resolver, last, next, SCREEN.width);
-      expect(gap).toBeLessThan(MAX_STEP);
+      expect(gap).toBeLessThan(stepLimit());
       last = next;
     }
     return last;
   };
-  return { doc, clock, source, p, viewOf, run };
+  return { doc, clock, source, p, viewOf, run, stepLimit };
 }
 
 /**
- * The most a picture may change in 5 ms; a jump changes it by about 1. A
- * flight at its peak moves 0.85 units of the metric of van Wijk and Nuij per
- * second, which is at most 0.009 of the measure used here per 5 ms; a
- * cross-fade's mix changes by at most 0.011 per 5 ms at its steepest. But a
- * flight that would take longer than MAX_FLIGHT_DURATION flies faster
- * instead: the one from s3 to s4, 2^40 units apart, and the flights that
- * break off from it or steer onto it, change the picture by up to about 0.085
- * in 5 ms.
+ * The most a picture may change in 5 ms at normal speed; a jump changes it by
+ * about 1. A flight at its peak moves 0.85 units of the metric of van Wijk
+ * and Nuij per second (1.19 when fast), which is at most 0.009 (0.013) of the
+ * measure used here per 5 ms; a cross-fade's mix changes by at most 0.011 per
+ * 5 ms at its steepest. A flight that would take longer than
+ * MAX_FLIGHT_DURATION flies faster instead, and its steps may be as much
+ * larger as it is faster (stepLimit in setup).
  */
-const MAX_STEP = 0.1;
+const MAX_STEP = 0.03;
 
 /** Long enough for any transition to end (the longest flight is 6 s, a fade 0.7 s). */
 const LONG = 8000;
@@ -690,7 +754,7 @@ function far(): TestDocument {
 
 /** Milliseconds until the camera has arrived, checking every 5 ms that nothing jumps; calls `each` before each step. */
 function arrival(
-  { p, clock, source }: ReturnType<typeof setup>,
+  { p, clock, source, stepLimit }: ReturnType<typeof setup>,
   each: (elapsed: number) => void = () => {},
 ): number {
   let last = p.picture();
@@ -701,7 +765,7 @@ function arrival(
     const next = p.picture();
     expect(usable(next)).toBe(true);
     const { gap } = pictureGap(source.resolver, last, next, SCREEN.width);
-    expect(gap).toBeLessThan(MAX_STEP);
+    expect(gap).toBeLessThan(stepLimit());
     last = next;
   }
   return Infinity;
@@ -828,6 +892,7 @@ describe("the surroundings", () => {
       if (presenterReduced) t.p.setReducedMotion(true);
       t.p.next();
       const pictures: Picture[] = [];
+      let limit = 0;
       let taken = 0;
       let last = start;
       while (t.p.state.phase === "moving" && taken < LONG) {
@@ -835,16 +900,17 @@ describe("the surroundings", () => {
         taken += 5;
         const next = t.p.picture();
         pictures.push(next);
+        limit = Math.max(limit, t.stepLimit());
         // A flight this far is faster than the normal peak speed (it is held
         // to the longest time a flight takes), but it never jumps.
         expect(pictureGap(t.source.resolver, last, next, SCREEN.width).gap).toBeLessThan(
-          MAX_STEP,
+          t.stepLimit(),
         );
         last = next;
       }
       const goal = t.viewOf(steps[from + 1]!.stop);
       expect(single(t.p.picture())).toEqual(goal);
-      return { pictures, taken, start: single(start), goal };
+      return { pictures, taken, start: single(start), goal, limit };
     };
     const flights = [go(deep, 0), go(deep, 1), go(document(), 2), go(document(), 3)];
     for (const flight of flights) {
@@ -852,8 +918,13 @@ describe("the surroundings", () => {
       expect(flight.taken).toBeGreaterThan(1000);
       expect(flight.taken).toBeLessThanOrEqual(MAX_FLIGHT_DURATION + 5);
     }
-    const [zoomIn] = flights;
+    const [zoomIn, , near, far] = flights;
     expect(zoomIn!.goal.zoom / zoomIn!.start.zoom).toBeCloseTo(2 ** 40, -3);
+    // The limit on a step follows the flight's speed: the normal one for a
+    // flight within the longest time, larger for one that flies faster.
+    expect(near!.limit).toBe(MAX_STEP);
+    expect(far!.limit).toBeGreaterThan(3 * MAX_STEP);
+    expect(zoomIn!.limit).toBeGreaterThan(3 * MAX_STEP);
     // Reduced motion, from the system or the presenter: no picture in
     // between, only a cross-fade of the two.
     for (const step of [0, 1]) {
@@ -1036,7 +1107,7 @@ describe("input at any time", () => {
   it("never jumps and never locks, whatever is pressed and whenever", () => {
     for (let seed = 1; seed <= 60; seed++) {
       const random = seeded(seed);
-      const { p, clock, source, viewOf, doc } = setup();
+      const { p, clock, source, viewOf, doc, stepLimit } = setup();
       let screen = SCREEN;
       const world: World = {
         doc,
@@ -1054,7 +1125,7 @@ describe("input at any time", () => {
           const picture = p.picture();
           expect(usable(picture)).toBe(true);
           const { gap } = pictureGap(source.resolver, last, picture, screen.width);
-          if (gap >= MAX_STEP)
+          if (gap >= stepLimit())
             throw new Error(
               `seed ${seed}, input ${i}: the picture jumped by ${gap} in 5 ms`,
             );
@@ -1097,7 +1168,7 @@ describe("input at any time", () => {
         clock.advance(5);
         const picture = p.picture();
         const { gap } = pictureGap(source.resolver, last, picture, SCREEN.width);
-        if (gap >= MAX_STEP)
+        if (gap >= stepLimit())
           throw new Error(
             `seed ${seed}, final jump: the picture jumped by ${gap} in 5 ms`,
           );
