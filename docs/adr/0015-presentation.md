@@ -235,7 +235,7 @@ To be put to the users ("brukeratferd, Claudes valg"):
 - **The user's comfort settings** have nowhere to be stored yet: the player uses the defaults with the system's setting and the presenter's toggle; `PlayerOptions.preferences` takes the stored ones when there is a settings view.
 - **Escape with the list open** ends the presentation in a window (see "Full screen and Escape"); in full screen it leaves full screen first.
 - **WebKitGTK leaves full screen on F by itself**, without telling the page, so the player cannot tell it from a lost full screen and shows its button back.
-- **Steering a cross-fade** moves the incoming view a little while it fades in, also with reduced motion (only when the screen size or the stop changed during it). The correction is not checked against the comfort limits again; it is small by construction (`STEER_LIMIT`, `MIN_STEER_MS`).
+- **Steering a cross-fade** moves the incoming view a little while it fades in, also with reduced motion (only when the screen size or the stop changed during it). The correction is not checked against reduced motion again; it is small by construction (`STEER_LIMIT`, `MIN_STEER_MS`).
 - **No rehearsal aids** (a timer per stop, a countdown), and no choice of screen for full screen: the browser puts it on the screen the window is on.
 - **The bundle is over the limit** (see "The size of the player").
 - The reader of the stops reads all stops and routes again on every change of the document while presenting, as the routes panel does; slow with very many stops, not measured.

@@ -277,7 +277,7 @@ describe("how far a flight goes", () => {
       { space: null, cx: 1e9, cy: -3e8, zoom: 2 ** 40 },
       // Panning ten billion screen widths.
       { space: null, cx: 1e13, cy: 0, zoom: 1 },
-      // Within a frame: no different.
+      // Zoomed in by 2^40 on a point just off a round number, where precision counts.
       { space: null, cx: 0.5 + 2 ** -45, cy: 0.25, zoom: 2 ** 40 },
     ];
     for (const to of far) {
