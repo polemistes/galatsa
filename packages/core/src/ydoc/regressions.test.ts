@@ -457,7 +457,7 @@ describe("tidy up and paste (sections 3.5, 5.8)", () => {
       y: 5,
       size: { w: 1, h: 1 },
     });
-    const stop = addStop(d, { view: { kind: "frame", frame: "G", padding: 0.1 } });
+    const stop = addStop(d, { view: { kind: "element", element: "G", padding: 0.1 } });
     deleteElements(d, ["G"]);
     reparent(d, "Y", "F");
     group(d, ["X"], { id: "Gx" });
@@ -503,7 +503,7 @@ describe("tidy up and paste (sections 3.5, 5.8)", () => {
       refs: ["X", "Y"],
       data: { from: "X", to: "Y", label: { $y: "text", delta: [{ insert: "X" }] } },
     });
-    const stop = addStop(d, { view: { kind: "frame", frame: "F", padding: 0 } });
+    const stop = addStop(d, { view: { kind: "element", element: "F", padding: 0 } });
     setVisibility(d, stop, "X", "show");
     const fragment = copyFragment(toSnapshot(d), ["F"], [stop]);
     const undo = createUndoManager(d, { captureTimeout: 0 });
@@ -520,7 +520,7 @@ describe("tidy up and paste (sections 3.5, 5.8)", () => {
     // Text is user content, never remapped.
     expect(c2.data.label).toEqual({ $y: "text", delta: [{ insert: "X" }] });
     const s2 = s.stops[ids.get(stop)!]!;
-    expect(s2.view).toEqual({ kind: "frame", frame: f2, padding: 0 });
+    expect(s2.view).toEqual({ kind: "element", element: f2, padding: 0 });
     expect(Object.keys(s2.visibility)).toEqual([x2]);
     close(resolve(d).worldOrigin(x2), { x: 6010, y: 1010 });
     undo.undo();

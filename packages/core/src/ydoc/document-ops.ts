@@ -458,14 +458,16 @@ export function pasteFragment(
   for (const [oldId, stop] of Object.entries(fragment.stops)) {
     const id = ids.get(oldId)!;
     let view = stop.view;
-    // A frame stop whose frame is not pasted, and was gone where it was copied,
-    // shows the same place as a rectangle.
+    // A stop that follows an element that is not pasted, and was gone where
+    // it was copied, shows the same place as a rectangle.
     const fallback = Object.hasOwn(fragment.fallbackViews, oldId)
       ? fragment.fallbackViews[oldId]
       : undefined;
-    if (view.kind === "frame" && !ids.has(view.frame) && fallback) view = fallback;
-    if (view.kind === "frame") view = { ...view, frame: mapId(view.frame)! };
-    else if (pastedContainer(fragment, view.space))
+    if (view.kind === "element" && !ids.has(view.element) && fallback) view = fallback;
+    if (view.kind === "element") view = { ...view, element: mapId(view.element)! };
+    else if (view.kind === "overview") {
+      // The whole canvas of the document it is pasted into.
+    } else if (pastedContainer(fragment, view.space))
       view = { ...view, space: mapId(view.space) };
     else {
       // In the roots' space: null, as copy writes it, and also a space that

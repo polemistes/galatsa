@@ -38,8 +38,8 @@ export interface Fragment {
   /** Routes, with all their entries (also those whose stop is not in the fragment). */
   routes: { [id: RouteId]: Route };
   /**
-   * For frame stops whose frame is not in the fragment and was gone where the
-   * fragment was copied: the rectangle the stop showed, in the roots' space.
+   * For stops that follow an element that is not in the fragment and was gone
+   * where the fragment was copied: the rectangle the stop showed, in the roots' space.
    */
   fallbackViews: { [id: StopId]: RectView };
   /** Descriptions of the assets the fragment refers to; the bytes travel separately. */
@@ -106,11 +106,11 @@ export function copyFragment(
     const copy: Stop = { ...structuredJson(stop), rev: {}, deleted: {} };
     const view = copy.view;
     if (
-      view.kind === "frame" &&
-      !Object.hasOwn(elements, view.frame) &&
-      (!r.get(view.frame) || r.isGone(view.frame))
+      view.kind === "element" &&
+      !Object.hasOwn(elements, view.element) &&
+      (!r.get(view.element) || r.isGone(view.element))
     ) {
-      // The stop still shows where the frame was (section 6.2); a copy must too.
+      // The stop still shows where the element was (section 6.2); a copy must too.
       const region = stopRegion(snapshot, r, id);
       if (region) {
         const d = r.offset(region.space, space);

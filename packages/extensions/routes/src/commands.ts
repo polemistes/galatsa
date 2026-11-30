@@ -309,7 +309,7 @@ const addStopsFromFrames = defineCommand<FramesArgs | undefined, AddedStop[]>({
     const out: AddedStop[] = [];
     for (const frame of frames) {
       const stop = addStop(ctx.doc, {
-        view: { kind: "frame", frame, padding: FRAME_STOP_PADDING },
+        view: { kind: "element", element: frame, padding: FRAME_STOP_PADDING },
       });
       const entry = visit(ctx, route, stop, after);
       after = entry;

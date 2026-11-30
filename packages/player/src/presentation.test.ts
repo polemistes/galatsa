@@ -94,10 +94,10 @@ function document(): TestDocument {
       chart: element({ parent: "fA", pos: { x: 20, y: 20, space: "fA" } }),
     },
     stops: {
-      s0: stop({ kind: "frame", frame: "fA", padding: 0 }),
+      s0: stop({ kind: "element", element: "fA", padding: 0 }),
       s1: stop(rect(400, 200, 800, 450), { name: "Detail" }),
       s2: stop(
-        { kind: "frame", frame: "fB", padding: 0 },
+        { kind: "element", element: "fB", padding: 0 },
         { transition: transition(FADE) },
       ),
       s3: stop(rect(100, 100, 160, 90, "fB"), {
@@ -105,7 +105,7 @@ function document(): TestDocument {
         notes: { $y: "text", delta: [{ insert: "Say " }, { insert: "hello" }] },
       }),
       s4: stop(rect(0, 0, 1600, 900, "fC")),
-      s5: stop({ kind: "frame", frame: "fD", padding: 0 }),
+      s5: stop({ kind: "element", element: "fD", padding: 0 }),
       s6: stop(rect(-2000, -1000, 3200, 1800), {
         visibility: { box: { action: "hide" } },
       }),

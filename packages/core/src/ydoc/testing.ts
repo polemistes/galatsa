@@ -37,6 +37,8 @@ export const SAMPLE = {
   media: "media",
   stop1: "stop1",
   stop2: "stop2",
+  stop3: "stop3",
+  stop4: "stop4",
   route1: "route1",
   route2: "route2",
 } as const;
@@ -262,7 +264,7 @@ export function buildSampleDocument(doc: Y.Doc = new Y.Doc(), seed = 1): Y.Doc {
     doc,
     {
       id: SAMPLE.stop1,
-      view: { kind: "frame", frame: SAMPLE.frame, padding: 0.05 },
+      view: { kind: "element", element: SAMPLE.frame, padding: 0.05 },
       name: "Intro",
       notes: [{ insert: "Welcome everyone\n" }],
     },
@@ -277,6 +279,16 @@ export function buildSampleDocument(doc: Y.Doc = new Y.Doc(), seed = 1): Y.Doc {
     },
     o,
   );
+  addStop(
+    doc,
+    {
+      id: SAMPLE.stop3,
+      view: { kind: "element", element: SAMPLE.shape, padding: 0.1 },
+      name: "A shape",
+    },
+    o,
+  );
+  addStop(doc, { id: SAMPLE.stop4, view: { kind: "overview", padding: 0.05 } }, o);
   addRoute(doc, { id: SAMPLE.route1, name: "Full" }, o);
   addRoute(doc, { id: SAMPLE.route2, name: "Short" }, o);
   insertRouteEntry(doc, SAMPLE.route1, SAMPLE.stop1, { ...o, id: "e1" });

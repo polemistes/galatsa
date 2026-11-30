@@ -62,8 +62,8 @@
     for (const route of liveRoutes(sr))
       for (const s of routeSteps(sr, route)) if (s.stop === chosen.stop) visits++;
     let follows: string;
-    if (stop.view.kind === "frame") {
-      const name = elementName(doc, stop.view.frame);
+    if (stop.view.kind === "element") {
+      const name = elementName(doc, stop.view.element);
       follows =
         name === ""
           ? t("galatsa.routes:follows-frame.untitled")

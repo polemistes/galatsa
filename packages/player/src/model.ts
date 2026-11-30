@@ -99,8 +99,8 @@ export function readSteps(
     const stop = sr.stops[step.stop];
     if (!stop || stopRegion(sr, source.resolver, step.stop) === null) continue;
     let name = stop.name;
-    if (name === "" && stop.view.kind === "frame")
-      name = source.nameOf?.(stop.view.frame) ?? "";
+    if (name === "" && stop.view.kind === "element")
+      name = source.nameOf?.(stop.view.element) ?? "";
     out.push({
       entry: step.entry,
       stop: step.stop,

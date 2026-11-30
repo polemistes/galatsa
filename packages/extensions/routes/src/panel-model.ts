@@ -36,8 +36,8 @@ export function stopLabel(
   const record = Object.hasOwn(sr.stops, stop) ? sr.stops[stop] : undefined;
   if (record === undefined) return "";
   if (record.name !== "") return record.name;
-  if (record.view.kind === "frame") {
-    const name = elementName(doc, record.view.frame);
+  if (record.view.kind === "element") {
+    const name = elementName(doc, record.view.element);
     if (name !== "") return name;
   }
   return place > 0

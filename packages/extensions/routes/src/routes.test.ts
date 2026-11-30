@@ -182,8 +182,8 @@ describe("stops", () => {
     const [added] = oneStep<AddedStop[]>(t, ROUTES.addStopsFromFrames);
     const stop = added!.stop;
     expect(readRoutes(t.doc).stops[stop]!.view).toEqual({
-      kind: "frame",
-      frame: f,
+      kind: "element",
+      element: f,
       padding: 0,
     });
     const before = regionOf(t.doc, readRoutes(t.doc), stop)!;
@@ -237,7 +237,7 @@ describe("stops", () => {
     ]);
     const sr = readRoutes(t.doc);
     expect(
-      frames.map((f) => (sr.stops[f.stop]!.view as { frame: string }).frame),
+      frames.map((f) => (sr.stops[f.stop]!.view as { element: string }).element),
     ).toEqual([b, a]);
   });
 });
@@ -789,8 +789,8 @@ describe("presenting", () => {
     // The first stop's frame is missing entirely: the player skips it.
     edit(t.doc, () =>
       setStopView(t.doc, t.stops[0]!.stop, {
-        kind: "frame",
-        frame: "missing-frame" as ElementId,
+        kind: "element",
+        element: "missing-frame" as ElementId,
         padding: 0,
       }),
     );

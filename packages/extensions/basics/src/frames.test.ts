@@ -396,7 +396,7 @@ describe("frame stops", () => {
   it("follow their frame when it is moved, framed or moved into another frame", () => {
     const t = setupBasics();
     const f = t.frame(100, 100, 160, 90);
-    const stop = addStop(t.doc, { view: { kind: "frame", frame: f, padding: 0 } });
+    const stop = addStop(t.doc, { view: { kind: "element", element: f, padding: 0 } });
     const shown = () =>
       regionToWorld(
         t.resolver(),

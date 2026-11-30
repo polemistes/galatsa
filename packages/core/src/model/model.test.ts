@@ -23,6 +23,11 @@ import {
 } from "./order.ts";
 import { Resolver, lookupFromRecord } from "./resolve.ts";
 import {
+  ELEMENT_PADDING,
+  contentBounds,
+  defaultElementPadding,
+  elementBox,
+  fitToAspect,
   hiddenAt,
   isHiddenBy,
   liveRoutes,
@@ -454,9 +459,9 @@ describe("routes and visibility", () => {
     };
     const r = new Resolver(lookupFromRecord(elements));
     const stops = {
-      a: stop({ view: { kind: "frame", frame: "inner", padding: 0.5 } }),
+      a: stop({ view: { kind: "element", element: "inner", padding: 0.5 } }),
       b: stop({ view: { kind: "rect", space: "missing", x: 1, y: 2, w: 3, h: 4 } }),
-      c: stop({ view: { kind: "frame", frame: "missing", padding: 0 } }),
+      c: stop({ view: { kind: "element", element: "missing", padding: 0 } }),
     };
     const sr = { stops, routes: {} };
     const region = stopRegion(sr, r, "a")!;
@@ -468,6 +473,111 @@ describe("routes and visibility", () => {
     });
     expect(stopRegion(sr, r, "c")).toBe(null);
     expect(isHiddenBy(r, new Set(["F"]), "child")).toBe(true);
+  });
+
+  it("follows any element: its upright box when turned, a group's members", () => {
+    const elements: Record<string, Element> = {
+      F: el({
+        type: FRAME_TYPE,
+        pos: { x: 100, y: 200, space: null },
+        size: { w: 400, h: 300 },
+      }),
+      box: el({
+        parent: "F",
+        pos: { x: 10, y: 20, space: "F" },
+        size: { w: 40, h: 20 },
+        rot: Math.PI / 2,
+      }),
+      G: el({ type: GROUP_TYPE, pos: { x: 0, y: 0, space: null } }),
+      g1: el({ parent: "G", pos: { x: 0, y: 0, space: "G" } }),
+      g2: el({ parent: "G", pos: { x: 30, y: 50, space: "G" } }),
+      empty: el({ type: GROUP_TYPE, pos: { x: 0, y: 0, space: null } }),
+    };
+    const r = new Resolver(lookupFromRecord(elements));
+    const view = (element: string, padding = 0) => ({
+      kind: "element" as const,
+      element,
+      padding,
+    });
+    const sr = {
+      stops: {
+        box: stop({ view: view("box") }),
+        padded: stop({ view: view("box", 0.1) }),
+        group: stop({ view: view("G") }),
+        empty: stop({ view: view("empty") }),
+      },
+      routes: {},
+    };
+    // Turned a quarter: 20 wide and 40 high about the same centre (30, 30).
+    const box = stopRegion(sr, r, "box")!;
+    expect(box.space).toBe("F");
+    expect(box.rect.x).toBeCloseTo(20);
+    expect(box.rect.y).toBeCloseTo(10);
+    expect(box.rect.w).toBeCloseTo(20);
+    expect(box.rect.h).toBeCloseTo(40);
+    expect(elementBox(r, "box")!.w).toBeCloseTo(20);
+    // 10 % of the larger side on every side.
+    const padded = stopRegion(sr, r, "padded")!;
+    expect(padded.rect.x).toBeCloseTo(16);
+    expect(padded.rect.h).toBeCloseTo(48);
+    expect(stopRegion(sr, r, "group")).toEqual({
+      space: null,
+      rect: { x: 0, y: 0, w: 40, h: 60 },
+    });
+    expect(stopRegion(sr, r, "empty")).toBe(null);
+    expect(defaultElementPadding(FRAME_TYPE)).toBe(0);
+    expect(defaultElementPadding("test.shapes/box")).toBe(ELEMENT_PADDING);
+  });
+
+  it("shows all the content in an overview, worked out when asked", () => {
+    const elements: Record<string, Element> = {
+      a: el({ pos: { x: 0, y: 0, space: null }, size: { w: 100, h: 100 } }),
+    };
+    const sr = {
+      stops: { o: stop({ view: { kind: "overview", padding: 0.05 } }) },
+      routes: {},
+    };
+    expect(stopRegion(sr, new Resolver(lookupFromRecord({})), "o")).toBe(null);
+    expect(stopRegion(sr, new Resolver(lookupFromRecord(elements)), "o")).toEqual({
+      space: null,
+      rect: { x: -5, y: -5, w: 110, h: 110 },
+    });
+    // Content added afterwards, inside a frame, is shown too.
+    elements.F = el({
+      type: FRAME_TYPE,
+      pos: { x: 1000, y: 0, space: null },
+      size: { w: 200, h: 100 },
+    });
+    elements.inside = el({
+      parent: "F",
+      pos: { x: 150, y: 150, space: "F" },
+      size: { w: 50, h: 50 },
+    });
+    expect(stopRegion(sr, new Resolver(lookupFromRecord(elements)), "o")).toEqual({
+      space: null,
+      rect: { x: -60, y: -60, w: 1320, h: 320 },
+    });
+    expect(contentBounds(new Resolver(lookupFromRecord(elements)))).toEqual({
+      x: 0,
+      y: 0,
+      w: 1200,
+      h: 200,
+    });
+  });
+
+  it("fits a rectangle to a screen's shape, centred", () => {
+    expect(fitToAspect({ x: 0, y: 0, w: 100, h: 100 }, 16 / 9)).toEqual({
+      x: -(100 * (16 / 9) - 100) / 2,
+      y: 0,
+      w: 100 * (16 / 9),
+      h: 100,
+    });
+    expect(fitToAspect({ x: 0, y: 0, w: 400, h: 100 }, 2)).toEqual({
+      x: 0,
+      y: -50,
+      w: 400,
+      h: 200,
+    });
   });
 });
 
