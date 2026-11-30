@@ -135,8 +135,13 @@ test("the shape tools draw with the mouse, with a preview, as one undo step", as
   expect(made.tool).toBe("galatsa.select/select");
   expect(made.undoSteps).toBe(start.undoSteps + 1);
   expect(made.shapes[0]).toMatchObject({ kind: "rect", rot: 0 });
-  expect(made.shapes[0]!.w * made.zoom).toBeCloseTo(box.width * 0.2, 0);
-  expect(made.shapes[0]!.h * made.zoom).toBeCloseTo(box.height * 0.3, 0);
+  // WebKit rounds mouse positions to whole pixels, so allow one pixel.
+  expect(Math.abs(made.shapes[0]!.w * made.zoom - box.width * 0.2)).toBeLessThanOrEqual(
+    1,
+  );
+  expect(Math.abs(made.shapes[0]!.h * made.zoom - box.height * 0.3)).toBeLessThanOrEqual(
+    1,
+  );
   expect(await pixel(page, box.width * 0.4, box.height * 0.45)).toEqual([
     0x93, 0xc5, 0xfd,
   ]);
