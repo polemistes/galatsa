@@ -108,6 +108,12 @@ const NUDGE = 1;
  */
 const DROP_REACH = 24;
 
+/** Timers: every place the editor runs has them, but this package's types do not name them. */
+const timers = globalThis as unknown as {
+  setTimeout(run: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
+};
+
 const COLOR = "#2563eb";
 const HANDLE_FILL = "#ffffff";
 
@@ -171,7 +177,7 @@ type Drag =
       /** The frame whose background was pressed: a click selects it. Null: a click clears the selection. */
       readonly frame: ElementId | null;
       /** A finger or pen that may be held still: the timer that turns the press into a band. */
-      hold: ReturnType<typeof setTimeout> | null;
+      hold: unknown;
     }
   | {
       readonly kind: "corner";
@@ -372,7 +378,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   /** Stops the timer of a press that may still be held. */
   const unhold = (d: Drag | null): void => {
     if (d?.kind !== "pan" || d.hold === null) return;
-    clearTimeout(d.hold);
+    timers.clearTimeout(d.hold);
     d.hold = null;
   };
 
@@ -448,7 +454,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       hold: null,
     };
     if (event.pointerType !== "mouse")
-      d.hold = setTimeout(() => {
+      d.hold = timers.setTimeout(() => {
         d.hold = null;
         if (drag !== d || d.moving) return;
         drag = {
