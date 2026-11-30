@@ -27,8 +27,12 @@ export {
   HANDLE_FRAME_MIN,
   HANDLE_REACH,
   HANDLE_SIZE,
+  PADLOCK_GAP,
+  PADLOCK_RADIUS,
   ROTATE_LIFT,
   ROTATE_STEP,
+  lockOwner,
+  padlockCentre,
   startSelectTool,
 } from "./tool.ts";
 export * from "./geometry.ts";

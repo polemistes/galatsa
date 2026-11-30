@@ -29,6 +29,12 @@
 //   (or held still), a drag on its background draws a band among what is in
 //   it. A drag of the selection let go over a frame moves it into the frame,
 //   and let go outside its frame moves it out.
+// - A padlock (docs/adr/0019): a click on a locked element clears the
+//   selection and shows a small padlock by it, at its upper right corner
+//   (kept on screen); a click on the padlock unlocks the element, as one
+//   undo step, and selects it. A press anywhere else, Escape, a change of
+//   the selection or editing a text hides it. Where the element is locked by a locked
+//   container, the padlock is the container's.
 
 import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
@@ -82,6 +88,10 @@ export const TOUCH_SLOP = 8;
 export const HOLD_MS = 500;
 /** The radius of the ring that shows the band is ready, on screen. */
 const HOLD_RING = 22;
+/** The radius of the padlock's disc, on screen. */
+export const PADLOCK_RADIUS = 14;
+/** How far the padlock stands out from the element's corner, and from the canvas's edge, on screen. */
+export const PADLOCK_GAP = 6;
 /** How far from an element a click still hits it. */
 const PICK = 4;
 /** The side of a drawn handle. */
@@ -116,6 +126,7 @@ const timers = globalThis as unknown as {
 
 const COLOR = "#2563eb";
 const HANDLE_FILL = "#ffffff";
+const PADLOCK_INK = "#334155";
 
 /** The selection as the handles see it, worked out once per selection and document state. */
 interface Frame {
@@ -239,6 +250,33 @@ function touches(a: Rect, b: Rect): boolean {
 /** The resize command's arguments. */
 function resizeArgs(r: ResizeResult) {
   return { id: r.id, w: r.w, h: r.h, x: r.x, y: r.y };
+}
+
+/**
+ * The element to unlock for a locked one: the outermost that is locked
+ * itself, from the element up through its containers (unlock refuses an
+ * element in a locked container). Null when nothing there is locked itself.
+ */
+export function lockOwner(r: Resolver, id: ElementId): ElementId | null {
+  let owner: ElementId | null = null;
+  for (let at: ElementId | null = id; at !== null; at = r.logicalParentOf(at))
+    if (r.get(at)?.locked === true) owner = at;
+  return owner;
+}
+
+/**
+ * Where the padlock of an element stands (its centre, root space): beyond the
+ * upper right corner of its bounds, kept inside the view (`view`, root space)
+ * by PADLOCK_GAP and its radius, so it is seen also when the corner is not.
+ */
+export function padlockCentre(bounds: Rect, view: Rect, zoom: number): Point {
+  const reach = (PADLOCK_GAP + PADLOCK_RADIUS) / zoom;
+  const clamp = (v: number, lo: number, hi: number): number =>
+    lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
+  return {
+    x: clamp(bounds.x + bounds.w + reach, view.x + reach, view.x + view.w - reach),
+    y: clamp(bounds.y - reach, view.y + reach, view.y + view.h - reach),
+  };
 }
 
 /** The ids that are not inside another of them (a preview of both would move the inner one twice). */
@@ -369,6 +407,62 @@ export function startSelectTool(session: ToolSession): ToolHandler {
 
   let drag: Drag | null = null;
   let cursor: Cursor | null = null;
+
+  /**
+   * The padlock shown by a locked element after a click on it, while the
+   * selection is the one it was shown with.
+   */
+  let padlock: {
+    readonly id: ElementId;
+    readonly selection: readonly ElementId[];
+  } | null = null;
+
+  /** The padlock's centre in root space, or null when none is shown (or it no longer applies). */
+  const padlockAt = (): Point | null => {
+    if (padlock === null) return null;
+    const s = services();
+    const bounds = s.scene.bounds(padlock.id);
+    if (
+      s.selection.get() !== padlock.selection ||
+      s.text.current() !== null ||
+      bounds === null ||
+      !session.isEnabled(BASICS.unlock, { ids: [padlock.id] })
+    ) {
+      padlock = null;
+      return null;
+    }
+    return padlockCentre(bounds, s.camera.viewport(), zoom());
+  };
+
+  const onPadlock = (p: Point): boolean => {
+    const at = padlockAt();
+    return at !== null && Math.hypot(p.x - at.x, p.y - at.y) <= PADLOCK_RADIUS / zoom();
+  };
+
+  const hidePadlock = (): void => {
+    if (padlock === null) return;
+    padlock = null;
+    session.requestOverlay();
+  };
+
+  /**
+   * A click at a point (root space): on a locked element (one the click
+   * passed over), the selection is cleared and its padlock shown. True if so.
+   */
+  const showPadlock = (p: Point): boolean => {
+    const s = services();
+    const hit = s.scene.elementAt(p, PICK / zoom(), { locked: true });
+    if (hit === null) return false;
+    const r = resolver();
+    if (!r.isLocked(hit)) return false;
+    const owner = lockOwner(r, hit);
+    if (owner === null || !session.isEnabled(BASICS.unlock, { ids: [owner] }))
+      return false;
+    s.selection.set([]);
+    padlock = { id: owner, selection: s.selection.get() };
+    session.requestOverlay();
+    return true;
+  };
   const setCursor = (next: Cursor): void => {
     if (next === cursor) return;
     cursor = next;
@@ -695,6 +789,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   };
 
   const hover = (event: ToolPointerEvent): void => {
+    if (onPadlock(event.world)) {
+      setCursor("pointer");
+      return;
+    }
     const f = frame();
     if (f !== null) {
       const handle = handleUnder(f, event.world);
@@ -752,6 +850,15 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     pointerDown(event) {
       if (event.button !== 0) return;
       if (drag !== null) endDrag(true);
+      // The padlock: a press on it unlocks; a press elsewhere hides it.
+      if (onPadlock(event.world)) {
+        const id = padlock!.id;
+        padlock = null;
+        if (session.run(BASICS.unlock, { ids: [id] }).ok) services().selection.set([id]);
+        session.requestOverlay();
+        return;
+      }
+      hidePadlock();
       const s = services();
       const selection = s.selection.get();
       const f = frame();
@@ -849,15 +956,18 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       session.requestOverlay();
       switch (d.kind) {
         case "pan":
-          // A click: on a frame's background it selects the frame; on empty
-          // canvas it clears the selection.
-          if (!d.moving) services().selection.set(d.frame !== null ? [d.frame] : []);
+          // A click: on a locked element it shows the padlock; on a frame's
+          // background it selects the frame; on empty canvas it clears the
+          // selection.
+          if (!d.moving && !showPadlock(d.start.world))
+            services().selection.set(d.frame !== null ? [d.frame] : []);
           break;
         case "band": {
           const s = services();
           // A press held still and let go without a drag is a click.
           if (still && d.held === true) {
-            s.selection.set(d.within !== undefined ? [d.within] : []);
+            if (!showPadlock(d.start.world))
+              s.selection.set(d.within !== undefined ? [d.within] : []);
             return;
           }
           // A Shift-click on a frame's background adds or removes the frame.
@@ -936,6 +1046,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           endDrag(true);
           return true;
         }
+        if (padlockAt() !== null) {
+          hidePadlock();
+          return true;
+        }
         if (services().selection.get().length > 0) {
           services().selection.set([]);
           return true;
@@ -964,6 +1078,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     drawOverlay(ctx) {
       const k = zoom();
       const px = 1 / k;
+      const lock = padlockAt();
+      if (lock !== null) drawPadlock(ctx, lock, px);
       if (drag?.kind === "band") {
         // A finger held still: a ring around it shows the band is ready.
         if (drag.held === true) {
@@ -1027,6 +1143,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     },
 
     stop() {
+      padlock = null;
       unhold(drag);
       if (drag !== null && drag.kind !== "band" && drag.kind !== "pan")
         drag.gesture?.cancel();
@@ -1034,4 +1151,22 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       doc.off("update", bump);
     },
   } satisfies ToolHandler & { drawOverlay(ctx: DrawContext): void };
+}
+
+/** The padlock: a white disc with a closed padlock in it, `px` root units to a CSS pixel. */
+function drawPadlock(ctx: DrawContext, at: Point, px: number): void {
+  const disc = ctx.createPath();
+  disc.arc(at.x, at.y, PADLOCK_RADIUS * px, 0, 2 * Math.PI);
+  ctx.fill(disc, HANDLE_FILL);
+  ctx.stroke(disc, { color: COLOR, width: 1.5 * px });
+  // The body, 12 by 9, and the shackle above it, on a 2 px stroke.
+  const body = ctx.createPath();
+  body.rect(at.x - 6 * px, at.y - 1 * px, 12 * px, 9 * px);
+  ctx.fill(body, PADLOCK_INK);
+  const shackle = ctx.createPath();
+  shackle.moveTo(at.x - 3.5 * px, at.y - 1 * px);
+  shackle.lineTo(at.x - 3.5 * px, at.y - 4 * px);
+  shackle.arc(at.x, at.y - 4 * px, 3.5 * px, Math.PI, 0);
+  shackle.lineTo(at.x + 3.5 * px, at.y - 1 * px);
+  ctx.stroke(shackle, { color: PADLOCK_INK, width: 2 * px, cap: "round" });
 }
