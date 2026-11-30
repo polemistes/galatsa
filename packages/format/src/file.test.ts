@@ -7,6 +7,7 @@ import {
   FRAME_TYPE,
   MAX_DEPTH,
   nestingDepth,
+  stopBuilds,
   validateSnapshot,
   type AssetId,
   type DocumentSnapshot,
@@ -23,6 +24,7 @@ import {
   forkDoc,
   lineageOf,
   renameElement,
+  setBuild,
   setSetting,
   setStopTransition,
   stopNotes,
@@ -107,6 +109,10 @@ async function sampleWithAssets(): Promise<{
     rot: 0.25,
     data: UNKNOWN_DATA,
   });
+  // A stop that shows two elements one at a time, one with a hint a later
+  // version might write.
+  setBuild(doc, SAMPLE.stop1, SAMPLE.text);
+  setBuild(doc, SAMPLE.stop1, SAMPLE.shape, { ext: { "x.effect": "rise" }, index: 0 });
   return {
     doc,
     assets: new Map([
@@ -156,6 +162,14 @@ describe("file round trip", () => {
     });
     const read = await readGalatsaFile(bytes);
     expect(read.snapshot).toEqual(toSnapshot(doc));
+    // With what a stop shows one at a time, in order.
+    expect(stopBuilds(read.snapshot.stops[SAMPLE.stop1]!)).toEqual([
+      SAMPLE.shape,
+      SAMPLE.text,
+    ]);
+    expect(read.snapshot.stops[SAMPLE.stop1]!.builds[SAMPLE.shape]!.ext).toEqual({
+      "x.effect": "rise",
+    });
     expect(read.mergeIdentityKept).toBe(true);
     expect(read.formatVersion).toBe(FORMAT_VERSION);
     expect(read.thumbnail).toEqual(thumbnail);

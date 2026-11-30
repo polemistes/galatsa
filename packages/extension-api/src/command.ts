@@ -131,7 +131,9 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    * button runs the command the way a shortcut does, with the selection as
    * its elements (`{ ids }`), is shown while the mode offers the command and
    * `visible` allows it, and is greyed out when the command would be refused.
-   * It needs an `icon` of the program's icon set (or a name that is one).
+   * A command with `active` shows it as pressed while that holds (something
+   * that is on for the selection). It needs an `icon` of the program's icon
+   * set (or a name that is one).
    */
   readonly selectionToolbar?: SelectionToolbarButton;
   /**
@@ -163,8 +165,10 @@ export interface CommandDefinition<A = unknown, R = unknown> {
   /** Whether menus and toolbars show it now. Default: always. */
   visible?(ctx: CommandContext): boolean;
   /**
-   * For a command that switches something on and off (a panel): whether it
-   * is on now, so its toolbar button shows as pressed (docs/adr/0016).
+   * For a command that switches something on and off (a panel, or something
+   * for the selection): whether it is on now, so its button in the toolbar,
+   * or in the toolbar over the selection, shows as pressed (docs/adr/0016,
+   * docs/adr/0019).
    */
   active?(ctx: CommandContext): boolean;
   execute(ctx: CommandContext, args: A): R;

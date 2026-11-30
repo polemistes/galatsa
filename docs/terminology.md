@@ -21,6 +21,7 @@ What stays as it is in the code:
 | overview                   | oversikt                     | `OverviewView` (`kind: "overview"`)                                | A slide that shows all the content of the canvas, worked out each time it is shown.                                                |
 | edit path                  | rediger sti                  | the tool `galatsa.routes/edit-path` (`path-tool.ts`)               | Making and changing the path shown on the canvas: slides as numbered rectangles in the screen format, joined by a line.            |
 | frame                      | ramme                        | `core/frame`                                                       | A container on the canvas that groups its contents. A slide can follow it, as any element (`ElementView`, `kind: "element"`).      |
+| shown one at a time        | vises ett om gangen          | `builds`, `BuildStep`, `stopBuilds` (`show-one-at-a-time`)         | The elements a slide shows by itself, one for each press of "next" in a presentation, before the path goes on.                     |
 | reduced motion             | bevegelsesfri modus          | `reducedMotion`, `ComfortSettings`                                 | The camera does not move: transitions cut or cross-fade. It follows the system's setting unless the user or the presenter chooses. |
 
 ## Where the words are kept
