@@ -24,6 +24,7 @@ import {
   choose,
   currentChoice,
   dropPlace,
+  dropTarget,
   gapAt,
   readRoutes,
   routesExtension,
@@ -159,6 +160,36 @@ describe("the list of slides", () => {
     expect(gapAt(40, items)).toBe(0);
     expect(gapAt(60, items)).toBe(1);
     expect(gapAt(260, items)).toBe(3);
+  });
+
+  it("drops a slide by the list as it is when let go, also after another user changed it", () => {
+    const s = setup();
+    const stops = [0, 1, 2, 3].map(() => s.must<AddedStop>(ROUTES.addStopFromView).stop);
+    const route = currentChoice(s.doc, readRoutes(s.doc)).route!;
+    const entries = () => routeSteps(readRoutes(s.doc), route).map((x) => x.entry);
+    const dragged = entries()[2]!; // the third slide, pressed at place 2
+    // Meanwhile another user puts a slide first: the dragged one is now at
+    // place 3, and the gap before it (gap 3) leaves it where it is.
+    const other = s.must<AddedStop>(ROUTES.addStopFromView);
+    s.must(ROUTES.moveVisit, { route, entry: other.entry, index: 0 });
+    expect(entries().indexOf(dragged)).toBe(3);
+    expect(dropTarget(entries(), dragged, 3)).toBeNull();
+    expect(dropTarget(entries(), dragged, 4)).toBeNull();
+    // Taken from the place at the press (2), gap 3 would have moved it.
+    expect(dropPlace(2, 3)).toBe(2);
+    // Dropped before the first: first, as one step.
+    const to = dropTarget(entries(), dragged, 0);
+    expect(to).toBe(0);
+    oneStep(s, ROUTES.moveVisit, { route, entry: dragged, index: to });
+    expect(routeSteps(readRoutes(s.doc), route)[0]!.stop).toBe(stops[2]);
+    // A slide another user took out of the path meanwhile is not moved.
+    expect(
+      dropTarget(
+        entries().filter((e) => e !== dragged),
+        dragged,
+        1,
+      ),
+    ).toBeNull();
   });
 
   it("moves a slide dragged to another place as one undo step", () => {

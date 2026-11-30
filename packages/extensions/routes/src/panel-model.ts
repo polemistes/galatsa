@@ -145,6 +145,23 @@ export function dropPlace(from: number, gap: number): number {
   return gap > from ? gap - 1 : gap;
 }
 
+/**
+ * Where a slide dragged in the list lands when let go in gap `gap` of the
+ * list as it is now (another user may have changed it during the drag): its
+ * new place as the move command takes it, or null when it stays where it is
+ * or is no longer in the list.
+ */
+export function dropTarget(
+  entries: readonly RouteEntryId[],
+  entry: RouteEntryId,
+  gap: number,
+): number | null {
+  const from = entries.indexOf(entry);
+  if (from < 0) return null;
+  const to = dropPlace(from, Math.max(0, Math.min(entries.length, gap)));
+  return to === from ? null : to;
+}
+
 /** The gap of a list a pointer at `y` is nearest to, from the items' tops and bottoms. */
 export function gapAt(
   y: number,

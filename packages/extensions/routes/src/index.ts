@@ -80,6 +80,7 @@ export {
 } from "./format.ts";
 export {
   dropPlace,
+  dropTarget,
   gapAt,
   slidesOf,
   slidesOutside,

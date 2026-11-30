@@ -28,7 +28,7 @@
   } from "./format.ts";
   import { liveRoutes, readRoutes, type StopsAndRoutes } from "./model.ts";
   import {
-    dropPlace,
+    dropTarget,
     gapAt,
     slidesOf,
     slidesOutside,
@@ -276,8 +276,17 @@
     if (!done.active || model.route === null) return;
     dragged = true;
     setTimeout(() => (dragged = false), 0);
-    const to = dropPlace(done.from, done.gap);
-    if (to !== done.from)
+    // From the list as it is now: another user may have changed it meanwhile.
+    const gap = gapAt(
+      event.clientY,
+      items().map((item) => item.getBoundingClientRect()),
+    );
+    const to = dropTarget(
+      model.slides.map((slide) => slide.entry),
+      done.entry,
+      gap,
+    );
+    if (to !== null)
       run(ROUTES.moveVisit, { route: model.route, entry: done.entry, index: to });
     focusCanvas();
   }
