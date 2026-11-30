@@ -18,7 +18,11 @@ import {
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
-import { INSERT_MISSING, visibleState } from "@galatsa/extension-basics/testing";
+import {
+  INSERT_FRAME,
+  INSERT_MISSING,
+  visibleState,
+} from "@galatsa/extension-basics/testing";
 import { HANDLE_FRAME_MIN, ROTATE_LIFT } from "@galatsa/extension-select";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -179,6 +183,24 @@ describe("selecting", () => {
 });
 
 describe("dragging empty canvas", () => {
+  it("shows a hand over empty canvas and an unselected frame's background, closed while dragging", () => {
+    const editor = make();
+    rect(editor, 100, 100, 50, 50);
+    must(editor, INSERT_FRAME, { x: 400, y: 100, w: 200, h: 200 });
+    editor.services.selection.set([]);
+    editor.pointerMove(pointer(700, 600));
+    expect(editor.cursor).toBe("grab");
+    editor.pointerMove(pointer(500, 250));
+    expect(editor.cursor).toBe("grab");
+    editor.pointerMove(pointer(120, 120));
+    expect(editor.cursor).toBe("move");
+    editor.pointerDown(pointer(700, 600));
+    editor.pointerMove(pointer(720, 610));
+    expect(editor.cursor).toBe("grabbing");
+    editor.pointerUp(pointer(720, 610));
+    expect(editor.cursor).toBe("grab");
+  });
+
   it("moves the canvas and keeps the selection; a click there clears it", () => {
     const editor = make();
     const a = rect(editor, 100, 100, 50, 50);

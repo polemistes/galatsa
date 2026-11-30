@@ -704,7 +704,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       }
     }
     // What a press here would drag (pointerDown): the selection, an element
-    // or a frame by its name show "move"; the canvas, "default".
+    // or a frame by its name show "move"; the canvas, which a drag moves,
+    // "grab" ("grabbing" while it is dragged).
     const hit = services().scene.elementAt(event.world, PICK / zoom());
     const inside = f !== null && f.move && insideBox(f.box, event.world);
     let moves: boolean;
@@ -712,7 +713,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     else if (hit === null) moves = inside;
     else if (isFrame(resolver(), hit) && !(f?.ids.includes(hit) ?? false)) moves = inside;
     else moves = true;
-    setCursor(moves ? "move" : "default");
+    setCursor(moves ? "move" : "grab");
   };
 
   /** Follows the pointer during a drag. */
