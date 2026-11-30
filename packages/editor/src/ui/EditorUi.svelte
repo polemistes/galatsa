@@ -138,8 +138,25 @@
       : { top: 0, left: 0, right: 0 },
   );
 
-  // The canvas lies between the bars, never under them.
-  $effect(() => app.setStageInsets(insets));
+  // The canvas lies between the bars, never under them. The toolbar's height
+  // is measured (it wraps on a narrow window), and a measurement arrives
+  // while the browser tells of sizes: the canvas, which the browser measures
+  // too, then takes its new height with the next frame, not in the middle of
+  // that (it would be a ResizeObserver loop). The columns' widths are set,
+  // not measured, and the canvas follows them at once.
+  let appliedTop = 0;
+  $effect(() => {
+    const next = insets;
+    if (next.top === appliedTop) {
+      app.setStageInsets(next);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      appliedTop = next.top;
+      app.setStageInsets(next);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 
   function unfold(editor: Editor, id: string): void {
     editor.services.panels.open(id);
@@ -190,13 +207,14 @@
             </div>
             <Splitter
               column="start"
-              width={startWidth}
-              min={Math.min(PANEL_MIN_WIDTH, startWidth)}
-              max={widest}
+              width={dragging.start ?? stored.current.start}
+              min={PANEL_MIN_WIDTH}
+              max={PANEL_MAX_WIDTH}
               label={t("editor:panels.resize", {
                 name: t(startPanels.shown[0]!.definition.label),
               })}
               onchange={(width) => (dragging.start = width)}
+              oncancel={() => (dragging.start = null)}
               oncommit={(width) => {
                 settings.set(START_PANEL_WIDTH_SETTING, width);
                 dragging.start = null;
@@ -228,11 +246,12 @@
         </div>
         <Splitter
           column="end"
-          width={endWidth}
-          min={Math.min(PANEL_MIN_WIDTH, endWidth)}
-          max={widest}
+          width={dragging.end ?? stored.current.end}
+          min={PANEL_MIN_WIDTH}
+          max={PANEL_MAX_WIDTH}
           label={t("editor:panels.resize", { name: t("editor:properties.label") })}
           onchange={(width) => (dragging.end = width)}
+          oncancel={() => (dragging.end = null)}
           oncommit={(width) => {
             settings.set(END_PANEL_WIDTH_SETTING, width);
             dragging.end = null;

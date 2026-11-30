@@ -593,3 +593,63 @@ test("the panels' widths and the folded path panel are kept after a reload", asy
   await expect(end).toHaveAttribute("aria-valuenow", String(endWidth + 80));
   await expect.poll(async () => (await surface.boundingBox())!.width).toBe(canvas.width);
 });
+
+test("the panels' edges keep the widths the user wants: a click changes nothing, also when the columns are shown narrower", async ({
+  page,
+}) => {
+  await open(page);
+  const surface = page.locator(".galatsa-canvas");
+  const start = page.getByRole("separator", { name: "Change the width: Paths" });
+  const end = page.getByRole("separator", { name: "Change the width: Properties" });
+  const stored = () =>
+    page.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem("galatsa.settings") ?? "{}") as Record<
+        string,
+        unknown
+      >;
+      return [all["panels.startWidth"], all["panels.endWidth"]];
+    });
+  const canvasWidth = async () => Math.round((await surface.boundingBox())!.width);
+  const click = async () => {
+    const edge = (await start.boundingBox())!;
+    await page.mouse.click(edge.x + edge.width / 2, edge.y + 200);
+  };
+
+  // Both columns as wide as they go: together they would leave the canvas
+  // too little, so both are shown narrower; the widths wanted are kept.
+  await start.focus();
+  await page.keyboard.press("End");
+  await end.focus();
+  await page.keyboard.press("End");
+  await expect.poll(stored).toEqual([560, 560]);
+  await expect(start).toHaveAttribute("aria-valuenow", "560");
+  const shown = await canvasWidth();
+  expect(shown).toBeGreaterThanOrEqual(320);
+
+  // Clicks on the edge without a move change nothing, shown or kept.
+  for (let i = 0; i < 3; i++) await click();
+  expect(await stored()).toEqual([560, 560]);
+  expect(await canvasWidth()).toBe(shown);
+
+  // In a narrow window too.
+  // 700 pixels: each column at most 280, and the canvas at least 320, so
+  // both are shown 190 wide.
+  await page.setViewportSize({ width: 700, height: 720 });
+  await expect.poll(canvasWidth).toBe(320);
+  const narrow = await canvasWidth();
+  await click();
+  expect(await stored()).toEqual([560, 560]);
+  expect(await canvasWidth()).toBe(narrow);
+
+  // A drag changes the wanted width from where it is: 20 pixels narrower.
+  const edge = (await start.boundingBox())!;
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2 - 20, edge.y + 200, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(stored).toEqual([540, 560]);
+  // And the arrow keys too.
+  await start.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(stored).toEqual([524, 560]);
+});

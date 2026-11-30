@@ -4,8 +4,12 @@
   the column wider or narrower (docs/adr/0018). A separator in the sense of
   ARIA: it is reached with Tab, the arrow keys change the width by 16 pixels
   (64 with Shift), Home and End give the narrowest and the widest. The width
-  is told while it is dragged (`onchange`) and once when it is let go or a
-  key changed it (`oncommit`), which is when it is remembered.
+  is the one the user wants; on a narrow window the column may be shown
+  narrower (EditorUi.svelte), and a drag or a key changes the wanted width
+  from where it is, never from the narrower one. The width is told while it
+  is dragged (`onchange`) and once when it is let go or a key changed it
+  (`oncommit`), which is when it is remembered; a press that does not move
+  changes nothing.
 -->
 <script lang="ts">
   let {
@@ -16,15 +20,19 @@
     label,
     onchange,
     oncommit,
+    oncancel,
   }: {
     /** The column it resizes: its edge is at the column's side towards the canvas. */
     column: "start" | "end";
+    /** The width the user wants, within `min` and `max`. */
     width: number;
     min: number;
     max: number;
     label: string;
     onchange: (width: number) => void;
     oncommit: (width: number) => void;
+    /** A press ended without a move: the width is as it was. */
+    oncancel: () => void;
   } = $props();
 
   /** The drag in progress: where it started, and the width then. */
@@ -58,8 +66,11 @@
 
   function up(event: PointerEvent): void {
     if (drag === null || event.pointerId !== drag.pointer) return;
+    const moved = last !== drag.width;
     drag = null;
-    oncommit(last);
+    // A press without a move (a click) leaves the width as it was.
+    if (moved) oncommit(last);
+    else oncancel();
   }
 
   function key(event: KeyboardEvent): void {
