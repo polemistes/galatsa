@@ -12,7 +12,7 @@
 // second path visits the same slide, and renaming it renames it in both;
 // deleting it warns, in the program's own dialog, that two paths use it, and
 // Cancel keeps it; deleting anyway takes it out of both paths, and Ctrl+Z
-// brings it back to both; the path is drawn on the canvas; Shift+R folds the
+// brings it back to both; the path is drawn on the canvas while it is edited there; Shift+R folds the
 // panel. A second test: the panels' widths and the folded panel are kept
 // after a reload, and the edges are dragged and moved with the keyboard.
 // Runs in the "chromium" and "editor-firefox" projects (and "editor-webkit"
@@ -282,7 +282,7 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // A slide from the selected frame, named after the frame.
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
-  await panel.getByRole("button", { name: "Slides from selected frames" }).click();
+  await panel.getByRole("button", { name: "Slides from selected elements" }).click();
   await expect(steps.getByRole("listitem")).toHaveCount(2);
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Intro");
   now = await routes(page);
@@ -295,13 +295,21 @@ test("paths and slides through the path panel, each action one undo step", async
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect(steps.getByRole("listitem")).toHaveCount(2);
 
-  // The path on the canvas: the numbered mark of the first slide, in the
-  // middle of the area it was made of.
-  const mark = await pixel(page, box.width / 2 + 7, box.height / 2);
-  expect([
+  // The path on the canvas, while it is edited there: the numbered mark of
+  // the first slide, in the middle of the area it was made of. Not drawn
+  // otherwise.
+  const markColours = [
     [0x7c, 0x3a, 0xed],
     [0xdb, 0x27, 0x77],
-  ]).toContainEqual(mark);
+  ];
+  expect(markColours).not.toContainEqual(
+    await pixel(page, box.width / 2 + 7, box.height / 2),
+  );
+  await panel.getByRole("button", { name: "Edit path" }).click();
+  expect(markColours).toContainEqual(
+    await pixel(page, box.width / 2 + 7, box.height / 2),
+  );
+  await panel.getByRole("button", { name: "Done" }).click();
 
   // Drag the frame with the mouse, once it is selected: the slide follows it,
   // and the thumbnail of the first slide, which shows it, shows it where it
@@ -735,78 +743,84 @@ test("thumbnails near the visible part of the list are drawn before they are scr
   expect(far?.drawn).toBe(false);
 });
 
-test("a drag in the list: Escape puts the slide back, a finger drags by the number and scrolls elsewhere", async ({
-  page,
-}) => {
-  await open(page);
-  await withEditor(
+test.describe("in a window tall enough for three slides in the list", () => {
+  // The path panel's foot (the screen format, "New frames become slides")
+  // leaves the list two and a bit slides at 720 pixels.
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("a drag in the list: Escape puts the slide back, a finger drags by the number and scrolls elsewhere", async ({
     page,
-    (editor) => {
-      for (let i = 0; i < 3; i++) editor.run("galatsa.routes/add-stop-from-view");
-    },
-    null,
-  );
-  const panel = page.getByRole("region", { name: "Paths" });
-  const items = panel
-    .getByRole("list", { name: "Slides in the path" })
-    .getByRole("listitem");
-  await expect(items).toHaveCount(3);
-  const start = await routes(page);
-
-  // The mouse: the third slide dragged above the first, then Escape.
-  const third = (await items.nth(2).boundingBox())!;
-  const first = (await items.nth(0).boundingBox())!;
-  await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(first.x + first.width / 2, first.y + 5, { steps: 8 });
-  await expect(panel.locator(".drop-line")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(panel.locator(".drop-line")).toHaveCount(0);
-  await page.mouse.up();
-  expect(await routes(page)).toEqual(start);
-
-  // A finger (pointer events of a touch): on the thumbnail it does not drag,
-  // on the number it does, as one undo step.
-  const touchDrag = (from: string, toY: number) =>
-    page.evaluate(
-      ([selector, y]) => {
-        const li = document.querySelectorAll(
-          '[aria-label="Slides in the path"] > li',
-        )[2]!;
-        const grip = li.querySelector(selector!)!;
-        const list = li.parentElement!;
-        const b = grip.getBoundingClientRect();
-        const at = (target: Element, type: string, cy: number) =>
-          target.dispatchEvent(
-            new PointerEvent(type, {
-              bubbles: true,
-              pointerId: 7,
-              pointerType: "touch",
-              isPrimary: true,
-              button: type === "pointermove" ? -1 : 0,
-              buttons: type === "pointerup" ? 0 : 1,
-              clientX: b.x + b.width / 2,
-              clientY: cy,
-            }),
-          );
-        at(grip, "pointerdown", b.y + b.height / 2);
-        for (let i = 1; i <= 8; i++)
-          at(
-            list,
-            "pointermove",
-            b.y + b.height / 2 + ((y! - b.y - b.height / 2) * i) / 8,
-          );
-        at(list, "pointerup", y!);
+  }) => {
+    await open(page);
+    await withEditor(
+      page,
+      (editor) => {
+        for (let i = 0; i < 3; i++) editor.run("galatsa.routes/add-stop-from-view");
       },
-      [from, toY] as const,
+      null,
     );
-  await touchDrag(".thumbnail", first.y + 5);
-  expect(await routes(page)).toEqual(start);
-  await touchDrag(".number", first.y + 5);
-  await expect
-    .poll(async () => (await routes(page)).routes[0])
-    .toEqual([start.routes[0]![2], start.routes[0]![0], start.routes[0]![1]]);
-  expect((await routes(page)).undoSteps).toBe(start.undoSteps + 1);
+    const panel = page.getByRole("region", { name: "Paths" });
+    const items = panel
+      .getByRole("list", { name: "Slides in the path" })
+      .getByRole("listitem");
+    await expect(items).toHaveCount(3);
+    const start = await routes(page);
+
+    // The mouse: the third slide dragged above the first, then Escape.
+    const third = (await items.nth(2).boundingBox())!;
+    const first = (await items.nth(0).boundingBox())!;
+    await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + first.width / 2, first.y + 5, { steps: 8 });
+    await expect(panel.locator(".drop-line")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(panel.locator(".drop-line")).toHaveCount(0);
+    await page.mouse.up();
+    expect(await routes(page)).toEqual(start);
+
+    // A finger (pointer events of a touch): on the thumbnail it does not drag,
+    // on the number it does, as one undo step.
+    const touchDrag = (from: string, toY: number) =>
+      page.evaluate(
+        ([selector, y]) => {
+          const li = document.querySelectorAll(
+            '[aria-label="Slides in the path"] > li',
+          )[2]!;
+          const grip = li.querySelector(selector!)!;
+          const list = li.parentElement!;
+          const b = grip.getBoundingClientRect();
+          const at = (target: Element, type: string, cy: number) =>
+            target.dispatchEvent(
+              new PointerEvent(type, {
+                bubbles: true,
+                pointerId: 7,
+                pointerType: "touch",
+                isPrimary: true,
+                button: type === "pointermove" ? -1 : 0,
+                buttons: type === "pointerup" ? 0 : 1,
+                clientX: b.x + b.width / 2,
+                clientY: cy,
+              }),
+            );
+          at(grip, "pointerdown", b.y + b.height / 2);
+          for (let i = 1; i <= 8; i++)
+            at(
+              list,
+              "pointermove",
+              b.y + b.height / 2 + ((y! - b.y - b.height / 2) * i) / 8,
+            );
+          at(list, "pointerup", y!);
+        },
+        [from, toY] as const,
+      );
+    await touchDrag(".thumbnail", first.y + 5);
+    expect(await routes(page)).toEqual(start);
+    await touchDrag(".number", first.y + 5);
+    await expect
+      .poll(async () => (await routes(page)).routes[0])
+      .toEqual([start.routes[0]![2], start.routes[0]![0], start.routes[0]![1]]);
+    expect((await routes(page)).undoSteps).toBe(start.undoSteps + 1);
+  });
 });
 
 test("the canvas's menu stays within the canvas, between the side columns", async ({

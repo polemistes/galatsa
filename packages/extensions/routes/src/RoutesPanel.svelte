@@ -459,6 +459,14 @@
           >{t("galatsa.routes:delete-route")}</button
         >
       {/if}
+      <button
+        type="button"
+        class="edit"
+        aria-pressed={editing}
+        aria-keyshortcuts="P"
+        title={t("galatsa.routes:edit-path.description")}
+        onclick={act(() => run(ROUTES.editPath))}>{t("galatsa.routes:edit-path")}</button
+      >
     </div>
   </div>
 
@@ -557,27 +565,24 @@
         >
         <button
           type="button"
-          aria-pressed="false"
-          aria-keyshortcuts="P"
-          onclick={act(() => run(ROUTES.editPath))}
-          >{t("galatsa.routes:edit-path")}</button
+          aria-label={t("galatsa.routes:add-overview")}
+          title={t("galatsa.routes:add-overview")}
+          onclick={act(() => run(ROUTES.addOverview))}
+          ><span class="plus" aria-hidden="true">+</span>{t(
+            "galatsa.routes:overview",
+          )}</button
         >
       </div>
     {/if}
-    <div class="row">
-      <button type="button" onclick={act(() => run(ROUTES.addOverview))}
-        ><span class="plus" aria-hidden="true">+</span>{t(
-          "galatsa.routes:add-overview",
-        )}</button
-      >
-      {#if can(ROUTES.addStopsFromElements)}
+    {#if can(ROUTES.addStopsFromElements)}
+      <div class="row">
         <button type="button" onclick={act(() => run(ROUTES.addStopsFromElements))}
           ><span class="plus" aria-hidden="true">+</span>{t(
             "galatsa.routes:add-stops-from-elements",
           )}</button
         >
-      {/if}
-    </div>
+      </div>
+    {/if}
     <label class="check">
       <input
         type="checkbox"
@@ -645,6 +650,11 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 8px 4px 12px;
+  }
+  button.edit[aria-pressed="true"] {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #ffffff;
   }
   h2 {
     margin: 0;
