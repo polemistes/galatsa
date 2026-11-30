@@ -12,13 +12,20 @@ A wheel event does not say whether it comes from a mouse wheel or from two finge
 
 The program had nowhere for settings that belong to the user rather than to the presentation: the language was a menu in the toolbar, and the user's preference for motion (follow the system's "reduce motion", always without motion, allow motion) existed in the code without a place in the interface.
 
+## What this replaces
+
+- [0009](0009-camera.md), "Mouse" and "Trackpad": the wheel scrolled and Ctrl or Cmd with it zoomed. That is now the setting "Trackpad"; the default, "Mouse", zooms with the wheel alone. The zoom step is the same.
+- [0008](0008-selection.md): a drag on empty canvas drew the band. It now moves the canvas; the band takes Shift, or a finger held still.
+- [0014](0014-stacking-and-frames.md), "The background": a drag on a frame's background moved the frame. For a frame that is not selected it now moves the canvas.
+- [0016](0016-toolbar-and-properties.md): the language menu in the toolbar moved to the settings dialog.
+
 ## Decision
 
 ### The wheel follows the setting "Navigation"
 
 `wheelAction(event, navigation, width, height)` in the player package decides what a wheel event does, the same in the editor and in a presentation:
 
-- **Mouse** (the default): the wheel zooms about the pointer, with Ctrl or Cmd and without, by the step Ctrl and the wheel had (`e^(0.01 × dy)`, dy capped at 25 pixels per event, about 1.28 per notch in every browser). Shift and the wheel move the view sideways, and so does a wheel that moves only sideways (a tilted wheel). With a trackpad in this setting, two fingers up and down zoom, a pinch zooms and a drag moves the view: it works, but the usual movement for moving the view is missing.
+- **Mouse** (the default): the wheel zooms about the pointer, with Ctrl or Cmd and without (with Ctrl and Shift too, which some browsers turn into a sideways wheel), by the step Ctrl and the wheel had (`e^(0.01 × dy)`, dy capped at 25 pixels per event, about 1.28 per notch in every browser). Shift and the wheel move the view sideways, and so does a wheel that moves only sideways (a tilted wheel). With a trackpad in this setting, two fingers up and down zoom, a pinch zooms and a drag moves the view: it works, but the usual movement for moving the view is missing.
 - **Trackpad**: two fingers (the wheel without Ctrl) move the view, Shift turns a vertical wheel sideways, and Ctrl or Cmd with the wheel zooms. Browsers send a trackpad pinch as the wheel with Ctrl, so a pinch zooms. With a mouse this is the old rule: the wheel scrolls, Ctrl and the wheel zoom.
 
 Safari's gesture events and two touch pointers zoom in both settings, as before.
@@ -29,6 +36,7 @@ The selection tool decides what a press does, since only it knows its handles, t
 
 - A press on empty canvas (a locked element counts as empty) that is dragged moves the canvas; one that moves less than 3 pixels (8 for a finger or a pen) is a click and clears the selection, as before. The canvas is moved through the camera service, by the pointer's movement on screen, so the point pressed stays under the pointer. The selection is kept.
 - A press on the background of a frame that is not selected does the same: a drag moves the canvas, a click selects the frame. A selected frame is moved by a drag on its background, and any frame by its name above it. Between the elements of a selection, the selection is moved, as before.
+- **Inside the box of the selection** a drag moves the selection, even where nothing is under the pointer (between its elements), as in most drawing programs; only outside that box does a drag on empty canvas move the canvas. Kept on purpose: the box is what the user sees selected.
 - **Shift and a drag** on empty canvas draw the band. It adds what it touches to the selection, as Shift does elsewhere in the tool; on a frame's background it selects among what is in the frame.
 - **A finger or a pen held still** for half a second (`HOLD_MS`, within 8 pixels) on empty canvas, or on the background of a frame that is not selected, turns the press into a band: a ring around the finger shows it is ready, and a drag then draws the band, which replaces the selection. Let go without a drag, it is a click. A finger that moves at once moves the canvas, and a second finger still takes the first one's press back and pinches ([0009](0009-camera.md)).
 
@@ -38,12 +46,16 @@ The middle button and Space with a drag move the canvas over elements too, as be
 
 `UserSettings` holds settings that belong to the person using the program, kept in the browser's localStorage as one JSON object under `galatsa.settings` (for the session only where localStorage cannot be used). Each setting is declared once with its key, its default and what it accepts (`choiceSetting`, `booleanSetting`, `numberSetting`); a stored value it does not accept reads as the default. Later settings (the panels' widths, whether new frames become slides) are declared the same way. The language stays with the translations, which already remember it (`browserLocaleStorage`).
 
+Several tabs of the program share the settings. A change is read, merged and written (what is stored now, with the one value changed), so it never undoes a change another tab made, and the browser's `storage` event brings another tab's change in at once (`SettingsStorage.watch`).
+
 The first two are `NAVIGATION_SETTING` (`"mouse"` or `"trackpad"`) and `MOTION_SETTING` (`"system"`, `"reduce"`, `"allow"`). The editor reads the navigation setting at every wheel event and passes it to the player when a presentation starts, with the motion preference as the player's `preferences.motion`.
 
 ### The settings in the interface
 
 - A gear at the end of the toolbar opens **Settings**, a modal `<dialog>` (the keyboard stays in it, Escape closes it, focus goes back to the gear): **Language** (moved here from the toolbar), **Navigation** (Mouse or Trackpad, each with a line on what it does) and **Motion** (Follow the system, Always without motion, Allow motion). Choices are radio buttons, so the arrow keys choose.
-- At the canvas's lower right corner: a switch between Mouse and Trackpad (two buttons, the current one pressed), zoom out, zoom in and show everything (the navigation commands, with their shortcuts in the tooltips). "Show everything" is greyed out while the canvas is empty.
+- At the canvas's lower right corner: a switch between Mouse and Trackpad (two buttons, the current one pressed), zoom out, zoom in and show everything (the navigation commands, with their shortcuts in the tooltips). "Show everything" is greyed out while the canvas is empty. After a click with the mouse the canvas has the keyboard again, as after the toolbar's buttons; pressed with the keyboard, a button keeps the focus. The wheel over the controls does what it does over the canvas (and Ctrl with it never zooms the page). The document's bar at the lower left corner leaves room for them.
+- The pointer is an open hand over empty canvas and over the background of a frame that is not selected (what a drag moves), closed while the canvas is dragged.
+- A long press of a finger or a pen is not a right click: the browser's context menu event for it opens neither the editor's menu nor the browser's, since holding a finger still is how a band is drawn.
 
 ### The motion preference in the extension interface
 

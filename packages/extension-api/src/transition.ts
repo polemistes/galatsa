@@ -8,6 +8,14 @@ import type { CameraView, Json } from "@galatsa/core";
 import type { ContributionId, IconRef, Label } from "./ids.ts";
 
 /**
+ * Whether the camera may move, as the user has set it: follow the system's
+ * "reduce motion", never move (reduced motion), or move even if the system
+ * asks for reduced motion. The player and the editor read it with the
+ * system's setting.
+ */
+export type MotionPreference = "system" | "reduce" | "allow";
+
+/**
  * Settings for camera motion. The player fills them from the system's
  * "reduce motion" setting, the user's settings and the presenter's toggle
  * during a presentation.

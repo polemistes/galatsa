@@ -48,7 +48,6 @@ check.PROBE = """
   return JSON.stringify({
     mouse: button("mouse"),
     trackpad: button("trackpad"),
-
     camera: editor.camera,
     projection: editor.projection(null),
     left: rect.left,
@@ -90,9 +89,6 @@ def scenario():
         """A point of the canvas (CSS pixels from its corner): the toolbar and
         the properties panel take the window's top and left."""
         return page(L + x, T + y)
-
-    def on(_state, x: float, y: float):
-        return at(x, y)
 
     def key(keys: str):
         return ("xdo", ["key", keys])
@@ -167,10 +163,10 @@ def scenario():
     s = state["shape"]
     ex = W * (0.15 if s["x"] + s["w"] / 2 > W / 2 else 0.75)
     ey = H * (0.2 if s["y"] + s["h"] / 2 > H / 2 else 0.7)
-    yield on(state, ex, ey)
+    yield at(ex, ey)
     yield ("xdo", ["mousedown", "1"])
     for i in range(1, 5):
-        yield on(state, ex + 10 * i, ey + 5 * i)
+        yield at(ex + 10 * i, ey + 5 * i)
         yield ("wait", 30)
     yield ("xdo", ["mouseup", "1"])
     yield ("wait", 200)
@@ -181,7 +177,7 @@ def scenario():
 
     # A click on empty canvas clears the selection; Shift and a drag across
     # the rectangle select it.
-    yield on(state, 20, 20)
+    yield at(20, 20)
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
     state = yield ("probe",)
@@ -189,10 +185,10 @@ def scenario():
     before = state["camera"]
     s = state["shape"]
     yield ("xdo", ["keydown", "shift"])
-    yield on(state, s["x"] - 30, s["y"] - 30)
+    yield at(s["x"] - 30, s["y"] - 30)
     yield ("xdo", ["mousedown", "1"])
     for i in range(1, 6):
-        yield on(state, s["x"] - 30 + (s["w"] + 60) * i / 5, s["y"] - 30 + (s["h"] + 60) * i / 5)
+        yield at(s["x"] - 30 + (s["w"] + 60) * i / 5, s["y"] - 30 + (s["h"] + 60) * i / 5)
         yield ("wait", 30)
     yield ("xdo", ["mouseup", "1"])
     yield ("xdo", ["keyup", "shift"])
@@ -258,8 +254,6 @@ def scenario():
     yield ("wait", 200)
 
     # Shift+1 shows everything: the rectangle fills the view.
-
-
     yield key("shift+1")
     yield ("wait", 200)
     state = yield ("probe",)

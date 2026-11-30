@@ -29,8 +29,6 @@ export const ICONS: { readonly [name: string]: string } = {
   present: "M3 4h18v12H3ZM12 16v4M8 20h8M10 7.5v5l4.5-2.5Z",
   open: "M3 6h6l2 2h10v11H3Z",
   save: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
-  language:
-    "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3 12h18M12 3c-4 4-4 14 0 18M12 3c4 4 4 14 0 18",
   dot: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   // The settings and the zoom controls on the canvas.
   settings:

@@ -11,14 +11,12 @@ import {
   messageKey,
   type ComfortSettings,
   type Label,
+  type MotionPreference,
 } from "@galatsa/extension-api";
 import { transitionMessages } from "./messages/index.ts";
 
-/**
- * Whether the camera may move: follow the system's setting, never move
- * (reduced motion), or move even if the system asks for reduced motion.
- */
-export type MotionPreference = "system" | "reduce" | "allow";
+/** Whether the camera may move (the extension interface's type). */
+export type { MotionPreference };
 
 const MOTION_PREFERENCES: readonly MotionPreference[] = ["system", "reduce", "allow"];
 

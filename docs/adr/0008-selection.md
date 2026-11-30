@@ -32,6 +32,7 @@ The basics' `rotate` takes an optional `about` with `by`: a point in root space 
 - A click selects what the editor's hit test gives: the outermost group the element is in, up to the nearest frame. Locked elements are passed over, so a locked background does not get in the way of what lies on it or of a rubber band started over it.
 - Shift-click adds an element or takes it out. A click (no move) on one of several selected elements selects it alone; a drag from it moves them all.
 - A drag that starts on empty canvas is a rubber band: it selects what it touches, without locked elements; with Shift, in addition to the selection. Inside the box of the selection (between its elements), a drag moves the selection instead. A click on empty canvas (no drag) selects nothing: taken as a band of no size, it would select an element whose bounding box, but not its outline, is under the pointer (the corners around a turned square).
+  - _Changed by [00NN](00NN-navigation-and-user-settings.md):_ a drag on empty canvas now moves the canvas; the band is drawn with Shift and a drag (in addition to the selection), or with a finger or pen held still for half a second (replacing it). A drag inside the box of the selection still moves the selection.
 - Escape cancels a drag, or else clears the selection.
 
 ### Handles

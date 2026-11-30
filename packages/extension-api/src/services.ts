@@ -8,6 +8,7 @@
 import type { CameraView, ElementData, ElementId, Point, Rect } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
 import type { ContributionId, Label, Mode } from "./ids.ts";
+import type { MotionPreference } from "./transition.ts";
 
 export interface SelectionService {
   /** Selected elements, in selection order. */
@@ -153,13 +154,6 @@ export interface PresentationService {
   /** Whether a presentation is running. */
   active(): boolean;
 }
-
-/**
- * Whether the camera may move, as the user has set it: follow the system's
- * "reduce motion", never move (reduced motion), or move even if the system
- * asks for reduced motion.
- */
-export type MotionPreference = "system" | "reduce" | "allow";
 
 /**
  * The user's setting for motion. It belongs to the user, not to the
