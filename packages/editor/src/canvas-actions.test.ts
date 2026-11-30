@@ -291,6 +291,18 @@ describe("a double click on empty canvas", () => {
     expect(texts(editor)).toEqual([]);
   });
 
+  it("needs both presses on empty canvas: not after a click on an element locked since", () => {
+    const editor = make();
+    const shape = rect(editor, 100, 100, 200, 200);
+    editor.pointerDown(pointer(150, 150));
+    editor.pointerUp(pointer(150, 150));
+    expect(editor.selection).toEqual([shape]);
+    setLocked(editor.doc, shape, true);
+    editor.pointerDown(pointer(150, 150));
+    editor.pointerUp(pointer(150, 150));
+    expect(texts(editor)).toEqual([]);
+  });
+
   it("left empty is taken back without an undo step", () => {
     const editor = make();
     const steps = editor.undo.undoStack.length;

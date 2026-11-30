@@ -283,8 +283,13 @@ export class Editor {
     readonly top: unknown;
   } | null = null;
   /** The last press of the tool's pointer, for double clicks. */
-  #lastPress: { readonly t: number; readonly x: number; readonly y: number } | null =
-    null;
+  #lastPress: {
+    readonly t: number;
+    readonly x: number;
+    readonly y: number;
+    /** What the press was on (unlocked), for a double click on empty canvas. */
+    readonly hit: ElementId | null;
+  } | null = null;
   /** A press that started text editing: its moves and release are not the tool's. */
   #swallow = false;
 
@@ -886,15 +891,17 @@ export class Editor {
     if (e.button !== 0) return false;
     const now = typeof performance === "object" ? performance.now() : Date.now();
     const last = this.#lastPress;
-    this.#lastPress = { t: now, x: e.x, y: e.y };
-    if (last === null || now - last.t > DOUBLE_CLICK_MS) return false;
-    if (Math.hypot(e.x - last.x, e.y - last.y) > DOUBLE_CLICK_PX) return false;
     const hit = this.renderer.hitTest(e.x, e.y, {
       accept: (id) => !this.live.isLocked(id),
     });
+    this.#lastPress = { t: now, x: e.x, y: e.y, hit };
+    if (last === null || now - last.t > DOUBLE_CLICK_MS) return false;
+    if (Math.hypot(e.x - last.x, e.y - last.y) > DOUBLE_CLICK_PX) return false;
     const point = { x: e.x, y: e.y };
     if (hit === null || !this.textEdit.canEdit(hit)) {
-      if (!this.#emptyForDoubleClick(point, hit)) return false;
+      // Both presses on empty canvas (or the same frame's background): not
+      // a click on an element that was locked in between, say.
+      if (last.hit !== hit || !this.#emptyForDoubleClick(point, hit)) return false;
       const action = this.canvasActions().find((c) => c.definition.canvas?.doubleClick);
       if (action === undefined) return false;
       this.#lastPress = null;
