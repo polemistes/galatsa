@@ -11,7 +11,7 @@
   import type { Editor } from "../editor.ts";
   import {
     changeField,
-    FieldGesture,
+    ColorDrag,
     propertiesModel,
     type PropertyField,
   } from "./properties.ts";
@@ -26,7 +26,30 @@
   const sections = $derived(model.current);
 
   /** The colour being dragged (not shown, so not reactive state). */
-  let dragging: { readonly id: string; readonly gesture: FieldGesture } | null = null;
+  const colorDrag = $derived(new ColorDrag(editor));
+
+  // The field the colour is dragged for went (the selection changed, the
+  // element was deleted): the preview goes with it. And with the panel.
+  $effect(() => {
+    const fields = sections.flatMap((section) => section.fields);
+    colorDrag.keepOnly(fields);
+  });
+  $effect(() => {
+    const drag = colorDrag;
+    return () => drag.cancel();
+  });
+
+  /**
+   * The picker closed without a choice (Escape, or the colour it had taken
+   * again, sends no change), or the field lost the focus: the preview is
+   * dropped once the focus has gone elsewhere.
+   */
+  function leaveColor(event: FocusEvent): void {
+    const input = event.currentTarget as HTMLInputElement;
+    setTimeout(() => {
+      if (document.activeElement !== input) colorDrag.cancel();
+    }, 0);
+  }
 
   function fieldId(type: string, field: PropertyField): string {
     return `galatsa-field-${type}-${field.key}`.replace(/[^A-Za-z0-9_-]/g, "-");
@@ -56,21 +79,12 @@
     changeField(editor, field, clamped);
   }
 
-  function previewColor(id: string, field: PropertyField, event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).value;
-    if (dragging?.id !== id) {
-      dragging?.gesture.cancel();
-      dragging = { id, gesture: new FieldGesture(editor, field) };
-    }
-    dragging.gesture.preview(value);
+  function previewColor(field: PropertyField, event: Event): void {
+    colorDrag.preview(field, (event.currentTarget as HTMLInputElement).value);
   }
 
-  function commitColor(id: string, field: PropertyField, event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).value;
-    const gesture = dragging?.id === id ? dragging.gesture : null;
-    dragging = null;
-    if (gesture !== null) gesture.commit(value);
-    else changeField(editor, field, value);
+  function commitColor(field: PropertyField, event: Event): void {
+    colorDrag.commit(field, (event.currentTarget as HTMLInputElement).value);
   }
 
   function setNone(field: PropertyField, event: Event): void {
@@ -143,8 +157,9 @@
                 type="color"
                 value={hex(field.value)}
                 disabled={field.value === null && !field.mixed}
-                oninput={(event) => previewColor(id, field, event)}
-                onchange={(event) => commitColor(id, field, event)}
+                oninput={(event) => previewColor(field, event)}
+                onchange={(event) => commitColor(field, event)}
+                onblur={leaveColor}
               />
               {#if control.allowNone}
                 <label class="none">
