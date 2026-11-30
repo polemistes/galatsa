@@ -80,18 +80,25 @@ def scenario():
     # the X screen rather than the size asked for.
     W, H = state["width"], state["height"]
 
-    def on(state, x: float, y: float):
-        """A point of the canvas (CSS pixels from its corner), in the window."""
-        return ("xdo", ["mousemove", "--window", window, str(round(state["left"] + x)), str(round(state["top"] + y))])
+    L, T = state["left"], state["top"]
+
+    def page(x: float, y: float):
+        """A point of the page, in the window."""
+        return ("xdo", ["mousemove", "--window", window, str(round(x)), str(round(y))])
 
     def at(x: float, y: float):
-        return ("xdo", ["mousemove", "--window", window, str(round(x)), str(round(y))])
+        """A point of the canvas (CSS pixels from its corner): the toolbar and
+        the properties panel take the window's top and left."""
+        return page(L + x, T + y)
+
+    def on(_state, x: float, y: float):
+        return at(x, y)
 
     def key(keys: str):
         return ("xdo", ["key", keys])
 
     # Focus the canvas, and draw a rectangle to look at.
-    yield at(W * 0.9, H * 0.1)
+    yield at(W * 0.1, H * 0.1)
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
     yield key("r")
@@ -108,12 +115,13 @@ def scenario():
 
     # The wheel zooms about the pointer, without Ctrl and with it; its point
     # stays within a pixel.
-    px, py = W * 0.7, H * 0.3
+    # Whole pixels: the pointer can only be there.
+    px, py = round(W * 0.7), round(H * 0.3)
     yield at(px, py)
     yield ("wait", 100)
     state = yield ("probe",)
     p = state["projection"]
-    local = (px - state["left"], py - state["top"])
+    local = (px, py)
     target = ((local[0] - p["ox"]) / p["scale"], (local[1] - p["oy"]) / p["scale"])
 
     def stays(state, what):
@@ -173,7 +181,7 @@ def scenario():
 
     # A click on empty canvas clears the selection; Shift and a drag across
     # the rectangle select it.
-    yield on(state, 30, H - 30)
+    yield on(state, 20, 20)
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
     state = yield ("probe",)
@@ -225,7 +233,7 @@ def scenario():
 
     # With the setting "Trackpad" the wheel scrolls the canvas, and Ctrl with
     # the wheel zooms.
-    yield at(state["trackpad"]["x"], state["trackpad"]["y"])
+    yield page(state["trackpad"]["x"], state["trackpad"]["y"])
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
     yield at(W * 0.5, H * 0.5)
@@ -245,10 +253,10 @@ def scenario():
     state = yield ("probe",)
     assert state["camera"]["zoom"] > before["zoom"], ("trackpad ctrl+wheel", before, state)
     # Back to "Mouse", and the canvas takes the keys again.
-    yield at(state["mouse"]["x"], state["mouse"]["y"])
+    yield page(state["mouse"]["x"], state["mouse"]["y"])
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
-    yield on(state, 30, H - 30)
+    yield on(state, 20, 20)
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
 
