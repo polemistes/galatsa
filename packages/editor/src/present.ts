@@ -14,6 +14,7 @@ import type { PresentationRequest } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
 import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
 import { mountPlayer, type MountedPlayer } from "@galatsa/player";
+import { documentBackground } from "./background.ts";
 import type { Editor, Presenter } from "./editor.ts";
 import {
   MOTION_SETTING,
@@ -51,6 +52,9 @@ export function presentEditor(
     },
     scene: editor.scene,
     ...editor.viewing,
+    // The canvas's background as the document has it, read again after
+    // every change (docs/adr/0021).
+    background: () => documentBackground(doc),
     watch(changed) {
       // One report per change of the document: the elements the live resolver
       // names, and, since stops and routes are not elements, every update.

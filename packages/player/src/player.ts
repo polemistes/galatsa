@@ -9,7 +9,7 @@
 // docs/adr/0015-presentation.md.
 
 import type { CameraView, ElementId, RouteId } from "@galatsa/core";
-import type { ViewHost } from "@galatsa/extension-api";
+import { DEFAULT_BACKGROUND, type Fill, type ViewHost } from "@galatsa/extension-api";
 import {
   watchSystemReducedMotion,
   type ComfortPreferences,
@@ -58,8 +58,13 @@ export interface PlayerOptions {
    * is shown.
    */
   readonly notes?: boolean;
-  /** CSS colour behind the canvas; default white. */
-  readonly background?: string;
+  /**
+   * The canvas's background (docs/adr/0021): a colour or a gradient over the
+   * whole screen, whatever the zoom; default white. A function is read again
+   * after every change `watch` tells of, so the presentation follows the
+   * document's setting.
+   */
+  readonly background?: Fill | null | (() => Fill | null);
   /** Called once, when the presentation has ended. */
   readonly onExit?: () => void;
   /** Whether keys are named as on a Mac; default from the browser. */
@@ -205,6 +210,12 @@ function start(
 
   let disposed = false;
   let frame = 0;
+  /** The background now: the option's, or what its function reads; white where none. */
+  function backgroundNow(): Fill {
+    const given = options.background;
+    const read = typeof given === "function" ? given() : given;
+    return read ?? DEFAULT_BACKGROUND;
+  }
   const kick = (): void => {
     if (!disposed && frame === 0) frame = win.requestAnimationFrame(tick);
   };
@@ -215,7 +226,7 @@ function start(
     ...(options.images ? { images: options.images } : {}),
     ...(options.assets ? { assets: options.assets } : {}),
     t: (label, values) => i18n.t(label, values),
-    ...(options.background !== undefined ? { background: options.background } : {}),
+    background: backgroundNow(),
     onInvalidate: () => kick(),
   });
   undo.push(() => stage.dispose());
@@ -925,6 +936,7 @@ function start(
   );
   const stopWatching = options.watch?.((ids) => {
     if (disposed) return;
+    stage.setBackground(backgroundNow());
     stage.changed(ids);
     presentation.documentChanged();
     kick();
