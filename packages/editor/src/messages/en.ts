@@ -126,6 +126,8 @@ export default {
   "panels.unfold": "Show the panel: {name}",
   "present.label": "Present",
   "present.menu": "More ways to present",
+  "open.pickFailed": "The file chooser could not be opened.",
+  "open.readFailed": "The file could not be read.",
 
   // Empty canvas and the toolbar over the selection (F1-26).
   "canvasMenu.newFrame": "New frame here",

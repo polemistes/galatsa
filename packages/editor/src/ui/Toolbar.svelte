@@ -13,7 +13,7 @@
   import type { EditorDocument } from "../document.ts";
   import { acceptFor } from "../dom.ts";
   import type { Editor } from "../editor.ts";
-  import Dialog from "./Dialog.svelte";
+  import OpenDialog from "./OpenDialog.svelte";
   import Icon from "./Icon.svelte";
   import { ICONS } from "./icons.ts";
   import SettingsDialog from "./SettingsDialog.svelte";
@@ -164,10 +164,19 @@
       source = await pickFileToOpen(t("editor:file.type"));
     } catch (error) {
       console.error(error);
+      editor.services.notices.show("editor:open.pickFailed");
       return;
     }
     if (source === null) return;
-    const result = await app.openFile(source);
+    let result;
+    try {
+      result = await app.openFile(source);
+    } catch (error) {
+      // Not a refusal the storage layer could name: say it, never silently.
+      console.error(error);
+      editor.services.notices.show("editor:open.readFailed");
+      return;
+    }
     if (!result.ok) doc.addNotices([result.problem]);
   }
 </script>
@@ -315,29 +324,14 @@
 {/if}
 
 {#if asking}
-  <div class="modal">
-    <Dialog heading={t("editor:open.heading")}>
-      {#if info.status.unsavedToFile}
-        <p>{t("editor:open.detail")}</p>
-        {#if info.status.downloadedAt !== null}
-          <p>{t("editor:open.downloaded", { when: info.status.downloadedAt })}</p>
-        {/if}
-      {/if}
-      <div class="buttons">
-        <button type="button" disabled={busy} onclick={() => void doc.saveAsFile()}>
-          {t("editor:toolbar.save")}
-        </button>
-        <button type="button" disabled={busy} onclick={() => void chooseAndOpen()}>
-          {info.status.unsavedToFile
-            ? t("editor:open.withoutSaving")
-            : t("editor:open.choose")}
-        </button>
-        <button type="button" onclick={() => (asking = false)}>
-          {t("editor:open.cancel")}
-        </button>
-      </div>
-    </Dialog>
-  </div>
+  <OpenDialog
+    {t}
+    {info}
+    {busy}
+    onsave={() => void doc.saveAsFile()}
+    onopen={() => void chooseAndOpen()}
+    onclose={() => (asking = false)}
+  />
 {/if}
 
 <style>
@@ -346,12 +340,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-  }
-  /* Over the whole window: the toolbar's bar would hold it otherwise. */
-  .modal {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
   }
   .group {
     display: flex;

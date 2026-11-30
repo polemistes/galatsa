@@ -323,6 +323,21 @@ test("a presentation made with the mouse is saved as a file and opened again", a
     await button("editor/open-file").click();
     const dialog = page.getByRole("dialog", { name: "Open another presentation?" });
     await expect(dialog).toBeVisible();
+    // A modal dialog: the keyboard is in it, the canvas's keys do not reach
+    // behind it (R would pick the rectangle tool), Escape closes it.
+    await expect(dialog.getByRole("button", { name: "Save as a file…" })).toBeFocused();
+    await page.keyboard.press("r");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(() => document.activeElement?.closest("dialog") !== null),
+    ).toBe(true);
+    await expect(button("galatsa.shape/rect")).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await button("editor/open-file").click();
+    await expect(dialog).toBeVisible();
     const [picker] = await Promise.all([
       page.waitForEvent("filechooser"),
       dialog.getByRole("button", { name: "Open without saving" }).click(),

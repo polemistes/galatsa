@@ -123,6 +123,8 @@ export default {
   "panels.unfold": "Vis panelet: {name}",
   "present.label": "Presenter",
   "present.menu": "Flere måter å presentere på",
+  "open.pickFailed": "Filvelgeren kunne ikke åpnes.",
+  "open.readFailed": "Fila kunne ikke leses.",
 
   // Empty canvas and the toolbar over the selection (F1-26).
   "canvasMenu.newFrame": "Ny ramme her",
