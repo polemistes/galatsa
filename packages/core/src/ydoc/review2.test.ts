@@ -244,7 +244,7 @@ describe("review 2: work is detected automatically", () => {
 
     it(`typing into speaker notes keeps a stop that is removed concurrently (${ca}/${cb})`, () => {
       const d = base();
-      addStop(d, { id: "S", view: { kind: "frame", frame: "F", padding: 0 } });
+      addStop(d, { id: "S", view: { kind: "element", element: "F", padding: 0 } });
       const [a, b] = pair(d, ca, cb);
       removeStop(a, "S");
       b.transact(() => stopNotes(b, "S").insert(0, "note"), BINDING);
@@ -259,7 +259,7 @@ describe("review 2: work is detected automatically", () => {
     it(`adding a stop to a route keeps it, reordering a route does not (${ca}/${cb})`, () => {
       const d = base();
       for (const id of ["S1", "S2"])
-        addStop(d, { id, view: { kind: "frame", frame: "F", padding: 0 } });
+        addStop(d, { id, view: { kind: "element", element: "F", padding: 0 } });
       addRoute(d, { id: "R" });
       insertRouteEntry(d, "R", "S1", { id: "e1" });
       insertRouteEntry(d, "R", "S2", { id: "e2" });
@@ -279,7 +279,7 @@ describe("review 2: work is detected automatically", () => {
   for (const [ca, cb] of ORDERS) {
     it(`work on a route keeps it when it is removed concurrently (${ca}/${cb})`, () => {
       const d = base();
-      addStop(d, { id: "S", view: { kind: "frame", frame: "F", padding: 0 } });
+      addStop(d, { id: "S", view: { kind: "element", element: "F", padding: 0 } });
       for (const id of ["R1", "R2", "R3"]) addRoute(d, { id });
       const [a, b] = pair(d, ca, cb);
       for (const id of ["R1", "R2", "R3"]) removeRoute(a, id);
@@ -513,7 +513,7 @@ describe("review 2: tidy up leaves place markers", () => {
   it("the marker of a purged frame holds no content, and tidy up changes nothing visible", () => {
     const d = base();
     renameElement(d, "F", "Secret");
-    addStop(d, { id: "S", view: { kind: "frame", frame: "F", padding: 0 } });
+    addStop(d, { id: "S", view: { kind: "element", element: "F", padding: 0 } });
     addElement(d, { id: "Q", type: SHAPE, x: 5, y: 5, size: { w: 1, h: 1 } });
     const b = forkDoc(d, 9);
     addElement(b, {
@@ -561,7 +561,7 @@ describe("review 2: operations cannot write what a file cannot hold", () => {
         addElement(d, { id, type: SHAPE, x: 0, y: 0, size: { w: 1, h: 1 } }),
       ).toThrow(InvalidDocumentError);
       expect(() =>
-        addStop(d, { id, view: { kind: "frame", frame: "F", padding: 0 } }),
+        addStop(d, { id, view: { kind: "element", element: "F", padding: 0 } }),
       ).toThrow(InvalidDocumentError);
     }
     expect(() =>

@@ -12,7 +12,7 @@
 // second path visits the same slide, and renaming it renames it in both;
 // deleting it warns, in the program's own dialog, that two paths use it, and
 // Cancel keeps it; deleting anyway takes it out of both paths, and Ctrl+Z
-// brings it back to both; the path is drawn on the canvas; Shift+R folds the
+// brings it back to both; the path is drawn on the canvas while it is edited there; Shift+R folds the
 // panel. A second test: the panels' widths and the folded panel are kept
 // after a reload, and the edges are dragged and moved with the keyboard.
 // Runs in the "chromium" and "editor-firefox" projects (and "editor-webkit"
@@ -282,7 +282,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // A slide from the selected frame, named after the frame.
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
-  await panel.getByRole("button", { name: "Slides from selected frames" }).click();
+  // Behind "More for the path", with the other choices used less often.
+  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "Slides from selected elements" }).click();
+  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
   await expect(steps.getByRole("listitem")).toHaveCount(2);
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Intro");
   now = await routes(page);
@@ -295,13 +298,21 @@ test("paths and slides through the path panel, each action one undo step", async
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect(steps.getByRole("listitem")).toHaveCount(2);
 
-  // The path on the canvas: the numbered mark of the first slide, in the
-  // middle of the area it was made of.
-  const mark = await pixel(page, box.width / 2 + 7, box.height / 2);
-  expect([
+  // The path on the canvas, while it is edited there: the numbered mark of
+  // the first slide, in the middle of the area it was made of. Not drawn
+  // otherwise.
+  const markColours = [
     [0x7c, 0x3a, 0xed],
     [0xdb, 0x27, 0x77],
-  ]).toContainEqual(mark);
+  ];
+  expect(markColours).not.toContainEqual(
+    await pixel(page, box.width / 2 + 7, box.height / 2),
+  );
+  await panel.getByRole("button", { name: "Edit path" }).click();
+  expect(markColours).toContainEqual(
+    await pixel(page, box.width / 2 + 7, box.height / 2),
+  );
+  await panel.getByRole("button", { name: "Done" }).click();
 
   // Drag the frame with the mouse, once it is selected: the slide follows it,
   // and the thumbnail of the first slide, which shows it, shows it where it
@@ -558,7 +569,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // The screen format: 4:3 makes the thumbnails 4:3, as one undo step.
   const formatSteps = (await routes(page)).undoSteps;
+  await panel.getByRole("button", { name: "More for the path" }).click();
   await panel.getByLabel("Screen format").selectOption("4:3");
+  await page.keyboard.press("Escape");
+  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
   await expect
     .poll(async () => {
       const b = (await steps.locator(".thumbnail").first().boundingBox())!;
@@ -728,7 +742,7 @@ test("thumbnails near the visible part of the list are drawn before they are scr
     });
   // The first item that starts below the visible part, within 200 pixels: drawn.
   await expect
-    .poll(async () => (await places()).find((p) => p.below > 0 && p.below < 150)?.drawn)
+    .poll(async () => (await places()).find((p) => p.below > 0 && p.below < 200)?.drawn)
     .toBe(true);
   // One far below is not.
   const far = (await places()).find((p) => p.below > 600);
@@ -844,4 +858,56 @@ test("unfolded with the keyboard, the path panel takes the keyboard", async ({
   // Its button folds it again from the keyboard.
   await page.keyboard.press("Enter");
   await expect(panel).toHaveCount(0);
+});
+
+test("at 1280 x 720 the list has room for three thumbnails, with the path edited on the canvas too, and a selection does not move it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page);
+  const shape = await withEditor(
+    page,
+    (editor) => {
+      for (let i = 0; i < 4; i++) editor.run("galatsa.routes/add-stop-from-view");
+      const made = editor.run("galatsa.shape/insert", {
+        kind: "rect",
+        x: 10,
+        y: 10,
+        w: 50,
+        h: 50,
+      });
+      editor.services.selection.set([]);
+      return made.value as string;
+    },
+    null,
+  );
+  const panel = page.getByRole("region", { name: "Paths" });
+  const list = panel.getByRole("list", { name: "Slides in the path" });
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  /** The height of the list's scrolled area, and what three slides take. */
+  const room = () =>
+    page.evaluate(() => {
+      const items = [
+        ...document.querySelectorAll('[aria-label="Slides in the path"] > li'),
+      ];
+      const scroller = items[0]!.parentElement!.parentElement!;
+      const three =
+        items[2]!.getBoundingClientRect().bottom - items[0]!.getBoundingClientRect().top;
+      const style = getComputedStyle(scroller);
+      return {
+        shown:
+          scroller.clientHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom),
+        three,
+      };
+    });
+  const before = await room();
+  expect(before.shown).toBeGreaterThanOrEqual(before.three);
+  // Something selected: the list keeps its height.
+  await withEditor(page, (editor, id) => editor.services.selection.set([id]), shape);
+  expect((await room()).shown).toBe(before.shown);
+  await panel.getByRole("button", { name: "Edit path" }).click();
+  const editing = await room();
+  expect(editing.shown).toBeGreaterThanOrEqual(editing.three);
 });

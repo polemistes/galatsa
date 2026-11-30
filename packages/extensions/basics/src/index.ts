@@ -56,6 +56,8 @@ export {
 export { basicsMessages } from "./messages/index.ts";
 export {
   FRAME_PADDING,
+  FRAME_STYLE_SETTING,
+  lastFrameStyle,
   MAX_NAME_LENGTH,
   elementName,
   drawingPath,

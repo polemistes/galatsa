@@ -299,6 +299,13 @@ export interface ElementBase {
 }
 
 export const FRAME_TYPE = "core/frame";
+
+/**
+ * The element `ext` slot that marks an element as a background (an image
+ * used as a background): the editor's pointer passes over it as over empty
+ * canvas, and the overview leaves it out.
+ */
+export const BACKGROUND_SLOT = "core.background";
 export const GROUP_TYPE = "core/group";
 
 /** A frame: a named, visible rectangle that contains elements and can be a stop. */
@@ -374,11 +381,15 @@ export type ContainerElement = FrameElement | GroupElement;
 // Stops and routes (section 6)
 // ---------------------------------------------------------------------------
 
-/** A stop that shows a frame. It follows the frame when the frame moves. */
-export interface FrameView {
-  kind: "frame";
-  frame: ElementId;
-  /** Margin around the frame, as a fraction of the frame's larger side. */
+/**
+ * A stop that follows an element: a frame, a group (the outline of its
+ * members) or any element with a size (its upright bounding box, rotation
+ * included). It follows the element when it moves, turns or changes size.
+ */
+export interface ElementView {
+  kind: "element";
+  element: ElementId;
+  /** Margin around the element, as a fraction of its larger side. */
   padding: number;
   ext?: JsonExt;
 }
@@ -395,8 +406,19 @@ export interface RectView {
   ext?: JsonExt;
 }
 
+/**
+ * A stop that shows all the content of the canvas, worked out each time it
+ * is shown, so that it also shows what was added after it was made.
+ */
+export interface OverviewView {
+  kind: "overview";
+  /** Margin around the content, as a fraction of its larger side. */
+  padding: number;
+  ext?: JsonExt;
+}
+
 /** What a stop shows: a region, not a camera pose. The player fits it to the screen. */
-export type StopView = FrameView | RectView;
+export type StopView = ElementView | RectView | OverviewView;
 
 /** What happens to an element when the presentation arrives at a stop. */
 export interface VisibilityChange {

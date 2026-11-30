@@ -9,7 +9,15 @@
 import { FRAME_TYPE, regionToWorld, stopRegion, type ElementId } from "@galatsa/core";
 import { addStop, setData, setLocked, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
-import { BASICS, FRAME_PADDING, MAX_NAME_LENGTH, elementName, frameAt } from "./index.ts";
+import {
+  BASICS,
+  FRAME_PADDING,
+  FRAME_STYLE_SETTING,
+  MAX_NAME_LENGTH,
+  elementName,
+  frameAt,
+  lastFrameStyle,
+} from "./index.ts";
 import { setupBasics, visibleState, type BasicsSetup } from "./testing.ts";
 
 const DISABLED = { ok: false, reason: "disabled" };
@@ -396,7 +404,7 @@ describe("frame stops", () => {
   it("follow their frame when it is moved, framed or moved into another frame", () => {
     const t = setupBasics();
     const f = t.frame(100, 100, 160, 90);
-    const stop = addStop(t.doc, { view: { kind: "frame", frame: f, padding: 0 } });
+    const stop = addStop(t.doc, { view: { kind: "element", element: f, padding: 0 } });
     const shown = () =>
       regionToWorld(
         t.resolver(),
@@ -500,6 +508,38 @@ describe("how a frame looks", () => {
     refused(t, BASICS.setFrame, { ids: [], key: "clip", value: true });
     setLocked(t.doc, f, true);
     refused(t, BASICS.setFrame, { ids: [f], key: "clip", value: true });
+  });
+
+  it("remembers the style chosen last for the user's next frames, outside the undo steps", () => {
+    const t = setupBasics();
+    const a = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    expect(lastFrameStyle(t)).toBe("none");
+    t.must(BASICS.setFrame, { ids: [a], key: "style", value: "ellipse" });
+    expect(t.services.settings.get(FRAME_STYLE_SETTING)).toBe("ellipse");
+    // A drawn frame and a frame around a selection get it; one asked for otherwise does not.
+    const drawn = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 0, y: 99, w: 100, h: 50 },
+    });
+    const around = t.must<ElementId>(BASICS.frame, { ids: [t.shape(500, 500)] });
+    const asked = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 0, y: 199, w: 100, h: 50 },
+      style: "none",
+    });
+    expect([drawn, around, asked].map((id) => data(t, id)["style"])).toEqual([
+      "ellipse",
+      "ellipse",
+      "none",
+    ]);
+    // Undo takes back the change of the frame (after the four frames and
+    // the shape made since), not what the user chose.
+    for (let i = 0; i < 5; i++) t.must(BASICS.undo);
+    expect(data(t, a)["style"]).toBe("none");
+    expect(lastFrameStyle(t)).toBe("ellipse");
+    t.must(BASICS.setFrame, { ids: [a], key: "style", value: "brackets" });
+    expect(lastFrameStyle(t)).toBe("brackets");
+    // A stored value that is not a style counts as none.
+    t.services.settings.set(FRAME_STYLE_SETTING, "round");
+    expect(lastFrameStyle(t)).toBe("none");
   });
 
   it("offers the fields of a frame to the properties panel, in quick mode too", () => {

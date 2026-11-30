@@ -574,7 +574,7 @@ describe("review 3: importing a copy", () => {
       ["S2", "G"],
       ["S3", "Live"],
     ] as const) {
-      ops.addStop(s, { id, view: { kind: "frame", frame: target, padding: 0 } });
+      ops.addStop(s, { id, view: { kind: "element", element: target, padding: 0 } });
     }
     ops.addRoute(s, { id: "R" });
     for (const id of ["S3", "S", "S2", "S"]) ops.insertRouteEntry(s, "R", id);
@@ -604,8 +604,8 @@ describe("review 3: importing a copy", () => {
     expect(shown("S3")).toEqual({ x: 13_000, y: 3000, w: 300 });
     expect(imported.stops[copy.ids.get("S")!]!.view.kind).toBe("rect");
     expect(imported.stops[copy.ids.get("S3")!]!.view).toMatchObject({
-      kind: "frame",
-      frame: copy.ids.get("Live"),
+      kind: "element",
+      element: copy.ids.get("Live"),
     });
   });
 

@@ -16,22 +16,23 @@
 
   const open = $derived.by(() => {
     void watched.current;
-    const context = editor.host.commands.context(editor.environment());
+    const env = editor.environment();
+    // Each panel with its own extension's settings only (docs/adr/0020).
     const shown = columnPanels(editor, column)
-      .shown.map((panel) => ({ panel, View: svelteView(panel) }))
+      .shown.map((panel) => ({
+        panel,
+        View: svelteView(panel),
+        context: editor.host.commands.context(env, panel.extension),
+      }))
       .filter((entry) => entry.View !== null);
-    return { context, shown };
+    return { shown };
   });
 </script>
 
-{#each open.shown as { panel, View } (panel.id)}
+{#each open.shown as { panel, View, context } (panel.id)}
   {#if View !== null}
     <div class="galatsa-panel" data-panel={panel.id}>
-      <View
-        context={open.context}
-        i18n={editor.i18n}
-        focusCanvas={() => editor.focusCanvas()}
-      />
+      <View {context} i18n={editor.i18n} focusCanvas={() => editor.focusCanvas()} />
     </div>
   {/if}
 {/each}

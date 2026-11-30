@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-30
-- Code: `canvas` (`CanvasAction`, `CanvasPlace`) and `selectionToolbar` (`SelectionToolbarButton`) on `CommandDefinition`, `ownsPress` and `dismiss` on `ToolHandler`, and `elementAt`'s `locked` option on `SceneQuery`, in `packages/extension-api`; `Editor.canvasPlace`, `canvasActions`, `runCanvasAction`, `pointerActive`, `worldToScreen` and the change `"screen"`, and the double click in `packages/editor/src/editor.ts`; the canvas's menu in `packages/editor/src/context-menu.ts`; `selection-toolbar.ts` and `SelectionToolbar.svelte` in `packages/editor/src/ui`; the padlock, `selectionBox`, `handlePoints` and `lockOwner` in `packages/extensions/select/src/tool.ts`; `canvas` on the text extension's `insert` and the routes extension's `add-stop-from-view`, `selectionToolbar` on its `add-stops-from-frames`; lock and unlock in quick mode in `packages/extensions/basics`; `tests/e2e/selection-bar.spec.ts`
+- Code: `canvas` (`CanvasAction`, `CanvasPlace`) and `selectionToolbar` (`SelectionToolbarButton`) on `CommandDefinition`, `ownsPress` and `dismiss` on `ToolHandler`, and `elementAt`'s `locked` option on `SceneQuery`, in `packages/extension-api`; `Editor.canvasPlace`, `canvasActions`, `runCanvasAction`, `pointerActive`, `worldToScreen` and the change `"screen"`, and the double click in `packages/editor/src/editor.ts`; the canvas's menu in `packages/editor/src/context-menu.ts`; `selection-toolbar.ts` and `SelectionToolbar.svelte` in `packages/editor/src/ui`; the padlock, `selectionBox`, `handlePoints` and `lockOwner` in `packages/extensions/select/src/tool.ts`; `canvas` on the text extension's `insert` and the routes extension's `add-stop-from-view`, `selectionToolbar` on its `add-stops-from-frames` (now `add-stops-from-elements`, [0020](0020-editing-the-path-on-the-canvas.md)); lock and unlock in quick mode in `packages/extensions/basics`; `tests/e2e/selection-bar.spec.ts`
 
 ## Context
 
@@ -90,7 +90,7 @@ These were decided by Claude, not by the users, and can be changed when they hav
 
 - The padlock is reached with the mouse (or a finger) only, as the canvas has no keyboard way to a locked element yet ([0008](0008-selection.md)).
 - An element locked inside a group that is not locked (made by locking, then grouping) gets no padlock: the click finds the group, which is not locked.
-- "Add to the path" in the toolbar works for frames only, as the command does; for other elements it is greyed out.
+- "Add to the path" in the toolbar worked for frames only, as the command did; since [0020](0020-editing-the-path-on-the-canvas.md) it works for every element.
 - ~~The toolbar's colour is the browser's colour picker, without a palette.~~ Since [0021](0021-colours-and-the-canvas-background.md) it is the program's own picker, with the presentation's palette first.
 - "Paste" in the canvas's menu pastes where pastes land ([0014](0014-stacking-and-frames.md)), not at the point of the right click.
 - ~~The toolbar's colour cannot be set to none; the properties panel can.~~ Since [0021](0021-colours-and-the-canvas-background.md) the picker offers "None" where the field allows it.

@@ -12,6 +12,8 @@ import {
   type DrawContext,
 } from "@galatsa/extension-api/editing";
 import { addStop } from "@galatsa/core/ydoc";
+import { EditorHost } from "@galatsa/extension-api/editing";
+import { basicsExtension } from "@galatsa/extension-basics";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Editor } from "./editor.ts";
 import { loadExtensions } from "./extensions.ts";
@@ -110,6 +112,41 @@ describe("extension overlays", () => {
     expect(t.drawn.length).toBe(1);
     t.editor.services.overlays.invalidate();
     expect(t.frames.length).toBe(1);
+  });
+
+  it("draws again when the document changes for a tool that draws, also without overlays", () => {
+    const i18n = testI18n();
+    const host = new EditorHost({ i18n });
+    const tool = defineEditExtension({
+      view: defineViewExtension({
+        id: "drawer",
+        version: "1.0.0",
+        api: EXTENSION_API_VERSION,
+      }),
+      contributes: {
+        tools: [
+          {
+            name: "draw",
+            label: "common:a",
+            quick: true,
+            start: () => ({ drawOverlay() {} }),
+          },
+        ],
+      },
+    });
+    expect(host.load([basicsExtension, tool])).toEqual([]);
+    expect(host.overlays("quick")).toEqual([]);
+    const { editor, frames } = testEditor({
+      host,
+      i18n,
+      mode: "quick",
+      defaultTool: "drawer/draw",
+    });
+    editors.push(editor);
+    frames.splice(0).forEach((frame) => frame());
+    expect(editor.tools.drawsOverlay()).toBe(true);
+    addStop(editor.doc, { view: { kind: "overview", padding: 0.05 } });
+    expect(frames.length).toBe(1);
   });
 
   it("goes on drawing the frame when an overlay throws", () => {

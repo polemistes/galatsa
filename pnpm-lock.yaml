@@ -520,6 +520,12 @@ importers:
       '@galatsa/extension-select':
         specifier: workspace:*
         version: link:../select
+      '@galatsa/extension-text':
+        specifier: workspace:*
+        version: link:../text
+      '@galatsa/player':
+        specifier: workspace:*
+        version: link:../../player
       '@galatsa/renderer':
         specifier: workspace:*
         version: link:../../renderer

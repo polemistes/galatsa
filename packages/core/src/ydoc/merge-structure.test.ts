@@ -99,7 +99,7 @@ function base(): Y.Doc {
     { id: "M2", type: SHAPE, parent: "Gr", x: 50, y: 0, size: { w: 10, h: 10 } },
     o,
   );
-  addStop(doc, { id: "S", view: { kind: "frame", frame: "F", padding: 0 } }, o);
+  addStop(doc, { id: "S", view: { kind: "element", element: "F", padding: 0 } }, o);
   addStop(
     doc,
     { id: "S2", view: { kind: "rect", space: null, x: 0, y: 0, w: 100, h: 100 } },
@@ -552,7 +552,7 @@ describe("shared stops and routes (section 6.5)", () => {
 
   it("two view changes: one wins whole", () => {
     const viewA = { kind: "rect", space: null, x: 1, y: 1, w: 10, h: 10 } as const;
-    const viewB = { kind: "frame", frame: "G", padding: 0.1 } as const;
+    const viewB = { kind: "element", element: "G", padding: 0.1 } as const;
     scenario(
       (a, b) => {
         setStopView(a, "S", viewA);

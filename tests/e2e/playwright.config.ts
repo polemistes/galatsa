@@ -81,6 +81,7 @@ export default defineConfig({
         "text-*.spec.ts",
         "shell.spec.ts",
         "path-panel-frames.spec.ts",
+        "path-editing.spec.ts",
         "colors.spec.ts",
         "colors-visual.spec.ts",
         "frame-styles.spec.ts",

@@ -163,7 +163,7 @@ test("pictures of the frame styles, while editing and in the presentation", asyn
   }
 
   // In the presentation: a path of the four, one slide each.
-  await run(page, "galatsa.routes/add-stops-from-frames", { ids });
+  await run(page, "galatsa.routes/add-stops-from-elements", { ids });
   await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("F5");
   await expect(player(page)).toBeVisible();

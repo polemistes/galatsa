@@ -182,3 +182,27 @@ test("a frame's style, fill, outline and clipping from the properties panel, wit
   expect(await data(page, frame)).toEqual(before);
   expect(errors).toEqual([]);
 });
+
+test("the frame tool remembers the style chosen last, also after the page is opened again", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  let origin = await open(page);
+  const first = await drawFrame(page, origin, [120, 120], [440, 300]);
+  expect((await data(page, first))["style"]).toBe("none");
+  const panel = page.getByRole("complementary", { name: "Properties" });
+  await panel.getByLabel("Style").selectOption({ label: "Corner brackets" });
+  await expect.poll(async () => (await data(page, first))["style"]).toBe("brackets");
+
+  // The next frame drawn has it.
+  const second = await drawFrame(page, origin, [120, 360], [440, 520]);
+  expect((await data(page, second))["style"]).toBe("brackets");
+  await expect(panel.getByLabel("Style")).toHaveValue("3");
+
+  // It is the user's, kept in the browser: the next presentation's frames have it too.
+  await page.reload();
+  origin = await open(page);
+  const third = await drawFrame(page, origin, [120, 120], [440, 300]);
+  expect((await data(page, third))["style"]).toBe("brackets");
+  expect(errors).toEqual([]);
+});

@@ -29,8 +29,8 @@ export default {
   "stop.unused": "Slide without a path",
   "add-stop-from-view": `Slide from the visible ${AREA}`,
   "add-stop-from-view.step": "new slide",
-  "add-stops-from-frames": "Slides from selected frames",
-  "add-stops-from-frames.step": "new slides from frames",
+  "add-stops-from-elements": "Slides from selected elements",
+  "add-stops-from-elements.step": "new slides",
   existing: "Existing slides",
   "add-visit": "Add to the path",
   "add-visit.step": "slide added to a path",
@@ -105,4 +105,30 @@ export default {
   // On empty canvas and over the selection (F1-26).
   "canvas.add-stop-from-view": `Add the visible ${AREA} to the path`,
   "selection.add-stops": "Add to the path",
+
+  // Editing the path on the canvas, the overview slide, and a right click on
+  // an element (docs/adr/0020).
+  "edit-path": "Edit path",
+  "edit-path.description": "Edit the path on the canvas: click to add, drag to change",
+  "edit-path.done": "Done",
+  more: "More for the path",
+  "edit-path.hint":
+    "Click a frame or an element to put it last in the path. Drag a number or a “+” to a frame or an element. Drag a number out onto empty canvas to take the slide out of the path. Escape ends.",
+  "add-view-last": `Add the visible ${AREA}`,
+  "add-overview": "Add overview",
+  "add-overview.step": "new overview slide",
+  overview: "Overview",
+  "point-stop-at": "Make the slide follow another element",
+  "point-stop-at.step": "slide following something else",
+  "set-stop-rect": `Move or resize the ${AREA}`,
+  "set-stop-rect.step": `${AREA} change`,
+  "zoom-to": "Zoom here",
+  "new-frames-as-slides": "New frames become slides",
+  "new-frame-as-slide": "New frame as a slide",
+  "new-frame-as-slide.done": "Added to the path",
+  "follows-element": "Follows the element {name}",
+  "follows-element.untitled": "Follows an element",
+  "follows-overview": "Shows all the content",
+  "stop.in-use":
+    "{count, plural, one {The slide is used in # path, so it is not deleted here. Delete it in the path panel.} other {The slide is used in # paths, so it is not deleted here. Delete it in the path panel.}}",
 };

@@ -277,8 +277,24 @@ export interface FrameArgs {
   readonly rect?: Rect;
   /** The container the frame goes into when `rect` is given; default: the canvas. */
   readonly parent?: ElementId | null;
-  /** How the frame is drawn (docs/adr/0022); default: "none", not drawn. */
+  /**
+   * How the frame is drawn (docs/adr/0022); default: the style this user
+   * chose last for a frame (`lastFrameStyle`), or "none" (not drawn).
+   */
   readonly style?: FrameStyle;
+}
+
+/**
+ * The user's setting that remembers the style they chose last for a frame,
+ * so that the next frame they make has it: the frame tool, "New frame here"
+ * and a frame around a selection.
+ */
+export const FRAME_STYLE_SETTING = `${BASICS_EXTENSION}.frameStyle`;
+
+/** The style this user chose last for a frame; "none" when they have not chosen one. */
+export function lastFrameStyle(ctx: Pick<CommandContext, "services">): FrameStyle {
+  const stored = ctx.services.settings.get(FRAME_STYLE_SETTING);
+  return isFrameStyle(stored) ? stored : "none";
 }
 
 interface FramePlan {
@@ -306,7 +322,7 @@ function planFrame(ctx: CommandContext, args: unknown): FramePlan | undefined {
     parent?: unknown;
     style?: unknown;
   };
-  const style = given.style ?? "none";
+  const style = given.style ?? lastFrameStyle(ctx);
   if (!isFrameStyle(style)) return undefined;
   const r = resolve(ctx);
   const none = Array.isArray(given.ids) && given.ids.length === 0;
@@ -451,7 +467,8 @@ function planFrameChange(
 /**
  * Changes one key of frames' data (a FieldChange: `{ ids, key, value }`):
  * `style`, `fill`, `stroke`, `strokeWidth` or `clip`. Every field of a frame
- * runs it. One undo step.
+ * runs it. One undo step. A style chosen is remembered for the next frame
+ * the user makes (FRAME_STYLE_SETTING); that is not part of the step.
  */
 export const setFrame = defineCommand<FieldChange, void>({
   name: "set-frame",
@@ -466,6 +483,7 @@ export const setFrame = defineCommand<FieldChange, void>({
         for (const [key, value] of Object.entries(writes))
           setData(ctx.doc, id, key, value);
     });
+    if (args.key === "style") ctx.services.settings.set(FRAME_STYLE_SETTING, args.value);
   },
 });
 

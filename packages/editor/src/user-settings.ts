@@ -13,6 +13,7 @@
 // session. The language is remembered by the translations
 // (@galatsa/i18n, `browserLocaleStorage`), not here.
 
+import type { Json } from "@galatsa/core";
 import type { MotionPreference } from "@galatsa/extension-api/editing";
 import { NAVIGATIONS, type Navigation } from "@galatsa/player";
 
@@ -125,6 +126,14 @@ export const END_PANEL_WIDTH_SETTING = numberSetting(
  * panel id). A panel not listed is shown.
  */
 export const FOLDED_PANELS_SETTING = stringListSetting("panels.folded");
+
+/**
+ * A setting of an extension, by its key, as the settings service gives it:
+ * any JSON value is accepted, and the extension reads it as it needs.
+ */
+export function rawSetting(key: string): UserSetting<Json | undefined> {
+  return { key, fallback: undefined, read: (stored) => stored as Json | undefined };
+}
 
 /** Where the settings are kept: one text, the JSON object of all of them. */
 export interface SettingsStorage {

@@ -16,12 +16,15 @@
     target,
     value,
     multiline = false,
+    placeholder,
     oncommit,
   }: {
     id: string;
     target: string;
     value: string;
     multiline?: boolean;
+    /** Shown while the field is empty. */
+    placeholder?: string;
     oncommit: (target: string, text: string) => void;
   } = $props();
 
@@ -57,7 +60,7 @@
 {#if multiline}
   <textarea {id} rows="4" value={draft} oninput={input} onchange={commit}></textarea>
 {:else}
-  <input {id} type="text" value={draft} oninput={input} onchange={commit} />
+  <input {id} type="text" {placeholder} value={draft} oninput={input} onchange={commit} />
 {/if}
 
 <style>

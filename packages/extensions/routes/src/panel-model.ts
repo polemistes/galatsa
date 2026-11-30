@@ -6,7 +6,16 @@
 // thumbnail shows, and where a slide dragged in the list lands. Plain
 // TypeScript, tested in Node; the panels draw it.
 
-import { hiddenAt, type RouteEntryId, type RouteId, type StopId } from "@galatsa/core";
+import {
+  FRAME_TYPE,
+  Resolver,
+  hiddenAt,
+  type RouteEntryId,
+  type RouteId,
+  type StopId,
+  type StopView,
+} from "@galatsa/core";
+import { yLookup } from "@galatsa/core/ydoc";
 import type { ThumbnailRequest } from "@galatsa/extension-api/editing";
 import type * as Y from "yjs";
 import {
@@ -22,9 +31,29 @@ import {
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 /**
- * A slide's name: its own, else the name of the frame it follows, else
- * "Slide N" by its place (1 for the first), or "Slide without a path" for
- * none.
+ * What a slide shows, in words: the frame or the element it follows (by its
+ * name), a fixed area, or all the content.
+ */
+export function followsLabel(doc: Y.Doc, view: StopView, t: Translate): string {
+  if (view.kind === "overview") return t("galatsa.routes:follows-overview");
+  if (view.kind === "rect") return t("galatsa.routes:follows-fixed");
+  const name = elementName(doc, view.element);
+  const frame = new Resolver(yLookup(doc)).get(view.element)?.type === FRAME_TYPE;
+  if (name === "")
+    return t(
+      frame
+        ? "galatsa.routes:follows-frame.untitled"
+        : "galatsa.routes:follows-element.untitled",
+    );
+  return t(frame ? "galatsa.routes:follows-frame" : "galatsa.routes:follows-element", {
+    name,
+  });
+}
+
+/**
+ * A slide's name: its own, else the name of the element it follows, else
+ * "Overview" for an overview, else "Slide N" by its place (1 for the
+ * first), or "Slide without a path" for none.
  */
 export function stopLabel(
   doc: Y.Doc,
@@ -36,10 +65,11 @@ export function stopLabel(
   const record = Object.hasOwn(sr.stops, stop) ? sr.stops[stop] : undefined;
   if (record === undefined) return "";
   if (record.name !== "") return record.name;
-  if (record.view.kind === "frame") {
-    const name = elementName(doc, record.view.frame);
+  if (record.view.kind === "element") {
+    const name = elementName(doc, record.view.element);
     if (name !== "") return name;
   }
+  if (record.view.kind === "overview") return t("galatsa.routes:overview");
   return place > 0
     ? t("galatsa.routes:stop.untitled", { n: place })
     : t("galatsa.routes:stop.unused");

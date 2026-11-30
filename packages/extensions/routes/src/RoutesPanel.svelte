@@ -18,7 +18,13 @@
   // Types only: the editor's Svelte binding for custom panels.
   import type { PanelProps } from "@galatsa/editor";
   import { tick, untrack } from "svelte";
-  import { ROUTES, ROUTES_PANEL, routesCommandEnabled } from "./commands.ts";
+  import {
+    NEW_FRAMES_AS_SLIDES_SETTING,
+    PATH_TOOL,
+    ROUTES,
+    ROUTES_PANEL,
+    routesCommandEnabled,
+  } from "./commands.ts";
   import DraftField from "./DraftField.svelte";
   import {
     aspectOf,
@@ -26,7 +32,7 @@
     screenFormatOf,
     type ScreenFormat,
   } from "./format.ts";
-  import { liveRoutes, readRoutes, type StopsAndRoutes } from "./model.ts";
+  import { entryOrder, liveRoutes, readRoutes, type StopsAndRoutes } from "./model.ts";
   import {
     dropTarget,
     gapAt,
@@ -136,6 +142,73 @@
 
   function addOutside(stop: StopId): void {
     run(ROUTES.addVisit, model.route === null ? { stop } : { stop, route: model.route });
+  }
+
+  // -------------------------------------------------------------------------
+  // Editing the path on the canvas (docs/adr/0020)
+  // -------------------------------------------------------------------------
+
+  /** Whether the path is being edited on the canvas (the path tool is the current one). */
+  const editing = $derived.by(() => {
+    void context;
+    return services.tools.current() === PATH_TOOL;
+  });
+
+  /** "New frames become slides", the user's setting; read again after it is set here. */
+  let settingVersion = $state(0);
+  const newFrames = $derived.by(() => {
+    void context;
+    void settingVersion;
+    return services.settings.get(NEW_FRAMES_AS_SLIDES_SETTING) === true;
+  });
+
+  // -------------------------------------------------------------------------
+  // The less used choices, behind a button at the foot (so that the list keeps its room)
+  // -------------------------------------------------------------------------
+
+  let moreOpen = $state(false);
+  let moreButton = $state<HTMLButtonElement | null>(null);
+  let moreBox = $state<HTMLElement | null>(null);
+
+  /** An action in the box of choices: done, the box closes. */
+  function more(action: () => void): void {
+    action();
+    moreOpen = false;
+  }
+
+  /**
+   * Escape, wherever the keyboard is, closes the box first (and nothing
+   * else); from inside it, the keyboard goes back to its button.
+   */
+  function moreKey(event: KeyboardEvent): void {
+    if (!moreOpen || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const inside = moreBox?.contains(document.activeElement) === true;
+    moreOpen = false;
+    if (inside) moreButton?.focus();
+  }
+
+  function windowKey(event: KeyboardEvent): void {
+    dragKey(event);
+    moreKey(event);
+  }
+
+  /** A press outside the box and its button closes it. */
+  function outsideMore(event: PointerEvent): void {
+    if (!moreOpen) return;
+    const target = event.target as Node | null;
+    if (target !== null && (moreBox?.contains(target) || moreButton?.contains(target)))
+      return;
+    moreOpen = false;
+  }
+
+  /** Where a slide put last goes: after the last slide of the path shown. */
+  function lastPlace(): { route?: string; after?: string } {
+    const route = model.route;
+    if (route === null) return {};
+    const last = entryOrder(readRoutes(doc), route).at(-1);
+    return { route, ...(last !== undefined ? { after: last } : {}) };
   }
 
   // -------------------------------------------------------------------------
@@ -362,7 +435,7 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={dragKey} />
+<svelte:window onkeydowncapture={windowKey} onpointerdowncapture={outsideMore} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section class="panel" aria-labelledby="{uid}-title" onmousedown={keepFocus}>
@@ -387,7 +460,8 @@
       <p class="hint">{t("galatsa.routes:no-routes")}</p>
     {:else}
       <div class="field">
-        <label for="{uid}-route">{t("galatsa.routes:route")}</label>
+        <!-- Named for the screen reader only: the list shows the path. -->
+        <label class="sr-only" for="{uid}-route">{t("galatsa.routes:route")}</label>
         <select
           id="{uid}-route"
           value={model.route ?? ""}
@@ -404,12 +478,15 @@
       {#if model.route !== null}
         {@const route = model.route}
         <div class="field">
-          <label for="{uid}-route-name">{t("galatsa.routes:route.name")}</label>
+          <label class="sr-only" for="{uid}-route-name"
+            >{t("galatsa.routes:route.name")}</label
+          >
           {#key route}
             <DraftField
               id="{uid}-route-name"
               target={route}
               value={model.routeName}
+              placeholder={t("galatsa.routes:route.name")}
               oncommit={(id, name) => run(ROUTES.renameRoute, { route: id, name })}
             />
           {/key}
@@ -426,6 +503,14 @@
           >{t("galatsa.routes:delete-route")}</button
         >
       {/if}
+      <button
+        type="button"
+        class="edit"
+        aria-pressed={editing}
+        aria-keyshortcuts="P"
+        title={t("galatsa.routes:edit-path.description")}
+        onclick={act(() => run(ROUTES.editPath))}>{t("galatsa.routes:edit-path")}</button
+      >
     </div>
   </div>
 
@@ -494,38 +579,98 @@
   </div>
 
   <footer>
-    <div class="row">
-      <button type="button" onclick={act(() => run(ROUTES.addStopFromView))}
-        ><span class="plus" aria-hidden="true">+</span>{t(
-          "galatsa.routes:add-stop-from-view",
-        )}</button
-      >
-      {#if can(ROUTES.addStopsFromFrames)}
-        <button type="button" onclick={act(() => run(ROUTES.addStopsFromFrames))}
+    <div class="row main">
+      {#if editing}
+        <button
+          type="button"
+          onclick={act(() => run(ROUTES.addStopFromView, lastPlace()))}
           ><span class="plus" aria-hidden="true">+</span>{t(
-            "galatsa.routes:add-stops-from-frames",
+            "galatsa.routes:add-view-last",
+          )}</button
+        >
+        <button
+          type="button"
+          class="primary"
+          title={t("galatsa.routes:edit-path.hint")}
+          onclick={act(() => run(ROUTES.editPath))}
+          >{t("galatsa.routes:edit-path.done")}</button
+        >
+      {:else}
+        <button type="button" onclick={act(() => run(ROUTES.addStopFromView))}
+          ><span class="plus" aria-hidden="true">+</span>{t(
+            "galatsa.routes:add-stop-from-view",
           )}</button
         >
       {/if}
-    </div>
-    <div class="field inline">
-      <label for="{uid}-format">{t("galatsa.routes:screen-format")}</label>
-      <select
-        id="{uid}-format"
-        value={model.format}
-        onchange={(e) => {
-          run(ROUTES.setScreenFormat, {
-            format: e.currentTarget.value as ScreenFormat,
-          });
-          focusCanvas();
-        }}
+      <button
+        type="button"
+        class="more"
+        bind:this={moreButton}
+        aria-expanded={moreOpen}
+        aria-controls="{uid}-more"
+        aria-label={t("galatsa.routes:more")}
+        title={t("galatsa.routes:more")}
+        onclick={() => (moreOpen = !moreOpen)}
       >
-        {#each SCREEN_FORMATS as format (format)}
-          <option value={format}
-            >{t(`galatsa.routes:screen-format.${format.replace(":", "x")}`)}</option
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path d="M5 12h.01M12 12h.01M19 12h.01" />
+        </svg>
+      </button>
+      {#if moreOpen}
+        <div
+          id="{uid}-more"
+          class="more-options"
+          role="group"
+          aria-label={t("galatsa.routes:more")}
+          bind:this={moreBox}
+        >
+          {#if editing}
+            <p class="hint">{t("galatsa.routes:edit-path.hint")}</p>
+          {/if}
+          <button type="button" onclick={act(() => more(() => run(ROUTES.addOverview)))}
+            ><span class="plus" aria-hidden="true">+</span>{t(
+              "galatsa.routes:add-overview",
+            )}</button
           >
-        {/each}
-      </select>
+          <button
+            type="button"
+            disabled={!can(ROUTES.addStopsFromElements)}
+            onclick={act(() => more(() => run(ROUTES.addStopsFromElements)))}
+            ><span class="plus" aria-hidden="true">+</span>{t(
+              "galatsa.routes:add-stops-from-elements",
+            )}</button
+          >
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={newFrames}
+              onchange={(e) => {
+                run(ROUTES.setNewFramesAsSlides, { on: e.currentTarget.checked });
+                settingVersion++;
+              }}
+            />
+            {t("galatsa.routes:new-frames-as-slides")}
+          </label>
+          <div class="field inline">
+            <label for="{uid}-format">{t("galatsa.routes:screen-format")}</label>
+            <select
+              id="{uid}-format"
+              value={model.format}
+              onchange={(e) => {
+                run(ROUTES.setScreenFormat, {
+                  format: e.currentTarget.value as ScreenFormat,
+                });
+              }}
+            >
+              {#each SCREEN_FORMATS as format (format)}
+                <option value={format}
+                  >{t(`galatsa.routes:screen-format.${format.replace(":", "x")}`)}</option
+                >
+              {/each}
+            </select>
+          </div>
+        </div>
+      {/if}
     </div>
     {#if model.outside.length > 0}
       <details class="outside">
@@ -565,6 +710,11 @@
     justify-content: space-between;
     padding: 8px 8px 4px 12px;
   }
+  button.edit[aria-pressed="true"] {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #ffffff;
+  }
   h2 {
     margin: 0;
     font-size: 15px;
@@ -572,8 +722,8 @@
   .paths {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 0 12px 8px;
+    gap: 4px;
+    padding: 0 12px 6px;
     border-bottom: 1px solid #e2e8f0;
   }
   .scroller {
@@ -581,21 +731,77 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 8px 8px 8px 4px;
+    padding: 4px 8px 4px 4px;
   }
   footer {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 8px 12px;
     border-top: 1px solid #e2e8f0;
-    max-height: 45%;
-    overflow: auto;
+  }
+  .row.main {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .row.main > button:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+  button.more {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 6px;
+  }
+  button.more path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  button.more[aria-expanded="true"] {
+    background: #ede9fe;
+    border-color: #a78bfa;
+  }
+  /* Over the foot of the list, not in the panel's flow: opening it moves nothing. */
+  .more-options {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: calc(100% + 4px);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #ffffff;
+    box-shadow: 0 4px 16px rgb(15 23 42 / 18%);
+  }
+  .more-options .hint {
+    padding: 0;
   }
   .hint {
     margin: 0;
     padding: 0 8px;
     color: #64748b;
+  }
+  button.primary {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #ffffff;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .sr-only {
     position: absolute;
@@ -663,7 +869,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
   .slides.dragging {
     cursor: grabbing;
@@ -761,6 +967,8 @@
     color: #475569;
   }
   .outside ul {
+    max-height: 30vh;
+    overflow: auto;
     list-style: none;
     margin: 4px 0 0;
     padding: 0;

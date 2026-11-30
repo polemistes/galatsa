@@ -23,7 +23,7 @@
     routeSteps,
     routesUsing,
   } from "./model.ts";
-  import { slidesOf } from "./panel-model.ts";
+  import { followsLabel, slidesOf } from "./panel-model.ts";
   import { keepFocus, runCommand } from "./run-command.ts";
   import { speedOfTransition, STOP_SPEEDS, type StopSpeed } from "./speed.ts";
   import { currentChoice, watchChoice } from "./state.ts";
@@ -61,14 +61,7 @@
     let visits = 0;
     for (const route of liveRoutes(sr))
       for (const s of routeSteps(sr, route)) if (s.stop === chosen.stop) visits++;
-    let follows: string;
-    if (stop.view.kind === "frame") {
-      const name = elementName(doc, stop.view.frame);
-      follows =
-        name === ""
-          ? t("galatsa.routes:follows-frame.untitled")
-          : t("galatsa.routes:follows-frame", { name });
-    } else follows = t("galatsa.routes:follows-fixed");
+    const follows = followsLabel(doc, stop.view, t);
     return {
       route: choice.route,
       chosen,

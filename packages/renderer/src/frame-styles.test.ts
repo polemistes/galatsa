@@ -6,7 +6,7 @@
 // box; a clipping ellipse clips to the ellipse, and what it clips away is
 // not hit.
 
-import { FRAME_TYPE, type FrameData } from "@galatsa/core";
+import { FRAME_TYPE, type Element, type FrameData } from "@galatsa/core";
 import { describe, expect, it } from "vitest";
 import { CanvasRenderer } from "./renderer.ts";
 import { sceneFromSnapshot } from "./scene.ts";
@@ -23,7 +23,9 @@ function setup(data: FrameData, inside = true) {
     sceneFromSnapshot({
       elements: record([
         ["F", box(FRAME_TYPE, 100, 50, 200, 100, { data: data as never })],
-        ...(inside ? ([["a", box(RECT, 0, 0, 20, 20, { parent: "F" })]] as const) : []),
+        ...(inside
+          ? [["a", box(RECT, 0, 0, 20, 20, { parent: "F" })] as [string, Element]]
+          : []),
       ]),
     }),
   );

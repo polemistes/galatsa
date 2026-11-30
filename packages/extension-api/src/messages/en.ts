@@ -17,4 +17,6 @@ export default {
   "problem.activate-failed": "The extension {extension} could not be started.",
   "problem.shortcut-conflict":
     "The shortcut {shortcut} is used by two commands; {ignored} does not get it.",
+  "follow-up.failed":
+    "Done, but something an extension adds to it could not be done and was left out.",
 };
