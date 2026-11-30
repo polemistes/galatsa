@@ -12,6 +12,8 @@
   import {
     changeField,
     ColorDrag,
+    PROPERTIES_LIMIT,
+    propertiesHint,
     propertiesModel,
     type PropertyField,
   } from "./properties.ts";
@@ -24,6 +26,7 @@
     new Watched(editorChanges(editor), () => propertiesModel(editor)),
   );
   const sections = $derived(model.current);
+  const hint = $derived(propertiesHint(editor, sections));
 
   /** The colour being dragged (not shown, so not reactive state). */
   const colorDrag = $derived(new ColorDrag(editor));
@@ -118,8 +121,12 @@
 </script>
 
 <aside class="galatsa-properties" aria-label={t("editor:properties.label")}>
-  {#if sections.length === 0}
+  {#if hint === "select"}
     <p class="hint">{t("editor:properties.hint")}</p>
+  {:else if hint === "tooMany"}
+    <p class="hint">{t("editor:properties.tooMany", { limit: PROPERTIES_LIMIT })}</p>
+  {:else if hint === "noFields"}
+    <p class="hint">{t("editor:properties.noFields")}</p>
   {/if}
   {#each sections as section (section.type)}
     <section>

@@ -12,7 +12,14 @@ import { TEXT_COMMANDS, TEXT_TYPE, textExtension } from "@galatsa/extension-text
 import { describe, expect, it } from "vitest";
 import { loadExtensions } from "../extensions.ts";
 import { testEditor, testI18n } from "../test-support.ts";
-import { changeField, ColorDrag, FieldGesture, propertiesModel } from "./properties.ts";
+import {
+  changeField,
+  ColorDrag,
+  FieldGesture,
+  PROPERTIES_LIMIT,
+  propertiesHint,
+  propertiesModel,
+} from "./properties.ts";
 
 function setup(mode: "quick" | "advanced" = "quick") {
   const i18n = testI18n();
@@ -191,5 +198,23 @@ describe("the properties panel", () => {
     expect(data(a).fill).toBe("#111111");
     expect(editor.undo.undoStack.length).toBe(steps);
     expect(editor.isEnabled("galatsa.basics/delete", { ids: [a] })).toBe(true);
+  });
+
+  it("says why it shows no fields: nothing selected, too much selected, or nothing with fields", () => {
+    const { editor, shape } = setup();
+    const hint = () => propertiesHint(editor, propertiesModel(editor));
+    expect(hint()).toBe("select");
+    const frame = editor.run<string>("galatsa.basics/frame", {
+      rect: { x: 0, y: 0, w: 100, h: 100 },
+      parent: null,
+    });
+    expect(frame.ok).toBe(true);
+    editor.services.selection.set([frame.ok ? frame.value : ""]);
+    expect(hint()).toBe("noFields");
+    const many = Array.from({ length: PROPERTIES_LIMIT + 1 }, () => shape("rect"));
+    editor.services.selection.set(many);
+    expect(hint()).toBe("tooMany");
+    editor.services.selection.set(many.slice(0, 2));
+    expect(hint()).toBeNull();
   });
 });

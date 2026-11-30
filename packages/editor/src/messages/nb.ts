@@ -125,6 +125,9 @@ export default {
   "present.menu": "Flere måter å presentere på",
   "open.pickFailed": "Filvelgeren kunne ikke åpnes.",
   "open.readFailed": "Fila kunne ikke leses.",
+  "properties.tooMany":
+    "Over {limit} elementer er valgt: velg færre for å se og endre egenskapene.",
+  "properties.noFields": "Det som er valgt, har ingen egenskaper å endre her.",
 
   // Empty canvas and the toolbar over the selection (F1-26).
   "canvasMenu.newFrame": "Ny ramme her",

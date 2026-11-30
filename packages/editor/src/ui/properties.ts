@@ -47,6 +47,22 @@ export interface PropertySection {
 /** More selected elements than this are not read for the panel (select all on a large canvas). */
 export const PROPERTIES_LIMIT = 500;
 
+/**
+ * What the panel says when it shows no fields: nothing is selected (how to
+ * get properties), more is selected than it reads, or what is selected has
+ * no fields here (a frame, a group, an element of a missing extension).
+ * Null when it shows fields.
+ */
+export function propertiesHint(
+  editor: Editor,
+  sections: readonly PropertySection[],
+): "select" | "tooMany" | "noFields" | null {
+  if (sections.length > 0) return null;
+  const count = editor.selection.length;
+  if (count === 0) return "select";
+  return count > PROPERTIES_LIMIT ? "tooMany" : "noFields";
+}
+
 function same(a: Json, b: Json): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)

@@ -128,6 +128,9 @@ export default {
   "present.menu": "More ways to present",
   "open.pickFailed": "The file chooser could not be opened.",
   "open.readFailed": "The file could not be read.",
+  "properties.tooMany":
+    "More than {limit} elements are selected: select fewer to see and change their properties.",
+  "properties.noFields": "What is selected has no properties to change here.",
 
   // Empty canvas and the toolbar over the selection (F1-26).
   "canvasMenu.newFrame": "New frame here",
