@@ -1,4 +1,4 @@
-# 00NN Navigation and the user's settings
+# 0017 Navigation and the user's settings
 
 - Status: proposed
 - Date: 2026-11-30
@@ -59,7 +59,7 @@ The first two are `NAVIGATION_SETTING` (`"mouse"` or `"trackpad"`) and `MOTION_S
 
 ### The motion preference in the extension interface
 
-A jump to a slide while editing is the routes extension's, and the extension has no access to the program's settings. `EditorServices` gets `motion: MotionService`, whose `preference()` gives the user's `MotionPreference`; the jump resolves its comfort settings with it and the system's setting, as a presentation does. The addition is additive. `MotionPreference` is the same union as the transitions extension's type of that name.
+A jump to a slide while editing is the routes extension's, and the extension has no access to the program's settings. `EditorServices` gets `motion: MotionService`, whose `preference()` gives the user's `MotionPreference`; the jump resolves its comfort settings with it and the system's setting, as a presentation does, and so does whether the system is the reason (`reducedBySystem`): the message shown when a jump cuts for that reason points to Settings > Motion. The addition is additive. `MotionPreference` is defined once, beside `ComfortSettings` in the interface's main entry, and the transitions extension uses it.
 
 ## Consequences
 

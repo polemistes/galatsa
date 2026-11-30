@@ -61,7 +61,7 @@ export default {
   "copy-stop-for-route.step": "eget bilde for sti",
   "go-to-stop": "Gå til bildet",
   "jump.reduced-motion":
-    "Kameraet hopper til bildet i stedet for å fly, fordi systemet ber om redusert bevegelse (bevegelsesfri modus).",
+    "Kameraet hopper til bildet i stedet for å fly, fordi systemet ber om redusert bevegelse (bevegelsesfri modus). Du kan endre det under Innstillinger > Bevegelse.",
   present: "Presenter",
   "present-from-here": "Presenter fra valgt bilde",
   "present.hint":

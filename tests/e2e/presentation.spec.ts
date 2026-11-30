@@ -1194,6 +1194,7 @@ test("when the system asks for reduced motion, the editor and the presentation s
   await expect(notice).toContainText(
     "The camera jumps to the slide instead of flying, because the system asks for reduced motion.",
   );
+  await expect(notice).toContainText("Settings > Motion");
   await notice.getByRole("button").click();
   await expect(notice).toHaveCount(0);
   // Only once.
