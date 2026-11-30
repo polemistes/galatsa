@@ -5,7 +5,7 @@
 // docs/adr/0001-document-model-and-file-format.md.
 
 import { compareOrdered } from "./order.ts";
-import { Resolver, type Point } from "./resolve.ts";
+import { Resolver, isBackgroundEnvelope, type Point } from "./resolve.ts";
 import { rotatedBounds, unionRect } from "./geometry.ts";
 import { revisionDigest } from "./digest.ts";
 import {
@@ -199,7 +199,14 @@ function workOutContentBounds(resolver: Resolver): Rect | null {
       const local = resolver.localPosition(id);
       const x = ox + local.x;
       const y = oy + local.y;
-      if (!gone && element.type !== GROUP_TYPE && element.size) {
+      // A background (an image used as one) is not content: an overview
+      // shows what was put on it.
+      if (
+        !gone &&
+        element.type !== GROUP_TYPE &&
+        element.size &&
+        !isBackgroundEnvelope(element)
+      ) {
         const box = rotatedBounds(
           { x, y, w: element.size.w, h: element.size.h },
           element.rot ?? 0,

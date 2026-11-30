@@ -17,6 +17,7 @@
 //   of the same origin can show (the notes are another window).
 
 import type { ElementId } from "@galatsa/core";
+import type { Fill } from "@galatsa/extension-api";
 import { CanvasRenderer, type Region, type RendererOptions } from "./renderer.ts";
 import type { SceneSource } from "./scene.ts";
 
@@ -286,6 +287,18 @@ export class Thumbnails {
   changed(ids: Iterable<ElementId>): void {
     if (this.#disposed) return;
     this.#renderer.applyChanges(ids);
+    this.#epoch++;
+    this.#kick(this.#settle);
+  }
+
+  /**
+   * The canvas's background changed (docs/adr/0021): every picture shows it,
+   * so each is drawn again a little later. The same background changes nothing.
+   */
+  setBackground(background: Fill | null): void {
+    if (this.#disposed) return;
+    if (JSON.stringify(background) === JSON.stringify(this.#renderer.background)) return;
+    this.#renderer.setBackground(background);
     this.#epoch++;
     this.#kick(this.#settle);
   }

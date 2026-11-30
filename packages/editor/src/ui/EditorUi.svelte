@@ -21,6 +21,8 @@
     PANEL_MIN_WIDTH,
     START_PANEL_WIDTH_SETTING,
   } from "../user-settings.ts";
+  import { BACKGROUND_DIALOG } from "../background.ts";
+  import BackgroundDialog from "./BackgroundDialog.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import DocumentBar from "./DocumentBar.svelte";
   import EditorNotice from "./EditorNotice.svelte";
@@ -115,6 +117,17 @@
     return new Watched(panelChanges(editor), () => columnPanels(editor, "start"));
   });
   const startPanels = $derived(start?.current ?? { shown: [], folded: [] });
+
+  // The background dialog, opened by "Change the background …" through the
+  // panel service (docs/adr/0021).
+  const backgroundDialog = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () =>
+      editor.services.panels.isOpen(BACKGROUND_DIALOG),
+    );
+  });
+  const backgroundOpen = $derived(backgroundDialog?.current ?? false);
   /** The start column: its panels, a narrow edge to unfold them, or nothing. */
   const startState = $derived(
     startPanels.shown.length > 0
@@ -276,6 +289,16 @@
       </div>
       <ZoomControls {editor} settings={app.settings} bind:width={zoomWidth} />
     {/key}
+  {/if}
+  {#if backgroundOpen && shellEditor !== null}
+    {@const editor = shellEditor}
+    <BackgroundDialog
+      {editor}
+      onclose={() => {
+        editor.services.panels.close(BACKGROUND_DIALOG);
+        editor.focusCanvas();
+      }}
+    />
   {/if}
   {#if appState.editor !== null}
     <ContextMenu editor={appState.editor} />

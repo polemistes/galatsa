@@ -299,6 +299,13 @@ export interface ElementBase {
 }
 
 export const FRAME_TYPE = "core/frame";
+
+/**
+ * The element `ext` slot that marks an element as a background (an image
+ * used as a background): the editor's pointer passes over it as over empty
+ * canvas, and the overview leaves it out.
+ */
+export const BACKGROUND_SLOT = "core.background";
 export const GROUP_TYPE = "core/group";
 
 /** A frame: a named, visible rectangle that contains elements and can be a stop. */
@@ -307,12 +314,27 @@ export interface FrameElement extends ElementBase {
   size: Size;
 }
 
+/**
+ * A fill (docs/adr/0021): a colour "#rrggbb" or "#rrggbbaa", or a gradient
+ * between two such colours, straight (angle in degrees, 0 up, clockwise) or
+ * round. The extension interface reads and checks it (`readFill`, `Fill`).
+ */
+export type FillValue =
+  | string
+  | {
+      readonly kind: "linear";
+      readonly from: string;
+      readonly to: string;
+      readonly angle: number;
+    }
+  | { readonly kind: "radial"; readonly from: string; readonly to: string };
+
 /** Keys of a frame's `data` defined by core. Others may be added later. */
 export interface FrameData {
   /** Clip children to the frame's rectangle. */
   clip?: boolean;
-  /** CSS color of the background, or null for none. */
-  fill?: string | null;
+  /** The background: a fill, or null for none. */
+  fill?: FillValue | null;
   /** CSS color of the outline, or null for none. */
   stroke?: string | null;
 }

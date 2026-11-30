@@ -22,6 +22,12 @@ describe("slides that follow an element, and the overview", () => {
           size: { w: 200, h: 100 },
         }),
         far: element({ pos: { x: 1000, y: 500, space: null }, size: { w: 100, h: 100 } }),
+        // A background (an image used as one) is not content: the overview leaves it out.
+        back: element({
+          pos: { x: -5000, y: -5000, space: null },
+          size: { w: 20000, h: 20000 },
+          ext: { "core.background": true },
+        }),
       },
       stops: {
         follows: stop({ kind: "element", element: "box", padding: 0.1 }),

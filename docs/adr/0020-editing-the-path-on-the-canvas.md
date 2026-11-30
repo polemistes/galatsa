@@ -30,7 +30,7 @@ A stop's view is one of three ([0001](0001-document-model-and-file-format.md), s
 
 - **`{kind: "element", element, padding}`** replaces the frame view. It shows the upright rectangle around any element: a frame's or another sized element's box, turned by its rotation (so a turned element is shown with the upright rectangle around it), or the members a group shows. It is in the element's parent's space, so it follows the element when it moves, turns or changes size, and the camera anchors near it. The padding is a share of the larger side: the editor gives a frame none and other elements 10 % (`defaultElementPadding`).
 - **`{kind: "rect", space, x, y, w, h}`**, a free area, as before.
-- **`{kind: "overview", padding}`** shows all the content (`contentBounds`: the union of the turned boxes of every sized element the user sees, frames and what is in them included) with 5 % padding, in root space, worked out each time it is shown. An empty canvas shows nothing, and the slide is skipped, as a slide whose element is missing entirely.
+- **`{kind: "overview", padding}`** shows all the content (`contentBounds`: the union of the turned boxes of every sized element the user sees, frames and what is in them included, backgrounds left out: an image used as a background, [0021](0021-colours-and-the-canvas-background.md), is not content, and may be far larger than it) with 5 % padding, in root space, worked out each time it is shown. An empty canvas shows nothing, and the slide is skipped, as a slide whose element is missing entirely.
 
 `stopRegion` works out each from the document as it is (`viewRegion`); the player, the thumbnails, the jumps and the presentation all go through it, so they agree. Copying, pasting, tidying up and an export for sharing treat an element slide as they treated a frame slide (a slide whose element is gone and not copied becomes a free area showing the same place). The overview needs nothing of the sort: it is the same in any document.
 
@@ -104,6 +104,7 @@ These were decided by Claude, not by the users, and can be changed when they hav
 - A follow-up that fails leaves the command it follows done without it, with a message.
 - A free area moved or resized takes the space of the innermost frame that holds all of it.
 - A region of no size at all (an element of 0 × 0) is shown as a square of 100 units.
+- Backgrounds ([0021](0021-colours-and-the-canvas-background.md)) are empty canvas for the path tool (a click on one adds nothing, a drag moves the canvas, as everywhere), and the overview leaves them out.
 - A double click edits no text while the path is edited.
 
 ## Known limitations

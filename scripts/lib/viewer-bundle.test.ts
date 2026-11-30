@@ -93,15 +93,13 @@ const LIMIT = 100_000;
  * renderer's in-place editing, which came with F1-08, was taken out of it.
  * The speed per stop (E12) and the motion sickness guard (E13) then took the
  * core to 167 kB (the whole player 343 kB, the bundle without it 94 kB), and
- * its ceiling was raised to 175 kB.
- *
- * Slides that follow any element and the overview slide (docs/adr/0020),
- * with the area kept for a deleted group and the follow-up message of the
- * extension interface, took the whole player to 351 kB; its ceiling was
- * raised to 355 kB.
+ * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
+ * background (docs/adr/0021) took the whole player to 352 kB, and slides
+ * that follow any element and the overview slide (docs/adr/0020) with
+ * them to 363 kB; its ceiling is 370 kB until the budget is decided.
  */
 const PLAYER_CORE_CEILING = 175_000;
-const PLAYER_CEILING = 355_000;
+const PLAYER_CEILING = 370_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

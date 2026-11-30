@@ -9,6 +9,7 @@
 
 import type { AssetId, Rect, YTextValue } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
+import type { Fill } from "./fill.ts";
 import type { Label } from "./ids.ts";
 
 /** A colour in CSS syntax, for example "#1e293b" or "rgb(30 41 59 / 50%)". */
@@ -114,7 +115,12 @@ export interface DrawContext {
   readonly scale: number;
   readonly detail: DetailLevel;
   createPath(): Path;
-  fill(path: Path, color: Color): void;
+  /**
+   * Fills `path` with a colour or a gradient (fill.ts). A gradient spans
+   * `box`, in the coordinates being drawn (an element's whole box, say), or
+   * the path's bounds when no box is given.
+   */
+  fill(path: Path, fill: Fill, box?: Rect): void;
   stroke(path: Path, style: StrokeStyle): void;
   /** Runs `draw` with the opacity multiplied by `alpha` (0 to 1). */
   withOpacity(alpha: number, draw: () => void): void;

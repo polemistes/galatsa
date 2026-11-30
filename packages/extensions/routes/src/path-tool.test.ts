@@ -9,7 +9,8 @@
 // world unit.
 
 import { fitToAspect, type ElementId, type Rect } from "@galatsa/core";
-import { addStop, insertRouteEntry, setStopView } from "@galatsa/core/ydoc";
+import { BACKGROUND_SLOT } from "@galatsa/core";
+import { addStop, insertRouteEntry, setExt, setStopView } from "@galatsa/core/ydoc";
 import { Editor, loadExtensions, menuEntries, openContextMenu } from "@galatsa/editor";
 import { BASICS } from "@galatsa/extension-basics";
 import { fixturesExtension, visibleState } from "@galatsa/extension-basics/testing";
@@ -603,6 +604,29 @@ describe("the path tool, after the review", () => {
     t.editor.services.camera.set({ space: null, cx: 500, cy: 400, zoom: 3 });
     noStep(t, () => key(t, "Delete"));
     expect(pathPicture(t.doc).outside).toHaveLength(1);
+  });
+});
+
+describe("backgrounds", () => {
+  it("are empty canvas for the path tool, and the overview leaves them out", () => {
+    const t = setup();
+    const back = t.shape(-1000, -1000, 4000, 3000);
+    setExt(t.doc, back, BACKGROUND_SLOT, true);
+    const s = t.shape(400, 300, 100, 100);
+    t.edit();
+    // A click on the background, away from the shape: no slide.
+    noStep(t, () => click(t, 100, 100));
+    expect(t.steps()).toEqual([]);
+    oneStep(t, "a click on the shape on the background", () => click(t, 420, 320));
+    expect(t.follows()).toEqual([s]);
+    const overview = t.must<AddedStop>(ROUTES.addOverview);
+    // The shape alone, with 5 % around it.
+    expect(regionOf(t.doc, readRoutes(t.doc), overview.stop)!.rect).toEqual({
+      x: 395,
+      y: 295,
+      w: 110,
+      h: 110,
+    });
   });
 });
 

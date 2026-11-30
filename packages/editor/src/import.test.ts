@@ -19,6 +19,7 @@ import {
   MAX_IMPORT_BYTES,
   type ImportFile,
 } from "./import.ts";
+import { backgroundElements, backgroundName } from "./background.ts";
 import { testEditor } from "./test-support.ts";
 
 function png(width: number, height: number, salt = 0): Uint8Array {
@@ -156,6 +157,26 @@ describe("importing files", () => {
     expect(access.assets.size).toBe(1);
     expect(made()).toBe(1);
     expect(access.previews.get(elements[0]!.data.asset as AssetId)!.length).toBe(3);
+  });
+
+  it("imports an image as a background filling what is seen, as one undo step", async () => {
+    const { editor } = editorWithStore();
+    const steps = editor.undo.undoStack.length;
+    expect(await editor.importBackground(file("back.png", png(200, 100)))).toBe(true);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    const [back] = backgroundElements(editor);
+    expect(back).toBeDefined();
+    expect(backgroundName(editor.doc, back!.id)).toBe("back.png");
+    // The view is 1000 x 800 about (500, 400): 1600 x 800 covers it.
+    const element = toSnapshot(editor.doc).elements[back!.id] as ExtensionElement;
+    expect(element.size.w).toBeCloseTo(1600);
+    expect(element.size.h).toBeCloseTo(800);
+    expect(element.pos.x).toBeCloseTo(-300);
+    expect(editor.selection).toEqual([]);
+    expect(await editor.importBackground(file("notes.bin", new Uint8Array([7, 7])))).toBe(
+      false,
+    );
+    expect(editor.notice?.message).toBe("editor:import.unsupported");
   });
 
   it("says which files no importer takes", async () => {

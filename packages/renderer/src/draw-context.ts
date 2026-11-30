@@ -8,8 +8,8 @@
 
 import type { Rect } from "@galatsa/core";
 import type {
-  Color,
   DetailLevel,
+  Fill,
   DrawContext,
   ImageState,
   Label,
@@ -126,13 +126,13 @@ export class CanvasDrawContext implements DrawContext {
     return new RecordedPath();
   }
 
-  fill(path: Path, color: Color): void {
+  fill(path: Path, fill: Fill, box?: Rect): void {
     if (!(path instanceof RecordedPath)) return;
     paintPath(
       this.#env.state,
       path,
       this.#matrix,
-      { kind: "fill", color },
+      box === undefined ? { kind: "fill", fill } : { kind: "fill", fill, box },
       this.#env.view,
     );
   }

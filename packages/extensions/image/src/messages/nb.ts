@@ -17,6 +17,8 @@ export default {
   "crop-reset": "Vis hele bildefilen",
   "crop-reset.step": "visning av hele bildefilen",
   "crop-tool": "Beskjær",
+  "use-as-background": "Bruk som bakgrunn",
+  "use-as-background.step": "bakgrunnsbilde",
   missing: "Bildefilen mangler",
   files: "Bildefiler",
   "file-type.png": "PNG-bildefil",

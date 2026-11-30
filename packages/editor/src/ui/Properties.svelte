@@ -8,7 +8,10 @@
 -->
 <script lang="ts">
   import type { Json } from "@galatsa/core";
+  import { readFill, type Fill } from "@galatsa/extension-api";
+  import { SET_PALETTE_COLOR } from "../background.ts";
   import type { Editor } from "../editor.ts";
+  import ColorPicker from "./ColorPicker.svelte";
   import {
     changeField,
     ColorDrag,
@@ -27,6 +30,10 @@
   );
   const sections = $derived(model.current);
   const hint = $derived(propertiesHint(editor, sections));
+  const palette = $derived(
+    new Watched(editorChanges(editor), () => editor.palette.join(" ")),
+  );
+  const colors = $derived(palette.current.split(" "));
 
   /** The colour being dragged (not shown, so not reactive state). */
   const colorDrag = $derived(new ColorDrag(editor));
@@ -42,30 +49,18 @@
     return () => drag.cancel();
   });
 
-  /**
-   * The picker closed without a choice (Escape, or the colour it had taken
-   * again, sends no change), or the field lost the focus: the preview is
-   * dropped once the focus has gone elsewhere.
-   */
-  function leaveColor(event: FocusEvent): void {
-    const input = event.currentTarget as HTMLInputElement;
-    setTimeout(() => {
-      if (document.activeElement !== input) colorDrag.cancel();
-    }, 0);
+  /** A field's value as the colour picker shows it: a fill, or null for none. */
+  function fillOf(value: Json): Fill | null {
+    return readFill(value) ?? null;
+  }
+
+  /** A colour of the palette changed from a picker: one undo step. */
+  function setPalette(index: number, color: string): void {
+    editor.run(SET_PALETTE_COLOR, { index, color });
   }
 
   function fieldId(type: string, field: PropertyField): string {
     return `galatsa-field-${type}-${field.key}`.replace(/[^A-Za-z0-9_-]/g, "-");
-  }
-
-  /** A colour as a colour input takes it (#rrggbb). */
-  function hex(value: Json): string {
-    if (typeof value !== "string") return "#000000";
-    if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
-    const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
-    if (short !== null)
-      return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
-    return "#000000";
   }
 
   function setNumber(field: PropertyField, event: Event): void {
@@ -82,17 +77,9 @@
     changeField(editor, field, clamped);
   }
 
-  function previewColor(field: PropertyField, event: Event): void {
-    colorDrag.preview(field, (event.currentTarget as HTMLInputElement).value);
-  }
-
-  function commitColor(field: PropertyField, event: Event): void {
-    colorDrag.commit(field, (event.currentTarget as HTMLInputElement).value);
-  }
-
-  function setNone(field: PropertyField, event: Event): void {
-    const none = (event.currentTarget as HTMLInputElement).checked;
-    changeField(editor, field, none ? null : hex(field.value ?? "#000000"));
+  /** The swatch's name; the picker adds what it shows (a colour, a gradient, none). */
+  function colorLabel(field: PropertyField): string {
+    return t(field.label);
   }
 
   function setChoice(field: PropertyField, event: Event): void {
@@ -158,28 +145,25 @@
               {#if control.unit !== undefined}
                 <span class="unit">{t(control.unit)}</span>
               {/if}
-            {:else if control.kind === "color"}
-              <input
+            {:else if control.kind === "color" || control.kind === "fill"}
+              <ColorPicker
                 {id}
-                type="color"
-                value={hex(field.value)}
-                disabled={field.value === null && !field.mixed}
-                oninput={(event) => previewColor(field, event)}
-                onchange={(event) => commitColor(field, event)}
-                onblur={leaveColor}
+                {t}
+                kind={control.kind}
+                value={fillOf(field.value)}
+                mixed={field.mixed}
+                allowNone={control.allowNone ?? false}
+                palette={colors}
+                label={colorLabel(field)}
+                onpreview={(value) => colorDrag.preview(field, value)}
+                oncommit={(value) => colorDrag.commit(field, value)}
+                oncancel={() => colorDrag.cancel()}
+                onpalette={setPalette}
               />
-              {#if control.allowNone}
-                <label class="none">
-                  <input
-                    type="checkbox"
-                    checked={field.value === null && !field.mixed}
-                    onchange={(event) => setNone(field, event)}
-                  />
-                  {t("editor:properties.none")}
-                </label>
-              {/if}
               {#if field.mixed}
                 <span class="mixed">{t("editor:properties.mixed")}</span>
+              {:else if field.value === null}
+                <span class="mixed">{t("editor:properties.none")}</span>
               {/if}
             {:else if control.kind === "select"}
               <select
@@ -277,19 +261,6 @@
   }
   input[type="number"] {
     width: 5.5rem;
-  }
-  input[type="color"] {
-    width: 40px;
-    height: 28px;
-    padding: 1px 2px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: #fff;
-  }
-  .none {
-    display: flex;
-    align-items: center;
-    gap: 4px;
   }
   .mixed,
   .unit {

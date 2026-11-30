@@ -135,18 +135,20 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    */
   readonly selectionToolbar?: SelectionToolbarButton;
   /**
-   * Offered in the context menu of the selection (a right click on an
-   * element or a frame, docs/adr/0020), after the editor's own entries. The
-   * entry runs the command the way a shortcut does, with the selection as its
-   * elements (`{ ids }`), and is greyed out when the command would be refused.
+   * An entry in the context menu of a selection (a right click on an
+   * element or a frame), after the editor's own entries: "Use as background"
+   * on an image (docs/adr/0021), "Add to the path" and "Zoom here"
+   * (docs/adr/0020). It runs the command the way a shortcut does, with the
+   * selection as its elements (`{ ids }`), and is shown only while the mode
+   * offers the command, `visible` allows it and the command would be
+   * accepted for the selection.
    */
   readonly selectionMenu?: SelectionMenuEntry;
   /**
    * Makes this command a follow-up of another (docs/adr/0020): each time the
    * command with this id has run and succeeded, from anywhere, this one runs
    * right after it, in the same undo step, with `{ args, result }` of the
-   * command it follows as its arguments, if `enabled` allows it then. A
-   * follow-up that throws makes the command it follows fail as a whole.
+   * command it follows as its arguments, if `enabled` allows it then.
    */
   readonly follows?: ContributionId;
   /**
@@ -216,14 +218,15 @@ export interface SelectionToolbarButton {
   readonly label?: Label;
 }
 
-/** A command's entry in the context menu of the selection (`CommandDefinition.selectionMenu`). */
+/** A command's entry in the context menu of a selection (`CommandDefinition.selectionMenu`). */
 export interface SelectionMenuEntry {
   /**
-   * Entries with the same group stand together in the menu, groups in the
-   * order their first command was registered. Default: a group of its own.
+   * Entries with the same group stand together, after the editor's own,
+   * groups in the order their first command was registered. Default: a
+   * group of its own.
    */
   readonly group?: string;
-  /** The menu entry's text; default: the command's `label`. */
+  /** The entry's text; default: the command's `label`. */
   readonly label?: Label;
 }
 

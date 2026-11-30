@@ -25,10 +25,15 @@ import {
   slotsOf,
   yLookup,
 } from "@galatsa/core/ydoc";
-import { defineCommand, type CommandContext } from "@galatsa/extension-api/editing";
+import {
+  defineCommand,
+  isBackground,
+  type CommandContext,
+} from "@galatsa/extension-api/editing";
 import type * as Y from "yjs";
 import {
   backToFront,
+  backgroundsToBack,
   canTarget,
   canTargetAll,
   isFiniteNumber,
@@ -366,8 +371,19 @@ export const removeFrame = defineCommand<{ readonly ids: readonly ElementId[] },
   execute(ctx, args) {
     const ids = readFrames(ctx, args) ?? refuse("remove-frame");
     for (const id of ids) dissolve(ctx.doc, id);
-    const r = resolve(ctx);
-    ctx.services.selection.set(ids.flatMap((id) => r.logicalChildren(id)));
+    // What was in them, except backgrounds (docs/adr/0021): those go to the
+    // back of where they are now, so that they cover nothing that lay behind
+    // the container, and are not selected.
+    let r = resolve(ctx);
+    const inside = ids.flatMap((id) => r.logicalChildren(id));
+    backgroundsToBack(
+      ctx,
+      inside.filter((id) => isBackground(ctx, id)),
+    );
+    r = resolve(ctx);
+    ctx.services.selection.set(
+      inside.filter((id) => r.get(id) !== undefined && !isBackground(ctx, id)),
+    );
   },
 });
 

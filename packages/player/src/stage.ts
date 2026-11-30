@@ -12,7 +12,7 @@
 //   touched.
 
 import type { ElementId } from "@galatsa/core";
-import type { Label, ViewHost } from "@galatsa/extension-api";
+import { sameFill, type Fill, type Label, type ViewHost } from "@galatsa/extension-api";
 import type { MessageValues } from "@galatsa/i18n";
 import {
   CanvasRenderer,
@@ -32,8 +32,8 @@ export interface StageOptions {
   readonly assets?: SceneAssets;
   /** Looks up text that elements draw themselves. */
   readonly t: (label: Label, values?: MessageValues) => string;
-  /** CSS colour behind everything; default white. */
-  readonly background?: string;
+  /** What is behind everything, over the whole screen (docs/adr/0021); default white. */
+  readonly background?: Fill;
   /** Something changed outside `draw` (the size, an image that arrived): draw again. */
   readonly onInvalidate: () => void;
 }
@@ -121,6 +121,13 @@ export class Stage {
   get screen(): Screen {
     const { width, height } = this.renderer.viewport;
     return { width, height };
+  }
+
+  /** The canvas's background changed: drawn again with the next `draw`. The same changes nothing. */
+  setBackground(background: Fill): void {
+    if (sameFill(background, this.renderer.background)) return;
+    this.renderer.setBackground(background);
+    this.invalidate();
   }
 
   /** What is drawn is out of date: the next `draw` draws everything again. */

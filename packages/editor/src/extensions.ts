@@ -6,8 +6,9 @@
 // program names none), then the editor's navigation commands (navigation.ts),
 // then the built-in transitions (viewing only: what a presentation plays
 // between stops, docs/adr/0015), then the frame panel (rename.ts,
-// docs/adr/0014), then the program's other extensions. The basics come
-// first so that they keep
+// docs/adr/0014), then the program's other extensions, and last the
+// canvas's background and the palette (background.ts, docs/adr/0021). The
+// basics come first so that they keep
 // their shortcuts when another extension claims the same one ("select all" in
 // the selection sketch, say): the first registered keeps a shortcut. The
 // selection tool gets keys before the navigation's shortcuts (the arrow keys
@@ -29,6 +30,7 @@ import type { I18n } from "@galatsa/i18n";
 import { storageMessages } from "@galatsa/storage";
 import { editorMessages } from "./messages/index.ts";
 import { navigationExtension } from "./navigation.ts";
+import { canvasExtension } from "./background.ts";
 import { framesExtension } from "./rename.ts";
 
 export interface LoadedExtensions {
@@ -61,6 +63,9 @@ export function loadExtensions(
     transitionsExtension,
     framesExtension,
     ...extensions,
+    // After the program's extensions, so that "Change the background …"
+    // comes last in the canvas's menu and the toolbar.
+    canvasExtension,
   ]);
   const followProblems = host.commands.followProblems();
   for (const problem of followProblems)

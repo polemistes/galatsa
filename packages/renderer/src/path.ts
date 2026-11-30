@@ -16,9 +16,21 @@
 // stroke is clipped segment by segment (Liang–Barsky), and a dashed stroke keeps
 // its dash phase. Joins and caps at the cuts lie outside the visible area.
 
-import type { Path as PathInterface, StrokeStyle } from "@galatsa/extension-api";
+import type { Rect } from "@galatsa/core";
+import type { Fill, Path as PathInterface, StrokeStyle } from "@galatsa/extension-api";
 import type { CanvasState } from "./canvas.ts";
+import { setFill } from "./paint.ts";
 import type { Matrix } from "./transform.ts";
+
+const IDENTITY: Matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+
+/** The bounds of a path in its own coordinates. */
+export function localBounds(path: RecordedPath): Rect {
+  const [x0, y0, x1, y1] = deviceBounds(path, IDENTITY);
+  return Number.isFinite(x0)
+    ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+    : { x: 0, y: 0, w: 0, h: 0 };
+}
 
 /** Device coordinates up to this size go to the canvas unchanged. */
 export const SAFE_COORD = 2 ** 15;
@@ -677,7 +689,12 @@ function inside(points: readonly number[], clip: readonly number[]): boolean {
 
 /** How a path is drawn. */
 export type PathPaint =
-  | { readonly kind: "fill"; readonly color: string }
+  | {
+      readonly kind: "fill";
+      readonly fill: Fill;
+      /** The box a gradient spans, in local coordinates; the path's bounds when absent. */
+      readonly box?: Rect;
+    }
   | { readonly kind: "stroke"; readonly style: StrokeStyle }
   | { readonly kind: "clip" };
 
@@ -769,7 +786,7 @@ export function paintPath(
   if (pattern) ctx.setLineDash(pattern);
   if (direct) {
     emitDirect(state, path, m);
-    finish(state, paint);
+    finish(state, paint, path, m, view);
   } else {
     const clip = [view[0]! - pad, view[1]! - pad, view[2]! + pad, view[3]! + pad];
     const polys = flatten(path, m, clip);
@@ -782,7 +799,7 @@ export function paintPath(
         for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i]!, pts[i + 1]!);
         ctx.closePath();
       }
-      finish(state, paint);
+      finish(state, paint, path, m, view);
     } else {
       strokeClipped(state, polys, clip, pattern);
     }
@@ -791,9 +808,16 @@ export function paintPath(
   return true;
 }
 
-function finish(state: CanvasState, paint: PathPaint): void {
+function finish(
+  state: CanvasState,
+  paint: PathPaint,
+  path: RecordedPath,
+  m: Matrix,
+  view: readonly number[],
+): void {
   if (paint.kind === "fill") {
-    state.fill(paint.color);
+    if (typeof paint.fill === "string") state.fill(paint.fill);
+    else setFill(state, paint.fill, paint.box ?? localBounds(path), m, view);
     state.ctx.fill();
   } else if (paint.kind === "stroke") state.ctx.stroke();
   else state.ctx.clip();

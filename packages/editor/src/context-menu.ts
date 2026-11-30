@@ -18,7 +18,7 @@
 
 import { FRAME_TYPE, type ElementId, type Point, type Rect } from "@galatsa/core";
 import type { ContributionId, Label } from "@galatsa/extension-api";
-import type { CanvasPlace } from "@galatsa/extension-api/editing";
+import { isBackground, type CanvasPlace } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
 import {
   CLICK_FRAME,
@@ -183,21 +183,25 @@ export function menuEntries(editor: Editor, clipboard: MenuClipboard): MenuEntry
   command(RENAME_FRAME, 4);
   command(BASICS.lock, 5);
   command(BASICS.unlock, 5);
-  // What extensions offer for the selection (`selectionMenu`), by group.
+  // What extensions offer for the selection (`selectionMenu`): use an image as
+  // a background, add to the path, zoom here; by group,
+  // shown when it would be accepted for the selection.
   const groups: string[] = [];
-  const offeredHere = editor.host.commands
+  const entries = editor.host.commands
     .list(editor.mode)
-    .filter((entry) => entry.definition.selectionMenu !== undefined && offered(entry.id));
-  for (const entry of offeredHere) {
+    .filter((entry) => entry.definition.selectionMenu !== undefined);
+  for (const entry of entries) {
     const group = entry.definition.selectionMenu!.group ?? entry.id;
     if (!groups.includes(group)) groups.push(group);
   }
-  for (const entry of offeredHere) {
+  for (const entry of entries) {
     const menu = entry.definition.selectionMenu!;
+    if (args === undefined || !editor.host.commands.isVisible(entry.id, env)) continue;
+    if (!editor.isEnabled(entry.id, args)) continue;
     out.push({
       key: entry.id,
       label: menu.label ?? entry.definition.label,
-      enabled: editor.isEnabled(entry.id, args),
+      enabled: true,
       group: 6 + groups.indexOf(menu.group ?? entry.id),
       run: () => {
         editor.runFromShortcut(entry.id);
@@ -332,7 +336,11 @@ function menuTarget(
   editor: Editor,
   point: Point,
 ): { readonly id: ElementId | null; readonly background: boolean } {
-  const found = editor.renderer.hitTest(point.x, point.y, { tolerance: PICK });
+  // A background image counts as empty canvas (docs/adr/0021).
+  const found = editor.renderer.hitTest(point.x, point.y, {
+    tolerance: PICK,
+    accept: (id) => !isBackground(editor, id),
+  });
   const hit = found === null ? null : selectableFor(editor.live, found);
   if (hit !== null && editor.live.get(hit)?.type !== FRAME_TYPE)
     return { id: hit, background: false };

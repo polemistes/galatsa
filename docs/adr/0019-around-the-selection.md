@@ -91,9 +91,9 @@ These were decided by Claude, not by the users, and can be changed when they hav
 - The padlock is reached with the mouse (or a finger) only, as the canvas has no keyboard way to a locked element yet ([0008](0008-selection.md)).
 - An element locked inside a group that is not locked (made by locking, then grouping) gets no padlock: the click finds the group, which is not locked.
 - "Add to the path" in the toolbar worked for frames only, as the command did; since [0020](0020-editing-the-path-on-the-canvas.md) it works for every element.
-- The toolbar's colour is the browser's colour picker, without a palette.
+- ~~The toolbar's colour is the browser's colour picker, without a palette.~~ Since [0021](0021-colours-and-the-canvas-background.md) it is the program's own picker, with the presentation's palette first.
 - "Paste" in the canvas's menu pastes where pastes land ([0014](0014-stacking-and-frames.md)), not at the point of the right click.
-- The toolbar's colour cannot be set to none; the properties panel can.
+- ~~The toolbar's colour cannot be set to none; the properties panel can.~~ Since [0021](0021-colours-and-the-canvas-background.md) the picker offers "None" where the field allows it.
 
 ## Tests
 
