@@ -809,3 +809,20 @@ test("a drag in the list: Escape puts the slide back, a finger drags by the numb
     .toEqual([start.routes[0]![2], start.routes[0]![0], start.routes[0]![1]]);
   expect((await routes(page)).undoSteps).toBe(start.undoSteps + 1);
 });
+
+test("the canvas's menu stays within the canvas, between the side columns", async ({
+  page,
+}) => {
+  await open(page);
+  const canvas = (await page.locator(".galatsa-canvas").boundingBox())!;
+  await page.mouse.click(canvas.x + canvas.width - 10, canvas.y + 40, {
+    button: "right",
+  });
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(canvas.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+});
