@@ -23,6 +23,7 @@ import type {
   ToolPointerEvent,
   ToolSession,
 } from "@galatsa/extension-api/editing";
+import { servicesFor } from "@galatsa/extension-api/editing";
 
 /** What the tool controller needs from the editor. */
 export interface ToolHost {
@@ -148,7 +149,11 @@ export class ToolController {
     const editor = this.#editor;
     const live = (): boolean => !active.stopped && this.#active === active;
     return {
-      environment: () => editor.environment(),
+      // The tool's own extension's settings only (`servicesFor`).
+      environment: () => {
+        const env = editor.environment();
+        return { ...env, services: servicesFor(env.services, extensionOf(active.id)) };
+      },
       run: <R>(command: ContributionId, args?: unknown): CommandOutcome<R> =>
         live() ? editor.run<R>(command, args) : { ok: false, reason: "disabled" },
       isEnabled: (command, args) => live() && editor.isEnabled(command, args),
@@ -238,6 +243,11 @@ export class ToolController {
   dispose(): void {
     this.#stopActive();
   }
+}
+
+/** The extension a contribution belongs to: the part of its id before the slash. */
+function extensionOf(id: ContributionId): string {
+  return id.slice(0, id.indexOf("/"));
 }
 
 /** A tool that throws is reported, and the editor goes on. */

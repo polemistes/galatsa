@@ -17,6 +17,7 @@ import type { Mode } from "@galatsa/extension-api";
 import {
   EditorHost,
   type EditExtension,
+  type FollowProblem,
   type LoadProblem,
   type ShortcutConflict,
   type ViewExtension,
@@ -36,6 +37,8 @@ export interface LoadedExtensions {
   readonly problems: readonly LoadProblem[];
   /** Shortcuts two commands claim, per mode. */
   readonly conflicts: { readonly [mode in Mode]: readonly ShortcutConflict[] };
+  /** Follow-up commands that name no command, or follow each other in a ring (for developers). */
+  readonly followProblems: readonly FollowProblem[];
 }
 
 /** Registers the editor's own texts (and the storage layer's, which it shows). */
@@ -59,9 +62,19 @@ export function loadExtensions(
     framesExtension,
     ...extensions,
   ]);
+  const followProblems = host.commands.followProblems();
+  for (const problem of followProblems)
+    console.warn(
+      `${problem.command} follows ${problem.follows}: ${
+        problem.problem === "unknown"
+          ? "no such command"
+          : "the follow-ups come back to it"
+      }`,
+    );
   return {
     host,
     problems,
+    followProblems,
     conflicts: {
       quick: host.commands.shortcuts("quick").conflicts,
       advanced: host.commands.shortcuts("advanced").conflicts,

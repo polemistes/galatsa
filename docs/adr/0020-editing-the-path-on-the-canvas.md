@@ -71,9 +71,9 @@ A slide is named after the element it follows (a frame's or any element's name),
 
 ### New frames as slides: a follow-up command
 
-The frame is made by the basics' `frame` command, from the frame tool, "New frame here" in the canvas's menu, or "Frame around" the selection; the routes extension cannot change those. `CommandDefinition.follows` (additive) makes a command a **follow-up** of another: each time that one has run and succeeded, from anywhere, the follow-up runs right after it, inside the same undo step, with `{ args, result }` as its arguments, if its `enabled` allows it; a follow-up that throws fails the whole command, which is then taken back. `new-frame-as-slide` follows `galatsa.basics/frame`: with the setting on, the new frame is put last in the path shown (a new path when there is none) and the editor's notice says "Added to the path". Undo takes the frame and its slide back together.
+The frame is made by the basics' `frame` command, from the frame tool, "New frame here" in the canvas's menu, or "Frame around" the selection; the routes extension cannot change those. `CommandDefinition.follows` (additive) makes a command a **follow-up** of another: each time that one has run and succeeded, from anywhere, the follow-up runs right after it, inside the same undo step, with `{ args, result }` as its arguments, if its `enabled` allows it. A follow-up never runs inside itself: follow-ups that follow each other in a ring stop when they come round, and `CommandRegistry.followProblems()` lists rings and follow-ups of commands that are not registered, which the editor reports when it loads the extensions (for developers). **A follow-up that throws does not stop what the user asked for** (Claude's choice): the command and everything that ran with it are taken back, and a command that is one undo step runs again without its follow-ups, as one undo step, with a message that something an extension adds could not be done. A command that is not one undo step (it may have made steps of its own) fails as before. `new-frame-as-slide` follows `galatsa.basics/frame`: with the setting on, the new frame is put last in the path shown (a new path when there is none) and the editor's notice says "Added to the path". Undo takes the frame and its slide back together.
 
-The setting belongs to the user, not to the presentation: `EditorServices.settings` (`UserSettingsService`, additive) gives extensions the user's settings by key ("<extension id>.<name>", here `galatsa.routes.newFramesAsSlides`), in the same store as the editor's own ([0017](0017-navigation-and-user-settings.md)). Setting it is not an undo step.
+The setting belongs to the user, not to the presentation: `EditorServices.settings` (`UserSettingsService`, additive) gives extensions the user's settings by key ("<extension id>.<name>", here `galatsa.routes.newFramesAsSlides`), in the same store as the editor's own ([0017](0017-navigation-and-user-settings.md)). Setting it is not an undo step. An extension reaches only its own keys: the command registry gives each command, the editor each tool and each panel, the service through `servicesFor(services, extension)`, which throws for any key that does not begin with the extension's id and a dot, so that no extension reads or changes the program's settings or another extension's.
 
 ### Starting and ending a tool from a panel
 
@@ -109,7 +109,6 @@ These were decided by Claude, not by the users, and can be changed when they hav
 - A frame's name above it is not a target in the mode; its background is.
 - The mode draws in root space, as tool previews do: under deep zoom far from the root it shares their precision limit ([0007](0007-editor-foundation.md)).
 - An element inside a group is reached as the group, as clicks reach it ([0008](0008-selection.md)).
-- A slide that follows a group whose members are all gone shows nothing and is skipped.
 
 ## Tests
 

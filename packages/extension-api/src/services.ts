@@ -14,7 +14,7 @@ import type {
   Rect,
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
-import type { ContributionId, Label, Mode } from "./ids.ts";
+import type { ContributionId, ExtensionId, Label, Mode } from "./ids.ts";
 import type { MotionPreference } from "./transition.ts";
 
 export interface SelectionService {
@@ -276,4 +276,37 @@ export interface EditorServices {
   readonly thumbnails: ThumbnailService;
   readonly tools: ToolService;
   readonly settings: UserSettingsService;
+}
+
+/**
+ * The settings service as an extension sees it: only keys of its own,
+ * "<extension id>.<name>". Reading or writing another key throws, so that no
+ * extension changes the program's settings or another extension's.
+ */
+export function settingsFor(
+  settings: UserSettingsService,
+  extension: ExtensionId,
+): UserSettingsService {
+  const own = (key: string): void => {
+    if (!key.startsWith(`${extension}.`))
+      throw new Error(`The setting ${key} is not one of the extension ${extension}`);
+  };
+  return {
+    get: (key) => {
+      own(key);
+      return settings.get(key);
+    },
+    set: (key, value) => {
+      own(key);
+      settings.set(key, value);
+    },
+  };
+}
+
+/** The editor's services as an extension sees them (`settingsFor`). */
+export function servicesFor(
+  services: EditorServices,
+  extension: ExtensionId,
+): EditorServices {
+  return { ...services, settings: settingsFor(services.settings, extension) };
 }

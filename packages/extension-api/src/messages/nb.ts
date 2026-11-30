@@ -17,4 +17,6 @@ export default {
   "problem.activate-failed": "Utvidelsen {extension} kunne ikke startes.",
   "problem.shortcut-conflict":
     "Hurtigtasten {shortcut} brukes av to kommandoer; {ignored} får den ikke.",
+  "follow-up.failed":
+    "Det ble gjort, men et tillegg fra en utvidelse kunne ikke gjøres og ble utelatt.",
 };

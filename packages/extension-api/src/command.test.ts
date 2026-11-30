@@ -515,7 +515,7 @@ describe("follow-up commands", () => {
     expect(f.t.x()).toBe(0);
   });
 
-  it("does not run where it is not enabled, and makes the whole command fail when it throws", () => {
+  it("does not run where it is not enabled; when it throws, the command is done without it, with a message, as one step", () => {
     const f = setupFollowUps();
     f.set(false);
     f.host.commands.execute("f/title", f.t.env(), "quiet");
@@ -523,9 +523,102 @@ describe("follow-up commands", () => {
     expect(f.t.x()).toBe(0);
     f.set(true);
     f.breaks();
+    const depth = f.t.undo.undoStack.length;
     const outcome = f.host.commands.execute("f/title", f.t.env(), "broken");
-    expect(outcome.ok).toBe(false);
-    expect(f.t.title()).toBe("quiet");
+    expect(outcome).toEqual({ ok: true, value: "BROKEN" });
+    expect(f.t.title()).toBe("broken");
+    // What the follow-up did before it threw is not kept.
     expect(f.t.x()).toBe(0);
+    expect(f.t.undo.undoStack.length).toBe(depth + 1);
+    expect(f.t.services.state.notices.map((n) => n.message)).toEqual([
+      "extensions:follow-up.failed",
+    ]);
+    f.t.undo.undo();
+    expect(f.t.title()).toBe("quiet");
+  });
+
+  it("stops follow-ups that follow each other in a ring, and reports them and unknown ones", () => {
+    const t = makeDoc();
+    const ran: string[] = [];
+    const follower = (name: string, follows: string) =>
+      defineCommand<unknown, void>({
+        name,
+        label: "common:a",
+        follows,
+        execute: (ctx) => {
+          ran.push(name);
+          moveElement(ctx.doc, t.frames[0]!, ran.length, 0);
+        },
+      });
+    const host = new EditorHost();
+    host.load([
+      {
+        view: { id: "r", version: "1.0.0", api: EXTENSION_API_VERSION },
+        contributes: {
+          commands: [
+            follower("a", "r/b"),
+            follower("b", "r/a"),
+            follower("lost", "r/nothing"),
+          ],
+        },
+      },
+    ]);
+    expect(host.commands.execute("r/a", t.env()).ok).toBe(true);
+    // a, then b following it; a does not run again inside itself.
+    expect(ran).toEqual(["a", "b"]);
+    expect(t.undo.undoStack).toHaveLength(1);
+    expect(host.commands.followProblems()).toEqual([
+      { command: "r/a", follows: "r/b", problem: "ring" },
+      { command: "r/b", follows: "r/a", problem: "ring" },
+      { command: "r/lost", follows: "r/nothing", problem: "unknown" },
+    ]);
+  });
+});
+
+describe("settings of extensions", () => {
+  it("lets a command read and write only its own extension's settings", () => {
+    const t = makeDoc();
+    t.services.settings.set("navigation", "mouse");
+    const host = new EditorHost();
+    const results: unknown[] = [];
+    host.load([
+      {
+        view: { id: "s", version: "1.0.0", api: EXTENSION_API_VERSION },
+        contributes: {
+          commands: [
+            defineCommand<unknown, void>({
+              name: "own",
+              label: "common:a",
+              undoable: false,
+              execute: (ctx) => {
+                ctx.services.settings.set("s.flag", true);
+                results.push(ctx.services.settings.get("s.flag"));
+              },
+            }),
+            defineCommand<unknown, void>({
+              name: "foreign",
+              label: "common:a",
+              undoable: false,
+              execute: (ctx) => {
+                ctx.services.settings.set("navigation", "trackpad");
+              },
+            }),
+            defineCommand<unknown, void>({
+              name: "peek",
+              label: "common:a",
+              undoable: false,
+              execute: (ctx) => {
+                results.push(ctx.services.settings.get("other.thing"));
+              },
+            }),
+          ],
+        },
+      },
+    ]);
+    expect(host.commands.execute("s/own", t.env()).ok).toBe(true);
+    expect(results).toEqual([true]);
+    expect(host.commands.execute("s/foreign", t.env()).ok).toBe(false);
+    expect(t.services.settings.get("navigation")).toBe("mouse");
+    expect(host.commands.execute("s/peek", t.env()).ok).toBe(false);
   });
 });

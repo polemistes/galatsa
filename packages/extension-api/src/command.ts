@@ -11,6 +11,7 @@ import type { ElementCapabilities, RegisteredElementType } from "./element-editi
 import type { ElementFacts } from "./host.ts";
 import {
   availableIn,
+  messageKey,
   normalizeShortcut,
   type ContributionId,
   type ExtensionId,
@@ -19,7 +20,8 @@ import {
   type Mode,
   type Shortcut,
 } from "./ids.ts";
-import type { EditorServices, PreviewChanges } from "./services.ts";
+import { extensionMessages } from "./messages/index.ts";
+import { servicesFor, type EditorServices, type PreviewChanges } from "./services.ts";
 
 /**
  * What a command runs against: one document, its undo manager, and the
@@ -233,6 +235,25 @@ export interface FollowUpArgs<A = unknown, R = unknown> {
   readonly result: R;
 }
 
+/** A follow-up that cannot work as written (`CommandRegistry.followProblems`). */
+export interface FollowProblem {
+  readonly command: ContributionId;
+  readonly follows: ContributionId;
+  /** "unknown": no such command is registered; "ring": the follow-ups come back to it. */
+  readonly problem: "unknown" | "ring";
+}
+
+/** A follow-up command failed; the command it followed is taken back with it. */
+export class FollowUpError extends Error {
+  readonly follower: ContributionId;
+
+  constructor(follower: ContributionId, cause: unknown) {
+    super(`The follow-up ${follower} failed`, { cause });
+    this.name = "FollowUpError";
+    this.follower = follower;
+  }
+}
+
 /** Identity function that infers a command's argument and result types. */
 export function defineCommand<A = undefined, R = void>(
   definition: CommandDefinition<A, R>,
@@ -343,6 +364,10 @@ export class CommandRegistry {
   readonly #lookup: ExtensionLookup;
   /** Undo managers whose document has a command step open (inside group()). */
   readonly #open = new Set<DocumentUndoManager>();
+  /** The commands whose follow-ups are running now, outermost first. */
+  readonly #following: ContributionId[] = [];
+  /** Documents where a command runs again without its follow-ups, after one failed. */
+  readonly #followUpsOff = new Set<DocumentUndoManager>();
   /** The running gesture of each undo manager (each document). */
   readonly #gestures = new WeakMap<DocumentUndoManager, Gesture>();
 
@@ -418,17 +443,24 @@ export class CommandRegistry {
     };
   }
 
-  /** The context a command sees. */
-  context(env: CommandEnvironment): CommandContext {
+  /**
+   * The context a command sees. With `extension`, the context of a command
+   * of that extension: its settings service reaches only the extension's own
+   * settings (`servicesFor`).
+   */
+  context(env: CommandEnvironment, extension?: ExtensionId): CommandContext {
     return {
       ...env,
+      ...(extension !== undefined
+        ? { services: servicesFor(env.services, extension) }
+        : {}),
       extensions: this.#lookup,
       mode: env.services.mode.get(),
       history: this.history(env),
       run: <R>(command: ContributionId, args?: unknown): R => {
         const entry = this.#commands.get(command);
         if (!entry) throw new CommandError(command, "unknown");
-        if (!this.#allowed(entry, this.context(env), args))
+        if (!this.#allowed(entry, this.context(env, entry.extension), args))
           throw new CommandError(command, "disabled");
         return this.#invoke<R>(entry, env, args);
       },
@@ -447,7 +479,10 @@ export class CommandRegistry {
   /** True if the command exists, is offered in the mode and is enabled. */
   isEnabled(id: ContributionId, env: CommandEnvironment, args?: unknown): boolean {
     const entry = this.#commands.get(id);
-    return entry !== undefined && this.#allowed(entry, this.context(env), args);
+    return (
+      entry !== undefined &&
+      this.#allowed(entry, this.context(env, entry.extension), args)
+    );
   }
 
   /** True if menus and toolbars should show the command now. */
@@ -456,7 +491,7 @@ export class CommandRegistry {
     if (!entry || !availableIn(entry.definition.quick, env.services.mode.get()))
       return false;
     try {
-      return entry.definition.visible?.(this.context(env)) ?? true;
+      return entry.definition.visible?.(this.context(env, entry.extension)) ?? true;
     } catch {
       return false;
     }
@@ -467,7 +502,7 @@ export class CommandRegistry {
     const entry = this.#commands.get(id);
     if (!entry?.definition.active) return false;
     try {
-      return entry.definition.active(this.context(env));
+      return entry.definition.active(this.context(env, entry.extension));
     } catch {
       return false;
     }
@@ -501,7 +536,10 @@ export class CommandRegistry {
    */
   #invoke<R>(entry: RegisteredCommand, env: CommandEnvironment, args: unknown): R {
     const execute = (): R => {
-      const result = entry.definition.execute(this.context(env), args) as R;
+      const result = entry.definition.execute(
+        this.context(env, entry.extension),
+        args,
+      ) as R;
       this.#followUp(entry, env, { args, result });
       return result;
     };
@@ -540,11 +578,58 @@ export class CommandRegistry {
    * command's undo step.
    */
   #followUp(entry: RegisteredCommand, env: CommandEnvironment, args: FollowUpArgs): void {
-    for (const follower of this.#commands.values()) {
-      if (follower.definition.follows !== entry.id || follower === entry) continue;
-      if (!this.#allowed(follower, this.context(env), args)) continue;
-      this.#invoke(follower, env, args);
+    if (this.#followUpsOff.has(env.undo)) return;
+    // The commands running as follow-ups now, and the one they follow: a
+    // follow-up never runs inside itself, so two that follow each other stop.
+    this.#following.push(entry.id);
+    try {
+      for (const follower of this.#commands.values()) {
+        if (follower.definition.follows !== entry.id) continue;
+        if (this.#following.includes(follower.id)) continue;
+        if (!this.#allowed(follower, this.context(env, follower.extension), args))
+          continue;
+        try {
+          this.#invoke(follower, env, args);
+        } catch (error) {
+          throw error instanceof FollowUpError
+            ? error
+            : new FollowUpError(follower.id, error);
+        }
+      }
+    } finally {
+      this.#following.pop();
     }
+  }
+
+  /**
+   * Follow-ups that name a command that is not registered, or that follow
+   * each other in a ring (which stops when it comes round: each runs once).
+   * The host reports them when extensions are loaded.
+   */
+  followProblems(): FollowProblem[] {
+    const out: FollowProblem[] = [];
+    for (const entry of this.#commands.values()) {
+      const follows = entry.definition.follows;
+      if (follows === undefined) continue;
+      if (!this.#commands.has(follows)) {
+        out.push({ command: entry.id, follows, problem: "unknown" });
+        continue;
+      }
+      const seen = new Set<ContributionId>([entry.id]);
+      for (
+        let at: ContributionId | undefined = follows;
+        at !== undefined;
+        at = this.#commands.get(at)?.definition.follows
+      ) {
+        if (at === entry.id) {
+          out.push({ command: entry.id, follows, problem: "ring" });
+          break;
+        }
+        if (seen.has(at)) break;
+        seen.add(at);
+      }
+    }
+    return out;
   }
 
   /**
@@ -567,6 +652,26 @@ export class CommandRegistry {
     try {
       return { ok: true, value: this.#invoke<R>(entry, env, args) };
     } catch (error) {
+      // A follow-up failed: the command and what ran with it were taken back
+      // whole. A command that is one undo step runs again without its
+      // follow-ups, so that what the user asked for is done; a message says
+      // that something was left out (docs/adr/0020).
+      if (
+        error instanceof FollowUpError &&
+        entry.definition.undoable !== false &&
+        !this.#followUpsOff.has(env.undo)
+      ) {
+        this.#followUpsOff.add(env.undo);
+        try {
+          const value = this.#invoke<R>(entry, env, args);
+          env.services.notices.show(messageKey(extensionMessages, "follow-up.failed"));
+          return { ok: true, value };
+        } catch (again) {
+          return { ok: false, reason: "failed", error: again };
+        } finally {
+          this.#followUpsOff.delete(env.undo);
+        }
+      }
       return { ok: false, reason: "failed", error };
     }
   }
