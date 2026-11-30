@@ -40,7 +40,8 @@ function recordingScreen(scale = 2) {
     scale,
     detail: "full",
     createPath: path,
-    fill: (_p, color) => calls.push(["fill", color]),
+    fill: (_p, color, box) =>
+      calls.push(box === undefined ? ["fill", color] : ["fill", color, box]),
     stroke: (_p, style) => calls.push(["stroke", style.width, style.dash ?? null]),
     withOpacity: (_a, draw) => draw(),
     withClip: (_p, draw) => draw(),
@@ -78,6 +79,20 @@ describe("projectedContext", () => {
       ["arc", 10, 20, 8, 0, Math.PI, undefined],
       ["fill", "#fff"],
     ]);
+  });
+});
+
+describe("a gradient in the overlay", () => {
+  it("spans its box projected with the path, offsets included", () => {
+    const { ctx, calls } = recordingScreen(2);
+    const projected = projectedContext(ctx, { space: null, scale: 4, ox: 10, oy: 20 });
+    const gradient = { kind: "radial", from: "#ffffff", to: "#000000" } as const;
+    projected.withOffset(1, 2, () => {
+      const p = projected.createPath();
+      p.rect(0, 0, 3, 5);
+      projected.fill(p, gradient, { x: 0, y: 0, w: 3, h: 5 });
+    });
+    expect(calls.at(-1)).toEqual(["fill", gradient, { x: 14, y: 28, w: 12, h: 20 }]);
   });
 });
 
