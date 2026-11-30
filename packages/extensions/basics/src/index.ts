@@ -6,8 +6,9 @@
 // elements, removed keeping what is in them, moving into and out of them),
 // naming (docs/adr/0014-stacking-and-frames.md), group and ungroup, lock
 // and unlock, delete, duplicate, copy and paste as fragments, undo, redo and
-// select all. Only commands: the tools, buttons and keys that run them are the
-// editor's. Each command checks what the element's type allows; elements of a
+// select all, and how a frame looks (docs/adr/0022). Commands, and the fields
+// of frames, whose type is core's: the tools, buttons and keys that run them
+// are the editor's. Each command checks what the element's type allows; elements of a
 // missing extension can be moved, stacked, grouped, locked, deleted and
 // copied, but not resized or rotated.
 

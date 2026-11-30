@@ -44,7 +44,7 @@ The icons are the program's own: one SVG path each on a 24 × 24 grid, drawn wit
 
 The properties panel (`Properties.svelte`, contents in `properties.ts`) shows the fields of [0005](0005-extension-interface.md) section 3.9 for the selection, or for the text being edited in place (which is outlined, not selected):
 
-- **One section per element type** among the selected elements, headed by the type's label and, for several elements, how many. Elements of a missing extension, frames and groups have no fields and add no section; with nothing to show, the panel says how to get properties.
+- **One section per element type** among the selected elements, headed by the type's label and, for several elements, how many. Elements of a missing extension, frames and groups have no fields and add no section; with nothing to show, the panel says how to get properties. (_Changed by [0022](0022-frame-styles.md):_ frames have fields, in a section headed "Frame".)
 - **Fields** come from `host.properties(type, mode)`, so quick mode shows fewer than advanced mode; a field is shown only when its `applies` holds for every selected element of the type (the shape type's fill only for closed outlines, corner rounding only for kinds with corners).
 - **Mixed values.** When the elements' values differ, the control shows it: an empty number or text box with "Mixed" as its placeholder, an extra "Mixed" entry in a choice, an indeterminate checkbox, and "Mixed" beside a colour, which shows the first element's colour.
 - **Controls:** a number box (the value is kept within the field's range; the unit follows it), a colour input (with a "None" checkbox where the colour may be none), a choice, a checkbox, a text box.
