@@ -22,7 +22,7 @@ export interface ToolbarButton {
   readonly kind: "tool" | "command";
   readonly id: ContributionId;
   readonly label: Label;
-  /** The longer text of a command, for its tooltip. */
+  /** The longer text of a command or a tool, for its tooltip. */
   readonly description: Label | null;
   /** The icon's SVG path. */
   readonly icon: string;
@@ -64,7 +64,7 @@ export function toolbarModel(editor: Editor): ToolbarModel {
       kind: "tool",
       id: tool.id,
       label: tool.definition.label,
-      description: null,
+      description: tool.definition.description ?? null,
       icon: iconPath(tool.definition.icon, tool.id),
       shortcut: shortcuts.get(tool.id) ?? null,
       enabled: true,

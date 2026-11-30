@@ -109,6 +109,29 @@ describe("the toolbar", () => {
     pressButton(editor, toggle());
     expect(toggle().pressed).toBe(false);
   });
+
+  it("has one frame button, the frame tool, and no two buttons with the same icon", () => {
+    const editor = setup();
+    for (const mode of ["quick", "advanced"] as const) {
+      editor.services.mode.set(mode);
+      const model = toolbarModel(editor);
+      const all = [
+        ...model.tools,
+        ...(model.history ? [model.history] : []),
+        ...model.commands,
+      ].flatMap((g) => g.buttons);
+      // "Frame selection" is in the context menu, not here.
+      expect(ids(all)).not.toContain(BASICS.frame);
+      const frameTool = all.find((b) => b.id === "galatsa.select/frame")!;
+      expect(frameTool).toMatchObject({
+        label: "galatsa.select:frame-tool",
+        description: "galatsa.select:frame-tool.description",
+        shortcut: "f",
+      });
+      const icons = all.map((b) => b.icon);
+      expect(new Set(icons).size, ids(all).join(", ")).toBe(icons.length);
+    }
+  });
 });
 
 describe("shortcuts in tooltips", () => {

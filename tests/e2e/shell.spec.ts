@@ -232,15 +232,24 @@ test("a presentation made with the mouse is saved as a file and opened again", a
     .poll(async () => (await contents(page)).elements.length, { timeout: 30_000 })
     .toBe(3);
 
-  // A frame around the selection (the image), where the program has a button for it.
-  const frameButton = toolbar.locator('button[data-id="galatsa.basics/frame"]');
-  const framed = (await frameButton.count()) > 0;
-  if (framed) {
-    await frameButton.first().click();
-    await expect
-      .poll(async () => (await contents(page)).elements.map((e) => e.type))
-      .toContain("core/frame");
-  }
+  // One frame button, the frame tool: "Frame selection" is in the context
+  // menu. No two buttons in the toolbar look the same.
+  await expect(toolbar.locator('button[data-id="galatsa.basics/frame"]')).toHaveCount(0);
+  await expect(button("galatsa.select/frame")).toHaveAttribute(
+    "title",
+    "Draw a frame (F)",
+  );
+  const icons = await toolbar
+    .locator("button")
+    .evaluateAll((buttons) =>
+      buttons.map(
+        (b) =>
+          `${b.getAttribute("data-id")} ${b.querySelector("svg path")?.getAttribute("d") ?? ""}`,
+      ),
+    );
+  const shapes = icons.map((entry) => entry.slice(entry.indexOf(" ") + 1));
+  expect(icons.length).toBeGreaterThan(10);
+  expect(new Set(shapes).size, icons.join("\n")).toBe(shapes.length);
 
   // A route of two stops, from the routes panel.
   await button("galatsa.routes/toggle-panel").click();
@@ -303,7 +312,6 @@ test("a presentation made with the mouse is saved as a file and opened again", a
   expect(after.stops).toBe(2);
   expect(after.routes).toBe(1);
   expect(after.imageBytes).toEqual(before.imageBytes);
-  if (framed) expect(after.elements.map((e) => e.type)).toContain("core/frame");
   expect(errors).toEqual([]);
 });
 

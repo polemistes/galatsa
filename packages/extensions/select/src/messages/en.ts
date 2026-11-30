@@ -5,5 +5,6 @@
 export default {
   tool: "Select",
   "frame-tool": "Frame",
+  "frame-tool.description": "Draw a frame",
   "frame.unnamed": "Frame",
 };

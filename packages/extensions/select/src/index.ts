@@ -84,6 +84,7 @@ export const selectExtension: EditExtension = defineEditExtension({
       {
         name: "frame",
         label: label("frame-tool"),
+        description: label("frame-tool.description"),
         shortcuts: ["f"],
         quick: true,
         group: "frame",
