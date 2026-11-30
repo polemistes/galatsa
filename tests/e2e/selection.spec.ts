@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The selection tool on the development page, with the mouse and the keyboard
-// in a real browser: click, Shift-click and rubber-band selection; grouping
+// in a real browser: click, Shift-click and rubber-band selection (Shift and
+// a drag); grouping
 // with Ctrl+G and scaling the group with a corner handle, its proportions
 // kept and one Ctrl+Z taking it back; rotating with the handle above the box;
-// a locked element that cannot be dragged and is unlocked from the context
+// a locked element that cannot be dragged (a drag there moves the canvas)
+// and is unlocked from the context
 // menu; duplicate and delete; and copy and paste through the system
 // clipboard, into a second page with a document of its own, so that nothing
 // but the clipboard can carry the copy. Runs in the "chromium",
@@ -55,6 +57,15 @@ interface Dev {
   galatsaDev: { editor(): DevEditor | null };
 }
 
+/** Puts root space one to one on the canvas. */
+async function oneToOne(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const editor = (window as unknown as Dev).galatsaDev.editor()!;
+    const { width, height } = editor.screen;
+    editor.services.camera.set({ space: null, cx: width / 2, cy: height / 2, zoom: 1 });
+  });
+}
+
 /** Opens an empty document, and puts root space one to one on the canvas. */
 async function open(page: Page): Promise<{ x: number; y: number }> {
   await page.goto(URL);
@@ -65,11 +76,7 @@ async function open(page: Page): Promise<{ x: number; y: number }> {
       timeout: 90_000,
     },
   );
-  await page.evaluate(() => {
-    const editor = (window as unknown as Dev).galatsaDev.editor()!;
-    const { width, height } = editor.screen;
-    editor.services.camera.set({ space: null, cx: width / 2, cy: height / 2, zoom: 1 });
-  });
+  await oneToOne(page);
   const box = (await page.locator(".galatsa-canvas").boundingBox())!;
   await page.locator(".galatsa-canvas").focus();
   return { x: box.x, y: box.y };
@@ -169,7 +176,9 @@ test("the selection tool selects, groups, scales, rotates, locks and copies with
   expect(await selection(page)).toEqual([a, b]);
   await click(600, 400);
   expect(await selection(page)).toEqual([]);
+  await page.keyboard.down("Shift");
   await dragFrom([50, 50], [450, 250]);
+  await page.keyboard.up("Shift");
   expect(await selection(page)).toEqual([a, b]);
 
   // Group with Ctrl+G, then scale the group from its bottom right corner:
@@ -200,12 +209,15 @@ test("the selection tool selects, groups, scales, rotates, locks and copies with
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(async () => (await placed(page, a))!.rot).toBe(0);
 
-  // Lock it (Ctrl+Shift+L in advanced mode): it cannot be dragged.
+  // Lock it (Ctrl+Shift+L in advanced mode): it cannot be dragged; a drag
+  // there moves the canvas, as on empty canvas.
   await click(150, 150);
   await page.keyboard.press("ControlOrMeta+Shift+L");
   expect(await locked(page, a)).toBe(true);
   await dragFrom([150, 150], [250, 250]);
   expect(await placed(page, a)).toMatchObject({ x: 100, y: 100 });
+  await oneToOne(page);
+
   // A right click selects it, and the context menu unlocks it.
   await click(150, 150, { button: "right" });
   const menu = page.getByRole("menu");

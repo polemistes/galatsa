@@ -26,24 +26,29 @@
   // The shortcuts follow the mode, and "show everything" whether there is
   // anything to show: worked out again when the mode or the document
   // changes, not with every move of the camera.
-  const modeAndDocument: Store = {
-    subscribe(listener) {
-      const stop = editor.subscribe((change) => {
-        if (change === "mode") listener();
-      });
-      editor.doc.on("update", listener);
-      return () => {
-        stop();
-        editor.doc.off("update", listener);
-      };
-    },
-  };
-  const changes = $derived(
-    new Watched(modeAndDocument, () => ({
-      keymap: editor.keymap(),
-      canViewAll: editor.isEnabled(NAVIGATION.viewAll),
-    })),
-  );
+  // The editor is held here, not read from the props again: they are gone
+  // when the subscription ends as the editor is closed.
+  function modeAndDocument(of: Editor): Store {
+    return {
+      subscribe(listener) {
+        const stop = of.subscribe((change) => {
+          if (change === "mode") listener();
+        });
+        of.doc.on("update", listener);
+        return () => {
+          stop();
+          of.doc.off("update", listener);
+        };
+      },
+    };
+  }
+  const changes = $derived.by(() => {
+    const of = editor;
+    return new Watched(modeAndDocument(of), () => ({
+      keymap: of.keymap(),
+      canViewAll: of.isEnabled(NAVIGATION.viewAll),
+    }));
+  });
 
   const CHOICES: readonly { readonly id: Navigation; readonly icon: string }[] = [
     { id: "mouse", icon: "mouse" },
