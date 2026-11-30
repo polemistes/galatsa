@@ -9,7 +9,6 @@
 // until one of them changes: the tool draws it in every frame.
 
 import {
-  Resolver,
   fitToAspect,
   isRemoved,
   regionToWorld,
@@ -22,10 +21,9 @@ import {
   type RouteId,
   type StopId,
 } from "@galatsa/core";
-import { yLookup } from "@galatsa/core/ydoc";
 import type * as Y from "yjs";
 import { aspectOf, screenFormatOf } from "./format.ts";
-import { readRoutes, routeSteps, type StopsAndRoutes } from "./model.ts";
+import { readRoutes, resolverOf, routeSteps, type StopsAndRoutes } from "./model.ts";
 import { currentChoice, storedChoice } from "./state.ts";
 
 /** A slide of the path, as the canvas shows it. */
@@ -106,7 +104,7 @@ export function pathPicture(doc: Y.Doc): PathPicture {
 export function pictureOf(doc: Y.Doc, sr: StopsAndRoutes): PathPicture {
   const aspect = aspectOf(screenFormatOf(doc));
   const choice = currentChoice(doc, sr);
-  const r = new Resolver(yLookup(doc));
+  const r = resolverOf(doc);
   const slides: PictureSlide[] = [];
   let chosen = -1;
   const visited = new Set<StopId>();

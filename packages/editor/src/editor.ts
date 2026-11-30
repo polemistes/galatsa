@@ -673,9 +673,13 @@ export class Editor {
     this.renderer.render();
   }
 
-  /** Draws again if any extension draws an overlay. */
+  /**
+   * Draws again if any extension draws an overlay, or the current tool does
+   * (it may show what the document holds, as editing the path does).
+   */
   #overlaysChanged(): void {
-    if (this.host.overlays(this.#state.mode).length > 0) this.invalidate();
+    if (this.host.overlays(this.#state.mode).length > 0 || this.tools.drawsOverlay())
+      this.invalidate();
   }
 
   /**

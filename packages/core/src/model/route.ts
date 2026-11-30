@@ -5,7 +5,7 @@
 // docs/adr/0001-document-model-and-file-format.md.
 
 import { compareOrdered } from "./order.ts";
-import type { Point, Resolver } from "./resolve.ts";
+import { Resolver, type Point } from "./resolve.ts";
 import { rotatedBounds, unionRect } from "./geometry.ts";
 import { revisionDigest } from "./digest.ts";
 import {
@@ -171,18 +171,45 @@ function goneMembersBox(
  * is inside it). Null for an empty canvas.
  */
 export function contentBounds(resolver: Resolver): Rect | null {
+  // A Resolver resolves one state of the document, so what it gives is kept
+  // with it: the overviews of a path, and the thumbnails, ask again and again.
+  // Not for a subclass (the live resolver), which follows the document.
+  const plain = Object.getPrototypeOf(resolver) === Resolver.prototype;
+  if (plain && contentCache.has(resolver)) return contentCache.get(resolver)!;
+  const found = workOutContentBounds(resolver);
+  if (plain) contentCache.set(resolver, found);
+  return found;
+}
+
+const contentCache = new WeakMap<Resolver, Rect | null>();
+
+function workOutContentBounds(resolver: Resolver): Rect | null {
   let out: Rect | null = null;
-  for (const id of resolver.ids()) {
-    const element = resolver.get(id);
-    if (!element || element.type === GROUP_TYPE || !element.size) continue;
-    if (resolver.isGone(id)) continue;
-    const origin = resolver.positionIn(id, null);
-    const box = rotatedBounds(
-      { x: origin.x, y: origin.y, w: element.size.w, h: element.size.h },
-      element.rot ?? 0,
-    );
-    out = out === null ? box : unionRect(out, box);
-  }
+  // Down the effective tree from the root, each container's origin added up
+  // once on the way, rather than every element's position worked out alone.
+  const visit = (parent: ElementId | null, ox: number, oy: number): void => {
+    for (const id of resolver.children(parent)) {
+      const element = resolver.get(id);
+      if (!element) continue;
+      const container = resolver.isContainer(id);
+      const gone = resolver.isGone(id);
+      // A gone element shows nothing, but a gone container's former members
+      // (an ungrouped group's) may still be seen.
+      if (gone && !container) continue;
+      const local = resolver.localPosition(id);
+      const x = ox + local.x;
+      const y = oy + local.y;
+      if (!gone && element.type !== GROUP_TYPE && element.size) {
+        const box = rotatedBounds(
+          { x, y, w: element.size.w, h: element.size.h },
+          element.rot ?? 0,
+        );
+        out = out === null ? box : unionRect(out, box);
+      }
+      if (container) visit(id, x, y);
+    }
+  };
+  visit(null, 0, 0);
   return out;
 }
 

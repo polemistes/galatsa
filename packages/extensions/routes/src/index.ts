@@ -71,6 +71,7 @@ export {
   moveIndex,
   readRoutes,
   regionOf,
+  resolverOf,
   routesUsing,
   screenOf,
   viewOfCamera,

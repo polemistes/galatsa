@@ -148,6 +148,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const isString = (value: unknown): value is string => typeof value === "string";
 
+/** The document resolved as it is now, for a command that changes it as it goes. */
+function freshResolver(ctx: CommandContext): Resolver {
+  return new Resolver(yLookup(ctx.doc));
+}
+
 function optionalString(value: unknown): value is string | null | undefined {
   return value === undefined || value === null || typeof value === "string";
 }
@@ -441,7 +446,7 @@ const setStopArea = defineCommand<AreaArgs, void>({
     return readRoutes(ctx.doc).stops[stop]!.view.kind === "rect";
   },
   execute(ctx, { stop, x, y, w, h }) {
-    const region = regionOf(ctx.doc, readRoutes(ctx.doc), stop);
+    const region = regionOf(ctx.doc, readRoutes(ctx.doc), stop, freshResolver(ctx));
     if (region === null) throw new Error("The slide shows nothing");
     setStopView(ctx.doc, stop, { kind: "rect", space: region.space, x, y, w, h });
   },

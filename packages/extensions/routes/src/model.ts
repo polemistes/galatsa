@@ -182,10 +182,42 @@ export function viewOfCamera(doc: Y.Doc, services: EditorServices): RectView {
   return { kind: "rect", space, x, y, w, h };
 }
 
-/** The region a stop shows now, or null if it shows nothing (its frame is missing). */
-export function regionOf(doc: Y.Doc, sr: StopsAndRoutes, stop: StopId): Region | null {
+/**
+ * The resolved elements of a document as they are now, kept until an element
+ * changes (not when only slides and paths do), so that the path on the
+ * canvas, the thumbnails and the panel share one: an overview reads every
+ * element. For reading between changes only: a command, which changes the
+ * document as it goes, makes its own.
+ */
+export function resolverOf(doc: Y.Doc): Resolver {
+  let slot = resolvers.get(doc);
+  if (slot === undefined) {
+    const made = { resolver: null as Resolver | null };
+    roots(doc).elements.observeDeep(() => {
+      made.resolver = null;
+    });
+    resolvers.set(doc, made);
+    slot = made;
+  }
+  slot.resolver ??= new Resolver(yLookup(doc));
+  return slot.resolver;
+}
+
+const resolvers = new WeakMap<Y.Doc, { resolver: Resolver | null }>();
+
+/**
+ * The region a stop shows now, or null if it shows nothing (its element is
+ * missing). With `resolver`, as that one resolves the document; otherwise
+ * as the document is now (`resolverOf`).
+ */
+export function regionOf(
+  doc: Y.Doc,
+  sr: StopsAndRoutes,
+  stop: StopId,
+  resolver?: Resolver,
+): Region | null {
   if (!Object.hasOwn(sr.stops, stop)) return null;
-  return stopRegion(sr, new Resolver(yLookup(doc)), stop);
+  return stopRegion(sr, resolver ?? resolverOf(doc), stop);
 }
 
 /**

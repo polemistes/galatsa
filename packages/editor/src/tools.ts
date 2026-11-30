@@ -226,6 +226,11 @@ export class ToolController {
     return this.#call("keyUp", (h) => h.keyUp?.(event)) === true;
   }
 
+  /** Whether the current tool draws over the canvas: it is drawn again when the document changes. */
+  drawsOverlay(): boolean {
+    return typeof this.#active?.handler.drawOverlay === "function";
+  }
+
   drawOverlay(ctx: DrawContext): void {
     this.#call("drawOverlay", (h) => h.drawOverlay?.(ctx));
   }
