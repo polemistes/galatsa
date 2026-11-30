@@ -26,12 +26,7 @@
   import Icon from "./Icon.svelte";
   import { ICONS, iconPath } from "./icons.ts";
   import Panels from "./Panels.svelte";
-  import {
-    applyFolded,
-    columnPanels,
-    foldedAfter,
-    panelChanges,
-  } from "./panels.ts";
+  import { applyFolded, columnPanels, foldedAfter, panelChanges } from "./panels.ts";
   import Problems from "./Problems.svelte";
   import Properties from "./Properties.svelte";
   import RecoveryDialog from "./RecoveryDialog.svelte";
@@ -73,9 +68,7 @@
   const widest = $derived(
     Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, Math.floor(windowWidth * 0.4))),
   );
-  const startWidth = $derived(
-    Math.min(widest, dragging.start ?? stored.current.start),
-  );
+  const startWidth = $derived(Math.min(widest, dragging.start ?? stored.current.start));
   const endWidth = $derived(Math.min(widest, dragging.end ?? stored.current.end));
 
   // Which panels of the start column are open: the user's setting when an

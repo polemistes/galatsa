@@ -2,8 +2,9 @@
 
 // The toolbar's model (docs/adr/0016): tools by group with the current one
 // pressed, undo and redo following the history, commands with a `toolbar`
-// group (a panel's toggle, pressed while the panel is open), and
-// shortcuts as the keys are marked.
+// group (a panel's toggle, pressed while the panel is open), the ways to
+// present (the "present" group, one button with a menu), and shortcuts as the
+// keys are marked.
 
 import { BASICS } from "@galatsa/extension-basics";
 import { EXTENSION_API_VERSION } from "@galatsa/extension-api";
@@ -15,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { loadExtensions } from "../extensions.ts";
 import { testEditor, testI18n } from "../test-support.ts";
 import {
+  PRESENT_GROUP,
   pressButton,
   shortcutText,
   toolbarModel,
@@ -45,9 +47,34 @@ const toggleExtension: EditExtension = {
   },
 };
 
+/** Two ways to present, in the toolbar's "present" group. */
+const presentExtension: EditExtension = {
+  view: { id: "test.present", version: "0.0.0", api: EXTENSION_API_VERSION },
+  contributes: {
+    commands: ["first", "second"].map((name) =>
+      defineCommand<undefined, void>({
+        name,
+        label: "common:action.ok",
+        shortcuts: name === "first" ? ["F5"] : [],
+        quick: true,
+        undoable: false,
+        toolbar: PRESENT_GROUP,
+        execute(ctx) {
+          ctx.services.presentation.start({ step: name === "first" ? 0 : 1 });
+        },
+      }),
+    ),
+  },
+};
+
 function setup() {
   const i18n = testI18n();
-  const loaded = loadExtensions(i18n, [textExtension, shapeExtension, toggleExtension]);
+  const loaded = loadExtensions(i18n, [
+    textExtension,
+    shapeExtension,
+    toggleExtension,
+    presentExtension,
+  ]);
   expect(loaded.problems).toEqual([]);
   return testEditor({ i18n, host: loaded.host }).editor;
 }
@@ -55,6 +82,16 @@ function setup() {
 const ids = (buttons: readonly ToolbarButton[]) => buttons.map((b) => b.id);
 
 describe("the toolbar", () => {
+  it("draws the present group as the Present button and its menu, not as buttons of their own", () => {
+    const editor = setup();
+    const model = toolbarModel(editor);
+    expect(ids(model.present)).toEqual(["test.present/first", "test.present/second"]);
+    expect(model.present[0]!.shortcut).toBe("F5");
+    expect(model.commands.flatMap((g) => ids(g.buttons))).not.toContain(
+      "test.present/first",
+    );
+  });
+
   it("shows the tools by group, with the current one pressed, and picks them", () => {
     const editor = setup();
     const model = toolbarModel(editor);

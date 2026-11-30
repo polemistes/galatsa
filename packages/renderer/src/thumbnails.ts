@@ -59,11 +59,10 @@ export interface PictureUrls {
   revoke(url: string): void;
 }
 
-export interface ThumbnailOptions
-  extends Pick<
-    RendererOptions,
-    "host" | "images" | "imageOptions" | "assets" | "t" | "background" | "families"
-  > {
+export interface ThumbnailOptions extends Pick<
+  RendererOptions,
+  "host" | "images" | "imageOptions" | "assets" | "t" | "background" | "families"
+> {
   /** The document as it is (not a preview of a gesture). */
   readonly scene: SceneSource;
   readonly schedule?: ThumbnailScheduler;
@@ -117,7 +116,9 @@ export function browserThumbnailScheduler(): ThumbnailScheduler {
 function blobUrls(): PictureUrls {
   return {
     make: (bytes, mediaType) =>
-      URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType })),
+      URL.createObjectURL(
+        new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType }),
+      ),
     revoke: (url) => URL.revokeObjectURL(url),
   };
 }

@@ -99,7 +99,10 @@
   function windowDown(event: PointerEvent): void {
     if (!presentOpen) return;
     const target = event.target as Node | null;
-    if (target !== null && (presentMenu?.contains(target) || presentMore?.contains(target)))
+    if (
+      target !== null &&
+      (presentMenu?.contains(target) || presentMore?.contains(target))
+    )
       return;
     presentOpen = false;
   }
@@ -264,7 +267,8 @@
           aria-expanded={presentOpen}
           aria-label={t("editor:present.menu")}
           title={t("editor:present.menu")}
-          onclick={() => (presentOpen ? closePresentMenu(false) : void openPresentMenu(false))}
+          onclick={() =>
+            presentOpen ? closePresentMenu(false) : void openPresentMenu(false)}
           onkeydown={moreKey}
         >
           <Icon path={ICONS["menu-down"]!} />

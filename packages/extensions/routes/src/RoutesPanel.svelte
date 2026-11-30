@@ -20,7 +20,12 @@
   import { tick, untrack } from "svelte";
   import { ROUTES, ROUTES_PANEL, routesCommandEnabled } from "./commands.ts";
   import DraftField from "./DraftField.svelte";
-  import { aspectOf, SCREEN_FORMATS, screenFormatOf, type ScreenFormat } from "./format.ts";
+  import {
+    aspectOf,
+    SCREEN_FORMATS,
+    screenFormatOf,
+    type ScreenFormat,
+  } from "./format.ts";
   import { liveRoutes, readRoutes, type StopsAndRoutes } from "./model.ts";
   import {
     dropPlace,
@@ -130,10 +135,7 @@
   }
 
   function addOutside(stop: StopId): void {
-    run(
-      ROUTES.addVisit,
-      model.route === null ? { stop } : { stop, route: model.route },
-    );
+    run(ROUTES.addVisit, model.route === null ? { stop } : { stop, route: model.route });
   }
 
   // -------------------------------------------------------------------------
@@ -178,7 +180,11 @@
       void focusSlide(slides[0]?.entry);
     else if (plain && !event.altKey && event.key === "End")
       void focusSlide(slides[slides.length - 1]?.entry);
-    else if (plain && !event.altKey && (event.key === "Delete" || event.key === "Backspace")) {
+    else if (
+      plain &&
+      !event.altKey &&
+      (event.key === "Delete" || event.key === "Backspace")
+    ) {
       const next = slides[index + 1] ?? slides[index - 1];
       run(ROUTES.removeVisit, { route, entry: slide.entry });
       if (next !== undefined) void focusSlide(next.entry);
@@ -409,7 +415,9 @@
   <footer>
     <div class="row">
       <button type="button" onclick={act(() => run(ROUTES.addStopFromView))}
-        ><span class="plus" aria-hidden="true">+</span>{t("galatsa.routes:add-stop-from-view")}</button
+        ><span class="plus" aria-hidden="true">+</span>{t(
+          "galatsa.routes:add-stop-from-view",
+        )}</button
       >
       {#if can(ROUTES.addStopsFromFrames)}
         <button type="button" onclick={act(() => run(ROUTES.addStopsFromFrames))}

@@ -28,8 +28,11 @@
   } = $props();
 
   /** The drag in progress: where it started, and the width then. */
-  let drag: { readonly pointer: number; readonly x: number; readonly width: number } | null =
-    null;
+  let drag: {
+    readonly pointer: number;
+    readonly x: number;
+    readonly width: number;
+  } | null = null;
   let last = 0;
 
   /** Moving right widens the start column and narrows the end column. */

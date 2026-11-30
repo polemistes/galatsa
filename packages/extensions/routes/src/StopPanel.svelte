@@ -238,8 +238,9 @@
       {#if model.visits > 1}
         <button
           type="button"
-          onclick={act(() => run(ROUTES.copyStopForRoute, { route, entry: chosen.entry }))}
-          >{t("galatsa.routes:copy-stop-for-route")}</button
+          onclick={act(() =>
+            run(ROUTES.copyStopForRoute, { route, entry: chosen.entry }),
+          )}>{t("galatsa.routes:copy-stop-for-route")}</button
         >
       {/if}
     </div>
@@ -283,8 +284,9 @@
       <button
         type="button"
         disabled={selectionSize === 0}
-        onclick={act(() => run(ROUTES.setVisibility, { stop: chosen.stop, action: null }))}
-        >{t("galatsa.routes:clear-here")}</button
+        onclick={act(() =>
+          run(ROUTES.setVisibility, { stop: chosen.stop, action: null }),
+        )}>{t("galatsa.routes:clear-here")}</button
       >
     </div>
     {#if model.visibility.length === 0}
