@@ -147,6 +147,27 @@ export function backgroundElements(
   return out;
 }
 
+/**
+ * The file name of the image a background element shows (its `asset`, as
+ * the document describes it), or empty when it has none.
+ */
+export function backgroundName(doc: Y.Doc, id: ElementId): string {
+  const data: unknown = roots(doc).elements.get(id)?.get("data");
+  const asset =
+    data !== null && typeof data === "object" && "get" in data
+      ? (data as { get(key: string): unknown }).get("asset")
+      : undefined;
+  if (typeof asset !== "string") return "";
+  const info: unknown = roots(doc).assets.get(asset);
+  const name =
+    info !== null && typeof info === "object"
+      ? "get" in info && typeof (info as { get: unknown }).get === "function"
+        ? (info as { get(key: string): unknown }).get("name")
+        : (info as { name?: unknown }).name
+      : undefined;
+  return typeof name === "string" ? name : "";
+}
+
 export interface BackgroundArgs {
   /** The fill, or null for none (the canvas is white). */
   readonly fill: Fill | null;

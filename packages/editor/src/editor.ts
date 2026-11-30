@@ -83,7 +83,11 @@ import {
   type ClipboardProblem,
   type ClipboardTarget,
 } from "./clipboard.ts";
-import { documentBackground, documentPalette } from "./background.ts";
+import {
+  ADD_BACKGROUND_IMAGE,
+  documentBackground,
+  documentPalette,
+} from "./background.ts";
 import { ContextMenu } from "./context-menu.ts";
 import { pasteTarget, type PasteTarget } from "./paste-target.ts";
 import { CameraControl } from "./camera-control.ts";
@@ -1382,6 +1386,48 @@ export class Editor {
     else if (pasted) this.dismissNotice();
     if (pasted) this.invalidate();
     return pasted;
+  }
+
+  /**
+   * Imports an image file as a background of the canvas (docs/adr/0021): it
+   * fills what is seen of the canvas, at the back, and cannot be selected.
+   * One undo step. A file no importer reads, or that is not an image, is
+   * told in a notice. Resolves to whether one was added.
+   */
+  async importBackground(file: ImportFile): Promise<boolean> {
+    const store = this.#assetStore;
+    if (store === null || !this.#inputEnabled) return false;
+    const view = this.services.camera.viewport();
+    this.#importing++;
+    let report: ImportReport;
+    try {
+      report = await readFiles(this.host, [file], this.#state.mode, {
+        assets: store,
+        view,
+        cancellation: { cancelled: false, onCancel: () => () => {} },
+        progress: () => {},
+      });
+    } finally {
+      this.#importing--;
+    }
+    if (this.#disposed) return false;
+    const result = report.results[0];
+    if (result === undefined) {
+      const first = report.notices[0];
+      if (first !== undefined) this.#notify(first.message, first.values);
+      return false;
+    }
+    const outcome = this.run(ADD_BACKGROUND_IMAGE, {
+      fragment: result.fragment,
+      rect: this.services.camera.viewport(),
+    });
+    if (!outcome.ok) {
+      this.#notify("editor:background.add.notImage", { name: file.name });
+      return false;
+    }
+    this.dismissNotice();
+    this.invalidate();
+    return true;
   }
 
   /**
