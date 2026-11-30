@@ -195,6 +195,11 @@ function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
   return out;
 }
 
+/** Whether a key of a look can break the lines anew: not the colour nor the alignment. */
+function changesLines(key: string): boolean {
+  return key !== "color" && key !== "align";
+}
+
 /**
  * Fits the height of text boxes to their text as it is laid out now (a
  * style, a size or a font changed without editing): in the command's undo
@@ -473,7 +478,8 @@ const setStyle = defineCommand<unknown, void>({
     const writes = fieldWrites(ctx, change)!;
     edit(ctx.doc, () => {
       for (const [id, data] of writes) updateElementData(ctx, id, data);
-      fitHeights(ctx, writes.keys());
+      if (change.key === "style" || changesLines(change.key))
+        fitHeights(ctx, writes.keys());
     });
   },
 });
@@ -641,7 +647,7 @@ const changeStyle = defineCommand<FieldChange, void>({
     if (change === undefined) throw new Error("Not a change of a style");
     edit(ctx.doc, () => {
       setSetting(ctx.doc, styleSetting(change.style, change.key), change.value);
-      fitHeights(ctx, textsOf(ctx, change.style));
+      if (changesLines(change.key)) fitHeights(ctx, textsOf(ctx, change.style));
     });
   },
 });

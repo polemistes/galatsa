@@ -6,13 +6,16 @@
 // can be updated from a text, and concurrent changes of a style and of a
 // text merge.
 
-import type { ElementId } from "@galatsa/core";
+import { FRAME_TYPE, GROUP_TYPE, type ElementId } from "@galatsa/core";
 import {
+  addElement,
   createUndoManager,
   dataMap,
   edit,
   initDocument,
+  reparent,
   roots,
+  setLocked,
   setSetting,
 } from "@galatsa/core/ydoc";
 import { ViewHost } from "@galatsa/extension-api";
@@ -181,6 +184,48 @@ describe("changing a style", () => {
     undo.undo();
     expect(model(a).fontSize).toBe(DEFAULT_STYLES.title.fontSize);
     expect(height(a)).toBeCloseTo(2 * DEFAULT_STYLES.title.fontSize * LINE_HEIGHT);
+  });
+
+  it("lays texts out again only where the lines can change: not for a colour or an alignment", () => {
+    const { insert, must, services } = setup();
+    const id = insert({ style: "title" });
+    let measured = 0;
+    const height = services.text.height;
+    (services.text as { height: typeof height }).height = (...args) => {
+      measured++;
+      return height(...args);
+    };
+    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.color", value: "#ff0000" });
+    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.align", value: "center" });
+    must(TEXT_COMMANDS.setStyle, { ids: [id], key: "color", value: "#00ff00" });
+    expect(measured).toBe(0);
+    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.italic", value: true });
+    expect(measured).toBe(1);
+  });
+
+  it("fits locked texts, and texts in frames and groups, with a change of their style", () => {
+    const { insert, must, doc, height, undo } = setup();
+    const frame = addElement(doc, {
+      type: FRAME_TYPE,
+      x: 0,
+      y: 0,
+      size: { w: 2000, h: 1000 },
+      data: {},
+    });
+    const framed = insert({ style: "title", parent: frame });
+    const grouped = insert({ style: "title", y: 500 });
+    const group = addElement(doc, { type: GROUP_TYPE, x: 0, y: 0 });
+    reparent(doc, grouped, group);
+    const locked = insert({ style: "title", y: 800 });
+    setLocked(doc, locked, true);
+    const steps = undo.undoStack.length;
+    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.fontSize", value: 30 });
+    expect(undo.undoStack.length).toBe(steps + 1);
+    for (const id of [framed, grouped, locked])
+      expect(height(id)).toBeCloseTo(30 * LINE_HEIGHT);
+    undo.undo();
+    for (const id of [framed, grouped, locked])
+      expect(height(id)).toBeCloseTo(DEFAULT_STYLES.title.fontSize * LINE_HEIGHT);
   });
 
   it("changes each key of a style, and refuses what changes nothing or does not fit", () => {

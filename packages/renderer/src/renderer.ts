@@ -122,6 +122,8 @@ export interface RendererOptions {
   readonly fonts?: FontWaiter;
   /** Called when something changed outside render(), so the host draws again. */
   readonly onInvalidate?: () => void;
+  /** Called when fonts that text waited for have loaded (after `onInvalidate`). */
+  readonly onFontsLoaded?: () => void;
   /**
    * Makes the editing element of in-place text editing (`domTextEditing`).
    * Only an editor passes it; without it there is no in-place editing.
@@ -742,7 +744,12 @@ export class CanvasRenderer {
     const fonts = (globalThis as { document?: Document }).document?.fonts;
     this.#fonts =
       this.#options.fonts ??
-      (fonts ? documentFontWaiter(fonts, () => this.#options.onInvalidate?.()) : NO_WAIT);
+      (fonts
+        ? documentFontWaiter(fonts, () => {
+            this.#options.onInvalidate?.();
+            this.#options.onFontsLoaded?.();
+          })
+        : NO_WAIT);
     return this.#fonts;
   }
 
@@ -792,21 +799,32 @@ export class CanvasRenderer {
   /**
    * How tall text is when laid out in `style` at `width`, as it is drawn
    * (docs/adr/0011): for fitting a box to its text when its look changes
-   * without editing (docs/adr/0023). Not kept in the layout cache.
+   * without editing (docs/adr/0023). `provisional` where a font it needs had
+   * not loaded yet: the height is a guess, to be measured again once
+   * `onFontsLoaded` is called.
    */
-  textHeight(content: TextContent, style: TextStyle, width: number): number {
-    if (!(style.fontSize > 0) || !Number.isFinite(style.fontSize)) return 0;
+  textHeight(
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+  ): { readonly height: number; readonly provisional: boolean } {
+    if (!(style.fontSize > 0) || !Number.isFinite(style.fontSize))
+      return { height: 0, provisional: false };
     const engine = this.#engine();
-    const layout = engine
-      ? engine.layout(content, style, width)
-      : layoutText(
-          this.#measurer,
-          this.#options.families ?? DEFAULT_FAMILIES,
-          content,
-          style,
-          width,
-        );
-    return layout.height;
+    // Kept in the layout cache (not when provisional), where the drawing of
+    // the same text finds it, from whichever object holds that text.
+    const layout = this.#layouts.get(content, style, width, () =>
+      engine
+        ? engine.layout(content, style, width)
+        : layoutText(
+            this.#measurer,
+            this.#options.families ?? DEFAULT_FAMILIES,
+            content,
+            style,
+            width,
+          ),
+    );
+    return { height: layout.height, provisional: layout.provisional };
   }
 
   /** How many text layouts the renderer keeps (for tests of its memory). */

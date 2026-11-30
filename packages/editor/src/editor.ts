@@ -309,6 +309,8 @@ export class Editor {
   /** The context menu (right click), drawn by the interface. */
   readonly contextMenu = new ContextMenu();
   #disposed = false;
+  /** Elements to fit again when the fonts have loaded (`fontsLoaded`). */
+  readonly #measureAgain = new Set<ElementId>();
   #version = 0;
   #inputEnabled = true;
   /** The camera controls (anchoring, zoom, pan, the hand). */
@@ -389,6 +391,7 @@ export class Editor {
         this.invalidate();
       },
       textEditing: domTextEditing,
+      onFontsLoaded: () => this.fontsLoaded(),
     });
     this.renderer.setScene(this.scene);
     this.renderer.setCamera(this.#state.camera);
@@ -483,6 +486,7 @@ export class Editor {
           set: (key, value) => this.settings.set(rawSetting(key), value),
         },
         isBackground: (id) => isBackground({ doc: this.doc }, id),
+        measureAgain: (id) => this.#measureAgain.add(id),
         text: {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),
@@ -1387,6 +1391,27 @@ export class Editor {
       this.doc,
       () => {
         for (const id of ids) fitElementSize(env, id, { origin: FIT_ORIGIN });
+      },
+      { origin: FIT_ORIGIN },
+    );
+  }
+
+  /**
+   * The renderer's fonts have loaded: the elements whose text was measured
+   * before they had (a fit of a text in a font not loaded yet) are fitted
+   * again with them, not as an undo step (docs/adr/0023).
+   */
+  fontsLoaded(): void {
+    if (this.#disposed || this.#measureAgain.size === 0) return;
+    const ids = [...this.#measureAgain];
+    this.#measureAgain.clear();
+    const env = { ...this.environment(), extensions: this.host };
+    edit(
+      this.doc,
+      () => {
+        for (const id of ids)
+          if (this.live.get(id) !== undefined)
+            fitElementSize(env, id, { origin: FIT_ORIGIN });
       },
       { origin: FIT_ORIGIN },
     );

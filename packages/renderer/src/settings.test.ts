@@ -10,12 +10,13 @@ import {
   defineElementView,
   defineViewExtension,
   type Label,
+  type TextContent,
 } from "@galatsa/extension-api";
 import { describe, expect, it } from "vitest";
 import { CanvasRenderer } from "./renderer.ts";
 import { sceneFromSnapshot } from "./scene.ts";
 import { box, record, RecordingContext } from "./test-support.ts";
-import { estimateMeasurer } from "./text.ts";
+import { DEFAULT_FAMILIES, estimateMeasurer, LayoutCache, layoutText } from "./text.ts";
 
 function host(): ViewHost {
   const h = new ViewHost();
@@ -74,8 +75,56 @@ describe("the document's settings", () => {
       align: "left",
     } as const;
     // The estimate: 5.5 units per character at size 10; lines of 12.
-    expect(renderer.textHeight("aaa bbb ccc", style, 1000)).toBeCloseTo(12);
-    expect(renderer.textHeight("aaa bbb ccc", style, 40)).toBeGreaterThan(12);
-    expect(renderer.textHeight("x", { ...style, fontSize: 0 }, 40)).toBe(0);
+    expect(renderer.textHeight("aaa bbb ccc", style, 1000)).toEqual({
+      height: 12,
+      provisional: false,
+    });
+    expect(renderer.textHeight("aaa bbb ccc", style, 40).height).toBeGreaterThan(12);
+    expect(renderer.textHeight("x", { ...style, fontSize: 0 }, 40).height).toBe(0);
+    // Kept for drawing: the layout is in the cache.
+    expect(renderer.textLayoutCount).toBe(2);
+  });
+});
+
+describe("the layout cache", () => {
+  const style = {
+    fontFamily: "sans",
+    fontSize: 10,
+    color: "#000",
+    align: "left",
+  } as const;
+  const content = (): TextContent => ({ $y: "text", delta: [{ insert: "a b c\n" }] });
+
+  it("finds a layout made for another object with the same text", () => {
+    const cache = new LayoutCache();
+    let made = 0;
+    const make = () => {
+      made++;
+      return layoutText(estimateMeasurer, DEFAULT_FAMILIES, content(), style, 100);
+    };
+    const first = cache.get(content(), style, 100, make);
+    const second = cache.get(content(), style, 100, make, "t");
+    expect(made).toBe(1);
+    expect(second.lines).toBe(first.lines);
+    // Another text is laid out.
+    cache.get({ $y: "text", delta: [{ insert: "other\n" }] }, style, 100, make);
+    expect(made).toBe(2);
+  });
+
+  it("serves another colour without laying the text out again", () => {
+    const cache = new LayoutCache();
+    let made = 0;
+    const make = () => {
+      made++;
+      return layoutText(estimateMeasurer, DEFAULT_FAMILIES, "a b", style, 100);
+    };
+    const text = content();
+    const black = cache.get(text, style, 100, make);
+    const red = cache.get(text, { ...style, color: "#ff0000" }, 100, make);
+    expect(made).toBe(1);
+    expect(red.color).toBe("#ff0000");
+    expect(red.lines).toBe(black.lines);
+    // Fragments without a colour of their own take the layout's.
+    expect(red.lines[0]!.fragments[0]!.color).toBeNull();
   });
 });

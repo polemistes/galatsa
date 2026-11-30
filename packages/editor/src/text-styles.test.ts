@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { Editor } from "./editor.ts";
 import { loadExtensions } from "./extensions.ts";
+import { elementsReading } from "./scene-source.ts";
 import { testEditor, testI18n } from "./test-support.ts";
 
 const LINE = 1.2;
@@ -122,5 +123,54 @@ describe("text styles in the editor", () => {
     expect(b.undo.undoStack.length).toBe(steps);
     Y.applyUpdate(docA, Y.encodeStateAsUpdate(docB), "from-b");
     expect(height(a, made)).toBeCloseTo(90 * LINE);
+  });
+
+  it("a change of a style draws again only the texts of that style", () => {
+    const editor = editorOn(fresh());
+    const titled = title(editor);
+    const body = must<ElementId>(editor, TEXT_COMMANDS.insert, {
+      x: 0,
+      y: 300,
+      text: "b",
+    });
+    expect(
+      elementsReading(editor.doc, editor.live, editor.host, [
+        "galatsa.text.style.title.color",
+      ]),
+    ).toEqual([titled]);
+    expect(
+      elementsReading(editor.doc, editor.live, editor.host, [
+        "galatsa.text.style.body.bold",
+      ]),
+    ).toEqual([body]);
+    expect(
+      elementsReading(editor.doc, editor.live, editor.host, ["core.background"]),
+    ).toEqual([]);
+  });
+
+  it("a text measured before its fonts had loaded is fitted again when they have, not as a step", () => {
+    const editor = editorOn(fresh());
+    const id = title(editor);
+    const real = editor.renderer.textHeight.bind(editor.renderer);
+    // The fonts are not loaded yet: the height is a guess.
+    editor.renderer.textHeight = (content, style, width) => ({
+      height: real(content, style, width).height / 2,
+      provisional: true,
+    });
+    must(editor, TEXT_COMMANDS.changeStyle, {
+      ids: [],
+      key: "title.fontSize",
+      value: 100,
+    });
+    expect(height(editor, id)).toBeCloseTo((100 * LINE) / 2);
+    const steps = editor.undo.undoStack.length;
+    editor.renderer.textHeight = real;
+    editor.fontsLoaded();
+    expect(height(editor, id)).toBeCloseTo(100 * LINE);
+    expect(editor.undo.undoStack.length).toBe(steps);
+    // Nothing is left to fit again.
+    editor.renderer.textHeight = () => ({ height: 1, provisional: false });
+    editor.fontsLoaded();
+    expect(height(editor, id)).toBeCloseTo(100 * LINE);
   });
 });

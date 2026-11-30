@@ -295,7 +295,7 @@ export class CanvasDrawContext implements DrawContext {
     const draw = (f: LayoutFragment, baseline: number): void => {
       if (f.x > view.x + view.w || f.x + f.width < view.x) return;
       state.font(`${f.prefix}${drawPx}px ${f.family}`);
-      state.fill(f.color);
+      state.fill(f.color ?? layout.color);
       const fit = this.#fit(f, drawPx, s, k);
       state.transform(
         cos * fit,

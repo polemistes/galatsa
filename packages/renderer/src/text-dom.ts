@@ -317,7 +317,7 @@ export class DomTextEngine {
               width: (x1 - x0) * scale,
               prefix: fontPrefix(style, runStyle),
               family,
-              color: runStyle.color ?? style.color,
+              color: runStyle.color,
             });
             left = Math.min(left, x0);
             right = Math.max(right, x1);
@@ -370,7 +370,7 @@ export class DomTextEngine {
       width: width * scale,
       prefix,
       family,
-      color: style.color,
+      color: null,
     };
   }
 
