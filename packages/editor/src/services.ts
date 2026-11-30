@@ -10,7 +10,8 @@
 // `visible`, which asks the renderer's spatial index. What a click inside a
 // group selects is the editor's choice: the outermost group it is in, up to
 // the nearest frame. Locked elements are passed over by clicks, unless the
-// caller asks for them.
+// caller asks for them; background images always are, as empty canvas
+// (docs/adr/0021), and bands leave them out.
 
 import {
   GROUP_TYPE,
@@ -61,6 +62,11 @@ export interface ServiceHost {
   motionPreference(): MotionPreference;
   /** Pictures of regions of the document (thumbnails.ts). */
   readonly thumbnails: ThumbnailService;
+  /**
+   * Whether an element is used as a background (docs/adr/0021): clicks and
+   * bands pass over it, as over empty canvas.
+   */
+  isBackground?(id: ElementId): boolean;
   /** The text being edited in place (text-edit.ts). */
   readonly text?: TextEditingService;
 }
@@ -117,6 +123,7 @@ export function topLevel(live: LiveResolver): ElementId[] {
 
 export function createServices(host: ServiceHost, state: EditorState): EditorServices {
   const { live, scene, renderer } = host;
+  const background = (id: ElementId): boolean => host.isBackground?.(id) ?? false;
   const offsets = (from: ElementId | null, to: ElementId | null): Point =>
     scene.offset(from, to);
   const setPreview = (changes: PreviewChanges | null): void => {
@@ -191,12 +198,13 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
         const locked = options?.locked === true;
         const hit = renderer.hitTest(screen.x, screen.y, {
           tolerance: tolerance * state.camera.zoom,
-          accept: (id) => locked || !live.isLocked(id),
+          accept: (id) => (locked || !live.isLocked(id)) && !background(id),
         });
         return hit === null ? null : selectableFor(live, hit);
       },
       elementsIn(rect, how) {
         return topLevel(live).filter((id) => {
+          if (background(id)) return false;
           const b = live.bounds(id);
           return (
             b !== null && (how === "inside" ? contains(rect, b) : intersects(rect, b))

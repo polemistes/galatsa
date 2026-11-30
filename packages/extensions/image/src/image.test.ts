@@ -31,6 +31,7 @@ import {
   createRecordingDrawContext,
   createTestServices,
 } from "@galatsa/extension-api/testing";
+import { BACKGROUND_SLOT } from "@galatsa/extension-api";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
@@ -43,6 +44,7 @@ import {
   IMAGE_INSERT,
   IMAGE_SET_STYLE,
   IMAGE_TYPE,
+  IMAGE_USE_AS_BACKGROUND,
   imageExtension,
   imageView,
   readImage,
@@ -238,6 +240,35 @@ describe("commands", () => {
     );
     t.undo.undo();
     expect(t.element(id).data.opacity).toBe(1);
+  });
+
+  it("uses images as backgrounds at the back, as one undo step, and only images not used so", () => {
+    const t = setup();
+    const a = t.must<ElementId>(IMAGE_INSERT, { asset: ASSET, info: INFO });
+    const b = t.must<ElementId>(IMAGE_INSERT, { asset: ASSET, info: INFO });
+    const c = t.must<ElementId>(IMAGE_INSERT, { asset: ASSET, info: INFO });
+    const definition = t.host.commands.get(IMAGE_USE_AS_BACKGROUND)!.definition;
+    expect(definition.selectionMenu).toBeDefined();
+    t.services.selection.set([b, c]);
+    const steps = t.undo.undoStack.length;
+    t.must(IMAGE_USE_AS_BACKGROUND, { ids: [c, b] });
+    expect(t.undo.undoStack.length).toBe(steps + 1);
+    expect(t.element(b).ext[BACKGROUND_SLOT]).toBe(true);
+    expect(t.element(c).ext[BACKGROUND_SLOT]).toBe(true);
+    expect(t.element(a).ext[BACKGROUND_SLOT]).toBeUndefined();
+    // At the back, keeping their order among each other; the selection lets go of them.
+    const order = (id: ElementId) => t.element(id).order;
+    expect(order(b) < order(c) && order(c) < order(a)).toBe(true);
+    expect(t.services.selection.get()).toEqual([]);
+    // Not twice, and not for a locked image.
+    expect(t.run(IMAGE_USE_AS_BACKGROUND, { ids: [b] }).ok).toBe(false);
+    setLocked(t.doc, a, true);
+    expect(t.run(IMAGE_USE_AS_BACKGROUND, { ids: [a] }).ok).toBe(false);
+    // The lock, then the backgrounds.
+    t.undo.undo();
+    t.undo.undo();
+    expect(t.element(b).ext[BACKGROUND_SLOT]).toBeUndefined();
+    expect(order(a) < order(b) && order(b) < order(c)).toBe(true);
   });
 
   it("crops, keeping the shown part where it was on the canvas, and shows the whole image again", () => {

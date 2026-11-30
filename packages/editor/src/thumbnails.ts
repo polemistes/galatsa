@@ -10,7 +10,7 @@
 // hides may have changed).
 
 import type { LiveResolver } from "@galatsa/core";
-import type { Label, ViewHost } from "@galatsa/extension-api";
+import type { Fill, Label, ViewHost } from "@galatsa/extension-api";
 import type { ThumbnailService } from "@galatsa/extension-api/editing";
 import type { MessageValues } from "@galatsa/i18n";
 import {
@@ -28,7 +28,7 @@ export interface EditorThumbnailOptions {
   readonly host: ViewHost;
   readonly viewing: { readonly images?: ImageSource; readonly assets: SceneAssets };
   readonly t: (label: Label, values?: MessageValues) => string;
-  readonly background?: string;
+  readonly background?: Fill | null;
   readonly schedule?: ThumbnailScheduler;
 }
 
@@ -37,6 +37,8 @@ export interface EditorThumbnails {
   readonly service: ThumbnailService;
   /** The pictures' drawer, once one was asked for (for tests and measuring). */
   readonly current: Thumbnails | null;
+  /** The canvas's background changed: the pictures are drawn again with it. */
+  setBackground(background: Fill | null): void;
   dispose(): void;
 }
 
@@ -44,6 +46,7 @@ export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbna
   let thumbnails: Thumbnails | null = null;
   const stops: Array<() => void> = [];
   let disposed = false;
+  let background = options.background === undefined ? "#ffffff" : options.background;
 
   const make = (): Thumbnails => {
     if (thumbnails !== null) return thumbnails;
@@ -52,7 +55,7 @@ export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbna
       scene: new EditorScene(options.doc, options.live),
       ...options.viewing,
       t: options.t,
-      background: options.background ?? "#ffffff",
+      background,
       ...(options.schedule ? { schedule: options.schedule } : {}),
     });
     stops.push(
@@ -77,6 +80,10 @@ export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbna
     },
     get current() {
       return thumbnails;
+    },
+    setBackground(next) {
+      background = next;
+      thumbnails?.setBackground(next);
     },
     dispose() {
       disposed = true;

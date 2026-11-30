@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The presentation's colours and the canvas's background, as an extension
+// built into the editor (docs/adr/0021):
+//
+// - the palette, eight colours kept in the document (`core.palette`), shown
+//   first in every colour picker; a palette colour is a plain colour, so
+//   changing the palette changes nothing that is coloured already;
+// - the canvas's background (`core.background`), a fill over the whole
+//   screen behind everything, at every zoom, in the editor, the
+//   presentation and the thumbnails;
+// - background images: elements marked as a background (`core.background`
+//   in their `ext`), which the pointer passes over as empty canvas. An image
+//   is made one with "Use as background" (the image extension), or from a
+//   file chosen in the background dialog, which fills the visible part of
+//   the canvas with it; it is detached or deleted from the dialog.
+//
+// Every change is one undo step. "Change the background …" opens the
+// dialog: from the canvas's menu (a right click on empty canvas) and from the
+// toolbar.
+
+import {
+  BACKGROUND_SETTING,
+  BACKGROUND_SLOT,
+  EXTENSION_API_VERSION,
+  PALETTE_SETTING,
+  PALETTE_SIZE,
+  backgroundOf,
+  isFill,
+  isFillColor,
+  messageKey,
+  normalizeFill,
+  readPalette,
+  sameFill,
+  type Fill,
+  type FillColor,
+  type Label,
+} from "@galatsa/extension-api";
+import {
+  defineCommand,
+  defineEditExtension,
+  defineViewExtension,
+  isBackground,
+  type CommandContext,
+  type EditExtension,
+} from "@galatsa/extension-api/editing";
+import {
+  Resolver,
+  isContainer,
+  isFrame,
+  type Element,
+  type ElementId,
+  type Fragment,
+  type Rect,
+} from "@galatsa/core";
+import { roots, sendToBack, setExt, setSetting, yLookup } from "@galatsa/core/ydoc";
+import { BASICS, canTarget, type PasteOutcome } from "@galatsa/extension-basics";
+import type { BundleKey } from "@galatsa/i18n";
+import type * as Y from "yjs";
+import { editorMessages } from "./messages/index.ts";
+
+export const CANVAS_EXTENSION = "editor.canvas";
+/** Sets the canvas's background: `{ fill }`, a fill or null for none (white). */
+export const SET_BACKGROUND = `${CANVAS_EXTENSION}/set-background`;
+/** Sets one colour of the palette: `{ index, color }`. */
+export const SET_PALETTE_COLOR = `${CANVAS_EXTENSION}/set-palette-color`;
+/** Opens the background dialog. */
+export const CHANGE_BACKGROUND = `${CANVAS_EXTENSION}/change-background`;
+/** Pastes an imported image as a background filling a rectangle: `{ fragment, rect }`. */
+export const ADD_BACKGROUND_IMAGE = `${CANVAS_EXTENSION}/add-background-image`;
+/** Makes background elements ordinary elements again: `{ ids }`. */
+export const DETACH_BACKGROUND = `${CANVAS_EXTENSION}/detach-background`;
+/**
+ * The background dialog, opened and closed through the panel service: the
+ * editor's interface shows it while this id is open.
+ */
+export const BACKGROUND_DIALOG = `${CANVAS_EXTENSION}/background`;
+
+function label(key: BundleKey<typeof editorMessages>): Label {
+  return messageKey(editorMessages, key);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** The canvas's background the document sets, or null for none (white). */
+export function documentBackground(doc: Y.Doc): Fill | null {
+  return backgroundOf({
+    [BACKGROUND_SETTING]: roots(doc).settings.get(BACKGROUND_SETTING),
+  });
+}
+
+/** The document's palette: eight colours, the default's where it sets none. */
+export function documentPalette(doc: Y.Doc): FillColor[] {
+  return readPalette(roots(doc).settings.get(PALETTE_SETTING));
+}
+
+/** A background element, as the dialog lists it. */
+export interface BackgroundElement {
+  readonly id: ElementId;
+  /** Its name, or empty. */
+  readonly name: string;
+  /** The frame it is the background of, or null on the canvas. */
+  readonly frame: { readonly id: ElementId; readonly name: string } | null;
+}
+
+/**
+ * The elements marked as a background that are seen (not deleted or
+ * otherwise gone), back to front within each container, in the order of the
+ * document's tree.
+ */
+export function backgroundElements(
+  ctx: Pick<CommandContext, "doc">,
+  r: Resolver = new Resolver(yLookup(ctx.doc)),
+): BackgroundElement[] {
+  const out: BackgroundElement[] = [];
+  const nameOf = (id: ElementId): string => {
+    const value: unknown = roots(ctx.doc).elements.get(id)?.get("name");
+    return typeof value === "string" ? value : "";
+  };
+  const frameOf = (id: ElementId): ElementId | null => {
+    for (let at = r.parentOf(id); at !== null; at = r.parentOf(at)) {
+      const e = r.get(at);
+      if (e !== undefined && isFrame(e as Element)) return at;
+    }
+    return null;
+  };
+  const visit = (parent: ElementId | null): void => {
+    for (const id of r.children(parent)) {
+      const gone = r.isGone(id);
+      const e = r.get(id);
+      if (e === undefined) continue;
+      if (!gone && isBackground(ctx, id)) {
+        const frame = frameOf(id);
+        out.push({
+          id,
+          name: nameOf(id),
+          frame: frame === null ? null : { id: frame, name: nameOf(frame) },
+        });
+      }
+      // A gone container is transparent: what is in it is seen where it is.
+      if (isContainer(e as Element)) visit(id);
+    }
+  };
+  visit(null);
+  return out;
+}
+
+export interface BackgroundArgs {
+  /** The fill, or null for none (the canvas is white). */
+  readonly fill: Fill | null;
+}
+
+function readBackgroundArgs(args: unknown): Fill | null | undefined {
+  if (!isRecord(args) || !("fill" in args)) return undefined;
+  const fill = args["fill"];
+  if (fill === null) return null;
+  return isFill(fill) ? normalizeFill(fill) : undefined;
+}
+
+/** Sets the canvas's background. One undo step; none when it is the same. */
+const setBackground = defineCommand<BackgroundArgs, void>({
+  name: "set-background",
+  label: label("background.set"),
+  undoLabel: label("background.set.step"),
+  quick: true,
+  enabled: (_ctx, args) => readBackgroundArgs(args) !== undefined,
+  execute(ctx, args) {
+    const fill = readBackgroundArgs(args);
+    if (fill === undefined) throw new Error("Not a background");
+    if (sameFill(documentBackground(ctx.doc), fill)) return;
+    setSetting(ctx.doc, BACKGROUND_SETTING, fill);
+  },
+});
+
+export interface PaletteColorArgs {
+  /** Which colour, 0 to 7. */
+  readonly index: number;
+  /** "#rrggbb" or "#rrggbbaa". */
+  readonly color: FillColor;
+}
+
+function readPaletteArgs(args: unknown): PaletteColorArgs | undefined {
+  if (!isRecord(args)) return undefined;
+  const { index, color } = args;
+  if (typeof index !== "number" || !Number.isInteger(index)) return undefined;
+  if (index < 0 || index >= PALETTE_SIZE || !isFillColor(color)) return undefined;
+  return { index, color: color.toLowerCase() };
+}
+
+/**
+ * Sets one colour of the palette. One undo step; none when it is the same.
+ * What is coloured with the old colour keeps it.
+ */
+const setPaletteColor = defineCommand<PaletteColorArgs, void>({
+  name: "set-palette-color",
+  label: label("palette.set"),
+  undoLabel: label("palette.set.step"),
+  quick: true,
+  enabled: (_ctx, args) => readPaletteArgs(args) !== undefined,
+  execute(ctx, args) {
+    const read = readPaletteArgs(args);
+    if (read === undefined) throw new Error("Not a palette colour");
+    const palette = documentPalette(ctx.doc);
+    if (palette[read.index] === read.color) return;
+    palette[read.index] = read.color;
+    setSetting(ctx.doc, PALETTE_SETTING, palette);
+  },
+});
+
+/** Opens the background dialog (not an undo step: it changes nothing itself). */
+const changeBackground = defineCommand<unknown, void>({
+  name: "change-background",
+  label: label("background.change"),
+  description: label("background.change.description"),
+  icon: "background",
+  quick: true,
+  undoable: false,
+  toolbar: "background",
+  canvas: { group: "background" },
+  execute(ctx) {
+    ctx.services.panels.open(BACKGROUND_DIALOG);
+  },
+});
+
+function readIds(args: unknown): ElementId[] | undefined {
+  if (!isRecord(args) || !Array.isArray(args["ids"])) return undefined;
+  const ids = args["ids"] as unknown[];
+  if (ids.length === 0 || !ids.every((id) => typeof id === "string")) return undefined;
+  return [...new Set(ids as string[])];
+}
+
+function readDetach(ctx: CommandContext, args: unknown): ElementId[] | undefined {
+  const ids = readIds(args);
+  if (ids === undefined) return undefined;
+  const r = new Resolver(yLookup(ctx.doc));
+  return ids.every((id) => isBackground(ctx, id) && canTarget(ctx, r, id))
+    ? ids
+    : undefined;
+}
+
+/**
+ * Detaches background elements: they are ordinary elements again, where
+ * they are (at the back), and can be selected. One undo step.
+ */
+const detachBackground = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
+  name: "detach-background",
+  label: label("background.detach"),
+  undoLabel: label("background.detach.step"),
+  quick: true,
+  enabled: (ctx, args) => readDetach(ctx, args) !== undefined,
+  execute(ctx, args) {
+    const ids = readDetach(ctx, args);
+    if (ids === undefined) throw new Error("Not background elements");
+    for (const id of ids) setExt(ctx.doc, id, BACKGROUND_SLOT, null);
+  },
+});
+
+export interface BackgroundImageArgs {
+  /** One element (an imported image), as an importer gives it. */
+  readonly fragment: Fragment;
+  /** What it fills, in root space: the visible part of the canvas. */
+  readonly rect: Rect;
+}
+
+function readImageArgs(args: unknown): BackgroundImageArgs | undefined {
+  if (!isRecord(args) || !isRecord(args["fragment"]) || !isRecord(args["rect"]))
+    return undefined;
+  const fragment = args["fragment"] as unknown as Fragment;
+  const rect = args["rect"] as unknown as Rect;
+  if (!Array.isArray(fragment.roots) || fragment.roots.length !== 1) return undefined;
+  const root = fragment.elements?.[fragment.roots[0]!] as Element | undefined;
+  const size = (root as { size?: { w: number; h: number } } | undefined)?.size;
+  if (size === undefined || !(size.w > 0) || !(size.h > 0)) return undefined;
+  if (![rect.x, rect.y, rect.w, rect.h].every(Number.isFinite)) return undefined;
+  if (!(rect.w > 0) || !(rect.h > 0)) return undefined;
+  return { fragment, rect };
+}
+
+/**
+ * Pastes an image as a background of the canvas, filling `rect` (its
+ * proportions kept, centred, cut off by nothing: it covers the rectangle), at
+ * the back. One undo step; nothing is selected.
+ */
+const addBackgroundImage = defineCommand<BackgroundImageArgs, ElementId>({
+  name: "add-background-image",
+  label: label("background.add"),
+  undoLabel: label("background.add.step"),
+  quick: true,
+  enabled: (_ctx, args) => readImageArgs(args) !== undefined,
+  execute(ctx, args) {
+    const read = readImageArgs(args);
+    if (read === undefined) throw new Error("Not an image to use as a background");
+    const { fragment, rect } = read;
+    const id = fragment.roots[0]!;
+    const root = fragment.elements[id] as Element & { size: { w: number; h: number } };
+    const scale = Math.max(rect.w / root.size.w, rect.h / root.size.h);
+    const w = root.size.w * scale;
+    const h = root.size.h * scale;
+    const placed: Fragment = {
+      ...fragment,
+      elements: {
+        ...fragment.elements,
+        [id]: {
+          ...root,
+          size: { w, h },
+          rot: 0,
+          pos: {
+            x: rect.x + rect.w / 2 - w / 2,
+            y: rect.y + rect.h / 2 - h / 2,
+            space: null,
+          },
+        } as Element,
+      },
+    };
+    const outcome = ctx.run<PasteOutcome>(BASICS.paste, {
+      fragment: placed,
+      parent: null,
+      dx: 0,
+      dy: 0,
+    });
+    const made = outcome.ids[0]!;
+    setExt(ctx.doc, made, BACKGROUND_SLOT, true);
+    sendToBack(ctx.doc, made);
+    ctx.services.selection.set([]);
+    return made;
+  },
+});
+
+export const canvasViewExtension = defineViewExtension({
+  id: CANVAS_EXTENSION,
+  version: "0.1.0",
+  api: EXTENSION_API_VERSION,
+  messages: [editorMessages],
+});
+
+export const canvasExtension: EditExtension = defineEditExtension({
+  view: canvasViewExtension,
+  contributes: {
+    commands: [
+      changeBackground,
+      setBackground,
+      setPaletteColor,
+      addBackgroundImage,
+      detachBackground,
+    ],
+  },
+});

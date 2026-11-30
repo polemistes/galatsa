@@ -34,6 +34,7 @@ import * as Y from "yjs";
 import type { CommandContext } from "./command.ts";
 import type { AnyElementView } from "./element-type.ts";
 import type { ElementCapabilities, RegisteredElementType } from "./element-editing.ts";
+import { BACKGROUND_SLOT } from "./fill.ts";
 import type { ElementFacts } from "./host.ts";
 
 /** Problems the type's reader reports for `data`, as "path: problem" lines. */
@@ -78,6 +79,24 @@ export function elementFacts(
     type,
     typeVersion: envelopeField.typeVersion(map.get("typeVersion"), new Problems(0)),
   };
+}
+
+/**
+ * Whether an element is used as a background (docs/adr/0021): its `ext` slot
+ * `core.background` is true. The editor's pointer passes over it, as over
+ * empty canvas: it cannot be selected with a click or a band.
+ */
+export function isBackground(ctx: Pick<CommandContext, "doc">, id: ElementId): boolean {
+  const map = roots(ctx.doc).elements.get(id);
+  if (!(map instanceof Y.Map)) return false;
+  const ext: unknown = map.get("ext");
+  const value =
+    ext instanceof Y.Map
+      ? (ext.get(BACKGROUND_SLOT) as unknown)
+      : ext !== null && typeof ext === "object"
+        ? (ext as Record<string, unknown>)[BACKGROUND_SLOT]
+        : undefined;
+  return value === true;
 }
 
 /** What the user may do to an element of the document. */

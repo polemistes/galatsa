@@ -15,6 +15,8 @@ export default {
   "crop-reset": "Show the whole image",
   "crop-reset.step": "showing the whole image",
   "crop-tool": "Crop",
+  "use-as-background": "Use as background",
+  "use-as-background.step": "background image",
   missing: "Image missing",
   files: "Image files",
   "file-type.png": "PNG image",

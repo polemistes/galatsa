@@ -37,6 +37,8 @@ import { move, resize, rotate, scale } from "./transform.ts";
 
 export {
   BASICS_EXTENSION,
+  // The drawing order of some elements (used as backgrounds, say, in order).
+  backToFront,
   // The rules of which elements a command may act on, for other extensions' commands.
   canTarget,
   canTargetAll,

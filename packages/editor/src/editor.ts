@@ -26,7 +26,15 @@ import {
   trackWork,
   type DocumentUndoManager,
 } from "@galatsa/core/ydoc";
-import type { ContributionId, Label, Mode, Shortcut } from "@galatsa/extension-api";
+import {
+  sameFill,
+  type ContributionId,
+  type Fill,
+  type FillColor,
+  type Label,
+  type Mode,
+  type Shortcut,
+} from "@galatsa/extension-api";
 import type {
   AssetStore,
   CanvasPlace,
@@ -44,6 +52,7 @@ import type {
   SpacePoint,
   ToolPointerEvent,
 } from "@galatsa/extension-api/editing";
+import { isBackground } from "@galatsa/extension-api/editing";
 import {
   BASICS,
   frameAt,
@@ -74,6 +83,7 @@ import {
   type ClipboardProblem,
   type ClipboardTarget,
 } from "./clipboard.ts";
+import { documentBackground, documentPalette } from "./background.ts";
 import { ContextMenu } from "./context-menu.ts";
 import { pasteTarget, type PasteTarget } from "./paste-target.ts";
 import { CameraControl } from "./camera-control.ts";
@@ -138,6 +148,7 @@ export interface EditorOptions {
   readonly platform?: Platform;
   /** Default: requestAnimationFrame. */
   readonly schedule?: FrameScheduler;
+  /** What is behind everything where the document sets no background; default white. */
   readonly background?: string;
   /** Starts in-place text editing; default the renderer's (tests give a stand-in). */
   readonly textSessions?: TextSessionFactory;
@@ -304,6 +315,12 @@ export class Editor {
   } | null = null;
   /** A press that started text editing: its moves and release are not the tool's. */
   #swallow = false;
+  /** What is behind everything where the document sets no background. */
+  #defaultBackground: Fill = "#ffffff";
+  /** The background shown while one is chosen in a picker (undefined: none). */
+  #backgroundPreview: Fill | null | undefined = undefined;
+  /** The document's background, as last read. */
+  #background: Fill | null = null;
 
   constructor(options: EditorOptions) {
     const doc = options.doc;
@@ -365,6 +382,8 @@ export class Editor {
       ...(options.thumbnailSchedule ? { schedule: options.thumbnailSchedule } : {}),
     });
     this.#cleanup.push(() => this.thumbnails.dispose());
+    this.#defaultBackground = options.background ?? "#ffffff";
+    this.#syncBackground();
     this.renderer.setOverlay((ctx) => this.#drawOverlay(ctx));
     this.#cleanup.push(
       this.live.subscribe((changes) => {
@@ -378,7 +397,10 @@ export class Editor {
     );
     // Overlays show what the live resolver does not report (stops, routes):
     // any change to the document draws them again (docs/adr/0013).
-    const documentChanged = (): void => this.#overlaysChanged();
+    const documentChanged = (): void => {
+      this.#overlaysChanged();
+      this.#syncBackground();
+    };
     doc.on("update", documentChanged);
     this.#cleanup.push(() => doc.off("update", documentChanged));
     this.services = createServices(
@@ -408,6 +430,7 @@ export class Editor {
         presenting: () => this.#presenting !== null,
         motionPreference: () => options.motion?.() ?? "system",
         thumbnails: this.thumbnails.service,
+        isBackground: (id) => isBackground({ doc: this.doc }, id),
         text: {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),
@@ -945,8 +968,9 @@ export class Editor {
     if (e.button !== 0) return false;
     const now = typeof performance === "object" ? performance.now() : Date.now();
     const last = this.#lastPress;
+    // A locked element and a background image count as empty canvas.
     const hit = this.renderer.hitTest(e.x, e.y, {
-      accept: (id) => !this.live.isLocked(id),
+      accept: (id) => !this.live.isLocked(id) && !isBackground(this, id),
     });
     const owned = this.tools.ownsPress(this.#toolEvent(e));
     this.#lastPress = { t: now, x: e.x, y: e.y, hit, owned };
@@ -1260,6 +1284,44 @@ export class Editor {
   // -------------------------------------------------------------------------
   // Importing files (import.ts, docs/adr/0012)
   // -------------------------------------------------------------------------
+
+  // -------------------------------------------------------------------------
+  // The canvas's background and the palette (background.ts, docs/adr/0021)
+  // -------------------------------------------------------------------------
+
+  /** The canvas's background the document sets, or null for none (white). */
+  get background(): Fill | null {
+    return this.#background;
+  }
+
+  /** The document's palette: the colours offered first in every colour picker. */
+  get palette(): FillColor[] {
+    return documentPalette(this.doc);
+  }
+
+  /**
+   * Shows a background on the canvas while one is being chosen (a colour
+   * dragged in a picker), without changing the document; undefined goes
+   * back to the document's. The thumbnails keep the document's.
+   */
+  previewBackground(fill: Fill | null | undefined): void {
+    this.#backgroundPreview = fill;
+    this.#syncBackground();
+  }
+
+  /** Gives the renderer and the thumbnails the background now. */
+  #syncBackground(): void {
+    const stored = documentBackground(this.doc);
+    const changed = !sameFill(stored, this.#background);
+    this.#background = stored;
+    const preview = this.#backgroundPreview;
+    const shown = (preview === undefined ? stored : preview) ?? this.#defaultBackground;
+    if (!sameFill(shown, this.renderer.background)) {
+      this.renderer.setBackground(shown);
+      this.invalidate();
+    }
+    if (changed) this.thumbnails.setBackground(stored ?? this.#defaultBackground);
+  }
 
   /** Whether files can be imported (an asset store was given). */
   get canImport(): boolean {
