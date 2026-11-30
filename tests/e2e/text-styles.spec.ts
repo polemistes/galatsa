@@ -282,6 +282,57 @@ test("what a text sets itself wins, updates its style and is reset, with the key
   expect(errors).toEqual([]);
 });
 
+test("a change of the style while the text is edited shows in the editing element, with the box's height", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  await page.evaluate(() =>
+    ((window as unknown as Dev).galatsaDev.editor() as DevEditor).services.camera.set({
+      space: null,
+      cx: 300,
+      cy: 200,
+      zoom: 1,
+    }),
+  );
+  const id = await title(page, 0, 0, 600, LONG);
+  await page.evaluate(
+    (elementId) =>
+      ((window as unknown as Dev).galatsaDev.editor() as DevEditor).editText(elementId),
+    id,
+  );
+  const editing = page.locator(".galatsa-text-edit");
+  await expect(editing).toBeFocused();
+  const before = await shown(page, id);
+  const stepsBefore = await steps(page);
+  // As the style's panel does, while the text keeps the keyboard.
+  await run(page, "galatsa.text/change-style", {
+    ids: [],
+    key: "title.fontSize",
+    value: 96,
+  });
+  await frames(page);
+  await expect(editing).toBeFocused();
+  const after = await shown(page, id);
+  expect(after.fontSize).toBe(96);
+  expect(after.h).toBeGreaterThan(before.h);
+  expect(await steps(page)).toBe(stepsBefore + 1);
+  // At zoom 1 a world unit is a CSS pixel: the editing element is as tall as the box.
+  const edited = await editing.evaluate((el) => el.getBoundingClientRect().height);
+  expect(Math.abs(edited - after.h)).toBeLessThanOrEqual(2);
+  const font = await editing.evaluate((el) => {
+    const span = el.querySelector("span");
+    return span === null ? "" : getComputedStyle(span).fontWeight;
+  });
+  expect(font).toBe("700");
+  // Typing goes on in the new style, and leaves the height as it is.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("s");
+  await expect.poll(async () => (await shown(page, id)).h).toBeCloseTo(after.h, 0);
+  await page.keyboard.press("Escape");
+  await expect(editing).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("after a change of a style, a text looks the same drawn, edited and presented", async ({
   page,
 }, info) => {

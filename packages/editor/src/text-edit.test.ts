@@ -34,6 +34,8 @@ class FakeSession implements TextEditSession {
   sel: TextSelection;
   ended = false;
   targets = 0;
+  /** The style of the last `setTarget`. */
+  style: TextEditOptions["style"] | null = null;
 
   constructor(id: string, options: TextEditOptions) {
     this.id = id;
@@ -51,8 +53,9 @@ class FakeSession implements TextEditSession {
     if (selection) this.sel = selection;
   }
 
-  setTarget(): void {
+  setTarget(style: TextEditOptions["style"]): void {
     this.targets++;
+    this.style = style;
   }
 
   selection(): TextSelection | null {
@@ -441,6 +444,7 @@ describe("editing in place", () => {
     ).toBe(true);
     // The new style, then the height that follows it.
     expect(s.targets).toBeGreaterThan(targets);
+    expect(s.style).toMatchObject({ fontSize: 50, italic: false });
     const changed = s.targets;
     // From another user: a setting written with another origin.
     doc.transact(
@@ -448,7 +452,13 @@ describe("editing in place", () => {
       "remote",
     );
     expect(s.targets).toBe(changed + 1);
-    // A setting no type reads changes nothing.
+    expect(s.style).toMatchObject({ fontSize: 50, italic: true });
+    // Another style's change, and a setting no type reads, change nothing.
+    doc.transact(
+      () => doc.getMap("settings").set("galatsa.text.style.title.bold", false),
+      "remote",
+    );
+    expect(s.targets).toBe(changed + 1);
     doc.transact(() => doc.getMap("settings").set("other.thing", 1), "remote");
     expect(s.targets).toBe(changed + 1);
     expect(editor.textEdit.id).toBe(id);
