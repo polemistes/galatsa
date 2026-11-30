@@ -9,6 +9,7 @@ import {
   isFill,
   normalizeFill,
   readFill,
+  paletteSetting,
   readPalette,
   sameFill,
 } from "./fill.ts";
@@ -84,10 +85,15 @@ describe("the document's colours", () => {
   });
 
   it("reads eight palette colours, the default's where the stored one is not a colour", () => {
-    expect(readPalette(undefined)).toEqual(DEFAULT_PALETTE);
+    expect(readPalette(() => undefined)).toEqual(DEFAULT_PALETTE);
     expect(DEFAULT_PALETTE).toHaveLength(8);
-    const stored = ["#ABCDEF", 3, "#000000"];
-    const read = readPalette(stored);
+    const stored: { [key: string]: unknown } = {
+      [paletteSetting(0)]: "#ABCDEF",
+      [paletteSetting(1)]: 3,
+      [paletteSetting(2)]: "#000000",
+    };
+    expect(paletteSetting(7)).toBe("core.palette.7");
+    const read = readPalette((key) => stored[key]);
     expect(read).toHaveLength(8);
     expect(read[0]).toBe("#abcdef");
     expect(read[1]).toBe(DEFAULT_PALETTE[1]);

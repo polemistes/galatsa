@@ -9,13 +9,15 @@
 // editor shows root space one to one: a screen pixel is a world unit.
 
 import { FRAME_TYPE, type ElementId, type Fragment } from "@galatsa/core";
-import { dissolve, roots, setExt, setLocked } from "@galatsa/core/ydoc";
+import { dissolve, roots, setExt, setLocked, setSetting } from "@galatsa/core/ydoc";
+import * as Y from "yjs";
 import {
   BACKGROUND_SETTING,
   BACKGROUND_SLOT,
   DEFAULT_PALETTE,
   EXTENSION_API_VERSION,
   messageKey,
+  paletteSetting,
   type Fill,
 } from "@galatsa/extension-api";
 import {
@@ -38,6 +40,7 @@ import {
   SET_BACKGROUND,
   SET_PALETTE_COLOR,
   backgroundElements,
+  documentPalette,
   refusalOf,
 } from "./background.ts";
 import { menuEntries, openContextMenu, type MenuClipboard } from "./context-menu.ts";
@@ -175,6 +178,23 @@ describe("the palette", () => {
       { index: 0, color: "black" },
     ])
       expect(editor.run(SET_PALETTE_COLOR, args)).toMatchObject({ ok: false });
+  });
+
+  it("keeps both of two changes of two colours made at once, and undo takes back one", () => {
+    const editor = make();
+    const other = new Y.Doc();
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(editor.doc));
+    // Another user changes colour 5 while this one changes colour 3.
+    setSetting(other, paletteSetting(5), "#555555");
+    must(editor, SET_PALETTE_COLOR, { index: 3, color: "#333333" });
+    Y.applyUpdate(editor.doc, Y.encodeStateAsUpdate(other));
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(editor.doc));
+    expect(editor.palette[3]).toBe("#333333");
+    expect(editor.palette[5]).toBe("#555555");
+    expect(documentPalette(other)).toEqual(editor.palette);
+    editor.undo.undo();
+    expect(editor.palette[3]).toBe(DEFAULT_PALETTE[3]);
+    expect(editor.palette[5]).toBe("#555555");
   });
 
   it("changes nothing that is coloured already", () => {

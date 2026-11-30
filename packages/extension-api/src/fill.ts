@@ -187,8 +187,15 @@ export function radialGradientEllipse(box: {
  * fill) for white.
  */
 export const BACKGROUND_SETTING = "core.background";
-/** The document setting of the palette: the colours offered first in every colour picker. */
-export const PALETTE_SETTING = "core.palette";
+/**
+ * The document settings of the palette, the colours offered first in every
+ * colour picker: one setting per colour, "core.palette.0" to
+ * "core.palette.7", so that two users changing two colours at once both
+ * keep their change, and undo takes back one colour.
+ */
+export function paletteSetting(index: number): string {
+  return `core.palette.${index}`;
+}
 /** The element `ext` slot that marks an element as a background (an image used as a background). */
 export const BACKGROUND_SLOT = "core.background";
 
@@ -217,13 +224,12 @@ export function backgroundOf(settings: { readonly [key: string]: unknown }): Fil
 }
 
 /**
- * The palette from a stored value: `PALETTE_SIZE` colours, each read from the
- * stored list where it is a colour and the default's otherwise.
+ * The palette from the document's settings: `PALETTE_SIZE` colours, each read
+ * from its setting where that is a colour and the default's otherwise.
  */
-export function readPalette(value: unknown): FillColor[] {
-  const stored = Array.isArray(value) ? (value as unknown[]) : [];
+export function readPalette(setting: (key: string) => unknown): FillColor[] {
   return DEFAULT_PALETTE.map((color, i) => {
-    const own = stored[i];
+    const own = setting(paletteSetting(i));
     return isFillColor(own) ? own.toLowerCase() : color;
   });
 }

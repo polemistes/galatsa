@@ -23,16 +23,7 @@ describe("colours and the canvas's background", () => {
       to: "#38bdf8",
       angle: 135,
     });
-    setSetting(doc, "core.palette", [
-      "#1e293b",
-      "#ffffff",
-      "#2563eb",
-      "#16a34a",
-      "#facc15",
-      "#f97316",
-      "#dc2626",
-      "#123456",
-    ]);
+    setSetting(doc, "core.palette.7", "#123456");
     addElement(doc, {
       id: "round",
       type: "galatsa.shape/shape",
@@ -69,7 +60,7 @@ describe("colours and the canvas's background", () => {
       to: "#38bdf8",
       angle: 135,
     });
-    expect((read.snapshot.settings["core.palette"] as string[])[7]).toBe("#123456");
+    expect(read.snapshot.settings["core.palette.7"]).toBe("#123456");
     expect(read.snapshot.elements["round"]!.data["fill"]).toEqual({
       kind: "radial",
       from: "#ffffff",

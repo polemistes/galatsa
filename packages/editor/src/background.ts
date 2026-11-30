@@ -23,8 +23,8 @@ import {
   BACKGROUND_SETTING,
   BACKGROUND_SLOT,
   EXTENSION_API_VERSION,
-  PALETTE_SETTING,
   PALETTE_SIZE,
+  paletteSetting,
   backgroundOf,
   isFill,
   isFillColor,
@@ -93,7 +93,8 @@ export function documentBackground(doc: Y.Doc): Fill | null {
 
 /** The document's palette: eight colours, the default's where it sets none. */
 export function documentPalette(doc: Y.Doc): FillColor[] {
-  return readPalette(roots(doc).settings.get(PALETTE_SETTING));
+  const settings = roots(doc).settings;
+  return readPalette((key) => settings.get(key));
 }
 
 /** A background element, as the dialog lists it. */
@@ -245,10 +246,9 @@ const setPaletteColor = defineCommand<PaletteColorArgs, void>({
   execute(ctx, args) {
     const read = readPaletteArgs(args);
     if (read === undefined) throw new Error("Not a palette colour");
-    const palette = documentPalette(ctx.doc);
-    if (palette[read.index] === read.color) return;
-    palette[read.index] = read.color;
-    setSetting(ctx.doc, PALETTE_SETTING, palette);
+    // One setting per colour, so that changes of two colours at once merge.
+    if (documentPalette(ctx.doc)[read.index] === read.color) return;
+    setSetting(ctx.doc, paletteSetting(read.index), read.color);
   },
 });
 
