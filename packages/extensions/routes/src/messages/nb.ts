@@ -64,8 +64,6 @@ export default {
     "Kameraet hopper til bildet i stedet for å fly, fordi systemet ber om redusert bevegelse (bevegelsesfri modus). Du kan endre det under Innstillinger > Bevegelse.",
   present: "Presenter fra starten",
   "present-from-here": "Presenter fra valgt bilde",
-  "present.hint":
-    "Presenter fra valgt bilde, ellers fra starten (Shift+F5). F5 starter alltid fra første bilde.",
   "selected-stop": "Valgt bilde",
   "used-in":
     "{count, plural, =0 {Brukes ikke i noen sti} one {Brukes i # sti} other {Brukes i # stier}}",

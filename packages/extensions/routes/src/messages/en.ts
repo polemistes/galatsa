@@ -66,8 +66,6 @@ export default {
     "The camera jumps to the slide instead of flying, because the system asks for reduced motion. You can change this in Settings > Motion.",
   present: "Present from the start",
   "present-from-here": "Present from the chosen slide",
-  "present.hint":
-    "Present from the chosen slide, otherwise from the start (Shift+F5). F5 always starts from the first slide.",
   "selected-stop": "Selected slide",
   "used-in":
     "{count, plural, =0 {Not used in any path} one {Used in # path} other {Used in # paths}}",
