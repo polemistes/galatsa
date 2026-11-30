@@ -36,6 +36,7 @@ import {
 import { pasteFragment, toSnapshot } from "@galatsa/core/ydoc";
 import {
   dataProblems,
+  isFill,
   defineCommand,
   type CommandContext,
 } from "@galatsa/extension-api/editing";
@@ -88,8 +89,9 @@ function readRecords<T>(
 
 /**
  * What is wrong with the data of a frame or a group: a frame's data has `clip`
- * (a boolean), `fill` and `stroke` (CSS colours or null) and nothing else
- * (FrameData in @galatsa/core); a group has no data.
+ * (a boolean), `fill` (a fill: a colour or a gradient, docs/adr/0021, or
+ * null), `stroke` (a CSS colour or null) and nothing else (FrameData in
+ * @galatsa/core); a group has no data.
  */
 function containerDataProblems(element: Element): string[] {
   if (element.type === GROUP_TYPE)
@@ -99,7 +101,10 @@ function containerDataProblems(element: Element): string[] {
   for (const [key, value] of Object.entries(element.data)) {
     if (key === "clip") {
       if (typeof value !== "boolean") problems.push("clip: must be a boolean");
-    } else if (key === "fill" || key === "stroke") {
+    } else if (key === "fill") {
+      if (value !== null && !isFill(value))
+        problems.push("fill: must be a colour, a gradient or null");
+    } else if (key === "stroke") {
       const colour = typeof value === "string" && value.length > 0 && value.length <= 64;
       if (value !== null && !colour) problems.push(`${key}: must be a colour or null`);
     } else problems.push(`${key}: not a key of a frame`);

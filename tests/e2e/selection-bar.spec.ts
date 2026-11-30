@@ -226,6 +226,7 @@ test("a right click on empty canvas opens the canvas's menu", async ({ page }) =
     "Paste",
     "New frame here",
     "Add the visible area to the path",
+    "Change the background …",
     "Select all",
   ]);
 
@@ -305,10 +306,13 @@ test("the toolbar over the selection keeps clear of the handles and runs its com
   await expect(bar).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");
 
-  // The colour: the shape's fill, one undo step.
+  // The colour: the shape's fill, from the program's picker (the palette's
+  // red), one undo step.
   let before = await steps(page);
-  await bar.locator('input[type="color"]').fill("#ff0000");
+  await bar.locator('[data-id="color"]').click();
+  await page.locator('.galatsa-color-panel [data-palette="6"]').click();
   await expect.poll(() => steps(page)).toBe(before + 1);
+  await expect(page.locator(".galatsa-color-panel")).toHaveCount(0);
 
   // To the back, one step each.
   const order = () =>
@@ -329,7 +333,7 @@ test("the toolbar over the selection keeps clear of the handles and runs its com
   // keys move along it, and Escape gives the keyboard back to the canvas.
   await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("Tab");
-  await expect(bar.locator('input[type="color"]')).toBeFocused();
+  await expect(bar.locator('[data-id="color"]')).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(bar.getByRole("button", { name: "Bring to front" })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -440,10 +444,9 @@ test("the toolbar over the selection follows a change of the canvas's size; a co
 
   // A colour chosen with the mouse: the canvas has the keyboard again, so
   // Delete deletes and Ctrl+Z takes it back.
-  const colour = bar.locator('input[type="color"]');
   const before = await steps(page);
-  await colour.dispatchEvent("pointerdown");
-  await colour.fill("#00aa00");
+  await bar.locator('[data-id="color"]').click();
+  await page.locator('.galatsa-color-panel [data-palette="3"]').click();
   await expect.poll(() => steps(page)).toBe(before + 1);
   await expect(page.locator(".galatsa-canvas")).toBeFocused();
   await page.keyboard.press("Delete");

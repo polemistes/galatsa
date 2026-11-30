@@ -21,8 +21,17 @@ import {
   type Rect,
   type Size,
 } from "@galatsa/core";
-import { addAsset, moveElement, resizeElement, roots, yLookup } from "@galatsa/core/ydoc";
-import { canTarget } from "@galatsa/extension-basics";
+import {
+  addAsset,
+  moveElement,
+  resizeElement,
+  roots,
+  sendToBack,
+  setExt,
+  yLookup,
+} from "@galatsa/core/ydoc";
+import { BACKGROUND_SLOT } from "@galatsa/extension-api";
+import { backToFront, canTarget } from "@galatsa/extension-basics";
 import {
   buildFragment,
   capabilitiesOf,
@@ -31,6 +40,7 @@ import {
   defineElementEditing,
   elementFacts,
   insertElement,
+  isBackground,
   readData,
   throwIfCancelled,
   updateElementData,
@@ -82,6 +92,8 @@ export const IMAGE_INSERT = `${IMAGE_EXTENSION}/insert`;
 export const IMAGE_SET_STYLE = `${IMAGE_EXTENSION}/set-style`;
 export const IMAGE_CROP = `${IMAGE_EXTENSION}/crop`;
 export const IMAGE_CROP_RESET = `${IMAGE_EXTENSION}/crop-reset`;
+/** Uses images as backgrounds: `{ ids }` (docs/adr/0021). */
+export const IMAGE_USE_AS_BACKGROUND = `${IMAGE_EXTENSION}/use-as-background`;
 export const IMAGE_CROP_TOOL = `${IMAGE_EXTENSION}/crop-tool`;
 export const IMAGE_IMPORTER = `${IMAGE_EXTENSION}/files`;
 
@@ -321,6 +333,49 @@ const cropReset = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
   },
 });
 
+function readBackgroundIds(
+  ctx: CommandContext,
+  args: unknown,
+): readonly ElementId[] | undefined {
+  if (args === null || typeof args !== "object") return undefined;
+  const ids = (args as { ids?: unknown }).ids;
+  if (!Array.isArray(ids) || ids.length === 0) return undefined;
+  if (!ids.every((id) => typeof id === "string")) return undefined;
+  const r = resolve(ctx);
+  return ids.every((id: string) => editableImage(ctx, r, id) && !isBackground(ctx, id))
+    ? (ids as ElementId[])
+    : undefined;
+}
+
+/**
+ * Uses the selected images as backgrounds (docs/adr/0021): each goes to the
+ * back of where it is (the canvas, or the frame it is in, whose background it
+ * then is) and is marked as a background, so that the pointer passes over it
+ * as over empty canvas. One undo step; the selection is cleared, since a
+ * background cannot be selected. Detached again in the background dialog.
+ */
+const useAsBackground = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
+  name: "use-as-background",
+  label: imageLabel("use-as-background"),
+  undoLabel: imageLabel("use-as-background.step"),
+  quick: true,
+  selectionMenu: { group: "background" },
+  enabled: (ctx, args) => readBackgroundIds(ctx, args) !== undefined,
+  execute(ctx, args) {
+    const ids = readBackgroundIds(ctx, args);
+    if (ids === undefined) throw new Error("Not images to use as a background");
+    // Front to back, so that they keep their order among each other at the back.
+    const order = backToFront(resolve(ctx), ids).reverse();
+    for (const id of order) {
+      setExt(ctx.doc, id, BACKGROUND_SLOT, true);
+      sendToBack(ctx.doc, id);
+    }
+    ctx.services.selection.set(
+      ctx.services.selection.get().filter((id) => !ids.includes(id)),
+    );
+  },
+});
+
 /** The image the crop tool may work on. */
 function cropTarget(session: ToolSession, id: ElementId): CropTarget | null {
   const env = session.environment();
@@ -446,7 +501,7 @@ export const imageExtension: EditExtension = defineEditExtension({
   view: imageViewExtension,
   contributes: {
     elementTypes: [imageEditing],
-    commands: [insertImage, setStyle, crop, cropReset],
+    commands: [insertImage, setStyle, crop, cropReset, useAsBackground],
     tools: [
       cropTool({
         name: "crop-tool",

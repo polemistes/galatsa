@@ -201,6 +201,25 @@ describe("thumbnails", () => {
     expect(t.revoked).toEqual(["picture:1"]);
   });
 
+  it("draws again with the canvas's background when it changes, not for the same", async () => {
+    const t = setup(ELEMENTS);
+    const urls: (string | null)[] = [];
+    t.thumbnails.watch(
+      () => request(950),
+      (url) => urls.push(url),
+    );
+    await t.schedule.settle();
+    const background = { kind: "radial", from: "#ffffff", to: "#0f172a" } as const;
+    t.thumbnails.setBackground(background);
+    expect(t.schedule.waits.map((w) => w.ms)).toEqual([150]);
+    await t.schedule.settle();
+    expect(urls).toEqual(["picture:1", "picture:2"]);
+    expect(t.thumbnails.renderer.background).toEqual(background);
+    t.thumbnails.setBackground({ ...background });
+    await t.schedule.settle();
+    expect(urls).toEqual(["picture:1", "picture:2"]);
+  });
+
   it("waits for idle time long enough to draw a picture", async () => {
     const t = setup(ELEMENTS);
     const urls: (string | null)[] = [];

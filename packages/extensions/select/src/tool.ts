@@ -42,6 +42,7 @@ import {
   LockedError,
   planScale,
   type Cursor,
+  isBackground,
   type DrawContext,
   type ElementPlacement,
   type Gesture,
@@ -1026,7 +1027,9 @@ export function startSelectTool(session: ToolSession): ToolHandler {
                   const b = s.scene.bounds(id);
                   return b !== null && touches(rect, b);
                 })
-          ).filter((id) => !r.isLocked(id));
+          )
+            // Backgrounds count as empty canvas (docs/adr/0021).
+            .filter((id) => !r.isLocked(id) && !isBackground(env(), id));
           s.selection.set(d.add ? [...new Set([...s.selection.get(), ...found])] : found);
           return;
         }

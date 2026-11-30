@@ -53,6 +53,15 @@ export interface Canvas2D {
     counterclockwise?: boolean,
   ): void;
   closePath(): void;
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): CanvasGradient;
+  createRadialGradient(
+    x0: number,
+    y0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    r1: number,
+  ): CanvasGradient;
   fill(fillRule?: CanvasFillRule): void;
   stroke(): void;
   clip(fillRule?: CanvasFillRule): void;
@@ -123,6 +132,15 @@ export class CanvasState {
       this.ctx.fillStyle = color;
       this.#fill = color;
     }
+  }
+
+  /**
+   * Sets a gradient as the fill style. The cache then knows no colour, so the
+   * next `fill` with a colour sets it.
+   */
+  fillGradient(gradient: CanvasGradient): void {
+    this.ctx.fillStyle = gradient;
+    this.#fill = "";
   }
 
   stroke(color: string): void {

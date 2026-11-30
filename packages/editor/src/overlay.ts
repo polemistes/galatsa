@@ -108,7 +108,15 @@ export function projectedContext(
     scale: screen.scale * k,
     detail: screen.detail,
     createPath: () => new RecordedPath(),
-    fill: (path, color) => screen.fill(replay(path), color),
+    // A gradient's box goes through the projection with the path.
+    fill: (path, fill, box) => {
+      if (box === undefined) {
+        screen.fill(replay(path), fill);
+        return;
+      }
+      const [x, y] = map(box.x, box.y);
+      screen.fill(replay(path), fill, { x, y, w: box.w * k, h: box.h * k });
+    },
     stroke: (path, style: StrokeStyle) =>
       screen.stroke(replay(path), {
         ...style,

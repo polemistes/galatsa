@@ -133,6 +133,15 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    */
   readonly selectionToolbar?: SelectionToolbarButton;
   /**
+   * An entry in the context menu of a selection (a right click on an
+   * element), for what only some elements offer ("Use as background" on an
+   * image, docs/adr/0021). It runs the command the way a shortcut does, with
+   * the selection as its elements (`{ ids }`), and is shown only while the
+   * mode offers the command, `visible` allows it and the command would be
+   * accepted for the selection.
+   */
+  readonly selectionMenu?: SelectionMenuEntry;
+  /**
    * False for commands that do not change the document themselves (camera,
    * panels, mode, selection, undo and redo): they run without an undo step of
    * their own. Commands they run that do change the document are each one undo
@@ -196,6 +205,18 @@ export interface CanvasAction<A = unknown> {
 /** A command's button over the selection (`CommandDefinition.selectionToolbar`). */
 export interface SelectionToolbarButton {
   /** The button's tooltip; default: the command's `description` or `label`. */
+  readonly label?: Label;
+}
+
+/** A command's entry in the context menu of a selection (`CommandDefinition.selectionMenu`). */
+export interface SelectionMenuEntry {
+  /**
+   * Entries with the same group stand together, after the editor's own,
+   * groups in the order their first command was registered. Default: a
+   * group of its own.
+   */
+  readonly group?: string;
+  /** The entry's text; default: the command's `label`. */
   readonly label?: Label;
 }
 

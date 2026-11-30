@@ -69,7 +69,7 @@ export function drawShape(
   const filled = kind.closed && model.fill !== null;
   const stroked = model.stroke !== null && model.strokeWidth > 0;
   ctx.withOpacity(model.opacity, () => {
-    if (filled) ctx.fill(body, model.fill!);
+    if (filled) ctx.fill(body, model.fill!, { x: 0, y: 0, w: box.w, h: box.h });
     // A filled shape a few pixels across is drawn as its fill alone.
     if (stroked && !(filled && ctx.detail === "box"))
       ctx.stroke(body, {
@@ -249,7 +249,10 @@ export function placedContext(ctx: DrawContext, placement: Placement): DrawConte
       return ctx.detail;
     },
     createPath: () => new PlacedPath(ctx.createPath(), current),
-    fill: (path, color) => ctx.fill(inner(path), color),
+    // A gradient's box is not turned with the path: previews are of new,
+    // unturned shapes, or show the colours only roughly while turning.
+    fill: (path, fill, box) =>
+      box === undefined ? ctx.fill(inner(path), fill) : ctx.fill(inner(path), fill, box),
     stroke: (path, style) => ctx.stroke(inner(path), style),
     withOpacity: (alpha, draw) => ctx.withOpacity(alpha, draw),
     withClip: (path, draw) => ctx.withClip(inner(path), draw),

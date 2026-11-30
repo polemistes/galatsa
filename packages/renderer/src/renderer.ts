@@ -5,11 +5,19 @@
 // and the interface.
 
 import type { CameraView, ElementId, Point, Rect } from "@galatsa/core";
-import type { DrawContext, ElementBox, Label, ViewHost } from "@galatsa/extension-api";
+import {
+  readFill,
+  type DrawContext,
+  type ElementBox,
+  type Fill,
+  type Label,
+  type ViewHost,
+} from "@galatsa/extension-api";
 import type { MessageValues } from "@galatsa/i18n";
 import { CanvasState, type Canvas2D } from "./canvas.ts";
 import { CanvasDrawContext, detailFor, type FrameCounters } from "./draw-context.ts";
 import { ImageCache, type ImageCacheOptions, type ImageSource } from "./images.ts";
+import { paintScreen } from "./paint.ts";
 import { RecordedPath, paintPath } from "./path.ts";
 import type { SceneAssets, SceneSource } from "./scene.ts";
 import { SceneTree, type Container, type SceneNode } from "./scene-tree.ts";
@@ -85,8 +93,12 @@ export interface RendererOptions {
   readonly assets?: SceneAssets;
   /** Looks up text that elements draw themselves (placeholders, "missing image"). */
   readonly t?: (label: Label, values?: MessageValues) => string;
-  /** CSS colour behind everything; null leaves the canvas transparent. Default white. */
-  readonly background?: string | null;
+  /**
+   * What is behind everything, over the whole drawing area: a CSS colour or
+   * a fill (a gradient spans the drawing area, docs/adr/0021); null leaves
+   * the canvas transparent. Default white. `setBackground` changes it.
+   */
+  readonly background?: Fill | null;
   readonly families?: FontFamilies;
   /**
    * Text measurement for the simple layout; default the canvas, or an
@@ -163,6 +175,7 @@ export class CanvasRenderer {
   #textEngine: DomTextEngine | null | undefined = undefined;
   #edit: PlacedTextEditSession | null = null;
   #regionComplete = true;
+  #background: Fill | null;
   readonly stats: RenderStats = {
     frames: 0,
     lastFrameMs: 0,
@@ -178,6 +191,7 @@ export class CanvasRenderer {
     this.#host = options.host;
     this.#options = options;
     this.#measurer = options.measurer ?? estimateMeasurer;
+    this.#background = options.background === undefined ? "#ffffff" : options.background;
     this.#images = options.images
       ? new ImageCache(options.images, {
           ...options.imageOptions,
@@ -324,6 +338,16 @@ export class CanvasRenderer {
     this.#overlay = draw;
   }
 
+  /** What is behind everything (see `RendererOptions.background`), from the next frame. */
+  get background(): Fill | null {
+    return this.#background;
+  }
+
+  /** Sets what is behind everything, from the next frame; null for nothing (transparent). */
+  setBackground(background: Fill | null): void {
+    this.#background = background;
+  }
+
   /** Sets the camera for the next frame. */
   setCamera(camera: CameraView): void {
     this.#camera = camera;
@@ -378,13 +402,12 @@ export class CanvasRenderer {
     const heightPx = Math.max(1, Math.round(viewport.height * viewport.devicePixelRatio));
     state.reset();
     const ctx = state.ctx;
-    const background =
-      this.#options.background === undefined ? "#ffffff" : this.#options.background;
+    const background = this.#background;
     if (background === null) ctx.clearRect(0, 0, widthPx, heightPx);
-    else {
+    else if (typeof background === "string") {
       state.fill(background);
       ctx.fillRect(0, 0, widthPx, heightPx);
-    }
+    } else paintScreen(state, background, widthPx, heightPx);
     stats.elementsDrawn = 0;
     stats.containersVisited = 0;
     if (!tree) return;
@@ -450,8 +473,15 @@ export class CanvasRenderer {
           outline.rect(0, 0, node.w, node.h);
           const m = spaceMatrix(inner, 0, 0);
           const view = [0, 0, widthPx, heightPx];
-          if (typeof data["fill"] === "string")
-            paintPath(state, outline, m, { kind: "fill", color: data["fill"] }, view);
+          const fill = readFill(data["fill"]);
+          if (fill !== undefined)
+            paintPath(
+              state,
+              outline,
+              m,
+              { kind: "fill", fill, box: { x: 0, y: 0, w: node.w, h: node.h } },
+              view,
+            );
           if (data["clip"] === true) {
             state.save();
             if (paintPath(state, outline, m, { kind: "clip" }, view))

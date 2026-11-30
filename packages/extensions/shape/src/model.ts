@@ -14,7 +14,13 @@
 // Writing is strict: a command writes only values this version allows.
 
 import { PRECISION_BUDGET, type DataValue, type ElementData } from "@galatsa/core";
-import type { DataReport } from "@galatsa/extension-api";
+import {
+  isFill,
+  normalizeFill,
+  readFill,
+  type DataReport,
+  type Fill,
+} from "@galatsa/extension-api";
 import {
   KIND_PATTERN,
   type ParamValue,
@@ -56,8 +62,8 @@ export const CHOICE_PATTERN = KIND_PATTERN;
 
 /** The style every shape has, whatever its kind. */
 export interface ShapeStyle {
-  /** Fill colour, or null for none. Only closed kinds are filled. */
-  readonly fill: ShapeColor | null;
+  /** Fill (a colour or a gradient, docs/adr/0021), or null for none. Only closed kinds are filled. */
+  readonly fill: Fill | null;
   /** Outline colour, or null for none. */
   readonly stroke: ShapeColor | null;
   /** Outline width in world units, 0 to MAX_LENGTH, centred on the outline. */
@@ -129,6 +135,12 @@ const COLOR: ValueRule<ShapeColor | null> = {
   problem: 'must be a colour "#rrggbb" or "#rrggbbaa", or null',
 };
 
+const FILL: ValueRule<Fill | null> = {
+  read: (v) => (v === null ? null : readFill(v)),
+  allows: (v) => v === null || isFill(v),
+  problem: 'must be a colour "#rrggbb" or "#rrggbbaa", a gradient, or null',
+};
+
 function range(min: number, max: number): ValueRule<number> {
   return {
     read: (v) => (finite(v) ? clamp(v, min, max) : undefined),
@@ -138,7 +150,7 @@ function range(min: number, max: number): ValueRule<number> {
 }
 
 const STYLE_RULES: { readonly [K in StyleKey]: ValueRule<ShapeStyle[K]> } = {
-  fill: COLOR,
+  fill: FILL,
   stroke: COLOR,
   strokeWidth: range(0, MAX_LENGTH),
   cornerRadius: range(0, MAX_LENGTH),
@@ -312,9 +324,12 @@ export function isValidValue(table: KindTable, key: string, value: unknown): boo
   return param !== undefined && paramRule(param).allows(value);
 }
 
-/** A value as it is written: colours in lower case, everything else as it is. */
+/** A value as it is written: colours in lower case (in gradients too), everything else as it is. */
 export function normalizeValue<T>(value: T): T {
-  return (isShapeColor(value) ? value.toLowerCase() : value) as T;
+  if (isShapeColor(value)) return value.toLowerCase() as T;
+  if (value !== null && typeof value === "object" && isFill(value))
+    return normalizeFill(value) as T;
+  return value;
 }
 
 /**

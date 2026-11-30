@@ -9,6 +9,7 @@
 
 export * from "./ids.ts";
 export * from "./draw.ts";
+export * from "./fill.ts";
 export * from "./element-type.ts";
 export * from "./transition.ts";
 export * from "./extension.ts";

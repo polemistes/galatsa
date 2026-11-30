@@ -263,7 +263,7 @@ function shapeFields(table: KindTable): FieldDefinition<ShapeModel>[] {
       key: "fill",
       label: shapeLabel("fill"),
       quick: true,
-      control: { kind: "color", allowNone: true },
+      control: { kind: "fill", allowNone: true },
       get: (m) => m.fill,
       // Also for a kind from a newer version, whose style can be changed.
       applies: (m) => {
