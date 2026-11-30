@@ -19,7 +19,8 @@
 // - Keys go to the editor while the canvas has focus. It takes focus when it
 //   is clicked, and lets go of held keys (Space) when it loses it.
 // - Copy, cut and paste carry the system clipboard; a right click opens the
-//   context menu (context-menu.ts).
+//   context menu (context-menu.ts), a long press of a finger or a pen does
+//   not (it draws a band, in the selection tool).
 // - Files dropped on the canvas are imported where they are dropped, files
 //   on the clipboard where the view is, and the context menu can pick files
 //   (import.ts, docs/adr/0012).
@@ -37,7 +38,12 @@ import type { ImportFile } from "./import.ts";
 import { openContextMenu, type MenuClipboard } from "./context-menu.ts";
 import { keyInput } from "./keymap.ts";
 import { editorPresenter } from "./present.ts";
-import { PointerTracker, type PointerAction, type PointerFacts } from "./pointers.ts";
+import {
+  isLongPressMenu,
+  PointerTracker,
+  type PointerAction,
+  type PointerFacts,
+} from "./pointers.ts";
 import { NAVIGATION_SETTING, type UserSettings } from "./user-settings.ts";
 
 /**
@@ -239,7 +245,10 @@ export function mountEditor(
     }
   };
 
+  /** The last press: a long press of a finger may come back as a context menu. */
+  let lastPress: { type: string; at: number } | null = null;
   on("pointerdown", (e) => {
+    lastPress = { type: e.pointerType, at: e.timeStamp };
     surface.focus({ preventScroll: true });
     const active = pointers.active;
     const captured = active !== null && surface.hasPointerCapture?.(active) === true;
@@ -422,6 +431,11 @@ export function mountEditor(
   };
   on("contextmenu", (e) => {
     e.preventDefault();
+    // A finger or a pen held still draws a band; the long press is not a
+    // right click (nor the browser's own menu, prevented above).
+    const type = (e as MouseEvent & { pointerType?: string }).pointerType;
+    const since = lastPress === null ? Infinity : e.timeStamp - lastPress.at;
+    if (isLongPressMenu(type, lastPress?.type ?? null, since)) return;
     const rect = surface.getBoundingClientRect();
     openContextMenu(
       editor,
