@@ -279,6 +279,7 @@ export class EditorApp {
       assetStore: sessionAssetStore(session),
       adoptAssets: (ids) => this.#adoptAssets(session, ids),
       motion: () => this.settings.get(MOTION_SETTING),
+      settings: this.settings,
       ...(this.#options.mode ? { mode: this.#options.mode } : {}),
       ...(this.#options.defaultTool ? { defaultTool: this.#options.defaultTool } : {}),
     });

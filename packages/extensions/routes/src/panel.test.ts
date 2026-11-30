@@ -114,7 +114,7 @@ describe("the list of slides", () => {
     const f = s.frame(0, 0);
     s.must("galatsa.basics/rename", { id: f, name: "Intro" });
     s.editor.services.selection.set([f]);
-    s.must(ROUTES.addStopsFromFrames);
+    s.must(ROUTES.addStopsFromElements);
     const view = s.must<AddedStop>(ROUTES.addStopFromView);
     s.must(ROUTES.addStopFromView);
     s.must(ROUTES.renameStop, { stop: view.stop, name: "Own name" });
@@ -223,7 +223,7 @@ describe("thumbnails", () => {
     const f = s.frame(100, 100, 300, 200);
     const shape = s.frame(800, 100, 50, 50);
     s.editor.services.selection.set([f]);
-    s.must(ROUTES.addStopsFromFrames);
+    s.must(ROUTES.addStopsFromElements);
     const second = s.must<AddedStop>(ROUTES.addStopFromView);
     s.editor.services.selection.set([shape]);
     // Shown on arrival at the second slide: hidden at the first.

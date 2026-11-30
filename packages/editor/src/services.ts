@@ -29,6 +29,8 @@ import type {
   PreviewChanges,
   TextEditingService,
   ThumbnailService,
+  ToolService,
+  UserSettingsService,
 } from "@galatsa/extension-api/editing";
 import type { MessageValues } from "@galatsa/i18n";
 import type { CanvasRenderer } from "@galatsa/renderer";
@@ -63,6 +65,10 @@ export interface ServiceHost {
   readonly thumbnails: ThumbnailService;
   /** The text being edited in place (text-edit.ts). */
   readonly text?: TextEditingService;
+  /** The tools: the current one, and picking another (tools.ts). */
+  readonly tools: ToolService;
+  /** The user's settings, for the extensions' own (user-settings.ts). */
+  readonly settings: UserSettingsService;
 }
 
 export type StateChange = "selection" | "camera" | "mode" | "panels";
@@ -246,5 +252,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     },
     motion: { preference: () => host.motionPreference() },
     thumbnails: host.thumbnails,
+    tools: host.tools,
+    settings: host.settings,
   };
 }

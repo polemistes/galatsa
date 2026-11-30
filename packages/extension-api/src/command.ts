@@ -133,6 +133,21 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    */
   readonly selectionToolbar?: SelectionToolbarButton;
   /**
+   * Offered in the context menu of the selection (a right click on an
+   * element or a frame, docs/adr/0020), after the editor's own entries. The
+   * entry runs the command the way a shortcut does, with the selection as its
+   * elements (`{ ids }`), and is greyed out when the command would be refused.
+   */
+  readonly selectionMenu?: SelectionMenuEntry;
+  /**
+   * Makes this command a follow-up of another (docs/adr/0020): each time the
+   * command with this id has run and succeeded, from anywhere, this one runs
+   * right after it, in the same undo step, with `{ args, result }` of the
+   * command it follows as its arguments, if `enabled` allows it then. A
+   * follow-up that throws makes the command it follows fail as a whole.
+   */
+  readonly follows?: ContributionId;
+  /**
    * False for commands that do not change the document themselves (camera,
    * panels, mode, selection, undo and redo): they run without an undo step of
    * their own. Commands they run that do change the document are each one undo
@@ -197,6 +212,25 @@ export interface CanvasAction<A = unknown> {
 export interface SelectionToolbarButton {
   /** The button's tooltip; default: the command's `description` or `label`. */
   readonly label?: Label;
+}
+
+/** A command's entry in the context menu of the selection (`CommandDefinition.selectionMenu`). */
+export interface SelectionMenuEntry {
+  /**
+   * Entries with the same group stand together in the menu, groups in the
+   * order their first command was registered. Default: a group of its own.
+   */
+  readonly group?: string;
+  /** The menu entry's text; default: the command's `label`. */
+  readonly label?: Label;
+}
+
+/** What a follow-up command (`CommandDefinition.follows`) gets as its arguments. */
+export interface FollowUpArgs<A = unknown, R = unknown> {
+  /** The arguments the command it follows ran with. */
+  readonly args: A | undefined;
+  /** What that command returned. */
+  readonly result: R;
 }
 
 /** Identity function that infers a command's argument and result types. */
@@ -466,7 +500,11 @@ export class CommandRegistry {
    * and the redo stack is left as it was before.
    */
   #invoke<R>(entry: RegisteredCommand, env: CommandEnvironment, args: unknown): R {
-    const execute = (): R => entry.definition.execute(this.context(env), args) as R;
+    const execute = (): R => {
+      const result = entry.definition.execute(this.context(env), args) as R;
+      this.#followUp(entry, env, { args, result });
+      return result;
+    };
     const undo = env.undo;
     if (entry.definition.undoable === false || this.#open.has(undo)) return execute();
     carryMeta(undo);
@@ -493,6 +531,19 @@ export class CommandRegistry {
       throw error;
     } finally {
       this.#open.delete(undo);
+    }
+  }
+
+  /**
+   * Runs the follow-ups of a command that has just run (`follows`), in
+   * registration order, each where its `enabled` allows it, as part of the
+   * command's undo step.
+   */
+  #followUp(entry: RegisteredCommand, env: CommandEnvironment, args: FollowUpArgs): void {
+    for (const follower of this.#commands.values()) {
+      if (follower.definition.follows !== entry.id || follower === entry) continue;
+      if (!this.#allowed(follower, this.context(env), args)) continue;
+      this.#invoke(follower, env, args);
     }
   }
 

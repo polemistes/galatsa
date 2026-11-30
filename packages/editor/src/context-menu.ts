@@ -183,7 +183,28 @@ export function menuEntries(editor: Editor, clipboard: MenuClipboard): MenuEntry
   command(RENAME_FRAME, 4);
   command(BASICS.lock, 5);
   command(BASICS.unlock, 5);
-  command(BASICS.selectAll, 6);
+  // What extensions offer for the selection (`selectionMenu`), by group.
+  const groups: string[] = [];
+  const offeredHere = editor.host.commands
+    .list(editor.mode)
+    .filter((entry) => entry.definition.selectionMenu !== undefined && offered(entry.id));
+  for (const entry of offeredHere) {
+    const group = entry.definition.selectionMenu!.group ?? entry.id;
+    if (!groups.includes(group)) groups.push(group);
+  }
+  for (const entry of offeredHere) {
+    const menu = entry.definition.selectionMenu!;
+    out.push({
+      key: entry.id,
+      label: menu.label ?? entry.definition.label,
+      enabled: editor.isEnabled(entry.id, args),
+      group: 6 + groups.indexOf(menu.group ?? entry.id),
+      run: () => {
+        editor.runFromShortcut(entry.id);
+      },
+    });
+  }
+  command(BASICS.selectAll, 6 + groups.length);
   return out;
 }
 

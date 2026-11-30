@@ -8,9 +8,16 @@
 // See docs/adr/0013-routes-and-stops.md.
 
 import {
+  ELEMENT_PADDING,
   FRAME_TYPE,
+  OVERVIEW_PADDING,
   Resolver,
+  defaultElementPadding,
+  unionRect,
+  viewRegion,
   type ElementId,
+  type Rect,
+  type Region,
   type RouteEntryId,
   type RouteId,
   type StopId,
@@ -37,7 +44,11 @@ import {
   yLookup,
 } from "@galatsa/core/ydoc";
 import { messageKey, type Label } from "@galatsa/extension-api";
-import { defineCommand, type CommandContext } from "@galatsa/extension-api/editing";
+import {
+  defineCommand,
+  type CommandContext,
+  type FollowUpArgs,
+} from "@galatsa/extension-api/editing";
 import type { BundleKey } from "@galatsa/i18n";
 import { jumpTo, type JumpEnvironment } from "./jump.ts";
 import { routesMessages } from "./messages/index.ts";
@@ -72,7 +83,14 @@ export const ROUTES = {
   renameRoute: `${ROUTES_EXTENSION}/rename-route`,
   deleteRoute: `${ROUTES_EXTENSION}/delete-route`,
   addStopFromView: `${ROUTES_EXTENSION}/add-stop-from-view`,
-  addStopsFromFrames: `${ROUTES_EXTENSION}/add-stops-from-frames`,
+  addStopsFromElements: `${ROUTES_EXTENSION}/add-stops-from-elements`,
+  addOverview: `${ROUTES_EXTENSION}/add-overview`,
+  pointStopAt: `${ROUTES_EXTENSION}/point-stop-at`,
+  setStopArea: `${ROUTES_EXTENSION}/set-stop-area`,
+  zoomTo: `${ROUTES_EXTENSION}/zoom-to`,
+  editPath: `${ROUTES_EXTENSION}/toggle-path-editing`,
+  setNewFramesAsSlides: `${ROUTES_EXTENSION}/set-new-frames-as-slides`,
+  newFrameAsSlide: `${ROUTES_EXTENSION}/new-frame-as-slide`,
   addVisit: `${ROUTES_EXTENSION}/add-visit`,
   moveVisit: `${ROUTES_EXTENSION}/move-visit`,
   removeVisit: `${ROUTES_EXTENSION}/remove-visit`,
@@ -100,7 +118,25 @@ export const ROUTES_PANEL = `${ROUTES_EXTENSION}/routes`;
 export const STOP_PANEL = `${ROUTES_EXTENSION}/slide`;
 
 /** A frame stop shows the frame with this margin, as a share of its larger side. */
-export const FRAME_STOP_PADDING = 0;
+export const FRAME_STOP_PADDING = defaultElementPadding(FRAME_TYPE);
+
+/** The tool that edits the path on the canvas (path-tool.ts). */
+export const PATH_TOOL = `${ROUTES_EXTENSION}/edit-path`;
+
+/** The command that makes a frame, which a new frame's slide follows (the basics'). */
+export const FRAME_COMMAND = "galatsa.basics/frame";
+
+/**
+ * The user's setting "New frames become slides" (docs/adr/0020): a frame the
+ * user makes is put last in the path shown, in the same undo step. Off unless
+ * the user turns it on.
+ */
+export const NEW_FRAMES_AS_SLIDES_SETTING = `${ROUTES_EXTENSION}.newFramesAsSlides`;
+
+/** Whether the user has turned on "New frames become slides". */
+export function newFramesAsSlides(ctx: CommandContext): boolean {
+  return ctx.services.settings.get(NEW_FRAMES_AS_SLIDES_SETTING) === true;
+}
 
 function label(key: BundleKey<typeof routesMessages>): Label {
   return messageKey(routesMessages, key);
@@ -272,50 +308,262 @@ const addStopFromView = defineCommand<PlaceArgs | undefined, AddedStop>({
   },
 });
 
-export interface FramesArgs extends PlaceArgs {
-  /** Frames to make stops of; default: the selected frames. */
+export interface ElementsArgs extends PlaceArgs {
+  /** Elements to make slides of; default: the selection. */
   readonly ids?: readonly ElementId[];
 }
 
-/** The frames among the ids (or the selection) that the user sees. */
-function framesOf(ctx: CommandContext, ids: unknown): ElementId[] {
+/**
+ * The elements among the ids (or the selection) that the user sees, once
+ * each, in that order: a slide can follow any of them (docs/adr/0001,
+ * section 6.2).
+ */
+function elementsOf(ctx: CommandContext, ids: unknown): ElementId[] {
   const list: unknown = ids ?? ctx.services.selection.get();
   if (!Array.isArray(list)) return [];
   const r = new Resolver(yLookup(ctx.doc));
   return [...new Set(list)].filter(
-    (id): id is ElementId =>
-      isString(id) && r.get(id)?.type === FRAME_TYPE && !r.isGone(id),
+    (id): id is ElementId => isString(id) && r.get(id) !== undefined && !r.isGone(id),
   );
 }
 
-const addStopsFromFrames = defineCommand<FramesArgs | undefined, AddedStop[]>({
-  name: "add-stops-from-frames",
-  label: label("add-stops-from-frames"),
-  undoLabel: label("add-stops-from-frames.step"),
+/** A view that follows an element, with the margin its type gets (none for a frame). */
+function elementView(r: Resolver, element: ElementId) {
+  const type = r.get(element)?.type ?? "";
+  return { kind: "element" as const, element, padding: defaultElementPadding(type) };
+}
+
+/**
+ * One slide per element, each following its element (a frame, a group, any
+ * element), put in the path one after another: after the chosen step, or
+ * where `after` says. In the toolbar and the context menu of the selection
+ * (docs/adr/0019, docs/adr/0020).
+ */
+const addStopsFromElements = defineCommand<ElementsArgs | undefined, AddedStop[]>({
+  name: "add-stops-from-elements",
+  label: label("add-stops-from-elements"),
+  undoLabel: label("add-stops-from-elements.step"),
   quick: true,
-  // A button over the selection (docs/adr/0019).
   icon: "route-add",
   selectionToolbar: { label: label("selection.add-stops") },
+  selectionMenu: { group: "routes", label: label("selection.add-stops") },
   enabled: (ctx, args) =>
     placeArgsOk(ctx, args) &&
     (args?.ids === undefined || Array.isArray(args.ids)) &&
-    framesOf(ctx, args?.ids).length > 0,
+    elementsOf(ctx, args?.ids).length > 0,
   execute(ctx, args) {
-    const frames = framesOf(ctx, args?.ids);
-    if (frames.length === 0) throw new Error("No frames");
+    const elements = elementsOf(ctx, args?.ids);
+    if (elements.length === 0) throw new Error("No elements");
     const placed = place(ctx, args);
     const route = placed.route;
     let after = placed.after;
+    const r = new Resolver(yLookup(ctx.doc));
     const out: AddedStop[] = [];
-    for (const frame of frames) {
-      const stop = addStop(ctx.doc, {
-        view: { kind: "element", element: frame, padding: FRAME_STOP_PADDING },
-      });
+    for (const element of elements) {
+      const stop = addStop(ctx.doc, { view: elementView(r, element) });
       const entry = visit(ctx, route, stop, after);
       after = entry;
       out.push({ route, stop, entry });
     }
     return out;
+  },
+});
+
+/**
+ * A slide that shows all the content of the canvas, worked out each time it
+ * is shown (docs/adr/0001, section 6.2), put in the path as a new slide is.
+ */
+const addOverview = defineCommand<PlaceArgs | undefined, AddedStop>({
+  name: "add-overview",
+  label: label("add-overview"),
+  undoLabel: label("add-overview.step"),
+  quick: true,
+  enabled: (ctx, args) => placeArgsOk(ctx, args),
+  execute(ctx, args) {
+    const { route, after } = place(ctx, args);
+    const stop = addStop(ctx.doc, {
+      view: { kind: "overview", padding: OVERVIEW_PADDING },
+    });
+    return { route, stop, entry: visit(ctx, route, stop, after) };
+  },
+});
+
+export interface PointArgs {
+  readonly stop: StopId;
+  /** The element the slide follows from now on. */
+  readonly element: ElementId;
+}
+
+/**
+ * Makes a slide follow another element (docs/adr/0020). It keeps its name,
+ * notes, speed and what it shows and hides; in every path that has it.
+ */
+const pointStopAt = defineCommand<PointArgs, void>({
+  name: "point-stop-at",
+  label: label("point-stop-at"),
+  undoLabel: label("point-stop-at.step"),
+  quick: true,
+  enabled: (ctx, args) => {
+    if (!stopArgsOk(ctx, args) || !isString((args as PointArgs).element)) return false;
+    const { stop, element } = args as PointArgs;
+    if (elementsOf(ctx, [element]).length === 0) return false;
+    const view = readRoutes(ctx.doc).stops[stop]!.view;
+    return !(view.kind === "element" && view.element === element);
+  },
+  execute(ctx, { stop, element }) {
+    setStopView(ctx.doc, stop, elementView(new Resolver(yLookup(ctx.doc)), element));
+  },
+});
+
+export interface AreaArgs extends StopArgs {
+  /** The new rectangle, in the space the slide's area is in now. */
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+
+/**
+ * Moves a slide that shows a free area, or changes its size (docs/adr/0020):
+ * the rectangle stays in the space it is in.
+ */
+const setStopArea = defineCommand<AreaArgs, void>({
+  name: "set-stop-area",
+  label: label("set-stop-rect"),
+  undoLabel: label("set-stop-rect.step"),
+  quick: true,
+  enabled: (ctx, args) => {
+    if (!stopArgsOk(ctx, args)) return false;
+    const { x, y, w, h, stop } = args as AreaArgs;
+    if (![x, y, w, h].every((n) => typeof n === "number" && Number.isFinite(n)))
+      return false;
+    if (!(w > 0) || !(h > 0)) return false;
+    return readRoutes(ctx.doc).stops[stop]!.view.kind === "rect";
+  },
+  execute(ctx, { stop, x, y, w, h }) {
+    const region = regionOf(ctx.doc, readRoutes(ctx.doc), stop);
+    if (region === null) throw new Error("The slide shows nothing");
+    setStopView(ctx.doc, stop, { kind: "rect", space: region.space, x, y, w, h });
+  },
+});
+
+export interface ZoomArgs {
+  /** The elements to show; default: the selection. */
+  readonly ids?: readonly ElementId[];
+}
+
+/**
+ * Where "Zoom here" takes the camera: one element as a slide that follows
+ * it shows it (with the margin its type gets), several in the box around
+ * them with the margin of an element.
+ */
+function zoomRegion(ctx: CommandContext, ids: unknown): Region | null {
+  const elements = elementsOf(ctx, ids);
+  if (elements.length === 0) return null;
+  const r = new Resolver(yLookup(ctx.doc));
+  if (elements.length === 1) return viewRegion(r, elementView(r, elements[0]!));
+  let box: Rect | null = null;
+  for (const id of elements) {
+    const b = r.bounds(id);
+    if (b !== null) box = box === null ? b : unionRect(box, b);
+  }
+  if (box === null) return null;
+  const margin = Math.max(box.w, box.h) * ELEMENT_PADDING;
+  return {
+    space: null,
+    rect: {
+      x: box.x - margin,
+      y: box.y - margin,
+      w: box.w + 2 * margin,
+      h: box.h + 2 * margin,
+    },
+  };
+}
+
+/**
+ * Moves the camera to show the selection (or the given elements), in the
+ * context menu of the selection (docs/adr/0020). Not an undo step.
+ */
+const zoomTo = defineCommand<ZoomArgs | undefined, void>({
+  name: "zoom-to",
+  label: label("zoom-to"),
+  quick: true,
+  undoable: false,
+  selectionMenu: { group: "routes" },
+  enabled: (ctx, args) =>
+    (args === undefined ||
+      (isRecord(args) && (args.ids === undefined || Array.isArray(args.ids)))) &&
+    zoomRegion(ctx, args?.ids) !== null,
+  execute(ctx, args) {
+    const region = zoomRegion(ctx, args?.ids);
+    if (region === null) throw new Error("Nothing to show");
+    jumpTo(ctx.doc, ctx.services, region, null, { animate: true });
+  },
+});
+
+/**
+ * Starts editing the path on the canvas (the tool of path-tool.ts), or ends
+ * it when it runs (docs/adr/0020). Not an undo step.
+ */
+const togglePathEditing = defineCommand<unknown, void>({
+  name: "toggle-path-editing",
+  label: label("edit-path"),
+  quick: true,
+  undoable: false,
+  active: (ctx) => ctx.services.tools.current() === PATH_TOOL,
+  execute(ctx) {
+    const tools = ctx.services.tools;
+    if (tools.current() === PATH_TOOL) {
+      tools.pickDefault();
+      return;
+    }
+    if (!tools.pick(PATH_TOOL)) throw new Error("The path tool is not offered");
+  },
+});
+
+/** Turns "New frames become slides" on or off: a setting of the user's, not an undo step. */
+const setNewFramesAsSlides = defineCommand<{ readonly on: boolean }, void>({
+  name: "set-new-frames-as-slides",
+  label: label("new-frames-as-slides"),
+  quick: true,
+  undoable: false,
+  active: (ctx) => newFramesAsSlides(ctx),
+  enabled: (_ctx, args) => isRecord(args) && typeof args.on === "boolean",
+  execute(ctx, { on }) {
+    ctx.services.settings.set(NEW_FRAMES_AS_SLIDES_SETTING, on);
+  },
+});
+
+/**
+ * With "New frames become slides" on, a frame the user makes (the frame
+ * tool, "New frame here", a frame around the selection) is put last in the
+ * path shown, a new path if there is none, in the frame's own undo step
+ * (docs/adr/0020). A short message says so.
+ */
+const newFrameAsSlide = defineCommand<FollowUpArgs, AddedStop>({
+  name: "new-frame-as-slide",
+  label: label("new-frame-as-slide"),
+  quick: true,
+  follows: FRAME_COMMAND,
+  enabled: (ctx, args) => {
+    if (!newFramesAsSlides(ctx) || !isRecord(args)) return false;
+    const frame = args.result;
+    if (!isString(frame)) return false;
+    const r = new Resolver(yLookup(ctx.doc));
+    return r.get(frame)?.type === FRAME_TYPE && !r.isGone(frame);
+  },
+  execute(ctx, { result }) {
+    const frame = result as ElementId;
+    const shown = currentChoice(ctx.doc, readRoutes(ctx.doc)).route;
+    const route = shown ?? addRoute(ctx.doc);
+    const steps = routeSteps(readRoutes(ctx.doc), route);
+    const last = steps[steps.length - 1]?.entry ?? null;
+    const stop = addStop(ctx.doc, {
+      view: elementView(new Resolver(yLookup(ctx.doc)), frame),
+    });
+    const entry = visit(ctx, route, stop, last);
+    ctx.services.notices.show(label("new-frame-as-slide.done"));
+    return { route, stop, entry };
   },
 });
 
@@ -797,7 +1045,14 @@ export const routesCommands = [
   renameRouteCommand,
   deleteRouteCommand,
   addStopFromView,
-  addStopsFromFrames,
+  addStopsFromElements,
+  addOverview,
+  pointStopAt,
+  setStopArea,
+  zoomTo,
+  togglePathEditing,
+  setNewFramesAsSlides,
+  newFrameAsSlide,
   addVisit,
   moveVisit,
   removeVisit,

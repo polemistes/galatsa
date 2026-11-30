@@ -3,7 +3,13 @@
 // Editor services for tests, over a real document. Part of the entry
 // "@galatsa/extension-api/testing"; not part of the program.
 
-import { Resolver, type CameraView, type ElementId, type Rect } from "@galatsa/core";
+import {
+  Resolver,
+  type CameraView,
+  type ElementId,
+  type Json,
+  type Rect,
+} from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
 import type * as Y from "yjs";
 import type { Mode } from "./ids.ts";
@@ -32,6 +38,10 @@ export interface TestServices extends EditorServices {
     notices: { message: string; values?: unknown }[];
     /** Presentations that were started, oldest first. */
     presentations: PresentationRequest[];
+    /** The current tool (tests pick tools through the editor). */
+    tool: string | null;
+    /** The user's settings, by key. */
+    settings: Map<string, Json>;
   };
 }
 
@@ -70,6 +80,8 @@ export function createTestServices(
     overlayRequests: 0,
     notices: [],
     presentations: [],
+    tool: null,
+    settings: new Map(),
   };
   const resolver = (): Resolver => new Resolver(yLookup(doc));
   const selectable = (r: Resolver): ElementId[] =>
@@ -194,6 +206,22 @@ export function createTestServices(
     // Nothing is drawn in tests: a watch never delivers a picture.
     thumbnails: {
       watch: () => ({ shown() {}, refresh() {}, dispose() {} }),
+    },
+    tools: {
+      current: () => state.tool,
+      pick: (id) => {
+        state.tool = id;
+        return true;
+      },
+      pickDefault: () => {
+        state.tool = null;
+      },
+    },
+    settings: {
+      get: (key) => state.settings.get(key),
+      set: (key, value) => {
+        state.settings.set(key, value);
+      },
     },
   };
 }

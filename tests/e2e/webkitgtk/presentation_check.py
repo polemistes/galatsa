@@ -66,7 +66,7 @@ check.PROBE = """
       },
       roots: ["a", "b", "c"], stops: {}, routes: {}, fallbackViews: {}, assets: {},
     } });
-    const added = editor.run("galatsa.routes/add-stops-from-frames", { ids: pasted.value.ids });
+    const added = editor.run("galatsa.routes/add-stops-from-elements", { ids: pasted.value.ids });
     editor.run("galatsa.routes/set-stop-notes", { stop: added.value[1].stop, text: "Notes for green." });
     editor.services.selection.set([]);
     window.__galatsaMade = added.ok;

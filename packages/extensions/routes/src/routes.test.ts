@@ -27,7 +27,8 @@ import {
   liveStops,
   readRoutes,
   regionOf,
-  routeShapes,
+  PATH_TOOL,
+  pathPicture,
   routesExtension,
   routesUsing,
   speedOfTransition,
@@ -179,7 +180,7 @@ describe("stops", () => {
     const t = setup();
     const f = t.frame(100, 100, 200, 100);
     t.editor.services.selection.set([f]);
-    const [added] = oneStep<AddedStop[]>(t, ROUTES.addStopsFromFrames);
+    const [added] = oneStep<AddedStop[]>(t, ROUTES.addStopsFromElements);
     const stop = added!.stop;
     expect(readRoutes(t.doc).stops[stop]!.view).toEqual({
       kind: "element",
@@ -200,7 +201,7 @@ describe("stops", () => {
     expect(camera.zoom).toBe(5);
   });
 
-  it("makes stops of the selected frames only, in order after the chosen step", () => {
+  it("makes slides of the selected elements, frames without a margin, in order after the chosen step", () => {
     const t = setup();
     const a = t.frame(0, 0);
     const b = t.frame(300, 0);
@@ -213,8 +214,8 @@ describe("stops", () => {
     });
     const first = t.must<AddedStop>(ROUTES.addStopFromView);
     const last = t.must<AddedStop>(ROUTES.addStopFromView);
-    t.editor.services.selection.set([shape]);
-    expect(t.editor.isEnabled(ROUTES.addStopsFromFrames)).toBe(false);
+    t.editor.services.selection.set([]);
+    expect(t.editor.isEnabled(ROUTES.addStopsFromElements)).toBe(false);
     t.editor.services.selection.set([b, shape, a]);
     // After the first stop: the chosen step.
     t.must(ROUTES.addVisit, { stop: first.stop, after: first.entry });
@@ -224,7 +225,7 @@ describe("stops", () => {
       index: 2,
     });
     const route = first.route;
-    const frames = t.must<AddedStop[]>(ROUTES.addStopsFromFrames, {
+    const frames = t.must<AddedStop[]>(ROUTES.addStopsFromElements, {
       route,
       after: first.entry,
     });
@@ -232,13 +233,16 @@ describe("stops", () => {
       first.stop,
       frames[0]!.stop,
       frames[1]!.stop,
+      frames[2]!.stop,
       last.stop,
       first.stop,
     ]);
     const sr = readRoutes(t.doc);
-    expect(
-      frames.map((f) => (sr.stops[f.stop]!.view as { element: string }).element),
-    ).toEqual([b, a]);
+    expect(frames.map((f) => sr.stops[f.stop]!.view)).toEqual([
+      { kind: "element", element: b, padding: 0 },
+      { kind: "element", element: shape, padding: 0.1 },
+      { kind: "element", element: a, padding: 0 },
+    ]);
   });
 });
 
@@ -247,7 +251,7 @@ describe("routes and shared stops", () => {
     const t = setup();
     const f = t.frame(100, 100);
     t.editor.services.selection.set([f]);
-    const [added] = t.must<AddedStop[]>(ROUTES.addStopsFromFrames);
+    const [added] = t.must<AddedStop[]>(ROUTES.addStopsFromElements);
     const stop = added!.stop;
     const one = added!.route;
     const two = oneStep<string>(t, ROUTES.addRoute);
@@ -408,40 +412,43 @@ describe("the route on the canvas", () => {
     return { ctx, calls };
   }
 
-  it("draws the route shown while the panel is open, through the stops' centres", () => {
+  it("draws the path shown only while it is edited on the canvas, through the slides' centres", () => {
     const t = setup();
     const f = t.frame(100, 100, 200, 100);
     t.editor.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 1 });
-    const a = t.must<AddedStop>(ROUTES.addStopFromView);
+    t.must(ROUTES.addStopFromView);
     t.editor.services.selection.set([f]);
-    t.must(ROUTES.addStopsFromFrames);
-    const context = t.editor.host.commands.context(t.editor.environment());
-    const shapes = routeShapes(context);
-    expect(shapes.rects).toEqual([
+    t.must(ROUTES.addStopsFromElements);
+    const picture = pathPicture(t.doc);
+    expect(picture.slides.map((s) => s.world)).toEqual([
       { x: -500, y: -400, w: 1000, h: 800 },
       { x: 100, y: 100, w: 200, h: 100 },
     ]);
-    expect(shapes.chosen).toBe(1);
-    const overlay = t.editor.host
-      .overlays("quick")
-      .find((o) => o.id === `galatsa.routes/route`)!;
-    expect(overlay.definition.visible!(context)).toBe(false);
-    t.must(ROUTES.togglePanel);
-    expect(t.editor.services.panels.isOpen(ROUTES_PANEL)).toBe(true);
-    const open = t.editor.host.commands.context(t.editor.environment());
-    expect(overlay.definition.visible!(open)).toBe(true);
+    expect(picture.chosen).toBe(1);
+    // No overlay draws the path: only the tool, while the path is edited.
+    expect(t.editor.host.overlays("quick").map((o) => o.id)).not.toContain(
+      "galatsa.routes/route",
+    );
     const { ctx, calls } = recorder();
-    overlay.definition.draw(ctx, open);
+    t.editor.tools.drawOverlay(ctx);
+    expect(calls).not.toContain("moveTo 0 0");
+    t.must(ROUTES.editPath);
+    expect(t.editor.tools.current).toBe(PATH_TOOL);
+    expect(t.editor.services.panels.isOpen(ROUTES_PANEL)).toBe(true);
+    t.editor.tools.drawOverlay(ctx);
     // The line from the first centre to the second.
     expect(calls).toContain("moveTo 0 0");
     expect(calls).toContain("lineTo 200 150");
-    expect(calls.filter((c) => c.startsWith("text"))).toHaveLength(2);
-    // The frame moves: so does its stop on the canvas.
+    // The frame moves: so does its slide on the canvas.
     t.must(BASICS.move, { ids: [f], dx: 100, dy: 0 });
-    expect(routeShapes(open).rects[1]).toEqual({ x: 200, y: 100, w: 200, h: 100 });
-    t.must(ROUTES.togglePanel);
-    expect(t.editor.services.panels.isOpen(ROUTES_PANEL)).toBe(false);
-    void a;
+    expect(pathPicture(t.doc).slides[1]!.world).toEqual({
+      x: 200,
+      y: 100,
+      w: 200,
+      h: 100,
+    });
+    t.must(ROUTES.editPath);
+    expect(t.editor.tools.current).toBe(SELECT_TOOL);
   });
 });
 

@@ -18,7 +18,13 @@
   // Types only: the editor's Svelte binding for custom panels.
   import type { PanelProps } from "@galatsa/editor";
   import { tick, untrack } from "svelte";
-  import { ROUTES, ROUTES_PANEL, routesCommandEnabled } from "./commands.ts";
+  import {
+    NEW_FRAMES_AS_SLIDES_SETTING,
+    PATH_TOOL,
+    ROUTES,
+    ROUTES_PANEL,
+    routesCommandEnabled,
+  } from "./commands.ts";
   import DraftField from "./DraftField.svelte";
   import {
     aspectOf,
@@ -136,6 +142,33 @@
 
   function addOutside(stop: StopId): void {
     run(ROUTES.addVisit, model.route === null ? { stop } : { stop, route: model.route });
+  }
+
+  // -------------------------------------------------------------------------
+  // Editing the path on the canvas (docs/adr/0020)
+  // -------------------------------------------------------------------------
+
+  /** Whether the path is being edited on the canvas (the path tool is the current one). */
+  const editing = $derived.by(() => {
+    void context;
+    return services.tools.current() === PATH_TOOL;
+  });
+
+  /** "New frames become slides", the user's setting; read again after it is set here. */
+  let settingVersion = $state(0);
+  const newFrames = $derived.by(() => {
+    void context;
+    void settingVersion;
+    return services.settings.get(NEW_FRAMES_AS_SLIDES_SETTING) === true;
+  });
+
+  /** Where a slide put last goes: after the last slide of the path shown. */
+  function lastPlace(): { route?: string; after?: string } {
+    const last = model.slides[model.slides.length - 1];
+    return {
+      ...(model.route !== null ? { route: model.route } : {}),
+      ...(last !== undefined ? { after: last.entry } : {}),
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -494,20 +527,68 @@
   </div>
 
   <footer>
+    {#if editing}
+      <div class="editing" role="group" aria-labelledby="{uid}-editing">
+        <p id="{uid}-editing" class="state">{t("galatsa.routes:edit-path.active")}</p>
+        <p class="hint">{t("galatsa.routes:edit-path.hint")}</p>
+        <div class="row">
+          <button
+            type="button"
+            onclick={act(() => run(ROUTES.addStopFromView, lastPlace()))}
+            ><span class="plus" aria-hidden="true">+</span>{t(
+              "galatsa.routes:add-view-last",
+            )}</button
+          >
+          <button
+            type="button"
+            class="primary"
+            aria-pressed="true"
+            onclick={act(() => run(ROUTES.editPath))}
+            >{t("galatsa.routes:edit-path.done")}</button
+          >
+        </div>
+      </div>
+    {:else}
+      <div class="row">
+        <button type="button" onclick={act(() => run(ROUTES.addStopFromView))}
+          ><span class="plus" aria-hidden="true">+</span>{t(
+            "galatsa.routes:add-stop-from-view",
+          )}</button
+        >
+        <button
+          type="button"
+          aria-pressed="false"
+          aria-keyshortcuts="P"
+          onclick={act(() => run(ROUTES.editPath))}
+          >{t("galatsa.routes:edit-path")}</button
+        >
+      </div>
+    {/if}
     <div class="row">
-      <button type="button" onclick={act(() => run(ROUTES.addStopFromView))}
+      <button type="button" onclick={act(() => run(ROUTES.addOverview))}
         ><span class="plus" aria-hidden="true">+</span>{t(
-          "galatsa.routes:add-stop-from-view",
+          "galatsa.routes:add-overview",
         )}</button
       >
-      {#if can(ROUTES.addStopsFromFrames)}
-        <button type="button" onclick={act(() => run(ROUTES.addStopsFromFrames))}
+      {#if can(ROUTES.addStopsFromElements)}
+        <button type="button" onclick={act(() => run(ROUTES.addStopsFromElements))}
           ><span class="plus" aria-hidden="true">+</span>{t(
-            "galatsa.routes:add-stops-from-frames",
+            "galatsa.routes:add-stops-from-elements",
           )}</button
         >
       {/if}
     </div>
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={newFrames}
+        onchange={(e) => {
+          run(ROUTES.setNewFramesAsSlides, { on: e.currentTarget.checked });
+          settingVersion++;
+        }}
+      />
+      {t("galatsa.routes:new-frames-as-slides")}
+    </label>
     <div class="field inline">
       <label for="{uid}-format">{t("galatsa.routes:screen-format")}</label>
       <select
@@ -596,6 +677,33 @@
     margin: 0;
     padding: 0 8px;
     color: #64748b;
+  }
+  .editing {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid #c4b5fd;
+    border-radius: 6px;
+    background: #f5f3ff;
+  }
+  .editing .state {
+    margin: 0;
+    font-weight: 600;
+    color: #5b21b6;
+  }
+  .editing .hint {
+    padding: 0;
+  }
+  button.primary {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #ffffff;
+  }
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
   .sr-only {
     position: absolute;

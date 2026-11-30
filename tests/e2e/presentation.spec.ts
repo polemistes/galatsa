@@ -173,14 +173,14 @@ async function open(page: Page): Promise<{ made: Made; errors: string[] }> {
       }).ids as [string, string, string];
       const yellow = editor.live.children(green)[0]!;
       type Added = { stop: string; route: string; entry: string };
-      const first = must<Added[]>("galatsa.routes/add-stops-from-frames", {
+      const first = must<Added[]>("galatsa.routes/add-stops-from-elements", {
         ids: [red, green],
       });
       const main = first[0]!.route;
       // A stop of the same view as the green frame's, where the yellow frame enters.
       editor.services.camera.set({ space: null, cx: 1400, cy: 225, zoom: 1.6 });
       const third = must<Added>("galatsa.routes/add-stop-from-view", { route: main });
-      const last = must<Added[]>("galatsa.routes/add-stops-from-frames", {
+      const last = must<Added[]>("galatsa.routes/add-stops-from-elements", {
         ids: [blue],
         route: main,
       });
