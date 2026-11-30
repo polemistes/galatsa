@@ -597,20 +597,20 @@ export class CanvasRenderer {
           lx <= node.x + node.w + tol &&
           ly >= node.y - tol &&
           ly <= node.y + node.h + tol;
-        // A clipping frame's contents are hit only inside its shape (an
-        // ellipse's corners are clipped away); the frame itself by its box.
+        // A frame is hit inside its shape: an ellipse not in the corners of
+        // its box, as it looks. A clipping frame's contents are hit only
+        // there too (the corners are clipped away).
         const look =
           node.kind === "frame" && !node.gone ? readFrameLook(node.record.data) : null;
         const clips = look !== null && look.clip;
         const insideShape =
           insideFrame &&
-          (!clips ||
-            insideFrameShape(look.style, node.w, node.h, lx - node.x, ly - node.y, tol));
+          insideFrameShape(look!.style, node.w, node.h, lx - node.x, ly - node.y, tol);
         if (!clips || insideShape) {
           const hit = search(node.container!, node.id);
           if (hit !== null) return hit;
         }
-        if (insideFrame && accept(node.id)) return node.id;
+        if (insideShape && accept(node.id)) return node.id;
       }
       return null;
     };

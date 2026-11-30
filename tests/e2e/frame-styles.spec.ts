@@ -14,6 +14,7 @@ const URL = `http://localhost:${WEB_PORT}/?lang=en&scene=empty`;
 const FRAME = "core/frame";
 
 interface DevEditor {
+  run(command: string, args?: unknown): { ok: boolean; value?: unknown };
   selection: readonly string[];
   palette: readonly string[];
   services: {
@@ -23,6 +24,7 @@ interface DevEditor {
     ids(): Iterable<string>;
     get(id: string): { type: string } | undefined;
     isGone(id: string): boolean;
+    logicalParentOf(id: string): string | null;
   };
   undo: { undoStack: unknown[] };
   screen: { width: number; height: number };
@@ -204,5 +206,90 @@ test("the frame tool remembers the style chosen last, also after the page is ope
   origin = await open(page);
   const third = await drawFrame(page, origin, [120, 120], [440, 300]);
   expect((await data(page, third))["style"]).toBe("brackets");
+  expect(errors).toEqual([]);
+});
+
+async function run(page: Page, command: string, args?: unknown): Promise<string> {
+  return page.evaluate(
+    ([id, a]) => {
+      const outcome = (window as unknown as Dev).galatsaDev.editor()!.run(id, a);
+      if (!outcome.ok) throw new Error(`${id} refused`);
+      return outcome.value as string;
+    },
+    [command, args] as const,
+  );
+}
+
+async function parentOf(page: Page, id: string): Promise<string | null> {
+  return page.evaluate(
+    (elementId) =>
+      (window as unknown as Dev).galatsaDev.editor()!.live.logicalParentOf(elementId),
+    id,
+  );
+}
+
+async function selection(page: Page): Promise<readonly string[]> {
+  return page.evaluate(() => [
+    ...(window as unknown as Dev).galatsaDev.editor()!.selection,
+  ]);
+}
+
+test("an ellipse is clicked and dropped into only inside its ellipse, its name still a handle", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  const origin = await open(page);
+  const at = (x: number, y: number) => ({ x: origin.x + x, y: origin.y + y });
+  // A shape behind the frame's top left corner, the frame (a clipping
+  // ellipse, 100..500 by 100..400), and a shape on the canvas beside it.
+  const behind = await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: 104,
+    y: 104,
+    w: 30,
+    h: 30,
+  });
+  const frame = await run(page, "galatsa.basics/frame", {
+    rect: { x: 100, y: 100, w: 400, h: 300 },
+    style: "ellipse",
+  });
+  await run(page, "galatsa.basics/set-frame", { ids: [frame], key: "clip", value: true });
+  const moved = await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: 600,
+    y: 400,
+    w: 40,
+    h: 40,
+  });
+  await page.evaluate(() =>
+    (window as unknown as Dev).galatsaDev.editor()!.services.selection.set([]),
+  );
+  await page.locator(".galatsa-canvas").focus();
+
+  // A click in the corner, outside the ellipse, takes what lies behind.
+  const corner = at(112, 112);
+  await page.mouse.click(corner.x, corner.y);
+  await expect.poll(() => selection(page)).toEqual([behind]);
+  // The name above the frame is still a handle.
+  const name = at(115, 92);
+  await page.mouse.click(name.x, name.y);
+  await expect.poll(() => selection(page)).toEqual([frame]);
+
+  // Dropped with its middle in the corner the ellipse clips away: it stays
+  // on the canvas, where it can be seen.
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const a = at(...from);
+    const b = at(...to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+  };
+  await drag([620, 420], [488, 388]);
+  await expect.poll(() => selection(page)).toEqual([moved]);
+  expect(await parentOf(page, moved)).toBeNull();
+  // Dropped in the middle: into the frame.
+  await drag([488, 388], [300, 250]);
+  await expect.poll(() => parentOf(page, moved)).toBe(frame);
   expect(errors).toEqual([]);
 });

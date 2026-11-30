@@ -104,11 +104,44 @@ describe("frame styles", () => {
 
   it("does not hit what a clipping ellipse cuts away", () => {
     const { renderer } = setup({ style: "ellipse", clip: true });
-    // `a` is in the frame's top-left corner, outside the ellipse.
-    expect(renderer.hitTest(105, 55)).toBe("F");
+    // `a` is in the frame's top-left corner, outside the ellipse: neither
+    // it nor the frame is hit there; inside the ellipse the frame is.
+    expect(renderer.hitTest(105, 55)).toBeNull();
+    expect(renderer.hitTest(200, 100)).toBe("F");
     const open = setup({ style: "ellipse", clip: false }).renderer;
     expect(open.hitTest(105, 55)).toBe("a");
     const rect = setup({ style: "rect", clip: true }).renderer;
     expect(rect.hitTest(105, 55)).toBe("a");
+  });
+
+  it("hits an ellipse only inside its ellipse, so what lies behind its corners is hit", () => {
+    const { host } = testHost();
+    const renderer = new CanvasRenderer({ host });
+    renderer.attach(new RecordingContext(), VIEW);
+    renderer.setScene(
+      sceneFromSnapshot({
+        elements: record([
+          ["behind", box(RECT, 90, 40, 30, 30)],
+          [
+            "F",
+            box(FRAME_TYPE, 100, 50, 200, 100, { data: { style: "ellipse" } as never }),
+          ],
+        ]),
+      }),
+    );
+    renderer.setCamera({ space: null, cx: 200, cy: 150, zoom: 1 });
+    expect(renderer.hitTest(105, 55)).toBe("behind");
+    expect(renderer.hitTest(110, 100)).toBe("F");
+    expect(renderer.hitTest(298, 52)).toBeNull();
+    // A rectangle is hit in its corners.
+    renderer.setScene(
+      sceneFromSnapshot({
+        elements: record([
+          ["behind", box(RECT, 90, 40, 30, 30)],
+          ["F", box(FRAME_TYPE, 100, 50, 200, 100, { data: { style: "rect" } as never })],
+        ]),
+      }),
+    );
+    expect(renderer.hitTest(105, 55)).toBe("F");
   });
 });
