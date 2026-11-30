@@ -14,6 +14,7 @@ import {
   type DocumentSnapshot,
   type ElementId,
   type ExtensionElement,
+  type Json,
   type RandomSource,
 } from "@galatsa/core";
 import { seededRandom } from "@galatsa/core/testing";
@@ -222,6 +223,7 @@ const WEIGHTS: ReadonlyArray<readonly [string, number]> = [
   ["frame-rect", 1],
   [BASICS.removeFrame, 2],
   [BASICS.rename, 2],
+  [BASICS.setFrame, 2],
   [BASICS.moveIntoFrame, 2],
   [BASICS.moveOutOfFrame, 2],
   ["move-into", 3],
@@ -240,6 +242,17 @@ const WEIGHTS: ReadonlyArray<readonly [string, number]> = [
   [BASICS.undo, 7],
   [BASICS.redo, 4],
   [BASICS.selectAll, 1],
+];
+/** Values the random scenario gives frames, some of them refused. */
+const FRAME_CHANGES: ReadonlyArray<readonly [string, readonly Json[]]> = [
+  ["style", ["none", "rect", "ellipse", "brackets", "round"]],
+  [
+    "fill",
+    [null, "#ff0000", { kind: "linear", from: "#000000", to: "#ffffff", angle: 90 }],
+  ],
+  ["stroke", [null, "#00ff00", "red"]],
+  ["strokeWidth", [0, 1, 4, -1]],
+  ["clip", [true, false, 1]],
 ];
 const TOTAL = WEIGHTS.reduce((sum, [, w]) => sum + w, 0);
 
@@ -372,6 +385,20 @@ export function randomCommands(
           },
         },
       ];
+    case BASICS.setFrame: {
+      // Mostly frames; other elements are refused.
+      const [key, values] = pick(random, FRAME_CHANGES)!;
+      return [
+        {
+          id: kind,
+          args: {
+            ids: random() < 0.8 ? some(random, frames, 2) : ids(),
+            key,
+            value: pick(random, values)!,
+          },
+        },
+      ];
+    }
     case BASICS.moveOutOfFrame: {
       // Some of what one frame holds, so that it is mostly accepted.
       const frame = pick(random, frames);

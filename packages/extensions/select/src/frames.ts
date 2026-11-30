@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Frames on the canvas while editing (docs/adr/0014-stacking-and-frames.md):
-// each frame on screen gets a thin outline and its name above its top-left
-// corner, at a fixed size on screen, so that frames without a fill or a line
-// of their own can be seen and taken. The name is a handle: a press on it
-// selects the frame and a drag moves it. Not document content: drawn as an
-// overlay, never exported and never shown by the player. And where a drag of
-// the selection puts it: into a frame, out of one, or where it is.
+// each frame on screen gets its name above its top-left corner, at a fixed
+// size on screen, and a frame that draws nothing (invisible, or without
+// fill and outline, docs/adr/0022) a thin dashed outline, so that it can be
+// seen and taken. The name is a handle: a press on it selects the frame and a drag
+// moves it. Not document content: drawn as an overlay, never exported and
+// never shown by the player. And where a drag of the selection puts it: into
+// a frame, out of one, or where it is.
 
 import {
   FRAME_TYPE,
@@ -16,7 +17,12 @@ import {
   type Rect,
 } from "@galatsa/core";
 import { roots, yLookup } from "@galatsa/core/ydoc";
-import { messageKey, type Label } from "@galatsa/extension-api";
+import {
+  frameDrawsNothing,
+  messageKey,
+  readFrameLook,
+  type Label,
+} from "@galatsa/extension-api";
 import type {
   CommandContext,
   DrawContext,
@@ -183,7 +189,30 @@ export function labelAt(
   return null;
 }
 
-/** Draws the outline and the name of every frame on screen. */
+type YRecord = { get?(key: string): unknown } | undefined;
+
+/**
+ * Whether a frame draws nothing on the canvas (docs/adr/0022): invisible, or
+ * in a visible style without fill and outline. Read straight from its record.
+ */
+export function isInvisibleFrame(doc: Y.Doc, id: ElementId): boolean {
+  const record = roots(doc).elements.get(id) as YRecord;
+  const data = (
+    typeof record?.get === "function" ? record.get("data") : undefined
+  ) as YRecord;
+  if (typeof data?.get !== "function") return true;
+  const read = (key: string): unknown => data.get!(key);
+  return frameDrawsNothing(
+    readFrameLook({
+      style: read("style"),
+      fill: read("fill"),
+      stroke: read("stroke"),
+      strokeWidth: read("strokeWidth"),
+    }),
+  );
+}
+
+/** Draws the name of every frame on screen, and the outline of every one that draws nothing. */
 export const frameOverlay: OverlayDefinition = {
   name: "frames",
   quick: true,
@@ -192,9 +221,11 @@ export const frameOverlay: OverlayDefinition = {
     const px = 1 / zoom;
     const widths = widthsOf(context.doc);
     for (const { id, box } of shownFrames(context.services, context.doc)) {
-      const outline = ctx.createPath();
-      outline.rect(box.x, box.y, box.w, box.h);
-      ctx.stroke(outline, { color: OUTLINE, width: px, dash: [4 * px, 3 * px] });
+      if (isInvisibleFrame(context.doc, id)) {
+        const outline = ctx.createPath();
+        outline.rect(box.x, box.y, box.w, box.h);
+        ctx.stroke(outline, { color: OUTLINE, width: px, dash: [4 * px, 3 * px] });
+      }
       const raw = elementName(context.doc, id);
       const name = raw || ctx.t(UNNAMED_FRAME);
       const text = ctx.layoutText(

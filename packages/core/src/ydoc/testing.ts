@@ -60,7 +60,13 @@ export function buildSampleDocument(doc: Y.Doc = new Y.Doc(), seed = 1): Y.Doc {
       y: 0,
       size: { w: 1600, h: 900 },
       name: "Intro",
-      data: { clip: false, fill: "#ffffff", stroke: null },
+      data: {
+        style: "ellipse",
+        clip: true,
+        fill: "#ffffff",
+        stroke: "#1e293b",
+        strokeWidth: 3,
+      },
     },
     o,
   );
