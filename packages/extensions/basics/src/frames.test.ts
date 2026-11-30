@@ -414,3 +414,102 @@ describe("frame stops", () => {
     expect(shown()).toEqual({ x: 100, y: 110, w: 160, h: 90 });
   });
 });
+
+describe("how a frame looks", () => {
+  const data = (t: BasicsSetup, id: ElementId) => t.element(id).data;
+
+  it("is made invisible, with an outline 2 pixels wide on screen ready for a visible style", () => {
+    const t = setupBasics();
+    t.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 4 });
+    const f = oneStep<ElementId>(t, BASICS.frame, {
+      rect: { x: 0, y: 0, w: 100, h: 50 },
+    });
+    expect(data(t, f)).toEqual({
+      style: "none",
+      clip: false,
+      fill: null,
+      stroke: "#1e293b",
+      strokeWidth: 0.5,
+    });
+    const g = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 0, y: 0, w: 100, h: 50 },
+      style: "ellipse",
+    });
+    expect(data(t, g)["style"]).toBe("ellipse");
+    refused(t, BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 }, style: "round" });
+  });
+
+  it("changes one key of frames as one step, with the value as it is written", () => {
+    const t = setupBasics();
+    const a = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    const b = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 99, w: 100, h: 50 } });
+    oneStep(t, BASICS.setFrame, { ids: [a, b], key: "style", value: "brackets" });
+    expect([data(t, a)["style"], data(t, b)["style"]]).toEqual(["brackets", "brackets"]);
+    oneStep(t, BASICS.setFrame, {
+      ids: [a],
+      key: "fill",
+      value: { kind: "linear", from: "#AA0000", to: "#0000AA", angle: 45 },
+    });
+    expect(data(t, a)["fill"]).toEqual({
+      kind: "linear",
+      from: "#aa0000",
+      to: "#0000aa",
+      angle: 45,
+    });
+    oneStep(t, BASICS.setFrame, { ids: [a], key: "stroke", value: "#00FF00" });
+    expect(data(t, a)["stroke"]).toBe("#00ff00");
+    oneStep(t, BASICS.setFrame, { ids: [a], key: "strokeWidth", value: 7 });
+    expect(data(t, a)["strokeWidth"]).toBe(7);
+    oneStep(t, BASICS.setFrame, { ids: [a, b], key: "clip", value: true });
+    expect([data(t, a)["clip"], data(t, b)["clip"]]).toEqual([true, true]);
+  });
+
+  it("gives a frame that would show nothing an outline when a visible style is chosen", () => {
+    const t = setupBasics();
+    t.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 0.5 });
+    const f = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    t.must(BASICS.setFrame, { ids: [f], key: "stroke", value: null });
+    t.must(BASICS.setFrame, { ids: [f], key: "strokeWidth", value: 0 });
+    oneStep(t, BASICS.setFrame, { ids: [f], key: "style", value: "rect" });
+    expect(data(t, f)).toMatchObject({
+      style: "rect",
+      stroke: "#1e293b",
+      strokeWidth: 4,
+    });
+    // One with a fill keeps having no outline.
+    const g = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    t.must(BASICS.setFrame, { ids: [g], key: "stroke", value: null });
+    t.must(BASICS.setFrame, { ids: [g], key: "fill", value: "#ffeeaa" });
+    t.must(BASICS.setFrame, { ids: [g], key: "style", value: "ellipse" });
+    expect(data(t, g)).toMatchObject({ style: "ellipse", stroke: null, fill: "#ffeeaa" });
+  });
+
+  it("refuses what is not a frame, locked frames, unknown keys, bad values and no change", () => {
+    const t = setupBasics();
+    const f = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    const s = t.shape(0, 0);
+    refused(t, BASICS.setFrame, { ids: [s], key: "style", value: "rect" });
+    refused(t, BASICS.setFrame, { ids: [f, s], key: "style", value: "rect" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "style", value: "round" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "style", value: "none" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "colour", value: "#ffffff" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "stroke", value: "red" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "strokeWidth", value: -1 });
+    refused(t, BASICS.setFrame, { ids: [f], key: "fill", value: { kind: "conic" } });
+    refused(t, BASICS.setFrame, { ids: [f], key: "clip", value: 1 });
+    refused(t, BASICS.setFrame, { ids: [], key: "clip", value: true });
+    setLocked(t.doc, f, true);
+    refused(t, BASICS.setFrame, { ids: [f], key: "clip", value: true });
+  });
+
+  it("offers the fields of a frame to the properties panel, in quick mode too", () => {
+    const t = setupBasics();
+    expect(t.host.properties(FRAME_TYPE, "quick").map((f) => f.key)).toEqual([
+      "style",
+      "fill",
+      "stroke",
+      "strokeWidth",
+      "clip",
+    ]);
+  });
+});

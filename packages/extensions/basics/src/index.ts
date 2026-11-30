@@ -18,7 +18,15 @@ import {
 } from "@galatsa/extension-api/editing";
 import { copy, duplicate, paste } from "./clipboard.ts";
 import { API, BASICS_EXTENSION } from "./common.ts";
-import { frame, moveIntoFrame, moveOutOfFrame, removeFrame, rename } from "./frames.ts";
+import {
+  frame,
+  frameFields,
+  moveIntoFrame,
+  moveOutOfFrame,
+  removeFrame,
+  rename,
+  setFrame,
+} from "./frames.ts";
 import { redo, selectAll, undo } from "./history.ts";
 import { basicsMessages } from "./messages/index.ts";
 import {
@@ -57,6 +65,7 @@ export {
   topFrameAt,
   type OpenFrame,
   isFrame,
+  frameFields,
   type FrameArgs,
   type MoveIntoFrameArgs,
   type RenameArgs,
@@ -83,6 +92,7 @@ export const BASICS = {
   bringForward: `${BASICS_EXTENSION}/bring-forward`,
   sendBackward: `${BASICS_EXTENSION}/send-backward`,
   frame: `${BASICS_EXTENSION}/frame`,
+  setFrame: `${BASICS_EXTENSION}/set-frame`,
   removeFrame: `${BASICS_EXTENSION}/remove-frame`,
   moveIntoFrame: `${BASICS_EXTENSION}/move-into-frame`,
   moveOutOfFrame: `${BASICS_EXTENSION}/move-out-of-frame`,
@@ -121,6 +131,7 @@ export const basicsExtension: EditExtension = defineEditExtension({
       bringForwardCommand,
       sendBackwardCommand,
       frame,
+      setFrame,
       removeFrame,
       moveIntoFrame,
       moveOutOfFrame,
@@ -137,5 +148,6 @@ export const basicsExtension: EditExtension = defineEditExtension({
       redo,
       selectAll,
     ],
+    frameProperties: frameFields,
   },
 });

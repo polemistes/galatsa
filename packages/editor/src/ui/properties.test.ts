@@ -16,6 +16,7 @@ import {
   changeField,
   ColorDrag,
   FieldGesture,
+  FRAME_SECTION_LABEL,
   PROPERTIES_LIMIT,
   propertiesHint,
   propertiesModel,
@@ -204,17 +205,89 @@ describe("the properties panel", () => {
     const { editor, shape } = setup();
     const hint = () => propertiesHint(editor, propertiesModel(editor));
     expect(hint()).toBe("select");
-    const frame = editor.run<string>("galatsa.basics/frame", {
-      rect: { x: 0, y: 0, w: 100, h: 100 },
-      parent: null,
+    const group = editor.run<string>("galatsa.basics/group", {
+      ids: [shape("rect"), shape("rect")],
     });
-    expect(frame.ok).toBe(true);
-    editor.services.selection.set([frame.ok ? frame.value : ""]);
+    expect(group.ok).toBe(true);
+    editor.services.selection.set([group.ok ? group.value : ""]);
     expect(hint()).toBe("noFields");
     const many = Array.from({ length: PROPERTIES_LIMIT + 1 }, () => shape("rect"));
     editor.services.selection.set(many);
     expect(hint()).toBe("tooMany");
     editor.services.selection.set(many.slice(0, 2));
     expect(hint()).toBeNull();
+  });
+});
+
+describe("a frame's properties", () => {
+  const frame = (editor: ReturnType<typeof setup>["editor"], style?: string) => {
+    const made = editor.run<ElementId>("galatsa.basics/frame", {
+      rect: { x: 0, y: 0, w: 160, h: 90 },
+      parent: null,
+      ...(style !== undefined ? { style } : {}),
+    });
+    if (!made.ok) throw new Error("no frame");
+    return made.value;
+  };
+
+  it("shows the style and clipping, and fill and outline only for a visible style", () => {
+    const { editor } = setup();
+    const a = frame(editor);
+    editor.services.selection.set([a]);
+    const [section] = propertiesModel(editor);
+    expect(section).toMatchObject({ type: "core/frame", label: FRAME_SECTION_LABEL });
+    expect(keys(section!.fields)).toEqual(["style", "clip"]);
+    expect(section!.fields[0]).toMatchObject({ value: "none", mixed: false });
+
+    const b = frame(editor, "ellipse");
+    editor.services.selection.set([b]);
+    expect(keys(propertiesModel(editor)[0]!.fields)).toEqual([
+      "style",
+      "fill",
+      "stroke",
+      "strokeWidth",
+      "clip",
+    ]);
+    // An invisible frame among them: its fill and outline are not drawn.
+    editor.services.selection.set([a, b]);
+    const fields = propertiesModel(editor)[0]!.fields;
+    expect(keys(fields)).toEqual(["style", "clip"]);
+    expect(fields[0]).toMatchObject({ value: "none", mixed: true });
+  });
+
+  it("changes every selected frame as one undo step", () => {
+    const { editor, data } = setup();
+    const a = frame(editor);
+    const b = frame(editor, "rect");
+    editor.services.selection.set([a, b]);
+    const steps = editor.undo.undoStack.length;
+    const style = propertiesModel(editor)[0]!.fields.find((f) => f.key === "style")!;
+    expect(changeField(editor, style, "brackets").ok).toBe(true);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect([data(a)["style"], data(b)["style"]]).toEqual(["brackets", "brackets"]);
+    const fill = propertiesModel(editor)[0]!.fields.find((f) => f.key === "fill")!;
+    const gradient = { kind: "radial", from: "#FF0000", to: "#0000ff" };
+    expect(changeField(editor, fill, gradient).ok).toBe(true);
+    expect(data(a)["fill"]).toEqual({ kind: "radial", from: "#ff0000", to: "#0000ff" });
+    expect(editor.undo.undoStack.length).toBe(steps + 2);
+    editor.undo.undo();
+    editor.undo.undo();
+    expect([data(a)["style"], data(b)["style"]]).toEqual(["none", "rect"]);
+    expect([data(a)["fill"], data(b)["fill"]]).toEqual([null, null]);
+  });
+
+  it("previews a colour being dragged on a frame and commits it once", () => {
+    const { editor, data } = setup();
+    const a = frame(editor, "rect");
+    editor.services.selection.set([a]);
+    const field = propertiesModel(editor)[0]!.fields.find((f) => f.key === "stroke")!;
+    const drag = new ColorDrag(editor);
+    const steps = editor.undo.undoStack.length;
+    drag.preview(field, "#ff0000");
+    drag.preview(field, "#00ff00");
+    expect(editor.undo.undoStack.length).toBe(steps);
+    drag.commit(field, "#0000ff");
+    expect(data(a)["stroke"]).toBe("#0000ff");
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
   });
 });

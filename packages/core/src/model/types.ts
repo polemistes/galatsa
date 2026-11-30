@@ -322,14 +322,37 @@ export type FillValue =
     }
   | { readonly kind: "radial"; readonly from: string; readonly to: string };
 
-/** Keys of a frame's `data` defined by core. Others may be added later. */
+/**
+ * How a frame looks on the canvas and in the presentation: not at all
+ * ("none", the default), as a rectangle, as the ellipse inside its box, or as
+ * marks at its four corners ("brackets").
+ */
+export type FrameStyle = "none" | "rect" | "ellipse" | "brackets";
+
+/** Every frame style, in the order they are offered. */
+export const FRAME_STYLES: readonly FrameStyle[] = [
+  "none",
+  "rect",
+  "ellipse",
+  "brackets",
+];
+
+/**
+ * Keys of a frame's `data` defined by core. Others may be added later. A
+ * frame draws its fill and its outline only in a visible style, always
+ * inside its box; `clip` holds in every style.
+ */
 export interface FrameData {
-  /** Clip children to the frame's rectangle. */
+  /** How the frame is drawn; absent: "none". */
+  style?: FrameStyle;
+  /** Clip children to the frame's shape: the ellipse for "ellipse", else its rectangle. */
   clip?: boolean;
   /** The background: a fill, or null for none. */
   fill?: FillValue | null;
-  /** CSS color of the outline, or null for none. */
+  /** Colour of the outline ("#rrggbb" or "#rrggbbaa"), or null for none. */
   stroke?: string | null;
+  /** Width of the outline in the frame's units, 0 or more; it lies inside the box. */
+  strokeWidth?: number;
 }
 
 /** A group: an invisible container whose bounds are the union of its children. */

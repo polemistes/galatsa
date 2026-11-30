@@ -7,10 +7,14 @@
 // follows it when it moves, and z-order applies within it.
 
 import {
+  FRAME_STYLES,
   FRAME_TYPE,
   Problems,
   envelopeField,
   type ElementId,
+  type FrameData,
+  type FrameStyle,
+  type Json,
   type Point,
   type Rect,
   Resolver,
@@ -22,16 +26,30 @@ import {
   reparent as reparentElement,
   renameElement,
   roots,
+  setData,
   slotsOf,
   yLookup,
 } from "@galatsa/core/ydoc";
 import {
+  DEFAULT_FRAME_STROKE,
+  FRAME_STROKE_PIXELS,
+  MAX_FRAME_STROKE_WIDTH,
   defineCommand,
+  frameValueProblem,
   isBackground,
+  isFrameStyle,
+  normalizeFill,
+  readData,
+  readFill,
+  readFrameLook,
   type CommandContext,
+  type FieldChange,
+  type FieldDefinition,
+  type FrameLook,
 } from "@galatsa/extension-api/editing";
 import type * as Y from "yjs";
 import {
+  BASICS_EXTENSION,
   backToFront,
   backgroundsToBack,
   canTarget,
@@ -259,6 +277,8 @@ export interface FrameArgs {
   readonly rect?: Rect;
   /** The container the frame goes into when `rect` is given; default: the canvas. */
   readonly parent?: ElementId | null;
+  /** How the frame is drawn (docs/adr/0022); default: "none", not drawn. */
+  readonly style?: FrameStyle;
 }
 
 interface FramePlan {
@@ -267,6 +287,7 @@ interface FramePlan {
   readonly members: ElementId[];
   /** Stacking index among the parent's slots; undefined: in front. */
   readonly index?: number;
+  readonly style: FrameStyle;
 }
 
 function readRect(value: unknown): Rect | undefined {
@@ -279,7 +300,14 @@ function readRect(value: unknown): Rect | undefined {
 
 function planFrame(ctx: CommandContext, args: unknown): FramePlan | undefined {
   if (args === null || typeof args !== "object") return undefined;
-  const given = args as { ids?: unknown; rect?: unknown; parent?: unknown };
+  const given = args as {
+    ids?: unknown;
+    rect?: unknown;
+    parent?: unknown;
+    style?: unknown;
+  };
+  const style = given.style ?? "none";
+  if (!isFrameStyle(style)) return undefined;
   const r = resolve(ctx);
   const none = Array.isArray(given.ids) && given.ids.length === 0;
   const ids = given.ids === undefined || none ? [] : readIds(given);
@@ -290,7 +318,7 @@ function planFrame(ctx: CommandContext, args: unknown): FramePlan | undefined {
     if (box === undefined || (parent !== null && !isId(parent))) return undefined;
     if (!isOpenContainer(r, parent) || !canTargetAll(ctx, r, ids)) return undefined;
     if (ids.some((id) => r.logicalParentOf(id) !== parent)) return undefined;
-    return { parent, box, members: ids };
+    return { parent, box, members: ids, style };
   }
   if (ids.length === 0 || given.parent !== undefined) return undefined;
   if (!canTargetAll(ctx, r, ids)) return undefined;
@@ -310,13 +338,38 @@ function planFrame(ctx: CommandContext, args: unknown): FramePlan | undefined {
   const slots = slotsOf(r, parent).map((s) => s.id);
   const holders = new Set(ids.map((id) => r.slotIn(id, parent) ?? id));
   const front = slots.reduce((at, id, i) => (holders.has(id) ? i : at), -1);
-  return { parent, box, members: ids, index: front + 1 };
+  return { parent, box, members: ids, index: front + 1, style };
+}
+
+/**
+ * The outline width of a new frame: FRAME_STROKE_PIXELS on screen at the
+ * camera's zoom, so that a frame made far out or deep in has an outline that
+ * can be seen and is not all outline.
+ */
+function newStrokeWidth(ctx: CommandContext): number {
+  const zoom = ctx.services.camera.get().zoom;
+  const z = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
+  return Math.min(MAX_FRAME_STROKE_WIDTH, FRAME_STROKE_PIXELS / z);
+}
+
+/**
+ * The data of a new frame: the style asked for, no fill, and an outline,
+ * which shows when the style is a visible one (now or later).
+ */
+function newFrameData(ctx: CommandContext, style: FrameStyle): FrameData {
+  return {
+    style,
+    clip: false,
+    fill: null,
+    stroke: DEFAULT_FRAME_STROKE,
+    strokeWidth: newStrokeWidth(ctx),
+  };
 }
 
 /**
  * Puts a frame around elements seen in the same container (`{ ids }`), or
  * makes a frame at a rectangle (`{ rect, parent?, ids? }`) with the given
- * elements in it. The elements keep their place on the canvas and their order
+ * elements in it; `style` says how it is drawn (default: not at all). The elements keep their place on the canvas and their order
  * among each other. Selects the frame and returns its id. One undo step.
  * Offered in the context menu, not the toolbar: it works on a selection, and
  * the frame tool has the toolbar's frame button.
@@ -336,7 +389,7 @@ export const frame = defineCommand<FrameArgs, ElementId>({
       x: plan.box.x,
       y: plan.box.y,
       size: { w: plan.box.w, h: plan.box.h },
-      data: { clip: false, fill: null, stroke: null },
+      data: { ...newFrameData(ctx, plan.style) },
       ...(plan.index !== undefined ? { index: plan.index } : {}),
     });
     moveInto(ctx, plan.members, id);
@@ -344,6 +397,139 @@ export const frame = defineCommand<FrameArgs, ElementId>({
     return id;
   },
 });
+
+// ---------------------------------------------------------------------------
+// How a frame looks (docs/adr/0022)
+// ---------------------------------------------------------------------------
+
+/** The value as it is written: colours in lower case, a fill normalized. */
+function written(key: string, value: Json): Json {
+  if (key === "fill" && value !== null) return normalizeFill(readFill(value)!);
+  if (key === "stroke" && typeof value === "string") return value.toLowerCase();
+  return value;
+}
+
+/**
+ * What a change of one key of frames' data writes to each frame, or
+ * undefined when it is refused: every id is a frame the user may change, the
+ * value is one the key takes, and it changes at least one of them. A change
+ * to a visible style of a frame that would show nothing (no fill, and no
+ * outline or one of width 0) also gives it the outline a new frame has, so
+ * that choosing a style always shows it.
+ */
+function planFrameChange(
+  ctx: CommandContext,
+  args: unknown,
+): { id: ElementId; writes: { [key: string]: Json } }[] | undefined {
+  const ids = readIds(args);
+  if (ids === undefined) return undefined;
+  const { key, value } = args as Partial<FieldChange>;
+  if (typeof key !== "string" || value === undefined) return undefined;
+  if (frameValueProblem(key, value) !== null) return undefined;
+  const r = resolve(ctx);
+  if (!canTargetAll(ctx, r, ids) || !ids.every((id) => isFrame(r, id))) return undefined;
+  const out: { id: ElementId; writes: { [key: string]: Json } }[] = [];
+  for (const id of ids) {
+    const data = readData(ctx, id);
+    const before = readFrameLook(data);
+    const writes: { [key: string]: Json } = { [key]: written(key, value) };
+    if (key === "style" && value !== "none") {
+      const shows =
+        before.fill !== null || (before.stroke !== null && before.strokeWidth > 0);
+      if (!shows) {
+        if (before.stroke === null) writes["stroke"] = DEFAULT_FRAME_STROKE;
+        if (!(before.strokeWidth > 0)) writes["strokeWidth"] = newStrokeWidth(ctx);
+      }
+    }
+    const after = readFrameLook({ ...data, ...writes });
+    // A frame that already looks so is left alone.
+    if (JSON.stringify(after) !== JSON.stringify(before)) out.push({ id, writes });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/**
+ * Changes one key of frames' data (a FieldChange: `{ ids, key, value }`):
+ * `style`, `fill`, `stroke`, `strokeWidth` or `clip`. Every field of a frame
+ * runs it. One undo step.
+ */
+export const setFrame = defineCommand<FieldChange, void>({
+  name: "set-frame",
+  label: label("set-frame"),
+  undoLabel: label("set-frame.step"),
+  quick: true,
+  enabled: (ctx, args) => planFrameChange(ctx, args) !== undefined,
+  execute(ctx, args) {
+    const plan = planFrameChange(ctx, args) ?? refuse("set-frame");
+    edit(ctx.doc, () => {
+      for (const { id, writes } of plan)
+        for (const [key, value] of Object.entries(writes))
+          setData(ctx.doc, id, key, value);
+    });
+  },
+});
+
+const SET_FRAME = `${BASICS_EXTENSION}/set-frame`;
+
+/** Whether the frame is drawn: its fill and outline count only then. */
+const visible = (look: FrameLook): boolean => look.style !== "none";
+
+/**
+ * The fields of a frame in the properties panel: its style first, then the
+ * fill and the outline (only for a visible style, where they are drawn), and
+ * whether it clips what is in it.
+ */
+export const frameFields: readonly FieldDefinition<FrameLook>[] = [
+  {
+    key: "style",
+    label: label("frame.style"),
+    quick: true,
+    control: {
+      kind: "select",
+      options: FRAME_STYLES.map((style) => ({
+        value: style,
+        label: label(`frame.style.${style}`),
+      })),
+    },
+    get: (look) => look.style,
+    command: SET_FRAME,
+  },
+  {
+    key: "fill",
+    label: label("frame.fill"),
+    quick: true,
+    control: { kind: "fill", allowNone: true },
+    get: (look) => look.fill,
+    applies: visible,
+    command: SET_FRAME,
+  },
+  {
+    key: "stroke",
+    label: label("frame.stroke"),
+    quick: true,
+    control: { kind: "color", allowNone: true },
+    get: (look) => look.stroke,
+    applies: visible,
+    command: SET_FRAME,
+  },
+  {
+    key: "strokeWidth",
+    label: label("frame.stroke-width"),
+    quick: true,
+    control: { kind: "number", min: 0, max: MAX_FRAME_STROKE_WIDTH },
+    get: (look) => look.strokeWidth,
+    applies: visible,
+    command: SET_FRAME,
+  },
+  {
+    key: "clip",
+    label: label("frame.clip"),
+    quick: true,
+    control: { kind: "toggle" },
+    get: (look) => look.clip,
+    command: SET_FRAME,
+  },
+];
 
 // ---------------------------------------------------------------------------
 // Removing a frame, keeping what is in it

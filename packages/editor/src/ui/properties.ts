@@ -10,11 +10,12 @@
 //
 // Plain TypeScript over the editor, tested in Node; Properties.svelte draws it.
 
-import type { ElementId, Json } from "@galatsa/core";
+import { FRAME_TYPE, type ElementId, type Json } from "@galatsa/core";
 import type { Label } from "@galatsa/extension-api";
 import {
   elementFacts,
   readData,
+  readFrameLook,
   type CommandOutcome,
   type Control,
   type FieldChange,
@@ -43,6 +44,9 @@ export interface PropertySection {
   readonly ids: readonly ElementId[];
   readonly fields: readonly PropertyField[];
 }
+
+/** The heading of the frames' section: a frame's type is core's, not an extension's. */
+export const FRAME_SECTION_LABEL: Label = "editor:properties.frame";
 
 /** More selected elements than this are not read for the panel (select all on a large canvas). */
 export const PROPERTIES_LIMIT = 500;
@@ -85,10 +89,16 @@ export function propertiesModel(editor: Editor): PropertySection[] {
     let model: unknown;
     try {
       const facts = elementFacts(ctx, id);
-      const registered = editor.host.elementType(facts.type);
-      if (registered?.editing === undefined) continue;
-      type = registered.id;
-      model = registered.view.read(readData(ctx, id), facts.typeVersion, () => {});
+      if (facts.type === FRAME_TYPE) {
+        // A frame's type is core's; its fields are read from its look (docs/adr/0022).
+        type = FRAME_TYPE;
+        model = readFrameLook(readData(ctx, id));
+      } else {
+        const registered = editor.host.elementType(facts.type);
+        if (registered?.editing === undefined) continue;
+        type = registered.id;
+        model = registered.view.read(readData(ctx, id), facts.typeVersion, () => {});
+      }
     } catch {
       continue;
     }
@@ -101,14 +111,16 @@ export function propertiesModel(editor: Editor): PropertySection[] {
   }
   const sections: PropertySection[] = [];
   for (const [type, { ids, models }] of byType) {
-    const registered = editor.host.elementType(type)!;
+    const label =
+      type === FRAME_TYPE
+        ? FRAME_SECTION_LABEL
+        : editor.host.elementType(type)!.view.label;
     const fields: PropertyField[] = [];
     for (const field of editor.host.properties(type, editor.mode)) {
       const shown = readField(field, models);
       if (shown !== null) fields.push({ ...describe(field), ids, ...shown });
     }
-    if (fields.length > 0)
-      sections.push({ type, label: registered.view.label, ids, fields });
+    if (fields.length > 0) sections.push({ type, label, ids, fields });
   }
   return sections;
 }
