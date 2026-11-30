@@ -521,6 +521,33 @@ describe("slides that follow any element", () => {
     }
   });
 
+  it("puts a free area moved into a frame in the frame's space, and back in the root's when moved out", () => {
+    const t = setup();
+    const outer = t.frame(100, 100, 800, 500);
+    const inner = t.must<ElementId>(INSERT_FRAME, {
+      x: 100,
+      y: 100,
+      w: 300,
+      h: 200,
+      parent: outer,
+    });
+    t.editor.services.camera.set({ space: null, cx: 1500, cy: 1500, zoom: 1 });
+    const added = t.must<AddedStop>(ROUTES.addStopFromView);
+    const view = () => readRoutes(t.doc).stops[added.stop]!.view;
+    expect(view()).toMatchObject({ kind: "rect", space: null });
+    // Into the outer frame (root (600, 400), 160 x 90, beside the inner one): its space.
+    oneStep(t, "a free area moved into a frame", () =>
+      t.must(ROUTES.setStopArea, { stop: added.stop, x: 600, y: 400, w: 160, h: 90 }),
+    );
+    expect(view()).toEqual({ kind: "rect", space: outer, x: 500, y: 300, w: 160, h: 90 });
+    // Within the inner one (root (220, 220)): the innermost frame's space.
+    t.must(ROUTES.setStopArea, { stop: added.stop, x: 120, y: 120, w: 160, h: 90 });
+    expect(view()).toEqual({ kind: "rect", space: inner, x: 20, y: 20, w: 160, h: 90 });
+    // Partly out of both: the root's.
+    t.must(ROUTES.setStopArea, { stop: added.stop, x: 700, y: 20, w: 160, h: 90 });
+    expect(view()).toEqual({ kind: "rect", space: null, x: 900, y: 220, w: 160, h: 90 });
+  });
+
   it("points a slide at another element with a command, one step, not at the one it follows", () => {
     const t = setup();
     const a = t.shape(0, 0);

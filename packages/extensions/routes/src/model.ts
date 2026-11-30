@@ -22,6 +22,7 @@ import {
   type CameraView,
   type DocumentSnapshot,
   type ElementId,
+  type Rect,
   type RectView,
   type Region,
   type RouteEntryId,
@@ -180,6 +181,40 @@ export function viewOfCamera(doc: Y.Doc, services: EditorServices): RectView {
     space = parent;
   }
   return { kind: "rect", space, x, y, w, h };
+}
+
+/**
+ * A free area in the space of the innermost frame that holds all of it, or
+ * the root's (docs/adr/0001, section 6.2): `rect` is in the space `space`,
+ * the result in the space it names. Frames the user does not see are passed
+ * over. Exact far from the root: every offset goes through the two spaces'
+ * lowest common ancestor.
+ */
+export function innermostArea(
+  resolver: Resolver,
+  space: ElementId | null,
+  rect: Rect,
+): { space: ElementId | null; rect: Rect } {
+  let best: { space: ElementId | null; rect: Rect; depth: number } | null = null;
+  for (const id of resolver.ids()) {
+    const element = resolver.get(id);
+    if (element?.type !== FRAME_TYPE || !element.size || resolver.isGone(id)) continue;
+    const d = resolver.offset(space, id);
+    const x = rect.x + d.x;
+    const y = rect.y + d.y;
+    if (x < 0 || y < 0 || x + rect.w > element.size.w || y + rect.h > element.size.h)
+      continue;
+    let depth = 0;
+    for (let at = resolver.parentOf(id); at !== null; at = resolver.parentOf(at)) depth++;
+    if (best === null || depth > best.depth)
+      best = { space: id, rect: { x, y, w: rect.w, h: rect.h }, depth };
+  }
+  if (best !== null) return { space: best.space, rect: best.rect };
+  const d = resolver.offset(space, null);
+  return {
+    space: null,
+    rect: { x: rect.x + d.x, y: rect.y + d.y, w: rect.w, h: rect.h },
+  };
 }
 
 /**

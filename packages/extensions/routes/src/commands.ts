@@ -56,6 +56,7 @@ import { ROUTES_EXTENSION } from "./view.ts";
 import {
   entryOrder,
   indexAfter,
+  innermostArea,
   isLiveRoute,
   isLiveStop,
   moveIndex,
@@ -430,7 +431,8 @@ export interface AreaArgs extends StopArgs {
 
 /**
  * Moves a slide that shows a free area, or changes its size (docs/adr/0020):
- * the rectangle stays in the space it is in.
+ * the rectangle is given in the space the area is in now, and lands in the
+ * space of the innermost frame that holds all of it.
  */
 const setStopArea = defineCommand<AreaArgs, void>({
   name: "set-stop-area",
@@ -446,9 +448,13 @@ const setStopArea = defineCommand<AreaArgs, void>({
     return readRoutes(ctx.doc).stops[stop]!.view.kind === "rect";
   },
   execute(ctx, { stop, x, y, w, h }) {
-    const region = regionOf(ctx.doc, readRoutes(ctx.doc), stop, freshResolver(ctx));
+    const r = freshResolver(ctx);
+    const region = regionOf(ctx.doc, readRoutes(ctx.doc), stop, r);
     if (region === null) throw new Error("The slide shows nothing");
-    setStopView(ctx.doc, stop, { kind: "rect", space: region.space, x, y, w, h });
+    // Moved into a frame, or out of one, it takes the space of the innermost
+    // frame that holds all of it (docs/adr/0001, section 6.2).
+    const area = innermostArea(r, region.space, { x, y, w, h });
+    setStopView(ctx.doc, stop, { kind: "rect", space: area.space, ...area.rect });
   },
 });
 
