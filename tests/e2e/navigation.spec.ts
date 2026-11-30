@@ -451,3 +451,37 @@ test("a presentation follows the setting Navigation", async ({ page, browserName
 
   expect(errors, browserName).toEqual([]);
 });
+
+test("two tabs share the settings: neither undoes the other's change", async ({
+  page,
+  context,
+}) => {
+  await open(page);
+  const other = await context.newPage();
+  await open(other);
+  const corner = (p: Page) => p.getByRole("toolbar", { name: "Zoom" });
+  await corner(page).getByRole("button", { name: "Trackpad" }).click();
+  // The other tab shows the change at once.
+  await expect(corner(other).getByRole("button", { name: "Trackpad" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // A change in the other tab keeps the first tab's.
+  await other.getByRole("button", { name: "Settings" }).click();
+  await other
+    .getByRole("dialog", { name: "Settings" })
+    .getByRole("radio", { name: "Allow motion" })
+    .check();
+  await other.keyboard.press("Escape");
+  const stored: unknown = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("galatsa.settings") ?? "{}"),
+  );
+  expect(stored).toEqual({ navigation: "trackpad", motion: "allow" });
+  await page.reload();
+  await waitForEditor(page);
+  await expect(corner(page).getByRole("button", { name: "Trackpad" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await other.close();
+});

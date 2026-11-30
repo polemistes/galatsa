@@ -111,6 +111,8 @@ export class EditorApp {
   readonly #stage: HTMLElement;
   readonly #ui: HTMLElement;
   #state: AppState;
+  /** The settings were made here (not given), and are disposed of here. */
+  readonly #ownSettings: boolean;
   readonly #listeners = new Set<(state: AppState) => void>();
   #unmountCanvas: (() => void) | null = null;
   #unmountUi: (() => void) | null = null;
@@ -125,6 +127,7 @@ export class EditorApp {
     this.#options = options;
     this.i18n = options.i18n;
     this.storage = storage;
+    this.#ownSettings = options.settings === undefined;
     this.settings = options.settings ?? new UserSettings(browserSettingsStorage());
     this.#loaded = loadExtensions(options.i18n, options.extensions);
     const root = options.root;
@@ -398,5 +401,6 @@ export class EditorApp {
     this.#unmountUi?.();
     this.#unmountUi = null;
     this.#listeners.clear();
+    if (this.#ownSettings) this.settings.dispose();
   }
 }

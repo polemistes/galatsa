@@ -91,6 +91,12 @@ export interface SettingsStorage {
   read(): string | null;
   /** Stores the text. Must not throw. */
   write(text: string): void;
+  /**
+   * Calls `changed` when the text is changed from elsewhere (another tab or
+   * window of the program); returns how to stop. Optional: storage only this
+   * program writes need not have it.
+   */
+  watch?(changed: () => void): () => void;
 }
 
 /** Key under which the settings are kept in localStorage. */
@@ -145,19 +151,69 @@ export function browserSettingsStorage(
         // Kept for the session only.
       }
     },
+    watch(changed) {
+      // The browser tells the other tabs and windows of the same site when
+      // one of them writes localStorage (never the one that wrote).
+      const target = globalThis as {
+        addEventListener?: (
+          type: string,
+          listener: (event: StorageEventLike) => void,
+        ) => void;
+        removeEventListener?: (
+          type: string,
+          listener: (event: StorageEventLike) => void,
+        ) => void;
+      };
+      const listener = (event: StorageEventLike): void => {
+        // A null key: the whole storage was cleared.
+        if (event.key === key || event.key === null) changed();
+      };
+      target.addEventListener?.("storage", listener);
+      return () => target.removeEventListener?.("storage", listener);
+    },
   };
 }
 
-/** The user's settings, read and written through their declarations. */
+interface StorageEventLike {
+  readonly key: string | null;
+}
+
+/**
+ * The user's settings, read and written through their declarations. Several
+ * tabs of the program share them: a change is written over what is stored
+ * now (read, changed, written), so it does not undo another tab's change,
+ * and a change made in another tab is taken in at once.
+ */
 export class UserSettings {
   readonly #storage: SettingsStorage;
   #values: Record<string, unknown>;
   readonly #listeners = new Set<() => void>();
   #version = 0;
+  readonly #stopWatching: () => void;
 
   constructor(storage: SettingsStorage = memorySettingsStorage()) {
     this.#storage = storage;
     this.#values = UserSettings.#parse(storage.read());
+    this.#stopWatching = storage.watch?.(() => this.#reload()) ?? (() => {});
+  }
+
+  /** The stored settings changed elsewhere: take them in. */
+  #reload(): void {
+    const next = UserSettings.#parse(this.#storage.read());
+    if (JSON.stringify(next) === JSON.stringify(this.#values)) return;
+    this.#values = next;
+    this.#changed();
+  }
+
+  #changed(): void {
+    this.#version++;
+    for (const listener of [...this.#listeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error(error);
+      }
+    }
   }
 
   static #parse(text: string | null): Record<string, unknown> {
@@ -185,21 +241,23 @@ export class UserSettings {
   set<T>(setting: UserSetting<T>, value: T): void {
     const accepted = setting.read(value);
     if (accepted === undefined) throw new Error(`Not a value of "${setting.key}"`);
-    if (Object.is(this.get(setting), accepted) && setting.key in this.#values) return;
-    this.#values = { ...this.#values, [setting.key]: accepted };
+    // What is stored now, with this one value changed: the other values may
+    // have been changed by another tab since they were read.
+    const stored = UserSettings.#parse(this.#storage.read());
+    const before = this.#values;
+    this.#values = { ...stored, [setting.key]: accepted };
     this.#storage.write(JSON.stringify(this.#values));
-    this.#version++;
-    for (const listener of [...this.#listeners]) {
-      try {
-        listener();
-      } catch (error) {
-        console.error(error);
-      }
-    }
+    if (JSON.stringify(before) !== JSON.stringify(this.#values)) this.#changed();
   }
 
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  /** Stops following changes made in other tabs. */
+  dispose(): void {
+    this.#stopWatching();
+    this.#listeners.clear();
   }
 }

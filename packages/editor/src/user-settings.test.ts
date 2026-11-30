@@ -11,6 +11,7 @@ import {
   booleanSetting,
   memorySettingsStorage,
   numberSetting,
+  type SettingsStorage,
 } from "./user-settings.ts";
 
 describe("the user's settings", () => {
@@ -40,6 +41,49 @@ describe("the user's settings", () => {
       navigation: "trackpad",
       motion: "allow",
     });
+  });
+
+  it("are shared by tabs: a change does not undo another tab's, and is taken in by the others", () => {
+    // One localStorage, two tabs; the browser tells the tab that did not write.
+    let text: string | null = null;
+    const watchers = new Set<() => void>();
+    const tab = (): SettingsStorage => {
+      let own: (() => void) | null = null;
+      return {
+        read: () => text,
+        write(next) {
+          text = next;
+          for (const changed of watchers) if (changed !== own) changed();
+        },
+        watch(changed) {
+          own = changed;
+          watchers.add(changed);
+          return () => watchers.delete(changed);
+        },
+      };
+    };
+    const a = new UserSettings(tab());
+    const b = new UserSettings(tab());
+    let toldB = 0;
+    b.subscribe(() => toldB++);
+    a.set(NAVIGATION_SETTING, "trackpad");
+    // B shows A's choice at once.
+    expect(b.get(NAVIGATION_SETTING)).toBe("trackpad");
+    expect(toldB).toBe(1);
+    // B's change keeps A's.
+    b.set(MOTION_SETTING, "allow");
+    expect(JSON.parse(text!)).toEqual({ navigation: "trackpad", motion: "allow" });
+    expect(a.get(MOTION_SETTING)).toBe("allow");
+    // A change written while B did not hear of it is still kept by B's next write.
+    text = JSON.stringify({ navigation: "mouse", motion: "allow" });
+    b.set(MOTION_SETTING, "reduce");
+    expect(JSON.parse(text)).toEqual({ navigation: "mouse", motion: "reduce" });
+    expect(b.get(NAVIGATION_SETTING)).toBe("mouse");
+    // Disposed, a tab no longer follows.
+    a.dispose();
+    b.set(NAVIGATION_SETTING, "trackpad");
+    expect(a.get(NAVIGATION_SETTING)).toBe("mouse");
+    b.dispose();
   });
 
   it("read what is not a value of a setting as its default", () => {
