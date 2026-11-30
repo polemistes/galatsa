@@ -26,7 +26,7 @@ import {
   type ElementPreview,
   type PreviewChanges,
 } from "@galatsa/extension-api/editing";
-import { readsSetting, type ViewHost } from "@galatsa/extension-api";
+import { readsSetting, settingValue, type ViewHost } from "@galatsa/extension-api";
 import type { SceneElement, SceneSource } from "@galatsa/renderer";
 import * as Y from "yjs";
 
@@ -151,8 +151,7 @@ export class EditorScene implements SceneSource {
 
   /** A document setting (docs/adr/0023), as plain JSON. */
   setting(key: string): Json | undefined {
-    const value: unknown = roots(this.#doc).settings.get(key);
-    return value === undefined ? undefined : (value as Json);
+    return settingValue(roots(this.#doc).settings.get(key));
   }
 }
 

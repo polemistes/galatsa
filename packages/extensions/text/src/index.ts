@@ -29,6 +29,7 @@ import {
   elementFacts,
   insertElement,
   readData,
+  typeSettings,
   updateElementData,
   type CommandContext,
   type ContributionId,
@@ -132,7 +133,7 @@ function modelOf(ctx: Pick<CommandContext, "doc">, id: ElementId): TextModel {
     readData(ctx, id),
     textView.typeVersion,
     () => {},
-    documentSettings(ctx),
+    typeSettings(textView, documentSettings(ctx)),
   );
 }
 

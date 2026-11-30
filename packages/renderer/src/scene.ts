@@ -22,6 +22,7 @@ import {
   type Point,
   type Size,
 } from "@galatsa/core";
+import { settingValue } from "@galatsa/extension-api";
 
 /** The parts of an element the renderer draws. */
 export interface SceneElement {
@@ -107,7 +108,7 @@ export function sceneFromSnapshot(
     resolver,
     (id) => (Object.hasOwn(elements, id) ? elements[id] : undefined),
     settings
-      ? (key) => (Object.hasOwn(settings, key) ? settings[key] : undefined)
+      ? (key) => settingValue(Object.hasOwn(settings, key) ? settings[key] : undefined)
       : undefined,
   );
 }

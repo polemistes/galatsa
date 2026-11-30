@@ -37,6 +37,31 @@ export function readsSetting(prefixes: readonly string[], key: string): boolean 
   return prefixes.some((p) => (p.endsWith(".") ? key.startsWith(p) : key === p));
 }
 
+/**
+ * The settings a type gets: only those under the keys it lists in
+ * `settings`, so that a type cannot read what the host would not draw it
+ * again for; every other key reads as undefined.
+ */
+export function typeSettings(
+  view: { readonly settings?: readonly string[] | undefined },
+  settings: DocumentSettings,
+): DocumentSettings {
+  const prefixes = view.settings;
+  if (prefixes === undefined || prefixes.length === 0) return NO_SETTINGS;
+  return (key) => (readsSetting(prefixes, key) ? settings(key) : undefined);
+}
+
+/**
+ * A setting's value as a reader may keep it: a copy of an object or an
+ * array, so that no reader changes what the document holds.
+ */
+export function settingValue(value: unknown): Json | undefined {
+  if (value === undefined) return undefined;
+  return value !== null && typeof value === "object"
+    ? (structuredClone(value) as Json)
+    : (value as Json);
+}
+
 /** The envelope facts an element type needs to draw and hit-test an element. */
 export interface ElementBox {
   readonly id: ElementId;

@@ -17,6 +17,7 @@ import type { MessageBundle, MessageValues } from "@galatsa/i18n";
 import type { DrawContext } from "./draw.ts";
 import {
   NO_SETTINGS,
+  typeSettings,
   type AnyElementView,
   type DocumentSettings,
 } from "./element-type.ts";
@@ -497,7 +498,7 @@ export class ViewHost {
       element.data,
       element.typeVersion,
       (path, problem) => problems.push(`${path}: ${problem}`),
-      settings,
+      typeSettings(resolved.type.definition, settings),
     );
     return { model, problems };
   }
@@ -528,7 +529,7 @@ export class ViewHost {
         element.data,
         element.typeVersion,
         () => {},
-        settings,
+        typeSettings(resolved.type.definition, settings),
       );
       resolved.type.definition.draw(model, ctx, box);
     } catch {

@@ -11,7 +11,7 @@
 // Plain TypeScript over the editor, tested in Node; Properties.svelte draws it.
 
 import { FRAME_TYPE, type ElementId, type Json } from "@galatsa/core";
-import type { Label } from "@galatsa/extension-api";
+import { typeSettings, type Label } from "@galatsa/extension-api";
 import {
   documentSettings,
   elementFacts,
@@ -113,7 +113,7 @@ export function propertiesModel(editor: Editor): PropertySection[] {
           readData(ctx, id),
           facts.typeVersion,
           () => {},
-          documentSettings(ctx),
+          typeSettings(registered.view, documentSettings(ctx)),
         );
       }
     } catch {
