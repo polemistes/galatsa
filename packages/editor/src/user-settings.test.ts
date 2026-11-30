@@ -36,7 +36,10 @@ describe("the user's settings", () => {
     const again = new UserSettings(storage);
     expect(again.get(NAVIGATION_SETTING)).toBe("trackpad");
     expect(again.get(MOTION_SETTING)).toBe("allow");
-    expect(JSON.parse(storage.read()!)).toEqual({ navigation: "trackpad", motion: "allow" });
+    expect(JSON.parse(storage.read()!)).toEqual({
+      navigation: "trackpad",
+      motion: "allow",
+    });
   });
 
   it("read what is not a value of a setting as its default", () => {

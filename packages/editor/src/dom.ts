@@ -150,7 +150,9 @@ export function mountEditor(
     if (surface.isConnected) surface.focus({ preventScroll: true });
   });
   // Presenting takes the whole page (docs/adr/0015).
-  editor.setPresenter(editorPresenter(editor, container.ownerDocument.body, i18n, settings));
+  editor.setPresenter(
+    editorPresenter(editor, container.ownerDocument.body, i18n, settings),
+  );
 
   const offList: Array<() => void> = [];
   const on = <K extends keyof HTMLElementEventMap>(
@@ -260,7 +262,10 @@ export function mountEditor(
       );
       if (action.kind === "zoom") {
         const rect = surface.getBoundingClientRect();
-        editor.zoomAt({ x: e.clientX - rect.left, y: e.clientY - rect.top }, action.factor);
+        editor.zoomAt(
+          { x: e.clientX - rect.left, y: e.clientY - rect.top },
+          action.factor,
+        );
       } else if (action.kind === "pan") editor.pan(action.dx, action.dy);
     },
     { passive: false },

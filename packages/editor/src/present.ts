@@ -15,7 +15,11 @@ import type { I18n } from "@galatsa/i18n";
 import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
 import { mountPlayer, type MountedPlayer } from "@galatsa/player";
 import type { Editor, Presenter } from "./editor.ts";
-import { MOTION_SETTING, NAVIGATION_SETTING, type UserSettings } from "./user-settings.ts";
+import {
+  MOTION_SETTING,
+  NAVIGATION_SETTING,
+  type UserSettings,
+} from "./user-settings.ts";
 
 /**
  * Starts the player on the editor's document, in `parent` (over everything

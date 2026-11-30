@@ -20,7 +20,7 @@ import {
 import { BASICS } from "@galatsa/extension-basics";
 import { INSERT_MISSING, visibleState } from "@galatsa/extension-basics/testing";
 import { HANDLE_FRAME_MIN, ROTATE_LIFT } from "@galatsa/extension-select";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FRAGMENT_MIME,
   decodeFragment,
@@ -155,7 +155,7 @@ describe("selecting", () => {
     expect(editor.selection).toEqual([]);
   });
 
-  it("selects what a rubber band touches, adds with Shift, and passes over locked elements", () => {
+  it("selects what a Shift band touches, in addition, and passes over locked elements", () => {
     const editor = make();
     const a = rect(editor, 100, 100, 50, 50);
     const b = rect(editor, 200, 100, 50, 50);
@@ -163,17 +163,92 @@ describe("selecting", () => {
     const locked = rect(editor, 140, 300, 50, 50);
     setLocked(editor.doc, locked, true);
     editor.services.selection.set([]);
-    drag(editor, { x: 50, y: 50 }, { x: 210, y: 400 });
+    drag(editor, { x: 50, y: 50 }, { x: 210, y: 400 }, { shiftKey: true });
     expect(editor.selection).toEqual([a, b]);
-    drag(editor, { x: 390, y: 50 }, { x: 410, y: 120 }, { shiftKey: true });
+    // In addition, and each element once.
+    drag(editor, { x: 460, y: 50 }, { x: 210, y: 120 }, { shiftKey: true });
     expect(editor.selection).toEqual([a, b, c]);
     // Escape clears the selection when nothing is being dragged.
     expect(editor.keyDown(key("Escape"))).toEqual({ kind: "tool-key" });
     expect(editor.selection).toEqual([]);
-    // A click on a locked element does not select it: the band starts there.
+    // A click on a locked element does not select it: it is empty canvas.
     editor.pointerDown(pointer(160, 320));
     editor.pointerUp(pointer(160, 320));
     expect(editor.selection).toEqual([]);
+  });
+});
+
+describe("dragging empty canvas", () => {
+  it("moves the canvas and keeps the selection; a click there clears it", () => {
+    const editor = make();
+    const a = rect(editor, 100, 100, 50, 50);
+    // A locked element counts as empty canvas.
+    const locked = rect(editor, 300, 300, 50, 50);
+    setLocked(editor.doc, locked, true);
+    editor.services.selection.set([a]);
+    const before = editor.camera;
+    const state = visibleState(editor.doc);
+    const undoSteps = steps(editor);
+    drag(editor, { x: 320, y: 320 }, { x: 420, y: 270 });
+    expect(editor.camera.cx).toBeCloseTo(before.cx - 100 / before.zoom, 9);
+    expect(editor.camera.cy).toBeCloseTo(before.cy + 50 / before.zoom, 9);
+    expect(editor.selection).toEqual([a]);
+    expect(visibleState(editor.doc)).toEqual(state);
+    expect(steps(editor)).toBe(undoSteps);
+    // A press that moves less than a few pixels is a click.
+    const moved = editor.camera;
+    drag(editor, { x: 600, y: 600 }, { x: 602, y: 601 });
+    expect(editor.camera).toEqual(moved);
+    expect(editor.selection).toEqual([]);
+  });
+
+  it("draws a band with a finger held still, and moves the canvas with a finger that moves at once", () => {
+    vi.useFakeTimers();
+    try {
+      const editor = make();
+      const a = rect(editor, 100, 100, 50, 50);
+      const b = rect(editor, 200, 100, 50, 50);
+      const finger = { pointerType: "touch" } as const;
+      editor.services.selection.set([b]);
+      // Held still for half a second, then dragged: a band that replaces the
+      // selection. Small movements of the finger do not count.
+      editor.pointerDown(pointer(50, 50, finger));
+      editor.pointerMove(pointer(53, 52, finger));
+      vi.advanceTimersByTime(499);
+      expect(editor.camera).toMatchObject({ cx: 500, cy: 400 });
+      vi.advanceTimersByTime(1);
+      editor.pointerMove(pointer(120, 160, finger));
+      editor.pointerMove(pointer(160, 200, finger));
+      editor.pointerUp(pointer(160, 200, finger));
+      expect(editor.selection).toEqual([a]);
+      // Held and let go without a drag: a tap, which clears the selection.
+      editor.pointerDown(pointer(50, 50, finger));
+      vi.advanceTimersByTime(600);
+      editor.pointerUp(pointer(52, 51, finger));
+      expect(editor.selection).toEqual([]);
+      // A finger that moves at once moves the canvas; holding it still later
+      // changes nothing.
+      editor.services.selection.set([a]);
+      const before = editor.camera;
+      editor.pointerDown(pointer(50, 50, finger));
+      editor.pointerMove(pointer(80, 50, finger));
+      vi.advanceTimersByTime(1000);
+      editor.pointerMove(pointer(90, 60, finger));
+      editor.pointerUp(pointer(90, 60, finger));
+      expect(editor.camera.cx).toBeCloseTo(before.cx - 40 / before.zoom, 9);
+      expect(editor.camera.cy).toBeCloseTo(before.cy - 10 / before.zoom, 9);
+      expect(editor.selection).toEqual([a]);
+      // A mouse held still does not draw a band: it moves the canvas.
+      const mouseBefore = editor.camera;
+      editor.pointerDown(pointer(50, 50));
+      vi.advanceTimersByTime(1000);
+      editor.pointerMove(pointer(150, 150));
+      editor.pointerUp(pointer(150, 150));
+      expect(editor.camera.cx).toBeCloseTo(mouseBefore.cx - 100 / mouseBefore.zoom, 9);
+      expect(editor.selection).toEqual([a]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -193,6 +268,7 @@ describe("clicking empty canvas", () => {
       editor,
       { x: bounds.x + 5, y: bounds.y + 5 },
       { x: bounds.x + 20, y: bounds.y + 20 },
+      { shiftKey: true },
     );
     expect(editor.selection).toEqual([a]);
   });
@@ -374,8 +450,15 @@ describe("scaling and resizing", () => {
     oneStepDrag(editor, { x: 200, y: 200 }, { x: 260, y: 230 });
     expect(box(editor, m)).toMatchObject({ x: 160, y: 130, w: 100, h: 100 });
     undoTo(editor, start);
-    // The side and rotation handles are not offered either.
-    drag(editor, { x: 150, y: 100 - ROTATE_LIFT }, { x: 300, y: 150 });
+    // The side and rotation handles are not offered either (with Shift, a
+    // drag off the element draws a band rather than moving the canvas).
+    drag(
+      editor,
+      { x: 150, y: 100 - ROTATE_LIFT },
+      { x: 300, y: 150 },
+      { shiftKey: true },
+    );
+
     expect(box(editor, m)).toMatchObject({ rot: 0, w: 100, h: 100 });
     // Scaled with a shape, it moves with the others and keeps its size: the
     // box 100..400 by 100..200 doubles about its top left corner.

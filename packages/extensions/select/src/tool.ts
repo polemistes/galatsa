@@ -4,8 +4,12 @@
 // services and the basics' commands like any extension:
 //
 // - Click selects (the outermost group, as the editor's hit test decides);
-//   Shift-click adds or removes; a drag across empty canvas selects what the
-//   band touches (with Shift, in addition). Locked elements are passed over.
+//   Shift-click adds or removes; a click on empty canvas clears the selection.
+//   Locked elements are passed over.
+// - A drag on empty canvas moves the canvas. With Shift it draws a band that
+//   selects what it touches, in addition to the selection. On a touch screen
+//   (or with a pen), a finger held still on empty canvas for HOLD_MS shows
+//   that the band is ready, and a drag then draws it, replacing the selection.
 // - Dragging the selection moves it; Shift keeps the move horizontal or
 //   vertical. Corner handles scale with proportions kept (Alt: about the
 //   centre; Shift: a free resize of a single element); side handles resize a
@@ -19,10 +23,12 @@
 // - Arrow keys nudge the selection by one screen pixel (Shift: ten); Escape
 //   with nothing to cancel clears the selection.
 // - Frames (docs/adr/0014-stacking-and-frames.md): a frame's name above it
-//   takes the frame; a click on its background selects it and a drag moves
-//   it, as any element; with Shift, a drag on its background draws a band
-//   among what is in it. A drag of the selection let go over a frame moves
-//   it into the frame, and let go outside its frame moves it out.
+//   takes the frame; a click on its background selects it. A drag on the
+//   background of a frame that is not selected moves the canvas, as on empty
+//   canvas; once the frame is selected, a drag there moves it. With Shift
+//   (or held still), a drag on its background draws a band among what is in
+//   it. A drag of the selection let go over a frame moves it into the frame,
+//   and let go outside its frame moves it out.
 
 import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
@@ -70,6 +76,12 @@ import {
 // Distances in CSS pixels on screen, whatever the zoom.
 /** A press that moves less than this is a click. */
 export const CLICK_SLOP = 3;
+/** The same for a finger or a pen, which are never quite still. */
+export const TOUCH_SLOP = 8;
+/** A finger or a pen held this long (ms) on empty canvas makes a drag draw a band. */
+export const HOLD_MS = 500;
+/** The radius of the ring that shows the band is ready, on screen. */
+const HOLD_RING = 22;
 /** How far from an element a click still hits it. */
 const PICK = 4;
 /** The side of a drawn handle. */
@@ -142,6 +154,24 @@ type Drag =
        * drag) adds or removes the frame.
        */
       readonly within?: ElementId;
+      /**
+       * The band came from a finger held still: it replaces the selection,
+       * and let go without a drag, the press is a click.
+       */
+      readonly held?: boolean;
+    }
+  | {
+      /** A press on empty canvas (or an unselected frame's background): a drag moves the canvas. */
+      readonly kind: "pan";
+      readonly start: ToolPointerEvent;
+      /** Where the pointer was when the canvas was last moved, on screen. */
+      last: Point;
+      /** The press has moved far enough to be a drag. */
+      moving: boolean;
+      /** The frame whose background was pressed: a click selects it. Null: a click clears the selection. */
+      readonly frame: ElementId | null;
+      /** A finger or pen that may be held still: the timer that turns the press into a band. */
+      hold: ReturnType<typeof setTimeout> | null;
     }
   | {
       readonly kind: "corner";
@@ -339,12 +369,25 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     session.setCursor(next);
   };
 
+  /** Stops the timer of a press that may still be held. */
+  const unhold = (d: Drag | null): void => {
+    if (d?.kind !== "pan" || d.hold === null) return;
+    clearTimeout(d.hold);
+    d.hold = null;
+  };
+
   const endDrag = (cancel: boolean): void => {
     const d = drag;
     drag = null;
-    if (d !== null && cancel && d.kind !== "band") d.gesture?.cancel();
+    unhold(d);
+    if (d !== null && cancel && d.kind !== "band" && d.kind !== "pan")
+      d.gesture?.cancel();
     session.requestOverlay();
   };
+
+  /** How far a press may move and still be a click. */
+  const slop = (event: ToolPointerEvent): number =>
+    event.pointerType === "mouse" ? CLICK_SLOP : TOUCH_SLOP;
 
   // -------------------------------------------------------------------------
   // Starting a drag
@@ -389,6 +432,36 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       plan: null,
       target: undefined,
     };
+  };
+
+  /**
+   * A press that moves the canvas when it is dragged. A finger or pen held
+   * still instead draws a band once HOLD_MS has passed.
+   */
+  const startPan = (event: ToolPointerEvent, frame: ElementId | null): void => {
+    const d: Extract<Drag, { kind: "pan" }> = {
+      kind: "pan",
+      start: event,
+      last: event.screen,
+      moving: false,
+      frame,
+      hold: null,
+    };
+    if (event.pointerType !== "mouse")
+      d.hold = setTimeout(() => {
+        d.hold = null;
+        if (drag !== d || d.moving) return;
+        drag = {
+          kind: "band",
+          start: d.start,
+          current: d.start.world,
+          add: false,
+          held: true,
+          ...(frame !== null ? { within: frame } : {}),
+        };
+        session.requestOverlay();
+      }, HOLD_MS);
+    drag = d;
   };
 
   // The frames on screen, for their names, worked out again when the
@@ -462,6 +535,27 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     const changes: Record<ElementId, { x: number; y: number }> = {};
     for (const { id, at } of d.items) changes[id] = { x: at.x + dx, y: at.y + dy };
     d.gesture.preview(changes);
+  };
+
+  /** Moves the canvas with the pointer, once the press is a drag. */
+  const panTo = (d: Extract<Drag, { kind: "pan" }>, event: ToolPointerEvent): void => {
+    if (!d.moving) {
+      const far = Math.hypot(
+        event.screen.x - d.start.screen.x,
+        event.screen.y - d.start.screen.y,
+      );
+      if (far < slop(d.start)) return;
+      d.moving = true;
+      unhold(d);
+      setCursor("grabbing");
+    }
+    const dx = event.screen.x - d.last.x;
+    const dy = event.screen.y - d.last.y;
+    d.last = event.screen;
+    if (dx === 0 && dy === 0) return;
+    const camera = services().camera;
+    const view = camera.get();
+    camera.set({ ...view, cx: view.cx - dx / view.zoom, cy: view.cy - dy / view.zoom });
   };
 
   const scaleTo = (
@@ -603,14 +697,16 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         return;
       }
     }
-    const scene = services().scene;
-    const hit = scene.elementAt(event.world, PICK / zoom());
-    const overSelection =
-      f !== null &&
-      f.move &&
-      (hit === null ? insideBox(f.box, event.world) : f.ids.includes(hit));
-    const overName = nameUnder(event.world, hit) !== null;
-    setCursor(hit !== null || overSelection || overName ? "move" : "default");
+    // What a press here would drag (pointerDown): the selection, an element
+    // or a frame by its name show "move"; the canvas, "default".
+    const hit = services().scene.elementAt(event.world, PICK / zoom());
+    const inside = f !== null && f.move && insideBox(f.box, event.world);
+    let moves: boolean;
+    if (nameUnder(event.world, hit) !== null) moves = true;
+    else if (hit === null) moves = inside;
+    else if (isFrame(resolver(), hit) && !(f?.ids.includes(hit) ?? false)) moves = inside;
+    else moves = true;
+    setCursor(moves ? "move" : "default");
   };
 
   /** Follows the pointer during a drag. */
@@ -619,6 +715,9 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       case "band":
         d.current = event.world;
         session.requestOverlay();
+        return;
+      case "pan":
+        panTo(d, event);
         return;
       case "move":
         moveTo(d, event);
@@ -689,16 +788,14 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         return;
       }
       const already = hit !== null && selection.includes(hit);
-      // Between the elements of a selection, on the background of a frame
-      // they are in, the selection is moved, as on the canvas.
-      if (
-        background &&
-        !already &&
-        f !== null &&
-        f.move &&
-        insideBox(f.box, event.world)
-      ) {
-        startMove(event, f.ids, null);
+      const inside = f !== null && f.move && insideBox(f.box, event.world);
+      if (background && !already) {
+        // Between the elements of a selection, on the background of a frame
+        // they are in, the selection is moved, as on the canvas. Elsewhere on
+        // the background of a frame that is not selected, a drag moves the
+        // canvas and a click selects the frame.
+        if (inside) startMove(event, f.ids, null);
+        else startPan(event, hit);
         return;
       }
       if (hit !== null) {
@@ -708,12 +805,11 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           startMove(event, ids, already && selection.length > 1 ? hit : null);
         return;
       }
-      if (f !== null && f.move && insideBox(f.box, event.world)) {
+      if (inside) {
         startMove(event, f.ids, null);
         return;
       }
-      s.selection.set([]);
-      drag = { kind: "band", start: event, current: event.world, add: false };
+      startPan(event, null);
     },
 
     pointerMove(event) {
@@ -730,20 +826,33 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       if (d === null) return;
       // Where the pointer was let go counts, also without a move event there;
       // a handle pressed and let go without moving changes nothing.
-      const still =
-        Math.hypot(event.screen.x - d.start.screen.x, event.screen.y - d.start.screen.y) <
-        CLICK_SLOP;
-      if (still && d.kind !== "band" && d.kind !== "move") {
+      const far = Math.hypot(
+        event.screen.x - d.start.screen.x,
+        event.screen.y - d.start.screen.y,
+      );
+      const still = far < (d.kind === "band" && d.held ? slop(d.start) : CLICK_SLOP);
+      if (still && d.kind !== "band" && d.kind !== "move" && d.kind !== "pan") {
         endDrag(true);
         hover(event);
         return;
       }
       follow(d, event);
       drag = null;
+      unhold(d);
       session.requestOverlay();
       switch (d.kind) {
+        case "pan":
+          // A click: on a frame's background it selects the frame; on empty
+          // canvas it clears the selection.
+          if (!d.moving) services().selection.set(d.frame !== null ? [d.frame] : []);
+          break;
         case "band": {
           const s = services();
+          // A press held still and let go without a drag is a click.
+          if (still && d.held === true) {
+            s.selection.set(d.within !== undefined ? [d.within] : []);
+            return;
+          }
           // A Shift-click on a frame's background adds or removes the frame.
           // A click on empty canvas is not a band: it would select what only
           // the bounding box of a turned or round element covers.
@@ -767,7 +876,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
                   return b !== null && touches(rect, b);
                 })
           ).filter((id) => !r.isLocked(id));
-          s.selection.set(d.add ? [...s.selection.get(), ...found] : found);
+          s.selection.set(d.add ? [...new Set([...s.selection.get(), ...found])] : found);
           return;
         }
         case "move":
@@ -849,6 +958,14 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       const k = zoom();
       const px = 1 / k;
       if (drag?.kind === "band") {
+        // A finger held still: a ring around it shows the band is ready.
+        if (drag.held === true) {
+          const at = drag.start.world;
+          const ring = ctx.createPath();
+          ring.arc(at.x, at.y, HOLD_RING * px, 0, 2 * Math.PI);
+          ctx.fill(ring, "rgba(37, 99, 235, 0.12)");
+          ctx.stroke(ring, { color: COLOR, width: 2 * px });
+        }
         const r = bandRect(drag.start.world, drag.current);
         const path = ctx.createPath();
         path.rect(r.x, r.y, r.w, r.h);
@@ -903,7 +1020,9 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     },
 
     stop() {
-      if (drag !== null && drag.kind !== "band") drag.gesture?.cancel();
+      unhold(drag);
+      if (drag !== null && drag.kind !== "band" && drag.kind !== "pan")
+        drag.gesture?.cancel();
       drag = null;
       doc.off("update", bump);
     },
