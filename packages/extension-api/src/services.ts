@@ -56,8 +56,16 @@ export interface ElementPlacement {
 
 /** Questions about the canvas, answered from the resolved document as the user sees it. */
 export interface SceneQuery {
-  /** Topmost selectable element at a point in root space, within `tolerance` world units. */
-  elementAt(point: Point, tolerance: number): ElementId | null;
+  /**
+   * Topmost selectable element at a point in root space, within `tolerance`
+   * world units. Locked elements are passed over, as clicks pass over them,
+   * unless `options.locked` is true (docs/adr/0019).
+   */
+  elementAt(
+    point: Point,
+    tolerance: number,
+    options?: { readonly locked?: boolean },
+  ): ElementId | null;
   /**
    * Selectable elements in a rectangle in root space (a rubber band): wholly
    * inside it, or touching it.

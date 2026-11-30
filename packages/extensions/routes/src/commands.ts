@@ -247,6 +247,8 @@ const addStopFromView = defineCommand<PlaceArgs | undefined, AddedStop>({
   label: label("add-stop-from-view"),
   undoLabel: label("add-stop-from-view.step"),
   quick: true,
+  // In the context menu of empty canvas (docs/adr/0019).
+  canvas: { group: "routes", label: label("canvas.add-stop-from-view") },
   enabled: (ctx, args) => placeArgsOk(ctx, args),
   execute(ctx, args) {
     const { route, after } = place(ctx, args);
@@ -276,6 +278,9 @@ const addStopsFromFrames = defineCommand<FramesArgs | undefined, AddedStop[]>({
   label: label("add-stops-from-frames"),
   undoLabel: label("add-stops-from-frames.step"),
   quick: true,
+  // A button over the selection (docs/adr/0019).
+  icon: "route-add",
+  selectionToolbar: { label: label("selection.add-stops") },
   enabled: (ctx, args) =>
     placeArgsOk(ctx, args) &&
     (args?.ids === undefined || Array.isArray(args.ids)) &&

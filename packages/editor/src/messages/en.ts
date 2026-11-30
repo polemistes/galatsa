@@ -121,4 +121,10 @@ export default {
     "Without motion, the camera does not fly between slides: it fades from one to the next.",
   "zoom.label": "Zoom",
   "zoom.navigation": "Navigation: {choice}",
+
+  // Empty canvas and the toolbar over the selection (F1-26).
+  "canvasMenu.newFrame": "New frame here",
+  "selectionBar.label": "Selection tools",
+  "selectionBar.colorOf": "Colour: {field}",
+  "selectionBar.colorState": "Colour: {field} ({state})",
 };

@@ -207,6 +207,16 @@ export class ToolController {
     this.#call("pointerCancel", (h) => h.pointerCancel?.());
   }
 
+  /** Whether a press here is on something of the tool's own (`ToolHandler.ownsPress`). */
+  ownsPress(event: ToolPointerEvent): boolean {
+    return this.#call("ownsPress", (h) => h.ownsPress?.(event)) === true;
+  }
+
+  /** Something else took the user's attention: the tool hides what is shown until the next press. */
+  dismiss(): void {
+    this.#call("dismiss", (h) => h.dismiss?.());
+  }
+
   /** True if the tool used the key. */
   keyDown(event: ToolKeyEvent): boolean {
     return this.#call("keyDown", (h) => h.keyDown?.(event)) === true;

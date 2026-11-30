@@ -87,4 +87,8 @@ export default {
   "delete.used":
     "{count, plural, =0 {The slide is no longer used in any path.} one {The slide is used in # path. If it is deleted, it disappears from the path.} other {The slide is used in # paths. If it is deleted, it disappears from all of them.}}",
   "delete.confirm": "Delete anyway",
+
+  // On empty canvas and over the selection (F1-26).
+  "canvas.add-stop-from-view": `Add the visible ${AREA} to the path`,
+  "selection.add-stops": "Add to the path",
 };

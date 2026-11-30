@@ -85,4 +85,8 @@ export default {
   "delete.used":
     "{count, plural, =0 {Bildet brukes ikke lenger i noen sti.} one {Bildet brukes i # sti. Slettes det, forsvinner det fra stien.} other {Bildet brukes i # stier. Slettes det, forsvinner det fra alle stiene.}}",
   "delete.confirm": "Slett likevel",
+
+  // On empty canvas and over the selection (F1-26).
+  "canvas.add-stop-from-view": "Legg utsnittet til i stien",
+  "selection.add-stops": "Legg til i stien",
 };

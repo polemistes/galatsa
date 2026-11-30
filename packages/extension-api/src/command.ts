@@ -5,6 +5,7 @@
 // docs/adr/0005-extension-interface.md, section 4.
 
 import type { DocumentUndoManager } from "@galatsa/core/ydoc";
+import type { ElementId, Point } from "@galatsa/core";
 import type * as Y from "yjs";
 import type { ElementCapabilities, RegisteredElementType } from "./element-editing.ts";
 import type { ElementFacts } from "./host.ts";
@@ -118,6 +119,20 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    */
   readonly toolbar?: string;
   /**
+   * Offered where the canvas is empty (docs/adr/0019): in the context menu of
+   * a right click on empty canvas and, with `doubleClick`, run by a double
+   * click there. Without it, neither.
+   */
+  readonly canvas?: CanvasAction<A>;
+  /**
+   * A button in the small toolbar over the selection (docs/adr/0019). The
+   * button runs the command the way a shortcut does, with the selection as
+   * its elements (`{ ids }`), is shown while the mode offers the command and
+   * `visible` allows it, and is greyed out when the command would be refused.
+   * It needs an `icon` of the program's icon set (or a name that is one).
+   */
+  readonly selectionToolbar?: SelectionToolbarButton;
+  /**
    * False for commands that do not change the document themselves (camera,
    * panels, mode, selection, undo and redo): they run without an undo step of
    * their own. Commands they run that do change the document are each one undo
@@ -134,6 +149,54 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    */
   active?(ctx: CommandContext): boolean;
   execute(ctx: CommandContext, args: A): R;
+}
+
+/**
+ * A place on empty canvas the user pointed at: a right click, a double
+ * click (docs/adr/0019).
+ */
+export interface CanvasPlace {
+  /** The point in root space. */
+  readonly world: Point;
+  /**
+   * The frame the point is in: the one on top there that the user can put
+   * elements into (seen and not locked), or null for the canvas.
+   */
+  readonly frame: ElementId | null;
+  /** The same point in the space of `frame` (the root's when it is null). */
+  readonly local: Point;
+  /** CSS pixels per root unit, the camera's zoom. */
+  readonly zoom: number;
+}
+
+/** How a command is offered on empty canvas (`CommandDefinition.canvas`). */
+export interface CanvasAction<A = unknown> {
+  /**
+   * Entries with the same group stand together in the menu, groups in the
+   * order their first command was registered. Default: a group of its own.
+   */
+  readonly group?: string;
+  /** The menu entry's text; default: the command's `label`. */
+  readonly label?: Label;
+  /** The command's arguments for this place. Without it, it runs without arguments. */
+  args?(place: CanvasPlace): A;
+  /**
+   * The command makes an element with text and returns its id: editing of
+   * the text in place begins at once, as with the text tool.
+   */
+  readonly editsText?: boolean;
+  /**
+   * A double click on empty canvas with the selection tool runs it (on a
+   * frame's background, in the frame). Where several commands say so, the
+   * one registered first is used.
+   */
+  readonly doubleClick?: boolean;
+}
+
+/** A command's button over the selection (`CommandDefinition.selectionToolbar`). */
+export interface SelectionToolbarButton {
+  /** The button's tooltip; default: the command's `description` or `label`. */
+  readonly label?: Label;
 }
 
 /** Identity function that infers a command's argument and result types. */

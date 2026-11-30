@@ -300,6 +300,9 @@ export const lock = defineCommand<IdsArgs, void>({
   label: label("lock"),
   undoLabel: label("lock.step"),
   shortcuts: ["Mod+Shift+L"],
+  // In quick mode too: the toolbar over the selection locks, and the padlock
+  // on a locked element unlocks (docs/adr/0019).
+  quick: true,
   enabled: (ctx, args) => readLock(ctx, args) !== undefined,
   execute(ctx, args) {
     const ids = readLock(ctx, args) ?? refuse("lock");
@@ -334,6 +337,7 @@ export const unlock = defineCommand<IdsArgs, void>({
   name: "unlock",
   label: label("unlock"),
   undoLabel: label("unlock.step"),
+  quick: true,
   enabled: (ctx, args) => readUnlock(ctx, args) !== undefined,
   execute(ctx, args) {
     const ids = readUnlock(ctx, args) ?? refuse("unlock");
