@@ -1166,7 +1166,7 @@ test("when the system asks for reduced motion, the editor and the presentation s
   const { made, errors } = await open(page);
   const status = page.locator(".gp-status");
   const systemSays =
-    "Reduced motion is on because the system asks for less motion. M turns it off.";
+    "Reduced motion is on because the system asks for reduced motion. M turns it off.";
 
   // Without reduced motion nothing is said at the start; when the system
   // switches it on during the presentation, that is said.
