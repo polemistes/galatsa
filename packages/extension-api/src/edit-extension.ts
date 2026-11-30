@@ -12,6 +12,8 @@ import type {
   ExtensionDependency,
   ViewExtension,
 } from "./extension.ts";
+import type { FieldDefinition } from "./fields.ts";
+import type { FrameLook } from "./frame.ts";
 import type { OverlayDefinition } from "./overlay.ts";
 import type { PanelDefinition } from "./panel.ts";
 import type { ToolDefinition } from "./tool.ts";
@@ -29,6 +31,13 @@ export interface EditContributions {
   readonly panels?: readonly PanelDefinition[];
   /** Drawn over the canvas outside any tool (docs/adr/0013). */
   readonly overlays?: readonly OverlayDefinition[];
+  /**
+   * Fields of frames (`core/frame`, a type of core's, not an extension's;
+   * docs/adr/0022): shown for selected frames in the properties panel, after
+   * those of extensions activated before. Read from the frame's look
+   * (`readFrameLook`). A key already given by an earlier extension is left out.
+   */
+  readonly frameProperties?: readonly FieldDefinition<FrameLook>[];
 }
 
 export interface EditExtension {

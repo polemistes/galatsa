@@ -42,7 +42,7 @@ const FRAME_FRAGMENT = {
       purged: false,
       refs: [],
       ext: {},
-      data: { fill: "#fef3c7", stroke: "#92400e" },
+      data: { style: "rect", fill: "#fef3c7", stroke: "#92400e", strokeWidth: 2 },
     },
   },
   roots: ["frameIntro"],

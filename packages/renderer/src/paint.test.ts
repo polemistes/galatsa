@@ -189,6 +189,7 @@ describe("filling with a gradient", () => {
             "f",
             box(FRAME_TYPE, 0, 0, 200, 100, {
               data: {
+                style: "rect",
                 fill: { kind: "linear", from: "#000000", to: "#ffffff", angle: 0 },
               },
             }),

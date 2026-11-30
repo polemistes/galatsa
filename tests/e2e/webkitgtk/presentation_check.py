@@ -56,7 +56,7 @@ check.PROBE = """
       type: "core/frame", typeVersion: 1, parent: null, order,
       pos: { x, y, space: null }, rebase: null, size: { w: 800, h: 450 }, name: "",
       locked: false, rev: {}, deleted: {}, dissolved: false, purged: false, refs: [],
-      ext: {}, data: { fill },
+      ext: {}, data: { style: "rect", fill },
     });
     const pasted = editor.run("galatsa.basics/paste", { fragment: {
       elements: {

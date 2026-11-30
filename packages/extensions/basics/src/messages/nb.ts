@@ -52,4 +52,17 @@ export default {
   redo: "Gjør om",
   "redo.named": "Gjør om {step}",
   "select-all": "Velg alt",
+
+  // How a frame looks (frame styles).
+  "set-frame": "Endre rammen",
+  "set-frame.step": "endring av ramme",
+  "frame.style": "Stil",
+  "frame.style.none": "Usynlig",
+  "frame.style.rect": "Rektangel",
+  "frame.style.ellipse": "Ellipse",
+  "frame.style.brackets": "Hjørneklammer",
+  "frame.fill": "Fyll",
+  "frame.stroke": "Strek",
+  "frame.stroke-width": "Strektykkelse",
+  "frame.clip": "Klipp innholdet",
 };

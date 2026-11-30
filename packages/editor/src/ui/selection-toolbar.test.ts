@@ -210,6 +210,19 @@ describe("the toolbar over the selection", () => {
     expect(selectionToolbarModel(editor)!.color!.field.key).toBe("stroke");
     editor.services.selection.set([rect, line]);
     expect(selectionToolbarModel(editor)!.color!.field.key).toBe("stroke");
+    // A frame in a visible style: its fill; an invisible one has no colour.
+    const frame = editor.run<ElementId>(BASICS.frame, {
+      rect: { x: 0, y: 900, w: 160, h: 90 },
+      style: "none",
+    });
+    if (!frame.ok) throw new Error("no frame");
+    expect(selectionToolbarModel(editor)!.color).toBeNull();
+    editor.run(BASICS.setFrame, { ids: [frame.value], key: "style", value: "rect" });
+    const frameFill = selectionToolbarModel(editor)!.color!;
+    expect(frameFill.field.key).toBe("fill");
+    expect(frameFill.enabled).toBe(true);
+    changeField(editor, frameFill.field, "#00ff00");
+    expect(data(frame.value)["fill"]).toBe("#00ff00");
   });
 
   it("shows no colour, values that differ, and is greyed out for a locked element", () => {

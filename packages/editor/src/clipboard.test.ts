@@ -8,7 +8,7 @@
 // envelope is not parsed.
 
 import type { ElementId } from "@galatsa/core";
-import { setLocked } from "@galatsa/core/ydoc";
+import { setData, setLocked } from "@galatsa/core/ydoc";
 import { INSERT_FRAME } from "@galatsa/extension-basics/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -208,6 +208,40 @@ describe("where a paste lands", () => {
       // Not into the frame it came from, out of view: it would show where
       // the frame is not (docs/adr/0014).
       parent: null,
+    });
+  });
+});
+
+describe("a paste over a clipping ellipse", () => {
+  it("goes into the frame inside the ellipse, and not into the corners it clips away", () => {
+    const editor = make();
+    const frame = must<ElementId>(editor, INSERT_FRAME, {
+      x: 400,
+      y: 300,
+      w: 300,
+      h: 300,
+    });
+    setData(editor.doc, frame, "style", "ellipse");
+    setData(editor.doc, frame, "clip", true);
+    // In the box's top left corner, outside the ellipse: it would not be seen in the frame.
+    const corner = rect(editor, 402, 302, 20, 20);
+    editor.services.selection.set([corner]);
+    let data = clipboardData();
+    editor.clipboardCopy(data);
+    editor.services.selection.set([]);
+    expect(editor.clipboardPaste(readClipboard(data))).toBe(true);
+    expect(world(editor, editor.selection[0]!)).toEqual({ x: 402, y: 302, parent: null });
+    // In the middle: into the frame it shows in.
+    const middle = rect(editor, 540, 440, 20, 20);
+    editor.services.selection.set([middle]);
+    data = clipboardData();
+    editor.clipboardCopy(data);
+    editor.services.selection.set([]);
+    expect(editor.clipboardPaste(readClipboard(data))).toBe(true);
+    expect(world(editor, editor.selection[0]!)).toEqual({
+      x: 540,
+      y: 440,
+      parent: frame,
     });
   });
 });
