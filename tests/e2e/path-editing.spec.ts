@@ -251,6 +251,20 @@ test("New frames become slides, turned on in the path panel: a frame drawn is pu
   await expect.poll(() => follows(page)).toEqual(["rect"]);
   // The setting is kept after the page is loaded again.
   await page.reload();
+  // The presentation was edited a moment ago: the program may offer to go on
+  // with it ("Unsaved work"); a new one is fine here.
+  const notNow = page.getByRole("button", { name: "Not now" });
+  await expect
+    .poll(
+      async () =>
+        (await notNow.isVisible()) ||
+        (await page.evaluate(() =>
+          Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
+        )),
+      { timeout: 90_000 },
+    )
+    .toBe(true);
+  if (await notNow.isVisible()) await notNow.click();
   await page.waitForFunction(
     () => Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
     null,
