@@ -308,6 +308,42 @@ describe("how far a flight goes", () => {
     );
   });
 
+  it("keeps calm calmer and fast faster also for a flight held to the longest time", () => {
+    const duration = (to: CameraView, speed: string, comfort = DEFAULT_COMFORT) =>
+      fly.plan({
+        from: A,
+        to,
+        options: fly.read({ speed }),
+        comfort,
+        viewport: VIEWPORT,
+      }).duration;
+    // A zoom by 2^40, and a pan of twenty screen widths: both held to the
+    // longest time at every speed.
+    for (const to of [
+      { space: null, cx: 0, cy: 0, zoom: 2 ** 40 },
+      { space: null, cx: 20_000, cy: 0, zoom: 1 },
+    ]) {
+      const calm = duration(to, "calm");
+      const normal = duration(to, "normal");
+      const fast = duration(to, "fast");
+      expect(normal).toBe(MAX_FLIGHT_DURATION);
+      expect(calm).toBeCloseTo(MAX_FLIGHT_DURATION / FLIGHT_SPEEDS.calm, 9);
+      expect(fast).toBeCloseTo(MAX_FLIGHT_DURATION / FLIGHT_SPEEDS.fast, 9);
+      expect(calm).toBeGreaterThan(normal);
+      expect(normal).toBeGreaterThan(fast);
+      // Slowed down by the viewer: all of them slower, and fast no faster
+      // than normal.
+      const slower = { ...DEFAULT_COMFORT, durationScale: 2 };
+      expect(duration(to, "calm", slower)).toBeCloseTo(2 * calm, 9);
+      expect(duration(to, "fast", slower)).toBe(duration(to, "normal", slower));
+    }
+    // A pan of five widths, below the longest time at every speed (with one
+    // longest time for all speeds, calm was held to it and nearly normal).
+    const five: CameraView = { space: null, cx: 5000, cy: 0, zoom: 1 };
+    expect(duration(five, "calm")).toBeGreaterThan(duration(five, "normal"));
+    expect(duration(five, "normal")).toBeGreaterThan(duration(five, "fast"));
+  });
+
   it("cross-fades only where no flight can be computed", () => {
     // Between views in different spaces (the caller carries them into one).
     const other: CameraView = { space: "frame", cx: 10, cy: 0, zoom: 1 };

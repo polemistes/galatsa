@@ -47,9 +47,12 @@ export const FLIGHT_SPEED = FLIGHT_PEAK_SPEED * (1 - RAMP);
 export const MIN_FLIGHT_DURATION = 500;
 
 /**
- * The longest a flight takes, in milliseconds before `durationScale`: a longer
- * one flies faster instead, so a flight between slides however far apart
- * takes at most this long. Claude's choice, see docs/adr/0015-presentation.md.
+ * The longest a flight takes at normal speed, in milliseconds: a longer one
+ * flies faster instead, so a flight between slides however far apart takes at
+ * most this long. Like every flight, it is divided by the speed into the slide
+ * (FLIGHT_SPEEDS) and multiplied by `durationScale`, so a calm flight stays
+ * calmer and a fast one faster also when it is held to this. Claude's choice,
+ * see docs/adr/0015-presentation.md.
  */
 export const MAX_FLIGHT_DURATION = 6000;
 
@@ -87,7 +90,7 @@ export const FADE_DURATION = 700;
 
 /**
  * Above this length in the metric a flight would reach numbers that overflow
- * (a zoom by 2^64 is 31 units, a pan of 10^90 screen widths about 300).
+ * (a zoom by 2^64 is 31 units, a pan of about 6.7 * 10^91 screen widths 300).
  */
 const MAX_FLIGHT_LENGTH = 300;
 
@@ -134,8 +137,9 @@ function settle(from: CameraView, to: CameraView): CameraMotion {
 /**
  * Duration in milliseconds of a flight of `length` (in the metric of van Wijk
  * and Nuij): the length at FLIGHT_SPEED times `speed` (FLIGHT_SPEEDS), at
- * least MIN_FLIGHT_DURATION (longer for a slower flight), times
- * `durationScale`. 0 for no length.
+ * least MIN_FLIGHT_DURATION (longer for a slower flight) and at most
+ * MAX_FLIGHT_DURATION (longer for a slower flight, shorter for a faster one),
+ * times `durationScale`. 0 for no length.
  *
  * The comfort settings win: a viewer who has slowed transitions down
  * (`durationScale` above 1) never gets a flight faster than normal, so
@@ -150,7 +154,7 @@ export function flightDuration(length: number, durationScale: number, speed = 1)
     MIN_FLIGHT_DURATION / Math.min(factor, 1),
     (length / (FLIGHT_SPEED * factor)) * 1000,
   );
-  return Math.min(natural, MAX_FLIGHT_DURATION) * scale;
+  return Math.min(natural, MAX_FLIGHT_DURATION / factor) * scale;
 }
 
 /**
