@@ -1,27 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Text of the image extension (namespace "galatsa.image"). Keys ending in
-// ".step" name the undo step a command makes, as in "Angre nytt bilde".
+// ".step" name the undo step a command makes, as in "Angre ny bildefil". An
+// image inserted from a file is a "bildefil": "bilde" is a slide in a path
+// (docs/terminology.md).
 
 export default {
-  name: "Bilde",
-  insert: "Sett inn bilde",
-  "insert.step": "nytt bilde",
-  "set-style": "Endre bilde",
-  "set-style.step": "endring av bilde",
+  name: "Bildefil",
+  insert: "Sett inn bildefil",
+  "insert.step": "ny bildefil",
+  "set-style": "Endre bildefil",
+  "set-style.step": "endring av bildefil",
   opacity: "Dekkevne",
-  crop: "Beskjær bildet",
+  crop: "Beskjær bildefilen",
   "crop.step": "beskjæring",
-  "crop-reset": "Vis hele bildet",
-  "crop-reset.step": "visning av hele bildet",
+  "crop-reset": "Vis hele bildefilen",
+  "crop-reset.step": "visning av hele bildefilen",
   "crop-tool": "Beskjær",
-  missing: "Bildet mangler",
+  missing: "Bildefilen mangler",
   files: "Bildefiler",
-  "file-type.png": "PNG-bilde",
-  "file-type.jpeg": "JPEG-bilde",
-  "file-type.webp": "WebP-bilde",
-  "file-type.svg": "SVG-bilde",
+  "file-type.png": "PNG-bildefil",
+  "file-type.jpeg": "JPEG-bildefil",
+  "file-type.webp": "WebP-bildefil",
+  "file-type.svg": "SVG-bildefil",
   "notice.size-unknown":
-    "{name} kunne ikke leses som et bilde, så det ble ikke satt inn.",
-  "notice.not-image": "{name} er ikke et bilde programmet kan lese.",
+    "{name} kunne ikke leses som en bildefil, så den ble ikke satt inn.",
+  "notice.not-image": "{name} er ikke en bildefil programmet kan lese.",
 };

@@ -204,14 +204,14 @@ test("routes and stops through the panel, each action one undo step", async ({
   // Shift+R opens the panel.
   await surface.focus();
   await page.keyboard.press("Shift+R");
-  const panel = page.getByRole("complementary").filter({ hasText: "Routes" });
-  await expect(panel.getByRole("heading", { name: "Routes" })).toBeVisible();
-  await expect(panel.getByText("No routes yet")).toBeVisible();
-  const steps = panel.getByRole("list", { name: "Stops in the route" });
+  const panel = page.getByRole("complementary").filter({ hasText: "Paths" });
+  await expect(panel.getByRole("heading", { name: "Paths" })).toBeVisible();
+  await expect(panel.getByText("No paths yet")).toBeVisible();
+  const steps = panel.getByRole("list", { name: "Slides in the path" });
 
   // A stop from the view: the first route.
   const start = await routes(page);
-  await panel.getByRole("button", { name: "Stop from the view" }).click();
+  await panel.getByRole("button", { name: "Slide from the visible area" }).click();
   await expect(steps.getByRole("listitem")).toHaveCount(1);
   let now = await routes(page);
   expect(now.routes).toHaveLength(1);
@@ -221,7 +221,7 @@ test("routes and stops through the panel, each action one undo step", async ({
 
   // A stop from the selected frame, named after the frame.
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
-  await panel.getByRole("button", { name: "Stops from selected frames" }).click();
+  await panel.getByRole("button", { name: "Slides from selected frames" }).click();
   await expect(steps.getByRole("listitem")).toHaveCount(2);
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Intro");
   now = await routes(page);
@@ -279,22 +279,22 @@ test("routes and stops through the panel, each action one undo step", async ({
     .toEqual([Math.round(moved.x), Math.round(moved.y)]);
 
   // A second route visits the same stop.
-  await panel.getByRole("button", { name: "New route" }).click();
-  await expect(panel.getByText("The route has no stops yet.")).toBeVisible();
-  await panel.getByLabel("Existing stop").selectOption({ label: "Intro" });
-  await panel.getByRole("button", { name: "Add to the route" }).click();
+  await panel.getByRole("button", { name: "New path" }).click();
+  await expect(panel.getByText("The path has no slides yet.")).toBeVisible();
+  await panel.getByLabel("Existing slides").selectOption({ label: "Intro" });
+  await panel.getByRole("button", { name: "Add to the path" }).click();
   await expect(steps.getByRole("listitem")).toHaveCount(1);
   now = await routes(page);
   expect(now.routes).toEqual([[viewStop, frameStop], [frameStop]]);
 
   // Renaming it in the second route renames it in the first.
-  const name = panel.getByLabel("Stop name");
+  const name = panel.getByLabel("Slide name");
   await name.fill("Opening");
   await name.press("Enter");
   await expect.poll(async () => (await routes(page)).names[frameStop]).toBe("Opening");
   // Choosing a route in the list gives the keyboard back to the canvas:
   // Ctrl+Z and Ctrl+Shift+Z work at once.
-  await panel.getByLabel("Route", { exact: true }).selectOption({ index: 0 });
+  await panel.getByLabel("Path", { exact: true }).selectOption({ index: 0 });
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Opening");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Intro");
@@ -305,10 +305,10 @@ test("routes and stops through the panel, each action one undo step", async ({
   // keyboard: Tab stays in it, and Escape closes it after a click on its
   // backdrop; Cancel and Escape keep the stop.
   await steps.getByRole("button", { name: /Opening/ }).click();
-  await panel.getByRole("button", { name: "Delete stop" }).click();
+  await panel.getByRole("button", { name: "Delete slide" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText("used in 2 routes");
+  await expect(dialog).toContainText("used in 2 paths");
   const inDialog = () =>
     page.evaluate(() => document.activeElement?.closest('[role="alertdialog"]') !== null);
   for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
@@ -319,7 +319,7 @@ test("routes and stops through the panel, each action one undo step", async ({
   expect(await inDialog()).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await panel.getByRole("button", { name: "Delete stop" }).click();
+  await panel.getByRole("button", { name: "Delete slide" }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   expect((await routes(page)).routes).toEqual([[viewStop, frameStop], [frameStop]]);
@@ -337,7 +337,7 @@ test("routes and stops through the panel, each action one undo step", async ({
           .filter((transition) => transition !== null),
       null,
     );
-  const speed = panel.getByLabel("Speed into the stop");
+  const speed = panel.getByLabel("Speed into the slide");
   await expect(speed).toHaveValue("default");
   expect(await transitions()).toEqual([]);
   const speedSteps = (await routes(page)).undoSteps;
@@ -390,7 +390,7 @@ test("routes and stops through the panel, each action one undo step", async ({
   const notes = panel.getByLabel("Speaker notes");
   await notes.click();
   await notes.fill("Say hello \u{1F44B}");
-  await panel.getByRole("button", { name: "Delete stop" }).click();
+  await panel.getByRole("button", { name: "Delete slide" }).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete anyway" })
@@ -408,7 +408,7 @@ test("routes and stops through the panel, each action one undo step", async ({
 
   // Another user's change does not overwrite a name being typed, and the
   // name typed is saved over it.
-  const name2 = panel.getByLabel("Stop name");
+  const name2 = panel.getByLabel("Slide name");
   await name2.click();
   await name2.fill("Mine");
   await withEditor(

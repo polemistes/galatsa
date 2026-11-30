@@ -248,11 +248,11 @@ test("a presentation made with the mouse is saved as a file and opened again", a
     "aria-pressed",
     "true",
   );
-  const routesPanel = page.getByRole("complementary").filter({ hasText: "Routes" });
-  await routesPanel.getByRole("button", { name: "Stop from the view" }).click();
-  await routesPanel.getByRole("button", { name: "Stop from the view" }).click();
+  const routesPanel = page.getByRole("complementary").filter({ hasText: "Paths" });
+  await routesPanel.getByRole("button", { name: "Slide from the visible area" }).click();
+  await routesPanel.getByRole("button", { name: "Slide from the visible area" }).click();
   await expect(
-    routesPanel.getByRole("list", { name: "Stops in the route" }).getByRole("listitem"),
+    routesPanel.getByRole("list", { name: "Slides in the path" }).getByRole("listitem"),
   ).toHaveCount(2);
 
   const before = await contents(page);

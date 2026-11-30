@@ -37,7 +37,7 @@ export default {
     "Dette ble kopiert fra en annen versjon av Galatsa og kan ikke limes inn her.",
   "paste.damaged":
     "Innholdet på utklippstavlen kunne ikke limes inn fordi det er skadet eller ufullstendig.",
-  "import.clipboardName": "Innlimt bilde {number}",
+  "import.clipboardName": "Innlimt bildefil {number}",
   "import.choose": "Sett inn en fil …",
   "import.unsupported":
     "«{name}» kan ikke settes inn: ingen del av programmet leser filer av den typen.",
@@ -47,7 +47,7 @@ export default {
     "«{name}» ble ikke satt inn: filer større enn {size} MB kan ikke settes inn.",
   "import.tooMany": "Bare de første {count} filene ble satt inn.",
   "paste.assetsMissing":
-    "{count, plural, one {# bilde} other {# bilder}} i det som ble limt inn, finnes ikke i dette programmet. De vises som manglende og lagres ikke med presentasjonen; sett dem inn fra filene sine.",
+    "{count, plural, one {# bildefil} other {# bildefiler}} i det som ble limt inn, finnes ikke i dette programmet. De vises som manglende og lagres ikke med presentasjonen; sett dem inn fra filene sine.",
   "panels.label": "Paneler",
   "nav.zoomIn": "Zoom inn",
   "nav.zoomOut": "Zoom ut",
@@ -60,7 +60,7 @@ export default {
   "nav.panDown": "Flytt utsnittet ned",
   "toolbar.label": "Verktøylinje",
   "toolbar.tooltip": "{label} ({shortcut})",
-  "toolbar.insertFile": "Sett inn bilde fra fil …",
+  "toolbar.insertFile": "Sett inn bildefil …",
   "toolbar.open": "Åpne en presentasjonsfil …",
   "toolbar.save": "Lagre som fil …",
   "toolbar.language": "Språk",
