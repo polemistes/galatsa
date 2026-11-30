@@ -29,6 +29,7 @@ import {
 import type { ContributionId, Label, Mode, Shortcut } from "@galatsa/extension-api";
 import type {
   AssetStore,
+  CanvasPlace,
   CommandEnvironment,
   CommandOutcome,
   Cursor,
@@ -38,11 +39,19 @@ import type {
   Modifiers,
   MotionPreference,
   PresentationRequest,
+  RegisteredCommand,
   ToolKeyEvent,
   SpacePoint,
   ToolPointerEvent,
 } from "@galatsa/extension-api/editing";
-import { BASICS, frameIds, openFrames, readFragment } from "@galatsa/extension-basics";
+import {
+  BASICS,
+  frameAt,
+  frameIds,
+  openFrames,
+  readFragment,
+} from "@galatsa/extension-basics";
+import { SELECT_TOOL, labelAt, shownFrames } from "@galatsa/extension-select";
 import type { I18n, MessageValues } from "@galatsa/i18n";
 import {
   CanvasRenderer,
@@ -147,7 +156,14 @@ export interface PointerInput {
   readonly metaKey: boolean;
 }
 
-export type EditorChange = StateChange | "tool" | "cursor" | "notice" | "text";
+export type EditorChange =
+  | StateChange
+  | "tool"
+  | "cursor"
+  | "notice"
+  | "text"
+  /** A pointer went down on the canvas for the tool, or came up (`pointerActive`). */
+  | "pointer";
 
 /**
  * Presents the editor's document: starts the player and returns how to end
@@ -418,6 +434,18 @@ export class Editor {
       this.#toolPointer && press !== null && stack.length > press.steps
         ? { steps: press.steps, top: press.top }
         : null;
+    return this.#beginText(id, caretAt, fresh);
+  }
+
+  /**
+   * Begins editing in place; `fresh`, the undo steps before the element was
+   * made, when an empty box is to be taken back as if never made.
+   */
+  #beginText(
+    id: ElementId,
+    caretAt: Point | undefined,
+    fresh: { readonly steps: number; readonly top: unknown } | null,
+  ): boolean {
     let begun: boolean;
     try {
       begun = this.textEdit.begin(id, { fresh, ...(caretAt ? { caretAt } : {}) });
@@ -744,7 +772,7 @@ export class Editor {
     this.#inputEnabled = enabled;
     if (!enabled) {
       this.textEdit.end();
-      this.#toolPointer = false;
+      this.#setToolPointer(false);
       this.tools.pointerCancel();
       this.#view.handUp(null);
       this.#view.releaseHand();
@@ -755,6 +783,17 @@ export class Editor {
     return this.#inputEnabled;
   }
 
+  /** A pointer is down on the canvas and belongs to the tool (a click or a drag). */
+  get pointerActive(): boolean {
+    return this.#toolPointer;
+  }
+
+  #setToolPointer(down: boolean): void {
+    if (down === this.#toolPointer) return;
+    this.#toolPointer = down;
+    this.#emit("pointer");
+  }
+
   pointerDown(e: PointerInput): void {
     if (!this.#inputEnabled) return;
     if (this.#view.handDown({ x: e.x, y: e.y })) return;
@@ -762,7 +801,7 @@ export class Editor {
     // element never reach the canvas).
     this.textEdit.end();
     if (this.#doubleClickEdit(e)) return;
-    this.#toolPointer = true;
+    this.#setToolPointer(true);
     const stack = this.undo.undoStack;
     this.#press = {
       selection: this.#state.selection,
@@ -787,14 +826,14 @@ export class Editor {
       this.#swallow = false;
       return;
     }
-    this.#toolPointer = false;
+    this.#setToolPointer(false);
     this.tools.pointerUp(this.#toolEvent(e));
   }
 
   pointerCancel(): void {
     if (this.#view.handUp(null)) return;
     this.#swallow = false;
-    this.#toolPointer = false;
+    this.#setToolPointer(false);
     this.tools.pointerCancel();
   }
 
@@ -834,6 +873,9 @@ export class Editor {
    * A second press of the primary button close in time and place to the
    * first, on an element whose text can be edited in place: editing begins,
    * with the caret where the pointer is, and the press is not the tool's.
+   * With the selection tool, on empty canvas or a frame's background (not
+   * its name), the canvas's double-click action runs there instead (a new
+   * text, docs/adr/0019); a locked element counts as empty canvas.
    */
   #doubleClickEdit(e: PointerInput): boolean {
     if (e.button !== 0) return false;
@@ -845,11 +887,101 @@ export class Editor {
     const hit = this.renderer.hitTest(e.x, e.y, {
       accept: (id) => !this.live.isLocked(id),
     });
-    if (hit === null || !this.textEdit.canEdit(hit)) return false;
+    const point = { x: e.x, y: e.y };
+    if (hit === null || !this.textEdit.canEdit(hit)) {
+      if (!this.#emptyForDoubleClick(point, hit)) return false;
+      const action = this.canvasActions().find((c) => c.definition.canvas?.doubleClick);
+      if (action === undefined) return false;
+      this.#lastPress = null;
+      if (!this.runCanvasAction(action.id, this.canvasPlace(point)).ok) return false;
+      this.#swallow = true;
+      return true;
+    }
     this.#lastPress = null;
-    if (!this.editText(hit, { x: e.x, y: e.y })) return false;
+    if (!this.editText(hit, point)) return false;
     this.#swallow = true;
     return true;
+  }
+
+  /**
+   * Whether a double click at a point on screen is on empty canvas for the
+   * selection tool: nothing there (or only a locked element), or a frame's
+   * background, but not the name above a frame.
+   */
+  #emptyForDoubleClick(point: Point, hit: ElementId | null): boolean {
+    if (this.tools.current !== SELECT_TOOL) return false;
+    if (hit !== null && this.live.get(hit)?.type !== FRAME_TYPE) return false;
+    const name = labelAt(
+      this.doc,
+      shownFrames(this.services, this.doc),
+      this.screenToWorld(point),
+      this.#state.camera.zoom,
+    );
+    return name === null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Empty canvas (docs/adr/0019)
+  // -------------------------------------------------------------------------
+
+  /**
+   * A place on empty canvas at a point on screen (CSS pixels): where it is
+   * in root space, the frame there that elements can be put into, and where
+   * it is in that frame.
+   */
+  canvasPlace(point: Point): CanvasPlace {
+    const world = this.screenToWorld(point);
+    const frame = frameAt(this.doc, world);
+    // Through the camera's own space, which is exact at any zoom.
+    const at = this.#view.pointAt(point);
+    const shift = this.services.scene.offset(at.space, frame);
+    return {
+      world,
+      frame,
+      local: { x: at.x + shift.x, y: at.y + shift.y },
+      zoom: this.#state.camera.zoom,
+    };
+  }
+
+  /**
+   * The commands offered on empty canvas in the current mode (their
+   * `canvas`) that are shown now (`visible`), in registration order.
+   */
+  canvasActions(): RegisteredCommand[] {
+    const env = this.environment();
+    return this.host.commands
+      .list(this.#state.mode)
+      .filter(
+        (c) =>
+          c.definition.canvas !== undefined && this.host.commands.isVisible(c.id, env),
+      );
+  }
+
+  /** A canvas action's arguments at a place; undefined when it has none or they fail. */
+  canvasArgs(command: ContributionId, place: CanvasPlace): unknown {
+    const action = this.host.commands.get(command)?.definition.canvas;
+    try {
+      return action?.args?.(place);
+    } catch (error) {
+      console.error(error);
+      return undefined;
+    }
+  }
+
+  /**
+   * Runs a command offered on empty canvas at a place, as one undo step.
+   * When it makes a text (`editsText`), editing it in place begins, and a
+   * box left empty is taken back as if never made.
+   */
+  runCanvasAction(command: ContributionId, place: CanvasPlace): CommandOutcome {
+    const action = this.host.commands.get(command)?.definition.canvas;
+    if (action === undefined) return { ok: false, reason: "unknown" };
+    const stack = this.undo.undoStack;
+    const before = { steps: stack.length, top: stack[stack.length - 1] };
+    const outcome = this.run(command, this.canvasArgs(command, place));
+    if (outcome.ok && action.editsText === true && typeof outcome.value === "string")
+      this.#beginText(outcome.value, undefined, before);
+    return outcome;
   }
 
   /** The canvas lost focus: keys held down (Space) are let go. */

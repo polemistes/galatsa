@@ -118,4 +118,9 @@ export default {
     "Bevegelsesfri: kameraet flyr ikke mellom bildene, men toner over fra det ene til det neste.",
   "zoom.label": "Zoom",
   "zoom.navigation": "Navigering: {choice}",
+
+  // Empty canvas and the toolbar over the selection (F1-26).
+  "canvasMenu.newFrame": "Ny ramme her",
+  "selectionBar.label": "Verktøy for utvalget",
+  "selectionBar.color": "Farge",
 };

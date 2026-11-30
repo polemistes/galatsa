@@ -345,6 +345,22 @@ const insertText = defineCommand<unknown, ElementId>({
   label: textLabel("insert"),
   undoLabel: textLabel("insert.step"),
   quick: true,
+  // On empty canvas (docs/adr/0019): the context menu's "Insert text", and
+  // a double click; the first line is centred on the point, as with the tool.
+  canvas: {
+    group: "insert",
+    args(place): InsertTextArgs {
+      const fontSize = fontSizeAt(place.zoom);
+      return {
+        x: place.local.x,
+        y: place.local.y - (fontSize * LINE_HEIGHT) / 2,
+        fontSize,
+        parent: place.frame,
+      };
+    },
+    editsText: true,
+    doubleClick: true,
+  },
   enabled: (_ctx, args) => readInsert(args) !== null,
   execute(ctx, args) {
     const a = readInsert(args)!;

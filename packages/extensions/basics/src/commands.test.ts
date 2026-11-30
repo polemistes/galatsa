@@ -68,7 +68,8 @@ describe("the basics extension", () => {
         BASICS.selectAll,
       ]),
     );
-    expect(quick).not.toContain(BASICS.lock);
+    expect(quick).toContain(BASICS.lock);
+    expect(quick).toContain(BASICS.unlock);
     expect(quick).toContain(BASICS.bringForward);
     expect(quick).toContain(BASICS.frame);
     const { map, conflicts } = t.host.commands.shortcuts("advanced");

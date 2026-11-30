@@ -2,6 +2,10 @@
 
 // The canvas's context menu (a right click): the selection's actions with the
 // mouse until the editor shell has toolbars (docs/adr/0008-selection.md).
+// On empty canvas (outside the box of the selection), the canvas's own menu
+// instead (docs/adr/0019): insert a text or an image there, paste, a new
+// frame there, and what extensions offer on empty canvas (`canvas` on their
+// commands), with select all.
 // Cut, copy and paste, duplicate and delete, the stacking order, group and
 // ungroup, frames (docs/adr/0014-stacking-and-frames.md), lock and unlock,
 // select all: the basics' commands, shown when the mode offers them
@@ -12,10 +16,11 @@
 // The menu's state is a store here; the interface draws it, and the page
 // supplies the clipboard actions, which need the browser (dom.ts).
 
-import { FRAME_TYPE, type ElementId, type Point } from "@galatsa/core";
+import { FRAME_TYPE, type ElementId, type Point, type Rect } from "@galatsa/core";
 import type { ContributionId, Label } from "@galatsa/extension-api";
+import type { CanvasPlace } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
-import { labelAt, shownFrames } from "@galatsa/extension-select";
+import { CLICK_FRAME, labelAt, shownFrames } from "@galatsa/extension-select";
 import type { Editor } from "./editor.ts";
 import { RENAME_FRAME } from "./rename-target.ts";
 import { selectableFor } from "./services.ts";
@@ -88,8 +93,11 @@ export interface MenuClipboard {
   copy(): void;
   cut(): void;
   paste(): void;
-  /** Picks files to import ("Insert a file"); absent where files cannot be imported. */
-  chooseFiles?(): void;
+  /**
+   * Picks files to import ("Insert a file"), placed at a point on screen
+   * when one is given; absent where files cannot be imported.
+   */
+  chooseFiles?(at?: Point): void;
 }
 
 /** The entries for the current selection. */
@@ -173,6 +181,130 @@ export function menuEntries(editor: Editor, clipboard: MenuClipboard): MenuEntry
   return out;
 }
 
+/** The canvas's group of entries that insert something: it stands first. */
+export const INSERT_GROUP = "insert";
+
+/**
+ * The entries of the menu on empty canvas, at a place (`at` on screen): what
+ * inserts something (a text, an image), paste and a new frame, then what
+ * extensions offer there by their groups, then select all.
+ */
+export function canvasMenuEntries(
+  editor: Editor,
+  clipboard: MenuClipboard,
+  place: CanvasPlace,
+  at: Point,
+): MenuEntry[] {
+  const env = editor.environment();
+  const busy = editor.host.commands.gestureActive(env);
+  const out: MenuEntry[] = [];
+  const groups: string[] = [INSERT_GROUP];
+  const actions = editor.canvasActions();
+  for (const action of actions) {
+    const group = action.definition.canvas?.group ?? action.id;
+    if (!groups.includes(group)) groups.push(group);
+  }
+  const extension = (group: string, number: number): void => {
+    for (const action of actions) {
+      const canvas = action.definition.canvas!;
+      if ((canvas.group ?? action.id) !== group) continue;
+      out.push({
+        key: action.id,
+        label: canvas.label ?? action.definition.label,
+        enabled: editor.isEnabled(action.id, editor.canvasArgs(action.id, place)),
+        group: number,
+        run: () => {
+          editor.runCanvasAction(action.id, place);
+        },
+      });
+    }
+  };
+  // Inserting: the extensions' (a text), then an image from a file.
+  extension(INSERT_GROUP, 0);
+  if (clipboard.chooseFiles !== undefined) {
+    const choose = clipboard.chooseFiles;
+    out.push({
+      key: "import",
+      label: "editor:toolbar.insertFile",
+      enabled: !busy && !editor.importing,
+      group: 0,
+      run: () => choose(at),
+    });
+  }
+  const offered = (id: ContributionId): boolean =>
+    editor.host.commands.get(id) !== undefined && editor.host.commands.isVisible(id, env);
+  if (offered(BASICS.paste)) {
+    out.push({
+      key: BASICS.paste,
+      label: editor.host.commands.get(BASICS.paste)!.definition.label,
+      enabled: !busy,
+      group: 1,
+      run: () => clipboard.paste(),
+    });
+  }
+  if (offered(BASICS.frame)) {
+    // A frame of the frame tool's size for a click, with its corner here.
+    const rect: Rect = {
+      x: place.local.x,
+      y: place.local.y,
+      w: CLICK_FRAME.w / place.zoom,
+      h: CLICK_FRAME.h / place.zoom,
+    };
+    const args = { rect, parent: place.frame };
+    out.push({
+      key: "new-frame",
+      label: "editor:canvasMenu.newFrame",
+      enabled: editor.isEnabled(BASICS.frame, args),
+      group: 1,
+      run: () => {
+        editor.run(BASICS.frame, args);
+      },
+    });
+  }
+  groups.slice(1).forEach((group, i) => extension(group, 2 + i));
+  if (offered(BASICS.selectAll)) {
+    out.push({
+      key: BASICS.selectAll,
+      label: editor.host.commands.get(BASICS.selectAll)!.definition.label,
+      enabled: editor.isEnabled(BASICS.selectAll),
+      group: groups.length + 1,
+      run: () => {
+        editor.runFromShortcut(BASICS.selectAll);
+      },
+    });
+  }
+  return out;
+}
+
+/** Whether a point on screen is inside the box around the selection (its bounds). */
+function insideSelection(editor: Editor, point: Point): boolean {
+  if (editor.selection.length === 0) return false;
+  const p = editor.screenToWorld(point);
+  let box: Rect | null = null;
+  for (const id of editor.selection) {
+    const b = editor.services.scene.bounds(id);
+    if (b === null) continue;
+    if (box === null) box = b;
+    else {
+      const x = Math.min(box.x, b.x);
+      const y = Math.min(box.y, b.y);
+      box = {
+        x,
+        y,
+        w: Math.max(box.x + box.w, b.x + b.w) - x,
+        h: Math.max(box.y + box.h, b.y + b.h) - y,
+      };
+    }
+  }
+  return (
+    box !== null &&
+    p.x >= box.x &&
+    p.x <= box.x + box.w &&
+    p.y >= box.y &&
+    p.y <= box.y + box.h
+  );
+}
+
 /**
  * The element a right click at a point on screen is on, locked ones
  * included; a frame's name above it counts as the frame, as it does for the
@@ -193,8 +325,10 @@ export function elementForMenu(editor: Editor, point: Point): ElementId | null {
 
 /**
  * Opens the menu at a point on screen (CSS pixels of the canvas). An element
- * there that is not selected is selected first; on empty canvas the selection
- * stays, so the menu acts on it.
+ * there that is not selected is selected first. Inside the box around the
+ * selection (between its elements), the menu acts on the selection. Elsewhere
+ * on empty canvas the selection is cleared, as a click there clears it, and
+ * the canvas's menu opens.
  */
 export function openContextMenu(
   editor: Editor,
@@ -203,6 +337,16 @@ export function openContextMenu(
 ): void {
   if (!editor.inputEnabled) return;
   const hit = elementForMenu(editor, point);
+  if (hit === null && !insideSelection(editor, point)) {
+    if (editor.selection.length > 0) editor.services.selection.set([]);
+    const place = editor.canvasPlace(point);
+    editor.contextMenu.open(
+      point.x,
+      point.y,
+      canvasMenuEntries(editor, clipboard, place, point),
+    );
+    return;
+  }
   if (hit !== null && !editor.selection.includes(hit))
     editor.services.selection.set([hit]);
   editor.contextMenu.open(point.x, point.y, menuEntries(editor, clipboard));
