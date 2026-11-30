@@ -5,7 +5,7 @@
 // (route, stop, view) are not the interface's words, so the message keys keep
 // them; only the text is checked.
 
-import { globSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -44,23 +44,44 @@ function words(list: readonly string[]): RegExp {
   return new RegExp(`(?<!\\p{L})(?:${list.join("|")})(?!\\p{L})`, "iu");
 }
 
-/** The words for path, slide and path panel before the users changed them. */
-const OLD_NB = words([
-  "rute",
-  "ruten",
-  "ruter",
-  "rutene",
-  "rutepanel",
-  "rutepanelet",
-  "stopp",
-  "stoppet",
-  "stoppene",
-]);
+/**
+ * The Norwegian words for path, slide and path panel before the users changed
+ * them, in any form and in compounds ("ruten", "stoppets", "rutepanel",
+ * "standardrute", "stoppunkt"): every word that holds "rute" or "stopp".
+ */
+const OLD_NB_STEMS = /\p{L}*(?:rute|stopp)\p{L}*/giu;
+/** Words that hold one of those stems and mean something else ("rutenett": a grid). */
+const ALLOWED_NB = [/rutenett/iu];
+
+/** The old Norwegian words in `text`. */
+function oldNorwegian(text: string): string[] {
+  return [...text.matchAll(OLD_NB_STEMS)]
+    .map((match) => match[0])
+    .filter((word) => !ALLOWED_NB.some((allowed) => allowed.test(word)));
+}
+
 /** The old English words, and "view" where the interface now says "area". */
-const OLD_EN = words(["route", "routes", "stop", "stops", "view", "views"]);
-/** "Bilde" is a slide; an image inserted from a file is a "bildefil". */
-const SLIDE_NB = words(["bilde", "bildet", "bilder", "bildene"]);
+const OLD_EN = words([
+  "route",
+  "routes",
+  "route's",
+  "stop",
+  "stops",
+  "stop's",
+  "view",
+  "views",
+]);
+/** "Bilde" is a slide, in any form; an image inserted from a file is a "bildefil". */
+const SLIDE_NB = /(?<!\p{L})bilde(?!fil)\p{L}*/iu;
 const IMAGE_EN = words(["image", "images"]);
+
+/** The English word for "utsnitt", which the users may change (docs/terminology.md). */
+const AREA = /(?<!\p{L})[Aa]rea(?!\p{L})/gu;
+
+/** A message file's source without its comments. */
+function withoutComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+}
 
 describe("the words of the interface", () => {
   it("are found in some message folders (the test reads them)", async () => {
@@ -73,7 +94,7 @@ describe("the words of the interface", () => {
     const found: string[] = [];
     for (const { folder, nb, en } of await catalogs()) {
       for (const [key, text] of Object.entries(nb))
-        if (OLD_NB.test(text)) found.push(`${folder}/nb.ts ${key}: ${text}`);
+        if (oldNorwegian(text).length > 0) found.push(`${folder}/nb.ts ${key}: ${text}`);
       for (const [key, text] of Object.entries(en))
         if (OLD_EN.test(text)) found.push(`${folder}/en.ts ${key}: ${text}`);
     }
@@ -92,14 +113,48 @@ describe("the words of the interface", () => {
     expect(found).toEqual([]);
   });
 
+  it("write the English word for an area once per message file, so it can be changed there", async () => {
+    const found: string[] = [];
+    let files = 0;
+    for (const { folder, en } of await catalogs()) {
+      const source = withoutComments(readFileSync(join(root, folder, "en.ts"), "utf8"));
+      const written = [...source.matchAll(AREA)].length;
+      const used = Object.values(en).some((text) => text.match(AREA) !== null);
+      if (used) files += 1;
+      if (written > 1 || (used && written !== 1))
+        found.push(`${folder}/en.ts: "area" written ${written} times`);
+    }
+    expect(found).toEqual([]);
+    // The word is in use, so the check checks something.
+    expect(files).toBeGreaterThan(0);
+  });
+
   it("finds the old words where they are (the patterns work)", () => {
-    expect(OLD_NB.test("Gå til stoppet")).toBe(true);
-    expect(OLD_NB.test("Ruter")).toBe(true);
-    expect(OLD_NB.test("Stien har ingen bilder")).toBe(false);
-    expect(OLD_NB.test("Rutenett")).toBe(false);
+    expect(oldNorwegian("Gå til stoppet")).toEqual(["stoppet"]);
+    expect(oldNorwegian("Ruter")).toEqual(["Ruter"]);
+    for (const word of [
+      "rutens",
+      "stoppets",
+      "stoppenes",
+      "Rutepanelet",
+      "Standardrute",
+      "Rutenavn",
+      "ruteliste",
+      "stoppunkt",
+    ])
+      expect(oldNorwegian(`Et ${word} her`), word).toEqual([word]);
+    expect(oldNorwegian("Stien har ingen bilder")).toEqual([]);
+    expect(oldNorwegian("Vis rutenettet")).toEqual([]);
     expect(OLD_EN.test("Move the view left")).toBe(true);
+    expect(OLD_EN.test("The route's name")).toBe(true);
     expect(OLD_EN.test("Preview")).toBe(false);
     expect(SLIDE_NB.test("Sett inn bildefil")).toBe(false);
+    expect(SLIDE_NB.test("Bildefilene")).toBe(false);
     expect(SLIDE_NB.test("Bildet mangler")).toBe(true);
+    expect(SLIDE_NB.test("bildets navn")).toBe(true);
+    expect(SLIDE_NB.test("Bakgrunnsbilde")).toBe(false);
+    expect(
+      withoutComments('// area\nconst AREA = "area"; /* area */').match(AREA),
+    ).toHaveLength(1);
   });
 });
