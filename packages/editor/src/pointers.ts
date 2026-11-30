@@ -205,3 +205,28 @@ export class PointerTracker {
     return pan ? [] : [{ kind: "tool-cancel" }];
   }
 }
+
+/** How long after a press a context menu event without a pointer type is still the press's. */
+export const LONG_PRESS_MENU_MS = 2000;
+
+/**
+ * Whether a context menu event comes from a long press of a finger or a pen,
+ * which the canvas does not take as a right click: holding a finger still is
+ * how a band is drawn there. Browsers give the event a `pointerType` (a
+ * pointer event) where they can; otherwise the last press tells, if it was
+ * recent (`sincePress`, ms). A context menu without a recent press (the
+ * keyboard's menu key) is not a long press.
+ */
+export function isLongPressMenu(
+  pointerType: string | undefined,
+  lastPress: string | null,
+  sincePress: number,
+): boolean {
+  const type =
+    pointerType !== undefined && pointerType !== ""
+      ? pointerType
+      : sincePress <= LONG_PRESS_MENU_MS
+        ? lastPress
+        : null;
+  return type === "touch" || type === "pen";
+}

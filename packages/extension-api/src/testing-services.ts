@@ -190,5 +190,6 @@ export function createTestServices(
       },
       active: () => false,
     },
+    motion: { preference: () => "system" },
   };
 }

@@ -242,8 +242,9 @@ test("routes and stops through the panel, each action one undo step", async ({
     [0xdb, 0x27, 0x77],
   ]).toContainEqual(mark);
 
-  // Drag the frame with the mouse: the stop follows it.
-  await withEditor(page, (editor) => editor.services.selection.set([]), null);
+  // Drag the frame with the mouse, once it is selected: the stop follows it.
+  await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
+
   await page.mouse.move(box.x + 250, box.y + 120);
   await page.mouse.down();
   await page.mouse.move(box.x + 330, box.y + 180, { steps: 8 });

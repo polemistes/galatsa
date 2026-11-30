@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Camera and navigation in a real browser (docs/adr/0009-camera.md): the
-// mouse wheel and a trackpad's two fingers scroll the canvas, Ctrl with the
-// wheel (what browsers send for a trackpad pinch) zooms about the pointer and
-// the point under it stays within a pixel, the middle button and Space with a
+// wheel zooms about the pointer and the point under it stays within a pixel
+// (the setting "Mouse"); with the setting "Trackpad" the wheel and a
+// trackpad's two fingers scroll the canvas, and Ctrl with the wheel (what
+// browsers send for a trackpad pinch) zooms; the middle button and Space with a
 // drag move the canvas, two fingers pan and pinch, Safari's gesture events
 // zoom, and the keyboard zooms, shows everything and shows the selection.
 // Runs in the "chromium", "editor-firefox" and, where Playwright's WebKit can
@@ -167,22 +168,14 @@ test("the camera follows the mouse, the trackpad, touch and the keyboard", async
   await page.keyboard.press("Escape");
   await expect.poll(() => selection(page)).toEqual([]);
 
-  // The wheel scrolls (a mouse wheel, or two fingers on a trackpad).
-  let before = await camera(page);
-  const pointer = at(Math.round(box.width * 0.7), Math.round(box.height * 0.3));
-  await page.mouse.move(pointer.x, pointer.y);
-  await page.mouse.wheel(30, 100);
-  await expect.poll(async () => (await camera(page)).cy).toBeCloseTo(before.cy + 100, 3);
-  expect((await camera(page)).cx).toBeCloseTo(before.cx + 30, 3);
-  expect((await camera(page)).zoom).toBe(1);
-
-  // Ctrl with the wheel zooms about the pointer, which keeps its point: a
-  // mouse wheel's notches in, then a trackpad pinch's small steps out.
+  // The wheel zooms about the pointer (the setting "Navigation" is "Mouse"
+  // by default), which keeps its point: a mouse wheel's notches in, without
+  // Ctrl, then a trackpad pinch's small steps out, with Ctrl.
   const local = { x: Math.round(box.width * 0.7), y: Math.round(box.height * 0.3) };
+  const pointer = at(local.x, local.y);
+  await page.mouse.move(pointer.x, pointer.y);
   const target = await under(page, local.x, local.y);
-  await page.keyboard.down("Control");
   for (let i = 0; i < 30; i++) await page.mouse.wheel(0, -100);
-  await page.keyboard.up("Control");
   await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(1000);
   expect(close(await onScreen(page, target), local)).toBeLessThan(1);
   await page.keyboard.down("Control");
@@ -190,6 +183,22 @@ test("the camera follows the mouse, the trackpad, touch and the keyboard", async
   await page.keyboard.up("Control");
   expect((await camera(page)).zoom).toBeLessThan(1000);
   expect(close(await onScreen(page, target), local)).toBeLessThan(1);
+
+  // With the setting "Trackpad" (the switch at the canvas's corner), the
+  // wheel scrolls (two fingers on a trackpad), and zooms with Ctrl.
+  await page.keyboard.press("Control+0");
+  await page.getByRole("button", { name: "Trackpad", exact: true }).click();
+  await page.mouse.move(pointer.x, pointer.y);
+  let before = await camera(page);
+  await page.mouse.wheel(30, 100);
+  await expect.poll(async () => (await camera(page)).cy).toBeCloseTo(before.cy + 100, 3);
+  expect((await camera(page)).cx).toBeCloseTo(before.cx + 30, 3);
+  expect((await camera(page)).zoom).toBe(1);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(1);
+  await page.getByRole("button", { name: "Mouse", exact: true }).click();
 
   // Back to actual size, from the keyboard: Ctrl+0.
   await page.keyboard.press("Control+0");

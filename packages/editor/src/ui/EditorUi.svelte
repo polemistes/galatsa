@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
   The editor's interface over the canvas: the toolbar and the properties
-  panel (docs/adr/0016), the save status and the storage layer's notices, the
+  panel (docs/adr/0016), the zoom controls at the canvas's lower right
+  corner, the save status and the storage layer's notices, the
   recovery offers at start (docs/adr/0006, section 7.1), extensions that were
   not loaded, shortcut conflicts, and open custom panels.
 -->
@@ -16,6 +17,7 @@
   import Properties from "./Properties.svelte";
   import RecoveryDialog from "./RecoveryDialog.svelte";
   import Toolbar from "./Toolbar.svelte";
+  import ZoomControls from "./ZoomControls.svelte";
   import { translator, Watched } from "./reactive.ts";
 
   let { app }: { app: EditorApp } = $props();
@@ -33,6 +35,7 @@
   );
   let bandHeight = $state(0);
   let sideWidth = $state(0);
+  let zoomWidth = $state(0);
   const insets = $derived(
     shell ? { top: bandHeight, left: sideWidth } : { top: 0, left: 0 },
   );
@@ -45,6 +48,7 @@
   class="layer"
   style:--galatsa-stage-top="{insets.top}px"
   style:--galatsa-stage-left="{insets.left}px"
+  style:--galatsa-corner-right="{shell ? zoomWidth + 16 : 0}px"
 >
   {#if appState.noStorage}
     <div role="alert" class="card corner">{t("editor:status.noStorage")}</div>
@@ -67,6 +71,11 @@
       <div class="sidebar" bind:offsetWidth={sideWidth}>
         <Properties editor={appState.editor} />
       </div>
+      <ZoomControls
+        editor={appState.editor}
+        settings={app.settings}
+        bind:width={zoomWidth}
+      />
     {/key}
   {/if}
   {#if appState.editor !== null}
@@ -126,8 +135,9 @@
     left: 8px;
     top: 8px;
   }
+  /* Above the zoom controls. */
   .corner {
     right: 8px;
-    bottom: 8px;
+    bottom: 56px;
   }
 </style>

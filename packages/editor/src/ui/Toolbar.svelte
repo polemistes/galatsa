@@ -2,12 +2,11 @@
 <!--
   The toolbar (docs/adr/0016): the tools, inserting a picture from a file,
   undo and redo, the commands that ask for a button (`toolbar`), opening and
-  saving a presentation file, and the language. Built from the extension host
+  saving a presentation file, and the settings. Built from the extension host
   and the command registry (toolbar.ts), so what other extensions add appears
   here without a change. Every button has a tooltip with its shortcut.
 -->
 <script lang="ts">
-  import { LOCALES, isLocale } from "@galatsa/i18n";
   import { pickFileToOpen } from "@galatsa/storage";
   import type { EditorApp } from "../app.ts";
   import type { EditorDocument } from "../document.ts";
@@ -16,6 +15,7 @@
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
   import { ICONS } from "./icons.ts";
+  import SettingsDialog from "./SettingsDialog.svelte";
   import { editorChanges, translator, Watched } from "./reactive.ts";
   import {
     pressButton,
@@ -34,11 +34,12 @@
   const watchedDoc = $derived(new Watched(doc, () => doc.state));
   const info = $derived(watchedDoc.current);
   const busy = $derived(info.phase !== "open" || info.savingFile);
-  const language = $derived(new Watched(i18n, () => i18n.locale));
   const canImport = $derived(editor.canImport && acceptFor(editor) !== "");
 
   /** The open dialog: shown before a file replaces work not saved to a file. */
   let asking = $state(false);
+  /** The settings dialog is open. */
+  let settingsOpen = $state(false);
 
   function tooltip(label: string, shortcut: string | null): string {
     const text = t(label);
@@ -98,11 +99,6 @@
     if (source === null) return;
     const result = await app.openFile(source);
     if (!result.ok) doc.addNotices([result.problem]);
-  }
-
-  function chooseLanguage(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
-    if (isLocale(value)) i18n.setLocale(value);
   }
 </script>
 
@@ -168,19 +164,23 @@
       <Icon path={ICONS["save"]!} />
     </button>
   </div>
-  <label class="group language" title={t("editor:toolbar.language")}>
-    <Icon path={ICONS["language"]!} />
-    <select
-      aria-label={t("editor:toolbar.language")}
-      value={language.current}
-      onchange={chooseLanguage}
+  <div class="group">
+    <button
+      type="button"
+      data-id="editor/settings"
+      title={t("editor:settings.open")}
+      aria-label={t("editor:settings.open")}
+      aria-haspopup="dialog"
+      onclick={() => (settingsOpen = true)}
     >
-      {#each LOCALES as locale (locale)}
-        <option value={locale}>{t(`editor:language.${locale}`)}</option>
-      {/each}
-    </select>
-  </label>
+      <Icon path={ICONS["settings"]!} />
+    </button>
+  </div>
 </div>
+
+{#if settingsOpen}
+  <SettingsDialog {app} onclose={() => (settingsOpen = false)} />
+{/if}
 
 {#if asking}
   <div class="modal">
@@ -257,18 +257,5 @@
   .galatsa-toolbar button[disabled] {
     color: #94a3b8;
     cursor: default;
-  }
-  .language {
-    gap: 4px;
-    padding-inline-end: 2px;
-    color: #475569;
-  }
-  select {
-    font: inherit;
-    padding: 4px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    background: #fff;
-    color: #1e293b;
   }
 </style>

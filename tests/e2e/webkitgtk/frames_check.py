@@ -81,8 +81,10 @@ def scenario():
     window = base.xdo("search", "--name", base.TITLE).split()[0]
     base.xdo("windowfocus", window)
     ox, oy = state["canvas"]["x"], state["canvas"]["y"]
-    # Empty canvas, outside the frame drawn below (40..360 by 40..300).
-    free = (state["canvas"]["w"] - 30, state["canvas"]["h"] - 30)
+    # Empty canvas, outside the frame drawn below (40..360 by 40..300), and
+    # above the zoom controls at the canvas's lower right corner.
+    free = (state["canvas"]["w"] - 30, state["canvas"]["h"] - 80)
+
     assert free[0] > 380 and free[1] > 320, state
 
     def at(x: float, y: float):

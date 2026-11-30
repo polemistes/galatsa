@@ -231,8 +231,10 @@ describe("editor core", () => {
     editor.pointerDown(pointer(250, 50));
     editor.pointerUp(pointer(250, 50));
     expect(editor.selection).toEqual([ids[1]]);
-    drag(editor, { x: 150, y: 300 }, { x: 450, y: 50 });
+    // A band with Shift adds what it touches.
+    drag(editor, { x: 150, y: 300 }, { x: 450, y: 50 }, { shiftKey: true });
     expect(editor.selection).toEqual([ids[1], ids[2]]);
+
     expect(frames.length).toBeGreaterThan(0);
     expect(() => editor.renderNow()).not.toThrow();
   });

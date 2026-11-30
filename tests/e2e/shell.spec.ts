@@ -327,8 +327,17 @@ test("the sample scene still opens with a parameter, and the language can be cha
   await expect
     .poll(async () => (await contents(page)).elements.length, { timeout: 60_000 })
     .toBeGreaterThan(1000);
+  // The language is in the settings, behind the gear in the toolbar.
   const toolbar = page.getByRole("toolbar", { name: "Toolbar" });
-  await toolbar.getByRole("combobox", { name: "Language" }).selectOption("nb");
+  await toolbar.getByRole("button", { name: "Settings" }).click();
+  await page
+    .getByRole("dialog", { name: "Settings" })
+    .getByRole("combobox", { name: "Language" })
+    .selectOption("nb");
+  await page
+    .getByRole("dialog", { name: "Innstillinger" })
+    .getByRole("button", { name: "Lukk" })
+    .click();
   await expect(page.getByRole("toolbar", { name: "Verktøylinje" })).toBeVisible();
   await expect(page).toHaveTitle(/Galatsa/);
   expect(await page.evaluate(() => document.documentElement.lang)).toBe("nb");

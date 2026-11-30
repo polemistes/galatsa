@@ -8,6 +8,7 @@
 import type { CameraView, ElementData, ElementId, Point, Rect } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
 import type { ContributionId, Label, Mode } from "./ids.ts";
+import type { MotionPreference } from "./transition.ts";
 
 export interface SelectionService {
   /** Selected elements, in selection order. */
@@ -155,6 +156,15 @@ export interface PresentationService {
 }
 
 /**
+ * The user's setting for motion. It belongs to the user, not to the
+ * document; what moves the camera (a jump to a slide while editing) reads it
+ * together with the system's setting.
+ */
+export interface MotionService {
+  preference(): MotionPreference;
+}
+
+/**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
  *
@@ -175,4 +185,5 @@ export interface EditorServices {
   readonly overlays: OverlayService;
   readonly notices: NoticeService;
   readonly presentation: PresentationService;
+  readonly motion: MotionService;
 }

@@ -4,7 +4,22 @@
 // pointer whose pointerup never came does not lock the canvas.
 
 import { describe, expect, it } from "vitest";
-import { PointerTracker, type PointerFacts } from "./pointers.ts";
+import { isLongPressMenu, PointerTracker, type PointerFacts } from "./pointers.ts";
+
+describe("a context menu from a long press", () => {
+  it("is not taken from a finger or a pen, by the event's pointer type or the last press", () => {
+    expect(isLongPressMenu("touch", null, Infinity)).toBe(true);
+    expect(isLongPressMenu("pen", "mouse", 0)).toBe(true);
+    expect(isLongPressMenu("mouse", "touch", 0)).toBe(false);
+    // No pointer type on the event: the last press, if it was recent.
+    expect(isLongPressMenu(undefined, "touch", 600)).toBe(true);
+    expect(isLongPressMenu("", "pen", 600)).toBe(true);
+    expect(isLongPressMenu(undefined, "mouse", 10)).toBe(false);
+    // The keyboard's menu key long after a touch is not a long press.
+    expect(isLongPressMenu(undefined, "touch", 60_000)).toBe(false);
+    expect(isLongPressMenu(undefined, null, 0)).toBe(false);
+  });
+});
 
 function mouse(button: number, buttons: number, x = 0, y = 0): PointerFacts {
   return { id: 1, type: "mouse", button, buttons, x, y };

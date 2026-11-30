@@ -158,7 +158,7 @@ describe("taking frames", () => {
     expect(at(editor, a)).toEqual({ x: 310, y: 160, parent: f });
   });
 
-  it("selects a frame with a click on its background and moves it with a drag; with Shift a drag draws a band among its contents", () => {
+  it("selects a frame with a click on its background and moves it with a drag once selected; with Shift a drag draws a band among its contents", () => {
     const editor = make();
     const f = frame(editor, 100, 100, 400, 300);
     const a = rect(editor, 20, 20, 40, 40, f);
@@ -184,8 +184,23 @@ describe("taking frames", () => {
     drag(editor, { x: 200, y: 140 }, { x: 210, y: 150 });
     expect(at(editor, a)).toEqual({ x: 130, y: 130, parent: f });
     expect(at(editor, f)).toEqual({ x: 100, y: 100, parent: null });
-    // A drag on the background of a frame that is not selected moves it.
+    // A drag on the background of a frame that is not selected moves the
+    // canvas, not the frame.
     editor.services.selection.set([]);
+    const state = visibleState(editor.doc);
+    const view = editor.camera;
+    const held = editor.screenToWorld({ x: 400, y: 380 });
+    drag(editor, { x: 400, y: 380 }, { x: 410, y: 390 });
+    expect(visibleState(editor.doc)).toEqual(state);
+    expect(editor.selection).toEqual([]);
+    // The point that was pressed stayed under the pointer.
+    const now = editor.screenToWorld({ x: 410, y: 390 });
+    expect(now.x).toBeCloseTo(held.x, 9);
+    expect(now.y).toBeCloseTo(held.y, 9);
+    editor.services.camera.set(view);
+    // Once it is selected, a drag on its background moves it.
+    click(editor, 400, 380);
+    expect(editor.selection).toEqual([f]);
     oneStep(editor, () => drag(editor, { x: 400, y: 380 }, { x: 410, y: 390 }));
     expect(at(editor, f)).toEqual({ x: 110, y: 110, parent: null });
   });

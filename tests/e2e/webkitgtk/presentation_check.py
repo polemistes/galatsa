@@ -6,8 +6,8 @@ can take in the system's WebKitGTK (the engine of the Linux desktop app): F5
 starts the player on the open document; PageDown, the arrows and PageUp go
 through the route; keys pressed in the middle of a transition are obeyed and
 the camera ends exactly at the stop; a drag takes the camera, which pauses the
-route, and Backspace returns to the stop; the wheel does the same, and "next"
-goes on; reduced motion; the notes, shown over the presentation, since this
+route, and Backspace returns to the stop; the wheel zooms, which does the
+same, and "next" goes on; reduced motion; the notes, shown over the presentation, since this
 window opens no other; Escape ends the presentation and the canvas has the
 keys again. Mouse and keys are sent to the X server with xdotool (XTEST).
 Touch cannot be sent that way and is left to the browser tests.
@@ -202,13 +202,14 @@ def scenario():
     yield key("BackSpace")
     state = yield from settled(1, "Backspace")
 
-    # The wheel moves the canvas; "next" goes on with the route.
+    # The wheel zooms (the setting "Navigation" is "Mouse" by default);
+    # "next" goes on with the route.
     before = state["view"]
     yield ("xdo", ["click", "5"])
     yield ("wait", 300)
     state = yield ("probe",)
     assert state["phase"] == "roaming", ("wheel", state)
-    assert state["view"]["zoom"] == before["zoom"], ("wheel", before, state)
+    assert state["view"]["zoom"] < before["zoom"], ("wheel", before, state)
     yield key("Next")
     state = yield from settled(2, "next after roaming")
 
