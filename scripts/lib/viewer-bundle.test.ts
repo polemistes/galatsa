@@ -95,10 +95,11 @@ const LIMIT = 100_000;
  * core to 167 kB (the whole player 343 kB, the bundle without it 94 kB), and
  * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
  * background (docs/adr/0021) took the whole player to 352 kB, and its
- * ceiling was raised to 360 kB.
+ * ceiling was raised to 360 kB. It had grown to 356 kB when frame styles
+ * (docs/adr/0022) took it to 361 kB, and the ceiling was raised to 366 kB.
  */
 const PLAYER_CORE_CEILING = 175_000;
-const PLAYER_CEILING = 360_000;
+const PLAYER_CEILING = 366_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {
