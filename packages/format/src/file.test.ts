@@ -293,8 +293,10 @@ describe("format versions", () => {
     expect(read.snapshot.schemaVersion).toBe(2);
     expect(read.snapshot.elements[SAMPLE.frame]!.data).toEqual({
       background: "#ffffff",
-      clip: false,
-      stroke: null,
+      style: "ellipse",
+      clip: true,
+      stroke: "#1e293b",
+      strokeWidth: 3,
     });
     // Elements the migration does not own pass through untouched.
     expect(read.snapshot.elements.alien).toEqual(toSnapshot(doc).elements.alien);

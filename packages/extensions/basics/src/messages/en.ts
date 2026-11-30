@@ -52,4 +52,17 @@ export default {
   redo: "Redo",
   "redo.named": "Redo {step}",
   "select-all": "Select all",
+
+  // How a frame looks (frame styles).
+  "set-frame": "Change frame",
+  "set-frame.step": "frame change",
+  "frame.style": "Style",
+  "frame.style.none": "Invisible",
+  "frame.style.rect": "Rectangle",
+  "frame.style.ellipse": "Ellipse",
+  "frame.style.brackets": "Corner brackets",
+  "frame.fill": "Fill",
+  "frame.stroke": "Outline",
+  "frame.stroke-width": "Outline width",
+  "frame.clip": "Clip the contents",
 };

@@ -14,6 +14,7 @@ import type {
 } from "./element-editing.ts";
 import type { ViewExtension } from "./extension.ts";
 import type { FieldDefinition } from "./fields.ts";
+import type { FrameLook } from "./frame.ts";
 import {
   ViewHost,
   viewUnit,
@@ -52,6 +53,8 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
   readonly #exporters = new Map<ContributionId, Registered<ExporterDefinition>>();
   readonly #panels = new Map<ContributionId, Registered<PanelDefinition>>();
   readonly #overlays = new Map<ContributionId, Registered<OverlayDefinition>>();
+  /** Fields of frames, by the extension that gives them, in activation order. */
+  readonly #frameFields = new Map<string, readonly FieldDefinition<FrameLook>[]>();
 
   constructor(options: HostOptions = {}) {
     super(options);
@@ -105,6 +108,12 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
             fields.add(field.key);
           }
         }
+        const frameFields = new Set<string>();
+        for (const field of c.frameProperties ?? []) {
+          if (frameFields.has(field.key))
+            return `frame properties: two fields have key ${field.key}`;
+          frameFields.add(field.key);
+        }
         return undefined;
       },
       activate: (context) => {
@@ -139,6 +148,10 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
       const key = `${id}/${editing.name}`;
       this.#editing.set(key, editing);
       undo.push(() => this.#editing.delete(key));
+    }
+    if (c.frameProperties !== undefined && c.frameProperties.length > 0) {
+      this.#frameFields.set(id, c.frameProperties);
+      undo.push(() => this.#frameFields.delete(id));
     }
     offer(this.#tools, c.tools);
     offer(this.#importers, c.importers);
@@ -186,8 +199,22 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
     };
   }
 
-  /** The properties an element type offers in a mode. */
+  /**
+   * The properties an element type offers in a mode. For frames, those the
+   * extensions give (`frameProperties`), read from the frame's look.
+   */
   properties(type: string, mode: Mode): readonly FieldDefinition<unknown>[] {
+    if (type === FRAME_TYPE) {
+      const seen = new Set<string>();
+      const out: FieldDefinition<unknown>[] = [];
+      for (const fields of this.#frameFields.values())
+        for (const field of fields) {
+          if (seen.has(field.key) || !availableIn(field.quick, mode)) continue;
+          seen.add(field.key);
+          out.push(field as FieldDefinition<unknown>);
+        }
+      return out;
+    }
     return (this.#editing.get(type)?.properties ?? []).filter((f) =>
       availableIn(f.quick, mode),
     );

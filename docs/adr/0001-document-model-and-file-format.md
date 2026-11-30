@@ -279,7 +279,7 @@ The rules depend only on the state, so all replicas see the same tree. Operation
 
 ### 5.2 Frames
 
-A frame (`core/frame`) is a named, visible rectangle that contains elements. It has `pos` and `size` but no rotation, because a frame can be a stop and the camera does not rotate. Its `data` has `clip` (draw children only inside the frame), `fill` and `stroke` (CSS colors or null). Elements inside a frame follow it when it moves, and z-order applies within it.
+A frame (`core/frame`) is a named, visible rectangle that contains elements. It has `pos` and `size` but no rotation, because a frame can be a stop and the camera does not rotate. Its `data` has `style` (how it is drawn: `"none"`, the default, `"rect"`, `"ellipse"` or `"brackets"`), `clip` (draw children only inside the frame's shape), `fill` (a fill, [0021](0021-colours-and-the-canvas-background.md), or null), `stroke` (a colour `"#rrggbb"` or `"#rrggbbaa"`, or null) and `strokeWidth` (in the frame's units, inside its box); fill and outline are drawn only in a visible style ([0022](0022-frame-styles.md)). Elements inside a frame follow it when it moves, and z-order applies within it.
 
 ### 5.3 Positions, rebases and moving between containers
 

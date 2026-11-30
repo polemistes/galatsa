@@ -6,8 +6,9 @@
 // elements, removed keeping what is in them, moving into and out of them),
 // naming (docs/adr/0014-stacking-and-frames.md), group and ungroup, lock
 // and unlock, delete, duplicate, copy and paste as fragments, undo, redo and
-// select all. Only commands: the tools, buttons and keys that run them are the
-// editor's. Each command checks what the element's type allows; elements of a
+// select all, and how a frame looks (docs/adr/0022). Commands, and the fields
+// of frames, whose type is core's: the tools, buttons and keys that run them
+// are the editor's. Each command checks what the element's type allows; elements of a
 // missing extension can be moved, stacked, grouped, locked, deleted and
 // copied, but not resized or rotated.
 
@@ -18,7 +19,15 @@ import {
 } from "@galatsa/extension-api/editing";
 import { copy, duplicate, paste } from "./clipboard.ts";
 import { API, BASICS_EXTENSION } from "./common.ts";
-import { frame, moveIntoFrame, moveOutOfFrame, removeFrame, rename } from "./frames.ts";
+import {
+  frame,
+  frameFields,
+  moveIntoFrame,
+  moveOutOfFrame,
+  removeFrame,
+  rename,
+  setFrame,
+} from "./frames.ts";
 import { redo, selectAll, undo } from "./history.ts";
 import { basicsMessages } from "./messages/index.ts";
 import {
@@ -48,6 +57,8 @@ export {
 export { basicsMessages } from "./messages/index.ts";
 export {
   FRAME_PADDING,
+  FRAME_STYLE_SETTING,
+  lastFrameStyle,
   MAX_NAME_LENGTH,
   elementName,
   drawingPath,
@@ -57,6 +68,7 @@ export {
   topFrameAt,
   type OpenFrame,
   isFrame,
+  frameFields,
   type FrameArgs,
   type MoveIntoFrameArgs,
   type RenameArgs,
@@ -83,6 +95,7 @@ export const BASICS = {
   bringForward: `${BASICS_EXTENSION}/bring-forward`,
   sendBackward: `${BASICS_EXTENSION}/send-backward`,
   frame: `${BASICS_EXTENSION}/frame`,
+  setFrame: `${BASICS_EXTENSION}/set-frame`,
   removeFrame: `${BASICS_EXTENSION}/remove-frame`,
   moveIntoFrame: `${BASICS_EXTENSION}/move-into-frame`,
   moveOutOfFrame: `${BASICS_EXTENSION}/move-out-of-frame`,
@@ -121,6 +134,7 @@ export const basicsExtension: EditExtension = defineEditExtension({
       bringForwardCommand,
       sendBackwardCommand,
       frame,
+      setFrame,
       removeFrame,
       moveIntoFrame,
       moveOutOfFrame,
@@ -137,5 +151,6 @@ export const basicsExtension: EditExtension = defineEditExtension({
       redo,
       selectAll,
     ],
+    frameProperties: frameFields,
   },
 });

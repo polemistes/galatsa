@@ -9,7 +9,15 @@
 import { FRAME_TYPE, regionToWorld, stopRegion, type ElementId } from "@galatsa/core";
 import { addStop, setData, setLocked, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
-import { BASICS, FRAME_PADDING, MAX_NAME_LENGTH, elementName, frameAt } from "./index.ts";
+import {
+  BASICS,
+  FRAME_PADDING,
+  FRAME_STYLE_SETTING,
+  MAX_NAME_LENGTH,
+  elementName,
+  frameAt,
+  lastFrameStyle,
+} from "./index.ts";
 import { setupBasics, visibleState, type BasicsSetup } from "./testing.ts";
 
 const DISABLED = { ok: false, reason: "disabled" };
@@ -268,6 +276,30 @@ describe("into and out of frames", () => {
     expect(frameAt(t.doc, { x: 2075, y: 50 })).toBe(a);
   });
 
+  it("finds an ellipse only inside its ellipse, and nothing where a clipping ellipse cuts it away", () => {
+    const t = setupBasics();
+    const oval = t.frame(0, 0, 300, 200);
+    setData(t.doc, oval, "style", "ellipse");
+    expect(frameAt(t.doc, { x: 150, y: 100 })).toBe(oval);
+    expect(frameAt(t.doc, { x: 5, y: 5 })).toBeNull();
+    // A frame in its corner, inside it: found there while the ellipse does not clip.
+    const inner = t.frame(0, 0, 40, 40, oval);
+    expect(frameAt(t.doc, { x: 5, y: 5 })).toBe(inner);
+    setData(t.doc, oval, "clip", true);
+    expect(frameAt(t.doc, { x: 5, y: 5 })).toBeNull();
+    // A clipping ellipse two levels up cuts away too.
+    const middle = t.frame(0, 0, 300, 200, oval);
+    const deep = t.frame(0, 0, 300, 200, middle);
+    expect(frameAt(t.doc, { x: 150, y: 100 })).toBe(deep);
+    expect(frameAt(t.doc, { x: 295, y: 195 })).toBeNull();
+    // Moving into the frame under the elements: not from the clipped corner.
+    const s = t.shape(290, 185, 6, 6);
+    refused(t, BASICS.moveIntoFrame, { ids: [s] });
+    const c = t.shape(140, 90, 6, 6);
+    oneStep(t, BASICS.moveIntoFrame, { ids: [c] });
+    expect(t.resolver().logicalParentOf(c)).toBe(deep);
+  });
+
   it("moves into another container with the move, as a drag does: one step, one place", () => {
     const t = setupBasics();
     const f = t.frame(100, 100, 200, 200);
@@ -412,5 +444,178 @@ describe("frame stops", () => {
     expect(shown()).toEqual({ x: 100, y: 110, w: 160, h: 90 });
     t.must(BASICS.removeFrame, { ids: [outer] });
     expect(shown()).toEqual({ x: 100, y: 110, w: 160, h: 90 });
+  });
+});
+
+describe("how a frame looks", () => {
+  const data = (t: BasicsSetup, id: ElementId) => t.element(id).data;
+
+  it("is made invisible, with an outline 2 pixels wide on screen ready for a visible style", () => {
+    const t = setupBasics();
+    t.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 4 });
+    const f = oneStep<ElementId>(t, BASICS.frame, {
+      rect: { x: 0, y: 0, w: 100, h: 50 },
+    });
+    expect(data(t, f)).toEqual({
+      style: "none",
+      clip: false,
+      fill: null,
+      stroke: "#1e293b",
+      strokeWidth: 0.5,
+    });
+    const g = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 0, y: 0, w: 100, h: 50 },
+      style: "ellipse",
+    });
+    expect(data(t, g)["style"]).toBe("ellipse");
+    refused(t, BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 }, style: "round" });
+  });
+
+  it("changes one key of frames as one step, with the value as it is written", () => {
+    const t = setupBasics();
+    const a = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    const b = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 99, w: 100, h: 50 } });
+    oneStep(t, BASICS.setFrame, { ids: [a, b], key: "style", value: "brackets" });
+    expect([data(t, a)["style"], data(t, b)["style"]]).toEqual(["brackets", "brackets"]);
+    oneStep(t, BASICS.setFrame, {
+      ids: [a],
+      key: "fill",
+      value: { kind: "linear", from: "#AA0000", to: "#0000AA", angle: 45 },
+    });
+    expect(data(t, a)["fill"]).toEqual({
+      kind: "linear",
+      from: "#aa0000",
+      to: "#0000aa",
+      angle: 45,
+    });
+    oneStep(t, BASICS.setFrame, { ids: [a], key: "stroke", value: "#00FF00" });
+    expect(data(t, a)["stroke"]).toBe("#00ff00");
+    oneStep(t, BASICS.setFrame, { ids: [a], key: "strokeWidth", value: 7 });
+    expect(data(t, a)["strokeWidth"]).toBe(7);
+    oneStep(t, BASICS.setFrame, { ids: [a, b], key: "clip", value: true });
+    expect([data(t, a)["clip"], data(t, b)["clip"]]).toEqual([true, true]);
+  });
+
+  it("gives a frame that would show nothing an outline when a visible style is chosen", () => {
+    const t = setupBasics();
+    t.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 0.5 });
+    const f = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    t.must(BASICS.setFrame, { ids: [f], key: "stroke", value: null });
+    t.must(BASICS.setFrame, { ids: [f], key: "strokeWidth", value: 0 });
+    oneStep(t, BASICS.setFrame, { ids: [f], key: "style", value: "rect" });
+    expect(data(t, f)).toMatchObject({
+      style: "rect",
+      stroke: "#1e293b",
+      strokeWidth: 4,
+    });
+    // One with a fill keeps having no outline.
+    const g = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    t.must(BASICS.setFrame, { ids: [g], key: "stroke", value: null });
+    t.must(BASICS.setFrame, { ids: [g], key: "fill", value: "#ffeeaa" });
+    t.must(BASICS.setFrame, { ids: [g], key: "style", value: "ellipse" });
+    expect(data(t, g)).toMatchObject({ style: "ellipse", stroke: null, fill: "#ffeeaa" });
+  });
+
+  it("refuses what is not a frame, locked frames, unknown keys, bad values and no change", () => {
+    const t = setupBasics();
+    const f = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    const s = t.shape(0, 0);
+    refused(t, BASICS.setFrame, { ids: [s], key: "style", value: "rect" });
+    refused(t, BASICS.setFrame, { ids: [f, s], key: "style", value: "rect" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "style", value: "round" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "style", value: "none" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "colour", value: "#ffffff" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "stroke", value: "red" });
+    refused(t, BASICS.setFrame, { ids: [f], key: "strokeWidth", value: -1 });
+    refused(t, BASICS.setFrame, { ids: [f], key: "fill", value: { kind: "conic" } });
+    refused(t, BASICS.setFrame, { ids: [f], key: "clip", value: 1 });
+    refused(t, BASICS.setFrame, { ids: [], key: "clip", value: true });
+    setLocked(t.doc, f, true);
+    refused(t, BASICS.setFrame, { ids: [f], key: "clip", value: true });
+  });
+
+  it("remembers the style chosen last for the user's next frames, outside the undo steps", () => {
+    const t = setupBasics();
+    const a = t.must<ElementId>(BASICS.frame, { rect: { x: 0, y: 0, w: 100, h: 50 } });
+    expect(lastFrameStyle(t)).toBe("none");
+    t.must(BASICS.setFrame, { ids: [a], key: "style", value: "ellipse" });
+    expect(t.services.settings.get(FRAME_STYLE_SETTING)).toBe("ellipse");
+    // A drawn frame and a frame around a selection get it; one asked for otherwise does not.
+    const drawn = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 0, y: 99, w: 100, h: 50 },
+    });
+    const around = t.must<ElementId>(BASICS.frame, { ids: [t.shape(500, 500)] });
+    const asked = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 0, y: 199, w: 100, h: 50 },
+      style: "none",
+    });
+    expect([drawn, around, asked].map((id) => data(t, id)["style"])).toEqual([
+      "ellipse",
+      "ellipse",
+      "none",
+    ]);
+    // Undo takes back the change of the frame (after the four frames and
+    // the shape made since), not what the user chose.
+    for (let i = 0; i < 5; i++) t.must(BASICS.undo);
+    expect(data(t, a)["style"]).toBe("none");
+    expect(lastFrameStyle(t)).toBe("ellipse");
+    t.must(BASICS.setFrame, { ids: [a], key: "style", value: "brackets" });
+    expect(lastFrameStyle(t)).toBe("brackets");
+    // A stored value that is not a style counts as none.
+    t.services.settings.set(FRAME_STYLE_SETTING, "round");
+    expect(lastFrameStyle(t)).toBe("none");
+  });
+
+  it("makes an ellipse around elements large enough to hold them, and takes in only what it holds", () => {
+    const t = setupBasics();
+    const square = t.shape(0, 0, 100, 100);
+    const f = oneStep<ElementId>(t, BASICS.frame, { ids: [square], style: "ellipse" });
+    const box = { ...world(t, f), ...t.resolver().get(f)!.size! };
+    // Centred on the square, and its corners inside the ellipse less its outline.
+    expect(box.x + box.w / 2).toBeCloseTo(50);
+    expect(box.y + box.h / 2).toBeCloseTo(50);
+    const stroke = data(t, f)["strokeWidth"] as number;
+    const rx = box.w / 2 - stroke;
+    const ry = box.h / 2 - stroke;
+    for (const [x, y] of [
+      [0, 0],
+      [100, 0],
+      [0, 100],
+      [100, 100],
+    ]) {
+      const dx = (x! - (box.x + box.w / 2)) / rx;
+      const dy = (y! - (box.y + box.h / 2)) / ry;
+      expect(dx * dx + dy * dy).toBeLessThan(1);
+    }
+    expect(t.resolver().logicalParentOf(square)).toBe(f);
+
+    // Drawn at a rectangle: what lies in its corners stays out.
+    const corner = t.shape(1002, 2, 10, 10);
+    const middle = t.shape(1140, 90, 10, 10);
+    const g = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 1000, y: 0, w: 300, h: 200 },
+      ids: [corner, middle],
+      style: "ellipse",
+    });
+    expect(t.resolver().logicalParentOf(middle)).toBe(g);
+    expect(t.resolver().logicalParentOf(corner)).toBeNull();
+    // A rectangle takes in both.
+    const h = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 1000, y: 0, w: 300, h: 200 },
+      ids: [corner],
+      style: "rect",
+    });
+    expect(t.resolver().logicalParentOf(corner)).toBe(h);
+  });
+
+  it("offers the fields of a frame to the properties panel, in quick mode too", () => {
+    const t = setupBasics();
+    expect(t.host.properties(FRAME_TYPE, "quick").map((f) => f.key)).toEqual([
+      "style",
+      "fill",
+      "stroke",
+      "strokeWidth",
+      "clip",
+    ]);
   });
 });
