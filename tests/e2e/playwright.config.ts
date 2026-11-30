@@ -69,6 +69,7 @@ export default defineConfig({
       testMatch: [
         "editor.spec.ts",
         "selection.spec.ts",
+        "selection-bar.spec.ts",
         "frames.spec.ts",
         "camera.spec.ts",
         "navigation.spec.ts",
@@ -90,6 +91,7 @@ export default defineConfig({
             testMatch: [
               "editor.spec.ts",
               "selection.spec.ts",
+              "selection-bar.spec.ts",
               "frames.spec.ts",
               "camera.spec.ts",
               "navigation.spec.ts",

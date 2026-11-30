@@ -25,6 +25,7 @@
 //   on the clipboard where the view is, and the context menu can pick files
 //   (import.ts, docs/adr/0012).
 
+import type { Point } from "@galatsa/core";
 import type { I18n } from "@galatsa/i18n";
 import { wheelAction } from "@galatsa/player";
 import type { Editor, PointerInput } from "./editor.ts";
@@ -361,7 +362,7 @@ export function mountEditor(
 
   // Picking files (the context menu's "Insert a file"): a file input that is
   // never shown, accepting what the importers read.
-  const chooseFiles = (): void => {
+  const chooseFiles = (at?: Point): void => {
     const picker = document.createElement("input");
     picker.type = "file";
     picker.multiple = true;
@@ -371,7 +372,7 @@ export function mountEditor(
       const files = picker.files ? [...picker.files] : [];
       picker.remove();
       surface.focus({ preventScroll: true });
-      if (files.length > 0) void editor.importFiles(files);
+      if (files.length > 0) void editor.importFiles(files, at);
     });
     picker.addEventListener("cancel", () => picker.remove());
     document.body.append(picker);

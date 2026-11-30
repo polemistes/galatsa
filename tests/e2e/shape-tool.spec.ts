@@ -157,9 +157,14 @@ test("the shape tools draw with the mouse, with a preview, as one undo step", as
   // A line from where the drag starts to where it ends, turned its way.
   await page.keyboard.press("l");
   expect((await probe(page)).tool).toBe("galatsa.shape/line");
-  const a = at(box.width * 0.6, box.height * 0.7);
-  const b = at(box.width * 0.6 + 120, box.height * 0.7 - 90);
-  const middle = { x: box.width * 0.6 + 60, y: box.height * 0.7 - 45 };
+  // Whole page pixels: WebKit rounds mouse positions, so the probe in the
+  // middle must be where the line really is.
+  const a = {
+    x: Math.round(box.x + box.width * 0.6),
+    y: Math.round(box.y + box.height * 0.7),
+  };
+  const b = { x: a.x + 120, y: a.y - 90 };
+  const middle = { x: a.x + 60 - box.x, y: a.y - 45 - box.y };
   const before = await pixel(page, middle.x, middle.y);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();

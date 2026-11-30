@@ -132,6 +132,19 @@ export interface ToolHandler {
   drawOverlay?(ctx: DrawContext): void;
   /** The user picked another tool; drop any preview. */
   stop?(): void;
+  /**
+   * Whether a press of the primary button here would take something of the
+   * tool's own (a handle, a padlock, the box of the selection that a drag
+   * moves), not the canvas under it. The editor asks before it gives the
+   * press to the tool: a double click on such a place is not one on empty
+   * canvas (docs/adr/0019). Without it, nothing is the tool's own.
+   */
+  ownsPress?(event: ToolPointerEvent): boolean;
+  /**
+   * Something else took the user's attention (a context menu opened): hide
+   * what is shown only until the next press, such as a padlock (docs/adr/0019).
+   */
+  dismiss?(): void;
 }
 
 export interface ToolDefinition {

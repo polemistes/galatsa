@@ -99,4 +99,8 @@ export default {
   "screen-format.4x3": "4:3",
   "set-screen-format": "Endre skjermformatet",
   "set-screen-format.step": "skjermformat",
+
+  // On empty canvas and over the selection (F1-26).
+  "canvas.add-stop-from-view": "Legg utsnittet til i stien",
+  "selection.add-stops": "Legg til i stien",
 };

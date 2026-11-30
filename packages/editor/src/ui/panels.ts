@@ -130,11 +130,16 @@ export function foldedAfter(editor: Editor, before: readonly string[]): string[]
 /**
  * A store that tells of the changes that can change which panels are shown
  * and what they show: the editor's own except the camera and the pointer's
- * cursor, which change with every frame of a pan or a zoom, and every update
- * of the document.
+ * cursor, which change with every frame of a pan or a zoom, a press of the
+ * pointer and the size of the canvas; and every update of the document.
  */
 export function panelChanges(editor: Editor): Store {
-  const ignored: ReadonlySet<EditorChange> = new Set(["camera", "cursor"]);
+  const ignored: ReadonlySet<EditorChange> = new Set([
+    "camera",
+    "cursor",
+    "pointer",
+    "screen",
+  ]);
   return {
     subscribe(listener) {
       const stop = editor.subscribe((change) => {

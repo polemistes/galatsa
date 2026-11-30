@@ -9,7 +9,8 @@
 // element type says is its outline (an ellipse is not hit in its corners), and
 // `visible`, which asks the renderer's spatial index. What a click inside a
 // group selects is the editor's choice: the outermost group it is in, up to
-// the nearest frame. Locked elements are passed over by clicks.
+// the nearest frame. Locked elements are passed over by clicks, unless the
+// caller asks for them.
 
 import {
   GROUP_TYPE,
@@ -185,11 +186,12 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
       },
     },
     scene: {
-      elementAt(point, tolerance) {
+      elementAt(point, tolerance, options) {
         const screen = host.toScreen(point);
+        const locked = options?.locked === true;
         const hit = renderer.hitTest(screen.x, screen.y, {
           tolerance: tolerance * state.camera.zoom,
-          accept: (id) => !live.isLocked(id),
+          accept: (id) => locked || !live.isLocked(id),
         });
         return hit === null ? null : selectableFor(live, hit);
       },

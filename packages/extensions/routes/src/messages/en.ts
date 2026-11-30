@@ -101,4 +101,8 @@ export default {
   "screen-format.4x3": "4:3",
   "set-screen-format": "Change the screen format",
   "set-screen-format.step": "screen format",
+
+  // On empty canvas and over the selection (F1-26).
+  "canvas.add-stop-from-view": `Add the visible ${AREA} to the path`,
+  "selection.add-stops": "Add to the path",
 };

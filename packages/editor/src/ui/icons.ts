@@ -42,6 +42,13 @@ export const ICONS: { readonly [name: string]: string } = {
   "fold-start": "M14 6l-6 6 6 6M19 4v16",
   "unfold-start": "M10 6l6 6-6 6M5 4v16",
   "menu-down": "M7 10l5 5 5-5",
+  // The toolbar over the selection.
+  front: "M4 9h11v11H4ZM9 9V4h11v11h-5",
+  back: "M9 4h11v11H9ZM9 9H4v11h11v-5",
+  lock: "M6 11h12v10H6ZM8 11V7a4 4 0 0 1 8 0v4",
+  unlock: "M6 11h12v10H6ZM8 11V7a4 4 0 0 1 7.5-2",
+  delete: "M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6M14 10v6",
+  "route-add": "M3 18a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 18c6 0 4-8 8-9M18 3v6M15 6h6",
 };
 
 const DOT = "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0";

@@ -714,6 +714,8 @@ describe("the keys, the clipboard and the context menu", () => {
       [BASICS.moveIntoFrame, false],
       [BASICS.moveOutOfFrame, false],
       [RENAME_FRAME, false],
+      [BASICS.lock, false],
+      [BASICS.unlock, false],
       [BASICS.selectAll, true],
     ]);
   });

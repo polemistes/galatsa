@@ -123,4 +123,10 @@ export default {
   "panels.unfold": "Vis panelet: {name}",
   "present.label": "Presenter",
   "present.menu": "Flere måter å presentere på",
+
+  // Empty canvas and the toolbar over the selection (F1-26).
+  "canvasMenu.newFrame": "Ny ramme her",
+  "selectionBar.label": "Verktøy for utvalget",
+  "selectionBar.colorOf": "Farge: {field}",
+  "selectionBar.colorState": "Farge: {field} ({state})",
 };
