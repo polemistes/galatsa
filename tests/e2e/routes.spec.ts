@@ -281,9 +281,9 @@ test("paths and slides through the path panel, each action one undo step", async
   await page.mouse.move(box.x + 330, box.y + 180, { steps: 8 });
   await page.mouse.up();
   const dropped = Date.now();
-  await expect.poll(() => picture(page, 0), { timeout: 1000, intervals: [50] }).not.toBe(
-    before,
-  );
+  await expect
+    .poll(() => picture(page, 0), { timeout: 1000, intervals: [50] })
+    .not.toBe(before);
   expect(Date.now() - dropped).toBeLessThan(1000);
   const moved = await withEditor(
     page,
@@ -351,6 +351,17 @@ test("paths and slides through the path panel, each action one undo step", async
     .poll(async () => (await routes(page)).routes)
     .toEqual([[frameStop, viewStop]]);
   await expect(items.nth(0).getByRole("button", { name: /Intro/ })).toBeFocused();
+  // Ctrl+Z from the list takes the move back, and the keyboard stays on the slide.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => (await routes(page)).routes)
+    .toEqual([[viewStop, frameStop]]);
+  await expect(items.nth(1).getByRole("button", { name: /Intro/ })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect
+    .poll(async () => (await routes(page)).routes)
+    .toEqual([[frameStop, viewStop]]);
+  await expect(items.nth(0).getByRole("button", { name: /Intro/ })).toBeFocused();
   await page.keyboard.press("Alt+ArrowDown");
   await expect
     .poll(async () => (await routes(page)).routes)
@@ -358,9 +369,7 @@ test("paths and slides through the path panel, each action one undo step", async
   await page.keyboard.press("ArrowUp");
   await expect(items.nth(0).locator("button.slide")).toBeFocused();
   await page.keyboard.press("Delete");
-  await expect
-    .poll(async () => (await routes(page)).routes)
-    .toEqual([[frameStop]]);
+  await expect.poll(async () => (await routes(page)).routes).toEqual([[frameStop]]);
   // The slide stays: it is listed under the slides not in the path, and the cross
   // by the pointer does the same as Delete.
   await page.keyboard.press("ControlOrMeta+z");
@@ -523,7 +532,9 @@ test("paths and slides through the path panel, each action one undo step", async
   await expect(panel).toHaveCount(0);
   const unfold = page.getByRole("button", { name: "Show the panel: Paths" });
   await expect(unfold).toBeVisible();
-  await expect.poll(async () => (await surface.boundingBox())!.x).toBeLessThan(box.x - 100);
+  await expect
+    .poll(async () => (await surface.boundingBox())!.x)
+    .toBeLessThan(box.x - 100);
   await unfold.click();
   await expect(panel).toBeVisible();
   await expect.poll(async () => (await surface.boundingBox())!.x).toBe(box.x);
@@ -563,13 +574,10 @@ test("the panels' widths and the folded path panel are kept after a reload", asy
   await expect(panel).toHaveCount(0);
 
   await page.reload();
-  await page.waitForFunction(
-    () =>
-      Boolean(
-        (
-          window as unknown as { galatsaDev?: { editor(): unknown } }
-        ).galatsaDev?.editor(),
-      ),
+  await page.waitForFunction(() =>
+    Boolean(
+      (window as unknown as { galatsaDev?: { editor(): unknown } }).galatsaDev?.editor(),
+    ),
   );
   await expect(page.getByRole("button", { name: "Show the panel: Paths" })).toBeVisible();
   await expect(panel).toHaveCount(0);

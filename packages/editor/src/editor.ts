@@ -151,7 +151,14 @@ export interface PointerInput {
   readonly metaKey: boolean;
 }
 
-export type EditorChange = StateChange | "tool" | "cursor" | "notice" | "text";
+export type EditorChange =
+  | StateChange
+  | "tool"
+  | "cursor"
+  | "notice"
+  | "text"
+  /** A presentation started or ended (what can be run changes with it). */
+  | "presenting";
 
 /**
  * Presents the editor's document: starts the player and returns how to end
@@ -1186,6 +1193,7 @@ export class Editor {
         over = true;
         this.#presenting = null;
         this.focusCanvas();
+        this.#emit("presenting");
       });
     } catch (error) {
       // The player could not start (it leaves nothing in the page): say so.
@@ -1194,6 +1202,7 @@ export class Editor {
       return false;
     }
     this.#presenting = over ? null : running;
+    if (this.#presenting !== null) this.#emit("presenting");
     return this.#presenting !== null;
   }
 

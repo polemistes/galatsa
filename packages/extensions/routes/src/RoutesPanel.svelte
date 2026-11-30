@@ -165,8 +165,22 @@
     const route = model.route;
     if (route === null) return;
     const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    const mod = (event.ctrlKey || event.metaKey) && !event.altKey;
+    const key = event.key.toLowerCase();
     let handled = true;
-    if (plain && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+    if (mod && key === "z") {
+      // Undo and redo work here too, after a slide was moved with the keyboard.
+      context.run(event.shiftKey ? REDO : UNDO);
+      void focusSlide(slide.entry);
+    } else if (mod && !event.shiftKey && key === "y") {
+      context.run(REDO);
+      void focusSlide(slide.entry);
+    } else if (plain && !event.altKey && event.key === "Escape") focusCanvas();
+    else if (
+      plain &&
+      event.altKey &&
+      (event.key === "ArrowUp" || event.key === "ArrowDown")
+    ) {
       // Moving keeps the keyboard on the slide, so it can be moved again.
       const to = index + (event.key === "ArrowUp" ? -1 : 1);
       if (to >= 0 && to < slides.length)
@@ -185,10 +199,12 @@
       !event.altKey &&
       (event.key === "Delete" || event.key === "Backspace")
     ) {
+      // The next slide takes the list's place in the Tab order; the canvas
+      // gets the keyboard, so Ctrl+Z takes the slide back at once.
       const next = slides[index + 1] ?? slides[index - 1];
       run(ROUTES.removeVisit, { route, entry: slide.entry });
-      if (next !== undefined) void focusSlide(next.entry);
-      else focusCanvas();
+      if (next !== undefined) focusEntry = next.entry;
+      focusCanvas();
     } else handled = false;
     if (handled) {
       event.preventDefault();
@@ -199,6 +215,10 @@
   // -------------------------------------------------------------------------
   // The list: dragging a slide to another place
   // -------------------------------------------------------------------------
+
+  /** The basics' undo and redo (docs/adr/0005, section 12.1). */
+  const UNDO = "galatsa.basics/undo";
+  const REDO = "galatsa.basics/redo";
 
   /** Pixels a press must move before it is a drag. */
   const DRAG_START = 5;

@@ -71,7 +71,11 @@
   }
 
   function moreKey(event: KeyboardEvent): void {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "Escape" && presentOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      closePresentMenu(true);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       void openPresentMenu(true);
     }
@@ -268,7 +272,7 @@
           aria-label={t("editor:present.menu")}
           title={t("editor:present.menu")}
           onclick={() =>
-            presentOpen ? closePresentMenu(false) : void openPresentMenu(false)}
+            presentOpen ? closePresentMenu(false) : void openPresentMenu(true)}
           onkeydown={moreKey}
         >
           <Icon path={ICONS["menu-down"]!} />

@@ -39,7 +39,7 @@ At the top: the path shown, a list to choose another, its name, "New path" and "
 - **A click** chooses the slide and flies there, as before.
 - **A drag** up or down (5 pixels before it starts) moves the slide: a line shows where it lands, the list scrolls near its ends, and letting go runs `move-visit` once, one undo step; the gaps on either side of the slide leave it where it is (no step).
 - **The cross** by the pointer (on hover or keyboard focus) takes the slide out of the path (`remove-visit`). The slide is not deleted, so the warning of E9 does not apply.
-- **The keyboard.** The list is one stop in the Tab order (a roving tab index): ↑ and ↓, Home and End go between the slides, Enter chooses one, Alt+↑ and Alt+↓ move it, Delete and Backspace take it out of the path. Moving a slide keeps the keyboard on it, so it can be moved again; the other actions give the canvas the keyboard back, as in [0013](0013-routes-and-stops.md).
+- **The keyboard.** The list is one stop in the Tab order (a roving tab index): ↑ and ↓, Home and End go between the slides, Enter chooses one, Alt+↑ and Alt+↓ move it, Delete and Backspace take it out of the path. Moving a slide keeps the keyboard on it, so it can be moved again, and Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y undo and redo from the list; Escape gives the canvas the keyboard. The other actions give the canvas the keyboard back, as in [0013](0013-routes-and-stops.md), so Ctrl+Z works at once.
 
 ### The chosen slide in the properties column
 
