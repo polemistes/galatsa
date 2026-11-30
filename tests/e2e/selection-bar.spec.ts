@@ -262,7 +262,7 @@ test("a right click on empty canvas opens the canvas's menu", async ({ page }) =
     rect: { x: 400, y: 350, w: 300, h: 200 },
     parent: null,
   });
-  await page.mouse.click(at(900, 100).x, at(900, 100).y);
+  await page.mouse.click(at(300, 60).x, at(300, 60).y);
   expect(await selection(page)).toEqual([]);
   await rightClick(450, 400);
   expect(await selection(page)).toEqual([]);

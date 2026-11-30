@@ -124,15 +124,16 @@
   );
 
   let bandHeight = $state(0);
-  let startOuter = $state(0);
-  let endOuter = $state(0);
   let zoomWidth = $state(0);
   const insets = $derived(
     shell
       ? {
           top: bandHeight,
-          left: startState === "none" ? 0 : startOuter,
-          right: endOuter,
+          // The columns' widths as set, borders included, not as measured: a
+          // measurement would move the canvas while the browser is telling
+          // of sizes (a ResizeObserver loop).
+          left: startState === "open" ? startWidth : startState === "folded" ? STRIP : 0,
+          right: endWidth,
         }
       : { top: 0, left: 0, right: 0 },
   );
@@ -182,7 +183,6 @@
           class="column start"
           class:folded={startState === "folded"}
           style:width={startState === "open" ? `${startWidth}px` : undefined}
-          bind:offsetWidth={startOuter}
         >
           {#if startState === "open"}
             <div class="scroll start-scroll">
@@ -221,7 +221,7 @@
           {/if}
         </div>
       {/if}
-      <div class="column end" style:width="{endWidth}px" bind:offsetWidth={endOuter}>
+      <div class="column end" style:width="{endWidth}px">
         <div class="scroll">
           <Properties {editor} />
           <Panels {editor} column="end" />
