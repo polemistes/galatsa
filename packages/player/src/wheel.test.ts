@@ -81,10 +81,22 @@ describe("what the wheel does", () => {
     );
   });
 
+  it("zooms with Ctrl and Shift, which browsers may turn sideways", () => {
+    for (const navigation of ["mouse", "trackpad"] as const)
+      expect(
+        wheelAction(
+          wheel(-100, 0, { ctrlKey: true, shiftKey: true }),
+          navigation,
+          1000,
+          800,
+        ),
+      ).toEqual(zoom(-100));
+  });
+
   it("does nothing for an event without movement", () => {
     expect(wheelAction(wheel(0, 0), "mouse", 1000, 800)).toEqual({ kind: "none" });
     expect(wheelAction(wheel(0, 0), "trackpad", 1000, 800)).toEqual({ kind: "none" });
-    expect(wheelAction(wheel(3, 0, { ctrlKey: true }), "mouse", 1000, 800)).toEqual({
+    expect(wheelAction(wheel(0, 0, { ctrlKey: true }), "mouse", 1000, 800)).toEqual({
       kind: "none",
     });
   });

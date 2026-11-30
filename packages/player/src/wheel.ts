@@ -74,8 +74,11 @@ export function wheelAction(
   height: number,
 ): WheelAction {
   let { dx, dy } = wheelPixels(e, width, height);
-  if (e.ctrlKey || e.metaKey)
-    return dy === 0 ? { kind: "none" } : { kind: "zoom", factor: wheelZoomFactor(dy) };
+  if (e.ctrlKey || e.metaKey) {
+    // With Shift too, browsers may turn the wheel sideways: that zooms as well.
+    const d = dy !== 0 ? dy : dx;
+    return d === 0 ? { kind: "none" } : { kind: "zoom", factor: wheelZoomFactor(d) };
+  }
   // Shift and a mouse wheel move the view sideways; most browsers already
   // turn the movement, some do not.
   if (e.shiftKey && dx === 0) [dx, dy] = [dy, 0];
