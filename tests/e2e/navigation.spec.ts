@@ -467,6 +467,30 @@ test("a presentation follows the setting Navigation", async ({ page, browserName
   expect(errors, browserName).toEqual([]);
 });
 
+test("on a narrow canvas the document's bar and the zoom controls do not overlap", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 560, height: 500 });
+  await open(page);
+  const bar = page.locator(".galatsa-save-status").locator("..");
+  const zoom = page.getByRole("toolbar", { name: "Zoom" });
+  await expect(zoom).toBeVisible();
+  // A long status line, as a long message would make it.
+  await page.evaluate(() => {
+    document.querySelector(".galatsa-save-status")!.textContent =
+      "A status line long enough to reach across the whole canvas and further";
+  });
+  await expect(bar).toBeVisible();
+  const a = (await bar.boundingBox())!;
+  const b = (await zoom.boundingBox())!;
+  const apart =
+    a.x + a.width <= b.x ||
+    b.x + b.width <= a.x ||
+    a.y + a.height <= b.y ||
+    b.y + b.height <= a.y;
+  expect(apart, JSON.stringify({ a, b })).toBe(true);
+});
+
 test("two tabs share the settings: neither undoes the other's change", async ({
   page,
   context,

@@ -78,7 +78,11 @@
     position: absolute;
     left: calc(var(--galatsa-stage-left, 0px) + 8px);
     bottom: 8px;
-    max-width: calc(100% - 16px);
+    /* Beside the zoom controls at the lower right corner, never under them. */
+    box-sizing: border-box;
+    max-width: calc(
+      100% - var(--galatsa-stage-left, 0px) - var(--galatsa-corner-right, 0px) - 16px
+    );
     display: flex;
     flex-wrap: wrap;
     gap: 8px;

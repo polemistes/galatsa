@@ -18,7 +18,16 @@
   import { translator, Watched, type Store } from "./reactive.ts";
   import { shortcutText } from "./toolbar.ts";
 
-  let { editor, settings }: { editor: Editor; settings: UserSettings } = $props();
+  let {
+    editor,
+    settings,
+    width = $bindable(0),
+  }: {
+    editor: Editor;
+    settings: UserSettings;
+    /** The controls' width, for what shares the canvas's lower edge with them. */
+    width?: number;
+  } = $props();
 
   const t = $derived(translator(editor.i18n));
   const navigation = $derived(
@@ -115,6 +124,7 @@
   role="toolbar"
   aria-label={t("editor:zoom.label")}
   bind:this={bar}
+  bind:offsetWidth={width}
 >
   <div class="group" role="group" aria-label={t("editor:settings.navigation")}>
     {#each CHOICES as choice (choice.id)}

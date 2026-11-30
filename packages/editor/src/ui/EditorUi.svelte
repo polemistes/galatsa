@@ -35,6 +35,7 @@
   );
   let bandHeight = $state(0);
   let sideWidth = $state(0);
+  let zoomWidth = $state(0);
   const insets = $derived(
     shell ? { top: bandHeight, left: sideWidth } : { top: 0, left: 0 },
   );
@@ -47,6 +48,7 @@
   class="layer"
   style:--galatsa-stage-top="{insets.top}px"
   style:--galatsa-stage-left="{insets.left}px"
+  style:--galatsa-corner-right="{shell ? zoomWidth + 16 : 0}px"
 >
   {#if appState.noStorage}
     <div role="alert" class="card corner">{t("editor:status.noStorage")}</div>
@@ -69,7 +71,11 @@
       <div class="sidebar" bind:offsetWidth={sideWidth}>
         <Properties editor={appState.editor} />
       </div>
-      <ZoomControls editor={appState.editor} settings={app.settings} />
+      <ZoomControls
+        editor={appState.editor}
+        settings={app.settings}
+        bind:width={zoomWidth}
+      />
     {/key}
   {/if}
   {#if appState.editor !== null}
