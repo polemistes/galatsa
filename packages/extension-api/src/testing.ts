@@ -9,7 +9,6 @@ import type { AssetId, Rect } from "@galatsa/core";
 export { createTestServices, type TestServices } from "./testing-services.ts";
 import type { MessageValues } from "@galatsa/i18n";
 import type {
-  Color,
   DetailLevel,
   DrawContext,
   ImageState,
@@ -19,11 +18,17 @@ import type {
   TextLayout,
   TextStyle,
 } from "./draw.ts";
+import type { Fill } from "./fill.ts";
 import type { Label } from "./ids.ts";
 
 /** One recorded drawing call. */
 export type DrawCall =
-  | { readonly op: "fill"; readonly path: readonly string[]; readonly color: Color }
+  | {
+      readonly op: "fill";
+      readonly path: readonly string[];
+      readonly color: Fill;
+      readonly box?: Rect;
+    }
   | {
       readonly op: "stroke";
       readonly path: readonly string[];
@@ -109,7 +114,8 @@ export function createRecordingDrawContext(
     scale: options.scale ?? 1,
     detail: options.detail ?? "full",
     createPath,
-    fill: (path, color) => calls.push({ op: "fill", path: opsOf(path), color }),
+    fill: (path, color, box) =>
+      calls.push({ op: "fill", path: opsOf(path), color, ...(box ? { box } : {}) }),
     stroke: (path, style) => calls.push({ op: "stroke", path: opsOf(path), style }),
     withOpacity: (alpha, draw) => {
       calls.push({ op: "begin-opacity", alpha });

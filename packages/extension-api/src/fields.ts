@@ -23,7 +23,18 @@ export type Control =
       /** Unit shown after the value, as a label ("examples:unit.px"). */
       readonly unit?: Label;
     }
+  /**
+   * A colour ("#rrggbb"), with the program's colour picker: the
+   * presentation's palette first, then any colour, and "None" (null) where
+   * `allowNone` says so.
+   */
   | { readonly kind: "color"; readonly allowNone?: boolean }
+  /**
+   * A fill (fill.ts): a colour, or a gradient between two colours,
+   * straight or round, with the same picker; "None" (null) where `allowNone`
+   * says so.
+   */
+  | { readonly kind: "fill"; readonly allowNone?: boolean }
   | { readonly kind: "select"; readonly options: readonly SelectOption[] }
   | { readonly kind: "toggle" }
   | { readonly kind: "text"; readonly multiline?: boolean };

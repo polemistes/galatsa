@@ -26,6 +26,22 @@ export interface Call {
   readonly args: readonly unknown[];
 }
 
+/** A gradient made by the recording context, with its colour stops. */
+export class RecordedGradient implements CanvasGradient {
+  readonly kind: "linear" | "radial";
+  readonly args: readonly number[];
+  readonly stops: Array<[number, string]> = [];
+
+  constructor(kind: "linear" | "radial", args: readonly number[]) {
+    this.kind = kind;
+    this.args = args;
+  }
+
+  addColorStop(offset: number, color: string): void {
+    this.stops.push([offset, color]);
+  }
+}
+
 /** A 2D context that records what it is told and draws nothing. */
 export class RecordingContext implements Canvas2D {
   calls: Call[] = [];
@@ -161,6 +177,23 @@ export class RecordingContext implements Canvas2D {
   }
   closePath(): void {
     this.#call("closePath");
+  }
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): CanvasGradient {
+    const gradient = new RecordedGradient("linear", [x0, y0, x1, y1]);
+    this.#call("createLinearGradient", x0, y0, x1, y1);
+    return gradient;
+  }
+  createRadialGradient(
+    x0: number,
+    y0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    r1: number,
+  ): CanvasGradient {
+    const gradient = new RecordedGradient("radial", [x0, y0, r0, x1, y1, r1]);
+    this.#call("createRadialGradient", x0, y0, r0, x1, y1, r1);
+    return gradient;
   }
   fill(rule?: CanvasFillRule): void {
     this.#call("fill", rule);

@@ -188,7 +188,9 @@ function colorField(editor: Editor): SelectionColor | null {
   if (sections.length !== 1) return null;
   const section = sections[0]!;
   if (section.ids.length !== editor.selection.length) return null;
-  const field = section.fields.find((f) => f.control.kind === "color");
+  const field = section.fields.find(
+    (f) => f.control.kind === "color" || f.control.kind === "fill",
+  );
   if (field === undefined) return null;
   // A value other than the first element's: a command refuses a change that
   // changes nothing.

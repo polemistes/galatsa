@@ -350,6 +350,33 @@ describe("commands", () => {
     expect(t.element(a).data).toMatchObject({ kind: "rect", fill: DEFAULT_STYLE.fill });
   });
 
+  it("writes a gradient as the fill, in lower case, as one undo step", () => {
+    const t = setup();
+    const a = t.must<ElementId>(SHAPE_INSERT, { kind: "rect", x: 0, y: 0, w: 10, h: 10 });
+    const steps = t.undo.undoStack.length;
+    t.must(SHAPE_SET, {
+      ids: [a],
+      key: "fill",
+      value: { kind: "radial", from: "#FFFFFF", to: "#2563EB" },
+    });
+    expect(t.undo.undoStack.length).toBe(steps + 1);
+    expect(t.element(a).data["fill"]).toEqual({
+      kind: "radial",
+      from: "#ffffff",
+      to: "#2563eb",
+    });
+    // A gradient as the outline is not allowed: an outline is one colour.
+    expect(
+      t.run(SHAPE_SET, {
+        ids: [a],
+        key: "stroke",
+        value: { kind: "radial", from: "#ffffff", to: "#000000" },
+      }),
+    ).toMatchObject({ ok: false, reason: "disabled" });
+    t.undo.undo();
+    expect(t.element(a).data["fill"]).toBe(DEFAULT_STYLE.fill);
+  });
+
   it("refuses values the data does not allow, unknown keys and things that are not shapes", () => {
     const t = setup();
     const a = t.must<ElementId>(SHAPE_INSERT, { kind: "rect", x: 0, y: 0, w: 10, h: 10 });
@@ -363,6 +390,16 @@ describe("commands", () => {
     for (const args of [
       { ids: [a], key: "opacity", value: 7 },
       { ids: [a], key: "fill", value: "blue" },
+      {
+        ids: [a],
+        key: "fill",
+        value: { kind: "linear", from: "#000000", to: "#ffffff" },
+      },
+      {
+        ids: [a],
+        key: "fill",
+        value: { kind: "linear", from: "#000000", to: "#ffffff", angle: 400 },
+      },
       { ids: [a], key: "kind", value: "star" },
       { ids: [a], key: "colour", value: "#000000" },
       { ids: [a], key: "fill" },
@@ -750,7 +787,12 @@ describe("drawing", () => {
     shapeView.draw(model, ctx, box(10, 20));
     expect(ctx.calls).toEqual([
       { op: "begin-opacity", alpha: 0.5 },
-      { op: "fill", path: ["rect(0,0,10,20)"], color: "#111111" },
+      {
+        op: "fill",
+        path: ["rect(0,0,10,20)"],
+        color: "#111111",
+        box: { x: 0, y: 0, w: 10, h: 20 },
+      },
       {
         op: "stroke",
         path: ["rect(0,0,10,20)"],
@@ -758,6 +800,18 @@ describe("drawing", () => {
       },
       { op: "end-opacity" },
     ]);
+  });
+
+  it("fills with a gradient over the shape's box", () => {
+    const ctx = createRecordingDrawContext();
+    const fill = { kind: "linear", from: "#111111", to: "#eeeeee", angle: 45 };
+    const { model, reports } = read({ kind: "ellipse", fill, stroke: null });
+    expect(reports).toEqual([]);
+    shapeView.draw(model, ctx, box(30, 10));
+    expect(ctx.calls.find((c) => c.op === "fill")).toMatchObject({
+      color: fill,
+      box: { x: 0, y: 0, w: 30, h: 10 },
+    });
   });
 
   it("does not fill a line, and rounds corners only up to half the shorter side", () => {
