@@ -307,12 +307,27 @@ export interface FrameElement extends ElementBase {
   size: Size;
 }
 
+/**
+ * A fill (docs/adr/0021): a colour "#rrggbb" or "#rrggbbaa", or a gradient
+ * between two such colours, straight (angle in degrees, 0 up, clockwise) or
+ * round. The extension interface reads and checks it (`readFill`, `Fill`).
+ */
+export type FillValue =
+  | string
+  | {
+      readonly kind: "linear";
+      readonly from: string;
+      readonly to: string;
+      readonly angle: number;
+    }
+  | { readonly kind: "radial"; readonly from: string; readonly to: string };
+
 /** Keys of a frame's `data` defined by core. Others may be added later. */
 export interface FrameData {
   /** Clip children to the frame's rectangle. */
   clip?: boolean;
-  /** CSS color of the background, or null for none. */
-  fill?: string | null;
+  /** The background: a fill, or null for none. */
+  fill?: FillValue | null;
   /** CSS color of the outline, or null for none. */
   stroke?: string | null;
 }

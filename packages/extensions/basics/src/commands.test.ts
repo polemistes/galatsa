@@ -5,7 +5,7 @@
 // elements of a missing extension, types that forbid it, bad arguments).
 
 import { GROUP_TYPE, type ElementId, type Fragment } from "@galatsa/core";
-import { forkDoc, setLocked, syncDocs } from "@galatsa/core/ydoc";
+import { forkDoc, setData, setLocked, syncDocs, toSnapshot } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import { BASICS, DUPLICATE_OFFSET, readFragment, type PasteOutcome } from "./index.ts";
 import {
@@ -776,12 +776,32 @@ describe("copy and paste", () => {
     refused(t, BASICS.paste, { fragment: junk });
     expect(readFragment(junk).problems).toEqual([
       `elements.${id}.data: clip: must be a boolean`,
-      `elements.${id}.data: fill: must be a colour or null`,
+      `elements.${id}.data: fill: must be a colour, a gradient or null`,
       `elements.${id}.data: junk: not a key of a frame`,
     ]);
     t.must(BASICS.paste, {
-      fragment: withData({ clip: true, fill: "#fff", stroke: null }),
+      fragment: withData({ clip: true, fill: "#ffffff", stroke: null }),
     });
+    // A CSS colour that is not a fill (docs/adr/0021) is refused.
+    for (const fill of [
+      "#fff",
+      "red",
+      { kind: "linear", from: "#000000", to: "#ffffff" },
+    ])
+      expect(readFragment(withData({ fill })).problems).toEqual([
+        `elements.${id}.data: fill: must be a colour, a gradient or null`,
+      ]);
+  });
+
+  it("copies and pastes a frame filled with a gradient", () => {
+    const t = setupBasics();
+    const f = t.frame(0, 0);
+    const gradient = { kind: "linear", from: "#0f172a", to: "#38bdf8", angle: 90 };
+    setData(t.doc, f, "fill", gradient);
+    const fragment = t.must<Fragment>(BASICS.copy, { ids: [f] });
+    expect(readFragment(JSON.parse(JSON.stringify(fragment))).problems).toEqual([]);
+    const pasted = t.must<{ ids: string[] }>(BASICS.paste, { fragment, dx: 10, dy: 10 });
+    expect(toSnapshot(t.doc).elements[pasted.ids[0]!]!.data["fill"]).toEqual(gradient);
   });
 });
 
