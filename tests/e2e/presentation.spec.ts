@@ -1162,8 +1162,28 @@ test("losing full screen goes on in the window with a button back; the black scr
 test("when the system asks for reduced motion, the editor and the presentation say why the camera does not fly", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const { made, errors } = await open(page);
+  const status = page.locator(".gp-status");
+  const systemSays =
+    "Reduced motion is on because the system asks for less motion. M turns it off.";
+
+  // Without reduced motion nothing is said at the start; when the system
+  // switches it on during the presentation, that is said.
+  await present(page);
+  await expect(player(page).locator(".gp-motion")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(status).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(status).toHaveText(systemSays);
+  await expect(player(page).locator(".gp-motion")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await end(page);
+
   const notice = page.locator(".galatsa-editor-notice");
   // While editing: the first jump to a slide that would have flown says why.
   const goTo = (stop: string) =>
@@ -1181,9 +1201,7 @@ test("when the system asks for reduced motion, the editor and the presentation s
 
   // In the presentation: said at the start, and the toggle shows it is on.
   await present(page);
-  await expect(page.locator(".gp-status")).toHaveText(
-    "Reduced motion is on because the system asks for less motion. M turns it off.",
-  );
+  await expect(status).toHaveText(systemSays);
   await expect(player(page).locator(".gp-motion")).toHaveAttribute(
     "aria-pressed",
     "true",

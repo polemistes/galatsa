@@ -30,6 +30,7 @@ import {
 import {
   DEFAULT_COMFORT_PREFERENCES,
   fly,
+  reducedBySystem,
   resolveComfort,
   type ComfortPreferences,
 } from "@galatsa/extension-transitions";
@@ -183,6 +184,16 @@ export class Presentation {
     const picture = this.#playback.picture(now);
     this.#settle(now);
     return picture;
+  }
+
+  /**
+   * Reduced motion is on because the system asks for it: the user's
+   * preference follows the system, the system's setting is on, and the
+   * presenter has not chosen. The player then says so, so that a cross-fade
+   * where a flight was expected is never left unexplained.
+   */
+  get reducedBySystem(): boolean {
+    return this.#choice === null && reducedBySystem(this.#preferences, this.#system);
   }
 
   /** True while the camera is in motion: more frames are to be drawn. */

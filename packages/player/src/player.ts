@@ -11,8 +11,6 @@
 import type { CameraView, ElementId, RouteId } from "@galatsa/core";
 import type { ViewHost } from "@galatsa/extension-api";
 import {
-  DEFAULT_COMFORT_PREFERENCES,
-  reducedBySystem,
   watchSystemReducedMotion,
   type ComfortPreferences,
 } from "@galatsa/extension-transitions";
@@ -218,7 +216,10 @@ function start(
 
   const motion = watchSystemReducedMotion(
     typeof win.matchMedia === "function" ? (query) => win.matchMedia(query) : undefined,
-    (reduced) => presentation.setSystemReducedMotion(reduced),
+    (reduced) => {
+      presentation.setSystemReducedMotion(reduced);
+      if (reduced) sayReducedBySystem();
+    },
   );
   undo.push(() => motion.dispose());
   const presentation = new Presentation({
@@ -279,6 +280,15 @@ function start(
       statusTimer = win.setTimeout(() => {
         status.hidden = true;
       }, ms);
+  };
+  /**
+   * Says that reduced motion is on because the system asks for it, at the
+   * start and when the system switches it on: a cross-fade where the camera
+   * would have flown is never left unexplained.
+   */
+  const sayReducedBySystem = (): void => {
+    if (presentation.reducedBySystem)
+      say(t("status.motion.system", { key: "M" }), false, 2 * STATUS_MS);
   };
 
   const withKey = (label: string, key: string): string => t("with-key", { label, key });
@@ -913,13 +923,7 @@ function start(
   if (stopWatching) undo.push(stopWatching);
   if (options.fullscreen) enterFullscreen();
   update();
-  // Reduced motion because the system asks for it: said at the start, so a
-  // cross-fade where the camera would have flown is never left unexplained.
-  if (
-    presentation.state.reducedMotion &&
-    reducedBySystem(options.preferences ?? DEFAULT_COMFORT_PREFERENCES, motion.reduced())
-  )
-    say(t("status.motion.system", { key: "M" }), false, 2 * STATUS_MS);
+  sayReducedBySystem();
   wake();
   root.focus({ preventScroll: true });
   kick();

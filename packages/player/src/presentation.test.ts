@@ -711,6 +711,34 @@ describe("comfort", () => {
     expect(p.state.reducedMotion).toBe(false);
   });
 
+  it("knows when reduced motion is the system's doing, for the player to say so", () => {
+    // At the start, and when the system switches it on during the presentation.
+    const { p } = setup();
+    expect(p.reducedBySystem).toBe(false);
+    p.setSystemReducedMotion(true);
+    expect(p.reducedBySystem).toBe(true);
+    // The presenter's own choice is not the system's doing, either way.
+    p.setReducedMotion(true);
+    expect(p.reducedBySystem).toBe(false);
+    p.setReducedMotion(false);
+    expect(p.reducedBySystem).toBe(false);
+    p.setReducedMotion(null);
+    expect(p.reducedBySystem).toBe(true);
+    p.setSystemReducedMotion(false);
+    expect(p.reducedBySystem).toBe(false);
+    expect(setup(document(), { systemReducedMotion: true }).p.reducedBySystem).toBe(true);
+    // The user chose: reduced motion always, or never. Then nothing is said.
+    for (const motion of ["reduce", "allow"] as const)
+      for (const systemReducedMotion of [false, true]) {
+        const { p: chosen } = setup(document(), {
+          systemReducedMotion,
+          preferences: { motion, durationScale: 1 },
+        });
+        expect(chosen.state.reducedMotion).toBe(motion === "reduce");
+        expect(chosen.reducedBySystem).toBe(false);
+      }
+  });
+
   it("stops a flight where it is when reduced motion is switched on, and fades to the goal", () => {
     const { p, run, clock, viewOf, source } = setup();
     p.next();
