@@ -276,6 +276,30 @@ describe("into and out of frames", () => {
     expect(frameAt(t.doc, { x: 2075, y: 50 })).toBe(a);
   });
 
+  it("finds an ellipse only inside its ellipse, and nothing where a clipping ellipse cuts it away", () => {
+    const t = setupBasics();
+    const oval = t.frame(0, 0, 300, 200);
+    setData(t.doc, oval, "style", "ellipse");
+    expect(frameAt(t.doc, { x: 150, y: 100 })).toBe(oval);
+    expect(frameAt(t.doc, { x: 5, y: 5 })).toBeNull();
+    // A frame in its corner, inside it: found there while the ellipse does not clip.
+    const inner = t.frame(0, 0, 40, 40, oval);
+    expect(frameAt(t.doc, { x: 5, y: 5 })).toBe(inner);
+    setData(t.doc, oval, "clip", true);
+    expect(frameAt(t.doc, { x: 5, y: 5 })).toBeNull();
+    // A clipping ellipse two levels up cuts away too.
+    const middle = t.frame(0, 0, 300, 200, oval);
+    const deep = t.frame(0, 0, 300, 200, middle);
+    expect(frameAt(t.doc, { x: 150, y: 100 })).toBe(deep);
+    expect(frameAt(t.doc, { x: 295, y: 195 })).toBeNull();
+    // Moving into the frame under the elements: not from the clipped corner.
+    const s = t.shape(290, 185, 6, 6);
+    refused(t, BASICS.moveIntoFrame, { ids: [s] });
+    const c = t.shape(140, 90, 6, 6);
+    oneStep(t, BASICS.moveIntoFrame, { ids: [c] });
+    expect(t.resolver().logicalParentOf(c)).toBe(deep);
+  });
+
   it("moves into another container with the move, as a drag does: one step, one place", () => {
     const t = setupBasics();
     const f = t.frame(100, 100, 200, 200);

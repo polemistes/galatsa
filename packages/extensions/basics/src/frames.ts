@@ -36,6 +36,7 @@ import {
   MAX_FRAME_STROKE_WIDTH,
   defineCommand,
   frameValueProblem,
+  insideFrameShape,
   isBackground,
   isFrameStyle,
   normalizeFill,
@@ -108,16 +109,19 @@ export function frameIds(doc: Y.Doc): ElementId[] {
   return out;
 }
 
-/** Whether a frame draws its contents only inside its box (`data.clip`). */
-function clips(doc: Y.Doc, id: ElementId): boolean {
+/**
+ * The keys of a frame's data that say where it can be seen and found:
+ * whether it clips what is in it (`data.clip`) and whether it is an ellipse.
+ */
+function frameShapeOf(doc: Y.Doc, id: ElementId): { clip: boolean; ellipse: boolean } {
   const record = roots(doc).elements.get(id) as YRecord;
   const data = typeof record?.get === "function" ? record.get("data") : undefined;
-  if (data === null || typeof data !== "object") return false;
-  const clip =
+  if (data === null || typeof data !== "object") return { clip: false, ellipse: false };
+  const read = (key: string): unknown =>
     typeof (data as YRecord)?.get === "function"
-      ? (data as { get(key: string): unknown }).get("clip")
-      : (data as { clip?: unknown }).clip;
-  return clip === true;
+      ? (data as { get(key: string): unknown }).get(key)
+      : (data as { [key: string]: unknown })[key];
+  return { clip: read("clip") === true, ellipse: read("style") === "ellipse" };
 }
 
 /** A frame elements can be put into, as the user sees it. */
@@ -127,6 +131,12 @@ export interface OpenFrame {
   readonly box: Rect;
   /** Where it can be seen: inside every clipping frame around it (root space); null for everywhere. */
   readonly visible: Rect | null;
+  /**
+   * Boxes (root space) whose ellipse must hold a point for it to be in the
+   * frame (docs/adr/0022): its own, if it is an ellipse, and those of the
+   * clipping ellipses around it, whose corners are clipped away.
+   */
+  readonly ellipses: readonly Rect[];
 }
 
 function intersect(a: Rect, b: Rect): Rect {
@@ -189,31 +199,47 @@ export function openFrames(
     if (r.isGone(id) || r.isLocked(id) || skip(id)) continue;
     const at = r.worldOrigin(id);
     let visible: Rect | null = null;
+    const ellipses: Rect[] = [];
     for (let p = r.parentOf(id); p !== null; p = r.parentOf(p)) {
-      if (!isFrame(r, p) || r.isGone(p) || !clips(doc, p)) continue;
+      if (!isFrame(r, p) || r.isGone(p)) continue;
+      const shape = frameShapeOf(doc, p);
+      if (!shape.clip) continue;
       const s = r.get(p)!.size;
       if (s === undefined) continue;
       const o = r.worldOrigin(p);
       const box = { x: o.x, y: o.y, w: s.w, h: s.h };
       visible = visible === null ? box : intersect(visible, box);
+      if (shape.ellipse) ellipses.push(box);
     }
     const box = { x: at.x, y: at.y, w: size.w, h: size.h };
-    out.push({ frame: { id, box, visible }, path: drawingPath(r, id) });
+    if (frameShapeOf(doc, id).ellipse) ellipses.push(box);
+    out.push({ frame: { id, box, visible, ellipses }, path: drawingPath(r, id) });
   }
   out.sort((a, b) => comparePaths(a.path, b.path));
   return out.map((o) => o.frame);
 }
 
+/** Whether the ellipse inside a box holds a point, its edge included. */
+function inEllipse(box: Rect, p: Point): boolean {
+  return insideFrameShape("ellipse", box.w, box.h, p.x - box.x, p.y - box.y);
+}
+
 /**
  * The frame on top at a point (root space): the frontmost in drawing order
- * whose box holds the point where it can be seen, or null for the canvas. A
- * frame inside another one is found also where it reaches out of it, and
- * frames inside groups are found too.
+ * whose shape holds the point where it can be seen, or null for the canvas.
+ * An ellipse is found only inside its ellipse, and nothing is found where a
+ * clipping ellipse around it cuts it away (docs/adr/0022), so nothing is
+ * put where it could not be seen. A frame inside another one is found also
+ * where it reaches out of it, and frames inside groups are found too.
  */
 export function topFrameAt(frames: readonly OpenFrame[], point: Point): ElementId | null {
   for (let i = frames.length - 1; i >= 0; i--) {
     const f = frames[i]!;
-    if (holds(f.box, point) && (f.visible === null || holds(f.visible, point)))
+    if (
+      holds(f.box, point) &&
+      (f.visible === null || holds(f.visible, point)) &&
+      f.ellipses.every((e) => inEllipse(e, point))
+    )
       return f.id;
   }
   return null;
