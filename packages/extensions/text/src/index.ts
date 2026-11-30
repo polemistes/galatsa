@@ -761,7 +761,7 @@ const insertText = defineCommand<unknown, ElementId>({
     const view = ctx.services.camera.viewport();
     const own: Partial<Record<LookKey, unknown>> = {};
     for (const key of LOOK_KEYS) if (a[key] !== undefined) own[key] = a[key];
-    return insertElement(ctx, {
+    const id = insertElement(ctx, {
       type: TEXT_TYPE,
       parent: a.parent ?? null,
       x: a.x ?? view.x + view.w / 2 - w / 2,
@@ -777,6 +777,9 @@ const insertText = defineCommand<unknown, ElementId>({
         ...(own as Parameters<typeof newTextData>[0]),
       }),
     });
+    // Lines that wrap at the box's width make it taller (in the same step).
+    if (text !== "") fitHeights(ctx, [id]);
+    return id;
   },
 });
 
