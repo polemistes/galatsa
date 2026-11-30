@@ -58,7 +58,7 @@ export function typeSettings(
 export function settingValue(value: unknown): Json | undefined {
   if (value === undefined) return undefined;
   return value !== null && typeof value === "object"
-    ? (structuredClone(value) as Json)
+    ? (JSON.parse(JSON.stringify(value)) as Json)
     : (value as Json);
 }
 
@@ -118,6 +118,13 @@ export interface ElementTypeView<M> {
    * `read` reads no settings.
    */
   readonly settings?: readonly string[];
+
+  /**
+   * The keys of `settings` one element reads now, so that a change of a
+   * setting draws again only the elements it reaches (a text reads its own
+   * style's). Default: all of `settings`.
+   */
+  settingsOf?(model: M): readonly string[];
 
   /** Draws the element in its local box. Pure: everything comes from the model and the box. */
   draw(model: M, ctx: DrawContext, box: ElementBox): void;

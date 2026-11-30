@@ -114,9 +114,11 @@ export interface TextEditingService {
    * How tall text is when laid out in `style` at `width` (world units), as
    * the renderer lays it out (docs/adr/0011): what a command that changes
    * how text looks without editing it uses to fit the box's height to the
-   * text (docs/adr/0023).
+   * text (docs/adr/0023). With the element's id: where the fonts are not
+   * loaded yet, the height is a guess, and the element is fitted again (not
+   * as an undo step) once they are.
    */
-  height(content: TextContent, style: TextStyle, width: number): number;
+  height(content: TextContent, style: TextStyle, width: number, id?: ElementId): number;
 }
 
 /** How an element is drawn during a gesture, instead of what the document says. */

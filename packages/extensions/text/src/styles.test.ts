@@ -19,6 +19,7 @@ import { ViewHost } from "@galatsa/extension-api";
 import {
   EditorHost,
   documentSettings,
+  fitElementSize,
   type CommandEnvironment,
 } from "@galatsa/extension-api/editing";
 import {
@@ -70,7 +71,8 @@ function setup(doc = new Y.Doc()) {
     (roots(doc).elements.get(id)!.get("size") as { h: number }).h;
   const insert = (args: Record<string, unknown> = {}): ElementId =>
     must<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0, scale: 1, text: "Hi", ...args });
-  return { doc, undo, host, services, run, must, model, height, insert };
+  const ctx = () => ({ doc, extensions: host, services });
+  return { doc, undo, host, services, run, must, model, height, insert, ctx };
 }
 
 describe("a text's style", () => {
@@ -391,6 +393,13 @@ describe("two users at once", () => {
     b.must(TEXT_COMMANDS.setStyle, { ids: [id], key: "style", value: "subtitle" });
     sync();
     for (const side of [a, b]) expect(side.model(id).fontSize).toBe(50);
+    // B fitted the text with the subtitle it knew (40). Its editor fits it
+    // again when A's change arrives (fitElementSize, as editor/src/text-styles.test.ts
+    // shows); then both have the height of the new style.
+    expect(b.height(id)).toBeCloseTo(40 * LINE_HEIGHT);
+    expect(fitElementSize(b.ctx(), id, { origin: "remote-fit" })).toBe(true);
+    sync();
+    for (const side of [a, b]) expect(side.height(id)).toBeCloseTo(50 * LINE_HEIGHT);
   });
 });
 

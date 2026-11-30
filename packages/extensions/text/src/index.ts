@@ -10,16 +10,8 @@
 // imports "@galatsa/extension-text/view". See docs/adr/0011-text.md and
 // docs/adr/0023-text-styles.md.
 
-import type { ElementId, Json, Size } from "@galatsa/core";
-import { Resolver } from "@galatsa/core";
-import {
-  dataMap,
-  edit,
-  resizeElement,
-  roots,
-  setSetting,
-  yLookup,
-} from "@galatsa/core/ydoc";
+import type { ElementId, Json } from "@galatsa/core";
+import { dataMap, edit, roots, setSetting } from "@galatsa/core/ydoc";
 import {
   capabilitiesOf,
   defineCommand,
@@ -27,6 +19,7 @@ import {
   defineElementEditing,
   documentSettings,
   elementFacts,
+  fitElementSize,
   insertElement,
   readData,
   typeSettings,
@@ -181,13 +174,16 @@ function idsOf(args: unknown): readonly unknown[] {
   return Array.isArray(ids) ? ids : [];
 }
 
-/** The text boxes of the document that are seen (not deleted), with a style if given. */
+/**
+ * The text boxes of the document, with a style if given: those that are
+ * seen, and the deleted ones (not purged), which an undo, also another
+ * user's, may bring back.
+ */
 function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
-  const resolver = new Resolver(yLookup(ctx.doc));
   const out: ElementId[] = [];
   for (const [id, record] of roots(ctx.doc).elements.entries()) {
     if (!(record instanceof Y.Map) || record.get("type") !== TEXT_TYPE) continue;
-    if (resolver.isGone(id)) continue;
+    if (record.get("purged") === true) continue;
     try {
       if (elementFacts(ctx, id).typeVersion > textView.typeVersion) continue;
       if (style !== undefined && styleIdOf(modelOf(ctx, id)) !== style) continue;
@@ -205,19 +201,7 @@ function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
  * step, as typing does (docs/adr/0011).
  */
 function fitHeights(ctx: CommandContext, ids: Iterable<ElementId>): void {
-  for (const id of ids) {
-    try {
-      const size = roots(ctx.doc).elements.get(id)?.get("size") as Size | undefined;
-      if (size === undefined || !(size.w >= 0)) continue;
-      const model = modelOf(ctx, id);
-      const h = ctx.services.text.height(model.text, styleOf(model), size.w);
-      if (!(h > 0) || !Number.isFinite(h)) continue;
-      if (Math.abs(h - size.h) <= Math.max(size.h, h) * 1e-9) continue;
-      resizeElement(ctx.doc, id, size.w, h);
-    } catch {
-      // A box that cannot be measured keeps its height.
-    }
-  }
+  for (const id of ids) fitElementSize(ctx, id);
 }
 
 // ---------------------------------------------------------------------------
@@ -291,6 +275,11 @@ export const textEditing = defineElementEditing(textView, {
       command: TEXT_COMMANDS.setStyle,
     })),
   ],
+  // The height follows the lines, as they are laid out now (docs/adr/0023).
+  fitSize(model, box, services) {
+    const h = services.text.height(model.text, styleOf(model), box.w, box.id);
+    return h > 0 && Number.isFinite(h) ? { w: box.w, h } : undefined;
+  },
   actions: [
     TEXT_COMMANDS.resetToStyle,
     TEXT_COMMANDS.editStyle,
