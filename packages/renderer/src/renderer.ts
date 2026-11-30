@@ -6,7 +6,10 @@
 
 import type { CameraView, ElementId, Point, Rect } from "@galatsa/core";
 import {
-  readFill,
+  frameShape,
+  frameStroke,
+  insideFrameShape,
+  readFrameLook,
   type DrawContext,
   type ElementBox,
   type Fill,
@@ -468,34 +471,48 @@ export class CanvasRenderer {
         }
         const inner = mapFor(node.id);
         if (node.kind === "frame" && !node.gone) {
-          const data = node.record.data;
-          const outline = new RecordedPath();
-          outline.rect(0, 0, node.w, node.h);
+          // A frame draws its fill under its contents and its outline over
+          // them, both inside its box, in a visible style only; it clips
+          // its contents to its shape in every style (docs/adr/0022).
+          const look = readFrameLook(node.record.data);
+          const box = { x: 0, y: 0, w: node.w, h: node.h };
           const m = spaceMatrix(inner, 0, 0);
           const view = [0, 0, widthPx, heightPx];
-          const fill = readFill(data["fill"]);
-          if (fill !== undefined)
+          let shape: RecordedPath | null = null;
+          const shapePath = (): RecordedPath => {
+            if (shape === null) {
+              shape = new RecordedPath();
+              frameShape(shape, look.style, node.w, node.h);
+            }
+            return shape;
+          };
+          const shown = look.style !== "none";
+          if (shown && look.fill !== null)
             paintPath(
               state,
-              outline,
+              shapePath(),
               m,
-              { kind: "fill", fill, box: { x: 0, y: 0, w: node.w, h: node.h } },
+              { kind: "fill", fill: look.fill, box },
               view,
             );
-          if (data["clip"] === true) {
+          if (look.clip) {
             state.save();
-            if (paintPath(state, outline, m, { kind: "clip" }, view))
-              visit(node.container!, inner, { x: 0, y: 0, w: node.w, h: node.h });
+            if (paintPath(state, shapePath(), m, { kind: "clip" }, view))
+              visit(node.container!, inner, box);
             state.restore();
           } else visit(node.container!, inner);
-          if (typeof data["stroke"] === "string")
-            paintPath(
-              state,
-              outline,
-              m,
-              { kind: "stroke", style: { color: data["stroke"], width: 1 / s } },
-              view,
-            );
+          if (shown) {
+            const outline = new RecordedPath();
+            const stroke = frameStroke(outline, look, node.w, node.h);
+            if (stroke !== null && look.stroke !== null)
+              paintPath(
+                state,
+                outline,
+                m,
+                { kind: "stroke", style: { color: look.stroke, width: stroke.width } },
+                view,
+              );
+          }
         } else visit(node.container!, inner);
       }
     };
@@ -580,9 +597,16 @@ export class CanvasRenderer {
           lx <= node.x + node.w + tol &&
           ly >= node.y - tol &&
           ly <= node.y + node.h + tol;
-        const clips =
-          node.kind === "frame" && !node.gone && node.record.data["clip"] === true;
-        if (!clips || insideFrame) {
+        // A clipping frame's contents are hit only inside its shape (an
+        // ellipse's corners are clipped away); the frame itself by its box.
+        const look =
+          node.kind === "frame" && !node.gone ? readFrameLook(node.record.data) : null;
+        const clips = look !== null && look.clip;
+        const insideShape =
+          insideFrame &&
+          (!clips ||
+            insideFrameShape(look.style, node.w, node.h, lx - node.x, ly - node.y, tol));
+        if (!clips || insideShape) {
           const hit = search(node.container!, node.id);
           if (hit !== null) return hit;
         }
