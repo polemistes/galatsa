@@ -107,10 +107,25 @@ function padded(rect: Rect, padding: number): Rect {
 }
 
 /**
+ * The side of the square a region of no size at all (an element of 0 × 0, a
+ * point) is shown as, in world units: a camera could otherwise only show it
+ * at the largest zoom.
+ */
+export const POINT_REGION = 100;
+
+/** A rectangle of no width and no height, as a square of `POINT_REGION` about it. */
+function sized(rect: Rect): Rect {
+  if (rect.w > 0 || rect.h > 0) return rect;
+  const half = POINT_REGION / 2;
+  return { x: rect.x - half, y: rect.y - half, w: POINT_REGION, h: POINT_REGION };
+}
+
+/**
  * The upright box around an element in its parent's space: its own box,
  * turned, for an element with a size (also one that is gone: its record and
- * geometry are kept), the outline of the members the user sees for a group.
- * Null when there is no such element, or a group shows nothing.
+ * geometry are kept), the outline of the members the user sees for a group
+ * (or, when it shows none, of their last geometry: a group deleted with
+ * them). Null when there is no such element, or a group has no members.
  */
 export function elementBox(resolver: Resolver, id: ElementId): Rect | null {
   const element = resolver.get(id);
@@ -123,7 +138,31 @@ export function elementBox(resolver: Resolver, id: ElementId): Rect | null {
       element.rot ?? 0,
     );
   }
-  return resolver.boundsIn(id, space);
+  return resolver.boundsIn(id, space) ?? goneMembersBox(resolver, id, space);
+}
+
+/**
+ * The box of a group's members where they show nothing now (the group was
+ * deleted with them): their last geometry, which their records keep, so a
+ * slide that followed the group keeps showing where it was.
+ */
+function goneMembersBox(
+  resolver: Resolver,
+  id: ElementId,
+  space: ElementId | null,
+): Rect | null {
+  let out: Rect | null = null;
+  for (const member of resolver.descendants(id)) {
+    const element = resolver.get(member);
+    if (!element || element.type === GROUP_TYPE || !element.size) continue;
+    const origin = resolver.positionIn(member, space);
+    const box = rotatedBounds(
+      { x: origin.x, y: origin.y, w: element.size.w, h: element.size.h },
+      element.rot ?? 0,
+    );
+    out = out === null ? box : unionRect(out, box);
+  }
+  return out;
 }
 
 /**
@@ -154,7 +193,8 @@ export function contentBounds(resolver: Resolver): Rect | null {
  * - An element stop shows the upright box around the element (`elementBox`)
  *   with its padding, in the element's parent's space. It uses the element's
  *   geometry even when the element is removed (its record is kept); null if
- *   the element is missing entirely, or a group shows nothing.
+ *   the element is missing entirely, or a group has no members. A region of
+ *   no size at all is shown as a square of `POINT_REGION`.
  * - An overview shows all the content of the canvas (`contentBounds`) with its
  *   padding, in root space, worked out now; null for an empty canvas.
  * - A rectangle whose space is missing or not a container is read in root space.
@@ -174,11 +214,14 @@ export function viewRegion(resolver: Resolver, view: StopView): Region | null {
   if (view.kind === "element") {
     const box = elementBox(resolver, view.element);
     if (box === null) return null;
-    return { space: resolver.parentOf(view.element), rect: padded(box, view.padding) };
+    return {
+      space: resolver.parentOf(view.element),
+      rect: sized(padded(box, view.padding)),
+    };
   }
   if (view.kind === "overview") {
     const box = contentBounds(resolver);
-    return box === null ? null : { space: null, rect: padded(box, view.padding) };
+    return box === null ? null : { space: null, rect: sized(padded(box, view.padding)) };
   }
   let space = view.space;
   if (space !== null) {
