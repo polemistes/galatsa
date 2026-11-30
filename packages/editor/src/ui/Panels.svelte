@@ -1,11 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
   The panels of one column whose view is a Svelte component (panels.ts,
-  docs/adr/0018): the start column's open panels, or the panels under the
-  properties in the end column. Each panel labels itself.
+  docs/adr/0018), or a list of fields (panel-fields.ts, docs/adr/0023): the
+  start column's open panels, or the panels under the properties in the end
+  column. Each panel labels itself.
 -->
 <script lang="ts">
   import type { Editor } from "../editor.ts";
+  import FieldsPanel from "./FieldsPanel.svelte";
+  import { fieldsOf } from "./panel-fields.ts";
   import { columnPanels, panelChanges, svelteView, type PanelColumn } from "./panels.ts";
   import { Watched } from "./reactive.ts";
 
@@ -22,18 +25,21 @@
       .shown.map((panel) => ({
         panel,
         View: svelteView(panel),
+        fields: fieldsOf(panel) !== null,
         context: editor.host.commands.context(env, panel.extension),
       }))
-      .filter((entry) => entry.View !== null);
+      .filter((entry) => entry.View !== null || entry.fields);
     return { shown };
   });
 </script>
 
-{#each open.shown as { panel, View, context } (panel.id)}
+{#each open.shown as { panel, View, fields, context } (panel.id)}
   {#if View !== null}
     <div class="galatsa-panel" data-panel={panel.id}>
       <View {context} i18n={editor.i18n} focusCanvas={() => editor.focusCanvas()} />
     </div>
+  {:else if fields}
+    <FieldsPanel {editor} {panel} {context} />
   {/if}
 {/each}
 

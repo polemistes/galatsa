@@ -17,6 +17,7 @@ import {
   elementFacts,
   readData,
   type CommandOutcome,
+  type ContributionId,
   type Control,
   type FieldChange,
   type FieldDefinition,
@@ -43,6 +44,16 @@ export interface PropertySection {
   readonly label: Label;
   readonly ids: readonly ElementId[];
   readonly fields: readonly PropertyField[];
+  /** The type's commands as buttons under the fields (docs/adr/0023). */
+  readonly actions: readonly PropertyAction[];
+}
+
+/** A button under a type's fields: a command run with `{ ids }`. */
+export interface PropertyAction {
+  readonly command: ContributionId;
+  readonly label: Label;
+  /** Whether the command would be accepted for the elements now. */
+  readonly enabled: boolean;
 }
 
 /** More selected elements than this are not read for the panel (select all on a large canvas). */
@@ -113,10 +124,41 @@ export function propertiesModel(editor: Editor): PropertySection[] {
       const shown = readField(field, models);
       if (shown !== null) fields.push({ ...describe(field), ids, ...shown });
     }
-    if (fields.length > 0)
-      sections.push({ type, label: registered.view.label, ids, fields });
+    const actions = actionsOf(editor, registered.editing?.actions ?? [], ids);
+    if (fields.length > 0 || actions.length > 0)
+      sections.push({ type, label: registered.view.label, ids, fields, actions });
   }
   return sections;
+}
+
+/** The type's commands offered in the mode, as buttons for these elements. */
+function actionsOf(
+  editor: Editor,
+  commands: readonly ContributionId[],
+  ids: readonly ElementId[],
+): PropertyAction[] {
+  const env = editor.environment();
+  const args = { ids: [...ids] };
+  const out: PropertyAction[] = [];
+  for (const command of commands) {
+    const entry = editor.host.commands.get(command);
+    if (entry === undefined || !editor.host.commands.isVisible(command, env)) continue;
+    out.push({
+      command,
+      label: entry.definition.label,
+      enabled: editor.isEnabled(command, args),
+    });
+  }
+  return out;
+}
+
+/** Runs a type's command for the elements of its section. */
+export function runAction(
+  editor: Editor,
+  section: PropertySection,
+  action: PropertyAction,
+): CommandOutcome {
+  return editor.run(action.command, { ids: [...section.ids] });
 }
 
 function describe(field: FieldDefinition<unknown>) {

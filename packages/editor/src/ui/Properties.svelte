@@ -18,6 +18,7 @@
     PROPERTIES_LIMIT,
     propertiesHint,
     propertiesModel,
+    runAction,
     type PropertyField,
   } from "./properties.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
@@ -204,6 +205,19 @@
           </div>
         </div>
       {/each}
+      {#if section.actions.length > 0}
+        <!-- The type's commands for these elements (docs/adr/0023). -->
+        <div class="actions">
+          {#each section.actions as action (action.command)}
+            <button
+              type="button"
+              data-command={action.command}
+              disabled={!action.enabled}
+              onclick={() => runAction(editor, section, action)}>{t(action.label)}</button
+            >
+          {/each}
+        </div>
+      {/if}
     </section>
   {/each}
 </aside>
@@ -265,5 +279,33 @@
   .mixed,
   .unit {
     color: #64748b;
+  }
+  .actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin-top: 8px;
+  }
+  .actions button {
+    font: inherit;
+    text-align: start;
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+    cursor: pointer;
+  }
+  .actions button:hover:not(:disabled) {
+    background: #f1f5f9;
+  }
+  .actions button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+  .actions button:disabled {
+    color: #94a3b8;
+    cursor: default;
   }
 </style>

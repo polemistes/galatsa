@@ -190,4 +190,6 @@ export default {
   "background.lockedFrame":
     "Det går ikke: rammen «{name}» er låst. Lås den opp først (høyreklikk på rammen og velg «Lås opp»).",
   "background.refused": "Det kunne ikke gjøres.",
+  // Panels of fields (docs/adr/0023)
+  "panel.close": "Lukk",
 };
