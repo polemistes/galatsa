@@ -64,6 +64,8 @@ The web page opens a new, empty presentation. The sample scene (the benchmark sc
 
 ### Layout
 
+> Changed by [0018](0018-path-panel-and-side-panels.md): the path panel stands in a column at the left of the canvas and the properties in a column at its right, each as wide as the user drags it; the toolbar ends with a Present button and its menu, and has no button for the path panel. What follows describes the first layout.
+
 The toolbar is a bar across the top of the window and the properties panel a column at the left, under it; the canvas fills the rest (`EditorApp.setStageInsets`), so neither ever covers what the user works on. A first version laid both over the canvas, and the properties panel, which appeared with the selection, covered the elements the user had just made at the top left (the end-to-end tests of selection and text clicked on it). With nothing selected, the column says how to get properties. The custom panels (routes) still lie over the canvas at its right, the save status at its bottom left, the storage layer's notices at its bottom centre and the editor's notices at its top centre; the context menu opens where the canvas was clicked. The status bar has lost its buttons: saving is in the toolbar, and a presentation in a browser is closed with its tab (the warning before an unsaved tab closes stays).
 
 ### The page from a folder

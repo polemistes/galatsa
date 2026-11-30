@@ -56,6 +56,8 @@ When the user deletes the chosen stop in the panel and live routes still visit i
 
 ### What the editor shows
 
+> Changed by [0018](0018-path-panel-and-side-panels.md): the panel is now the path panel in the column at the left of the canvas, open at start and folded with `Shift+R`, with the slides as thumbnails that are dragged to a new place; the chosen slide's fields are in the properties column; "Presenter" is the toolbar's. What follows describes the first panel.
+
 The editor remembers, per document, the route shown and the chosen step (`state.ts`). This is not document content: it is not saved, not shared with other users and not undone. When the route shown is gone (deleted, or undone), the first route is shown; a chosen step that is gone is no longer chosen.
 
 **The panel** (`RoutesPanel.svelte`) is a custom panel (0005 section 8) on the right side, opened and closed with `Shift+R` (a plain letter picks a tool, and Alt with a letter opens the browser's menus in Firefox, depending on its language: E10, Claude's choice). It shows:
