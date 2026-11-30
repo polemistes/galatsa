@@ -23,7 +23,9 @@
 <style>
   div {
     position: absolute;
-    left: calc(50% + var(--galatsa-stage-left, 0px) / 2);
+    left: calc(
+      50% + (var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px)) / 2
+    );
     top: calc(var(--galatsa-stage-top, 0px) + 8px);
     transform: translateX(-50%);
     max-width: min(32rem, calc(100% - 16px));

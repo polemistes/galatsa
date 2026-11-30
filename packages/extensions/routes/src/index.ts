@@ -91,8 +91,10 @@ export const routesExtension: EditExtension = defineEditExtension({
       {
         name: "routes",
         label: messageKey(routesMessages, "panel"),
+        icon: "route",
         quick: true,
         location: "side",
+        side: "start",
         content: { kind: "custom", binding: "svelte", view: panelView },
       },
     ],

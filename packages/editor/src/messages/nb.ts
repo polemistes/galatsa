@@ -118,4 +118,9 @@ export default {
     "Bevegelsesfri: kameraet flyr ikke mellom bildene, men toner over fra det ene til det neste.",
   "zoom.label": "Zoom",
   "zoom.navigation": "Navigering: {choice}",
+  // Sidepanelene og presentasjonsmenyen (docs/adr/0018).
+  "panels.resize": "Endre bredden: {name}",
+  "panels.unfold": "Vis panelet: {name}",
+  "present.label": "Presenter",
+  "present.menu": "Flere måter å presentere på",
 };

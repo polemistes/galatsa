@@ -85,15 +85,21 @@ export {
 } from "./extensions.ts";
 export { mountEditor } from "./dom.ts";
 export {
+  END_PANEL_WIDTH_SETTING,
+  FOLDED_PANELS_SETTING,
   MOTION_SETTING,
   NAVIGATION_SETTING,
+  PANEL_MAX_WIDTH,
+  PANEL_MIN_WIDTH,
   SETTINGS_STORAGE_KEY,
+  START_PANEL_WIDTH_SETTING,
   UserSettings,
   booleanSetting,
   browserSettingsStorage,
   choiceSetting,
   memorySettingsStorage,
   numberSetting,
+  stringListSetting,
   type SettingsStorage,
   type UserSetting,
 } from "./user-settings.ts";

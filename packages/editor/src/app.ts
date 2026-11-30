@@ -202,12 +202,17 @@ export class EditorApp {
 
   /**
    * Leaves room around the canvas for the interface's bars (the toolbar above
-   * it, the properties at its side), in CSS pixels, so that they never cover
-   * what the user works on (docs/adr/0016).
+   * it, the side panels at its left and right), in CSS pixels, so that they
+   * never cover what the user works on (docs/adr/0016, docs/adr/0018).
    */
-  setStageInsets(insets: { readonly top: number; readonly left: number }): void {
+  setStageInsets(insets: {
+    readonly top: number;
+    readonly left: number;
+    readonly right?: number;
+  }): void {
     this.#stage.style.top = `${Math.max(0, insets.top)}px`;
     this.#stage.style.left = `${Math.max(0, insets.left)}px`;
+    this.#stage.style.right = `${Math.max(0, insets.right ?? 0)}px`;
   }
 
   /** Opens what the program opens when no recovered work is restored. */

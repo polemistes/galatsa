@@ -46,6 +46,16 @@ export interface PanelDefinition {
   readonly quick?: boolean;
   /** Where the editor puts it. */
   readonly location: "side" | "bottom" | "floating";
+  /**
+   * For a side panel, the column it stands in and when it is shown. "start"
+   * is the column at the start of the line (the left in a left-to-right
+   * language): the user can fold its panels away to a narrow edge and back
+   * (`PanelService` close and open). "end" is the properties column: the
+   * panel is shown under the properties of the selection whenever `visible`
+   * holds, as the properties are, without being opened. Without `side`, a
+   * panel is shown in the properties column while it is open.
+   */
+  readonly side?: "start" | "end";
   /** Whether it is shown now (for example only when something is selected). Default: always. */
   visible?(ctx: CommandContext): boolean;
   readonly content: PanelContent;

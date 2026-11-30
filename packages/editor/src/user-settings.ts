@@ -85,6 +85,47 @@ export const MOTION_SETTING = choiceSetting<MotionPreference>(
   "system",
 );
 
+/** A list of distinct strings, such as ids; anything else in the list is left out. */
+export function stringListSetting(
+  key: string,
+  fallback: readonly string[] = [],
+): UserSetting<readonly string[]> {
+  return {
+    key,
+    fallback,
+    read: (stored) =>
+      Array.isArray(stored)
+        ? [...new Set(stored.filter((item): item is string => typeof item === "string"))]
+        : undefined,
+  };
+}
+
+/** The narrowest and widest a side column of the editor may be, in CSS pixels. */
+export const PANEL_MIN_WIDTH = 200;
+export const PANEL_MAX_WIDTH = 560;
+
+/** The width of the column at the start of the line (the path panel), in CSS pixels. */
+export const START_PANEL_WIDTH_SETTING = numberSetting(
+  "panels.startWidth",
+  280,
+  PANEL_MIN_WIDTH,
+  PANEL_MAX_WIDTH,
+);
+
+/** The width of the properties column at the end of the line, in CSS pixels. */
+export const END_PANEL_WIDTH_SETTING = numberSetting(
+  "panels.endWidth",
+  272,
+  PANEL_MIN_WIDTH,
+  PANEL_MAX_WIDTH,
+);
+
+/**
+ * The panels of the start column the user folded away to a narrow edge (by
+ * panel id). A panel not listed is shown.
+ */
+export const FOLDED_PANELS_SETTING = stringListSetting("panels.folded");
+
 /** Where the settings are kept: one text, the JSON object of all of them. */
 export interface SettingsStorage {
   /** The stored text, or null if there is none or it cannot be read. */

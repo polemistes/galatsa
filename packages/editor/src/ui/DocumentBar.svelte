@@ -95,7 +95,9 @@
   }
   .notices {
     position: absolute;
-    left: calc(50% + var(--galatsa-stage-left, 0px) / 2);
+    left: calc(
+      50% + (var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px)) / 2
+    );
     bottom: 56px;
     transform: translateX(-50%);
     max-width: min(36rem, calc(100% - 16px));

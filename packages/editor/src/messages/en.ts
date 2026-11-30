@@ -121,4 +121,9 @@ export default {
     "Without motion, the camera does not fly between slides: it fades from one to the next.",
   "zoom.label": "Zoom",
   "zoom.navigation": "Navigation: {choice}",
+  // The side panels and the presentation menu (docs/adr/0018).
+  "panels.resize": "Change the width: {name}",
+  "panels.unfold": "Show the panel: {name}",
+  "present.label": "Present",
+  "present.menu": "More ways to present",
 };

@@ -140,6 +140,11 @@ export interface PresentationRequest {
   readonly route?: string | null;
   /** The step of the route to start at (0 is the first); without it, the first. */
   readonly step?: number;
+  /**
+   * Open the notes window first, then go to full screen: a new window takes
+   * the browser out of full screen, so the window comes first.
+   */
+  readonly notes?: boolean;
 }
 
 /** Presenting the open document (docs/adr/0015-presentation.md). */
