@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import type { Json } from "@galatsa/core";
+  import { tick } from "svelte";
   import type { Editor } from "../editor.ts";
   import Icon from "./Icon.svelte";
   import { changeField, FieldGesture, type PropertyField } from "./properties.ts";
@@ -79,18 +80,26 @@
   /**
    * Runs the button's command. After a click with the mouse the canvas has
    * the keyboard again, as after the toolbar's buttons; pressed with the
-   * keyboard, the focus stays in the bar while it is there.
+   * keyboard, the focus stays in the bar while it is there: on the button,
+   * or on the one now in its place when it was greyed out (to the front,
+   * once in front).
    */
-  function press(button: SelectionButton, event: MouseEvent): void {
+  async function press(button: SelectionButton, event: MouseEvent): Promise<void> {
+    const index = controls().indexOf(event.currentTarget as HTMLElement);
     pressSelectionButton(editor, button);
     if (event.detail > 0) {
       editor.focusCanvas();
       return;
     }
-    queueMicrotask(() => {
-      if (element === undefined || !element.contains(document.activeElement))
-        editor.focusCanvas();
-    });
+    await tick();
+    const active = document.activeElement as HTMLElement | null;
+    if (element?.isConnected && active !== null && element.contains(active)) {
+      if (!(active as HTMLButtonElement).disabled) return;
+    }
+    const all = controls();
+    if (element?.isConnected && all.length > 0)
+      all[Math.min(Math.max(index, 0), all.length - 1)]!.focus();
+    else editor.focusCanvas();
   }
 
   function controls(): HTMLElement[] {
@@ -153,7 +162,7 @@
         title={tooltip(button)}
         aria-label={t(button.label)}
         disabled={!button.enabled}
-        onclick={(event) => press(button, event)}
+        onclick={(event) => void press(button, event)}
       >
         <Icon path={button.icon} />
       </button>
