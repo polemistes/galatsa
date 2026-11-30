@@ -289,21 +289,26 @@ export function regionToWorld(resolver: Resolver, region: Region): Rect {
 }
 
 /**
- * Elements hidden by stop visibility at `position` in a route (section 6.4).
- *
- * Each stop may show or hide elements on arrival. Along a route the changes add
- * up: an element whose first change in the route is "show" starts hidden, any
- * other mentioned element starts visible, and each step applies its changes in
- * route order. Elements no stop mentions are always visible. Hiding a container
- * hides its subtree (see `isHiddenBy`).
- *
- * `position` -1 gives the state before the first stop.
+ * The elements a stop shows one at a time, in the order they are shown: by
+ * order key, then by id (section 6.4).
  */
-export function hiddenAt(
+export function stopBuilds(stop: Pick<Stop, "builds">): ElementId[] {
+  return Object.entries(stop.builds)
+    .map(([id, step]) => ({ id, order: step.order }))
+    .sort(compareOrdered)
+    .map((build) => build.id);
+}
+
+/**
+ * A route walked from its start to `position`: what is hidden on arrival
+ * there (before the stop's own builds), and the builds the route plays
+ * there, in order.
+ */
+function walkTo(
   doc: StopsAndRoutes,
   routeId: RouteId,
   position: number,
-): Set<ElementId> {
+): { hidden: Set<ElementId>; builds: ElementId[] } {
   const steps = routeSteps(doc, routeId);
   const first = new Map<ElementId, "show" | "hide">();
   for (const step of steps) {
@@ -312,11 +317,17 @@ export function hiddenAt(
     for (const [element, change] of Object.entries(stop.visibility)) {
       if (!first.has(element)) first.set(element, change.action);
     }
+    // A build shows its element: an entrance, as a first change "show" is.
+    for (const element of Object.keys(stop.builds)) {
+      if (!first.has(element)) first.set(element, "show");
+    }
   }
   const hidden = new Set<ElementId>();
   for (const [element, action] of first) if (action === "show") hidden.add(element);
+  let builds: ElementId[] = [];
   const last = Math.min(position, steps.length - 1);
   for (let i = 0; i <= last; i++) {
+    builds = [];
     const step = steps[i];
     const stop = step ? liveStop(doc, step.stop) : undefined;
     if (!stop) continue;
@@ -324,7 +335,54 @@ export function hiddenAt(
       if (change.action === "show") hidden.delete(element);
       else hidden.add(element);
     }
+    // Only what is hidden on arrival is played: an element is shown once.
+    builds = stopBuilds(stop).filter((element) => hidden.has(element));
+    if (i < last) for (const element of builds) hidden.delete(element);
   }
+  return { hidden, builds };
+}
+
+/**
+ * The builds a route plays at `position`: the elements the stop there shows
+ * one at a time that are still hidden when the route arrives, in the order
+ * they are shown (section 6.4). An element is played where the route first
+ * shows it: not again at a later visit, nor where it is in sight already.
+ * Empty for a position the route does not have.
+ */
+export function buildsAt(
+  doc: StopsAndRoutes,
+  routeId: RouteId,
+  position: number,
+): ElementId[] {
+  if (!Number.isInteger(position) || position < 0) return [];
+  if (position >= routeSteps(doc, routeId).length) return [];
+  return walkTo(doc, routeId, position).builds;
+}
+
+/**
+ * Elements hidden at `position` in a route (section 6.4).
+ *
+ * Each stop may show or hide elements on arrival, and may show elements one
+ * at a time after it (its builds). Along a route the changes add up: an
+ * element whose first change in the route is "show", or a build, starts
+ * hidden, any other mentioned element starts visible, and each step applies
+ * its changes in route order, and then its builds. Elements no stop mentions
+ * are always visible. Hiding a container hides its subtree (see
+ * `isHiddenBy`).
+ *
+ * `built` is how many of the builds at `position` (`buildsAt`) are shown;
+ * by default all of them, which is the state the route leaves the stop in.
+ * `position` -1 gives the state before the first stop.
+ */
+export function hiddenAt(
+  doc: StopsAndRoutes,
+  routeId: RouteId,
+  position: number,
+  built = Infinity,
+): Set<ElementId> {
+  const { hidden, builds } = walkTo(doc, routeId, position);
+  const count = Math.min(builds.length, Math.max(0, built));
+  for (let i = 0; i < count; i++) hidden.delete(builds[i]!);
   return hidden;
 }
 

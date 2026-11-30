@@ -16,7 +16,8 @@
 //                  key); ext and data (Y.Map: JSON values or nested shared
 //                  types); rev and deleted (below)
 //   stop Y.Map:    name, view, transition (JSON); notes (Y.Text); visibility
-//                  (Y.Map: ElementId -> {action}); ext (Y.Map); rev, deleted
+//                  (Y.Map: ElementId -> {action}); builds (Y.Map: ElementId ->
+//                  {order}); ext (Y.Map); rev, deleted
 //   route Y.Map:   name, order (JSON); entries (Y.Map: EntryId -> {stop, order});
 //                  ext (Y.Map); rev, deleted
 //   rev:           Y.Map: writer key -> Y.Array whose length is the counter
@@ -70,6 +71,7 @@ export const STOP_KEYS = [
   "view",
   "notes",
   "visibility",
+  "builds",
   "transition",
   "rev",
   "deleted",

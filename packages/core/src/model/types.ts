@@ -404,6 +404,16 @@ export interface VisibilityChange {
   ext?: JsonExt;
 }
 
+/**
+ * An element a stop shows by itself: one press of "next" at the stop shows
+ * it. `order` is its place among the stop's builds.
+ */
+export interface BuildStep {
+  order: OrderKey;
+  /** Additive hints (for example an effect); readers keep what they do not know. */
+  ext?: JsonExt;
+}
+
 export interface Stop {
   name: string;
   view: StopView;
@@ -411,6 +421,11 @@ export interface Stop {
   notes: YTextValue;
   /** Elements shown or hidden on arrival, keyed by element id. */
   visibility: { [element: ElementId]: VisibilityChange };
+  /**
+   * Elements shown one at a time at the stop, keyed by element id, in the
+   * order of their keys (section 6.4).
+   */
+  builds: { [element: ElementId]: BuildStep };
   /** Transition into this stop, defined by the transition extension; null = default. */
   transition: Json;
   rev: Revision;

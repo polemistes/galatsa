@@ -363,6 +363,7 @@ function stop(partial: Partial<Stop>): Stop {
     view: { kind: "rect", space: null, x: 0, y: 0, w: 10, h: 10 },
     notes: { $y: "text", delta: [] },
     visibility: {},
+    builds: {},
     transition: null,
     rev: { w: 1 },
     deleted: {},

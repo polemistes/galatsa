@@ -105,7 +105,11 @@ export function purgeSnapshot(snapshot: DocumentSnapshot): DocumentSnapshot {
     for (const element of Object.keys(stop.visibility)) {
       if (live(element)) setOwn(visibility, element, stop.visibility[element]!);
     }
-    setOwn(stops, id, { ...stop, view, visibility, rev: {}, deleted: {} });
+    const builds: Stop["builds"] = {};
+    for (const element of Object.keys(stop.builds)) {
+      if (live(element)) setOwn(builds, element, stop.builds[element]!);
+    }
+    setOwn(stops, id, { ...stop, view, visibility, builds, rev: {}, deleted: {} });
   }
 
   const routes: { [id: string]: Route } = {};

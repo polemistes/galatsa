@@ -50,6 +50,7 @@ import {
   type TextRun,
   type UnsupportedValue,
   type VisibilityChange,
+  type BuildStep,
   type YXmlNode,
 } from "./types.ts";
 
@@ -1037,6 +1038,19 @@ export function readVisibilityChange(raw: unknown, p: Problems): VisibilityChang
   return change;
 }
 
+/** An element a stop shows by itself: `{order, ext?}`. */
+export function readBuildStep(raw: unknown, p: Problems): BuildStep | null {
+  if (!isPlainObject(raw)) {
+    p.add("not an object, left out");
+    return null;
+  }
+  unknownKeys(raw, ["order", "ext"], p);
+  const step: BuildStep = { order: readOrder(raw, "order", p) };
+  const ext = readJsonExt(raw, p, RECORD_LEVEL + 2);
+  if (ext) step.ext = ext;
+  return step;
+}
+
 export function readStop(raw: unknown, p: Problems): Stop | null {
   if (!isPlainObject(raw)) {
     p.add("not an object, left out");
@@ -1044,7 +1058,17 @@ export function readStop(raw: unknown, p: Problems): Stop | null {
   }
   unknownKeys(
     raw,
-    ["name", "view", "notes", "visibility", "transition", "rev", "deleted", "ext"],
+    [
+      "name",
+      "view",
+      "notes",
+      "visibility",
+      "builds",
+      "transition",
+      "rev",
+      "deleted",
+      "ext",
+    ],
     p,
   );
   const visibility: Stop["visibility"] = {};
@@ -1056,6 +1080,20 @@ export function readStop(raw: unknown, p: Problems): Stop | null {
         if (!ID_PATTERN.test(element)) return p.add("not an id, left out");
         const change = readVisibilityChange(rawVisibility[element], p);
         if (change) setOwn(visibility, element, change);
+      });
+    }
+  });
+  const builds: Stop["builds"] = {};
+  p.at("builds", () => {
+    const rawBuilds = own(raw, "builds");
+    // A stop without the key shows nothing one at a time.
+    if (rawBuilds === undefined) return;
+    if (!isPlainObject(rawBuilds)) return p.add("must be an object, read as empty");
+    for (const element of Object.keys(rawBuilds)) {
+      p.at(element, () => {
+        if (!ID_PATTERN.test(element)) return p.add("not an id, left out");
+        const step = readBuildStep(rawBuilds[element], p);
+        if (step) setOwn(builds, element, step);
       });
     }
   });
@@ -1075,6 +1113,7 @@ export function readStop(raw: unknown, p: Problems): Stop | null {
     view: p.at("view", () => readView(own(raw, "view"), p)),
     notes,
     visibility,
+    builds,
     transition: p.at("transition", () =>
       readJson(own(raw, "transition") ?? null, p, RECORD_LEVEL + 1),
     ),

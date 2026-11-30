@@ -170,8 +170,8 @@ function typesIn(type: Y.AbstractType<unknown>): unknown[] {
  *   (name, data, ext, references and lock cleared) and stay as place markers
  *   (`purged`), gone for good, so that work done offline inside them still
  *   lands in the right place when it merges.
- * - Removed stops and routes are deleted, with route entries and visibility
- *   entries that point at deleted records.
+ * - Removed stops and routes are deleted, with route entries, visibility
+ *   entries and builds that point at deleted records.
  * - Asset descriptions nothing refers to, and everything this version of the
  *   format does not define (records, keys, the content of unknown root types),
  *   are deleted.
@@ -299,6 +299,12 @@ export function tidyUp(doc: Y.Doc): TidySummary {
       if (visibility instanceof Y.Map) {
         for (const element of [...visibility.keys()]) {
           if (!r.elements.has(element)) visibility.delete(element);
+        }
+      }
+      const builds = record.get("builds");
+      if (builds instanceof Y.Map) {
+        for (const element of [...builds.keys()]) {
+          if (!r.elements.has(element)) builds.delete(element);
         }
       }
     }
@@ -481,9 +487,13 @@ export function pasteFragment(
       if (ids.has(element))
         setOwn(visibility, ids.get(element)!, stop.visibility[element]!);
     }
+    const builds: Stop["builds"] = {};
+    for (const element of Object.keys(stop.builds)) {
+      if (ids.has(element)) setOwn(builds, ids.get(element)!, stop.builds[element]!);
+    }
     stops.push([
       id,
-      { ...stop, view, visibility, rev: {}, deleted: selfMark("stops", id) },
+      { ...stop, view, visibility, builds, rev: {}, deleted: selfMark("stops", id) },
     ]);
   }
   const routes: [RouteId, Route][] = [];

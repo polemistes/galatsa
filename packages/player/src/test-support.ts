@@ -68,6 +68,7 @@ export function stop(view: StopView, more: Partial<Stop> = {}): Stop {
     view,
     notes: { $y: "text", delta: [] },
     visibility: {},
+    builds: {},
     transition: null,
     rev: { w: 1 },
     deleted: {},

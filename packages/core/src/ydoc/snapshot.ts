@@ -191,6 +191,7 @@ const STOP_SPECIAL: { [key: string]: (value: unknown) => unknown } = {
   ext: rawSlots,
   notes: (value) => rawFromY(value),
   visibility: rawJsonMap,
+  builds: rawJsonMap,
 };
 const ROUTE_SPECIAL: { [key: string]: (value: unknown) => unknown } = {
   rev: rawRevision,
@@ -534,6 +535,11 @@ export function writeStop(map: Y.Map<unknown>, stop: Stop): void {
   map.set("visibility", visibility);
   for (const element of Object.keys(stop.visibility)) {
     visibility.set(element, cloneJson(stop.visibility[element]));
+  }
+  const builds = new Y.Map<unknown>();
+  map.set("builds", builds);
+  for (const element of Object.keys(stop.builds)) {
+    builds.set(element, cloneJson(stop.builds[element]));
   }
   map.set("transition", cloneJson(stop.transition));
   map.set("rev", revisionToY(stop.rev));
