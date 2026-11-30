@@ -4,18 +4,17 @@
 // page in a real browser with the mouse and the keyboard: the program's own
 // colour picker with the palette first, gradients and the palette changed from
 // it; the canvas's background from the canvas's menu, the same at a zoom of
-// 2^-20 and 2^20, in the presentation and in the thumbnails; pictures of a
-// straight and a round gradient; and images used as a background, which the
+// 2^-20 and 2^20, in the presentation and in the thumbnails; and images used
+// as a background, which the
 // pointer treats as empty canvas and the background dialog lists and detaches.
 // Every change is one undo step. Runs in the "chromium" and "editor-firefox"
-// projects, and in "editor-webkit" where Playwright's WebKit runs; the
-// pictures are stored for Chromium and Firefox on Linux.
+// projects, and in "editor-webkit" where Playwright's WebKit runs. The
+// pictures of the gradients are in colors-visual.spec.ts.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?lang=en&scene=empty`;
-const SHAPE = "galatsa.shape/shape";
 const IMAGE = "galatsa.image/image";
 
 interface DevEditor {
@@ -441,44 +440,6 @@ test("the canvas's background: from the canvas's menu, at every zoom, in the pre
   expect(near(await pixel(page, EDITOR_CANVAS, 0.5, 0.01), [255, 255, 255], 2)).toBe(
     true,
   );
-  expect(errors).toEqual([]);
-});
-
-test("pictures of a straight and a round gradient", async ({ page }) => {
-  const errors = collect(page);
-  await open(page);
-  await run(page, "editor.canvas/set-background", {
-    fill: { kind: "linear", from: "#0f172a", to: "#38bdf8", angle: 135 },
-  });
-  await page.evaluate(() =>
-    (window as unknown as Dev).galatsaDev.editor()!.services.selection.set([]),
-  );
-  // Rendering is deterministic in one browser build; the allowance covers
-  // rounding on another machine with the same build, as for the shapes.
-  expect(await canvasPng(page)).toMatchSnapshot("straight-background.png", {
-    threshold: 0.01,
-    maxDiffPixels: 8,
-  });
-  await run(page, "editor.canvas/set-background", { fill: null });
-  const shape = await run(page, "galatsa.shape/insert", {
-    kind: "ellipse",
-    x: 60,
-    y: 40,
-    w: 400,
-    h: 240,
-    style: {
-      fill: { kind: "radial", from: "#fef08a", to: "#dc2626" },
-      stroke: null,
-    },
-  });
-  expect(await ofType(page, SHAPE)).toEqual([shape]);
-  await page.evaluate(() =>
-    (window as unknown as Dev).galatsaDev.editor()!.services.selection.set([]),
-  );
-  expect(await canvasPng(page)).toMatchSnapshot("round-gradient.png", {
-    threshold: 0.01,
-    maxDiffPixels: 8,
-  });
   expect(errors).toEqual([]);
 });
 

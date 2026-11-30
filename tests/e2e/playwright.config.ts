@@ -82,6 +82,7 @@ export default defineConfig({
         "shell.spec.ts",
         "path-panel-frames.spec.ts",
         "colors.spec.ts",
+        "colors-visual.spec.ts",
       ],
       use: { ...devices["Desktop Firefox"] },
     },
