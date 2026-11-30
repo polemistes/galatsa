@@ -6,7 +6,7 @@
 
 ## Context
 
-The routes panel ([0013](0013-routes-and-stops.md)) lay over the canvas at its right, opened with `Shift+R`, and listed the slides of a path by name only, with arrow buttons to move them. The properties panel stood at the left ([0016](0016-toolbar-and-properties.md)). The users asked for thumbnails of the slides as wide as the panel, for dragging slides up and down, and for panels they can make wider and narrower. The plan put the path panel and the strip of thumbnails together as one panel at the left, and the chosen slide's properties in the properties panel at the right (V11, put to the users without objection), and made the screen format a setting of the presentation, 16:9 by default (V6, a proposal the users approved).
+The routes panel ([0013](0013-routes-and-stops.md)) lay over the canvas at its right, opened with `Shift+R`, and listed the slides of a path by name only, with arrow buttons to move them. The properties panel stood at the left ([0016](0016-toolbar-and-properties.md)). The users asked for thumbnails of the slides as wide as the panel, for dragging slides up and down, and for panels they can make wider and narrower. It was decided to make the path panel and the strip of thumbnails one panel at the left, with the chosen slide's properties in the properties panel at the right, and to make the shape of the screen a setting of the presentation, the screen format, 16:9 by default, which the thumbnails (and later the editing of a path on the canvas) follow.
 
 ## What this replaces
 
@@ -38,12 +38,12 @@ At the top: the path shown, a list to choose another, its name, "New path" and "
 
 - **A click** chooses the slide and flies there, as before.
 - **A drag** up or down (5 pixels before it starts) moves the slide: a line shows where it lands, the list scrolls near its ends, and letting go runs `move-visit` once, one undo step; the gaps on either side of the slide leave it where it is (no step).
-- **The cross** by the pointer (on hover or keyboard focus) takes the slide out of the path (`remove-visit`). The slide is not deleted, so the warning of E9 does not apply.
+- **The cross** by the pointer (on hover or keyboard focus) takes the slide out of the path (`remove-visit`). The slide is not deleted, so the warning before deleting a slide that paths use ([0013](0013-routes-and-stops.md)) does not apply.
 - **The keyboard.** The list is one stop in the Tab order (a roving tab index): ↑ and ↓, Home and End go between the slides, Enter chooses one, Alt+↑ and Alt+↓ move it, Delete and Backspace take it out of the path. Moving a slide keeps the keyboard on it, so it can be moved again, and Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y undo and redo from the list; Escape gives the canvas the keyboard. The other actions give the canvas the keyboard back, as in [0013](0013-routes-and-stops.md), so Ctrl+Z works at once.
 
 ### The chosen slide in the properties column
 
-The routes extension contributes a second panel, `galatsa.routes/slide`, with `side: "end"`: under the properties of the selection, the chosen slide's number and name, what it follows (a frame by name, or a fixed area), how many paths use it, "Go to slide", "Use the visible area", "Separate slide for this path" (when it is visited more than once), the speed into it ([0015](0015-presentation.md)), what it shows and hides on arrival for the selected elements, its notes, and "Delete slide" with the warning of E9. Nothing is shown while no slide is chosen. The element's fields come first, since showing and hiding acts on the selection.
+The routes extension contributes a second panel, `galatsa.routes/slide`, with `side: "end"`: under the properties of the selection, the chosen slide's number and name, what it follows (a frame by name, or a fixed area), how many paths use it, "Go to slide", "Use the visible area", "Separate slide for this path" (when it is visited more than once), the speed into it ([0015](0015-presentation.md)), what it shows and hides on arrival for the selected elements, its notes, and "Delete slide" with the warning when paths use it ([0013](0013-routes-and-stops.md)). Nothing is shown while no slide is chosen. The element's fields come first, since showing and hiding acts on the selection.
 
 ### Thumbnails
 
