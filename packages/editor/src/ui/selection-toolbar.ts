@@ -18,6 +18,7 @@
 
 import type { Point, Rect } from "@galatsa/core";
 import type { ContributionId, Label, Shortcut } from "@galatsa/extension-api";
+import type { FieldChange } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
 import {
   HANDLE_REACH,
@@ -39,9 +40,17 @@ export interface SelectionButton {
   readonly enabled: boolean;
 }
 
+/** The toolbar's colour: a field of the selected elements' type. */
+export interface SelectionColor {
+  /** The field: its value (null for none), whether the elements' values differ. */
+  readonly field: PropertyField;
+  /** Whether its command would be accepted (not for a locked element). */
+  readonly enabled: boolean;
+}
+
 export interface SelectionToolbarModel {
-  /** The colour field, when every selected element is of one type that has one. */
-  readonly color: PropertyField | null;
+  /** The colour, when every selected element is of one type that has a colour field. */
+  readonly color: SelectionColor | null;
   readonly buttons: readonly SelectionButton[];
   /**
    * What the toolbar must keep clear of, on screen (CSS pixels of the
@@ -105,13 +114,28 @@ export function selectionToolbarModel(editor: Editor): SelectionToolbarModel | n
   return { color: colorField(editor), buttons: buttons(editor), around, handles };
 }
 
-/** The first colour field of the selection, when every selected element is of its type. */
-function colorField(editor: Editor): PropertyField | null {
+/**
+ * The first colour field of the selection that applies to every selected
+ * element, when they are all of one type: a shape's fill, a text's colour;
+ * for shapes where some have no fill (a rectangle and a line), the line
+ * colour, which they all have. Greyed out where its command would be refused.
+ */
+function colorField(editor: Editor): SelectionColor | null {
   const sections = propertiesModel(editor);
   if (sections.length !== 1) return null;
   const section = sections[0]!;
   if (section.ids.length !== editor.selection.length) return null;
-  return section.fields.find((f) => f.control.kind === "color") ?? null;
+  const field = section.fields.find((f) => f.control.kind === "color");
+  if (field === undefined) return null;
+  // A value other than the first element's: a command refuses a change that
+  // changes nothing.
+  const probe = field.value === "#000000" ? "#ffffff" : "#000000";
+  const enabled = editor.isEnabled(field.command, {
+    ids: [...field.ids],
+    key: field.key,
+    value: probe,
+  } satisfies FieldChange);
+  return { field, enabled };
 }
 
 /** The shortcut of each command in the current keyboard map: the first one it kept. */

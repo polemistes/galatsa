@@ -125,5 +125,6 @@ export default {
   // Empty canvas and the toolbar over the selection (F1-26).
   "canvasMenu.newFrame": "New frame here",
   "selectionBar.label": "Selection tools",
-  "selectionBar.color": "Colour",
+  "selectionBar.colorOf": "Colour: {field}",
+  "selectionBar.colorState": "Colour: {field} ({state})",
 };

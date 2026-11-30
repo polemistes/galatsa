@@ -43,7 +43,23 @@
   );
 
   /** The colour being dragged in the picker (not shown, so not reactive state). */
-  let dragging: FieldGesture | null = null;
+  let dragging: { readonly field: PropertyField; readonly gesture: FieldGesture } | null =
+    null;
+  /** The colour field was last taken with the pointer, not the keyboard. */
+  let pickedWithPointer = false;
+
+  /** Drops a colour being dragged that was never chosen: nothing is written. */
+  function cancelColor(): void {
+    dragging?.gesture.cancel();
+    dragging = null;
+  }
+
+  // The toolbar or its colour goes (the selection changed, a drag began)
+  // while the picker is open: the preview goes with it.
+  $effect(() => {
+    if (model?.color === null || model === null) cancelColor();
+  });
+  $effect(() => () => cancelColor());
 
   /** A colour as a colour input takes it (#rrggbb). */
   function hex(value: Json): string {
@@ -56,16 +72,51 @@
   }
 
   function previewColor(field: PropertyField, event: Event): void {
-    dragging ??= new FieldGesture(editor, field);
-    dragging.preview((event.currentTarget as HTMLInputElement).value);
+    if (dragging !== null && dragging.field !== field) cancelColor();
+    dragging ??= { field, gesture: new FieldGesture(editor, field) };
+    dragging.gesture.preview((event.currentTarget as HTMLInputElement).value);
   }
 
+  /**
+   * The colour chosen: one undo step. Chosen with the mouse, the canvas has
+   * the keyboard again (Delete, Ctrl+Z), as after the toolbar's buttons.
+   */
   function commitColor(field: PropertyField, event: Event): void {
     const value = (event.currentTarget as HTMLInputElement).value;
-    const gesture = dragging;
+    const gesture = dragging?.field === field ? dragging.gesture : null;
+    if (gesture === null) cancelColor();
     dragging = null;
     if (gesture !== null) gesture.commit(value);
     else changeField(editor, field, value);
+    if (pickedWithPointer) editor.focusCanvas();
+    pickedWithPointer = false;
+  }
+
+  /**
+   * The picker closed without a choice (a colour previewed, then the one it
+   * had taken again, sends no change): the preview is dropped once the field
+   * has lost the focus.
+   */
+  function leaveColor(event: FocusEvent): void {
+    const input = event.currentTarget as HTMLInputElement;
+    setTimeout(() => {
+      if (document.activeElement !== input) cancelColor();
+    }, 0);
+  }
+
+  function colorTitle(field: PropertyField): string {
+    const name = t(field.label);
+    if (field.mixed)
+      return t("editor:selectionBar.colorState", {
+        field: name,
+        state: t("editor:properties.mixed"),
+      });
+    if (field.value === null)
+      return t("editor:selectionBar.colorState", {
+        field: name,
+        state: t("editor:properties.none"),
+      });
+    return t("editor:selectionBar.colorOf", { field: name });
   }
 
   function tooltip(button: SelectionButton): string {
@@ -129,50 +180,73 @@
 </script>
 
 {#if model !== null}
-  <div
-    bind:this={element}
-    bind:offsetWidth={width}
-    bind:offsetHeight={height}
-    class="galatsa-selection-toolbar"
-    class:unplaced={place === null}
-    role="toolbar"
-    tabindex="-1"
-    aria-label={t("editor:selectionBar.label")}
-    style:left="calc(var(--galatsa-stage-left, 0px) + {place?.x ?? 0}px)"
-    style:top="calc(var(--galatsa-stage-top, 0px) + {place?.y ?? 0}px)"
-    onkeydown={keydown}
-  >
-    {#if model.color !== null}
-      {@const field = model.color}
-      <label class="color" title={t("editor:selectionBar.color")}>
-        <input
-          type="color"
-          data-id="color"
-          aria-label={t("editor:selectionBar.color")}
-          value={hex(field.value)}
-          oninput={(event) => previewColor(field, event)}
-          onchange={(event) => commitColor(field, event)}
-        />
-      </label>
-    {/if}
-    {#each model.buttons as button (button.id)}
-      <button
-        type="button"
-        data-id={button.id}
-        title={tooltip(button)}
-        aria-label={t(button.label)}
-        disabled={!button.enabled}
-        onclick={(event) => void press(button, event)}
-      >
-        <Icon path={button.icon} />
-      </button>
-    {/each}
+  <!-- Clipped to the layer: a toolbar not yet moved after the window shrank never makes the page scroll. -->
+  <div class="clip">
+    <div
+      bind:this={element}
+      bind:offsetWidth={width}
+      bind:offsetHeight={height}
+      class="galatsa-selection-toolbar"
+      class:unplaced={place === null}
+      role="toolbar"
+      tabindex="-1"
+      aria-label={t("editor:selectionBar.label")}
+      style:left="calc(var(--galatsa-stage-left, 0px) + {place?.x ?? 0}px)"
+      style:top="calc(var(--galatsa-stage-top, 0px) + {place?.y ?? 0}px)"
+      onkeydown={keydown}
+    >
+      {#if model.color !== null}
+        {@const field = model.color.field}
+        <!-- None and mixed values are marked over the swatch, as the properties panel says them. -->
+        <label
+          class="color"
+          class:none={field.value === null && !field.mixed}
+          class:mixed={field.mixed}
+          title={colorTitle(field)}
+        >
+          <input
+            type="color"
+            data-id="color"
+            aria-label={colorTitle(field)}
+            value={hex(field.value)}
+            disabled={!model.color.enabled}
+            onpointerdown={() => (pickedWithPointer = true)}
+            onkeydown={(event) => {
+              if (event.key !== "Escape") pickedWithPointer = false;
+            }}
+            oninput={(event) => previewColor(field, event)}
+            onchange={(event) => commitColor(field, event)}
+            onblur={leaveColor}
+          />
+        </label>
+      {/if}
+      {#each model.buttons as button (button.id)}
+        <button
+          type="button"
+          data-id={button.id}
+          title={tooltip(button)}
+          aria-label={t(button.label)}
+          disabled={!button.enabled}
+          onclick={(event) => void press(button, event)}
+        >
+          <Icon path={button.icon} />
+        </button>
+      {/each}
+    </div>
   </div>
 {/if}
 
 <style>
-  div {
+  .clip {
     position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .galatsa-selection-toolbar {
+    position: absolute;
+    /* Its own width wherever it stands, so that moving it never resizes it. */
+    width: max-content;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -213,6 +287,37 @@
   }
   button[disabled] {
     color: #94a3b8;
+  }
+  .color {
+    position: relative;
+  }
+  /* No colour: a red stroke across the swatch. Values that differ: a "?". */
+  .none::after,
+  .mixed::after {
+    position: absolute;
+    inset: 4px;
+    pointer-events: none;
+    content: "";
+  }
+  .none::after {
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      #dc2626 calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    );
+  }
+  .mixed::after {
+    content: "?";
+    font:
+      600 14px/22px system-ui,
+      sans-serif;
+    text-align: center;
+    color: #1e293b;
+    background: rgba(255, 255, 255, 0.75);
+  }
+  input[type="color"][disabled] {
+    opacity: 0.4;
   }
   input[type="color"] {
     width: 22px;

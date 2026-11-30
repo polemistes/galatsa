@@ -122,5 +122,6 @@ export default {
   // Empty canvas and the toolbar over the selection (F1-26).
   "canvasMenu.newFrame": "Ny ramme her",
   "selectionBar.label": "Verktøy for utvalget",
-  "selectionBar.color": "Farge",
+  "selectionBar.colorOf": "Farge: {field}",
+  "selectionBar.colorState": "Farge: {field} ({state})",
 };

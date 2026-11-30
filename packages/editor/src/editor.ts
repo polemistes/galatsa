@@ -337,7 +337,10 @@ export class Editor {
       t: (label: Label, values?: MessageValues) => this.i18n.t(label, values),
       background: options.background ?? "#ffffff",
       onInvalidate: () => {
-        this.#screenChanged();
+        // A mounted canvas that followed its container: told with the next
+        // frame, not from inside the browser's resize observer, where a
+        // change of the interface would be another resize to deliver.
+        this.#screenChanged(true);
         this.invalidate();
       },
       textEditing: domTextEditing,
@@ -595,13 +598,18 @@ export class Editor {
   #lastScreen: ScreenSize | null = null;
 
   /** Tells listeners when the drawing area's size changed (a mounted canvas follows its container). */
-  #screenChanged(): void {
+  #screenChanged(later = false): void {
     const { width, height } = this.renderer.viewport;
     const last = this.#lastScreen;
     if (last !== null && last.width === width && last.height === height) return;
     this.#lastScreen = { width, height };
-    if (last !== null) this.#emit("screen");
+    if (last === null) return;
+    if (later) this.#screenPending = true;
+    else this.#emit("screen");
   }
+
+  /** A change of size to tell of with the next frame. */
+  #screenPending = false;
 
   /** The size of the drawing area, in CSS pixels. */
   get screen(): ScreenSize {
@@ -621,6 +629,10 @@ export class Editor {
   /** Draws one frame now. */
   renderNow(): void {
     if (this.#disposed) return;
+    if (this.#screenPending) {
+      this.#screenPending = false;
+      this.#emit("screen");
+    }
     this.renderer.render();
   }
 

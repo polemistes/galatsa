@@ -255,6 +255,24 @@ test("a right click on empty canvas opens the canvas's menu", async ({ page }) =
   await page.getByRole("menuitem", { name: "Add the visible area to the path" }).click();
   await expect.poll(() => steps(page)).toBe(before + 1);
   await expect(page.getByRole("menu")).toBeHidden();
+
+  // On the background of a frame that is not selected, the canvas's menu,
+  // for a place in the frame: a text inserted there goes into the frame.
+  const target = await run(page, "galatsa.basics/frame", {
+    rect: { x: 400, y: 350, w: 300, h: 200 },
+    parent: null,
+  });
+  await page.mouse.click(at(900, 100).x, at(900, 100).y);
+  expect(await selection(page)).toEqual([]);
+  await rightClick(450, 400);
+  expect(await selection(page)).toEqual([]);
+  await page.getByRole("menuitem", { name: "Insert text" }).click();
+  await expect.poll(() => ofType(page, TEXT)).toHaveLength(2);
+  const inFrame = (await ofType(page, TEXT)).find((id) => id !== text)!;
+  expect(await parentOf(page, inFrame)).toBe(target);
+  await page.keyboard.type("In the frame");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => editing(page)).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -331,5 +349,106 @@ test("the toolbar over the selection keeps clear of the handles and runs its com
   expect(await steps(page)).toBe(before + 1);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => ofType(page, SHAPE)).toHaveLength(2);
+  expect(errors).toEqual([]);
+});
+
+/** Where every handle of one selected element stands on the page, from its placement and the camera. */
+async function handlesOnPage(
+  page: Page,
+  id: string,
+): Promise<{ x: number; y: number }[]> {
+  const canvas = (await page.locator(".galatsa-canvas").boundingBox())!;
+  return page.evaluate(
+    ([elementId, left, top]) => {
+      const editor = (window as unknown as Dev).galatsaDev.editor()!;
+      const p = editor.services.scene.placement(elementId)!;
+      const camera = (
+        editor as unknown as { camera: { cx: number; cy: number; zoom: number } }
+      ).camera;
+      const zoom = camera.zoom;
+      const w = Math.max(p.w, 28 / zoom) / 2;
+      const h = Math.max(p.h, 28 / zoom) / 2;
+      const cx = p.worldX + p.w / 2;
+      const cy = p.worldY + p.h / 2;
+      const { width, height } = editor.screen;
+      const local = [
+        [-w, -h],
+        [w, -h],
+        [w, h],
+        [-w, h],
+        [0, -h],
+        [w, 0],
+        [0, h],
+        [-w, 0],
+        [0, -h - 24 / zoom],
+      ];
+      return local.map(([u, v]) => ({
+        x: left + (cx + u! - camera.cx) * zoom + width / 2,
+        y: top + (cy + v! - camera.cy) * zoom + height / 2,
+      }));
+    },
+    [id, canvas.x, canvas.y] as const,
+  );
+}
+
+test("the toolbar over the selection follows a change of the canvas's size; a colour gives the keyboard back", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const origin = await open(page);
+  const at = (x: number, y: number) => ({ x: origin.x + x, y: origin.y + y });
+  const shape = await insertRect(page, 400, 300, 200, 100);
+  await page.mouse.click(at(500, 350).x, at(500, 350).y);
+  const bar = page.getByRole("toolbar", { name: "Selection tools" });
+  await expect(bar).toBeVisible();
+
+  /** The toolbar stands inside the canvas and keeps every handle's reach (7 px) clear. */
+  const clear = async (): Promise<void> => {
+    const handles = await handlesOnPage(page, shape);
+    const box = (await bar.boundingBox())!;
+    const canvas = (await page.locator(".galatsa-canvas").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(canvas.x - 0.5);
+    expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width + 0.5);
+    for (const p of handles) {
+      const apart =
+        p.x + 7 <= box.x + 0.5 ||
+        p.x - 7 >= box.x + box.width - 0.5 ||
+        p.y + 7 <= box.y + 0.5 ||
+        p.y - 7 >= box.y + box.height - 0.5;
+      expect(apart, JSON.stringify({ p, box })).toBe(true);
+    }
+  };
+  await clear();
+  for (const [width, height] of [
+    [1000, 600],
+    [700, 900],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(async () => {
+        try {
+          await clear();
+          return true;
+        } catch {
+          return false;
+        }
+      })
+      .toBe(true);
+  }
+
+  // A colour chosen with the mouse: the canvas has the keyboard again, so
+  // Delete deletes and Ctrl+Z takes it back.
+  const colour = bar.locator('input[type="color"]');
+  const before = await steps(page);
+  await colour.dispatchEvent("pointerdown");
+  await colour.fill("#00aa00");
+  await expect.poll(() => steps(page)).toBe(before + 1);
+  await expect(page.locator(".galatsa-canvas")).toBeFocused();
+  await page.keyboard.press("Delete");
+  await expect.poll(() => ofType(page, SHAPE)).toHaveLength(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => ofType(page, SHAPE)).toHaveLength(1);
   expect(errors).toEqual([]);
 });

@@ -14,7 +14,7 @@ import {
   defineViewExtension,
 } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
-import { FRAME_TOOL, handlePoints, selectionBox } from "@galatsa/extension-select";
+import { FRAME_TOOL } from "@galatsa/extension-select";
 import { SHAPE_INSERT, shapeExtension } from "@galatsa/extension-shape";
 import { TEXT_COMMANDS, textExtension } from "@galatsa/extension-text";
 import { defineMessages } from "@galatsa/i18n";
@@ -138,21 +138,42 @@ describe("the toolbar over the selection", () => {
     const rect = shape("rect");
     editor.services.selection.set([rect]);
     const fill = selectionToolbarModel(editor)!.color!;
-    expect(fill.key).toBe("fill");
+    expect(fill.field.key).toBe("fill");
+    expect(fill.enabled).toBe(true);
     const steps = editor.undo.undoStack.length;
-    changeField(editor, fill, "#ff0000");
+    changeField(editor, fill.field, "#ff0000");
     expect(data(rect)["fill"]).toBe("#ff0000");
     expect(editor.undo.undoStack.length).toBe(steps + 1);
     const text = editor.run<ElementId>(TEXT_COMMANDS.insert, { x: 600, y: 100 });
     if (!text.ok) throw new Error("no text");
     editor.services.selection.set([text.value]);
-    expect(selectionToolbarModel(editor)!.color!.key).toBe("color");
+    expect(selectionToolbarModel(editor)!.color!.field.key).toBe("color");
     editor.services.selection.set([rect, text.value]);
     expect(selectionToolbarModel(editor)!.color).toBeNull();
-    // A line has no fill: its line colour.
+    // A line has no fill: its line colour; with a rectangle, the line colour
+    // of both, which both have.
     const line = shape("line", 100, 600, 200, 0);
     editor.services.selection.set([line]);
-    expect(selectionToolbarModel(editor)!.color!.key).toBe("stroke");
+    expect(selectionToolbarModel(editor)!.color!.field.key).toBe("stroke");
+    editor.services.selection.set([rect, line]);
+    expect(selectionToolbarModel(editor)!.color!.field.key).toBe("stroke");
+  });
+
+  it("shows no colour, values that differ, and is greyed out for a locked element", () => {
+    const { editor, shape } = setup();
+    const a = shape("rect", 100, 300);
+    const b = shape("rect", 400, 300);
+    changeField(editor, selectionToolbarModel(editor)!.color!.field, null);
+    editor.services.selection.set([b]);
+    const none = selectionToolbarModel(editor)!.color!;
+    expect(none.field.value).toBeNull();
+    expect(none.field.mixed).toBe(false);
+    editor.services.selection.set([a, b]);
+    expect(selectionToolbarModel(editor)!.color!.field.mixed).toBe(true);
+    // A locked element, selected with a right click: the colour would be refused.
+    editor.run(BASICS.lock, { ids: [a] });
+    editor.services.selection.set([a]);
+    expect(selectionToolbarModel(editor)!.color!.enabled).toBe(false);
   });
 
   it("runs each button's command on the selection as one undo step", () => {
@@ -191,27 +212,84 @@ describe("the toolbar over the selection", () => {
     expect(selectionToolbarModel(editor)).toBeNull();
   });
 
-  it("keeps clear of every handle of the selection", () => {
+  it("keeps clear of every handle, turned, and after the canvas changes size", () => {
     const { editor, shape } = setup();
+    const size = { width: 220, height: 36 };
+    /**
+     * Every handle on screen, worked out here from the element and the
+     * camera alone: the corners, the sides and the rotation handle (24 px
+     * above), on the box made at least 28 px, turned with the element.
+     */
+    const handles = (id: ElementId) => {
+      const p = editor.services.scene.placement(id)!;
+      const zoom = editor.camera.zoom;
+      const w = Math.max(p.w, 28 / zoom) / 2;
+      const h = Math.max(p.h, 28 / zoom) / 2;
+      const cx = p.worldX + p.w / 2;
+      const cy = p.worldY + p.h / 2;
+      const local = [
+        [-w, -h],
+        [w, -h],
+        [w, h],
+        [-w, h],
+        [0, -h],
+        [w, 0],
+        [0, h],
+        [-w, 0],
+        [0, -h - 24 / zoom],
+      ];
+      const { cx: camX, cy: camY } = editor.camera;
+      const { width, height } = editor.screen;
+      return local.map(([u, v]) => {
+        const x = cx + u! * Math.cos(p.rot) - v! * Math.sin(p.rot);
+        const y = cy + u! * Math.sin(p.rot) + v! * Math.cos(p.rot);
+        return { x: (x - camX) * zoom + width / 2, y: (y - camY) * zoom + height / 2 };
+      });
+    };
+    const clear = (id: ElementId): void => {
+      const model = selectionToolbarModel(editor)!;
+      const at = placeSelectionToolbar(model, size, editor.screen);
+      expect(at).not.toBeNull();
+      const bar = { x: at!.x, y: at!.y, w: size.width, h: size.height };
+      const { width, height } = editor.screen;
+      expect(bar.x).toBeGreaterThanOrEqual(0);
+      expect(bar.y).toBeGreaterThanOrEqual(0);
+      expect(bar.x + bar.w).toBeLessThanOrEqual(width);
+      expect(bar.y + bar.h).toBeLessThanOrEqual(height);
+      // No handle within its reach (7 px) of the toolbar.
+      for (const p of handles(id)) {
+        const apart =
+          p.x + 7 <= bar.x ||
+          p.x - 7 >= bar.x + bar.w ||
+          p.y + 7 <= bar.y ||
+          p.y - 7 >= bar.y + bar.h;
+        expect(apart, JSON.stringify({ p, bar })).toBe(true);
+      }
+    };
     const rect = shape("rect", 300, 300, 200, 100);
     editor.services.selection.set([rect]);
-    const model = selectionToolbarModel(editor)!;
-    const box = selectionBox(editor.services.scene, [rect])!.box;
-    // Every handle, the rotation handle above the box included, is within
-    // what the toolbar keeps clear of.
-    for (const p of handlePoints(box, 1)) {
-      expect(p.x).toBeGreaterThan(model.around.x);
-      expect(p.x).toBeLessThan(model.around.x + model.around.w);
-      expect(p.y).toBeGreaterThan(model.around.y);
-      expect(p.y).toBeLessThan(model.around.y + model.around.h);
+    clear(rect);
+    for (const by of [Math.PI / 4, Math.PI / 2, Math.PI / 4]) {
+      editor.run(BASICS.rotate, { ids: [rect], by });
+      clear(rect);
     }
-    const size = { width: 200, height: 36 };
-    const at = placeSelectionToolbar(model, size, editor.screen)!;
-    expect(at.y + size.height + SELECTION_TOOLBAR_GAP).toBeLessThanOrEqual(
-      model.around.y,
-    );
-    // Centred over the selection.
-    expect(at.x + size.width / 2).toBeCloseTo(400, 6);
+    // The canvas changes size (a window, a panel made wider): the editor
+    // tells of it, and the toolbar's place is worked out again.
+    const told: string[] = [];
+    editor.subscribe((change) => told.push(change));
+    for (const [width, height] of [
+      [600, 500],
+      [420, 700],
+      [1000, 800],
+    ] as const) {
+      editor.setViewport({ width, height, devicePixelRatio: 1 });
+      clear(rect);
+    }
+    expect(told.filter((c) => c === "screen")).toHaveLength(3);
+    // A small element: the handles stand outside it.
+    const small = shape("rect", 480, 380, 6, 6);
+    editor.services.selection.set([small]);
+    clear(small);
   });
 });
 
