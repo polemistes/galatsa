@@ -27,8 +27,8 @@ export default {
   "stop.unused": "Bilde uten sti",
   "add-stop-from-view": "Bilde fra utsnittet",
   "add-stop-from-view.step": "nytt bilde",
-  "add-stops-from-frames": "Bilder fra valgte rammer",
-  "add-stops-from-frames.step": "nye bilder fra rammer",
+  "add-stops-from-elements": "Bilder fra valgte elementer",
+  "add-stops-from-elements.step": "nye bilder",
   existing: "Bilder som finnes",
   "add-visit": "Legg til i stien",
   "add-visit.step": "bilde lagt til i sti",
@@ -103,4 +103,31 @@ export default {
   // On empty canvas and over the selection (F1-26).
   "canvas.add-stop-from-view": "Legg utsnittet til i stien",
   "selection.add-stops": "Legg til i stien",
+
+  // Stiredigering på lerretet, oversiktsbildet, og høyreklikk på et element
+  // (docs/adr/0020).
+  "edit-path": "Rediger sti",
+  "edit-path.description":
+    "Rediger stien på lerretet: klikk for å legge til, dra for å endre",
+  "edit-path.done": "Ferdig",
+  more: "Flere valg for stien",
+  "edit-path.hint":
+    "Klikk på en ramme eller et element for å legge det sist i stien. Dra et nummer eller «+» til en ramme eller et element. Dra et nummer ut på tomt lerret for å ta bildet ut av stien. Escape avslutter.",
+  "add-view-last": "Legg til utsnittet",
+  "add-overview": "Legg til oversikt",
+  "add-overview.step": "nytt oversiktsbilde",
+  overview: "Oversikt",
+  "point-stop-at": "La bildet følge et annet element",
+  "point-stop-at.step": "bilde som følger noe annet",
+  "set-stop-rect": "Flytt eller endre utsnittet",
+  "set-stop-rect.step": "endret utsnitt",
+  "zoom-to": "Zoom hit",
+  "new-frames-as-slides": "Nye rammer blir bilder",
+  "new-frame-as-slide": "Ny ramme som bilde",
+  "new-frame-as-slide.done": "Lagt til i stien",
+  "follows-element": "Følger elementet {name}",
+  "follows-element.untitled": "Følger et element",
+  "follows-overview": "Viser alt innholdet",
+  "stop.in-use":
+    "{count, plural, one {Bildet brukes i # sti, så det slettes ikke her. Slett det i stipanelet.} other {Bildet brukes i # stier, så det slettes ikke her. Slett det i stipanelet.}}",
 };

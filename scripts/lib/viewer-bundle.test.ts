@@ -94,11 +94,12 @@ const LIMIT = 100_000;
  * The speed per stop (E12) and the motion sickness guard (E13) then took the
  * core to 167 kB (the whole player 343 kB, the bundle without it 94 kB), and
  * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
- * background (docs/adr/0021) took the whole player to 352 kB, and its
- * ceiling was raised to 360 kB.
+ * background (docs/adr/0021) took the whole player to 352 kB, and slides
+ * that follow any element and the overview slide (docs/adr/0020) with
+ * them to 363 kB; its ceiling is 370 kB until the budget is decided.
  */
 const PLAYER_CORE_CEILING = 175_000;
-const PLAYER_CEILING = 360_000;
+const PLAYER_CEILING = 370_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

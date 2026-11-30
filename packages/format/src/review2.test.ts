@@ -307,8 +307,8 @@ describe("review 2: one bad record or value does not make a file unreadable", ()
       ext: { "future.pause": 3 },
     });
     setStopView(d, SAMPLE.stop1, {
-      kind: "frame",
-      frame: SAMPLE.frame,
+      kind: "element",
+      element: SAMPLE.frame,
       padding: 0,
       ext: { "future.aspect": "16:9" },
     });

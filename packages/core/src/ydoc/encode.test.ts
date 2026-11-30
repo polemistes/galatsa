@@ -120,7 +120,9 @@ describe("generic data encoding", () => {
     setSetting(doc, "galatsa.test", { on: true });
     setSetting(doc, "galatsa.test", null);
     expect(toSnapshot(doc).settings["galatsa.test"]).toBeNull();
-    const stop = addStop(doc, { view: { kind: "frame", frame: "frame", padding: 0 } });
+    const stop = addStop(doc, {
+      view: { kind: "element", element: "frame", padding: 0 },
+    });
     setStopTransition(doc, stop, { type: "galatsa.transitions/fade", options: null });
     setStopTransition(doc, stop, null);
     expect(toSnapshot(doc).stops[stop]!.transition).toBeNull();

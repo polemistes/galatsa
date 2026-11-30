@@ -112,6 +112,7 @@ import {
 import { TextEditController, type TextSessionFactory } from "./text-edit.ts";
 import { editorThumbnails, type EditorThumbnails } from "./thumbnails.ts";
 import { ToolController } from "./tools.ts";
+import { rawSetting, UserSettings } from "./user-settings.ts";
 import {
   IMPORT_CASCADE,
   mergeFragments,
@@ -158,6 +159,11 @@ export interface EditorOptions {
   readonly textSessions?: TextSessionFactory;
   /** The user's setting for motion (the program's user settings); default "system". */
   readonly motion?: () => MotionPreference;
+  /**
+   * The user's settings, for the extensions' own (the settings service);
+   * default settings kept for as long as the editor.
+   */
+  readonly settings?: UserSettings;
   /** When thumbnails are drawn; default the browser's idle time. */
   readonly thumbnailSchedule?: ThumbnailScheduler;
 }
@@ -267,6 +273,8 @@ export class Editor {
   /** The pictures of the path panel's slides (thumbnails.ts, docs/adr/0018). */
   readonly thumbnails: EditorThumbnails;
   readonly tools: ToolController;
+  /** The user's settings (user-settings.ts), for the extensions' settings service. */
+  readonly settings: UserSettings;
   /** In-place text editing (text-edit.ts, docs/adr/0011). */
   readonly textEdit: TextEditController;
   readonly platform: Platform;
@@ -376,6 +384,7 @@ export class Editor {
     });
     this.renderer.setScene(this.scene);
     this.renderer.setCamera(this.#state.camera);
+    this.settings = options.settings ?? new UserSettings();
     this.thumbnails = editorThumbnails({
       doc,
       live: this.live,
@@ -434,6 +443,15 @@ export class Editor {
         presenting: () => this.#presenting !== null,
         motionPreference: () => options.motion?.() ?? "system",
         thumbnails: this.thumbnails.service,
+        tools: {
+          current: () => this.tools.current,
+          pick: (id) => this.tools.select(id),
+          pickDefault: () => this.tools.selectDefault(),
+        },
+        settings: {
+          get: (key) => this.settings.get(rawSetting(key)),
+          set: (key, value) => this.settings.set(rawSetting(key), value),
+        },
         isBackground: (id) => isBackground({ doc: this.doc }, id),
         text: {
           current: () => this.textEdit.current(),
@@ -686,9 +704,13 @@ export class Editor {
     this.renderer.render();
   }
 
-  /** Draws again if any extension draws an overlay. */
+  /**
+   * Draws again if any extension draws an overlay, or the current tool does
+   * (it may show what the document holds, as editing the path does).
+   */
   #overlaysChanged(): void {
-    if (this.host.overlays(this.#state.mode).length > 0) this.invalidate();
+    if (this.host.overlays(this.#state.mode).length > 0 || this.tools.drawsOverlay())
+      this.invalidate();
   }
 
   /**
@@ -999,6 +1021,9 @@ export class Editor {
       this.#swallow = true;
       return true;
     }
+    // A press the tool takes as its own (a handle over a text, anything
+    // while the path is edited on the canvas) does not edit the text.
+    if (last.owned || owned) return false;
     this.#lastPress = null;
     if (!this.editText(hit, point)) return false;
     this.#swallow = true;

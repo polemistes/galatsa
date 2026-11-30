@@ -3,7 +3,8 @@
 // @galatsa/extension-routes: routes and stops in the editor, as a built-in
 // extension against the same interface as the others. Commands over the
 // document's stop and route operations, a panel (Svelte) to work with them,
-// the route drawn on the canvas, and jumps to a stop along its transition.
+// editing the path on the canvas (a tool), and jumps to a stop along its
+// transition.
 // A viewer imports "@galatsa/extension-routes/view", which has only the
 // viewing part (its messages): playing routes is the player's. See
 // docs/adr/0013-routes-and-stops.md.
@@ -14,13 +15,17 @@ import { messageKey } from "@galatsa/extension-api";
 import { defineEditExtension, type EditExtension } from "@galatsa/extension-api/editing";
 import type { Component } from "svelte";
 import { routesCommands } from "./commands.ts";
-import { routeOverlay } from "./overlay.ts";
+import { pathTool } from "./path-tool.ts";
 import RoutesPanel from "./RoutesPanel.svelte";
 import StopPanel from "./StopPanel.svelte";
 import { routesMessages, routesViewExtension } from "./view.ts";
 
 export {
+  FRAME_COMMAND,
   FRAME_STOP_PADDING,
+  NEW_FRAMES_AS_SLIDES_SETTING,
+  newFramesAsSlides,
+  PATH_TOOL,
   PRESENT_GROUP,
   ROUTES,
   ROUTES_PANEL,
@@ -29,8 +34,11 @@ export {
   textChange,
   type AddedStop,
   type AddRouteArgs,
+  type AreaArgs,
+  type ElementsArgs,
   type EntryArgs,
-  type FramesArgs,
+  type PointArgs,
+  type ZoomArgs,
   type GoToArgs,
   type MoveVisitArgs,
   type NotesArgs,
@@ -63,12 +71,34 @@ export {
   moveIndex,
   readRoutes,
   regionOf,
+  resolverOf,
   routesUsing,
   screenOf,
   viewOfCamera,
   type StopsAndRoutes,
 } from "./model.ts";
-export { routeOverlay, routeShapes } from "./overlay.ts";
+export {
+  KNOB_OFFSET,
+  dragDistance,
+  knobPoint,
+  markPoint,
+  STACK_STEP,
+  MARK,
+  pathTool,
+  plusPoint,
+  REMOVE_DISTANCE,
+  resized,
+  startPathTool,
+  targetAt,
+  type PathTarget,
+} from "./path-tool.ts";
+export {
+  pathPicture,
+  pictureOf,
+  type PathPicture,
+  type PictureArea,
+  type PictureSlide,
+} from "./picture.ts";
 export {
   aspectOf,
   DEFAULT_SCREEN_FORMAT,
@@ -81,6 +111,7 @@ export {
 export {
   dropPlace,
   dropTarget,
+  followsLabel,
   gapAt,
   slidesOf,
   slidesOutside,
@@ -132,6 +163,6 @@ export const routesExtension: EditExtension = defineEditExtension({
         content: { kind: "custom", binding: "svelte", view: stopView },
       },
     ],
-    overlays: [routeOverlay],
+    tools: [pathTool],
   },
 });

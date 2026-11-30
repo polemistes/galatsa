@@ -5,9 +5,16 @@
 // as extensions. The editor implements them. See
 // docs/adr/0005-extension-interface.md, section 4.8.
 
-import type { CameraView, ElementData, ElementId, Point, Rect } from "@galatsa/core";
+import type {
+  CameraView,
+  ElementData,
+  ElementId,
+  Json,
+  Point,
+  Rect,
+} from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
-import type { ContributionId, Label, Mode } from "./ids.ts";
+import type { ContributionId, ExtensionId, Label, Mode } from "./ids.ts";
 import type { MotionPreference } from "./transition.ts";
 
 export interface SelectionService {
@@ -217,6 +224,34 @@ export interface ThumbnailService {
 }
 
 /**
+ * The tools (docs/adr/0020): which is the current one, and picking another,
+ * as the toolbar does, so that a panel's button or a command can start a
+ * tool (editing a path on the canvas) and end it.
+ */
+export interface ToolService {
+  /** The id of the current tool, or null when there is none. */
+  current(): ContributionId | null;
+  /** Picks a tool offered in the current mode; false (and no change) if there is none such. */
+  pick(id: ContributionId): boolean;
+  /** Back to the default tool, as when a tool is done. */
+  pickDefault(): void;
+}
+
+/**
+ * The user's own settings (docs/adr/0020): choices that belong to the person
+ * using the program, not to the presentation, remembered by the program
+ * across sessions ([0017](../../docs/adr/0017-navigation-and-user-settings.md)).
+ * An extension names its settings "<extension id>.<name>". They are not
+ * document content: setting one is not an undo step.
+ */
+export interface UserSettingsService {
+  /** The stored value, or undefined when none is stored. */
+  get(key: string): Json | undefined;
+  /** Stores a value. */
+  set(key: string, value: Json): void;
+}
+
+/**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
  *
@@ -239,4 +274,39 @@ export interface EditorServices {
   readonly presentation: PresentationService;
   readonly motion: MotionService;
   readonly thumbnails: ThumbnailService;
+  readonly tools: ToolService;
+  readonly settings: UserSettingsService;
+}
+
+/**
+ * The settings service as an extension sees it: only keys of its own,
+ * "<extension id>.<name>". Reading or writing another key throws, so that no
+ * extension changes the program's settings or another extension's.
+ */
+export function settingsFor(
+  settings: UserSettingsService,
+  extension: ExtensionId,
+): UserSettingsService {
+  const own = (key: string): void => {
+    if (!key.startsWith(`${extension}.`))
+      throw new Error(`The setting ${key} is not one of the extension ${extension}`);
+  };
+  return {
+    get: (key) => {
+      own(key);
+      return settings.get(key);
+    },
+    set: (key, value) => {
+      own(key);
+      settings.set(key, value);
+    },
+  };
+}
+
+/** The editor's services as an extension sees them (`settingsFor`). */
+export function servicesFor(
+  services: EditorServices,
+  extension: ExtensionId,
+): EditorServices {
+  return { ...services, settings: settingsFor(services.settings, extension) };
 }

@@ -183,8 +183,9 @@ export function menuEntries(editor: Editor, clipboard: MenuClipboard): MenuEntry
   command(RENAME_FRAME, 4);
   command(BASICS.lock, 5);
   command(BASICS.unlock, 5);
-  // What extensions offer for some elements (use an image as a background),
-  // when it would be accepted for the selection.
+  // What extensions offer for the selection (`selectionMenu`): use an image as
+  // a background, add to the path, zoom here; by group,
+  // shown when it would be accepted for the selection.
   const groups: string[] = [];
   const entries = editor.host.commands
     .list(editor.mode)

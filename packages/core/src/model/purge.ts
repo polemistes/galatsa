@@ -82,7 +82,7 @@ export function purgeSnapshot(snapshot: DocumentSnapshot): DocumentSnapshot {
     const stop = snapshot.stops[id]!;
     if (isRemoved(id, stop)) continue;
     let view = stop.view;
-    if (view.kind === "frame" && !live(view.frame)) {
+    if (view.kind === "element" && !live(view.element)) {
       const region = stopRegion(snapshot, r, id);
       if (!region) continue;
       const space = liveSpace(region.space);

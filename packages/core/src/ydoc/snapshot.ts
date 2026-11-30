@@ -22,6 +22,7 @@ import {
 import { newId, type RandomBytes } from "../model/ids.ts";
 import type { ElementEnvelope, ElementLookup } from "../model/resolve.ts";
 import {
+  BACKGROUND_SLOT,
   FRAME_TYPE,
   GROUP_TYPE,
   type AssetId,
@@ -233,6 +234,7 @@ class LiveEnvelope implements ElementEnvelope {
   private _purged: boolean | Unread = UNREAD;
   private _size: Size | undefined | Unread = UNREAD;
   private _rot: number | undefined | Unread = UNREAD;
+  private _background: boolean | Unread = UNREAD;
 
   constructor(map: Y.Map<unknown>, type: string) {
     this.map = map;
@@ -306,6 +308,14 @@ class LiveEnvelope implements ElementEnvelope {
           : envelopeField.size(jsonFromY(this.map.get("size")), QUIET);
     }
     return this._size;
+  }
+
+  get background(): boolean {
+    if (this._background === UNREAD) {
+      const ext = this.map.get("ext");
+      this._background = ext instanceof Y.Map && ext.get(BACKGROUND_SLOT) === true;
+    }
+    return this._background;
   }
 
   get rot(): number | undefined {

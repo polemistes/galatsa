@@ -306,6 +306,26 @@ describe("the context menu on empty canvas", () => {
   });
 });
 
+describe("a double click on a text", () => {
+  it("edits it, but not where a handle of the selection tool is over it", () => {
+    const editor = make();
+    const id = must<ElementId>(editor, TEXT_COMMANDS.insert, {
+      x: 300,
+      y: 300,
+      text: "Hello there",
+    });
+    editor.textEdit.end();
+    const box = editor.services.scene.bounds(id)!;
+    editor.services.selection.set([id]);
+    // On the bottom right corner's handle, which lies over the text.
+    doubleClick(editor, box.x + box.w - 2, box.y + box.h - 2);
+    expect(editor.textEdit.current()).toBeNull();
+    // In the middle of the text, away from the handles: editing begins.
+    doubleClick(editor, box.x + box.w / 2, box.y + box.h / 2);
+    expect(editor.textEdit.current()?.id).toBe(id);
+  });
+});
+
 describe("a double click on empty canvas", () => {
   it("starts a new text there, as one undo step", () => {
     const editor = make();

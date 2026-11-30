@@ -495,16 +495,20 @@ export function runScenario(seed: number, options: ScenarioOptions = {}): Scenar
       start,
       {
         id: `S${i}`,
-        view: chance(0.6)
-          ? { kind: "frame", frame: pick(frames), padding: 0.1 }
-          : {
-              kind: "rect",
-              space: chance(0.5) ? pick(frames) : null,
-              x: 0,
-              y: 0,
-              w: 100,
-              h: 80,
-            },
+        view: chance(0.4)
+          ? { kind: "element", element: pick(frames), padding: 0.1 }
+          : chance(0.3)
+            ? { kind: "element", element: `E${int(4)}`, padding: 0.1 }
+            : chance(0.2)
+              ? { kind: "overview", padding: 0.05 }
+              : {
+                  kind: "rect",
+                  space: chance(0.5) ? pick(frames) : null,
+                  x: 0,
+                  y: 0,
+                  w: 100,
+                  h: 80,
+                },
         notes: [{ insert: `notes ${i}` }],
       },
       o,

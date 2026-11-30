@@ -63,7 +63,7 @@ describe("stopsAndRoutesOf", () => {
       y: 10,
       size: { w: 100, h: 50 },
     });
-    const a = ops.addStop(doc, { view: { kind: "frame", frame: "F", padding: 0.1 } });
+    const a = ops.addStop(doc, { view: { kind: "element", element: "F", padding: 0.1 } });
     const b = ops.addStop(doc, {
       view: { kind: "rect", space: null, x: 1, y: 2, w: 3, h: 4 },
       name: "B",

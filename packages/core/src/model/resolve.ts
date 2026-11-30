@@ -11,6 +11,7 @@ import { rotatedBounds, unionRect } from "./geometry.ts";
 import { compareOrdered } from "./order.ts";
 import { revisionDigest } from "./digest.ts";
 import {
+  BACKGROUND_SLOT,
   FRAME_TYPE,
   GROUP_TYPE,
   type DeleteMarks,
@@ -38,6 +39,18 @@ export interface ElementEnvelope {
   readonly purged?: boolean;
   readonly size?: Size | undefined;
   readonly rot?: number | undefined;
+  /** The element's open slots (`ext`), where the record has them at hand. */
+  readonly ext?: { readonly [key: string]: unknown } | undefined;
+  /**
+   * Whether the element is used as a background (`ext` slot
+   * `core.background`), for readers that do not give `ext` (the Y.Doc's).
+   */
+  readonly background?: boolean;
+}
+
+/** Whether an element is used as a background (its `ext` slot `core.background` is true). */
+export function isBackgroundEnvelope(element: ElementEnvelope): boolean {
+  return element.background ?? element.ext?.[BACKGROUND_SLOT] === true;
 }
 
 /** Read access to elements, implemented over snapshots and over a Y.Doc. */

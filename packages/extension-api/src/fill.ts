@@ -197,7 +197,7 @@ export function paletteSetting(index: number): string {
   return `core.palette.${index}`;
 }
 /** The element `ext` slot that marks an element as a background (an image used as a background). */
-export const BACKGROUND_SLOT = "core.background";
+export { BACKGROUND_SLOT } from "@galatsa/core";
 
 /** The canvas's colour where the document sets none. */
 export const DEFAULT_BACKGROUND: FillColor = "#ffffff";

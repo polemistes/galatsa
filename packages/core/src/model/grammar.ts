@@ -980,11 +980,21 @@ export function readElement(raw: unknown, p: Problems): Element | null {
 const DEFAULT_VIEW: StopView = { kind: "rect", space: null, x: 0, y: 0, w: 1, h: 1 };
 
 export function readView(raw: unknown, p: Problems): StopView {
-  if (isPlainObject(raw) && raw.kind === "frame" && isId(raw.frame)) {
-    unknownKeys(raw, ["kind", "frame", "padding", "ext"], p);
+  if (isPlainObject(raw) && raw.kind === "element" && isId(raw.element)) {
+    unknownKeys(raw, ["kind", "element", "padding", "ext"], p);
     const view: StopView = {
-      kind: "frame",
-      frame: raw.frame,
+      kind: "element",
+      element: raw.element,
+      padding: readNumber(raw, "padding", 0, p, 0),
+    };
+    const ext = readJsonExt(raw, p, RECORD_LEVEL + 1);
+    if (ext) view.ext = ext;
+    return view;
+  }
+  if (isPlainObject(raw) && raw.kind === "overview") {
+    unknownKeys(raw, ["kind", "padding", "ext"], p);
+    const view: StopView = {
+      kind: "overview",
       padding: readNumber(raw, "padding", 0, p, 0),
     };
     const ext = readJsonExt(raw, p, RECORD_LEVEL + 1);
