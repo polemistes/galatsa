@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
   The editor's interface over the canvas: the toolbar and the properties
-  panel (docs/adr/0016), the save status and the storage layer's notices, the
+  panel (docs/adr/0016), the zoom controls at the canvas's lower right
+  corner, the save status and the storage layer's notices, the
   recovery offers at start (docs/adr/0006, section 7.1), extensions that were
   not loaded, shortcut conflicts, and open custom panels.
 -->
@@ -16,6 +17,7 @@
   import Properties from "./Properties.svelte";
   import RecoveryDialog from "./RecoveryDialog.svelte";
   import Toolbar from "./Toolbar.svelte";
+  import ZoomControls from "./ZoomControls.svelte";
   import { translator, Watched } from "./reactive.ts";
 
   let { app }: { app: EditorApp } = $props();
@@ -67,6 +69,7 @@
       <div class="sidebar" bind:offsetWidth={sideWidth}>
         <Properties editor={appState.editor} />
       </div>
+      <ZoomControls editor={appState.editor} settings={app.settings} />
     {/key}
   {/if}
   {#if appState.editor !== null}
@@ -126,8 +129,9 @@
     left: 8px;
     top: 8px;
   }
+  /* Above the zoom controls. */
   .corner {
     right: 8px;
-    bottom: 8px;
+    bottom: 56px;
   }
 </style>

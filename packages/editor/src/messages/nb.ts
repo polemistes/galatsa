@@ -99,4 +99,23 @@ export default {
   "frames.cancel": "Avbryt",
   "frames.close": "Lukk",
   "frames.none": "Velg én ramme for å gi den nytt navn.",
+  // Brukerens innstillinger, og zoomknappene på lerretet.
+  "settings.open": "Innstillinger",
+  "settings.heading": "Innstillinger",
+  "settings.close": "Lukk",
+  "settings.navigation": "Navigering",
+  "settings.navigation.mouse": "Mus",
+  "settings.navigation.mouse.detail":
+    "Hjulet zoomer. Dra i lerretet for å flytte det, eller hold Skift og vri på hjulet for å flytte det sidelengs.",
+  "settings.navigation.trackpad": "Styreflate",
+  "settings.navigation.trackpad.detail":
+    "To fingre flytter lerretet, og knip zoomer. Med mus ruller hjulet, og Ctrl + hjul zoomer.",
+  "settings.motion": "Bevegelse",
+  "settings.motion.system": "Følg systemet",
+  "settings.motion.reduce": "Alltid bevegelsesfri",
+  "settings.motion.allow": "Tillat bevegelse",
+  "settings.motion.detail":
+    "Bevegelsesfri: kameraet flyr ikke mellom bildene, men toner over fra det ene til det neste.",
+  "zoom.label": "Zoom",
+  "zoom.navigation": "Navigering: {choice}",
 };

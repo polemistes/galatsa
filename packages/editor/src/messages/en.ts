@@ -102,4 +102,23 @@ export default {
   "frames.cancel": "Cancel",
   "frames.close": "Close",
   "frames.none": "Select one frame to rename it.",
+  // The user's settings, and the zoom controls on the canvas.
+  "settings.open": "Settings",
+  "settings.heading": "Settings",
+  "settings.close": "Close",
+  "settings.navigation": "Navigation",
+  "settings.navigation.mouse": "Mouse",
+  "settings.navigation.mouse.detail":
+    "The wheel zooms. Drag the canvas to move it, or hold Shift and turn the wheel to move it sideways.",
+  "settings.navigation.trackpad": "Trackpad",
+  "settings.navigation.trackpad.detail":
+    "Two fingers move the canvas, and a pinch zooms. With a mouse, the wheel scrolls and Ctrl with the wheel zooms.",
+  "settings.motion": "Motion",
+  "settings.motion.system": "Follow the system",
+  "settings.motion.reduce": "Always without motion",
+  "settings.motion.allow": "Allow motion",
+  "settings.motion.detail":
+    "Without motion, the camera does not fly between slides: it fades from one to the next.",
+  "zoom.label": "Zoom",
+  "zoom.navigation": "Navigation: {choice}",
 };
