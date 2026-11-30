@@ -192,6 +192,91 @@ describe("the palette", () => {
   });
 });
 
+describe("background images are never selected", () => {
+  it("not by the selection service, a band in a frame, or a finger held in a frame", () => {
+    const editor = make();
+    const frame = must<ElementId>(editor, INSERT_FRAME, { x: 0, y: 0, w: 400, h: 300 });
+    const back = rect(editor, 0, 0, 400, 300, frame);
+    const front = rect(editor, 300, 200, 50, 50, frame);
+    asBackground(editor, back);
+    editor.services.selection.set([back, front]);
+    expect(editor.selection).toEqual([front]);
+    editor.services.selection.set([]);
+    // Shift and a drag from the frame's background, and from the background image.
+    drag(editor, { x: 5, y: 5 }, { x: 395, y: 295 }, { shiftKey: true });
+    expect(editor.selection).toEqual([front]);
+    editor.services.selection.set([]);
+    drag(editor, { x: 100, y: 100 }, { x: 395, y: 295 }, { shiftKey: true });
+    expect(editor.selection).toEqual([front]);
+  });
+
+  it("not after removing the frame or the group it is in; it goes to the back", () => {
+    const editor = make();
+    const behind = rect(editor, 0, 0, 50, 50);
+    const frame = must<ElementId>(editor, INSERT_FRAME, { x: 0, y: 0, w: 400, h: 300 });
+    const back = rect(editor, 0, 0, 400, 300, frame);
+    const inside = rect(editor, 100, 100, 50, 50, frame);
+    asBackground(editor, back);
+    const steps = editor.undo.undoStack.length;
+    must(editor, BASICS.removeFrame, { ids: [frame] });
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(editor.selection).toEqual([inside]);
+    // At the back of the canvas, behind what lay behind the frame.
+    const order = editor.live.children(null).filter((id) => !editor.live.isGone(id));
+    expect(order[0]).toBe(back);
+    expect(order.indexOf(behind)).toBeGreaterThan(0);
+    expect(backgroundElements(editor).map((b) => b.id)).toEqual([back]);
+    editor.undo.undo();
+    // A group with a background in it, ungrouped.
+    const a = rect(editor, 600, 0, 50, 50);
+    const b = rect(editor, 700, 0, 50, 50);
+    const group = must<ElementId>(editor, BASICS.group, { ids: [a, b] });
+    asBackground(editor, a);
+    must(editor, BASICS.ungroup, { ids: [group] });
+    expect(editor.selection).toEqual([b]);
+  });
+
+  it("not after undo of a detach while it was selected", () => {
+    const editor = make();
+    const back = rect(editor, 100, 100, 200, 200);
+    asBackground(editor, back);
+    must(editor, DETACH_BACKGROUND, { ids: [back] });
+    editor.services.selection.set([back]);
+    expect(editor.selection).toEqual([back]);
+    editor.undo.undo();
+    expect(backgroundElements(editor).map((e) => e.id)).toEqual([back]);
+    expect(editor.selection).toEqual([]);
+  });
+});
+
+describe("backgrounds stay at the back", () => {
+  for (const inFrame of [false, true]) {
+    it(`to the back and one step back stop in front of them ${inFrame ? "in a frame" : "on the canvas"}`, () => {
+      const editor = make();
+      const parent = inFrame
+        ? must<ElementId>(editor, INSERT_FRAME, { x: 0, y: 0, w: 900, h: 700 })
+        : null;
+      const back = rect(editor, 0, 0, 400, 300, parent);
+      const other = rect(editor, 500, 0, 50, 50, parent);
+      const shape = rect(editor, 100, 100, 50, 50, parent);
+      asBackground(editor, back);
+      const order = (): ElementId[] =>
+        editor.live.children(parent).filter((id) => !editor.live.isGone(id));
+      expect(order()).toEqual([back, other, shape]);
+      const steps = editor.undo.undoStack.length;
+      must(editor, BASICS.sendToBack, { ids: [shape] });
+      expect(order()).toEqual([back, shape, other]);
+      expect(editor.undo.undoStack.length).toBe(steps + 1);
+      // Right in front of the backgrounds: neither goes further back.
+      expect(editor.run(BASICS.sendToBack, { ids: [shape] }).ok).toBe(false);
+      expect(editor.run(BASICS.sendBackward, { ids: [shape] }).ok).toBe(false);
+      must(editor, BASICS.sendBackward, { ids: [other] });
+      expect(order()).toEqual([back, other, shape]);
+      expect(editor.run(BASICS.sendBackward, { ids: [other] }).ok).toBe(false);
+    });
+  }
+});
+
 describe("background images", () => {
   it("are passed over by a click, a band and select all", () => {
     const editor = make();

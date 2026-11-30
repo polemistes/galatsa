@@ -612,3 +612,77 @@ test("images used as a background: empty canvas for the pointer, listed, detache
   await expect(dialog).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("a band in a frame, and removing the frame, leave its background image unselected", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  const origin = await open(page);
+  const at = (x: number, y: number) => ({ x: origin.x + x, y: origin.y + y });
+  const behind = await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: 20,
+    y: 20,
+    w: 40,
+    h: 40,
+  });
+  const frame = await run(page, "galatsa.basics/frame", {
+    rect: { x: 0, y: 0, w: 400, h: 300 },
+    parent: null,
+  });
+  const back = await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: 0,
+    y: 0,
+    w: 400,
+    h: 300,
+    parent: frame,
+  });
+  const front = await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: 300,
+    y: 200,
+    w: 50,
+    h: 50,
+    parent: frame,
+  });
+  // Marked as a background, as "Use as background" marks an image.
+  await page.evaluate((id) => {
+    const editor = (window as unknown as Dev).galatsaDev.editor()! as unknown as {
+      doc: {
+        transact(f: () => void): void;
+        getMap(n: string): {
+          get(k: string): { get(k: string): { set(k: string, v: unknown): void } };
+        };
+      };
+      services: { selection: { set(ids: string[]): void } };
+    };
+    editor.doc.transact(() =>
+      editor.doc.getMap("elements").get(id).get("ext").set("core.background", true),
+    );
+    editor.services.selection.set([]);
+  }, back);
+
+  // Shift and a drag from the frame's background over everything in it.
+  await page.keyboard.down("Shift");
+  await page.mouse.move(at(150, 120).x, at(150, 120).y);
+  await page.mouse.down();
+  await page.mouse.move(at(395, 295).x, at(395, 295).y, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  expect(await selection(page)).toEqual([front]);
+
+  // Removing the frame selects what was in it but the background, which goes
+  // to the back of the canvas, behind what lay behind the frame.
+  await run(page, "galatsa.basics/remove-frame", { ids: [frame] });
+  expect(await selection(page)).toEqual([front]);
+  const order = await page.evaluate(() => {
+    const editor = (window as unknown as Dev).galatsaDev.editor()! as unknown as {
+      live: { children(p: null): string[]; isGone(id: string): boolean };
+    };
+    return editor.live.children(null).filter((id) => !editor.live.isGone(id));
+  });
+  expect(order[0]).toBe(back);
+  expect(order.indexOf(behind)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

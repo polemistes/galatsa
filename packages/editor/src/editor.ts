@@ -607,8 +607,12 @@ export class Editor {
   #pruneSelection(): void {
     const selection = this.#state.selection;
     if (selection.length === 0) return;
+    // Gone, or made a background since (undo of a detach): not selected.
     const kept = selection.filter(
-      (id) => this.live.get(id) !== undefined && !this.live.isGone(id),
+      (id) =>
+        this.live.get(id) !== undefined &&
+        !this.live.isGone(id) &&
+        !isBackground(this, id),
     );
     if (kept.length !== selection.length) this.services.selection.set(kept);
   }

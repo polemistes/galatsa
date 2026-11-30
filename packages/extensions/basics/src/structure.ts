@@ -20,11 +20,14 @@ import {
 } from "@galatsa/core/ydoc";
 import {
   defineCommand,
+  isBackground,
   type CommandContext,
   type CommandDefinition,
 } from "@galatsa/extension-api/editing";
 import {
   backToFront,
+  backgroundsToBack,
+  settleBackgrounds,
   canTarget,
   canTargetAll,
   isId,
@@ -121,7 +124,12 @@ type Direction = "front" | "back" | "forward" | "backward";
  * and the slots of their containers: each container's slots are read once,
  * so a toolbar can ask it for a large selection.
  */
-function wouldRestack(r: Resolver, ids: readonly ElementId[], dir: Direction): boolean {
+function wouldRestack(
+  r: Resolver,
+  ids: readonly ElementId[],
+  dir: Direction,
+  background: (id: ElementId) => boolean = () => false,
+): boolean {
   const toFront = dir === "front" || dir === "forward";
   interface Group {
     readonly slots: readonly ElementId[];
@@ -134,7 +142,11 @@ function wouldRestack(r: Resolver, ids: readonly ElementId[], dir: Direction): b
     const logical = r.logicalParentOf(id);
     let group = groups.get(logical);
     if (group === undefined) {
-      const slots = slotsOf(r, logical).map((s) => s.id);
+      // Backgrounds stay at the back (docs/adr/0021): nothing goes behind
+      // them, so they are not slots to pass.
+      const slots = slotsOf(r, logical)
+        .map((s) => s.id)
+        .filter((s) => !background(s));
       group = { slots, index: new Map(slots.map((s, i) => [s, i])), chosen: new Set() };
       groups.set(logical, group);
     }
@@ -174,7 +186,9 @@ function readRestack(
   const ids = readIds(args);
   if (ids === undefined) return undefined;
   const r = resolve(ctx);
-  if (!canTargetAll(ctx, r, ids) || !wouldRestack(r, ids, dir)) return undefined;
+  const background = (id: ElementId): boolean => isBackground(ctx, id);
+  if (!canTargetAll(ctx, r, ids) || !wouldRestack(r, ids, dir, background))
+    return undefined;
   return ids;
 }
 
@@ -213,11 +227,22 @@ function restackCommand(
           const next = slots[dir === "forward" ? at + 1 : at - 1];
           // Blocked at the end, or by a chosen neighbour that could not move.
           if (next === undefined || chosen.has(next)) continue;
+          // Never behind a background (docs/adr/0021).
+          if (dir === "backward" && isBackground(ctx, next)) continue;
           if (r.isContainer(next) && ids.some((other) => r.isWithin(other, next)))
             continue;
           if (dir === "forward") bringForward(ctx.doc, id);
           else sendBackward(ctx.doc, id);
         }
+      }
+      // Backgrounds stay at the back: what was sent behind them comes in
+      // front of them again.
+      if (dir === "back" || dir === "backward") {
+        const r = resolve(ctx);
+        settleBackgrounds(
+          ctx,
+          ids.map((id) => r.logicalParentOf(id)),
+        );
       }
     },
   });
@@ -306,8 +331,19 @@ export const ungroup = defineCommand<IdsArgs, void>({
   execute(ctx, args) {
     const ids = readUngroup(ctx, args) ?? refuse("ungroup");
     for (const id of ids) dissolve(ctx.doc, id);
-    const r = resolve(ctx);
-    ctx.services.selection.set(ids.flatMap((id) => r.logicalChildren(id)));
+    // What was in them, except backgrounds (docs/adr/0021): those go to the
+    // back of where they are now, so that they cover nothing that lay behind
+    // the container, and are not selected.
+    let r = resolve(ctx);
+    const inside = ids.flatMap((id) => r.logicalChildren(id));
+    backgroundsToBack(
+      ctx,
+      inside.filter((id) => isBackground(ctx, id)),
+    );
+    r = resolve(ctx);
+    ctx.services.selection.set(
+      inside.filter((id) => r.get(id) !== undefined && !isBackground(ctx, id)),
+    );
   },
 });
 

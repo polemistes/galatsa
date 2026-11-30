@@ -137,7 +137,9 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     selection: {
       get: () => state.selection,
       set(ids) {
-        const next = [...new Set(ids)];
+        // A background is never selected, whatever asks for it (a band in a
+        // frame, removing a frame, undo): docs/adr/0021.
+        const next = [...new Set(ids)].filter((id) => !background(id));
         if (
           next.length === state.selection.length &&
           next.every((id, i) => id === state.selection[i])

@@ -4,14 +4,18 @@
 // rules that decide which elements a command may act on.
 
 import { ID_PATTERN, Resolver, type ElementId } from "@galatsa/core";
-import { yLookup } from "@galatsa/core/ydoc";
+import { sendToBack, slotsOf, yLookup } from "@galatsa/core/ydoc";
 import {
   EXTENSION_API_VERSION,
   messageKey,
   type ApiVersion,
   type Label,
 } from "@galatsa/extension-api";
-import { capabilitiesOf, type CommandContext } from "@galatsa/extension-api/editing";
+import {
+  capabilitiesOf,
+  isBackground,
+  type CommandContext,
+} from "@galatsa/extension-api/editing";
 import type { BundleKey } from "@galatsa/i18n";
 import { basicsMessages } from "./messages/index.ts";
 
@@ -112,6 +116,44 @@ export function outermost(r: Resolver, ids: readonly ElementId[]): ElementId[] {
 export function backToFront(r: Resolver, ids: readonly ElementId[]): ElementId[] {
   const index = new Map(r.drawOrder().map((id, i) => [id, i]));
   return [...ids].sort((a, b) => (index.get(a) ?? -1) - (index.get(b) ?? -1));
+}
+
+/**
+ * Puts elements used as backgrounds (docs/adr/0021) at the back of the
+ * container they are seen in, keeping their order among each other; one out
+ * of a removed container goes to the back of the one it is seen in now.
+ */
+export function backgroundsToBack(
+  ctx: Pick<CommandContext, "doc">,
+  ids: readonly ElementId[],
+): void {
+  if (ids.length === 0) return;
+  for (const id of backToFront(new Resolver(yLookup(ctx.doc)), ids).reverse())
+    sendToBack(ctx.doc, id);
+}
+
+/**
+ * Keeps the backgrounds of these containers at their back: where an element
+ * that is not a background stands behind one, the backgrounds go to the back
+ * again (after a restack, say).
+ */
+export function settleBackgrounds(
+  ctx: Pick<CommandContext, "doc">,
+  containers: Iterable<ElementId | null>,
+): void {
+  for (const container of new Set(containers)) {
+    const r = new Resolver(yLookup(ctx.doc));
+    const slots = slotsOf(r, container).map((s) => s.id);
+    const flags = slots.map((id) => isBackground(ctx, id));
+    const last = flags.lastIndexOf(true);
+    if (last < 0) continue;
+    const first = flags.indexOf(false);
+    if (first === -1 || first > last) continue;
+    backgroundsToBack(
+      ctx,
+      slots.filter((_, i) => flags[i]),
+    );
+  }
 }
 
 /** A container the user can put elements into: the root, or a visible, unlocked frame or group. */
