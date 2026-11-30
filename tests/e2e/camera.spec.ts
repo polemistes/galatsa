@@ -199,7 +199,6 @@ test("the camera follows the mouse, the trackpad, touch and the keyboard", async
   await page.keyboard.up("Control");
   await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(1);
   await page.getByRole("button", { name: "Mouse", exact: true }).click();
-  await surface.focus();
 
   // Back to actual size, from the keyboard: Ctrl+0.
   await page.keyboard.press("Control+0");

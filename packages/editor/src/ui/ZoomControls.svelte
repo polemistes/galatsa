@@ -4,7 +4,8 @@
   the two ways of navigating with the wheel (the user's setting
   "Navigation", user-settings.ts), and zoom out, zoom in and show everything
   (the navigation commands, navigation.ts). Every button has a tooltip, with
-  its shortcut where it has one, and is reached with the keyboard.
+  its shortcut where it has one, and is reached with the keyboard. A click
+  gives the canvas the keyboard back.
 -->
 <script lang="ts">
   import type { ContributionId } from "@galatsa/extension-api";
@@ -77,6 +78,16 @@
     return t(label);
   }
 
+  /**
+   * After a click with the mouse the canvas has the keyboard again, as after
+   * the toolbar's buttons, so the tools' keys and Space work at once. A
+   * button pressed with the keyboard (Enter or Space: a click without a
+   * pointer, `detail` 0) keeps the focus, so it can be pressed again.
+   */
+  function pressed(event: MouseEvent): void {
+    if (event.detail > 0) editor.focusCanvas();
+  }
+
   function enabled(command: ContributionId): boolean {
     return command !== NAVIGATION.viewAll || changes.current.canViewAll;
   }
@@ -92,7 +103,10 @@
         title={t("editor:zoom.navigation", { choice: name })}
         aria-label={name}
         aria-pressed={navigation.current === choice.id}
-        onclick={() => settings.set(NAVIGATION_SETTING, choice.id)}
+        onclick={(event) => {
+          settings.set(NAVIGATION_SETTING, choice.id);
+          pressed(event);
+        }}
       >
         <Icon path={ICONS[choice.icon]!} />
       </button>
@@ -106,7 +120,10 @@
         title={tooltip(button.command, button.label)}
         aria-label={t(button.label)}
         disabled={!enabled(button.command)}
-        onclick={() => editor.run(button.command)}
+        onclick={(event) => {
+          editor.run(button.command);
+          pressed(event);
+        }}
       >
         <Icon path={ICONS[button.icon]!} />
       </button>

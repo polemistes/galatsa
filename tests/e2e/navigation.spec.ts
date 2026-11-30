@@ -70,6 +70,17 @@ async function camera(page: Page): Promise<View> {
   }));
 }
 
+async function tool(page: Page): Promise<string | null> {
+  return page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          galatsaDev: { editor(): { tools: { current: string | null } } };
+        }
+      ).galatsaDev.editor().tools.current,
+  );
+}
+
 async function selection(page: Page): Promise<string[]> {
   return page.evaluate(() => [
     ...(window as unknown as Dev).galatsaDev.editor()!.selection,
@@ -360,6 +371,29 @@ test("the setting Navigation: Trackpad scrolls with the wheel, Mouse zooms; kept
   await expect.poll(async () => (await camera(page)).zoom).toBeCloseTo(start.zoom, 6);
   // Show everything is offered once there is something to show.
   await expect(corner.getByRole("button", { name: "Show everything" })).toBeDisabled();
+
+  // After a click the canvas has the keyboard again: Space and a tool's key
+  // reach it, and Space does not press the button again.
+  start = await camera(page);
+  await corner.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(async () => (await camera(page)).zoom).toBeCloseTo(start.zoom * 2, 6);
+  await expect(page.locator(".galatsa-canvas")).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("r");
+  await expect.poll(() => tool(page)).toBe("galatsa.shape/rect");
+  expect((await camera(page)).zoom).toBeCloseTo(start.zoom * 2, 6);
+  await page.keyboard.press("v");
+  // Pressed with the keyboard, a button keeps the focus and can be pressed again.
+  const zoomOut = corner.getByRole("button", { name: "Zoom out" });
+  await zoomOut.focus();
+  await page.keyboard.press("Enter");
+  await expect(zoomOut).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await camera(page)).zoom).toBeCloseTo(start.zoom / 2, 6);
+  // The switch, clicked, gives the keyboard back too.
+  await corner.getByRole("button", { name: "Trackpad" }).click();
+  await expect(page.locator(".galatsa-canvas")).toBeFocused();
+  await corner.getByRole("button", { name: "Mouse" }).click();
 
   expect(errors, browserName).toEqual([]);
 });

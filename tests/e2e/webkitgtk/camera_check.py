@@ -252,11 +252,8 @@ def scenario():
     yield ("wait", 300)
     state = yield ("probe",)
     assert state["camera"]["zoom"] > before["zoom"], ("trackpad ctrl+wheel", before, state)
-    # Back to "Mouse", and the canvas takes the keys again.
+    # Back to "Mouse"; after the click the canvas has the keys again.
     yield page(state["mouse"]["x"], state["mouse"]["y"])
-    yield ("xdo", ["click", "1"])
-    yield ("wait", 200)
-    yield on(state, 20, 20)
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
 
