@@ -566,6 +566,48 @@ describe("how a frame looks", () => {
     expect(lastFrameStyle(t)).toBe("none");
   });
 
+  it("makes an ellipse around elements large enough to hold them, and takes in only what it holds", () => {
+    const t = setupBasics();
+    const square = t.shape(0, 0, 100, 100);
+    const f = oneStep<ElementId>(t, BASICS.frame, { ids: [square], style: "ellipse" });
+    const box = { ...world(t, f), ...t.resolver().get(f)!.size! };
+    // Centred on the square, and its corners inside the ellipse less its outline.
+    expect(box.x + box.w / 2).toBeCloseTo(50);
+    expect(box.y + box.h / 2).toBeCloseTo(50);
+    const stroke = data(t, f)["strokeWidth"] as number;
+    const rx = box.w / 2 - stroke;
+    const ry = box.h / 2 - stroke;
+    for (const [x, y] of [
+      [0, 0],
+      [100, 0],
+      [0, 100],
+      [100, 100],
+    ]) {
+      const dx = (x! - (box.x + box.w / 2)) / rx;
+      const dy = (y! - (box.y + box.h / 2)) / ry;
+      expect(dx * dx + dy * dy).toBeLessThan(1);
+    }
+    expect(t.resolver().logicalParentOf(square)).toBe(f);
+
+    // Drawn at a rectangle: what lies in its corners stays out.
+    const corner = t.shape(1002, 2, 10, 10);
+    const middle = t.shape(1140, 90, 10, 10);
+    const g = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 1000, y: 0, w: 300, h: 200 },
+      ids: [corner, middle],
+      style: "ellipse",
+    });
+    expect(t.resolver().logicalParentOf(middle)).toBe(g);
+    expect(t.resolver().logicalParentOf(corner)).toBeNull();
+    // A rectangle takes in both.
+    const h = t.must<ElementId>(BASICS.frame, {
+      rect: { x: 1000, y: 0, w: 300, h: 200 },
+      ids: [corner],
+      style: "rect",
+    });
+    expect(t.resolver().logicalParentOf(corner)).toBe(h);
+  });
+
   it("offers the fields of a frame to the properties panel, in quick mode too", () => {
     const t = setupBasics();
     expect(t.host.properties(FRAME_TYPE, "quick").map((f) => f.key)).toEqual([

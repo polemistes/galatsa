@@ -297,7 +297,9 @@ function moveInto(
 export interface FrameArgs {
   /**
    * Elements to put in the frame, all seen in the same container. Without
-   * `rect`, the frame is put around them, with a margin (FRAME_PADDING).
+   * `rect`, the frame is put around them, with a margin (FRAME_PADDING); an
+   * ellipse is made large enough to hold them. With `rect`, an ellipse takes
+   * in only those that lie wholly inside its ellipse.
    */
   readonly ids?: readonly ElementId[];
   /** The frame's box in the space of `parent` (a frame drawn with the frame tool). */
@@ -361,7 +363,12 @@ function planFrame(ctx: CommandContext, args: unknown): FramePlan | undefined {
     if (box === undefined || (parent !== null && !isId(parent))) return undefined;
     if (!isOpenContainer(r, parent) || !canTargetAll(ctx, r, ids)) return undefined;
     if (ids.some((id) => r.logicalParentOf(id) !== parent)) return undefined;
-    return { parent, box, members: ids, style };
+    // An ellipse takes in only what lies wholly inside it, within its outline.
+    const members =
+      style === "ellipse"
+        ? ids.filter((id) => insideEllipse(r, id, parent, box, newStrokeWidth(ctx)))
+        : ids;
+    return { parent, box, members, style };
   }
   if (ids.length === 0 || given.parent !== undefined) return undefined;
   if (!canTargetAll(ctx, r, ids)) return undefined;
@@ -371,17 +378,52 @@ function planFrame(ctx: CommandContext, args: unknown): FramePlan | undefined {
   if (!isOpenContainer(r, parent)) return undefined;
   const bounds = boundsOf(r, ids, parent)!;
   const pad = Math.max(bounds.w, bounds.h) * FRAME_PADDING || 1;
+  // An ellipse through the corners of the bounds has their proportions and
+  // √2 times their size; its margin and its outline go outside that.
+  const grow = style === "ellipse" ? Math.SQRT2 : 1;
+  const margin = style === "ellipse" ? pad + newStrokeWidth(ctx) : pad;
+  const w = bounds.w * grow + 2 * margin;
+  const h = bounds.h * grow + 2 * margin;
   const box = {
-    x: bounds.x - pad,
-    y: bounds.y - pad,
-    w: bounds.w + 2 * pad,
-    h: bounds.h + 2 * pad,
+    x: bounds.x + bounds.w / 2 - w / 2,
+    y: bounds.y + bounds.h / 2 - h / 2,
+    w,
+    h,
   };
   // The frame goes into the frontmost member's slot, as a group does.
   const slots = slotsOf(r, parent).map((s) => s.id);
   const holders = new Set(ids.map((id) => r.slotIn(id, parent) ?? id));
   const front = slots.reduce((at, id, i) => (holders.has(id) ? i : at), -1);
   return { parent, box, members: ids, index: front + 1, style };
+}
+
+/**
+ * Whether an element lies wholly inside the ellipse of a box (both in the
+ * space of `space`), less an outline of width `stroke` inside its edge.
+ */
+function insideEllipse(
+  r: Resolver,
+  id: ElementId,
+  space: ElementId | null,
+  box: Rect,
+  stroke: number,
+): boolean {
+  const b = r.boundsIn(id, space) ?? { ...r.positionIn(id, space), w: 0, h: 0 };
+  const inner = {
+    x: box.x + stroke,
+    y: box.y + stroke,
+    w: Math.max(0, box.w - 2 * stroke),
+    h: Math.max(0, box.h - 2 * stroke),
+  };
+  const corners = [
+    [b.x, b.y],
+    [b.x + b.w, b.y],
+    [b.x, b.y + b.h],
+    [b.x + b.w, b.y + b.h],
+  ] as const;
+  return corners.every(([x, y]) =>
+    insideFrameShape("ellipse", inner.w, inner.h, x - inner.x, y - inner.y),
+  );
 }
 
 /**
