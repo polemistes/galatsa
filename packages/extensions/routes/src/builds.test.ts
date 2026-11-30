@@ -19,7 +19,7 @@ import * as Y from "yjs";
 import {
   ROUTES,
   buildsOf,
-  choose,
+  currentChoice,
   listedBuilds,
   readRoutes,
   routesExtension,
@@ -164,23 +164,28 @@ describe("showing elements one at a time", () => {
     expect(builds(s, s.one.stop)).toEqual([]);
   });
 
-  it("finds the slide: the chosen one if it shows them, else the one that shows the least around them", () => {
+  it("finds the slide: the one that shows the least around the elements, whichever is chosen", () => {
     const s = setup();
     // An overview shows everything, so it is the slide only where no other is.
     const all = s.must<AddedStop>(ROUTES.addOverview);
-    choose(s.doc, { route: all.route, entry: s.one.entry });
+    expect(currentChoice(s.doc, readRoutes(s.doc)).entry).toBe(all.entry);
     s.select(s.d);
     expect(s.must(ROUTES.showOneAtATime, { on: true })).toBe(s.two.stop);
+    // The slide the elements went to is the chosen one, so the panel shows it.
+    expect(currentChoice(s.doc, readRoutes(s.doc)).entry).toBe(s.two.entry);
     s.select(s.a, s.d);
     expect(s.must(ROUTES.showOneAtATime, { on: true })).toBe(all.stop);
     expect(builds(s, all.stop)).toEqual([s.a, s.d]);
-    // The chosen slide, when it shows the elements, though another shows less.
-    choose(s.doc, { route: all.route, entry: all.entry });
-    s.select(s.b);
-    expect(s.must(ROUTES.showOneAtATime, { on: true })).toBe(all.stop);
-    choose(s.doc, { route: all.route, entry: s.two.entry });
+    expect(currentChoice(s.doc, readRoutes(s.doc)).entry).toBe(all.entry);
     s.select(s.c);
     expect(s.must(ROUTES.showOneAtATime, { on: true })).toBe(s.one.stop);
+    // A frame is not shown by itself on the slide that follows it: on the
+    // overview, where the frames come one at a time.
+    s.select(s.first);
+    expect(s.must(ROUTES.showOneAtATime, { on: true })).toBe(all.stop);
+    s.select(s.second, s.first);
+    s.must(ROUTES.showOneAtATime, { on: true });
+    expect(builds(s, all.stop)).toEqual([s.a, s.d, s.first, s.second]);
     // A slide given by name is used whatever it shows.
     expect(s.must(ROUTES.showOneAtATime, { stop: s.two.stop, ids: [s.c] })).toBe(
       s.two.stop,

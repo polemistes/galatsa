@@ -15,6 +15,10 @@
 // brings it back to both; the path is drawn on the canvas while it is edited there; Shift+R folds the
 // panel. A second test: the panels' widths and the folded panel are kept
 // after a reload, and the edges are dragged and moved with the keyboard.
+// Elements shown one at a time (docs/adr/0024): from the toolbar over the
+// selection and its context menu, listed under their slide in the order
+// they were selected, moved by a drag and with the keyboard, taken out with
+// the cross, each one undo step.
 // Runs in the "chromium" and "editor-firefox" projects (and "editor-webkit"
 // where Playwright's WebKit runs).
 
@@ -910,4 +914,204 @@ test("at 1280 x 720 the list has room for three thumbnails, with the path edited
   await panel.getByRole("button", { name: "Edit path" }).click();
   const editing = await room();
   expect(editing.shown).toBeGreaterThanOrEqual(editing.three);
+});
+
+/** The elements each slide shows one at a time, by stop id, in order. */
+async function builds(page: Page): Promise<Record<string, string[]>> {
+  return withEditor(
+    page,
+    (editor) => {
+      const stops = editor.doc.getMap("stops").toJSON() as Record<
+        string,
+        { builds?: Record<string, { order: string }> }
+      >;
+      return Object.fromEntries(
+        Object.entries(stops).map(([id, stop]) => [
+          id,
+          Object.entries(stop.builds ?? {})
+            .sort((a, b) =>
+              a[1].order < b[1].order ? -1 : a[1].order > b[1].order ? 1 : 0,
+            )
+            .map(([element]) => element),
+        ]),
+      );
+    },
+    null,
+  );
+}
+
+test("elements shown one at a time: from the selection, listed under the slide, moved and taken out, each one undo step", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await open(page);
+  // The frame "Intro" with three texts in it: One, Two and Three.
+  const made = await withEditor(
+    page,
+    (editor, fragment) => {
+      const must = <R>(command: string, args?: unknown): R => {
+        const outcome = editor.run(command, args);
+        if (!outcome.ok) throw new Error(`${command} did not run`);
+        return outcome.value as R;
+      };
+      const intro = must<{ ids: string[] }>("galatsa.basics/paste", { fragment }).ids[0]!;
+      const text = (name: string, x: number): string =>
+        must<string>("galatsa.text/insert", {
+          x,
+          y: 20,
+          w: 70,
+          text: name,
+          parent: intro,
+        });
+      const one = text("One", 20);
+      const two = text("Two", 110);
+      const three = text("Three", 200);
+      const stop = must<{ stop: string }[]>("galatsa.routes/add-stops-from-elements", {
+        ids: [intro],
+      })[0]!.stop;
+      // Selected in this order: Three, then One.
+      editor.services.selection.set([three, one]);
+      return { intro, one, two, three, stop };
+    },
+    FRAME_FRAGMENT,
+  );
+  const surface = page.locator(".galatsa-canvas");
+  await surface.focus();
+  const panel = page.getByRole("region", { name: "Paths" });
+  const slides = panel.getByRole("list", { name: "Slides in the path" });
+  const list = slides.getByRole("list", { name: "Shown one at a time" });
+  await expect(list).toHaveCount(0);
+  const start = (await routes(page)).undoSteps;
+
+  // The toolbar over the selection: "Show one at a time", for the slide the
+  // elements are in, in the order they were selected. One undo step.
+  const bar = page.getByRole("toolbar", { name: "Selection tools" });
+  const button = bar.getByRole("button", { name: "Show one at a time" });
+  await expect(button).toHaveAttribute("aria-pressed", "false");
+  await button.click();
+  await expect.poll(() => builds(page)).toEqual({ [made.stop]: [made.three, made.one] });
+  expect((await routes(page)).undoSteps).toBe(start + 1);
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  // Indented under the slide, numbered, by name.
+  const rows = list.getByRole("listitem");
+  await expect(rows).toHaveText(["1 Three", "2 One"]);
+  const slide = (await slides.locator(":scope > li").first().boundingBox())!;
+  const row = (await rows.first().boundingBox())!;
+  expect(row.x).toBeGreaterThan(slide.x + 16);
+  // Ctrl+Z takes it back at once (the canvas kept the keyboard), redo brings it.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(list).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect(rows).toHaveText(["1 Three", "2 One"]);
+
+  // The context menu of an element has it too: Two comes last.
+  const at = await withEditor(
+    page,
+    (editor, id) => {
+      const o = editor.live.worldOrigin(id);
+      const size = editor.live.get(id)!.size!;
+      const p = editor.projection(null);
+      return {
+        x: (o.x + size.w / 2) * p.scale + p.ox,
+        y: (o.y + size.h / 2) * p.scale + p.oy,
+      };
+    },
+    made.two,
+  );
+  const box = (await surface.boundingBox())!;
+  // (Inside the box around the selection a right click is the selection's.)
+  await withEditor(page, (editor) => editor.services.selection.set([]), null);
+  await page.mouse.click(box.x + at.x, box.y + at.y, { button: "right" });
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Show one at a time" }).click();
+  await expect(rows).toHaveText(["1 Three", "2 One", "3 Two"]);
+  expect((await routes(page)).undoSteps).toBe(start + 2);
+
+  // A drag in the slide's list: Two above Three, one undo step.
+  const from = (await rows.nth(2).boundingBox())!;
+  const to = (await rows.nth(0).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 2, { steps: 6 });
+  await expect(panel.locator(".drop-line")).toBeVisible();
+  await page.mouse.up();
+  await expect(rows).toHaveText(["1 Two", "2 Three", "3 One"]);
+  expect((await builds(page))[made.stop]).toEqual([made.two, made.three, made.one]);
+  expect((await routes(page)).undoSteps).toBe(start + 3);
+  // Escape during a drag leaves it where it was.
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height + 6, { steps: 6 });
+  await expect(panel.locator(".drop-line")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator(".drop-line")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(rows).toHaveText(["1 Two", "2 Three", "3 One"]);
+  expect((await routes(page)).undoSteps).toBe(start + 3);
+
+  // The keyboard: from the slide, the arrow goes down into its list; Alt and
+  // an arrow moves the element and keeps the keyboard on it; Delete takes it
+  // out of the list.
+  await slides.getByRole("button", { name: /Intro/ }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(0).getByRole("button", { name: /Two/ }).first()).toBeFocused();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(rows).toHaveText(["1 Three", "2 Two", "3 One"]);
+  await expect(rows.nth(1).getByRole("button", { name: /Two/ }).first()).toBeFocused();
+  expect((await routes(page)).undoSteps).toBe(start + 4);
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(2).getByRole("button", { name: /One/ }).first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(slides.getByRole("button", { name: /Intro/ })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Delete");
+  await expect(rows).toHaveText(["1 Two", "2 One"]);
+  expect((await routes(page)).undoSteps).toBe(start + 5);
+  // The canvas has the keyboard: Ctrl+Z brings it back.
+  await expect(surface).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(rows).toHaveText(["1 Three", "2 Two", "3 One"]);
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect(rows).toHaveText(["1 Two", "2 One"]);
+
+  // The cross shows the element with the slide again; a click on a row
+  // selects its element on the canvas.
+  await rows.nth(1).hover();
+  await rows
+    .nth(1)
+    .getByRole("button", { name: /Show with the slide again/ })
+    .click();
+  await expect(rows).toHaveText(["1 Two"]);
+  expect((await builds(page))[made.stop]).toEqual([made.two]);
+  expect((await routes(page)).undoSteps).toBe(start + 6);
+  await withEditor(page, (editor) => editor.services.selection.set([]), null);
+  await rows.nth(0).getByRole("button", { name: /Two/ }).first().click();
+  await expect(bar.getByRole("button", { name: "Show one at a time" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // Pressed again for an element that is shown one at a time, it is shown
+  // with the slide again; an element that is deleted falls out of the list.
+  await withEditor(
+    page,
+    (editor, ids) => {
+      editor.services.selection.set(ids);
+      editor.run("galatsa.routes/show-one-at-a-time", { ids, on: true });
+    },
+    [made.one, made.three],
+  );
+  await expect(rows).toHaveText(["1 Two", "2 One", "3 Three"]);
+  await withEditor(page, (editor, id) => editor.services.selection.set([id]), made.one);
+  await surface.focus();
+  await page.keyboard.press("Delete");
+  await expect(rows).toHaveText(["1 Two", "2 Three"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(rows).toHaveText(["1 Two", "2 One", "3 Three"]);
+  expect(errors).toEqual([]);
 });

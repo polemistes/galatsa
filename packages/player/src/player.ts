@@ -104,9 +104,9 @@ border-radius:50%;background:#ff2a2a;pointer-events:none;
 box-shadow:0 0 6px 3px rgba(255,42,42,.7),0 0 18px 8px rgba(255,42,42,.35)}
 .gp-status{position:absolute;left:16px;top:16px;max-width:60%;padding:6px 10px;border-radius:6px;
 background:rgba(17,24,39,.85);pointer-events:none}
-.gp-bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;
-max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center;padding:6px;border-radius:10px;
-background:rgba(17,24,39,.9);transition:opacity .2s}
+.gp-bar{position:absolute;left:8px;right:8px;bottom:16px;margin:0 auto;width:fit-content;
+box-sizing:border-box;display:flex;gap:4px;max-width:calc(100% - 16px);flex-wrap:wrap;
+justify-content:center;padding:6px;border-radius:10px;background:rgba(17,24,39,.9);transition:opacity .2s}
 .gp-idle .gp-bar{opacity:0;pointer-events:none}
 .gp-bar button,.gp-list button,.gp-list select{font:inherit;color:inherit;
 background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:6px;

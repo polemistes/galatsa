@@ -887,7 +887,7 @@ const setVisibilityCommand = defineCommand<VisibilityArgs, void>({
 export interface OneAtATimeArgs {
   /**
    * The slide that shows them one at a time; default: the slide they are in
-   * (`slideHolding`).
+   * (`slideHolding`): the one that shows the least around them.
    */
   readonly stop?: StopId;
   /** The elements, in the order they are shown; default: the selection, in the order it was made. */
@@ -918,12 +918,13 @@ function holding(area: Rect, boxes: readonly Rect[]): Holding {
 }
 
 /**
- * The slide a set of elements is in, of the path shown: the chosen slide if
- * what it shows on the screen (its area in the screen format) touches all of
- * them; otherwise the slide that shows the least of the canvas among those
- * that hold all of them, and failing that among those that touch all of
- * them; the first in the path where several show as much. Null when no
- * slide of the path shows them.
+ * The slide a set of elements is in, of the path shown: the slide that shows
+ * the least of the canvas (its area in the screen format) among those that
+ * hold all of them, and failing that among those that touch all of them.
+ * Where several show as much, the chosen slide, else the first in the path.
+ * A slide that follows one of the elements is not it: an element is not
+ * shown by itself on the slide that is the element. Null when no slide of
+ * the path shows them.
  */
 export function slideHolding(
   ctx: CommandContext,
@@ -940,26 +941,22 @@ export function slideHolding(
     boxes.push(box);
   }
   const aspect = aspectOf(screenFormatOf(ctx.doc));
-  const areaOf = (stop: StopId): Rect | null => {
-    const region = regionOf(ctx.doc, sr, stop, r);
-    return region === null ? null : fitToAspect(regionToWorld(r, region), aspect);
-  };
   const steps = routeSteps(sr, choice.route);
   const chosen = steps.find((step) => step.entry === choice.entry)?.stop;
-  if (chosen !== undefined) {
-    const area = areaOf(chosen);
-    if (area !== null && holding(area, boxes) !== null) return chosen;
-  }
   let best: { stop: StopId; how: Holding; size: number } | null = null;
   for (const { stop } of steps) {
-    const area = areaOf(stop);
-    const how = area === null ? null : holding(area, boxes);
-    if (area === null || how === null) continue;
+    const view = sr.stops[stop]!.view;
+    if (view.kind === "element" && elements.includes(view.element)) continue;
+    const region = regionOf(ctx.doc, sr, stop, r);
+    if (region === null) continue;
+    const area = fitToAspect(regionToWorld(r, region), aspect);
+    const how = holding(area, boxes);
+    if (how === null) continue;
     const size = area.w * area.h;
     const better =
       best === null ||
       (how === "inside" && best.how !== "inside") ||
-      (how === best.how && size < best.size);
+      (how === best.how && (size < best.size || (size === best.size && stop === chosen)));
     if (better) best = { stop, how, size };
   }
   return best?.stop ?? null;
@@ -1014,6 +1011,16 @@ const showOneAtATime = defineCommand<OneAtATimeArgs | undefined, StopId>({
       if (on && !builds.includes(element)) setBuild(ctx.doc, stop, element);
       else if (!on && builds.includes(element)) removeBuild(ctx.doc, stop, element);
     }
+    // The slide is the chosen one from now on, so that the path panel shows
+    // where the elements went.
+    const sr = readRoutes(ctx.doc);
+    const choice = currentChoice(ctx.doc, sr);
+    const entry =
+      choice.route === null
+        ? undefined
+        : routeSteps(sr, choice.route).find((step) => step.stop === stop)?.entry;
+    if (choice.route !== null && entry !== undefined)
+      choose(ctx.doc, { route: choice.route, entry });
     return stop;
   },
 });
