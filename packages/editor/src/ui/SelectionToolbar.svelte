@@ -1,0 +1,217 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  The small toolbar over the selection (selection-toolbar.ts,
+  docs/adr/0019): a colour, to the front, to the back, lock, what extensions
+  add (add to the path), delete. It stands above the selection, inside the
+  canvas, never over a handle, and is hidden during a drag and while a text is
+  edited. Tab from the canvas reaches it first; the arrow keys move along it
+  and Escape gives the keyboard back to the canvas.
+-->
+<script lang="ts">
+  import type { Json } from "@galatsa/core";
+  import type { Editor } from "../editor.ts";
+  import Icon from "./Icon.svelte";
+  import { changeField, FieldGesture, type PropertyField } from "./properties.ts";
+  import { editorChanges, translator, Watched } from "./reactive.ts";
+  import {
+    placeSelectionToolbar,
+    pressSelectionButton,
+    selectionToolbarModel,
+    type SelectionButton,
+  } from "./selection-toolbar.ts";
+  import { shortcutText } from "./toolbar.ts";
+
+  let { editor }: { editor: Editor } = $props();
+
+  const t = $derived(translator(editor.i18n));
+  const watched = $derived(
+    new Watched(editorChanges(editor), () => ({
+      model: selectionToolbarModel(editor),
+      canvas: editor.screen,
+    })),
+  );
+  const model = $derived(watched.current.model);
+
+  let element: HTMLElement | undefined = $state();
+  let width = $state(0);
+  let height = $state(0);
+  const place = $derived(
+    model === null
+      ? null
+      : placeSelectionToolbar(model, { width, height }, watched.current.canvas),
+  );
+
+  /** The colour being dragged in the picker (not shown, so not reactive state). */
+  let dragging: FieldGesture | null = null;
+
+  /** A colour as a colour input takes it (#rrggbb). */
+  function hex(value: Json): string {
+    if (typeof value !== "string") return "#000000";
+    if (/^#[0-9a-f]{6}$/i.test(value)) return value.toLowerCase();
+    const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(value);
+    if (short !== null)
+      return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`;
+    return "#000000";
+  }
+
+  function previewColor(field: PropertyField, event: Event): void {
+    dragging ??= new FieldGesture(editor, field);
+    dragging.preview((event.currentTarget as HTMLInputElement).value);
+  }
+
+  function commitColor(field: PropertyField, event: Event): void {
+    const value = (event.currentTarget as HTMLInputElement).value;
+    const gesture = dragging;
+    dragging = null;
+    if (gesture !== null) gesture.commit(value);
+    else changeField(editor, field, value);
+  }
+
+  function tooltip(button: SelectionButton): string {
+    const text = t(button.label);
+    if (button.shortcut === null) return text;
+    return t("editor:toolbar.tooltip", {
+      label: text,
+      shortcut: shortcutText(button.shortcut, editor.platform, (key) => t(key)),
+    });
+  }
+
+  /**
+   * Runs the button's command. After a click with the mouse the canvas has
+   * the keyboard again, as after the toolbar's buttons; pressed with the
+   * keyboard, the focus stays in the bar while it is there.
+   */
+  function press(button: SelectionButton, event: MouseEvent): void {
+    pressSelectionButton(editor, button);
+    if (event.detail > 0) {
+      editor.focusCanvas();
+      return;
+    }
+    queueMicrotask(() => {
+      if (element === undefined || !element.contains(document.activeElement))
+        editor.focusCanvas();
+    });
+  }
+
+  function controls(): HTMLElement[] {
+    return [
+      ...(element?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? []),
+    ];
+  }
+
+  function keydown(event: KeyboardEvent): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      editor.focusCanvas();
+      return;
+    }
+    const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
+    const all = controls();
+    if (all.length === 0) return;
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    let next: number | null = null;
+    if (event.key in steps) next = (at + steps[event.key]! + all.length) % all.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = all.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    all[next]!.focus();
+  }
+</script>
+
+{#if model !== null}
+  <div
+    bind:this={element}
+    bind:offsetWidth={width}
+    bind:offsetHeight={height}
+    class="galatsa-selection-toolbar"
+    class:unplaced={place === null}
+    role="toolbar"
+    tabindex="-1"
+    aria-label={t("editor:selectionBar.label")}
+    style:left="calc(var(--galatsa-stage-left, 0px) + {place?.x ?? 0}px)"
+    style:top="calc(var(--galatsa-stage-top, 0px) + {place?.y ?? 0}px)"
+    onkeydown={keydown}
+  >
+    {#if model.color !== null}
+      {@const field = model.color}
+      <label class="color" title={t("editor:selectionBar.color")}>
+        <input
+          type="color"
+          data-id="color"
+          aria-label={t("editor:selectionBar.color")}
+          value={hex(field.value)}
+          oninput={(event) => previewColor(field, event)}
+          onchange={(event) => commitColor(field, event)}
+        />
+      </label>
+    {/if}
+    {#each model.buttons as button (button.id)}
+      <button
+        type="button"
+        data-id={button.id}
+        title={tooltip(button)}
+        aria-label={t(button.label)}
+        disabled={!button.enabled}
+        onclick={(event) => press(button, event)}
+      >
+        <Icon path={button.icon} />
+      </button>
+    {/each}
+  </div>
+{/if}
+
+<style>
+  div {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    pointer-events: auto;
+    outline: none;
+  }
+  /* Measured, but not shown, until it has a place that covers no handle. */
+  .unplaced {
+    visibility: hidden;
+  }
+  button,
+  .color {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    cursor: default;
+  }
+  button:hover:not([disabled]),
+  .color:hover {
+    background: #e0e7ff;
+  }
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: -2px;
+  }
+  button[disabled] {
+    color: #94a3b8;
+  }
+  input[type="color"] {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: none;
+    cursor: default;
+  }
+</style>

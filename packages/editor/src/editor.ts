@@ -723,6 +723,11 @@ export class Editor {
     this.#view.pinch(from, to, factor);
   }
 
+  /** A point in root space on screen (CSS pixels of the canvas). */
+  worldToScreen(point: Point): Point {
+    return this.#view.toScreen(point);
+  }
+
   /** A point on screen in the camera's own space, exact at any zoom. */
   pointerAt(screen: Point): SpacePoint {
     return this.#view.pointAt(screen);

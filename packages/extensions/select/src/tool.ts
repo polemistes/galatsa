@@ -46,6 +46,7 @@ import {
   type ElementPlacement,
   type Gesture,
   type PreviewChanges,
+  type SceneQuery,
   type ToolHandler,
   type ToolPointerEvent,
   type ToolSession,
@@ -140,7 +141,7 @@ interface Frame {
   readonly rotate: boolean;
 }
 
-interface Placed {
+export interface Placed {
   readonly id: ElementId;
   readonly at: ElementPlacement;
 }
@@ -253,6 +254,65 @@ function resizeArgs(r: ResizeResult) {
 }
 
 /**
+ * The box of a selection, as its handles stand on it: the element's own box,
+ * turned with it, when one element with a size is selected; otherwise the
+ * union of the bounds, unturned. With the element when it is one; null when
+ * nothing selected is there.
+ */
+export function selectionBox(
+  scene: Pick<SceneQuery, "placement" | "bounds">,
+  ids: readonly ElementId[],
+): {
+  readonly box: Box;
+  readonly single: Placed | null;
+  readonly items: Placed[];
+} | null {
+  const items: Placed[] = [];
+  for (const id of ids) {
+    const at = scene.placement(id);
+    if (at !== null) items.push({ id, at });
+  }
+  if (items.length === 0) return null;
+  const only = items.length === 1 ? items[0]! : null;
+  if (only !== null && (only.at.w > 0 || only.at.h > 0)) {
+    const at = only.at;
+    return {
+      box: {
+        cx: at.worldX + at.w / 2,
+        cy: at.worldY + at.h / 2,
+        w: at.w,
+        h: at.h,
+        rot: at.rot,
+      },
+      single: only,
+      items,
+    };
+  }
+  const rect = union(
+    items.map((item) => scene.bounds(item.id)).filter((b): b is Rect => b !== null),
+  );
+  return rect === null ? null : { box: boxFromRect(rect), single: null, items };
+}
+
+/** The box the handles stand on: the selection's, at least HANDLE_FRAME_MIN on screen. */
+export function handleFrameOf(box: Box, zoom: number): Box {
+  const least = HANDLE_FRAME_MIN / zoom;
+  return { ...box, w: Math.max(box.w, least), h: Math.max(box.h, least) };
+}
+
+/**
+ * Every place a handle of a selection box can stand, in root space: the
+ * corners, the sides and the rotation handle, whichever the selection has.
+ * What stands near the selection (its toolbar) keeps clear of them.
+ */
+export function handlePoints(box: Box, zoom: number): Point[] {
+  const around = handleFrameOf(box, zoom);
+  return [...CORNERS, ...SIDES, { kind: "rotate" } as const].map((handle) =>
+    handlePoint(around, handle, ROTATE_LIFT / zoom),
+  );
+}
+
+/**
  * The element to unlock for a locked one: the outermost that is locked
  * itself, from the element up through its containers (unlock refuses an
  * element in a locked container). Null when nothing there is locked itself.
@@ -312,33 +372,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
 
   const computeFrame = (): Frame | null => {
     const { scene, selection } = services();
-    const items: Placed[] = [];
-    for (const id of selection.get()) {
-      const at = scene.placement(id);
-      if (at !== null) items.push({ id, at });
-    }
-    if (items.length === 0) return null;
-    const ids = items.map((item) => item.id);
-    let box: Box;
-    let single: Frame["single"] = null;
-    const only = items.length === 1 ? items[0]! : null;
-    if (only !== null && (only.at.w > 0 || only.at.h > 0)) {
-      const at = only.at;
-      box = {
-        cx: at.worldX + at.w / 2,
-        cy: at.worldY + at.h / 2,
-        w: at.w,
-        h: at.h,
-        rot: at.rot,
-      };
-      single = only;
-    } else {
-      const rect = union(
-        ids.map((id) => scene.bounds(id)).filter((b): b is Rect => b !== null),
-      );
-      if (rect === null) return null;
-      box = boxFromRect(rect);
-    }
+    const found = selectionBox(scene, selection.get());
+    if (found === null) return null;
+    const { box, single } = found;
+    const ids = found.items.map((item) => item.id);
     const centre = { x: box.cx, y: box.cy };
     return {
       ids,
@@ -385,10 +422,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   };
 
   /** The box the handles stand on: the selection's, at least HANDLE_FRAME_MIN on screen. */
-  const handleFrame = (f: Frame): Box => {
-    const least = HANDLE_FRAME_MIN / zoom();
-    return { ...f.box, w: Math.max(f.box.w, least), h: Math.max(f.box.h, least) };
-  };
+  const handleFrame = (f: Frame): Box => handleFrameOf(f.box, zoom());
 
   const handleUnder = (f: Frame, p: Point): Handle | null => {
     const k = zoom();

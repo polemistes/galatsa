@@ -16,6 +16,7 @@
   import Problems from "./Problems.svelte";
   import Properties from "./Properties.svelte";
   import RecoveryDialog from "./RecoveryDialog.svelte";
+  import SelectionToolbar from "./SelectionToolbar.svelte";
   import Toolbar from "./Toolbar.svelte";
   import ZoomControls from "./ZoomControls.svelte";
   import { translator, Watched } from "./reactive.ts";
@@ -50,6 +51,10 @@
   style:--galatsa-stage-left="{insets.left}px"
   style:--galatsa-corner-right="{shell ? zoomWidth + 16 : 0}px"
 >
+  <!-- First, so that Tab from the canvas reaches it first. -->
+  {#if shell && appState.editor !== null}
+    <SelectionToolbar editor={appState.editor} />
+  {/if}
   {#if appState.noStorage}
     <div role="alert" class="card corner">{t("editor:status.noStorage")}</div>
   {/if}

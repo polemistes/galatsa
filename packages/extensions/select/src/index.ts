@@ -31,9 +31,13 @@ export {
   PADLOCK_RADIUS,
   ROTATE_LIFT,
   ROTATE_STEP,
+  handleFrameOf,
+  handlePoints,
   lockOwner,
   padlockCentre,
+  selectionBox,
   startSelectTool,
+  type Placed,
 } from "./tool.ts";
 export * from "./geometry.ts";
 export { CLICK_FRAME, startFrameTool } from "./frame-tool.ts";

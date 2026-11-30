@@ -279,7 +279,7 @@ const addStopsFromFrames = defineCommand<FramesArgs | undefined, AddedStop[]>({
   undoLabel: label("add-stops-from-frames.step"),
   quick: true,
   // A button over the selection (docs/adr/0019).
-  icon: "route",
+  icon: "route-add",
   selectionToolbar: { label: label("selection.add-stops") },
   enabled: (ctx, args) =>
     placeArgsOk(ctx, args) &&
