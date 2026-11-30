@@ -674,17 +674,43 @@ describe("slides that follow any element", () => {
     t.must(ROUTES.addOverview);
     t.editor.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 0.7 });
     t.must(ROUTES.addStopFromView);
+    // Slides in other spaces: an element deep in two frames, and the visible
+    // area while the camera is anchored in the inner frame.
+    const outer = t.frame(5000, 3000, 2000, 1500);
+    const inner = t.must<ElementId>(INSERT_FRAME, {
+      x: 400,
+      y: 300,
+      w: 1000,
+      h: 800,
+      parent: outer,
+    });
+    const deep = t.must<ElementId>(SHAPE_INSERT, {
+      kind: "rect",
+      x: 100,
+      y: 200,
+      w: 60,
+      h: 30,
+      parent: inner,
+    });
+    t.must(ROUTES.addStopsFromElements, { ids: [deep] });
+    t.editor.services.camera.set({ space: null, cx: 5900, cy: 3700, zoom: 4 });
+    expect(t.editor.camera.space).toBe(inner);
+    t.must(ROUTES.addStopFromView);
+    const spaces = pathPicture(t.doc).slides.map((slide) => slide.region.space);
+    expect(spaces.slice(-2)).toEqual([inner, inner]);
     for (const [format, screen] of [
       ["16:9", { width: 1600, height: 900 }],
       ["4:3", { width: 1024, height: 768 }],
     ] as const) {
       t.must(ROUTES.setScreenFormat, { format });
       const picture = pathPicture(t.doc);
-      expect(picture.slides).toHaveLength(4);
+      expect(picture.slides).toHaveLength(6);
       for (const slide of picture.slides) {
         const camera = viewOfRegion(slide.region, screen);
-        const origin = slide.world.x - slide.region.rect.x;
-        const originY = slide.world.y - slide.region.rect.y;
+        // The camera's space in root space, as the editor works it out.
+        const o = t.editor.services.scene.offset(camera.space, null);
+        const origin = o.x;
+        const originY = o.y;
         const w = screen.width / camera.zoom;
         const h = screen.height / camera.zoom;
         const shown = {

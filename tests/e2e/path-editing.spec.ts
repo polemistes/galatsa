@@ -178,10 +178,30 @@ test("a path of four slides made with clicks, one put in between, one pointed el
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect.poll(() => follows(page)).toEqual([a, e, f, d]);
 
-  // Escape ends it: the selection tool again.
+  // "+ Add the visible area" puts what is seen last, one step.
+  before = await steps(page);
+  await panel.getByRole("button", { name: "Add the visible area" }).click();
+  await expect.poll(() => steps(page)).toBe(before + 1);
+  expect(await follows(page)).toEqual([a, e, f, d, "rect"]);
+  // "Add overview", among the choices behind "More for the path": after the
+  // chosen slide, the one just added.
+  before = await steps(page);
+  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "Add overview" }).click();
+  await expect.poll(() => steps(page)).toBe(before + 1);
+  expect(await follows(page)).toEqual([a, e, f, d, "rect", "overview"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => follows(page)).toEqual([a, e, f, d, "rect"]);
+
+  // Escape ends it: the selection tool again, the button no longer pressed.
+  await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("Escape");
   await expect.poll(() => tool(page)).toBe("galatsa.select/select");
-  await expect(panel.getByRole("button", { name: "Edit path" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Edit path" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await expect(panel.getByRole("button", { name: "Done" })).toHaveCount(0);
 
   // A right click on an element: Add to the path and Zoom here.
   await page.mouse.click(at(310, 100).x, at(310, 100).y, { button: "right" });
@@ -192,7 +212,58 @@ test("a path of four slides made with clicks, one put in between, one pointed el
   await expect.poll(() => steps(page)).toBe(before + 1);
   // After the chosen slide, as from the toolbar over the selection.
   const now = await follows(page);
-  expect(now).toHaveLength(5);
+  expect(now).toHaveLength(6);
   expect(now.filter((id) => id === b)).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test("New frames become slides, turned on in the path panel: a frame drawn is put last in the path, in the frame's undo step", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  const origin = await open(page);
+  const at = (x: number, y: number) => ({ x: origin.x + x, y: origin.y + y });
+  const panel = page.getByRole("region", { name: "Paths" });
+  await panel.getByRole("button", { name: "Slide from the visible area" }).click();
+  await expect.poll(() => follows(page)).toEqual(["rect"]);
+  // Off at first.
+  await panel.getByRole("button", { name: "More for the path" }).click();
+  const check = panel.getByRole("checkbox", { name: "New frames become slides" });
+  await expect(check).not.toBeChecked();
+  await check.check();
+  await page.keyboard.press("Escape");
+  // A frame drawn with the frame tool (F).
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("f");
+  const before = await steps(page);
+  await page.mouse.move(at(200, 200).x, at(200, 200).y);
+  await page.mouse.down();
+  await page.mouse.move(at(400, 320).x, at(400, 320).y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => steps(page)).toBe(before + 1);
+  const now = await follows(page);
+  expect(now).toHaveLength(2);
+  expect(now[1]).not.toBe("rect");
+  await expect(page.getByText("Added to the path")).toBeVisible();
+  // One undo takes the frame and its slide back.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => follows(page)).toEqual(["rect"]);
+  // The setting is kept after the page is loaded again.
+  await page.reload();
+  await page.waitForFunction(
+    () => Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
+    null,
+    { timeout: 90_000 },
+  );
+  await page
+    .getByRole("region", { name: "Paths" })
+    .getByRole("button", { name: "More for the path" })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: "Paths" })
+      .getByRole("checkbox", { name: "New frames become slides" }),
+  ).toBeChecked();
   expect(errors).toEqual([]);
 });

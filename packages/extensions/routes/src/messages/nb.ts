@@ -110,7 +110,7 @@ export default {
   "edit-path.description":
     "Rediger stien på lerretet: klikk for å legge til, dra for å endre",
   "edit-path.done": "Ferdig",
-  "edit-path.active": "Du redigerer stien på lerretet.",
+  more: "Flere valg for stien",
   "edit-path.hint":
     "Klikk på en ramme eller et element for å legge det sist i stien. Dra et nummer eller «+» til en ramme eller et element. Dra et nummer ut på tomt lerret for å ta bildet ut av stien. Escape avslutter.",
   "add-view-last": "Legg til utsnittet",

@@ -111,7 +111,7 @@ export default {
   "edit-path": "Edit path",
   "edit-path.description": "Edit the path on the canvas: click to add, drag to change",
   "edit-path.done": "Done",
-  "edit-path.active": "You are editing the path on the canvas.",
+  more: "More for the path",
   "edit-path.hint":
     "Click a frame or an element to put it last in the path. Drag a number or a “+” to a frame or an element. Drag a number out onto empty canvas to take the slide out of the path. Escape ends.",
   "add-view-last": `Add the visible ${AREA}`,

@@ -253,6 +253,9 @@ export function resized(
   };
 }
 
+/** The documents where the path has been edited on the canvas: the help is shown once in each. */
+const hinted = new WeakSet<object>();
+
 export function startPathTool(session: ToolSession): ToolHandler {
   const services = () => session.environment().services;
   const doc = () => session.environment().doc;
@@ -264,6 +267,11 @@ export function startPathTool(session: ToolSession): ToolHandler {
   // The path panel holds the mode's buttons; the selection is not shown here.
   if (!services().panels.isOpen(ROUTES_PANEL)) services().panels.open(ROUTES_PANEL);
   services().selection.set([]);
+  // How it works, in the editor's message, the first time in a document.
+  if (!hinted.has(doc())) {
+    hinted.add(doc());
+    services().notices.show(label("edit-path.hint"));
+  }
 
   const setCursor = (next: Cursor): void => {
     if (next === cursor) return;

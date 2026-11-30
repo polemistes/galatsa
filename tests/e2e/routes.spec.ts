@@ -282,7 +282,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // A slide from the selected frame, named after the frame.
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
+  // Behind "More for the path", with the other choices used less often.
+  await panel.getByRole("button", { name: "More for the path" }).click();
   await panel.getByRole("button", { name: "Slides from selected elements" }).click();
+  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
   await expect(steps.getByRole("listitem")).toHaveCount(2);
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Intro");
   now = await routes(page);
@@ -566,7 +569,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // The screen format: 4:3 makes the thumbnails 4:3, as one undo step.
   const formatSteps = (await routes(page)).undoSteps;
+  await panel.getByRole("button", { name: "More for the path" }).click();
   await panel.getByLabel("Screen format").selectOption("4:3");
+  await page.keyboard.press("Escape");
+  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
   await expect
     .poll(async () => {
       const b = (await steps.locator(".thumbnail").first().boundingBox())!;
@@ -736,91 +742,85 @@ test("thumbnails near the visible part of the list are drawn before they are scr
     });
   // The first item that starts below the visible part, within 200 pixels: drawn.
   await expect
-    .poll(async () => (await places()).find((p) => p.below > 0 && p.below < 150)?.drawn)
+    .poll(async () => (await places()).find((p) => p.below > 0 && p.below < 200)?.drawn)
     .toBe(true);
   // One far below is not.
   const far = (await places()).find((p) => p.below > 600);
   expect(far?.drawn).toBe(false);
 });
 
-test.describe("in a window tall enough for three slides in the list", () => {
-  // The path panel's foot (the screen format, "New frames become slides")
-  // leaves the list two and a bit slides at 720 pixels.
-  test.use({ viewport: { width: 1280, height: 900 } });
-
-  test("a drag in the list: Escape puts the slide back, a finger drags by the number and scrolls elsewhere", async ({
+test("a drag in the list: Escape puts the slide back, a finger drags by the number and scrolls elsewhere", async ({
+  page,
+}) => {
+  await open(page);
+  await withEditor(
     page,
-  }) => {
-    await open(page);
-    await withEditor(
-      page,
-      (editor) => {
-        for (let i = 0; i < 3; i++) editor.run("galatsa.routes/add-stop-from-view");
+    (editor) => {
+      for (let i = 0; i < 3; i++) editor.run("galatsa.routes/add-stop-from-view");
+    },
+    null,
+  );
+  const panel = page.getByRole("region", { name: "Paths" });
+  const items = panel
+    .getByRole("list", { name: "Slides in the path" })
+    .getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  const start = await routes(page);
+
+  // The mouse: the third slide dragged above the first, then Escape.
+  const third = (await items.nth(2).boundingBox())!;
+  const first = (await items.nth(0).boundingBox())!;
+  await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2, first.y + 5, { steps: 8 });
+  await expect(panel.locator(".drop-line")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator(".drop-line")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await routes(page)).toEqual(start);
+
+  // A finger (pointer events of a touch): on the thumbnail it does not drag,
+  // on the number it does, as one undo step.
+  const touchDrag = (from: string, toY: number) =>
+    page.evaluate(
+      ([selector, y]) => {
+        const li = document.querySelectorAll(
+          '[aria-label="Slides in the path"] > li',
+        )[2]!;
+        const grip = li.querySelector(selector!)!;
+        const list = li.parentElement!;
+        const b = grip.getBoundingClientRect();
+        const at = (target: Element, type: string, cy: number) =>
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: "touch",
+              isPrimary: true,
+              button: type === "pointermove" ? -1 : 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              clientX: b.x + b.width / 2,
+              clientY: cy,
+            }),
+          );
+        at(grip, "pointerdown", b.y + b.height / 2);
+        for (let i = 1; i <= 8; i++)
+          at(
+            list,
+            "pointermove",
+            b.y + b.height / 2 + ((y! - b.y - b.height / 2) * i) / 8,
+          );
+        at(list, "pointerup", y!);
       },
-      null,
+      [from, toY] as const,
     );
-    const panel = page.getByRole("region", { name: "Paths" });
-    const items = panel
-      .getByRole("list", { name: "Slides in the path" })
-      .getByRole("listitem");
-    await expect(items).toHaveCount(3);
-    const start = await routes(page);
-
-    // The mouse: the third slide dragged above the first, then Escape.
-    const third = (await items.nth(2).boundingBox())!;
-    const first = (await items.nth(0).boundingBox())!;
-    await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(first.x + first.width / 2, first.y + 5, { steps: 8 });
-    await expect(panel.locator(".drop-line")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(panel.locator(".drop-line")).toHaveCount(0);
-    await page.mouse.up();
-    expect(await routes(page)).toEqual(start);
-
-    // A finger (pointer events of a touch): on the thumbnail it does not drag,
-    // on the number it does, as one undo step.
-    const touchDrag = (from: string, toY: number) =>
-      page.evaluate(
-        ([selector, y]) => {
-          const li = document.querySelectorAll(
-            '[aria-label="Slides in the path"] > li',
-          )[2]!;
-          const grip = li.querySelector(selector!)!;
-          const list = li.parentElement!;
-          const b = grip.getBoundingClientRect();
-          const at = (target: Element, type: string, cy: number) =>
-            target.dispatchEvent(
-              new PointerEvent(type, {
-                bubbles: true,
-                pointerId: 7,
-                pointerType: "touch",
-                isPrimary: true,
-                button: type === "pointermove" ? -1 : 0,
-                buttons: type === "pointerup" ? 0 : 1,
-                clientX: b.x + b.width / 2,
-                clientY: cy,
-              }),
-            );
-          at(grip, "pointerdown", b.y + b.height / 2);
-          for (let i = 1; i <= 8; i++)
-            at(
-              list,
-              "pointermove",
-              b.y + b.height / 2 + ((y! - b.y - b.height / 2) * i) / 8,
-            );
-          at(list, "pointerup", y!);
-        },
-        [from, toY] as const,
-      );
-    await touchDrag(".thumbnail", first.y + 5);
-    expect(await routes(page)).toEqual(start);
-    await touchDrag(".number", first.y + 5);
-    await expect
-      .poll(async () => (await routes(page)).routes[0])
-      .toEqual([start.routes[0]![2], start.routes[0]![0], start.routes[0]![1]]);
-    expect((await routes(page)).undoSteps).toBe(start.undoSteps + 1);
-  });
+  await touchDrag(".thumbnail", first.y + 5);
+  expect(await routes(page)).toEqual(start);
+  await touchDrag(".number", first.y + 5);
+  await expect
+    .poll(async () => (await routes(page)).routes[0])
+    .toEqual([start.routes[0]![2], start.routes[0]![0], start.routes[0]![1]]);
+  expect((await routes(page)).undoSteps).toBe(start.undoSteps + 1);
 });
 
 test("the canvas's menu stays within the canvas, between the side columns", async ({
@@ -858,4 +858,56 @@ test("unfolded with the keyboard, the path panel takes the keyboard", async ({
   // Its button folds it again from the keyboard.
   await page.keyboard.press("Enter");
   await expect(panel).toHaveCount(0);
+});
+
+test("at 1280 x 720 the list has room for three thumbnails, with the path edited on the canvas too, and a selection does not move it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page);
+  const shape = await withEditor(
+    page,
+    (editor) => {
+      for (let i = 0; i < 4; i++) editor.run("galatsa.routes/add-stop-from-view");
+      const made = editor.run("galatsa.shape/insert", {
+        kind: "rect",
+        x: 10,
+        y: 10,
+        w: 50,
+        h: 50,
+      });
+      editor.services.selection.set([]);
+      return made.value as string;
+    },
+    null,
+  );
+  const panel = page.getByRole("region", { name: "Paths" });
+  const list = panel.getByRole("list", { name: "Slides in the path" });
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  /** The height of the list's scrolled area, and what three slides take. */
+  const room = () =>
+    page.evaluate(() => {
+      const items = [
+        ...document.querySelectorAll('[aria-label="Slides in the path"] > li'),
+      ];
+      const scroller = items[0]!.parentElement!.parentElement!;
+      const three =
+        items[2]!.getBoundingClientRect().bottom - items[0]!.getBoundingClientRect().top;
+      const style = getComputedStyle(scroller);
+      return {
+        shown:
+          scroller.clientHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom),
+        three,
+      };
+    });
+  const before = await room();
+  expect(before.shown).toBeGreaterThanOrEqual(before.three);
+  // Something selected: the list keeps its height.
+  await withEditor(page, (editor, id) => editor.services.selection.set([id]), shape);
+  expect((await room()).shown).toBe(before.shown);
+  await panel.getByRole("button", { name: "Edit path" }).click();
+  const editing = await room();
+  expect(editing.shown).toBeGreaterThanOrEqual(editing.three);
 });
