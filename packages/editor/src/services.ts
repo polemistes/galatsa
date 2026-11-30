@@ -70,7 +70,7 @@ export interface ServiceHost {
    */
   isBackground?(id: ElementId): boolean;
   /** The text being edited in place (text-edit.ts). */
-  readonly text?: TextEditingService;
+  readonly text?: Pick<TextEditingService, "current" | "select">;
   /** The tools: the current one, and picking another (tools.ts). */
   readonly tools: ToolService;
   /** The user's settings, for the extensions' own (user-settings.ts). */
@@ -245,6 +245,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     text: {
       current: () => host.text?.current() ?? null,
       select: (index, length) => host.text?.select(index, length),
+      height: (content, style, width) => renderer.textHeight(content, style, width),
     },
     preview: {
       show: (changes) => setPreview(changes),

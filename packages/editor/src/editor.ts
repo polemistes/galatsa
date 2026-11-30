@@ -23,6 +23,7 @@ import {
   createUndoManager,
   detachLiveResolver,
   liveResolver,
+  roots,
   trackWork,
   type DocumentUndoManager,
 } from "@galatsa/core/ydoc";
@@ -102,7 +103,7 @@ import {
   type Platform,
 } from "./keymap.ts";
 import { projectedContext, type Projection } from "./overlay.ts";
-import { EditorScene } from "./scene-source.ts";
+import { EditorScene, elementsReading } from "./scene-source.ts";
 import {
   createServices,
   topLevel,
@@ -408,6 +409,19 @@ export class Editor {
         this.invalidate();
       }),
     );
+    // Elements whose look the document's settings define (the text styles,
+    // docs/adr/0023) are read and drawn again when those settings change, as
+    // if their own data had.
+    const settingsMap = roots(doc).settings;
+    const settingsChanged = (event: Y.YMapEvent<unknown>): void => {
+      const ids = elementsReading(doc, this.live, options.host, event.keysChanged);
+      if (ids.length === 0) return;
+      this.renderer.applyChanges(ids);
+      this.textEdit?.documentChanged(ids);
+      this.invalidate();
+    };
+    settingsMap.observe(settingsChanged);
+    this.#cleanup.push(() => settingsMap.unobserve(settingsChanged));
     // Overlays show what the live resolver does not report (stops, routes):
     // any change to the document draws them again (docs/adr/0013).
     const documentChanged = (): void => {

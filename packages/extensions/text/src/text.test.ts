@@ -18,11 +18,9 @@ import { createI18n, memoryLocaleStorage, type Locale } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
-  DEFAULT_COLOR,
-  DEFAULT_SIZE,
+  DEFAULT_STYLES,
   TEXT_COMMANDS,
   TEXT_TYPE,
-  fontSizeAt,
   paragraphsIn,
   readText,
   textExtension,
@@ -79,14 +77,15 @@ describe("loading", () => {
 });
 
 describe("reading", () => {
-  it("reads missing keys as their defaults without a report", () => {
+  it("reads missing keys as their defaults without a report: body text at scale 1", () => {
     const reports: string[] = [];
     expect(readText({}, (p) => reports.push(p))).toEqual({
+      ...DEFAULT_STYLES.body,
       text: { $y: "text", delta: [] },
-      fontFamily: "sans",
-      fontSize: DEFAULT_SIZE,
-      color: DEFAULT_COLOR,
-      align: "left",
+      style: "body",
+      scale: 1,
+      own: {},
+      base: DEFAULT_STYLES.body,
     });
     expect(reports).toEqual([]);
   });
@@ -108,21 +107,40 @@ describe("reading", () => {
   it("reports values that do not fit", () => {
     const reports: string[] = [];
     readText(
-      { text: "plain", fontSize: -1, color: "red", fontFamily: "Bad Name", align: 3 },
+      {
+        text: "plain",
+        fontSize: -1,
+        color: "red",
+        fontFamily: "Bad Name",
+        align: 3,
+        bold: "yes",
+        style: 7,
+        scale: 0,
+      },
       (p) => reports.push(p),
     );
-    expect(reports.sort()).toEqual(["align", "color", "fontFamily", "fontSize", "text"]);
+    expect(reports.sort()).toEqual([
+      "align",
+      "bold",
+      "color",
+      "fontFamily",
+      "fontSize",
+      "scale",
+      "style",
+      "text",
+    ]);
   });
 });
 
 describe("commands", () => {
-  it("inserts a text box as one undo step, its size from the zoom", () => {
+  it("inserts body text as one undo step, its scale from the zoom", () => {
     const { must, undo, doc, services } = setup();
     services.state.camera = { space: null, cx: 0, cy: 0, zoom: 2 };
     const id = must<ElementId>(TEXT_COMMANDS.insert, { x: 10, y: 20, text: "a\nb" });
     const data = dataMap(doc, id);
-    expect(data.get("fontSize")).toBe(fontSizeAt(2));
-    expect(fontSizeAt(2)).toBe(12);
+    expect(data.get("style")).toBe("body");
+    expect(data.get("scale")).toBe(0.5);
+    expect(data.has("fontSize")).toBe(false);
     expect((data.get("text") as Y.Text).toString()).toBe("a\nb\n");
     expect(undo.undoStack).toHaveLength(1);
     undo.undo();
@@ -132,6 +150,7 @@ describe("commands", () => {
   it("changes the style through the fields' command, and refuses what this version does not write", () => {
     const { must, run, doc } = setup();
     const id = must<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0, fontSize: 20 });
+    expect(dataMap(doc, id).get("fontSize")).toBe(20);
     must(TEXT_COMMANDS.setStyle, { ids: [id], key: "color", value: "#FF0000" });
     expect(dataMap(doc, id).get("color")).toBe("#ff0000");
     must(TEXT_COMMANDS.setStyle, { ids: [id], key: "fontFamily", value: "serif" });
@@ -181,28 +200,29 @@ describe("commands", () => {
   });
 
   it("formats whole text boxes that are selected but not edited", () => {
-    const { must, text } = setup();
+    const { must, text, doc } = setup();
     const a = must<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0, text: "a" });
     const b = must<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 50, text: "b\nc" });
+    // A bold word in b: making the whole box bold makes its characters follow the box.
+    must(TEXT_COMMANDS.bold, { ids: [b] });
+    must(TEXT_COMMANDS.bold, { ids: [b] });
+    text(b).format(0, 1, { bold: true });
     must(TEXT_COMMANDS.bold, { ids: [a, b] });
-    expect(text(b).toDelta()).toEqual([
-      { insert: "b", attributes: { bold: true } },
-      { insert: "\n" },
-      { insert: "c", attributes: { bold: true } },
-      { insert: "\n" },
-    ]);
+    expect(dataMap(doc, a).get("bold")).toBe(true);
+    expect(dataMap(doc, b).get("bold")).toBe(true);
+    expect(text(b).toDelta()).toEqual([{ insert: "b\nc\n" }]);
     must(TEXT_COMMANDS.numbers, { ids: [a, b] });
     expect(text(b).toDelta()).toEqual([
-      { insert: "b", attributes: { bold: true } },
+      { insert: "b" },
       { insert: "\n", attributes: { list: "ordered" } },
-      { insert: "c", attributes: { bold: true } },
+      { insert: "c" },
       { insert: "\n", attributes: { list: "ordered" } },
     ]);
     must(TEXT_COMMANDS.numbers, { ids: [a, b] });
-    expect(text(a).toDelta()).toEqual([
-      { insert: "a", attributes: { bold: true } },
-      { insert: "\n" },
-    ]);
+    expect(text(a).toDelta()).toEqual([{ insert: "a\n" }]);
+    // Bold again: the body style is not bold, so the box goes back to its style.
+    must(TEXT_COMMANDS.bold, { ids: [a, b] });
+    expect(dataMap(doc, a).get("bold")).toBeNull();
   });
 
   it("makes the edited paragraphs a list, and adds the line break a last paragraph lacks", () => {

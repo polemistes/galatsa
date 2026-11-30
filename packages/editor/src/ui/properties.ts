@@ -13,6 +13,7 @@
 import type { ElementId, Json } from "@galatsa/core";
 import type { Label } from "@galatsa/extension-api";
 import {
+  documentSettings,
   elementFacts,
   readData,
   type CommandOutcome,
@@ -88,7 +89,12 @@ export function propertiesModel(editor: Editor): PropertySection[] {
       const registered = editor.host.elementType(facts.type);
       if (registered?.editing === undefined) continue;
       type = registered.id;
-      model = registered.view.read(readData(ctx, id), facts.typeVersion, () => {});
+      model = registered.view.read(
+        readData(ctx, id),
+        facts.typeVersion,
+        () => {},
+        documentSettings(ctx),
+      );
     } catch {
       continue;
     }

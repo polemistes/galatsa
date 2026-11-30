@@ -15,7 +15,11 @@ import {
 } from "@galatsa/core";
 import type { MessageBundle, MessageValues } from "@galatsa/i18n";
 import type { DrawContext } from "./draw.ts";
-import type { AnyElementView } from "./element-type.ts";
+import {
+  NO_SETTINGS,
+  type AnyElementView,
+  type DocumentSettings,
+} from "./element-type.ts";
 import type {
   ActivationContext,
   ExtensionDependency,
@@ -484,6 +488,7 @@ export class ViewHost {
    */
   read(
     element: ElementFacts & { readonly data: ElementData },
+    settings: DocumentSettings = NO_SETTINGS,
   ): { readonly model: unknown; readonly problems: readonly string[] } | undefined {
     const resolved = this.resolve(element);
     if (resolved.status !== "known") return undefined;
@@ -492,6 +497,7 @@ export class ViewHost {
       element.data,
       element.typeVersion,
       (path, problem) => problems.push(`${path}: ${problem}`),
+      settings,
     );
     return { model, problems };
   }
@@ -499,7 +505,7 @@ export class ViewHost {
   /**
    * Draws an extension element in its local box: with its type, or as a
    * placeholder when the type is missing, older than the element, or throws
-   * while drawing.
+   * while drawing. `settings` are the document's, for types that read them.
    */
   drawElement(
     ctx: DrawContext,
@@ -508,6 +514,7 @@ export class ViewHost {
       readonly size?: Size | undefined;
     },
     id: ElementId,
+    settings: DocumentSettings = NO_SETTINGS,
   ): void {
     const box = { id, w: element.size?.w ?? 0, h: element.size?.h ?? 0 };
     const resolved = this.resolve(element);
@@ -521,6 +528,7 @@ export class ViewHost {
         element.data,
         element.typeVersion,
         () => {},
+        settings,
       );
       resolved.type.definition.draw(model, ctx, box);
     } catch {

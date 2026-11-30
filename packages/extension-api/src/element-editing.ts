@@ -75,6 +75,14 @@ export interface ElementTypeEditing<M> {
    * field marked `quick` is shown in quick mode too.
    */
   readonly properties?: readonly FieldDefinition<M>[];
+  /**
+   * Commands the properties panel shows as buttons under the type's fields
+   * (docs/adr/0023), run with `{ ids }`, the elements the fields are shown
+   * for. A button is shown where the command is offered in the mode, labelled
+   * with the command's label, and greyed out where the command would not be
+   * accepted for those elements.
+   */
+  readonly actions?: readonly ContributionId[];
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;

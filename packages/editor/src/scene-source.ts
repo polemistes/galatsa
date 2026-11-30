@@ -16,6 +16,7 @@ import {
   envelopeField,
   type ElementData,
   type ElementId,
+  type Json,
   type LiveResolver,
   type Point,
 } from "@galatsa/core";
@@ -25,6 +26,7 @@ import {
   type ElementPreview,
   type PreviewChanges,
 } from "@galatsa/extension-api/editing";
+import { readsSetting, type ViewHost } from "@galatsa/extension-api";
 import type { SceneElement, SceneSource } from "@galatsa/renderer";
 import * as Y from "yjs";
 
@@ -146,4 +148,44 @@ export class EditorScene implements SceneSource {
         record.rot !== undefined && preview.rot !== undefined ? preview.rot : record.rot,
     };
   }
+
+  /** A document setting (docs/adr/0023), as plain JSON. */
+  setting(key: string): Json | undefined {
+    const value: unknown = roots(this.#doc).settings.get(key);
+    return value === undefined ? undefined : (value as Json);
+  }
+}
+
+/**
+ * The elements that read any of these document settings, as their types say
+ * (`ElementTypeView.settings`, docs/adr/0023): what is drawn again when the
+ * settings change. Gone elements are left out.
+ */
+export function elementsReading(
+  doc: Y.Doc,
+  live: LiveResolver,
+  host: ViewHost,
+  keys: Iterable<string>,
+): ElementId[] {
+  const changed = [...keys];
+  const types = new Set<string>();
+  for (const registered of host.elementViews()) {
+    const reads = registered.definition.settings;
+    if (reads !== undefined && changed.some((key) => readsSetting(reads, key)))
+      types.add(registered.id);
+  }
+  if (types.size === 0) return [];
+  const out: ElementId[] = [];
+  for (const [id, map] of roots(doc).elements.entries()) {
+    if (!(map instanceof Y.Map)) continue;
+    const type: unknown = map.get("type");
+    if (
+      typeof type === "string" &&
+      types.has(type) &&
+      live.get(id) !== undefined &&
+      !live.isGone(id)
+    )
+      out.push(id);
+  }
+  return out;
 }

@@ -7,10 +7,13 @@
 import type { CameraView, ElementId, Point, Rect } from "@galatsa/core";
 import {
   readFill,
+  type DocumentSettings,
   type DrawContext,
   type ElementBox,
   type Fill,
   type Label,
+  type TextContent,
+  type TextStyle,
   type ViewHost,
 } from "@galatsa/extension-api";
 import type { MessageValues } from "@galatsa/i18n";
@@ -27,6 +30,7 @@ import {
   DEFAULT_FAMILIES,
   estimateMeasurer,
   LayoutCache,
+  layoutText,
   REFERENCE_SIZE,
   type FontFamilies,
   type TextMeasurer,
@@ -376,6 +380,9 @@ export class CanvasRenderer {
   // Drawing
   // -------------------------------------------------------------------------
 
+  /** The document's settings, for element types that read them (docs/adr/0023). */
+  readonly #settings: DocumentSettings = (key) => this.#tree?.source.setting?.(key);
+
   /** The drawn area of an extension element in its local box. */
   #area(node: SceneNode): Rect {
     const box = { x: 0, y: 0, w: node.w, h: node.h };
@@ -383,7 +390,7 @@ export class CanvasRenderer {
     try {
       const resolved = this.#host.resolve(record);
       if (resolved.status !== "known" || !resolved.type.definition.bounds) return box;
-      const read = this.#host.read(record);
+      const read = this.#host.read(record, this.#settings);
       if (!read) return box;
       return resolved.type.definition.bounds(read.model, {
         id: node.id,
@@ -419,6 +426,7 @@ export class CanvasRenderer {
     };
     const images = this.#images;
     images?.beginFrame();
+    const settings = this.#settings;
     const assets = this.#options.assets;
     const dc = new CanvasDrawContext(
       {
@@ -462,7 +470,7 @@ export class CanvasRenderer {
             node.id === editing,
             node.id,
           );
-          host.drawElement(dc, node.record, node.id as ElementId);
+          host.drawElement(dc, node.record, node.id as ElementId, settings);
           stats.elementsDrawn++;
           continue;
         }
@@ -606,7 +614,7 @@ export class CanvasRenderer {
     try {
       const resolved = this.#host.resolve(node.record);
       if (resolved.status === "known" && resolved.type.definition.hitTest) {
-        const read = this.#host.read(node.record);
+        const read = this.#host.read(node.record, this.#settings);
         if (read) return resolved.type.definition.hitTest(read.model, p, box, tol);
       }
     } catch {
@@ -755,6 +763,26 @@ export class CanvasRenderer {
     session.placeCaret();
     this.#options.onInvalidate?.();
     return session;
+  }
+
+  /**
+   * How tall text is when laid out in `style` at `width`, as it is drawn
+   * (docs/adr/0011): for fitting a box to its text when its look changes
+   * without editing (docs/adr/0023). Not kept in the layout cache.
+   */
+  textHeight(content: TextContent, style: TextStyle, width: number): number {
+    if (!(style.fontSize > 0) || !Number.isFinite(style.fontSize)) return 0;
+    const engine = this.#engine();
+    const layout = engine
+      ? engine.layout(content, style, width)
+      : layoutText(
+          this.#measurer,
+          this.#options.families ?? DEFAULT_FAMILIES,
+          content,
+          style,
+          width,
+        );
+    return layout.height;
   }
 
   /** How many text layouts the renderer keeps (for tests of its memory). */

@@ -13,6 +13,7 @@ import {
   envelopeField,
   type ElementData,
   type ElementId,
+  type Json,
   type Point,
 } from "@galatsa/core";
 import {
@@ -32,7 +33,7 @@ import {
 } from "@galatsa/core/ydoc";
 import * as Y from "yjs";
 import type { CommandContext } from "./command.ts";
-import type { AnyElementView } from "./element-type.ts";
+import type { AnyElementView, DocumentSettings } from "./element-type.ts";
 import type { ElementCapabilities, RegisteredElementType } from "./element-editing.ts";
 import { BACKGROUND_SLOT } from "./fill.ts";
 import type { ElementFacts } from "./host.ts";
@@ -119,6 +120,18 @@ export function readData(ctx: Pick<CommandContext, "doc">, id: ElementId): Eleme
     });
   }
   return out;
+}
+
+/**
+ * The document's settings as an element type's `read` takes them
+ * (docs/adr/0023): read live, so a reader always sees the document now.
+ */
+export function documentSettings(ctx: Pick<CommandContext, "doc">): DocumentSettings {
+  const settings = roots(ctx.doc).settings;
+  return (key) => {
+    const value: unknown = settings.get(key);
+    return value === undefined ? undefined : (value as Json);
+  };
 }
 
 export type NewTypedElement = Omit<

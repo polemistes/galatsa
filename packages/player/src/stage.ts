@@ -71,6 +71,10 @@ class HidingScene implements SceneSource {
   element(id: ElementId) {
     return this.#base.element(id);
   }
+  // The document's settings, for the text styles (docs/adr/0023).
+  setting(key: string) {
+    return this.#base.setting?.(key);
+  }
 }
 
 function same(a: Shot | null, b: Shot): boolean {
