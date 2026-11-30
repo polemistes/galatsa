@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Frame styles on the development page (docs/adr/0022): a frame drawn with
+// the frame tool is invisible; its style, fill, outline width and clipping
+// are changed from the properties panel with the keyboard, one undo step
+// each, and undo takes them back. Runs in the "chromium" and
+// "editor-firefox" projects (and "editor-webkit" where Playwright's WebKit
+// runs). The pictures of the styles are in frame-styles-visual.spec.ts.
+
+import { expect, test, type Page } from "@playwright/test";
+import { WEB_PORT } from "./playwright.config.ts";
+
+const URL = `http://localhost:${WEB_PORT}/?lang=en&scene=empty`;
+const FRAME = "core/frame";
+
+interface DevEditor {
+  selection: readonly string[];
+  palette: readonly string[];
+  services: {
+    camera: { set(view: { space: null; cx: number; cy: number; zoom: number }): void };
+  };
+  live: {
+    ids(): Iterable<string>;
+    get(id: string): { type: string } | undefined;
+    isGone(id: string): boolean;
+  };
+  undo: { undoStack: unknown[] };
+  screen: { width: number; height: number };
+  doc: unknown;
+}
+
+interface Dev {
+  galatsaDev: { editor(): DevEditor | null };
+}
+
+function collect(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  return errors;
+}
+
+async function open(page: Page): Promise<{ x: number; y: number }> {
+  await page.goto(URL);
+  await page.waitForFunction(
+    () => Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
+    null,
+    { timeout: 90_000 },
+  );
+  await page.evaluate(() => {
+    const editor = (window as unknown as Dev).galatsaDev.editor()!;
+    const { width, height } = editor.screen;
+    editor.services.camera.set({ space: null, cx: width / 2, cy: height / 2, zoom: 1 });
+  });
+  const box = (await page.locator(".galatsa-canvas").boundingBox())!;
+  await page.locator(".galatsa-canvas").focus();
+  return { x: box.x, y: box.y };
+}
+
+async function frames(page: Page): Promise<string[]> {
+  return page.evaluate((type) => {
+    const editor = (window as unknown as Dev).galatsaDev.editor()!;
+    return [...editor.live.ids()].filter(
+      (id) => !editor.live.isGone(id) && editor.live.get(id)?.type === type,
+    );
+  }, FRAME);
+}
+
+/** A frame's data as stored. */
+async function data(page: Page, id: string): Promise<Record<string, unknown>> {
+  return page.evaluate((elementId) => {
+    const editor = (window as unknown as Dev).galatsaDev.editor()!;
+    const doc = editor.doc as {
+      getMap(name: string): {
+        get(id: string): { get(key: string): { toJSON(): unknown } } | undefined;
+      };
+    };
+    return doc.getMap("elements").get(elementId)!.get("data").toJSON() as Record<
+      string,
+      unknown
+    >;
+  }, id);
+}
+
+async function steps(page: Page): Promise<number> {
+  return page.evaluate(
+    () => (window as unknown as Dev).galatsaDev.editor()!.undo.undoStack.length,
+  );
+}
+
+/** Draws a frame with the frame tool (F) from one point of the canvas to another. */
+async function drawFrame(
+  page: Page,
+  origin: { x: number; y: number },
+  from: [number, number],
+  to: [number, number],
+): Promise<string> {
+  const before = await frames(page);
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("f");
+  await page.mouse.move(origin.x + from[0], origin.y + from[1]);
+  await page.mouse.down();
+  await page.mouse.move(origin.x + to[0], origin.y + to[1], { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await frames(page)).length).toBe(before.length + 1);
+  return (await frames(page)).find((id) => !before.includes(id))!;
+}
+
+test("a frame's style, fill, outline and clipping from the properties panel, with the keyboard, one step each", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  const origin = await open(page);
+  const frame = await drawFrame(page, origin, [120, 120], [440, 300]);
+  expect(
+    await page.evaluate(() => (window as unknown as Dev).galatsaDev.editor()!.selection),
+  ).toEqual([frame]);
+  const before = await data(page, frame);
+  expect(before).toMatchObject({ style: "none", fill: null, clip: false });
+
+  const panel = page.getByRole("complementary", { name: "Properties" });
+  await expect(panel.getByRole("heading", { name: "Frame" })).toBeVisible();
+  // An invisible frame: its style and clipping, but no fill or outline.
+  await expect(panel.locator('[data-key="fill"]')).toHaveCount(0);
+  await expect(panel.locator('[data-key="clip"]')).toHaveCount(1);
+  const start = await steps(page);
+
+  // The style, chosen in its list: one step, and the fill and outline appear.
+  const style = panel.getByLabel("Style");
+  await style.focus();
+  await expect(style).toBeFocused();
+  await style.selectOption({ label: "Ellipse" });
+  await expect.poll(async () => (await data(page, frame))["style"]).toBe("ellipse");
+  expect(await steps(page)).toBe(start + 1);
+  await expect(panel.locator('[data-key="fill"]')).toHaveCount(1);
+  await expect(panel.locator('[data-key="stroke"]')).toHaveCount(1);
+
+  // The fill from the palette with the keyboard: Enter, two to the right, Enter.
+  const palette = await page.evaluate(() => [
+    ...(window as unknown as Dev).galatsaDev.editor()!.palette,
+  ]);
+  const swatch = panel.locator('[data-key="fill"] [data-galatsa-color-picker]');
+  await swatch.focus();
+  await page.keyboard.press("Enter");
+  const picker = page.locator(".galatsa-color-panel");
+  await expect(picker.locator('[data-palette="0"]')).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await data(page, frame))["fill"]).toBe(palette[2]);
+  expect(await steps(page)).toBe(start + 2);
+  await expect(picker).toHaveCount(0);
+
+  // The outline's width, typed.
+  const width = panel.getByLabel("Outline width");
+  await width.fill("6");
+  await width.press("Enter");
+  await expect.poll(async () => (await data(page, frame))["strokeWidth"]).toBe(6);
+  expect(await steps(page)).toBe(start + 3);
+
+  // Clipping, with the space bar.
+  const clip = panel.getByLabel("Clip the contents");
+  await clip.focus();
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await data(page, frame))["clip"]).toBe(true);
+  expect(await steps(page)).toBe(start + 4);
+
+  // Undo takes each back, one at a time.
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await data(page, frame))["clip"]).toBe(false);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => (await data(page, frame))["strokeWidth"])
+    .toBe(before["strokeWidth"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await data(page, frame))["fill"]).toBeNull();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await data(page, frame))["style"]).toBe("none");
+  expect(await data(page, frame)).toEqual(before);
+  expect(errors).toEqual([]);
+});
