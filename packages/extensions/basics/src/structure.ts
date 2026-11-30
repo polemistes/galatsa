@@ -117,26 +117,53 @@ type Direction = "front" | "back" | "forward" | "backward";
 
 /**
  * Whether restacking would change anything: some chosen slot can pass a slot
- * that is not chosen, towards the front or the back.
+ * that is not chosen, towards the front or the back. Linear in the elements
+ * and the slots of their containers: each container's slots are read once,
+ * so a toolbar can ask it for a large selection.
  */
 function wouldRestack(r: Resolver, ids: readonly ElementId[], dir: Direction): boolean {
   const toFront = dir === "front" || dir === "forward";
-  const chosen = new Set<ElementId>();
-  for (const id of ids) {
-    const { slots, at } = slotsAround(r, id);
-    if (at >= 0) chosen.add(slots[at]!);
+  interface Group {
+    readonly slots: readonly ElementId[];
+    readonly index: ReadonlyMap<ElementId, number>;
+    readonly chosen: Set<number>;
   }
-  return ids.some((id) => {
-    const { slots, at } = slotsAround(r, id);
-    if (at < 0) return false;
-    if (dir === "forward" || dir === "backward") {
-      const next = slots[toFront ? at + 1 : at - 1];
-      return next !== undefined && !chosen.has(next);
+  const groups = new Map<ElementId | null, Group>();
+  const places: { group: Group; at: number }[] = [];
+  for (const id of ids) {
+    const logical = r.logicalParentOf(id);
+    let group = groups.get(logical);
+    if (group === undefined) {
+      const slots = slotsOf(r, logical).map((s) => s.id);
+      group = { slots, index: new Map(slots.map((s, i) => [s, i])), chosen: new Set() };
+      groups.set(logical, group);
     }
-    // To the front or back: some slot on that side is not chosen.
-    const side = toFront ? slots.slice(at + 1) : slots.slice(0, at);
-    return side.some((s) => !chosen.has(s));
-  });
+    const at = group.index.get(r.slotIn(id, logical) ?? id);
+    if (at === undefined) continue;
+    group.chosen.add(at);
+    places.push({ group, at });
+  }
+  if (dir === "forward" || dir === "backward")
+    return places.some(({ group, at }) => {
+      const next = toFront ? at + 1 : at - 1;
+      return next >= 0 && next < group.slots.length && !group.chosen.has(next);
+    });
+  // To the front: some chosen slot has a slot in front of it that is not
+  // chosen, so the backmost chosen one is behind the frontmost unchosen one
+  // (and the other way round to the back).
+  for (const group of groups.values()) {
+    if (group.chosen.size === 0) continue;
+    const chosen = [...group.chosen];
+    if (toFront) {
+      const backmost = Math.min(...chosen);
+      for (let i = group.slots.length - 1; i > backmost; i--)
+        if (!group.chosen.has(i)) return true;
+    } else {
+      const frontmost = Math.max(...chosen);
+      for (let i = 0; i < frontmost; i++) if (!group.chosen.has(i)) return true;
+    }
+  }
+  return false;
 }
 
 function readRestack(

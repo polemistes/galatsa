@@ -13,6 +13,12 @@
 // above nor below, it takes the top or the bottom of the canvas if no handle
 // is there, and is hidden otherwise.
 //
+// What it holds (`selectionToolbarContent`: the colour and the buttons, which
+// ask the commands) follows the selection and the document; where it stands
+// (`selectionToolbarGeometry`: the selection's box and handles on screen)
+// follows the camera too. They are worked out apart, so that a pan or a zoom
+// does not ask every command again for every frame.
+//
 // Plain TypeScript over the editor, tested in Node; SelectionToolbar.svelte
 // draws it.
 
@@ -26,8 +32,9 @@ import {
   handlePoints,
   selectionBox,
 } from "@galatsa/extension-select";
-import type { Editor } from "../editor.ts";
+import type { Editor, EditorChange } from "../editor.ts";
 import { iconPath } from "./icons.ts";
+import type { Store } from "./reactive.ts";
 import { propertiesModel, type PropertyField } from "./properties.ts";
 
 export interface SelectionButton {
@@ -48,10 +55,15 @@ export interface SelectionColor {
   readonly enabled: boolean;
 }
 
-export interface SelectionToolbarModel {
+/** What the toolbar holds. */
+export interface SelectionToolbarContent {
   /** The colour, when every selected element is of one type that has a colour field. */
   readonly color: SelectionColor | null;
   readonly buttons: readonly SelectionButton[];
+}
+
+/** Where the toolbar must not stand. */
+export interface SelectionToolbarGeometry {
   /**
    * What the toolbar must keep clear of, on screen (CSS pixels of the
    * canvas): the selection's box with its handles, and each handle with
@@ -60,6 +72,8 @@ export interface SelectionToolbarModel {
   readonly around: Rect;
   readonly handles: readonly Rect[];
 }
+
+export type SelectionToolbarModel = SelectionToolbarContent & SelectionToolbarGeometry;
 
 /** Distance between the toolbar and what it keeps clear of, and the canvas's edge, in CSS pixels. */
 export const SELECTION_TOOLBAR_GAP = 8;
@@ -82,18 +96,40 @@ function meets(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-/** The toolbar of the editor now, or null when it is not shown. */
-export function selectionToolbarModel(editor: Editor): SelectionToolbarModel | null {
-  const selection = editor.selection;
-  if (
-    selection.length === 0 ||
+/** Whether the toolbar is shown now (not where: that is the geometry's). */
+export function selectionToolbarShown(editor: Editor): boolean {
+  return !(
+    editor.selection.length === 0 ||
     editor.tools.current !== SELECT_TOOL ||
     editor.pointerActive ||
     !editor.inputEnabled ||
     editor.services.text.current() !== null ||
     editor.services.presentation.active()
-  )
-    return null;
+  );
+}
+
+/** The toolbar of the editor now, or null when it is not shown. */
+export function selectionToolbarModel(editor: Editor): SelectionToolbarModel | null {
+  const content = selectionToolbarContent(editor);
+  const geometry = content === null ? null : selectionToolbarGeometry(editor);
+  return content === null || geometry === null ? null : { ...content, ...geometry };
+}
+
+/** What the toolbar holds now, or null when it is not shown. */
+export function selectionToolbarContent(editor: Editor): SelectionToolbarContent | null {
+  if (!selectionToolbarShown(editor)) return null;
+  return { color: colorField(editor), buttons: buttons(editor) };
+}
+
+/**
+ * The selection's box and handles on screen, or null when there is no box
+ * (nothing selected, or no zoom).
+ */
+export function selectionToolbarGeometry(
+  editor: Editor,
+): SelectionToolbarGeometry | null {
+  const selection = editor.selection;
+  if (selection.length === 0) return null;
   const zoom = editor.camera.zoom;
   const found = selectionBox(editor.services.scene, selection);
   if (found === null || !(zoom > 0)) return null;
@@ -111,8 +147,35 @@ export function selectionToolbarModel(editor: Editor): SelectionToolbarModel | n
   const handleCentres = handlePoints(box, zoom).map(toScreen);
   const handles = handleCentres.map((p) => rectAround([p], HANDLE_REACH));
   const around = rectAround([...corners.map(toScreen), ...handleCentres], HANDLE_REACH);
-  return { color: colorField(editor), buttons: buttons(editor), around, handles };
+  return { around, handles };
 }
+
+/**
+ * The changes that can change what the toolbar holds: the editor's own except
+ * the camera, the pointer's cursor and the canvas's size (they move it, and
+ * come with every frame of a pan or a zoom), and every update of the document
+ * and of the undo stacks.
+ */
+export function selectionContentChanges(editor: Editor): Store {
+  const ignored: ReadonlySet<EditorChange> = new Set(["camera", "cursor", "screen"]);
+  return {
+    subscribe(listener) {
+      const changed = (): void => listener();
+      const stop = editor.subscribe((change) => {
+        if (!ignored.has(change)) listener();
+      });
+      editor.doc.on("update", changed);
+      for (const event of UNDO_EVENTS) editor.undo.on(event, changed);
+      return () => {
+        stop();
+        editor.doc.off("update", changed);
+        for (const event of UNDO_EVENTS) editor.undo.off(event, changed);
+      };
+    },
+  };
+}
+
+const UNDO_EVENTS = ["stack-item-added", "stack-item-popped", "stack-cleared"] as const;
 
 /**
  * The first colour field of the selection that applies to every selected
