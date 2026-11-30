@@ -37,6 +37,9 @@ export const MAX_FRAME_STROKE_WIDTH = 2 ** 46;
 /** The length of a bracket's arms, as a share of the frame's shorter side. */
 export const BRACKET_SHARE = 0.15;
 
+/** The widest line of corner brackets, as a share of the frame's shorter side. */
+export const BRACKET_MAX_WIDTH = 0.25;
+
 /** True if `value` is a frame style. */
 export function isFrameStyle(value: unknown): value is FrameStyle {
   return (FRAME_STYLES as readonly unknown[]).includes(value);
@@ -162,7 +165,10 @@ export interface FrameStroke {
  * runs half its width in from the edge, so the line's outer edge is the
  * box's (`frameShape`). Brackets are the four corners of that rectangle,
  * each with two arms of BRACKET_SHARE of the shorter side (at least twice the
- * width, so a thick line still shows a corner, and at most half the side).
+ * width, so a thick line still shows a corner, and at most half the side);
+ * their line is at most BRACKET_MAX_WIDTH of the shorter side, so the arms
+ * always reach out of the corner. A rectangle's or an ellipse's line may be
+ * as wide as the shorter side.
  * Returns the width to stroke it with (with joins "miter" and caps "butt"),
  * or null when there is nothing to stroke.
  */
@@ -174,7 +180,10 @@ export function frameStroke(
 ): FrameStroke | null {
   if (look.style === "none" || look.stroke === null) return null;
   const side = Math.min(w, h);
-  const width = Math.min(look.strokeWidth, side);
+  const width = Math.min(
+    look.strokeWidth,
+    look.style === "brackets" ? side * BRACKET_MAX_WIDTH : side,
+  );
   if (!(width > 0) || !(side > 0)) return null;
   const i = width / 2;
   const iw = w - width;

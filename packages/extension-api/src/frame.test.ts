@@ -175,6 +175,32 @@ describe("a frame's outlines", () => {
     inBox(path, H);
   });
 
+  it("keeps corner brackets showing however thick their line, and growing with it", () => {
+    let last = 0;
+    for (const width of [1, 10, 20, 40, 89, 90, 100, 300]) {
+      const path = new PointPath();
+      const stroke = frameStroke(
+        path,
+        look({ style: "brackets", strokeWidth: width }),
+        W,
+        H,
+      )!;
+      expect(stroke.width).toBe(Math.min(width, H / 4));
+      inBox(path, stroke.width);
+      // Each corner's arms reach out of it: no arm is of length 0.
+      const [a, corner, b] = path.points.slice(0, 3) as [
+        { x: number; y: number },
+        { x: number; y: number },
+        { x: number; y: number },
+      ];
+      expect(Math.abs(a.y - corner.y)).toBeGreaterThan(stroke.width);
+      expect(b.x - corner.x).toBeGreaterThan(stroke.width);
+      // The arms never get shorter as the line gets thicker.
+      expect(b.x - corner.x + stroke.width / 2).toBeGreaterThanOrEqual(last);
+      last = b.x - corner.x + stroke.width / 2;
+    }
+  });
+
   it("fills and clips to the ellipse for an ellipse, to the box otherwise", () => {
     const ellipse = new PointPath();
     frameShape(ellipse, "ellipse", W, H);
