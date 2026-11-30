@@ -212,7 +212,9 @@ test("a presentation made with the mouse is saved as a file and opened again", a
   const panel = page.getByRole("complementary", { name: "Properties" });
   await expect(panel.getByRole("heading", { name: "Shape" })).toBeVisible();
   const steps = (await contents(page)).undoSteps;
-  await panel.locator('[data-key="fill"] input[type="color"]').fill("#dc2626");
+  // The program's colour picker: the palette's red.
+  await panel.locator('[data-key="fill"] [data-galatsa-color-picker]').click();
+  await page.locator('.galatsa-color-panel [data-palette="6"]').click();
   await expect
     .poll(
       async () =>

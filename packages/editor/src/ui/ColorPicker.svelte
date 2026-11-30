@@ -48,6 +48,7 @@
     mixed = false,
     kind,
     allowNone = false,
+    noneColor = "#000000",
     palette,
     label,
     disabled = false,
@@ -69,6 +70,8 @@
     kind: PickerKind;
     /** "None" is offered. */
     allowNone?: boolean;
+    /** The colour to start from where there is none (what none looks like: white for the canvas). */
+    noneColor?: FillColor;
     /** The presentation's palette. */
     palette: readonly FillColor[];
     /** The swatch's accessible name (the field it is for, and its state). */
@@ -125,7 +128,7 @@
   const target = $derived<FillColor>(
     editingPalette && slot !== null
       ? (slotDraft ?? palette[slot] ?? "#000000")
-      : (colorAt(draft, stop) ?? "#000000"),
+      : (colorAt(draft, stop) ?? noneColor),
   );
   const shownHex = $derived(hsvToHex(hsv));
 
@@ -158,7 +161,7 @@
     editingPalette = false;
     slot = null;
     slotDraft = null;
-    const color = colorAt(value, "from") ?? "#000000";
+    const color = colorAt(value, "from") ?? noneColor;
     hsv = hexToHsv(color);
     code = opaque(color);
     const index = palette.findIndex((p) => opaque(p) === opaque(color));
@@ -167,6 +170,8 @@
     open = true;
     await tick();
     position();
+    // Shown once placed: what is hidden cannot take the keyboard.
+    await tick();
     panel?.querySelector<HTMLElement>("[data-focus-first]")?.focus();
   }
 
@@ -318,7 +323,7 @@
 
   function chooseMode(next: FillMode): void {
     if (next === mode) return;
-    const fill = withMode(draft, next);
+    const fill = withMode(draft ?? noneColor, next);
     draft = fill;
     stop = "from";
     oncommit(fill);

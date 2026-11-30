@@ -9,6 +9,7 @@
   closes it, and the canvas gets the keyboard back.
 -->
 <script lang="ts">
+  import { DEFAULT_BACKGROUND } from "@galatsa/extension-api";
   import { BASICS } from "@galatsa/extension-basics";
   import {
     DETACH_BACKGROUND,
@@ -84,6 +85,7 @@
         {t}
         kind="fill"
         allowNone
+        noneColor={DEFAULT_BACKGROUND}
         dataId="background-fill"
         value={shown.current.background}
         palette={shown.current.palette}
@@ -158,6 +160,8 @@
 
 <style>
   dialog {
+    /* The interface's layer lets presses through to the canvas; the dialog takes them. */
+    pointer-events: auto;
     width: min(32rem, calc(100% - 32px));
     padding: 16px 20px;
     border: 1px solid #cbd5e1;
