@@ -191,4 +191,7 @@ export default {
   "background.add.notImage":
     "“{name}” is not an image, so it was not used as a background.",
   "background.close": "Close",
+  "background.lockedFrame":
+    "That cannot be done: the frame “{name}” is locked. Unlock it first (right-click the frame and choose “Unlock”).",
+  "background.refused": "That could not be done.",
 };

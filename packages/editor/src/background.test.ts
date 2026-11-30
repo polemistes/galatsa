@@ -9,7 +9,7 @@
 // editor shows root space one to one: a screen pixel is a world unit.
 
 import { FRAME_TYPE, type ElementId, type Fragment } from "@galatsa/core";
-import { roots, setExt, setLocked } from "@galatsa/core/ydoc";
+import { dissolve, roots, setExt, setLocked } from "@galatsa/core/ydoc";
 import {
   BACKGROUND_SETTING,
   BACKGROUND_SLOT,
@@ -38,6 +38,7 @@ import {
   SET_BACKGROUND,
   SET_PALETTE_COLOR,
   backgroundElements,
+  refusalOf,
 } from "./background.ts";
 import { menuEntries, openContextMenu, type MenuClipboard } from "./context-menu.ts";
 import type { Editor } from "./editor.ts";
@@ -386,6 +387,33 @@ describe("background images", () => {
     expect(backgroundElements(editor).map((b) => b.id)).toEqual([onCanvas]);
     // Something that is not a background is not detached.
     expect(editor.run(DETACH_BACKGROUND, { ids: [frame] })).toMatchObject({ ok: false });
+  });
+
+  it("in a locked frame: detach and delete are refused, and the dialog says why", () => {
+    const editor = make();
+    const frame = must<ElementId>(editor, INSERT_FRAME, { x: 0, y: 0, w: 400, h: 300 });
+    must(editor, BASICS.rename, { id: frame, name: "Intro" });
+    const back = rect(editor, 0, 0, 400, 300, frame);
+    asBackground(editor, back);
+    setLocked(editor.doc, frame, true);
+    expect(editor.run(DETACH_BACKGROUND, { ids: [back] }).ok).toBe(false);
+    expect(editor.run(BASICS.delete, { ids: [back] }).ok).toBe(false);
+    expect(refusalOf(editor, back)).toEqual({
+      message: "editor:background.lockedFrame",
+      values: { name: "Intro" },
+    });
+    setLocked(editor.doc, frame, false);
+    expect(refusalOf(editor, back)).toEqual({ message: "editor:background.refused" });
+  });
+
+  it("in a frame that is gone are listed on the canvas", () => {
+    const editor = make();
+    const frame = must<ElementId>(editor, INSERT_FRAME, { x: 0, y: 0, w: 400, h: 300 });
+    const back = rect(editor, 0, 0, 400, 300, frame);
+    asBackground(editor, back);
+    // Removed by another way than the command (another user, say).
+    dissolve(editor.doc, frame);
+    expect(backgroundElements(editor)).toEqual([{ id: back, name: "", frame: null }]);
   });
 
   it("from a file fill the visible part of the canvas, at the back, as one step", () => {

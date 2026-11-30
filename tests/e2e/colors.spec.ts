@@ -672,6 +672,16 @@ test("a band in a frame, and removing the frame, leave its background image unse
   await page.keyboard.up("Shift");
   expect(await selection(page)).toEqual([front]);
 
+  // In a locked frame, the dialog says why it cannot delete the background.
+  await run(page, "galatsa.basics/rename", { id: frame, name: "Intro" });
+  await run(page, "galatsa.basics/lock", { ids: [frame] });
+  await page.locator('button[data-id="editor.canvas/change-background"]').click();
+  const dialog = page.getByRole("dialog", { name: "Background" });
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(dialog.getByRole("status")).toContainText("“Intro” is locked");
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await run(page, "galatsa.basics/unlock", { ids: [frame] });
+
   // Removing the frame selects what was in it but the background, which goes
   // to the back of the canvas, behind what lay behind the frame.
   await run(page, "galatsa.basics/remove-frame", { ids: [frame] });

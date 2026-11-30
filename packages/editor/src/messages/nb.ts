@@ -188,4 +188,7 @@ export default {
   "background.add.notImage":
     "«{name}» er ikke en bildefil, så den ble ikke brukt som bakgrunn.",
   "background.close": "Lukk",
+  "background.lockedFrame":
+    "Det går ikke: rammen «{name}» er låst. Lås den opp først (høyreklikk på rammen og velg «Lås opp»).",
+  "background.refused": "Det kunne ikke gjøres.",
 };

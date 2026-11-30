@@ -17,6 +17,7 @@
     SET_PALETTE_COLOR,
     backgroundElements,
     backgroundName,
+    refusalOf,
   } from "../background.ts";
   import type { Editor } from "../editor.ts";
   import ColorPicker from "./ColorPicker.svelte";
@@ -38,6 +39,19 @@
   );
 
   let dialog: HTMLDialogElement | undefined = $state();
+  /** Why the last action was refused, until the next one. */
+  let refusal = $state<string | null>(null);
+
+  /** Runs an action on a background element, and says why when it is refused. */
+  function act(command: string, id: string): void {
+    const outcome = editor.run(command, { ids: [id] });
+    if (outcome.ok) {
+      refusal = null;
+      return;
+    }
+    const why = refusalOf(editor, id);
+    refusal = t(why.message, why.values);
+  }
 
   $effect(() => {
     if (dialog !== undefined && !dialog.open) dialog.showModal();
@@ -124,20 +138,23 @@
             <button
               type="button"
               data-action="detach"
-              onclick={() => editor.run(DETACH_BACKGROUND, { ids: [image.id] })}
+              onclick={() => act(DETACH_BACKGROUND, image.id)}
             >
               {t("editor:background.detach")}
             </button>
             <button
               type="button"
               data-action="delete"
-              onclick={() => editor.run(BASICS.delete, { ids: [image.id] })}
+              onclick={() => act(BASICS.delete, image.id)}
             >
               {t("editor:background.delete")}
             </button>
           </li>
         {/each}
       </ul>
+    {/if}
+    {#if refusal !== null}
+      <p class="refusal" role="status">{refusal}</p>
     {/if}
     {#if editor.canImport}
       <button
@@ -233,6 +250,14 @@
   }
   .where {
     font-size: 12px;
+  }
+  .refusal {
+    margin: 4px 0 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #78350f;
+    font-size: 13px;
   }
   button {
     padding: 4px 10px;

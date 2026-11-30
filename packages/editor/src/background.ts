@@ -122,7 +122,8 @@ export function backgroundElements(
   const frameOf = (id: ElementId): ElementId | null => {
     for (let at = r.parentOf(id); at !== null; at = r.parentOf(at)) {
       const e = r.get(at);
-      if (e !== undefined && isFrame(e as Element)) return at;
+      // A frame that is gone (removed, keeping what was in it) is no place.
+      if (e !== undefined && isFrame(e as Element) && !r.isGone(at)) return at;
     }
     return null;
   };
@@ -166,6 +167,27 @@ export function backgroundName(doc: Y.Doc, id: ElementId): string {
         : (info as { name?: unknown }).name
       : undefined;
   return typeof name === "string" ? name : "";
+}
+
+/**
+ * Why the dialog's action on a background element was refused, as a message
+ * key and its values: the frame it is in is locked (unlock it first), or
+ * something else.
+ */
+export function refusalOf(
+  ctx: Pick<CommandContext, "doc">,
+  id: ElementId,
+): { readonly message: string; readonly values?: { readonly name: string } } {
+  const r = new Resolver(yLookup(ctx.doc));
+  for (let at = r.parentOf(id); at !== null; at = r.parentOf(at)) {
+    const e = r.get(at);
+    if (e?.locked === true) {
+      const value: unknown = roots(ctx.doc).elements.get(at)?.get("name");
+      const name = typeof value === "string" && value !== "" ? value : "–";
+      return { message: "editor:background.lockedFrame", values: { name } };
+    }
+  }
+  return { message: "editor:background.refused" };
 }
 
 export interface BackgroundArgs {
