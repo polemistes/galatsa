@@ -11,6 +11,8 @@ import {
   booleanSetting,
   memorySettingsStorage,
   numberSetting,
+  START_PANEL_WIDTH_SETTING,
+  stringListSetting,
   type SettingsStorage,
 } from "./user-settings.ts";
 
@@ -111,5 +113,20 @@ describe("the user's settings", () => {
     const again = new UserSettings(storage);
     expect(again.get(flag)).toBe(true);
     expect(again.get(width)).toBe(320);
+  });
+
+  it("take lists of strings, leaving out what is not one, and the panels' widths within bounds", () => {
+    const list = stringListSetting("test.list");
+    const storage = memorySettingsStorage(
+      '{"test.list":["a",3,"b","a"],"panels.startWidth":50}',
+    );
+    const settings = new UserSettings(storage);
+    expect(settings.get(list)).toEqual(["a", "b"]);
+    expect(settings.get(START_PANEL_WIDTH_SETTING)).toBe(200);
+    settings.set(list, ["c"]);
+    expect(new UserSettings(storage).get(list)).toEqual(["c"]);
+    expect(
+      new UserSettings(memorySettingsStorage('{"test.list":"a"}')).get(list),
+    ).toEqual([]);
   });
 });

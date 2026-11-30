@@ -12,7 +12,14 @@ import { TEXT_COMMANDS, TEXT_TYPE, textExtension } from "@galatsa/extension-text
 import { describe, expect, it } from "vitest";
 import { loadExtensions } from "../extensions.ts";
 import { testEditor, testI18n } from "../test-support.ts";
-import { changeField, FieldGesture, propertiesModel } from "./properties.ts";
+import {
+  changeField,
+  ColorDrag,
+  FieldGesture,
+  PROPERTIES_LIMIT,
+  propertiesHint,
+  propertiesModel,
+} from "./properties.ts";
 
 function setup(mode: "quick" | "advanced" = "quick") {
   const i18n = testI18n();
@@ -135,5 +142,79 @@ describe("the properties panel", () => {
     again.cancel();
     expect(data(a)["fill"]).toBe("#400000");
     expect(editor.undo.undoStack.length).toBe(steps + 1);
+  });
+
+  it("drops a colour being dragged when the selection changes, and never commits it to other elements", () => {
+    const { editor, shape, data } = setup();
+    const a = shape("rect", "#111111");
+    const b = shape("rect", "#222222");
+    const fill = () => propertiesModel(editor)[0]!.fields.find((f) => f.key === "fill")!;
+    const drag = new ColorDrag(editor);
+    editor.services.selection.set([a]);
+    const steps = editor.undo.undoStack.length;
+    drag.preview(fill(), "#ff0000");
+    expect(drag.active).toBe(true);
+    // The gesture holds undoable commands back while it is open.
+    expect(editor.isEnabled("galatsa.basics/delete", { ids: [a] })).toBe(false);
+    // Another element is selected: the panel shows its field, the drag goes.
+    editor.services.selection.set([b]);
+    drag.keepOnly(propertiesModel(editor).flatMap((s) => s.fields));
+    expect(drag.active).toBe(false);
+    expect(editor.isEnabled("galatsa.basics/delete", { ids: [b] })).toBe(true);
+    expect(data(a).fill).toBe("#111111");
+    // A picker for the new selection, its change: on b only, one step.
+    drag.preview(fill(), "#00ff00");
+    drag.commit(fill(), "#00ff00");
+    expect(data(b).fill).toBe("#00ff00");
+    expect(data(a).fill).toBe("#111111");
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+  });
+
+  it("commits a change for other elements than the preview was for to those, dropping the preview", () => {
+    const { editor, shape, data } = setup();
+    const a = shape("rect", "#111111");
+    const b = shape("rect", "#222222");
+    const fill = () => propertiesModel(editor)[0]!.fields.find((f) => f.key === "fill")!;
+    const drag = new ColorDrag(editor);
+    editor.services.selection.set([a]);
+    drag.preview(fill(), "#ff0000");
+    editor.services.selection.set([b]);
+    // No keepOnly in between: the change still goes to b, not to a.
+    drag.commit(fill(), "#0000ff");
+    expect(data(a).fill).toBe("#111111");
+    expect(data(b).fill).toBe("#0000ff");
+    expect(drag.active).toBe(false);
+  });
+
+  it("drops a colour when the picker closes without a choice: nothing written, commands free", () => {
+    const { editor, shape, data } = setup();
+    const a = shape("rect", "#111111");
+    editor.services.selection.set([a]);
+    const field = propertiesModel(editor)[0]!.fields.find((f) => f.key === "fill")!;
+    const drag = new ColorDrag(editor);
+    const steps = editor.undo.undoStack.length;
+    drag.preview(field, "#ff0000");
+    drag.cancel();
+    expect(data(a).fill).toBe("#111111");
+    expect(editor.undo.undoStack.length).toBe(steps);
+    expect(editor.isEnabled("galatsa.basics/delete", { ids: [a] })).toBe(true);
+  });
+
+  it("says why it shows no fields: nothing selected, too much selected, or nothing with fields", () => {
+    const { editor, shape } = setup();
+    const hint = () => propertiesHint(editor, propertiesModel(editor));
+    expect(hint()).toBe("select");
+    const frame = editor.run<string>("galatsa.basics/frame", {
+      rect: { x: 0, y: 0, w: 100, h: 100 },
+      parent: null,
+    });
+    expect(frame.ok).toBe(true);
+    editor.services.selection.set([frame.ok ? frame.value : ""]);
+    expect(hint()).toBe("noFields");
+    const many = Array.from({ length: PROPERTIES_LIMIT + 1 }, () => shape("rect"));
+    editor.services.selection.set(many);
+    expect(hint()).toBe("tooMany");
+    editor.services.selection.set(many.slice(0, 2));
+    expect(hint()).toBeNull();
   });
 });

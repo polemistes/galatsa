@@ -38,6 +38,10 @@ export const ICONS: { readonly [name: string]: string } = {
   "view-all": "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   mouse: "M7 9a5 5 0 0 1 10 0v6a5 5 0 0 1-10 0ZM12 4v5",
   trackpad: "M3 5h18v14H3ZM3 15h18M12 15v4",
+  // The side panels and the presentation menu.
+  "fold-start": "M14 6l-6 6 6 6M19 4v16",
+  "unfold-start": "M10 6l6 6-6 6M5 4v16",
+  "menu-down": "M7 10l5 5 5-5",
   // The toolbar over the selection.
   front: "M4 9h11v11H4ZM9 9V4h11v11h-5",
   back: "M9 4h11v11H9ZM9 9H4v11h11v-5",

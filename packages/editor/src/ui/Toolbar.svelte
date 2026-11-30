@@ -8,11 +8,12 @@
 -->
 <script lang="ts">
   import { pickFileToOpen } from "@galatsa/storage";
+  import { tick } from "svelte";
   import type { EditorApp } from "../app.ts";
   import type { EditorDocument } from "../document.ts";
   import { acceptFor } from "../dom.ts";
   import type { Editor } from "../editor.ts";
-  import Dialog from "./Dialog.svelte";
+  import OpenDialog from "./OpenDialog.svelte";
   import Icon from "./Icon.svelte";
   import { ICONS } from "./icons.ts";
   import SettingsDialog from "./SettingsDialog.svelte";
@@ -40,6 +41,75 @@
   let asking = $state(false);
   /** The settings dialog is open. */
   let settingsOpen = $state(false);
+
+  /** The menu of ways to present is open. */
+  let presentOpen = $state(false);
+  let presentMenu = $state<HTMLElement | null>(null);
+  let presentMore = $state<HTMLElement | null>(null);
+
+  function menuItems(): HTMLElement[] {
+    return presentMenu === null
+      ? []
+      : [...presentMenu.querySelectorAll<HTMLElement>("[role=menuitem]:not([disabled])")];
+  }
+
+  async function openPresentMenu(focusFirst: boolean): Promise<void> {
+    presentOpen = true;
+    await tick();
+    if (focusFirst) menuItems()[0]?.focus();
+  }
+
+  function closePresentMenu(focusButton: boolean): void {
+    presentOpen = false;
+    if (focusButton) presentMore?.focus();
+  }
+
+  /** A way to present chosen in the menu. */
+  function presentWith(button: ToolbarButton): void {
+    presentOpen = false;
+    press(button);
+  }
+
+  function moreKey(event: KeyboardEvent): void {
+    if (event.key === "Escape" && presentOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      closePresentMenu(true);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      void openPresentMenu(true);
+    }
+  }
+
+  /** The menu: the arrows go round its entries, Escape and Tab close it. */
+  function menuKey(event: KeyboardEvent): void {
+    const items = menuItems();
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      items[(at + step + items.length) % items.length]?.focus();
+    } else if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      items[event.key === "Home" ? 0 : items.length - 1]?.focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      closePresentMenu(true);
+    } else if (event.key === "Tab") closePresentMenu(false);
+  }
+
+  /** A press outside the open menu closes it. */
+  function windowDown(event: PointerEvent): void {
+    if (!presentOpen) return;
+    const target = event.target as Node | null;
+    if (
+      target !== null &&
+      (presentMenu?.contains(target) || presentMore?.contains(target))
+    )
+      return;
+    presentOpen = false;
+  }
 
   function tooltip(label: string, shortcut: string | null): string {
     const text = t(label);
@@ -94,13 +164,24 @@
       source = await pickFileToOpen(t("editor:file.type"));
     } catch (error) {
       console.error(error);
+      editor.services.notices.show("editor:open.pickFailed");
       return;
     }
     if (source === null) return;
-    const result = await app.openFile(source);
+    let result;
+    try {
+      result = await app.openFile(source);
+    } catch (error) {
+      // Not a refusal the storage layer could name: say it, never silently.
+      console.error(error);
+      editor.services.notices.show("editor:open.readFailed");
+      return;
+    }
     if (!result.ok) doc.addNotices([result.problem]);
   }
 </script>
+
+<svelte:window onpointerdown={windowDown} />
 
 {#snippet buttons(list: readonly ToolbarButton[])}
   {#each list as button (button.id)}
@@ -176,6 +257,66 @@
       <Icon path={ICONS["settings"]!} />
     </button>
   </div>
+  {#if toolbar.present.length > 0}
+    {@const main = toolbar.present[0]!}
+    <div class="present">
+      <button
+        type="button"
+        class="present-main"
+        data-id={main.id}
+        title={buttonTooltip(main)}
+        disabled={!main.enabled}
+        onclick={() => press(main)}
+      >
+        <Icon path={ICONS["present"]!} />
+        <span>{t("editor:present.label")}</span>
+      </button>
+      {#if toolbar.present.length > 1}
+        <button
+          type="button"
+          class="present-more"
+          bind:this={presentMore}
+          aria-haspopup="menu"
+          aria-expanded={presentOpen}
+          aria-label={t("editor:present.menu")}
+          title={t("editor:present.menu")}
+          onclick={() =>
+            presentOpen ? closePresentMenu(false) : void openPresentMenu(true)}
+          onkeydown={moreKey}
+        >
+          <Icon path={ICONS["menu-down"]!} />
+        </button>
+      {/if}
+      {#if presentOpen}
+        <div
+          class="present-menu"
+          role="menu"
+          tabindex="-1"
+          aria-label={t("editor:present.menu")}
+          bind:this={presentMenu}
+          onkeydown={menuKey}
+        >
+          {#each toolbar.present as button (button.id)}
+            <button
+              type="button"
+              role="menuitem"
+              tabindex="-1"
+              data-id={button.id}
+              disabled={!button.enabled}
+              onclick={() => presentWith(button)}
+            >
+              <span>{t(button.label)}</span>
+              {#if button.shortcut !== null}
+                <span class="keys"
+                  >{shortcutText(button.shortcut, editor.platform, (key) => t(key))}</span
+                >
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
 </div>
 
 {#if settingsOpen}
@@ -183,29 +324,14 @@
 {/if}
 
 {#if asking}
-  <div class="modal">
-    <Dialog heading={t("editor:open.heading")}>
-      {#if info.status.unsavedToFile}
-        <p>{t("editor:open.detail")}</p>
-        {#if info.status.downloadedAt !== null}
-          <p>{t("editor:open.downloaded", { when: info.status.downloadedAt })}</p>
-        {/if}
-      {/if}
-      <div class="buttons">
-        <button type="button" disabled={busy} onclick={() => void doc.saveAsFile()}>
-          {t("editor:toolbar.save")}
-        </button>
-        <button type="button" disabled={busy} onclick={() => void chooseAndOpen()}>
-          {info.status.unsavedToFile
-            ? t("editor:open.withoutSaving")
-            : t("editor:open.choose")}
-        </button>
-        <button type="button" onclick={() => (asking = false)}>
-          {t("editor:open.cancel")}
-        </button>
-      </div>
-    </Dialog>
-  </div>
+  <OpenDialog
+    {t}
+    {info}
+    {busy}
+    onsave={() => void doc.saveAsFile()}
+    onopen={() => void chooseAndOpen()}
+    onclose={() => (asking = false)}
+  />
 {/if}
 
 <style>
@@ -214,12 +340,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px;
-  }
-  /* Over the whole window: the toolbar's bar would hold it otherwise. */
-  .modal {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
   }
   .group {
     display: flex;
@@ -257,5 +377,72 @@
   .galatsa-toolbar button[disabled] {
     color: #94a3b8;
     cursor: default;
+  }
+  /* The ways to present, at the end of the bar. */
+  .present {
+    position: relative;
+    display: flex;
+    margin-inline-start: auto;
+  }
+  .galatsa-toolbar .present-main {
+    display: flex;
+    gap: 6px;
+    width: auto;
+    padding: 0 12px 0 10px;
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .galatsa-toolbar .present-main:only-child {
+    border-radius: 6px;
+  }
+  .galatsa-toolbar .present-main:hover:not([disabled]),
+  .galatsa-toolbar .present-more:hover:not([disabled]) {
+    background: #1d4ed8;
+  }
+  .galatsa-toolbar .present-more {
+    width: 26px;
+    background: #2563eb;
+    border-color: #2563eb;
+    border-inline-start-color: #93c5fd;
+    color: #fff;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  .galatsa-toolbar .present-main[disabled] {
+    background: #94a3b8;
+    border-color: #94a3b8;
+    color: #fff;
+  }
+  .present-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    min-width: 16rem;
+    padding: 4px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+  .galatsa-toolbar .present-menu button {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    width: auto;
+    height: auto;
+    padding: 6px 10px;
+    font: inherit;
+    text-align: start;
+  }
+  .present-menu .keys {
+    color: #64748b;
   }
 </style>

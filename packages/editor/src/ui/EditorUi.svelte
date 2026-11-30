@@ -1,22 +1,38 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The editor's interface over the canvas: the toolbar and the properties
-  panel (docs/adr/0016), the zoom controls at the canvas's lower right
-  corner, the save status and the storage layer's notices, the
-  recovery offers at start (docs/adr/0006, section 7.1), extensions that were
-  not loaded, shortcut conflicts, and open custom panels.
+  The editor's interface around the canvas: the toolbar across the top
+  (docs/adr/0016), the start column with the panels that ask for it (the
+  path panel) and the properties column at the end, each as wide as the user
+  dragged it and folded away where the user folded it (docs/adr/0018); the
+  zoom controls at the canvas's lower right corner, the save status and the
+  storage layer's notices, the recovery offers at start (docs/adr/0006,
+  section 7.1), extensions that were not loaded, and shortcut conflicts. The
+  canvas lies between the columns, under none of them.
 -->
 <script lang="ts">
   import { noticeText } from "@galatsa/storage";
+  import { tick } from "svelte";
   import type { EditorApp } from "../app.ts";
+  import type { Editor } from "../editor.ts";
+  import {
+    END_PANEL_WIDTH_SETTING,
+    FOLDED_PANELS_SETTING,
+    PANEL_MAX_WIDTH,
+    PANEL_MIN_WIDTH,
+    START_PANEL_WIDTH_SETTING,
+  } from "../user-settings.ts";
   import ContextMenu from "./ContextMenu.svelte";
   import DocumentBar from "./DocumentBar.svelte";
   import EditorNotice from "./EditorNotice.svelte";
+  import Icon from "./Icon.svelte";
+  import { ICONS, iconPath } from "./icons.ts";
   import Panels from "./Panels.svelte";
+  import { applyFolded, columnPanels, foldedAfter, panelChanges } from "./panels.ts";
   import Problems from "./Problems.svelte";
   import Properties from "./Properties.svelte";
   import RecoveryDialog from "./RecoveryDialog.svelte";
   import SelectionToolbar from "./SelectionToolbar.svelte";
+  import Splitter from "./Splitter.svelte";
   import Toolbar from "./Toolbar.svelte";
   import ZoomControls from "./ZoomControls.svelte";
   import { translator, Watched } from "./reactive.ts";
@@ -28,28 +44,148 @@
   const watched = $derived(new Watched(app, () => app.state));
   const appState = $derived(watched.current);
   const offer = $derived(appState.phase === "recovery" ? appState.offers[0] : undefined);
-  /** The toolbar and the properties are shown while a document is edited. */
+  /** The toolbar and the side columns are shown while a document is edited. */
   const shell = $derived(
     appState.phase === "editing" &&
       appState.document !== null &&
       appState.editor !== null,
   );
-  let bandHeight = $state(0);
-  let sideWidth = $state(0);
-  let zoomWidth = $state(0);
-  const insets = $derived(
-    shell ? { top: bandHeight, left: sideWidth } : { top: 0, left: 0 },
+  const shellEditor = $derived(shell ? appState.editor : null);
+
+  // The columns' widths: the user's settings (which another tab may change),
+  // or the width being dragged now.
+  const settings = $derived(app.settings);
+  const stored = $derived(
+    new Watched(settings, () => ({
+      start: settings.get(START_PANEL_WIDTH_SETTING),
+      end: settings.get(END_PANEL_WIDTH_SETTING),
+    })),
+  );
+  let dragging = $state<{ start: number | null; end: number | null }>({
+    start: null,
+    end: null,
+  });
+  let windowWidth = $state(1280);
+  /** No column takes more than 40 % of the window, nor less than the narrowest. */
+  const widest = $derived(
+    Math.max(PANEL_MIN_WIDTH, Math.min(PANEL_MAX_WIDTH, Math.floor(windowWidth * 0.4))),
+  );
+  /** The narrow edge of a folded start column, in CSS pixels. */
+  const STRIP = 40;
+  /**
+   * The columns' widths: as the user wants them, but always leaving the
+   * canvas at least 320 pixels or 30 % of the window; on a narrow window
+   * both are made narrower in proportion, below the narrowest if need be.
+   */
+  const widths = $derived.by(() => {
+    const start =
+      startState === "open"
+        ? Math.min(widest, dragging.start ?? stored.current.start)
+        : 0;
+    const end = Math.min(widest, dragging.end ?? stored.current.end);
+    const canvas = Math.max(320, Math.floor(windowWidth * 0.3));
+    const room = Math.max(
+      0,
+      windowWidth - canvas - (startState === "folded" ? STRIP : 0),
+    );
+    const scale = start + end > room ? room / (start + end) : 1;
+    return { start: Math.floor(start * scale), end: Math.floor(end * scale) };
+  });
+  const startWidth = $derived(widths.start);
+  const endWidth = $derived(widths.end);
+
+  // Which panels of the start column are open: the user's setting when an
+  // editor is shown, and remembered when the user folds or unfolds one.
+  $effect(() => {
+    const editor = shellEditor;
+    if (editor === null) return;
+    applyFolded(editor, settings.get(FOLDED_PANELS_SETTING));
+    return editor.subscribe((change) => {
+      if (change !== "panels") return;
+      const before = settings.get(FOLDED_PANELS_SETTING);
+      const after = foldedAfter(editor, before);
+      if (JSON.stringify(after) !== JSON.stringify(before))
+        settings.set(FOLDED_PANELS_SETTING, after);
+    });
+  });
+
+  const start = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () => columnPanels(editor, "start"));
+  });
+  const startPanels = $derived(start?.current ?? { shown: [], folded: [] });
+  /** The start column: its panels, a narrow edge to unfold them, or nothing. */
+  const startState = $derived(
+    startPanels.shown.length > 0
+      ? "open"
+      : startPanels.folded.length > 0
+        ? "folded"
+        : "none",
   );
 
-  // The canvas lies beside the bars, never under them.
-  $effect(() => app.setStageInsets(insets));
+  let bandHeight = $state(0);
+  let zoomWidth = $state(0);
+  const insets = $derived(
+    shell
+      ? {
+          top: bandHeight,
+          // The columns' widths as set, borders included, not as measured: a
+          // measurement would move the canvas while the browser is telling
+          // of sizes (a ResizeObserver loop).
+          left: startState === "open" ? startWidth : startState === "folded" ? STRIP : 0,
+          right: endWidth,
+        }
+      : { top: 0, left: 0, right: 0 },
+  );
+
+  // The canvas lies between the bars, never under them. The toolbar's height
+  // is measured (it wraps on a narrow window), and a measurement arrives
+  // while the browser tells of sizes: the canvas, which the browser measures
+  // too, then takes its new height with the next frame, not in the middle of
+  // that (it would be a ResizeObserver loop). The columns' widths are set,
+  // not measured, and the canvas follows them at once.
+  let appliedTop = 0;
+  $effect(() => {
+    const next = insets;
+    if (next.top === appliedTop) {
+      app.setStageInsets(next);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      appliedTop = next.top;
+      app.setStageInsets(next);
+    });
+    return () => cancelAnimationFrame(frame);
+  });
+
+  let startColumn = $state<HTMLElement | undefined>();
+
+  /**
+   * Unfolds a panel. With the keyboard (the button pressed with Enter or
+   * Space), the keyboard goes into the panel, to its first control, since
+   * the button it was on goes away; after a click the canvas keeps it.
+   */
+  async function unfold(editor: Editor, id: string, event: MouseEvent): Promise<void> {
+    editor.services.panels.open(id);
+    if (event.detail !== 0) return;
+    await tick();
+    startColumn
+      ?.querySelector<HTMLElement>(
+        "button:not([disabled]), select, input, textarea, [tabindex='0']",
+      )
+      ?.focus();
+  }
 </script>
+
+<svelte:window bind:innerWidth={windowWidth} />
 
 <div
   class="layer"
   style:--galatsa-stage-top="{insets.top}px"
   style:--galatsa-stage-left="{insets.left}px"
-  style:--galatsa-corner-right="{shell ? zoomWidth + 16 : 0}px"
+  style:--galatsa-stage-right="{insets.right}px"
+  style:--galatsa-corner-right="{shell ? zoomWidth + 16 + insets.right : 0}px"
 >
   <!-- First, so that Tab from the canvas reaches it first. -->
   {#if shell && appState.editor !== null}
@@ -69,22 +205,79 @@
     <DocumentBar {i18n} doc={appState.document} />
   {/if}
   {#if shell && appState.document !== null && appState.editor !== null}
-    {#key appState.editor}
+    {@const editor = appState.editor}
+    {#key editor}
       <div class="band" bind:offsetHeight={bandHeight}>
-        <Toolbar {app} editor={appState.editor} doc={appState.document} />
+        <Toolbar {app} {editor} doc={appState.document} />
       </div>
-      <div class="sidebar" bind:offsetWidth={sideWidth}>
-        <Properties editor={appState.editor} />
+      {#if startState !== "none"}
+        <div
+          class="column start"
+          class:folded={startState === "folded"}
+          style:width={startState === "open" ? `${startWidth}px` : undefined}
+          bind:this={startColumn}
+        >
+          {#if startState === "open"}
+            <div class="scroll start-scroll">
+              <Panels {editor} column="start" />
+            </div>
+            <Splitter
+              column="start"
+              width={dragging.start ?? stored.current.start}
+              min={PANEL_MIN_WIDTH}
+              max={PANEL_MAX_WIDTH}
+              label={t("editor:panels.resize", {
+                name: t(startPanels.shown[0]!.definition.label),
+              })}
+              onchange={(width) => (dragging.start = width)}
+              oncancel={() => (dragging.start = null)}
+              oncommit={(width) => {
+                settings.set(START_PANEL_WIDTH_SETTING, width);
+                dragging.start = null;
+              }}
+            />
+          {:else}
+            <div class="strip">
+              {#each startPanels.folded as panel (panel.id)}
+                {@const name = t(panel.definition.label)}
+                <button
+                  type="button"
+                  data-panel={panel.id}
+                  title={t("editor:panels.unfold", { name })}
+                  aria-label={t("editor:panels.unfold", { name })}
+                  onclick={(event) => void unfold(editor, panel.id, event)}
+                >
+                  <Icon path={ICONS["unfold-start"]!} />
+                  <Icon path={iconPath(panel.definition.icon, panel.id)} />
+                </button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+      <div class="column end" style:width="{endWidth}px">
+        <div class="scroll">
+          <Properties {editor} />
+          <Panels {editor} column="end" />
+        </div>
+        <Splitter
+          column="end"
+          width={dragging.end ?? stored.current.end}
+          min={PANEL_MIN_WIDTH}
+          max={PANEL_MAX_WIDTH}
+          label={t("editor:panels.resize", { name: t("editor:properties.label") })}
+          onchange={(width) => (dragging.end = width)}
+          oncancel={() => (dragging.end = null)}
+          oncommit={(width) => {
+            settings.set(END_PANEL_WIDTH_SETTING, width);
+            dragging.end = null;
+          }}
+        />
       </div>
-      <ZoomControls
-        editor={appState.editor}
-        settings={app.settings}
-        bind:width={zoomWidth}
-      />
+      <ZoomControls {editor} settings={app.settings} bind:width={zoomWidth} />
     {/key}
   {/if}
   {#if appState.editor !== null}
-    <Panels editor={appState.editor} />
     <ContextMenu editor={appState.editor} />
     <EditorNotice editor={appState.editor} />
   {/if}
@@ -116,16 +309,62 @@
     border-bottom: 1px solid #cbd5e1;
     pointer-events: auto;
   }
-  .sidebar {
+  .column {
     position: absolute;
-    left: 0;
     top: var(--galatsa-stage-top);
     bottom: 0;
-    width: min(16rem, 40%);
-    overflow: auto;
+    box-sizing: border-box;
     background: #fff;
-    border-right: 1px solid #cbd5e1;
     pointer-events: auto;
+  }
+  .column.start {
+    left: 0;
+    border-right: 1px solid #cbd5e1;
+  }
+  /* The narrow edge of a folded column (STRIP). */
+  .column.start.folded {
+    width: 40px;
+  }
+  .column.end {
+    right: 0;
+    border-left: 1px solid #cbd5e1;
+  }
+  .scroll {
+    position: absolute;
+    inset: 0;
+    overflow: auto;
+  }
+  /* The start column's panel fills it, and scrolls its own list. */
+  .start-scroll {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 4px;
+  }
+  .strip button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: #1e293b;
+    cursor: pointer;
+  }
+  .strip button:hover {
+    background: #f1f5f9;
+  }
+  .strip button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
   }
   .card {
     position: absolute;
@@ -142,7 +381,7 @@
   }
   /* Above the zoom controls. */
   .corner {
-    right: 8px;
+    right: calc(var(--galatsa-stage-right, 0px) + 8px);
     bottom: 56px;
   }
 </style>

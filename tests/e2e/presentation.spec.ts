@@ -9,7 +9,8 @@
 // obeyed without a jump; the mouse, the wheel and touch move the camera
 // freely, which pauses the route, Backspace returns to the stop and "next"
 // goes on; reduced motion cross-fades; the laser pointer follows the mouse;
-// the presenter's notes open in a window of their own; Escape in full screen
+// the presenter's notes open in a window of their own, also at the start
+// from the toolbar's Present menu (docs/adr/0018); Escape in full screen
 // leaves full screen, and Escape in a window ends the presentation and gives
 // the keys back to the editor; the editor under the player is inert, Tab stays
 // in the player, the clicker's keys always drive it, and keys that reload the
@@ -207,13 +208,10 @@ async function open(page: Page): Promise<{ made: Made; errors: string[] }> {
     },
     FRAGMENT,
   );
-  // The new route is the one shown; the long one is chosen in the panel, as a user would.
-  await page.locator(".galatsa-canvas").focus();
-  await page.keyboard.press("Shift+R");
-  const panel = page.getByRole("complementary").filter({ hasText: "Paths" });
+  // The new route is the one shown; the long one is chosen in the path panel, as a user would.
+  const panel = page.getByRole("region", { name: "Paths" });
   await panel.getByRole("combobox", { name: "Path" }).selectOption({ label: "Long" });
-  await page.keyboard.press("Shift+R");
-  await expect(panel).toHaveCount(0);
+  await page.locator(".galatsa-canvas").focus();
   return { made, errors };
 }
 
@@ -876,20 +874,21 @@ async function touch(
   );
 }
 
-test("the panel's button and Shift+F5, the laser pointer, touch, and the notes in a window of their own", async ({
+test("the Present menu and Shift+F5, the laser pointer, touch, and the notes in a window of their own", async ({
   page,
 }) => {
   const { errors } = await open(page);
 
-  // The routes panel: the second stop is chosen, and "Present" starts there.
-  await page.locator(".galatsa-canvas").focus();
-  await page.keyboard.press("Shift+R");
-  const panel = page.getByRole("complementary").filter({ hasText: "Paths" });
+  // The path panel: the second slide is chosen, and "Present from the chosen
+  // slide" in the toolbar's Present menu starts there.
+  const panel = page.getByRole("region", { name: "Paths" });
   await panel
     .getByRole("list", { name: "Slides in the path" })
     .getByRole("button", { name: "Green" })
     .click();
-  await panel.getByRole("button", { name: "Present" }).click();
+  const toolbar = page.getByRole("toolbar", { name: "Toolbar" });
+  await toolbar.getByRole("button", { name: "More ways to present" }).click();
+  await toolbar.getByRole("menuitem", { name: /Present from the chosen slide/ }).click();
   await expect(player(page)).toBeVisible();
   await atStop(page, 1);
   expect(await camera(page)).toEqual(await fitted(page, GREEN));
@@ -1007,6 +1006,25 @@ test("the panel's button and Shift+F5, the laser pointer, touch, and the notes i
   await expect(player(page)).toHaveCount(0);
   await expect.poll(() => second.isClosed()).toBe(true);
   await expect(page.locator(".galatsa-canvas")).toBeFocused();
+
+  // "Present with the notes window": the window opens first, at the first
+  // slide, then the presentation asks for full screen; where the browser
+  // refuses it after the window, the button back to full screen is shown.
+  await toolbar.getByRole("button", { name: "More ways to present" }).click();
+  const withNotes = page.waitForEvent("popup");
+  await toolbar.getByRole("menuitem", { name: "Present with the notes window" }).click();
+  const third = await withNotes;
+  await expect(player(page)).toBeVisible();
+  await atStop(page, 0);
+  await expect(third.locator(".gn-where")).toHaveText("1 of 4 · Red");
+  await expect
+    .poll(
+      async () =>
+        (await fullscreen(page)) || (await page.locator(".gp-full-back").isVisible()),
+    )
+    .toBe(true);
+  await end(page);
+  await expect.poll(() => third.isClosed()).toBe(true);
   expect(errors).toEqual([]);
 });
 

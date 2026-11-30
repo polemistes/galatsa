@@ -42,7 +42,11 @@ from gi.repository import GLib, Gtk, WebKit  # noqa: E402
 PORT = int(os.environ.get("E2E_WEB_PORT", "5198"))
 URL = f"http://localhost:{PORT}/?lang=en&scene=bench&fresh"
 TITLE = "Galatsa editor check"
+# The points the steps use lie in the first 1000 by 700 pixels of the
+# window; the window is wider, so that the canvas, between the path panel at
+# the left and the properties at the right, reaches past them.
 WIDTH, HEIGHT = 1000, 700
+WINDOW_WIDTH = 1280
 TIMEOUT_S = 180
 
 PROBE = """
@@ -210,7 +214,8 @@ def scenario():
         yield ("wait", 300)
 
     # Select the shape again, and scale it from its bottom right corner handle.
-    yield on_canvas(*mid)
+    # (`mid` is a point of the window, not of the canvas.)
+    yield at(*mid)
     yield ("xdo", ["click", "1"])
     yield ("wait", 200)
     state = yield ("probe",)
@@ -258,7 +263,7 @@ def main() -> int:
         loop = GLib.MainLoop()
         view = WebKit.WebView(network_session=session)
         window = Gtk.Window(title=TITLE)
-        window.set_default_size(WIDTH, HEIGHT)
+        window.set_default_size(WINDOW_WIDTH, HEIGHT)
         window.set_child(view)
         window.present()
         steps = scenario()

@@ -11,20 +11,62 @@ import { yLookup } from "@galatsa/core/ydoc";
 import type { CommandContext, OverlayDefinition } from "@galatsa/extension-api/editing";
 import { ROUTES_PANEL } from "./commands.ts";
 import { readRoutes, routeSteps } from "./model.ts";
-import { currentChoice } from "./state.ts";
+import { currentChoice, storedChoice } from "./state.ts";
+import type * as Y from "yjs";
 
 const LINE = "#7c3aed";
 const CHOSEN = "#db2777";
 /** Radius of the numbered mark, in CSS pixels. */
 const MARK = 10;
 
+type Shapes = { readonly rects: readonly (Rect | null)[]; readonly chosen: number };
+
+/**
+ * The shapes last worked out for each document, with the number of the
+ * document's updates then and the choice: the line is drawn in every frame
+ * (a pan, a drag), and is the same until the document or the choice changes.
+ */
+const cache = new WeakMap<
+  Y.Doc,
+  { updates: number; key: string | null; shapes: Shapes | null }
+>();
+
+function cacheOf(doc: Y.Doc) {
+  let found = cache.get(doc);
+  if (found === undefined) {
+    const made = {
+      updates: 0,
+      key: null as string | null,
+      shapes: null as Shapes | null,
+    };
+    doc.on("update", () => {
+      made.updates++;
+    });
+    cache.set(doc, made);
+    found = made;
+  }
+  return found;
+}
+
 /** The regions of the steps of the route shown, in root space, and which step is chosen. */
-export function routeShapes(context: CommandContext): {
-  readonly rects: readonly (Rect | null)[];
-  readonly chosen: number;
-} {
-  const sr = readRoutes(context.doc);
-  const choice = currentChoice(context.doc, sr);
+export function routeShapes(context: CommandContext): Shapes {
+  const doc = context.doc;
+  const slot = cacheOf(doc);
+  // What is shown follows from the document and the stored choice alone.
+  const stored = storedChoice(doc);
+  const key = `${slot.updates} ${stored.route ?? ""} ${stored.entry ?? ""}`;
+  if (slot.key === key && slot.shapes !== null) return slot.shapes;
+  const sr = readRoutes(doc);
+  slot.shapes = shapesOf(context, sr, currentChoice(doc, sr));
+  slot.key = key;
+  return slot.shapes;
+}
+
+function shapesOf(
+  context: CommandContext,
+  sr: ReturnType<typeof readRoutes>,
+  choice: ReturnType<typeof currentChoice>,
+): Shapes {
   if (choice.route === null) return { rects: [], chosen: -1 };
   const steps = routeSteps(sr, choice.route);
   const r = new Resolver(yLookup(context.doc));

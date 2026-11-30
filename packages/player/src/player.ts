@@ -51,6 +51,13 @@ export interface PlayerOptions {
   readonly navigation?: Navigation;
   /** Ask for full screen at once. Only works from a key press or a click. */
   readonly fullscreen?: boolean;
+  /**
+   * Open the notes window at once, before full screen: a new window takes the
+   * browser out of full screen. Where the browser then refuses full screen
+   * (the window took the click's permission), the button back to full screen
+   * is shown.
+   */
+  readonly notes?: boolean;
   /** CSS colour behind the canvas; default white. */
   readonly background?: string;
   /** Called once, when the presentation has ended. */
@@ -487,11 +494,14 @@ function start(
   let wasFull = false;
   /** Until when leaving full screen is the presentation's own doing. */
   let leaving = -Infinity;
-  const enterFullscreen = (): void => {
+  const enterFullscreen = (refused?: () => void): void => {
     try {
-      void root.requestFullscreen?.()?.catch(() => {});
+      const request = root.requestFullscreen?.();
+      if (request === undefined) refused?.();
+      else void request.catch(() => refused?.());
     } catch {
       // Full screen is refused: the presentation fills the page instead.
+      refused?.();
     }
   };
   const expectLeaving = (): void => {
@@ -507,6 +517,11 @@ function start(
     const full = doc.fullscreenElement === root;
     const left = wasFull && !full;
     wasFull = full;
+    if (full) {
+      // Hidden in full screen; from now on it takes the presentation back.
+      fullBack.hidden = true;
+      fullBack.textContent = withKey(t("fullscreen.back"), "F");
+    }
     if (left && win.performance.now() > leaving) {
       fullBack.hidden = false;
     }
@@ -915,7 +930,18 @@ function start(
     kick();
   });
   if (stopWatching) undo.push(stopWatching);
-  if (options.fullscreen) enterFullscreen();
+  if (options.notes) toggleNotes();
+  if (options.fullscreen)
+    enterFullscreen(
+      options.notes
+        ? () => {
+            if (disposed || doc.fullscreenElement === root) return;
+            // Never in full screen yet: the button offers it, not a way back.
+            fullBack.textContent = withKey(t("fullscreen"), "F");
+            fullBack.hidden = false;
+          }
+        : undefined,
+    );
   update();
   sayReducedBySystem();
   wake();

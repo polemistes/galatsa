@@ -4,14 +4,23 @@
 // bring its own view as a Svelte component. Panels of fields are drawn by the
 // editor's field renderer, which comes with the editor shell; until then they
 // are not shown.
+//
+// Where panels stand (docs/adr/0018): side panels with `side: "start"` in the
+// column at the start of the line, which the user can fold away to a narrow
+// edge; every other panel in the properties column at the end of the line,
+// under the properties: one with `side: "end"` whenever it is visible, the
+// others while they are open.
 
 import type {
   CommandContext,
+  ContributionId,
   PanelDefinition,
   Registered,
 } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
 import type { Component } from "svelte";
+import type { Editor, EditorChange } from "../editor.ts";
+import type { Store } from "./reactive.ts";
 
 /** What a custom panel's Svelte component gets. */
 export interface PanelProps {
@@ -43,4 +52,105 @@ export function svelteView(
 ): Component<PanelProps> | null {
   const content = panel.definition.content;
   return content.kind === "custom" && content.binding === "svelte" ? content.view : null;
+}
+
+/** The column a panel stands in. */
+export type PanelColumn = "start" | "end";
+
+/** The column of a panel: "start" only for a side panel that asks for it. */
+export function columnOf(panel: Registered<PanelDefinition>): PanelColumn {
+  const definition = panel.definition;
+  return definition.location === "side" && definition.side === "start" ? "start" : "end";
+}
+
+function isVisible(panel: Registered<PanelDefinition>, context: CommandContext): boolean {
+  try {
+    return panel.definition.visible?.(context) ?? true;
+  } catch {
+    return false;
+  }
+}
+
+/** The panels of a column now. */
+export interface ColumnPanels {
+  /** Shown: visible, and open unless the panel is shown without being opened. */
+  readonly shown: readonly Registered<PanelDefinition>[];
+  /** Panels of the start column the user folded away (closed) that would be visible. */
+  readonly folded: readonly Registered<PanelDefinition>[];
+}
+
+/** The panels of a column in the current mode, in registration order. */
+export function columnPanels(editor: Editor, column: PanelColumn): ColumnPanels {
+  const context = editor.host.commands.context(editor.environment());
+  const shown: Registered<PanelDefinition>[] = [];
+  const folded: Registered<PanelDefinition>[] = [];
+  for (const panel of editor.host.panels(editor.mode)) {
+    if (columnOf(panel) !== column || !isVisible(panel, context)) continue;
+    // A panel of the end column that says so is shown like the properties,
+    // without being opened.
+    const always = panel.definition.side === "end";
+    if (always || editor.services.panels.isOpen(panel.id)) shown.push(panel);
+    else if (column === "start") folded.push(panel);
+  }
+  return { shown, folded };
+}
+
+/** The start column's panels in every mode: those whose folding the user's setting keeps. */
+export function startPanelIds(editor: Editor): ContributionId[] {
+  const ids = new Set<ContributionId>();
+  for (const mode of ["quick", "advanced"] as const)
+    for (const panel of editor.host.panels(mode))
+      if (columnOf(panel) === "start") ids.add(panel.id);
+  return [...ids];
+}
+
+/**
+ * Opens the start column's panels the user has not folded away, and closes
+ * those they have. Done when an editor is shown.
+ */
+export function applyFolded(editor: Editor, folded: readonly string[]): void {
+  const panels = editor.services.panels;
+  for (const id of startPanelIds(editor)) {
+    if (folded.includes(id)) panels.close(id);
+    else panels.open(id);
+  }
+}
+
+/**
+ * The folded panels to remember after a change: the ids of panels this
+ * editor does not have as they were (another set of extensions may have
+ * them), and this editor's start panels that are closed now.
+ */
+export function foldedAfter(editor: Editor, before: readonly string[]): string[] {
+  const own = startPanelIds(editor);
+  const kept = before.filter((id) => !own.includes(id));
+  return [...kept, ...own.filter((id) => !editor.services.panels.isOpen(id))];
+}
+
+/**
+ * A store that tells of the changes that can change which panels are shown
+ * and what they show: the editor's own except the camera and the pointer's
+ * cursor, which change with every frame of a pan or a zoom, a press of the
+ * pointer and the size of the canvas; and every update of the document.
+ */
+export function panelChanges(editor: Editor): Store {
+  const ignored: ReadonlySet<EditorChange> = new Set([
+    "camera",
+    "cursor",
+    "pointer",
+    "screen",
+  ]);
+  return {
+    subscribe(listener) {
+      const stop = editor.subscribe((change) => {
+        if (!ignored.has(change)) listener();
+      });
+      const update = (): void => listener();
+      editor.doc.on("update", update);
+      return () => {
+        stop();
+        editor.doc.off("update", update);
+      };
+    },
+  };
 }

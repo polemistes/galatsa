@@ -121,6 +121,16 @@ export default {
     "Without motion, the camera does not fly between slides: it fades from one to the next.",
   "zoom.label": "Zoom",
   "zoom.navigation": "Navigation: {choice}",
+  // The side panels and the presentation menu (docs/adr/0018).
+  "panels.resize": "Change the width: {name}",
+  "panels.unfold": "Show the panel: {name}",
+  "present.label": "Present",
+  "present.menu": "More ways to present",
+  "open.pickFailed": "The file chooser could not be opened.",
+  "open.readFailed": "The file could not be read.",
+  "properties.tooMany":
+    "More than {limit} elements are selected: select fewer to see and change their properties.",
+  "properties.noFields": "What is selected has no properties to change here.",
 
   // Empty canvas and the toolbar over the selection (F1-26).
   "canvasMenu.newFrame": "New frame here",

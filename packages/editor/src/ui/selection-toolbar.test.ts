@@ -26,6 +26,9 @@ import {
   placeSelectionToolbar,
   pressSelectionButton,
   SELECTION_TOOLBAR_GAP,
+  selectionContentChanges,
+  selectionToolbarContent,
+  selectionToolbarGeometry,
   selectionToolbarModel,
   type SelectionToolbarModel,
 } from "./selection-toolbar.ts";
@@ -84,6 +87,56 @@ const ids = (model: SelectionToolbarModel | null) =>
   model?.buttons.map((b) => [b.id, b.enabled]) ?? null;
 
 describe("the toolbar over the selection", () => {
+  it("works out what it holds again when the selection or the document changes, not when the camera moves", () => {
+    const { editor, shape } = setup();
+    const many = Array.from({ length: 40 }, (_, i) =>
+      shape("rect", 10 * i, 10 * i, 20, 20),
+    );
+    editor.services.selection.set(many);
+    let told = 0;
+    const stop = selectionContentChanges(editor).subscribe(() => told++);
+    const before = selectionToolbarGeometry(editor)!.around;
+    // A pan and a zoom: the toolbar moves, its contents are the same.
+    for (let i = 1; i <= 10; i++) {
+      const c = editor.services.camera.get();
+      editor.services.camera.set({ ...c, cx: c.cx + 5, zoom: c.zoom * 1.01 });
+    }
+    expect(told).toBe(0);
+    expect(selectionToolbarGeometry(editor)!.around).not.toEqual(before);
+    // The selection and the document do tell.
+    editor.services.selection.set(many.slice(1));
+    expect(told).toBeGreaterThan(0);
+    const after = told;
+    editor.run(BASICS.bringToFront, { ids: [many[0]!] });
+    expect(told).toBeGreaterThan(after);
+    stop();
+    // The two halves make the whole.
+    expect(selectionToolbarModel(editor)).toEqual({
+      ...selectionToolbarContent(editor)!,
+      ...selectionToolbarGeometry(editor)!,
+    });
+  });
+
+  it("asks to the front and to the back for 400 elements in linear time", () => {
+    const { editor, shape } = setup();
+    const many = Array.from({ length: 800 }, (_, i) => shape("rect", i, 0, 10, 10));
+    // Every other element: each can pass one that is not chosen.
+    editor.services.selection.set(many.filter((_, i) => i % 2 === 0));
+    const start = performance.now();
+    const content = selectionToolbarContent(editor)!;
+    const ms = performance.now() - start;
+    const enabled = (id: string) => content.buttons.find((b) => b.id === id)?.enabled;
+    expect(enabled(BASICS.bringToFront)).toBe(true);
+    expect(enabled(BASICS.sendToBack)).toBe(true);
+    // Was several seconds when each element read its container's slots again.
+    expect(ms).toBeLessThan(1000);
+    // The frontmost ones already in front: to the front changes nothing.
+    editor.services.selection.set(many.slice(400));
+    const front = selectionToolbarContent(editor)!;
+    expect(front.buttons.find((b) => b.id === BASICS.bringToFront)?.enabled).toBe(false);
+    expect(front.buttons.find((b) => b.id === BASICS.sendToBack)?.enabled).toBe(true);
+  });
+
   it("is shown with the selection tool while something is selected", () => {
     const { editor, shape } = setup();
     const rect = shape("rect");

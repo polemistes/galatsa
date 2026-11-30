@@ -35,13 +35,18 @@
     const parent = element.offsetParent as HTMLElement | null;
     const width = parent?.clientWidth ?? Infinity;
     const height = parent?.clientHeight ?? Infinity;
-    // The menu's place is given on the canvas, which lies beside the
-    // toolbar and the properties (docs/adr/0016).
+    // The menu's place is given on the canvas, which lies between the side
+    // columns, under the toolbar (docs/adr/0016, docs/adr/0018); it stays
+    // within the canvas's edges.
     const style = parent === null ? null : getComputedStyle(parent);
     const left = parseFloat(style?.getPropertyValue("--galatsa-stage-left") ?? "") || 0;
     const top = parseFloat(style?.getPropertyValue("--galatsa-stage-top") ?? "") || 0;
+    const right = parseFloat(style?.getPropertyValue("--galatsa-stage-right") ?? "") || 0;
     place = {
-      left: Math.max(left, Math.min(current.x + left, width - element.offsetWidth - 4)),
+      left: Math.max(
+        left,
+        Math.min(current.x + left, width - right - element.offsetWidth - 4),
+      ),
       top: Math.max(top, Math.min(current.y + top, height - element.offsetHeight - 4)),
     };
     element.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus();

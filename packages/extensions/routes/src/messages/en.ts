@@ -12,7 +12,7 @@ export default {
   cancel: "Cancel",
   failed: "That could not be done now: {action}",
   panel: "Paths",
-  "toggle-panel": "Show or hide the path panel",
+  "toggle-panel": "Fold or unfold the path panel",
   route: "Path",
   "route.untitled": "Path {n}",
   "route.name": "Path name",
@@ -64,10 +64,8 @@ export default {
   "go-to-stop": "Go to slide",
   "jump.reduced-motion":
     "The camera jumps to the slide instead of flying, because the system asks for reduced motion. You can change this in Settings > Motion.",
-  present: "Present",
+  present: "Present from the start",
   "present-from-here": "Present from the chosen slide",
-  "present.hint":
-    "Present from the chosen slide, otherwise from the start (Shift+F5). F5 always starts from the first slide.",
   "selected-stop": "Selected slide",
   "used-in":
     "{count, plural, =0 {Not used in any path} one {Used in # path} other {Used in # paths}}",
@@ -87,6 +85,22 @@ export default {
   "delete.used":
     "{count, plural, =0 {The slide is no longer used in any path.} one {The slide is used in # path. If it is deleted, it disappears from the path.} other {The slide is used in # paths. If it is deleted, it disappears from all of them.}}",
   "delete.confirm": "Delete anyway",
+  // The path panel with thumbnails, the slide in the properties column, the
+  // ways to present and the screen format (docs/adr/0018).
+  fold: "Fold the path panel (Shift+R)",
+  "slides.hint": "Alt+Up and Alt+Down move the slide, Delete takes it out of the path.",
+  "slides.outside": "Slides not in the path ({count})",
+  "add-visit.short": "Add",
+  "follows-frame": "Follows the frame {name}",
+  "follows-frame.untitled": "Follows a frame",
+  "follows-fixed": `Shows a fixed ${AREA}`,
+  "present-with-notes": "Present with the notes window",
+  "screen-format": "Screen format",
+  "screen-format.16x9": "16:9 (wide)",
+  "screen-format.16x10": "16:10",
+  "screen-format.4x3": "4:3",
+  "set-screen-format": "Change the screen format",
+  "set-screen-format.step": "screen format",
 
   // On empty canvas and over the selection (F1-26).
   "canvas.add-stop-from-view": `Add the visible ${AREA} to the path`,

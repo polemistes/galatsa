@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Routes and stops on the development page (docs/adr/0013-routes-and-stops.md),
-// through the routes panel with the mouse and the keyboard: Shift+R opens the
-// panel; a stop from the view makes the first route; a stop from a selected
-// frame follows the frame when it is dragged, and a click on the stop jumps
-// the camera there; each action is one undo step that Ctrl+Z takes back; a
-// second route visits the same stop, and renaming it renames it in both;
-// deleting it warns, in the program's own dialog, that two routes use it, and
-// Cancel keeps it; deleting anyway takes it out of both routes, and Ctrl+Z
-// brings it back to both; the route is drawn on the canvas. Runs in the
-// "chromium" and "editor-firefox" projects (and "editor-webkit" where
-// Playwright's WebKit runs).
+// Paths and slides on the development page (docs/adr/0013-routes-and-stops.md,
+// docs/adr/0018-path-panel-and-side-panels.md), through the path panel at the
+// left and the chosen slide in the properties column, with the mouse and the
+// keyboard: the path panel is there from the start; a slide from the visible
+// area makes the first path; a slide from a selected frame follows the frame
+// when it is dragged, its thumbnail shows the change within a second, and a
+// click on the slide flies the camera there; a slide dragged to another place
+// in the list is one undo step that Ctrl+Z takes back; Alt and the arrows
+// move a slide with the keyboard, and the cross takes it out of the path; a
+// second path visits the same slide, and renaming it renames it in both;
+// deleting it warns, in the program's own dialog, that two paths use it, and
+// Cancel keeps it; deleting anyway takes it out of both paths, and Ctrl+Z
+// brings it back to both; the path is drawn on the canvas; Shift+R folds the
+// panel. A second test: the panels' widths and the folded panel are kept
+// after a reload, and the edges are dragged and moved with the keyboard.
+// Runs in the "chromium" and "editor-firefox" projects (and "editor-webkit"
+// where Playwright's WebKit runs).
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
@@ -153,15 +159,7 @@ async function pixel(page: Page, x: number, y: number): Promise<number[]> {
   );
 }
 
-test("routes and stops through the panel, each action one undo step", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
-  page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
-  });
-
+async function open(page: Page): Promise<void> {
   await page.goto(URL);
   await page.waitForFunction(
     () =>
@@ -173,6 +171,63 @@ test("routes and stops through the panel, each action one undo step", async ({
     null,
     { timeout: 90_000 },
   );
+}
+
+/** The thumbnail's picture of the slide at `index` of the list (null before it is drawn). */
+function picture(page: Page, index: number): Promise<string | null> {
+  return page
+    .getByRole("list", { name: "Slides in the path" })
+    .getByRole("listitem")
+    .nth(index)
+    .locator("img")
+    .first()
+    .getAttribute("src", { timeout: 1000 })
+    .catch(() => null);
+}
+
+/**
+ * The colour of a thumbnail's picture at a point of the canvas (root space),
+ * for a slide showing the area from (0, 0), `w` by `h`, fitted into it and
+ * centred; white while there is no picture yet.
+ */
+function thumbnailPixel(
+  page: Page,
+  index: number,
+  point: { x: number; y: number },
+  w: number,
+  h: number,
+): Promise<number[]> {
+  return page.evaluate(
+    async ([i, px, py, rw, rh]) => {
+      const items = document.querySelectorAll('[aria-label="Slides in the path"] > li');
+      const img = items[i!]?.querySelector("img");
+      if (!img || !img.complete || img.naturalWidth === 0) return [255, 255, 255];
+      await img.decode().catch(() => {});
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      const scale = Math.min(canvas.width / rw!, canvas.height / rh!);
+      const x = (canvas.width - rw! * scale) / 2 + px! * scale;
+      const y = (canvas.height - rh! * scale) / 2 + py! * scale;
+      const d = ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!];
+    },
+    [index, point.x, point.y, w, h] as const,
+  );
+}
+
+test("paths and slides through the path panel, each action one undo step", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+
+  await open(page);
   const surface = page.locator(".galatsa-canvas");
   await expect(surface).toBeVisible();
   const box = (await surface.boundingBox())!;
@@ -201,15 +256,17 @@ test("routes and stops through the panel, each action one undo step", async ({
     { w: box.width, h: box.height },
   );
 
-  // Shift+R opens the panel.
-  await surface.focus();
-  await page.keyboard.press("Shift+R");
-  const panel = page.getByRole("complementary").filter({ hasText: "Paths" });
+  // The path panel is there from the start, at the left of the canvas.
+  const panel = page.getByRole("region", { name: "Paths" });
   await expect(panel.getByRole("heading", { name: "Paths" })).toBeVisible();
   await expect(panel.getByText("No paths yet")).toBeVisible();
+  const panelBox = (await panel.boundingBox())!;
+  expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(box.x + 1);
   const steps = panel.getByRole("list", { name: "Slides in the path" });
+  const slide = page.getByRole("region", { name: /Selected slide/ });
+  await expect(slide).toHaveCount(0);
 
-  // A stop from the view: the first route.
+  // A slide from the visible area: the first path.
   const start = await routes(page);
   await panel.getByRole("button", { name: "Slide from the visible area" }).click();
   await expect(steps.getByRole("listitem")).toHaveCount(1);
@@ -218,8 +275,12 @@ test("routes and stops through the panel, each action one undo step", async ({
   expect(now.routes[0]).toHaveLength(1);
   expect(now.undoSteps).toBe(start.undoSteps + 1);
   const viewStop = now.routes[0]![0]!;
+  // Its thumbnail comes in the screen format, 16:9.
+  await expect.poll(() => picture(page, 0)).not.toBeNull();
+  const thumb = (await steps.locator(".thumbnail").first().boundingBox())!;
+  expect(thumb.width / thumb.height).toBeCloseTo(16 / 9, 1);
 
-  // A stop from the selected frame, named after the frame.
+  // A slide from the selected frame, named after the frame.
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
   await panel.getByRole("button", { name: "Slides from selected frames" }).click();
   await expect(steps.getByRole("listitem")).toHaveCount(2);
@@ -228,27 +289,45 @@ test("routes and stops through the panel, each action one undo step", async ({
   const frameStop = now.routes[0]![1]!;
   expect(now.undoSteps).toBe(start.undoSteps + 2);
 
-  // The button kept the keyboard on the canvas: Ctrl+Z takes the stop back, redo brings it.
+  // The button kept the keyboard on the canvas: Ctrl+Z takes the slide back, redo brings it.
   await page.keyboard.press("ControlOrMeta+z");
   await expect(steps.getByRole("listitem")).toHaveCount(1);
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect(steps.getByRole("listitem")).toHaveCount(2);
 
-  // The route on the canvas: the numbered mark of the first stop, in the
-  // middle of the view it was made of.
+  // The path on the canvas: the numbered mark of the first slide, in the
+  // middle of the area it was made of.
   const mark = await pixel(page, box.width / 2 + 7, box.height / 2);
   expect([
     [0x7c, 0x3a, 0xed],
     [0xdb, 0x27, 0x77],
   ]).toContainEqual(mark);
 
-  // Drag the frame with the mouse, once it is selected: the stop follows it.
+  // Drag the frame with the mouse, once it is selected: the slide follows it,
+  // and the thumbnail of the first slide, which shows it, shows it where it
+  // went within a second. Read in the picture: a point of the canvas the
+  // frame covers only after the move (the first slide shows the area of the
+  // canvas from (0, 0), box.width by box.height, fitted into 16:9).
+  const where = { x: 450, y: 340 };
+  const thumbColor = () => thumbnailPixel(page, 0, where, box.width, box.height);
+  await expect.poll(thumbColor).toEqual([255, 255, 255]);
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
-
   await page.mouse.move(box.x + 250, box.y + 120);
   await page.mouse.down();
   await page.mouse.move(box.x + 330, box.y + 180, { steps: 8 });
   await page.mouse.up();
+  const dropped = Date.now();
+  // The frame's fill, #fef3c7, within a step or two of rounding.
+  await expect
+    .poll(
+      async () => {
+        const [r, g, b] = await thumbColor();
+        return Math.abs(r! - 0xfe) + Math.abs(g! - 0xf3) + Math.abs(b! - 0xc7) < 12;
+      },
+      { timeout: 1000, intervals: [50] },
+    )
+    .toBe(true);
+  expect(Date.now() - dropped).toBeLessThan(1000);
   const moved = await withEditor(
     page,
     (editor, id) => {
@@ -261,7 +340,8 @@ test("routes and stops through the panel, each action one undo step", async ({
   expect(moved.x).toBeCloseTo(250 + 80, 0);
   expect(moved.y).toBeCloseTo(200 + 60, 0);
 
-  // A click on the stop flies the camera there: it ends centred on the moved frame.
+  // A click on the slide flies the camera there: it ends centred on the
+  // moved frame, and the slide is shown in the properties column.
   await steps.getByRole("button", { name: /Intro/ }).click();
   await expect
     .poll(
@@ -278,22 +358,89 @@ test("routes and stops through the panel, each action one undo step", async ({
       { timeout: 10_000 },
     )
     .toEqual([Math.round(moved.x), Math.round(moved.y)]);
+  await expect(slide).toBeVisible();
+  await expect(slide).toContainText("Follows the frame Intro");
+  const properties = page.getByRole("complementary", { name: "Properties" });
+  const slideBox = (await slide.boundingBox())!;
+  const propertiesBox = (await properties.boundingBox())!;
+  expect(slideBox.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
+  expect(slideBox.y).toBeGreaterThan(propertiesBox.y);
 
-  // A second route visits the same stop.
+  // Dragging the second slide above the first is one undo step, with a line
+  // where it lands; Ctrl+Z puts it back.
+  const order = await routes(page);
+  const items = steps.getByRole("listitem");
+  const second = (await items.nth(1).boundingBox())!;
+  const first = (await items.nth(0).boundingBox())!;
+  await page.mouse.move(second.x + second.width / 2, second.y + second.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2, first.y + 10, { steps: 10 });
+  await expect(panel.locator(".drop-line")).toBeVisible();
+  await page.mouse.up();
+  await expect(panel.locator(".drop-line")).toHaveCount(0);
+  now = await routes(page);
+  expect(now.routes).toEqual([[frameStop, viewStop]]);
+  expect(now.undoSteps).toBe(order.undoSteps + 1);
+  await expect(items.nth(0)).toContainText("Intro");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(items.nth(0)).not.toContainText("Intro");
+  expect((await routes(page)).routes).toEqual([[viewStop, frameStop]]);
+
+  // With the keyboard: Tab reaches the list, Alt+Up moves the slide (one
+  // step) and keeps the keyboard on it, Delete takes it out of the path.
+  await items.nth(1).getByRole("button", { name: /Intro/ }).focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect
+    .poll(async () => (await routes(page)).routes)
+    .toEqual([[frameStop, viewStop]]);
+  await expect(items.nth(0).getByRole("button", { name: /Intro/ })).toBeFocused();
+  // Ctrl+Z from the list takes the move back, and the keyboard stays on the slide.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => (await routes(page)).routes)
+    .toEqual([[viewStop, frameStop]]);
+  await expect(items.nth(1).getByRole("button", { name: /Intro/ })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+Shift+Z");
+  await expect
+    .poll(async () => (await routes(page)).routes)
+    .toEqual([[frameStop, viewStop]]);
+  await expect(items.nth(0).getByRole("button", { name: /Intro/ })).toBeFocused();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect
+    .poll(async () => (await routes(page)).routes)
+    .toEqual([[viewStop, frameStop]]);
+  await page.keyboard.press("ArrowUp");
+  await expect(items.nth(0).locator("button.slide")).toBeFocused();
+  await page.keyboard.press("Delete");
+  await expect.poll(async () => (await routes(page)).routes).toEqual([[frameStop]]);
+  // The slide stays: it is listed under the slides not in the path, and the cross
+  // by the pointer does the same as Delete.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(items).toHaveCount(2);
+  await items.nth(0).hover();
+  await items.nth(0).getByRole("button", { name: "Remove from the path" }).click();
+  await expect(items).toHaveCount(1);
+  await expect(panel.getByText("Slides not in the path (1)")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(items).toHaveCount(2);
+  expect((await routes(page)).routes).toEqual([[viewStop, frameStop]]);
+
+  // A second path visits the same slide.
   await panel.getByRole("button", { name: "New path" }).click();
   await expect(panel.getByText("The path has no slides yet.")).toBeVisible();
-  await panel.getByLabel("Existing slides").selectOption({ label: "Intro" });
-  await panel.getByRole("button", { name: "Add to the path" }).click();
+  await panel.getByText("Slides not in the path (2)").click();
+  await panel.getByRole("button", { name: "Add to the path: Intro" }).click();
   await expect(steps.getByRole("listitem")).toHaveCount(1);
   now = await routes(page);
   expect(now.routes).toEqual([[viewStop, frameStop], [frameStop]]);
 
-  // Renaming it in the second route renames it in the first.
-  const name = panel.getByLabel("Slide name");
+  // Renaming it in the second path renames it in the first.
+  await steps.getByRole("button", { name: /Intro/ }).click();
+  const name = slide.getByLabel("Slide name");
   await name.fill("Opening");
   await name.press("Enter");
   await expect.poll(async () => (await routes(page)).names[frameStop]).toBe("Opening");
-  // Choosing a route in the list gives the keyboard back to the canvas:
+  // Choosing a path in the list gives the keyboard back to the canvas:
   // Ctrl+Z and Ctrl+Shift+Z work at once.
   await panel.getByLabel("Path", { exact: true }).selectOption({ index: 0 });
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Opening");
@@ -302,11 +449,11 @@ test("routes and stops through the panel, each action one undo step", async ({
   await page.keyboard.press("ControlOrMeta+Shift+Z");
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Opening");
 
-  // Deleting it warns that two routes use it. The dialog is modal for the
+  // Deleting it warns that two paths use it. The dialog is modal for the
   // keyboard: Tab stays in it, and Escape closes it after a click on its
-  // backdrop; Cancel and Escape keep the stop.
+  // backdrop; Cancel and Escape keep the slide.
   await steps.getByRole("button", { name: /Opening/ }).click();
-  await panel.getByRole("button", { name: "Delete slide" }).click();
+  await slide.getByRole("button", { name: "Delete slide" }).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("used in 2 paths");
@@ -320,13 +467,13 @@ test("routes and stops through the panel, each action one undo step", async ({
   expect(await inDialog()).toBe(true);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await panel.getByRole("button", { name: "Delete slide" }).click();
+  await slide.getByRole("button", { name: "Delete slide" }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
   expect((await routes(page)).routes).toEqual([[viewStop, frameStop], [frameStop]]);
 
-  // The speed into the chosen stop: each choice is stored in the stop's
-  // transition, as one undo step; Default takes it back to the route's.
+  // The speed into the chosen slide: each choice is stored in the slide's
+  // transition, as one undo step; Default takes it back to the path's.
   const transitions = () =>
     withEditor(
       page,
@@ -338,7 +485,7 @@ test("routes and stops through the panel, each action one undo step", async ({
           .filter((transition) => transition !== null),
       null,
     );
-  const speed = panel.getByLabel("Speed into the slide");
+  const speed = slide.getByLabel("Speed into the slide");
   await expect(speed).toHaveValue("default");
   expect(await transitions()).toEqual([]);
   const speedSteps = (await routes(page)).undoSteps;
@@ -360,14 +507,14 @@ test("routes and stops through the panel, each action one undo step", async ({
   await expect.poll(transitions).toEqual([]);
   expect((await routes(page)).undoSteps).toBe(speedSteps + 4);
 
-  // Notes typed and then, from the notes field, Delete stop and Delete anyway:
-  // the notes are saved (one step), the stop leaves both routes (one step),
+  // Notes typed and then, from the notes field, Delete slide and Delete anyway:
+  // the notes are saved (one step), the slide leaves both paths (one step),
   // and Ctrl+Z, with no click on the canvas, brings it back to both.
-  const before = (await routes(page)).undoSteps;
-  const notes = panel.getByLabel("Speaker notes");
+  const notesBefore = (await routes(page)).undoSteps;
+  const notes = slide.getByLabel("Speaker notes");
   await notes.click();
   await notes.fill("Say hello \u{1F44B}");
-  await panel.getByRole("button", { name: "Delete slide" }).click();
+  await slide.getByRole("button", { name: "Delete slide" }).click();
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Delete anyway" })
@@ -376,7 +523,7 @@ test("routes and stops through the panel, each action one undo step", async ({
   now = await routes(page);
   expect(now.routes).toEqual([[viewStop], []]);
   expect(now.notes[frameStop]).toBe("Say hello \u{1F44B}");
-  expect(now.undoSteps).toBe(before + 2);
+  expect(now.undoSteps).toBe(notesBefore + 2);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(steps.getByRole("listitem")).toHaveCount(2);
   now = await routes(page);
@@ -385,7 +532,7 @@ test("routes and stops through the panel, each action one undo step", async ({
 
   // Another user's change does not overwrite a name being typed, and the
   // name typed is saved over it.
-  const name2 = panel.getByLabel("Slide name");
+  const name2 = slide.getByLabel("Slide name");
   await name2.click();
   await name2.fill("Mine");
   await withEditor(
@@ -398,7 +545,7 @@ test("routes and stops through the panel, each action one undo step", async ({
   await expect(name2).toHaveValue("Mine");
   await name2.press("Enter");
   await expect.poll(async () => (await routes(page)).names[frameStop]).toBe("Mine");
-  // Notes being typed when another user deletes the stop are saved.
+  // Notes being typed when another user deletes the slide are saved.
   await notes.click();
   await notes.fill("Not lost");
   await withEditor(
@@ -409,11 +556,292 @@ test("routes and stops through the panel, each action one undo step", async ({
   await expect(notes).toHaveCount(0);
   expect((await routes(page)).notes[frameStop]).toBe("Not lost");
 
-  // Shift+R closes the panel. (The field that had the focus went away with
-  // the stop another user deleted, so the canvas is given it first.)
+  // The screen format: 4:3 makes the thumbnails 4:3, as one undo step.
+  const formatSteps = (await routes(page)).undoSteps;
+  await panel.getByLabel("Screen format").selectOption("4:3");
+  await expect
+    .poll(async () => {
+      const b = (await steps.locator(".thumbnail").first().boundingBox())!;
+      return Math.round((b.width / b.height) * 100) / 100;
+    })
+    .toBeCloseTo(4 / 3, 1);
+  expect((await routes(page)).undoSteps).toBe(formatSteps + 1);
+
+  // Shift+R folds the panel to a narrow edge, and the canvas takes the room;
+  // the edge's button unfolds it. (The field that had the focus went away
+  // with the slide another user deleted, so the canvas is given it first.)
+  await surface.focus();
+  await page.keyboard.press("Shift+R");
+  await expect(panel).toHaveCount(0);
+  const unfold = page.getByRole("button", { name: "Show the panel: Paths" });
+  await expect(unfold).toBeVisible();
+  await expect
+    .poll(async () => (await surface.boundingBox())!.x)
+    .toBeLessThan(box.x - 100);
+  await unfold.click();
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => (await surface.boundingBox())!.x).toBe(box.x);
+
+  expect(errors).toEqual([]);
+});
+
+test("the panels' widths and the folded path panel are kept after a reload", async ({
+  page,
+}) => {
+  await open(page);
+  const surface = page.locator(".galatsa-canvas");
+  const panel = page.getByRole("region", { name: "Paths" });
+  await expect(panel).toBeVisible();
+  const start = page.getByRole("separator", { name: "Change the width: Paths" });
+  const end = page.getByRole("separator", { name: "Change the width: Properties" });
+  const startWidth = Number(await start.getAttribute("aria-valuenow"));
+  const endWidth = Number(await end.getAttribute("aria-valuenow"));
+
+  // The start column's edge dragged 60 pixels to the right.
+  const edge = (await start.boundingBox())!;
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2 + 60, edge.y + 200, { steps: 6 });
+  await page.mouse.up();
+  await expect(start).toHaveAttribute("aria-valuenow", String(startWidth + 60));
+  // The end column's edge with the keyboard: Left widens it by 16, Shift by 64.
+  await end.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(end).toHaveAttribute("aria-valuenow", String(endWidth + 80));
+  // The canvas has taken its new size (it follows the columns a frame later).
+  const expected =
+    (await page.viewportSize())!.width - (startWidth + 60) - (endWidth + 80);
+  await expect
+    .poll(async () => Math.abs((await surface.boundingBox())!.width - expected))
+    .toBeLessThanOrEqual(2);
+  const canvas = (await surface.boundingBox())!;
+
+  // Folded with Shift+R on the canvas.
   await surface.focus();
   await page.keyboard.press("Shift+R");
   await expect(panel).toHaveCount(0);
 
-  expect(errors).toEqual([]);
+  await page.reload();
+  await page.waitForFunction(() =>
+    Boolean(
+      (window as unknown as { galatsaDev?: { editor(): unknown } }).galatsaDev?.editor(),
+    ),
+  );
+  await expect(page.getByRole("button", { name: "Show the panel: Paths" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "Show the panel: Paths" }).click();
+  await expect(panel).toBeVisible();
+  await expect(start).toHaveAttribute("aria-valuenow", String(startWidth + 60));
+  await expect(end).toHaveAttribute("aria-valuenow", String(endWidth + 80));
+  await expect.poll(async () => (await surface.boundingBox())!.width).toBe(canvas.width);
+});
+
+test("the panels' edges keep the widths the user wants: a click changes nothing, also when the columns are shown narrower", async ({
+  page,
+}) => {
+  await open(page);
+  const surface = page.locator(".galatsa-canvas");
+  const start = page.getByRole("separator", { name: "Change the width: Paths" });
+  const end = page.getByRole("separator", { name: "Change the width: Properties" });
+  const stored = () =>
+    page.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem("galatsa.settings") ?? "{}") as Record<
+        string,
+        unknown
+      >;
+      return [all["panels.startWidth"], all["panels.endWidth"]];
+    });
+  const canvasWidth = async () => Math.round((await surface.boundingBox())!.width);
+  const click = async () => {
+    const edge = (await start.boundingBox())!;
+    await page.mouse.click(edge.x + edge.width / 2, edge.y + 200);
+  };
+
+  // Both columns as wide as they go: together they would leave the canvas
+  // too little, so both are shown narrower; the widths wanted are kept.
+  await start.focus();
+  await page.keyboard.press("End");
+  await end.focus();
+  await page.keyboard.press("End");
+  await expect.poll(stored).toEqual([560, 560]);
+  await expect(start).toHaveAttribute("aria-valuenow", "560");
+  const shown = await canvasWidth();
+  expect(shown).toBeGreaterThanOrEqual(320);
+
+  // Clicks on the edge without a move change nothing, shown or kept.
+  for (let i = 0; i < 3; i++) await click();
+  expect(await stored()).toEqual([560, 560]);
+  expect(await canvasWidth()).toBe(shown);
+
+  // In a narrow window too.
+  // 700 pixels: each column at most 280, and the canvas at least 320, so
+  // both are shown 190 wide.
+  await page.setViewportSize({ width: 700, height: 720 });
+  await expect.poll(canvasWidth).toBe(320);
+  const narrow = await canvasWidth();
+  await click();
+  expect(await stored()).toEqual([560, 560]);
+  expect(await canvasWidth()).toBe(narrow);
+
+  // A drag changes the wanted width from where it is: 20 pixels narrower.
+  const edge = (await start.boundingBox())!;
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2 - 20, edge.y + 200, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(stored).toEqual([540, 560]);
+  // And the arrow keys too.
+  await start.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(stored).toEqual([524, 560]);
+});
+
+test("thumbnails near the visible part of the list are drawn before they are scrolled in; far ones are not", async ({
+  page,
+}) => {
+  await open(page);
+  await withEditor(
+    page,
+    (editor) => {
+      for (let i = 0; i < 12; i++) editor.run("galatsa.routes/add-stop-from-view");
+    },
+    null,
+  );
+  const panel = page.getByRole("region", { name: "Paths" });
+  const items = panel
+    .getByRole("list", { name: "Slides in the path" })
+    .getByRole("listitem");
+  await expect(items).toHaveCount(12);
+  const places = () =>
+    page.evaluate(() => {
+      const scroller = document.querySelector(".scroller")!.getBoundingClientRect();
+      return [...document.querySelectorAll('[aria-label="Slides in the path"] > li')].map(
+        (li) => {
+          const box = li.getBoundingClientRect();
+          return {
+            below: box.top - scroller.bottom,
+            drawn: li.querySelector("img") !== null,
+          };
+        },
+      );
+    });
+  // The first item that starts below the visible part, within 200 pixels: drawn.
+  await expect
+    .poll(async () => (await places()).find((p) => p.below > 0 && p.below < 150)?.drawn)
+    .toBe(true);
+  // One far below is not.
+  const far = (await places()).find((p) => p.below > 600);
+  expect(far?.drawn).toBe(false);
+});
+
+test("a drag in the list: Escape puts the slide back, a finger drags by the number and scrolls elsewhere", async ({
+  page,
+}) => {
+  await open(page);
+  await withEditor(
+    page,
+    (editor) => {
+      for (let i = 0; i < 3; i++) editor.run("galatsa.routes/add-stop-from-view");
+    },
+    null,
+  );
+  const panel = page.getByRole("region", { name: "Paths" });
+  const items = panel
+    .getByRole("list", { name: "Slides in the path" })
+    .getByRole("listitem");
+  await expect(items).toHaveCount(3);
+  const start = await routes(page);
+
+  // The mouse: the third slide dragged above the first, then Escape.
+  const third = (await items.nth(2).boundingBox())!;
+  const first = (await items.nth(0).boundingBox())!;
+  await page.mouse.move(third.x + third.width / 2, third.y + third.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + first.width / 2, first.y + 5, { steps: 8 });
+  await expect(panel.locator(".drop-line")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel.locator(".drop-line")).toHaveCount(0);
+  await page.mouse.up();
+  expect(await routes(page)).toEqual(start);
+
+  // A finger (pointer events of a touch): on the thumbnail it does not drag,
+  // on the number it does, as one undo step.
+  const touchDrag = (from: string, toY: number) =>
+    page.evaluate(
+      ([selector, y]) => {
+        const li = document.querySelectorAll(
+          '[aria-label="Slides in the path"] > li',
+        )[2]!;
+        const grip = li.querySelector(selector!)!;
+        const list = li.parentElement!;
+        const b = grip.getBoundingClientRect();
+        const at = (target: Element, type: string, cy: number) =>
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              pointerId: 7,
+              pointerType: "touch",
+              isPrimary: true,
+              button: type === "pointermove" ? -1 : 0,
+              buttons: type === "pointerup" ? 0 : 1,
+              clientX: b.x + b.width / 2,
+              clientY: cy,
+            }),
+          );
+        at(grip, "pointerdown", b.y + b.height / 2);
+        for (let i = 1; i <= 8; i++)
+          at(
+            list,
+            "pointermove",
+            b.y + b.height / 2 + ((y! - b.y - b.height / 2) * i) / 8,
+          );
+        at(list, "pointerup", y!);
+      },
+      [from, toY] as const,
+    );
+  await touchDrag(".thumbnail", first.y + 5);
+  expect(await routes(page)).toEqual(start);
+  await touchDrag(".number", first.y + 5);
+  await expect
+    .poll(async () => (await routes(page)).routes[0])
+    .toEqual([start.routes[0]![2], start.routes[0]![0], start.routes[0]![1]]);
+  expect((await routes(page)).undoSteps).toBe(start.undoSteps + 1);
+});
+
+test("the canvas's menu stays within the canvas, between the side columns", async ({
+  page,
+}) => {
+  await open(page);
+  const canvas = (await page.locator(".galatsa-canvas").boundingBox())!;
+  await page.mouse.click(canvas.x + canvas.width - 10, canvas.y + 40, {
+    button: "right",
+  });
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(canvas.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + canvas.width);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+});
+
+test("unfolded with the keyboard, the path panel takes the keyboard", async ({
+  page,
+}) => {
+  await open(page);
+  const panel = page.getByRole("region", { name: "Paths" });
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("Shift+R");
+  await expect(panel).toHaveCount(0);
+  const unfold = page.getByRole("button", { name: "Show the panel: Paths" });
+  await unfold.focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Fold the path panel (Shift+R)" }),
+  ).toBeFocused();
+  // Its button folds it again from the keyboard.
+  await page.keyboard.press("Enter");
+  await expect(panel).toHaveCount(0);
 });

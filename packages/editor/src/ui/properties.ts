@@ -47,6 +47,22 @@ export interface PropertySection {
 /** More selected elements than this are not read for the panel (select all on a large canvas). */
 export const PROPERTIES_LIMIT = 500;
 
+/**
+ * What the panel says when it shows no fields: nothing is selected (how to
+ * get properties), more is selected than it reads, or what is selected has
+ * no fields here (a frame, a group, an element of a missing extension).
+ * Null when it shows fields.
+ */
+export function propertiesHint(
+  editor: Editor,
+  sections: readonly PropertySection[],
+): "select" | "tooMany" | "noFields" | null {
+  if (sections.length > 0) return null;
+  const count = editor.selection.length;
+  if (count === 0) return "select";
+  return count > PROPERTIES_LIMIT ? "tooMany" : "noFields";
+}
+
 function same(a: Json, b: Json): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
@@ -179,5 +195,63 @@ export class FieldGesture {
   cancel(): void {
     this.#gesture?.cancel();
     this.#gesture = null;
+  }
+}
+
+/**
+ * The colour being dragged in a colour picker: one gesture, for one field of
+ * one selection. A preview for another field or other elements drops the
+ * one before (it is never committed to elements it was not made for), and
+ * so does `keepOnly` when the field is no longer shown (the selection
+ * changed); a picker closed without a choice is dropped with `cancel`. Until
+ * it is committed or dropped, the gesture holds the editor's commands back
+ * (docs/adr/0005, section 4.7), so it must never be left open.
+ */
+export class ColorDrag {
+  readonly #editor: Editor;
+  #current: { readonly key: string; readonly gesture: FieldGesture } | null = null;
+
+  constructor(editor: Editor) {
+    this.#editor = editor;
+  }
+
+  /** A field of these elements, through this command. */
+  static keyOf(field: PropertyField): string {
+    return JSON.stringify([field.command, field.key, field.ids]);
+  }
+
+  /** Whether a colour is being dragged. */
+  get active(): boolean {
+    return this.#current !== null;
+  }
+
+  preview(field: PropertyField, value: Json): void {
+    const key = ColorDrag.keyOf(field);
+    if (this.#current !== null && this.#current.key !== key) this.cancel();
+    this.#current ??= { key, gesture: new FieldGesture(this.#editor, field) };
+    this.#current.gesture.preview(value);
+  }
+
+  /** The colour chosen: one undo step, on the elements the field is for now. */
+  commit(field: PropertyField, value: Json): CommandOutcome | null {
+    const current = this.#current;
+    this.#current = null;
+    if (current !== null && current.key === ColorDrag.keyOf(field))
+      return current.gesture.commit(value);
+    current?.gesture.cancel();
+    return changeField(this.#editor, field, value);
+  }
+
+  /** Drops the colour being dragged: nothing is written. */
+  cancel(): void {
+    this.#current?.gesture.cancel();
+    this.#current = null;
+  }
+
+  /** Drops the colour being dragged unless its field is among these. */
+  keepOnly(fields: Iterable<PropertyField>): void {
+    if (this.#current === null) return;
+    for (const field of fields) if (ColorDrag.keyOf(field) === this.#current.key) return;
+    this.cancel();
   }
 }

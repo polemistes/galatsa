@@ -191,5 +191,9 @@ export function createTestServices(
       active: () => false,
     },
     motion: { preference: () => "system" },
+    // Nothing is drawn in tests: a watch never delivers a picture.
+    thumbnails: {
+      watch: () => ({ shown() {}, refresh() {}, dispose() {} }),
+    },
   };
 }

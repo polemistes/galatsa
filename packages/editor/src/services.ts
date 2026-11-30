@@ -28,6 +28,7 @@ import type {
   PresentationRequest,
   PreviewChanges,
   TextEditingService,
+  ThumbnailService,
 } from "@galatsa/extension-api/editing";
 import type { MessageValues } from "@galatsa/i18n";
 import type { CanvasRenderer } from "@galatsa/renderer";
@@ -58,6 +59,8 @@ export interface ServiceHost {
   presenting(): boolean;
   /** The user's setting for motion. */
   motionPreference(): MotionPreference;
+  /** Pictures of regions of the document (thumbnails.ts). */
+  readonly thumbnails: ThumbnailService;
   /** The text being edited in place (text-edit.ts). */
   readonly text?: TextEditingService;
 }
@@ -242,5 +245,6 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
       active: () => host.presenting(),
     },
     motion: { preference: () => host.motionPreference() },
+    thumbnails: host.thumbnails,
   };
 }

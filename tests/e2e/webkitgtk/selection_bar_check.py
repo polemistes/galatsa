@@ -39,7 +39,9 @@ from gi.repository import GLib, Gtk, WebKit  # noqa: E402
 PORT = int(os.environ.get("E2E_WEB_PORT", "5198"))
 URL = f"http://localhost:{PORT}/?lang=en&scene=empty"
 TITLE = "Galatsa selection bar check"
-WIDTH, HEIGHT = 1100, 800
+# Wide enough that the canvas, between the path panel and the properties,
+# holds both rectangles.
+WIDTH, HEIGHT = 1280, 800
 TIMEOUT_S = 180
 
 # Puts root space one to one on the canvas, and makes two rectangles: A
@@ -174,7 +176,7 @@ def scenario():
     assert state["texts"] == 0 and state["editing"] is None, ("empty text", state)
 
     # A right click on empty canvas opens the canvas's menu; Escape closes it.
-    yield from click(800, 150, "3")
+    yield from click(450, 150, "3")
     state = yield ("probe",)
     assert state["menu"] is not None and "New frame here" in state["menu"], ("menu", state)
     yield ("xdo", ["key", "Escape"])

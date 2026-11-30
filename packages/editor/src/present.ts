@@ -84,6 +84,7 @@ export function presentEditor(
     navigation: settings.get(NAVIGATION_SETTING),
     preferences: { ...DEFAULT_COMFORT_PREFERENCES, motion: settings.get(MOTION_SETTING) },
     fullscreen: true,
+    ...(request.notes ? { notes: true } : {}),
     mac: editor.platform.mac,
     onExit: ended,
   });

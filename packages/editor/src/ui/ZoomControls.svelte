@@ -166,7 +166,7 @@
 <style>
   .galatsa-zoom {
     position: absolute;
-    right: 8px;
+    right: calc(var(--galatsa-stage-right, 0px) + 8px);
     bottom: 8px;
     display: flex;
     gap: 4px;

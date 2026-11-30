@@ -80,6 +80,7 @@ export default defineConfig({
         "images.spec.ts",
         "text-*.spec.ts",
         "shell.spec.ts",
+        "path-panel-frames.spec.ts",
       ],
       use: { ...devices["Desktop Firefox"] },
     },

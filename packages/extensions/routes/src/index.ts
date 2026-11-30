@@ -16,12 +16,15 @@ import type { Component } from "svelte";
 import { routesCommands } from "./commands.ts";
 import { routeOverlay } from "./overlay.ts";
 import RoutesPanel from "./RoutesPanel.svelte";
+import StopPanel from "./StopPanel.svelte";
 import { routesMessages, routesViewExtension } from "./view.ts";
 
 export {
   FRAME_STOP_PADDING,
+  PRESENT_GROUP,
   ROUTES,
   ROUTES_PANEL,
+  STOP_PANEL,
   routesCommandEnabled,
   textChange,
   type AddedStop,
@@ -37,6 +40,7 @@ export {
   type RenameRouteArgs,
   type RenameStopArgs,
   type RouteArgs,
+  type ScreenFormatArgs,
   type StopArgs,
   type VisibilityArgs,
   type VisitArgs,
@@ -66,6 +70,26 @@ export {
 } from "./model.ts";
 export { routeOverlay, routeShapes } from "./overlay.ts";
 export {
+  aspectOf,
+  DEFAULT_SCREEN_FORMAT,
+  isScreenFormat,
+  SCREEN_FORMAT_SETTING,
+  SCREEN_FORMATS,
+  screenFormatOf,
+  type ScreenFormat,
+} from "./format.ts";
+export {
+  dropPlace,
+  dropTarget,
+  gapAt,
+  slidesOf,
+  slidesOutside,
+  slideThumbnail,
+  stopLabel,
+  thumbnailSize,
+  type SlideItem,
+} from "./panel-model.ts";
+export {
   isStopSpeed,
   speedOfTransition,
   STOP_SPEEDS,
@@ -82,6 +106,7 @@ export {
 export { ROUTES_EXTENSION, routesMessages, routesViewExtension } from "./view.ts";
 
 const panelView: Component<PanelProps> = RoutesPanel;
+const stopView: Component<PanelProps> = StopPanel;
 
 export const routesExtension: EditExtension = defineEditExtension({
   view: routesViewExtension,
@@ -91,9 +116,20 @@ export const routesExtension: EditExtension = defineEditExtension({
       {
         name: "routes",
         label: messageKey(routesMessages, "panel"),
+        icon: "route",
         quick: true,
         location: "side",
+        side: "start",
         content: { kind: "custom", binding: "svelte", view: panelView },
+      },
+      {
+        // The chosen slide, under the properties of the selection.
+        name: "slide",
+        label: messageKey(routesMessages, "selected-stop"),
+        quick: true,
+        location: "side",
+        side: "end",
+        content: { kind: "custom", binding: "svelte", view: stopView },
       },
     ],
     overlays: [routeOverlay],

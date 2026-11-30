@@ -39,7 +39,7 @@ const i18n = createI18n({
   ...(lang !== null && isLocale(lang) ? { locale: lang } : {}),
   bundles: [webMessages],
 });
-// The language can be changed in the toolbar: the page follows.
+// The language can be changed in the settings: the page follows.
 const showLanguage = (): void => {
   document.documentElement.lang = i18n.locale;
   document.title = i18n.t("web:page.title");
@@ -54,10 +54,10 @@ let app: EditorApp | null = null;
 const ready = EditorApp.start({
   root,
   i18n,
-  // The shape, image and text extensions. The shape, image, text and
-  // selection sketches are left out: the extensions replace three of them, and
-  // the editor's own selection tool (galatsa.select) is loaded first and is
-  // the default tool.
+  // The text, shape, image and routes (paths and slides) extensions. The
+  // shape, image, text and selection sketches are left out: the extensions
+  // replace three of them, and the editor's own selection tool
+  // (galatsa.select) is loaded first and is the default tool.
   extensions: [textExtension, shapeExtension, imageExtension, routesExtension],
   createWorker: () =>
     new Worker(new URL("./checkpoint-worker.ts", import.meta.url), { type: "module" }),

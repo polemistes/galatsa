@@ -17,7 +17,9 @@
   import {
     placeSelectionToolbar,
     pressSelectionButton,
-    selectionToolbarModel,
+    selectionContentChanges,
+    selectionToolbarContent,
+    selectionToolbarGeometry,
     type SelectionButton,
   } from "./selection-toolbar.ts";
   import { shortcutText } from "./toolbar.ts";
@@ -25,21 +27,27 @@
   let { editor }: { editor: Editor } = $props();
 
   const t = $derived(translator(editor.i18n));
+  // What it holds is worked out again when the selection or the document
+  // changes; where it stands, with every move of the camera too.
+  const content = $derived(
+    new Watched(selectionContentChanges(editor), () => selectionToolbarContent(editor)),
+  );
   const watched = $derived(
     new Watched(editorChanges(editor), () => ({
-      model: selectionToolbarModel(editor),
+      geometry: selectionToolbarGeometry(editor),
       canvas: editor.screen,
     })),
   );
-  const model = $derived(watched.current.model);
+  const model = $derived(content.current);
+  const geometry = $derived(watched.current.geometry);
 
   let element: HTMLElement | undefined = $state();
   let width = $state(0);
   let height = $state(0);
   const place = $derived(
-    model === null
+    model === null || geometry === null
       ? null
-      : placeSelectionToolbar(model, { width, height }, watched.current.canvas),
+      : placeSelectionToolbar(geometry, { width, height }, watched.current.canvas),
   );
 
   /** The colour being dragged in the picker (not shown, so not reactive state). */

@@ -4,9 +4,10 @@
 // (docs/adr/0016), on the web page as a first visitor sees it: an empty
 // presentation; a text, a rectangle and an image from a file; a frame around
 // the selection where the program has a toolbar button for it; the fill
-// changed in the properties panel as one undo step; a route of two stops from
-// the routes panel; saved as a file and opened again, with everything there,
-// the image's bytes included.
+// changed in the properties panel as one undo step; the Present button at the
+// end of the toolbar with its three ways to present; a path of two slides from
+// the path panel at the left (docs/adr/0018); saved as a file and opened
+// again, with everything there, the image's bytes included.
 //
 // Chromium (and Edge) save and open through the File System Access API; the
 // test gives the pickers files of the origin private file system, so the
@@ -251,13 +252,40 @@ test("a presentation made with the mouse is saved as a file and opened again", a
   expect(icons.length).toBeGreaterThan(10);
   expect(new Set(shapes).size, icons.join("\n")).toBe(shapes.length);
 
-  // A route of two stops, from the routes panel.
-  await button("galatsa.routes/toggle-panel").click();
-  await expect(button("galatsa.routes/toggle-panel")).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  // The Present button at the end of the toolbar, and its menu of three ways
+  // to present, reached with the keyboard too; Escape closes it.
+  const present = button("galatsa.routes/present");
+  await expect(present).toHaveText("Present");
+  await expect(present).toHaveAttribute("title", "Present from the start (F5)");
+  const presentBox = (await present.boundingBox())!;
+  const toolbarBox = (await toolbar.boundingBox())!;
+  expect(presentBox.x + presentBox.width).toBeGreaterThan(
+    toolbarBox.x + toolbarBox.width - 60,
   );
-  const routesPanel = page.getByRole("complementary").filter({ hasText: "Paths" });
+  const more = toolbar.getByRole("button", { name: "More ways to present" });
+  await more.click();
+  const menu = toolbar.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    /Present from the start\s*F5/,
+    /Present from the chosen slide\s*Shift\+F5/,
+    "Present with the notes window",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await more.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem").nth(1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+
+  // A path of two slides, from the path panel, which is there from the start
+  // at the left of the canvas.
+  const routesPanel = page.getByRole("region", { name: "Paths" });
+  const routesBox = (await routesPanel.boundingBox())!;
+  expect(routesBox.x + routesBox.width).toBeLessThanOrEqual(box.x + 1);
   await routesPanel.getByRole("button", { name: "Slide from the visible area" }).click();
   await routesPanel.getByRole("button", { name: "Slide from the visible area" }).click();
   await expect(
@@ -294,6 +322,21 @@ test("a presentation made with the mouse is saved as a file and opened again", a
     // A download does not count as saved: opening asks first.
     await button("editor/open-file").click();
     const dialog = page.getByRole("dialog", { name: "Open another presentation?" });
+    await expect(dialog).toBeVisible();
+    // A modal dialog: the keyboard is in it, the canvas's keys do not reach
+    // behind it (R would pick the rectangle tool), Escape closes it.
+    await expect(dialog.getByRole("button", { name: "Save as a file…" })).toBeFocused();
+    await page.keyboard.press("r");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(() => document.activeElement?.closest("dialog") !== null),
+    ).toBe(true);
+    await expect(button("galatsa.shape/rect")).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await button("editor/open-file").click();
     await expect(dialog).toBeVisible();
     const [picker] = await Promise.all([
       page.waitForEvent("filechooser"),
