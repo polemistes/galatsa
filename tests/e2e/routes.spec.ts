@@ -826,3 +826,23 @@ test("the canvas's menu stays within the canvas, between the side columns", asyn
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 });
+
+test("unfolded with the keyboard, the path panel takes the keyboard", async ({
+  page,
+}) => {
+  await open(page);
+  const panel = page.getByRole("region", { name: "Paths" });
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("Shift+R");
+  await expect(panel).toHaveCount(0);
+  const unfold = page.getByRole("button", { name: "Show the panel: Paths" });
+  await unfold.focus();
+  await page.keyboard.press("Enter");
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Fold the path panel (Shift+R)" }),
+  ).toBeFocused();
+  // Its button folds it again from the keyboard.
+  await page.keyboard.press("Enter");
+  await expect(panel).toHaveCount(0);
+});

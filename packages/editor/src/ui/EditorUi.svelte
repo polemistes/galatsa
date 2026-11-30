@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import { noticeText } from "@galatsa/storage";
+  import { tick } from "svelte";
   import type { EditorApp } from "../app.ts";
   import type { Editor } from "../editor.ts";
   import {
@@ -158,8 +159,22 @@
     return () => cancelAnimationFrame(frame);
   });
 
-  function unfold(editor: Editor, id: string): void {
+  let startColumn = $state<HTMLElement | undefined>();
+
+  /**
+   * Unfolds a panel. With the keyboard (the button pressed with Enter or
+   * Space), the keyboard goes into the panel, to its first control, since
+   * the button it was on goes away; after a click the canvas keeps it.
+   */
+  async function unfold(editor: Editor, id: string, event: MouseEvent): Promise<void> {
     editor.services.panels.open(id);
+    if (event.detail !== 0) return;
+    await tick();
+    startColumn
+      ?.querySelector<HTMLElement>(
+        "button:not([disabled]), select, input, textarea, [tabindex='0']",
+      )
+      ?.focus();
   }
 </script>
 
@@ -200,6 +215,7 @@
           class="column start"
           class:folded={startState === "folded"}
           style:width={startState === "open" ? `${startWidth}px` : undefined}
+          bind:this={startColumn}
         >
           {#if startState === "open"}
             <div class="scroll start-scroll">
@@ -229,7 +245,7 @@
                   data-panel={panel.id}
                   title={t("editor:panels.unfold", { name })}
                   aria-label={t("editor:panels.unfold", { name })}
-                  onclick={() => unfold(editor, panel.id)}
+                  onclick={(event) => void unfold(editor, panel.id, event)}
                 >
                   <Icon path={ICONS["unfold-start"]!} />
                   <Icon path={iconPath(panel.definition.icon, panel.id)} />
