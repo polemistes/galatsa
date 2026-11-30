@@ -162,6 +162,7 @@ export class CanvasRenderer {
   #fonts: FontWaiter | null = null;
   #textEngine: DomTextEngine | null | undefined = undefined;
   #edit: PlacedTextEditSession | null = null;
+  #regionComplete = true;
   readonly stats: RenderStats = {
     frames: 0,
     lastFrameMs: 0,
@@ -807,8 +808,18 @@ export class CanvasRenderer {
       if (!stats.imagesIncomplete || !this.#images?.busy) break;
       await this.#images.settle();
     }
+    this.#regionComplete = !stats.imagesIncomplete;
     const blob = await encode(canvas, image.mediaType);
     return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  /**
+   * Whether the last region drawn by `renderRegion` had every image at the
+   * version it wanted (false: some were stand-ins or smaller versions, and a
+   * later drawing would show more).
+   */
+  get lastRegionComplete(): boolean {
+    return this.#regionComplete;
   }
 
   dispose(): void {

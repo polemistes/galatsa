@@ -3,7 +3,8 @@
 import { FRAME_TYPE, type Element, type ElementId } from "@galatsa/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sceneFromSnapshot, type SceneSource } from "./scene.ts";
-import { box, RECT, RecordingContext, record, testHost } from "./test-support.ts";
+import type { ImageSource } from "./images.ts";
+import { box, IMAGE, RECT, RecordingContext, record, testHost } from "./test-support.ts";
 import {
   Thumbnails,
   type ThumbnailRequest,
@@ -63,7 +64,7 @@ afterEach(() => {
   (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = saved;
 });
 
-function setup(elements: { [id: ElementId]: Element }) {
+function setup(elements: { [id: ElementId]: Element }, images?: ImageSource) {
   const { host, drawn } = testHost();
   let scene: SceneSource = sceneFromSnapshot({ elements });
   // The thumbnails read the scene through a source whose answers the test can replace.
@@ -84,6 +85,7 @@ function setup(elements: { [id: ElementId]: Element }) {
     host,
     scene: source,
     schedule,
+    ...(images ? { images } : {}),
     urls: {
       make: () => `picture:${++made}`,
       revoke: (url) => revoked.push(url),
@@ -255,5 +257,34 @@ describe("thumbnails", () => {
     expect(urls).toHaveLength(1);
     await t.schedule.settle();
     expect(urls).toHaveLength(3);
+  });
+
+  it("draws again, when an image arrives, only the pictures that lacked an image", async () => {
+    // An image whose bytes are not there yet: drawn as a stand-in.
+    const source: ImageSource = { levels: () => undefined, blob: () => new Blob([]) };
+    const t = setup(
+      record([
+        ["a", box(RECT, 0, 0, 10, 10)],
+        ["i", box(IMAGE, 1000, 0, 100, 100, { data: { asset: "sha256-a" } })],
+      ]),
+      source,
+    );
+    const shape: (string | null)[] = [];
+    const picture: (string | null)[] = [];
+    t.thumbnails.watch(
+      () => request(-50),
+      (url) => shape.push(url),
+    );
+    t.thumbnails.watch(
+      () => request(950),
+      (url) => picture.push(url),
+    );
+    await t.schedule.settle();
+    expect([shape.length, picture.length]).toEqual([1, 1]);
+    // The image arrives: the renderer is told, and only the picture with it
+    // is drawn again.
+    t.thumbnails.renderer.imagesChanged(["sha256-a"]);
+    await t.schedule.settle();
+    expect([shape.length, picture.length]).toEqual([1, 2]);
   });
 });

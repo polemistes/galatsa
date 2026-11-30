@@ -161,6 +161,8 @@ interface Watch {
   visible: boolean;
   /** What was drawn last (the request and the document's state then). */
   drawn: string | null;
+  /** The last picture lacked images (not yet decoded): an image that arrives draws it again. */
+  incomplete: boolean;
   url: string | null;
   disposed: boolean;
 }
@@ -224,7 +226,7 @@ export class Thumbnails {
       ...(options.t ? { t: options.t } : {}),
       ...(options.families ? { families: options.families } : {}),
       background: options.background === undefined ? "#ffffff" : options.background,
-      // An image that arrived later: the pictures are drawn again.
+      // An image that arrived later: the pictures that lacked it are drawn again.
       onInvalidate: () => this.#imagesChanged(),
     });
     this.#renderer.setScene(this.#scene);
@@ -252,6 +254,7 @@ export class Thumbnails {
       deliver,
       visible: true,
       drawn: null,
+      incomplete: false,
       url: null,
       disposed: false,
     };
@@ -305,10 +308,20 @@ export class Thumbnails {
     this.#renderer.dispose();
   }
 
+  /**
+   * An image was decoded (or failed): only the pictures drawn without some
+   * of their images are drawn again; the others show nothing it changes.
+   */
   #imagesChanged(): void {
     if (this.#disposed) return;
-    this.#epoch++;
-    this.#kick(this.#settle);
+    let any = false;
+    for (const watch of this.#watches)
+      if (watch.incomplete) {
+        watch.incomplete = false;
+        watch.drawn = null;
+        any = true;
+      }
+    if (any) this.#kick(this.#settle);
   }
 
   /** Starts working after `wait` milliseconds unless work is pending. */
@@ -415,6 +428,7 @@ export class Thumbnails {
     this.#onDrawn?.(ms);
     if (watch.disposed || this.#disposed) return;
     watch.drawn = key;
+    watch.incomplete = !this.#renderer.lastRegionComplete;
     this.#give(watch, this.#urls.make(bytes, "image/png"));
   }
 
