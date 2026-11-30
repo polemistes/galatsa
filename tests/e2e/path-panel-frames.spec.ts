@@ -255,6 +255,9 @@ test("the path panel with 30 slides keeps the time per frame of a drag on the ca
   await expect
     .poll(() => list.locator("img").count(), { timeout: 20_000 })
     .toBeGreaterThan(2);
+  // The thumbnails just below the visible part are drawn ahead too, one per
+  // idle period: let them finish before the first measurement.
+  await page.waitForTimeout(3000);
 
   const measure = async () => {
     await settle(page);
