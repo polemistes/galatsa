@@ -12,8 +12,8 @@
 //    the camera.
 //
 // For every frame: the renderer's own time, the time between frames, and the
-// main thread's work (how long it was busy between two turns of a task that
-// runs as often as it can, so Svelte's updates, the panels and the
+// main thread's work (how long it was busy between two turns of a timer that
+// runs as often as it may, so Svelte's updates, the panels and the
 // thumbnails count too). The numbers are printed; the limits leave room for a
 // busy machine. Runs in the "chromium" and "editor-firefox" projects.
 
@@ -65,19 +65,20 @@ async function startRecording(page: Page): Promise<void> {
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-    // A task that runs again as soon as it can: a long gap between two turns
-    // is time the main thread spent on something else.
-    const channel = new MessageChannel();
+    // A timer that runs again as soon as it may (browsers wait 4 ms between
+    // nested timers): a longer gap between two turns is time the main thread
+    // spent on something else. (A message loop would be finer, but it holds
+    // back Firefox's frames.)
     let previous = performance.now();
-    channel.port1.onmessage = () => {
+    const turn = () => {
       if (out.stop) return;
       const now = performance.now();
       const gap = now - previous;
-      if (gap > 2) out.busy.push(gap);
+      if (gap > 6) out.busy.push(gap);
       previous = now;
-      channel.port2.postMessage(null);
+      setTimeout(turn, 0);
     };
-    channel.port2.postMessage(null);
+    setTimeout(turn, 0);
   });
 }
 
@@ -188,7 +189,9 @@ async function dragElement(page: Page): Promise<Frames> {
   await page.evaluate(() =>
     (
       window as unknown as {
-        galatsaDev: { editor(): { services: { selection: { set(ids: string[]): void } } } };
+        galatsaDev: {
+          editor(): { services: { selection: { set(ids: string[]): void } } };
+        };
       }
     ).galatsaDev
       .editor()
