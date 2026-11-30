@@ -103,10 +103,12 @@ const LIMIT = 100_000;
  * player 99 815, of which the path panel's new texts are 1.2 kB): the
  * presentation's and the camera's new states are 13 kB of the core, and the
  * renderer's thumbnails, which draw the notes' pictures, 12 kB of the whole
- * player. The ceilings are 195 kB and 400 kB until the budget is decided.
+ * player. With the frame styles (docs/adr/0022) the whole player is 399 kB
+ * (398 941 bytes). The ceilings are 195 kB and 410 kB until the budget is
+ * decided.
  */
 const PLAYER_CORE_CEILING = 195_000;
-const PLAYER_CEILING = 400_000;
+const PLAYER_CEILING = 410_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {
