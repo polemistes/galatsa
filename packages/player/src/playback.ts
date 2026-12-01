@@ -126,7 +126,7 @@ export const BUILD_FADE = 300;
  * where it is.
  */
 interface Fade {
-  readonly from: Hidden;
+  from: Hidden;
   /** When it began, and the mix it began at (one that turned back begins part of the way). */
   readonly start: number;
   readonly mix: number;
@@ -207,6 +207,23 @@ function gapOf(a: CameraView, b: CameraView, width: number): number {
   return Number.isFinite(pan + zoom) ? pan + zoom : Infinity;
 }
 
+const NONE: Hidden = new Set();
+
+/** The members of one of two sets and not of the other. */
+function difference(a: Hidden, b: Hidden): Hidden {
+  const out = new Set<ElementId>();
+  for (const id of a) if (!b.has(id)) out.add(id);
+  for (const id of b) if (!a.has(id)) out.add(id);
+  return out;
+}
+
+/** A set with these members added where they are missing and taken out where they are there. */
+function toggled(set: Hidden, members: Hidden): Hidden {
+  const out = new Set(set);
+  for (const id of members) if (!out.delete(id)) out.add(id);
+  return out;
+}
+
 /** Two sets with the same members. */
 export function sameMembers(a: Hidden, b: Hidden): boolean {
   if (a === b) return true;
@@ -281,15 +298,30 @@ export class Playback {
   }
 
   /**
-   * Shows `shot` at once: a cut. A fade of what is hidden that is on its way
-   * to what the shot hides goes on, in the shot's view.
+   * Shows `shot` at once: a cut. A fade of what is hidden goes on, in the
+   * shot's view: what the shot hides differently from what the fade is on
+   * its way to is changed at once in both its pictures (a change elsewhere),
+   * unless it is an element that fades, which then shows as the shot has it
+   * at once.
    */
   rest(shot: Shot): void {
     this.#run = null;
     this.#waiting = null;
     this.#view = shot.view;
     const fade = this.#fade;
-    if (fade !== null && sameMembers(fade.next ?? this.#hidden, shot.hidden)) return;
+    if (fade !== null) {
+      const goal = fade.next ?? this.#hidden;
+      if (sameMembers(goal, shot.hidden)) return;
+      const changed = difference(goal, shot.hidden);
+      const fading = difference(fade.from, this.#hidden);
+      const later = fade.next === null ? NONE : difference(this.#hidden, fade.next);
+      if (![...changed].some((id) => fading.has(id) || later.has(id))) {
+        fade.from = toggled(fade.from, changed);
+        this.#hidden = toggled(this.#hidden, changed);
+        if (fade.next !== null) fade.next = shot.hidden;
+        return;
+      }
+    }
     this.#fade = null;
     this.#hidden = shot.hidden;
   }

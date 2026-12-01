@@ -1460,6 +1460,59 @@ describe("elements shown one at a time", () => {
     expect(hiddenOf(p.picture())).not.toContain("intro");
   });
 
+  it("goes on fading through a change elsewhere that changes what is hidden, which shows at once in both pictures", () => {
+    const { p, run, clock, doc } = setup(withBuilds());
+    p.next();
+    clock.advance(100);
+    doc.stops["s0"]!.visibility = { box: { action: "hide" } };
+    p.documentChanged();
+    const during = p.picture();
+    expect(during.kind).toBe("blend");
+    if (during.kind !== "blend") return;
+    expect(during.mix).toBeCloseTo(100 / BUILD_FADE);
+    expect(during.from.hidden.has("intro")).toBe(true);
+    expect(during.to.hidden.has("intro")).toBe(false);
+    expect(during.from.hidden.has("box")).toBe(true);
+    expect(during.to.hidden.has("box")).toBe(true);
+    // And back, during a second fade asked for meanwhile (the element taken back).
+    p.previous();
+    clock.advance(50);
+    doc.stops["s0"]!.visibility = {};
+    p.documentChanged();
+    const back = p.picture();
+    expect(back.kind).toBe("blend");
+    if (back.kind !== "blend") return;
+    expect(back.from.hidden.has("box")).toBe(false);
+    expect(back.to.hidden.has("box")).toBe(false);
+    run(FADED + BUILD_FADE);
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).toContain("intro");
+    expect(hiddenOf(p.picture())).not.toContain("box");
+  });
+
+  it("ends a fade at once when the change is of the element that fades", () => {
+    const { p, run, clock, doc } = setup(withBuilds());
+    // Fading in, and no longer shown by itself: it goes on fading in, to
+    // where it is shown with the slide.
+    p.next();
+    clock.advance(100);
+    doc.stops["s0"]!.builds = {};
+    p.documentChanged();
+    expect(p.picture().kind).toBe("blend");
+    run(FADED);
+    expect(hiddenOf(p.picture())).not.toContain("intro");
+    // Fading out, and no longer shown by itself: shown with the slide, at once.
+    doc.stops["s0"]!.builds = { intro: { order: "a0" } };
+    p.documentChanged();
+    p.previous();
+    clock.advance(100);
+    expect(p.picture().kind).toBe("blend");
+    doc.stops["s0"]!.builds = {};
+    p.documentChanged();
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).not.toContain("intro");
+  });
+
   it("shows all the elements of a stop that another route goes on from", () => {
     const { p, run } = setup(withBuilds(), { route: "side", step: 2 });
     expect(p.state.built).toBe(0);
