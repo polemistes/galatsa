@@ -17,6 +17,7 @@ import {
   GROUP_TYPE,
   type CameraView,
   type ElementId,
+  type Json,
   type LiveResolver,
   type Point,
   type Rect,
@@ -255,9 +256,18 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
       current: () => host.text?.current() ?? null,
       select: (index, length) => host.text?.select(index, length),
       height: (content, style, width, id) => {
-        const measured = renderer.textHeight(content, style, width);
+        const measured = renderer.textHeight(content, style, width, id);
         if (measured.provisional && id !== undefined) host.measureAgain?.(id);
         return measured.height;
+      },
+      // The line breaking to store with the text (docs/adr/NNNN-same-text-everywhere.md).
+      layout: (content, style, width, id) => {
+        const measured = renderer.textLayout(content, style, width, id);
+        if (measured.provisional && id !== undefined) host.measureAgain?.(id);
+        return {
+          height: measured.height,
+          stored: measured.stored as unknown as Json | null,
+        };
       },
     },
     preview: {

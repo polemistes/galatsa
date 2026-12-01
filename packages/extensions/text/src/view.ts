@@ -61,7 +61,13 @@ export const textView = defineElementView<TextModel>({
       ctx.withOpacity(0.3, () => ctx.fill(bar, model.color));
       return;
     }
-    ctx.drawText(ctx.layoutText(model.text, styleOf(model), box.w), 0, 0);
+    // By the line breaking stored with the text, where it is for it: the
+    // same lines in every browser engine (docs/adr/NNNN-same-text-everywhere.md).
+    ctx.drawText(
+      ctx.layoutText(model.text, styleOf(model), box.w, { stored: model.layout }),
+      0,
+      0,
+    );
   },
 });
 

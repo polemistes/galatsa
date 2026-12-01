@@ -532,6 +532,12 @@ export class Editor {
         changed: () => this.#emit("text"),
         ended: (id) => this.services.selection.set([id]),
         invalidate: () => this.invalidate(),
+        // The height and the stored line breaking follow each edit
+        // (docs/adr/NNNN-same-text-everywhere.md).
+        fit: (id, origin) =>
+          fitElementSize({ ...this.environment(), extensions: this.host }, id, {
+            origin,
+          }),
       },
       options.textSessions ?? ((id, opts) => this.renderer.beginTextEdit(id, opts)),
     );

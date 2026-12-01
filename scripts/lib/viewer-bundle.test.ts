@@ -110,9 +110,13 @@ const LIMIT = 100_000;
  * (12 kB, the path panel's and its commands') left the viewing part then,
  * since a viewer shows none of them, which took all three bundles down by
  * as much. The ceilings are 185 kB and 400 kB until the budget is decided.
+ * The line breaking stored with texts (docs/adr/NNNN-same-text-everywhere.md:
+ * reading and writing it, and fragments derived from the text) took the whole
+ * player to 406.3 kB (406 302 bytes, measured 2026-12-01; minified, 6.3 kB
+ * of 235 kB), and its ceiling was raised to 415 kB.
  */
 const PLAYER_CORE_CEILING = 185_000;
-const PLAYER_CEILING = 400_000;
+const PLAYER_CEILING = 415_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

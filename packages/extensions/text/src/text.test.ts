@@ -86,6 +86,7 @@ describe("reading", () => {
       scale: 1,
       own: {},
       base: DEFAULT_STYLES.body,
+      layout: null,
     });
     expect(reports).toEqual([]);
   });

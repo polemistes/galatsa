@@ -12,6 +12,7 @@ import {
 } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
 import type * as Y from "yjs";
+import type { TextContent, TextStyle } from "./draw.ts";
 import type { Mode } from "./ids.ts";
 import type {
   EditorServices,
@@ -45,6 +46,18 @@ export interface TestServices extends EditorServices {
     /** Whether guides are on (the program's setting); default true. */
     guides: boolean;
   };
+}
+
+/** An estimate: one line per paragraph, as the fake drawing context lays out. */
+function fakeHeight(content: TextContent, style: TextStyle): number {
+  const text =
+    typeof content === "string"
+      ? content
+      : content.delta
+          .map((op) => (typeof op.insert === "string" ? op.insert : " "))
+          .join("");
+  const lines = text.replace(/\n$/, "").split("\n").length;
+  return lines * style.fontSize * (style.lineHeight ?? 1.2);
 }
 
 function intersects(a: Rect, b: Rect): boolean {
@@ -180,17 +193,9 @@ export function createTestServices(
       select: (index, length) => {
         if (state.text) state.text = { ...state.text, index, length };
       },
-      // An estimate: one line per paragraph, as the fake drawing context lays out.
-      height: (content, style) => {
-        const text =
-          typeof content === "string"
-            ? content
-            : content.delta
-                .map((op) => (typeof op.insert === "string" ? op.insert : " "))
-                .join("");
-        const lines = text.replace(/\n$/, "").split("\n").length;
-        return lines * style.fontSize * (style.lineHeight ?? 1.2);
-      },
+      height: (content, style) => fakeHeight(content, style),
+      // No line breaking to store: a fake host has no renderer.
+      layout: (content, style) => ({ height: fakeHeight(content, style), stored: null }),
     },
     preview: {
       show: (changes) => {

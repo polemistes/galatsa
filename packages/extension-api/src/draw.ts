@@ -104,6 +104,18 @@ export interface TextLayout {
 /** Text content to lay out: plain text, or rich text in its JSON form. */
 export type TextContent = string | YTextValue;
 
+/** Since 1.next. How `DrawContext.layoutText` lays text out. */
+export interface TextLayoutOptions {
+  /**
+   * The line breaking stored with the text, as `TextEditingService.layout`
+   * gave it (docs/adr/NNNN-same-text-everywhere.md). Where it is for this
+   * content, style and width, the text is drawn by it, the same in every
+   * browser engine; otherwise (another text, a malformed value, null) the
+   * renderer lays the text out itself. Any JSON value may be given.
+   */
+  readonly stored?: unknown;
+}
+
 /**
  * What an element type, a tool overlay or a placeholder draws through. Element
  * types draw in the element's local, unrotated box: (0, 0) is the top-left
@@ -139,8 +151,17 @@ export interface DrawContext {
    * stand-in; the renderer redraws when a loading image arrives.
    */
   drawImage(asset: AssetId, dest: Rect, options?: { readonly crop?: Rect }): ImageState;
-  /** Lays text out at `width` with the renderer's text engine. */
-  layoutText(content: TextContent, style: TextStyle, width: number): TextLayout;
+  /**
+   * Lays text out at `width` with the renderer's text engine, or by the
+   * stored line breaking in `options` where that is for this text (since
+   * 1.next).
+   */
+  layoutText(
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+    options?: TextLayoutOptions,
+  ): TextLayout;
   /** Draws laid-out text with its top-left corner at (x, y). */
   drawText(layout: TextLayout, x: number, y: number): void;
   /** Looks up a message in the current language, for text an element draws itself. */

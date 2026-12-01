@@ -138,6 +138,27 @@ export interface TextEditingService {
    * as an undo step) once they are.
    */
   height(content: TextContent, style: TextStyle, width: number, id?: ElementId): number;
+  /**
+   * Since 1.next. Lays text out as `height` does, and gives the line
+   * breaking to store with the text (docs/adr/NNNN-same-text-everywhere.md):
+   * a JSON value an element keeps in its data and hands back to
+   * `DrawContext.layoutText` (`options.stored`), so that every browser
+   * engine draws the lines where this one broke them. `stored` is null
+   * where the height is a guess (fonts not loaded yet: with the element's
+   * id, it is fitted again once they are).
+   */
+  layout(
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+    id?: ElementId,
+  ): TextLayoutResult;
+}
+
+/** What `TextEditingService.layout` gives. Since 1.next. */
+export interface TextLayoutResult {
+  readonly height: number;
+  readonly stored: Json | null;
 }
 
 /** How an element is drawn during a gesture, instead of what the document says. */

@@ -17,12 +17,14 @@ import type {
   StrokeStyle,
   TextContent,
   TextLayout,
+  TextLayoutOptions,
   TextStyle,
 } from "@galatsa/extension-api";
 import type { MessageValues } from "@galatsa/i18n";
 import type { CanvasState } from "./canvas.ts";
 import type { ImageCache } from "./images.ts";
 import { paintPath, RecordedPath } from "./path.ts";
+import type { StoredLayouts } from "./stored-layout.ts";
 import type { DomTextEngine } from "./text-dom.ts";
 import {
   BAR_BELOW_PX,
@@ -64,6 +66,8 @@ export interface DrawEnvironment {
   readonly measurer: TextMeasurer;
   readonly families: FontFamilies;
   readonly layouts: LayoutCache;
+  /** Line breaking stored with texts, read (stored-layout.ts). */
+  readonly stored: StoredLayouts;
   /** The browser's text layout, where there is a document (text-dom.ts). */
   readonly textEngine?: DomTextEngine | null;
   t(label: Label, values?: MessageValues): string;
@@ -239,7 +243,12 @@ export class CanvasDrawContext implements DrawContext {
     return "drawn";
   }
 
-  layoutText(content: TextContent, style: TextStyle, width: number): TextLayout {
+  layoutText(
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+    options?: TextLayoutOptions,
+  ): TextLayout {
     const env = this.#env;
     if (!(style.fontSize > 0) || !Number.isFinite(style.fontSize))
       return new RichTextLayout({
@@ -255,6 +264,14 @@ export class CanvasDrawContext implements DrawContext {
     if (this.#skipText && owner !== undefined) {
       const last = env.layouts.last(owner);
       if (last !== undefined) return last;
+    }
+    // Drawn by the line breaking stored with the text where it is for this
+    // text, the same in every engine, and without laying anything out
+    // (docs/adr/NNNN-same-text-everywhere.md).
+    const stored = env.stored.get(options?.stored, content, style, width);
+    if (stored !== null) {
+      if (owner !== undefined) env.layouts.drawn(owner, stored);
+      return stored;
     }
     return env.layouts.get(
       content,

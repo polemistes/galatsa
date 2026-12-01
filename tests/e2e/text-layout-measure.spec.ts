@@ -19,7 +19,11 @@ import { BENCH_PORT } from "./playwright.config.ts";
 
 test.skip(!process.env["TEXT_LAYOUT_MEASURE"], "a measurement, run on request");
 
-test("the test set of texts, laid out in this browser", async ({ page }, testInfo) => {
+test("the test set of texts, laid out in this browser", async ({
+  page,
+  browser,
+  browserName,
+}, testInfo) => {
   test.setTimeout(180_000);
   await page.goto(`http://localhost:${BENCH_PORT}/text-layout.html`);
   await page.waitForFunction(() => window.galatsaTextLayout !== undefined, null, {
@@ -32,7 +36,9 @@ test("the test set of texts, laid out in this browser", async ({ page }, testInf
   const folder = process.env["TEXT_LAYOUT_OUT"] ?? testInfo.outputPath();
   mkdirSync(folder, { recursive: true });
   const file = join(folder, `${testInfo.project.name}.json`);
-  writeFileSync(file, JSON.stringify(report));
+  // The user agent of a device preset is not the browser's own: name it.
+  const engine = `${browserName} ${browser.version()} on ${process.platform}`;
+  writeFileSync(file, JSON.stringify({ ...report, engine }));
   console.log(
     `${testInfo.project.name}: ${Object.keys(report.cases).length} cases in ${report.ms} ms -> ${file}`,
   );

@@ -168,3 +168,66 @@ export function fontPrefix(style: TextStyle, run?: TextRun): string {
   const bold = run?.bold ?? style.bold === true;
   return `${italic ? "italic " : ""}${bold ? "700" : "400"} `;
 }
+
+/** What of a line one run draws: its visible characters, spaces around them left out. */
+export interface FragmentRange {
+  /** Index of the run in its paragraph. */
+  readonly run: number;
+  /** Its first and past its last visible character, as indices in the content. */
+  readonly from: number;
+  readonly to: number;
+  readonly text: string;
+}
+
+const VISIBLE = /\S/;
+
+/**
+ * The fragments of the line of `paragraph` from content index `start` to
+ * `end` (past its last character): one per run that has visible characters
+ * on the line, from its first to its last visible character. The browser's
+ * layout, the simple one and a stored layout all derive fragments by this
+ * rule, so a stored layout need only keep where each one stands
+ * (docs/adr/NNNN-same-text-everywhere.md).
+ */
+export function fragmentRanges(
+  paragraph: Paragraph,
+  start: number,
+  end: number,
+): FragmentRange[] {
+  const out: FragmentRange[] = [];
+  let at = paragraph.start;
+  paragraph.runs.forEach((run, r) => {
+    const runStart = at;
+    at += run.text.length;
+    const from = Math.max(start, runStart);
+    const to = Math.min(end, at);
+    if (to <= from) return;
+    const piece = run.text.slice(from - runStart, to - runStart);
+    let first = 0;
+    while (first < piece.length && !VISIBLE.test(piece[first]!)) first++;
+    if (first === piece.length) return;
+    let last = piece.length;
+    while (last > first && !VISIBLE.test(piece[last - 1]!)) last--;
+    out.push({
+      run: r,
+      from: from + first,
+      to: from + last,
+      text: piece.slice(first, last),
+    });
+  });
+  return out;
+}
+
+/** The characters of the line from `start` to `end` of a paragraph, as laid out. */
+export function lineText(paragraph: Paragraph, start: number, end: number): string {
+  let out = "";
+  let at = paragraph.start;
+  for (const run of paragraph.runs) {
+    const runStart = at;
+    at += run.text.length;
+    const from = Math.max(start, runStart);
+    const to = Math.min(end, at);
+    if (to > from) out += run.text.slice(from - runStart, to - runStart);
+  }
+  return out;
+}

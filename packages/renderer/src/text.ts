@@ -26,6 +26,8 @@ import { BUNDLED_FAMILIES, cssFamily, type FontFamilies } from "./fonts.ts";
 import {
   contentString,
   fontPrefix,
+  fragmentRanges,
+  lineText,
   LIST_GAP_EM,
   LIST_INDENT_EM,
   parseRichText,
@@ -132,6 +134,8 @@ export class RichTextLayout implements TextLayout {
   readonly color: string;
   /** Laid out before its fonts had loaded; not kept, redone when they come. */
   readonly provisional: boolean;
+  /** Read from the line breaking stored with the text (stored-layout.ts). */
+  readonly stored: boolean;
 
   constructor(fields: {
     lines: readonly Line[];
@@ -140,6 +144,7 @@ export class RichTextLayout implements TextLayout {
     fontSize: number;
     color: string;
     provisional?: boolean;
+    stored?: boolean;
   }) {
     this.lines = fields.lines;
     this.lineCount = fields.lines.length;
@@ -148,6 +153,7 @@ export class RichTextLayout implements TextLayout {
     this.fontSize = fields.fontSize;
     this.color = fields.color;
     this.provisional = fields.provisional ?? false;
+    this.stored = fields.stored ?? false;
   }
 
   /** The same lines in another colour where runs have none of their own. */
@@ -160,6 +166,7 @@ export class RichTextLayout implements TextLayout {
       fontSize: this.fontSize,
       color,
       provisional: this.provisional,
+      stored: this.stored,
     });
   }
 }
@@ -292,6 +299,22 @@ export function layoutText(
       row.trailing += wd.spaceWidth;
     }
     flush();
+    const starts = rows.map((r) => r.pieces[0]?.index ?? paragraph.start);
+    const end = paragraph.start + paragraph.length;
+    const prefixes = paragraph.runs.map((run) => fontPrefix(style, run));
+    // Width of the line's characters from `start` up to `at`, run by run.
+    const advance = (start: number, at: number): number => {
+      let sum = 0;
+      let runStart = paragraph.start;
+      paragraph.runs.forEach((run, k) => {
+        const from = Math.max(start, runStart);
+        const to = Math.min(at, runStart + run.text.length);
+        if (to > from)
+          sum += w(prefixes[k]!, run.text.slice(from - runStart, to - runStart));
+        runStart += run.text.length;
+      });
+      return sum;
+    };
     rows.forEach((r, i) => {
       // Trailing spaces hang; alignment uses the visible width.
       const visible = r.width;
@@ -302,43 +325,40 @@ export function layoutText(
           : style.align === "right"
             ? width - visible
             : 0);
-      const fragments: LayoutFragment[] = [];
-      let x = left;
-      for (const piece of r.pieces) {
-        const pw = w(piece.prefix, piece.text);
-        const last = fragments[fragments.length - 1];
-        if (last && last.prefix === piece.prefix && last.color === piece.color)
-          fragments[fragments.length - 1] = {
-            ...last,
-            text: last.text + piece.text,
-            width: last.width + pw,
-          };
-        else
-          fragments.push({
-            text: piece.text,
-            x,
-            width: pw,
-            prefix: piece.prefix,
-            family,
-            color: piece.color,
-          });
-        x += pw;
+      const start = starts[i]!;
+      const stop = starts[i + 1] ?? end;
+      const fragments: LayoutFragment[] = fragmentRanges(paragraph, start, stop).map(
+        (range) => ({
+          text: range.text,
+          x: left + advance(start, range.from),
+          width: w(prefixes[range.run]!, range.text),
+          prefix: prefixes[range.run]!,
+          family,
+          color: paragraph.runs[range.run]!.color,
+        }),
+      );
+      let x0 = Infinity;
+      let x1 = -Infinity;
+      for (const f of fragments) {
+        x0 = Math.min(x0, f.x);
+        x1 = Math.max(x1, f.x + f.width);
       }
+      if (!(x1 > x0)) x0 = x1 = indent;
       const top = lines.length * lh;
       const marker =
         i === 0 && paragraph.marker !== null
           ? markerFragment(paragraph.marker, style, family, w, indent)
           : null;
       lines.push({
-        start: r.pieces[0]?.index ?? paragraph.start,
+        start,
         top,
         height: lh,
         baseline: top + baselineIn,
-        x: left,
-        width: visible,
+        x: x0,
+        width: x1 - x0,
         fragments,
         marker,
-        text: fragments.map((f) => f.text).join(""),
+        text: lineText(paragraph, start, stop),
       });
     });
   }
@@ -436,6 +456,16 @@ export class LayoutCache {
   /** The last layout made or found for an element, if any. */
   last(owner: string): RichTextLayout | undefined {
     return this.#owners.get(owner)?.last;
+  }
+
+  /**
+   * Notes the layout an element was drawn with when it did not come from
+   * here (a stored one): what stands in for it while it is edited.
+   */
+  drawn(owner: string, layout: RichTextLayout): void {
+    const own = this.#owners.get(owner);
+    if (own) own.last = layout;
+    else this.#owners.set(owner, { contents: [], last: layout });
   }
 
   get(

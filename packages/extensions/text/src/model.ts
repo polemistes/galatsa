@@ -19,6 +19,7 @@
 // | `italic`     | true or false: the whole text                              | the style's           |
 // | `color`      | `"#rrggbb"` or `"#rrggbbaa"`                               | the style's           |
 // | `align`      | `left`, `center` or `right`                                | the style's           |
+// | `layout`     | The line breaking stored with the text (below)             | laid out where drawn  |
 //
 // `scale` is the zoom a text was made at, as a power of two (a text made
 // zoomed in to 4 is a quarter of the style's size), so that a text is
@@ -35,6 +36,14 @@
 // characters; `list: "bullet" | "ordered"` on the "\n" that ends a paragraph.
 // New text ends with "\n", so every paragraph has one; text without it is read
 // the same (its last paragraph has no list).
+//
+// `layout` is derived (docs/adr/NNNN-same-text-everywhere.md): where the
+// text, its style or its width last changed, the machine that changed it
+// laid it out and stored the lines with a key of what they are for (the
+// renderer's stored-layout.ts, which alone reads and writes its inside).
+// Every engine draws by it while it is for the text as it is, and lays the
+// text out itself otherwise. It is never reported: anything that is not for
+// the text is simply not used.
 //
 // Growth (docs/adr/0005, section 3.2, "Lenient reading"): a style, family
 // name or alignment this version does not know is kept and read without a
@@ -138,6 +147,8 @@ export interface TextModel extends TextLook {
   readonly own: Partial<TextLook>;
   /** Its style's look, the size multiplied by the scale. */
   readonly base: TextLook;
+  /** The stored line breaking, as stored (null where there is none). */
+  readonly layout: DataValue | null;
 }
 
 export const EMPTY_TEXT: YTextValue = { $y: "text", delta: [] };
@@ -273,6 +284,7 @@ export function readText(
     scale: scaleValue,
     own: mine as Partial<TextLook>,
     base,
+    layout: own(data, "layout") ?? null,
   };
 }
 

@@ -38,6 +38,7 @@ import {
   type FontFamilies,
   type TextMeasurer,
 } from "./text.ts";
+import { storeLayout, StoredLayouts, type StoredLayout } from "./stored-layout.ts";
 import { DomTextEngine } from "./text-dom.ts";
 import type {
   PlacedTextEditSession,
@@ -172,6 +173,7 @@ export class CanvasRenderer {
   readonly #options: RendererOptions;
   readonly #images: ImageCache | null;
   readonly #layouts = new LayoutCache();
+  readonly #stored: StoredLayouts;
   #measurer: TextMeasurer;
   #tree: SceneTree | null = null;
   #camera: CameraView = DEFAULT_CAMERA;
@@ -200,6 +202,7 @@ export class CanvasRenderer {
     this.#host = options.host;
     this.#options = options;
     this.#measurer = options.measurer ?? estimateMeasurer;
+    this.#stored = new StoredLayouts(options.families ?? DEFAULT_FAMILIES);
     this.#background = options.background === undefined ? "#ffffff" : options.background;
     this.#images = options.images
       ? new ImageCache(options.images, {
@@ -442,6 +445,7 @@ export class CanvasRenderer {
         measurer: this.#measurer,
         families: this.#options.families ?? DEFAULT_FAMILIES,
         layouts: this.#layouts,
+        stored: this.#stored,
         textEngine: this.#engine(),
         t: (label, values) => this.#options.t?.(label, values) ?? label,
       },
@@ -801,30 +805,80 @@ export class CanvasRenderer {
    * (docs/adr/0011): for fitting a box to its text when its look changes
    * without editing (docs/adr/0023). `provisional` where a font it needs had
    * not loaded yet: the height is a guess, to be measured again once
-   * `onFontsLoaded` is called.
+   * `onFontsLoaded` is called. With `owner` (the element's id), the layouts
+   * kept for it are bounded as the drawing's are.
    */
   textHeight(
     content: TextContent,
     style: TextStyle,
     width: number,
+    owner?: string,
   ): { readonly height: number; readonly provisional: boolean } {
+    const { height, provisional } = this.textLayout(content, style, width, owner);
+    return { height, provisional };
+  }
+
+  /**
+   * Lays text out as `textHeight` does, and gives the line breaking to store
+   * with it (stored-layout.ts, docs/adr/NNNN-same-text-everywhere.md): what
+   * the machine that changes a text writes, so that every engine draws the
+   * lines where this one broke them. Null where the layout is provisional.
+   * Always laid out here, never read from what is stored: this is the
+   * breaking anew that a change of the text asks for.
+   */
+  textLayout(
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+    owner?: string,
+  ): {
+    readonly height: number;
+    readonly provisional: boolean;
+    readonly stored: StoredLayout | null;
+  } {
     if (!(style.fontSize > 0) || !Number.isFinite(style.fontSize))
-      return { height: 0, provisional: false };
+      return { height: 0, provisional: false, stored: null };
     const engine = this.#engine();
+    const families = this.#options.families ?? DEFAULT_FAMILIES;
     // Kept in the layout cache (not when provisional), where the drawing of
     // the same text finds it, from whichever object holds that text.
-    const layout = this.#layouts.get(content, style, width, () =>
-      engine
-        ? engine.layout(content, style, width)
-        : layoutText(
-            this.#measurer,
-            this.#options.families ?? DEFAULT_FAMILIES,
-            content,
-            style,
-            width,
-          ),
+    const layout = this.#layouts.get(
+      content,
+      style,
+      width,
+      () =>
+        engine
+          ? engine.layout(content, style, width)
+          : layoutText(this.#measurer, families, content, style, width),
+      owner,
     );
-    return { height: layout.height, provisional: layout.provisional };
+    return {
+      height: layout.height,
+      provisional: layout.provisional,
+      stored: layout.provisional
+        ? null
+        : storeLayout(layout, content, style, width, families),
+    };
+  }
+
+  /**
+   * The lines an element's text was last drawn with: where each starts, its
+   * characters, the height, and whether they came from the line breaking
+   * stored with the text (docs/adr/NNNN-same-text-everywhere.md). For tests
+   * and checks; null for an element that has drawn no text.
+   */
+  drawnText(id: ElementId): {
+    readonly lines: readonly { readonly start: number; readonly text: string }[];
+    readonly height: number;
+    readonly stored: boolean;
+  } | null {
+    const layout = this.#layouts.last(id);
+    if (layout === undefined) return null;
+    return {
+      lines: layout.lines.map((line) => ({ start: line.start, text: line.text })),
+      height: layout.height,
+      stored: layout.stored,
+    };
   }
 
   /** How many text layouts the renderer keeps (for tests of its memory). */

@@ -186,21 +186,24 @@ describe("changing a style", () => {
     expect(height(a)).toBeCloseTo(2 * DEFAULT_STYLES.title.fontSize * LINE_HEIGHT);
   });
 
-  it("lays texts out again only where the lines can change: not for a colour or an alignment", () => {
+  it("lays texts out again only where the layout can change: not for a colour", () => {
     const { insert, must, services } = setup();
     const id = insert({ style: "title" });
     let measured = 0;
-    const height = services.text.height;
-    (services.text as { height: typeof height }).height = (...args) => {
+    const layout = services.text.layout;
+    (services.text as { layout: typeof layout }).layout = (...args) => {
       measured++;
-      return height(...args);
+      return layout(...args);
     };
     must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.color", value: "#ff0000" });
-    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.align", value: "center" });
     must(TEXT_COMMANDS.setStyle, { ids: [id], key: "color", value: "#00ff00" });
     expect(measured).toBe(0);
-    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.italic", value: true });
+    // The alignment moves the lines, whose places are stored with the text
+    // (docs/adr/NNNN-same-text-everywhere.md).
+    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.align", value: "center" });
     expect(measured).toBe(1);
+    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.italic", value: true });
+    expect(measured).toBe(2);
   });
 
   it("fits locked texts, and texts in frames and groups, with a change of their style", () => {

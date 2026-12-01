@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { CanvasState } from "./canvas.ts";
 import { CanvasDrawContext } from "./draw-context.ts";
 import { fontPrefix, parseRichText } from "./rich-text.ts";
+import { StoredLayouts } from "./stored-layout.ts";
 import { RecordingContext } from "./test-support.ts";
 import { DEFAULT_FAMILIES, estimateMeasurer, LayoutCache, layoutText } from "./text.ts";
 import { diffText, transformEdit } from "./text-edit.ts";
@@ -160,6 +161,7 @@ describe("drawing a fragment", () => {
         },
         families: DEFAULT_FAMILIES,
         layouts: new LayoutCache(),
+        stored: new StoredLayouts(DEFAULT_FAMILIES),
         t: (label) => label,
       },
       { fillText: 0, textBars: 0, images: 0, imagesIncomplete: false },
