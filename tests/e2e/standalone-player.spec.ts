@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The standalone player (docs/adr/NNNN-the-standalone-player.md): pages
+// The standalone player (docs/adr/0030-the-standalone-player.md): pages
 // that carry the player, a sample document, an image file and the fonts,
 // opened from disk (file://) with nothing else. Each test fails on any
 // request that leaves the page (anything but file:, data:, blob: and

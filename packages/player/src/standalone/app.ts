@@ -9,7 +9,7 @@
 // browser (Norwegian or English, both in the script). Reduced motion, chosen
 // on the start screen or with M while presenting, is remembered where the
 // browser lets a page opened from disk keep anything. See
-// docs/adr/NNNN-the-standalone-player.md.
+// docs/adr/0030-the-standalone-player.md.
 
 import { OVERVIEW_PADDING, viewRegion, type RouteId } from "@galatsa/core";
 import { ViewHost, backgroundOf } from "@galatsa/extension-api";

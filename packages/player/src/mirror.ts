@@ -6,7 +6,7 @@
 // "hidden DOM mirror of the visible text" that docs/adr/0004
 // ("Accessibility") planned. Element types say what text they show through
 // `ElementTypeView.text`; the player knows no element type. See
-// docs/adr/NNNN-the-standalone-player.md.
+// docs/adr/0030-the-standalone-player.md.
 
 import type { ElementData, ElementId, Rect, Region, Resolver } from "@galatsa/core";
 import type { DocumentSettings, ViewHost } from "@galatsa/extension-api";

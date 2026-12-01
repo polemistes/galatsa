@@ -2,7 +2,7 @@
 
 // The entry of the standalone player's script (vite.config.ts builds it into
 // one file): it shows the presentation the page carries. See app.ts and
-// docs/adr/NNNN-the-standalone-player.md.
+// docs/adr/0030-the-standalone-player.md.
 
 import { runStandalone } from "./app.ts";
 

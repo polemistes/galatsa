@@ -10,7 +10,7 @@
 // editing entry is built the same way as a control. See section 10 of
 // docs/adr/0005-extension-interface.md. The standalone player, the one
 // script a page carries with its presentation, is built as it is shipped
-// and checked the same way (docs/adr/NNNN-the-standalone-player.md).
+// and checked the same way (docs/adr/0030-the-standalone-player.md).
 //
 // What guards the quality is the marks: a bundle that carries editing code,
 // Yjs, Svelte or the editor fails. The sizes are tripwires, not budgets: each

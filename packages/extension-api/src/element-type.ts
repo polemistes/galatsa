@@ -154,7 +154,7 @@ export interface ElementTypeView<M> {
    * The text the element shows, as plain text, for those who cannot see the
    * canvas: a player keeps the text of the slide shown in the page for
    * screen readers (docs/adr/0004, "Accessibility"). Paragraphs are separated
-   * by "\n". Default: the element shows no text. Since 1.next.
+   * by "\n". Default: the element shows no text. Since 1.18.
    */
   text?(model: M): string;
 }

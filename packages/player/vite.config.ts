@@ -2,7 +2,7 @@
 
 // Builds the standalone player (src/standalone/main.ts) into one minified
 // script, dist/player/galatsa-player.js, that a page carries together
-// with its presentation (docs/adr/NNNN-the-standalone-player.md). One file
+// with its presentation (docs/adr/0030-the-standalone-player.md). One file
 // with no imports and no chunks: a page opened from disk can load nothing
 // beside it. The library build of the package is tsc's (dist/).
 

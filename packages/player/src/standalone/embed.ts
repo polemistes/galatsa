@@ -2,7 +2,7 @@
 
 // Writing a presentation into a page for the standalone player (data.ts
 // reads it): the JSON, the parts, and a page around them. For an exporter
-// (docs/adr/NNNN-the-standalone-player.md, "Data in the page") and for the
+// (docs/adr/0030-the-standalone-player.md, "Data in the page") and for the
 // test pages; not part of the player itself.
 //
 // Nothing the document holds may become markup or script in the page of the

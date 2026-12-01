@@ -1,4 +1,4 @@
-# NNNN The standalone player: a presentation in a page, from disk
+# 0030 The standalone player: a presentation in a page, from disk
 
 - Status: proposed
 - Date: 2026-12-01
@@ -44,7 +44,7 @@ The JSON (`PlayerDataJson`, version 1) holds `document`, the document for sharin
 A canvas is invisible to screen readers. The player keeps the text of the slide shown in the page, out of sight (`.gp-mirror`, clipped to nothing), as a live region (`aria-live="polite"`), so a screen reader reads it when the slide changes: a heading with the position and the slide's name, then one paragraph per text in reading order (`slideTexts` in `mirror.ts`). It is the editor's presentation's too, since it is the same player.
 
 - **Which texts:** every element whose type says what text it shows, that is not gone and not hidden at the slide (with what is inside a hidden container), and whose middle is inside the slide's region. Elements shown one at a time count once shown.
-- **Element types say what they show** through a new optional `text(model)` on `ElementTypeView` (interface 1.next): plain text, paragraphs separated by line breaks. The player knows no element type; the text extension implements it, shapes and images show no text.
+- **Element types say what they show** through a new optional `text(model)` on `ElementTypeView` (interface 1.18): plain text, paragraphs separated by line breaks. The player knows no element type; the text extension implements it, shapes and images show no text.
 - **Reading order:** from the top; texts whose tops are closer than 4 % of the slide's height are one line and read from left to right (`READING_ROW`).
 
 ### Safari's pinch, and touch
@@ -104,7 +104,7 @@ To be put to the users:
 
 ## Changes outside the package
 
-- `packages/extension-api/src/element-type.ts`: `ElementTypeView.text?` (1.next), and its line in [0005](0005-extension-interface.md).
+- `packages/extension-api/src/element-type.ts`: `ElementTypeView.text?` (1.18), and its line in [0005](0005-extension-interface.md).
 - `packages/extensions/text/src/view.ts`: `text` on the text view (the characters of the text, without the last line break).
 - `scripts/lib/viewer-bundle.test.ts`: the sizes minified, the standalone player.
 - `tests/e2e/playwright.config.ts`: the new test in the Firefox and WebKit projects; `.github/workflows/editor-e2e.yml`: in the job that must pass; `tests/e2e/README.md`.

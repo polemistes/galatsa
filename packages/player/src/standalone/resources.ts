@@ -5,7 +5,7 @@
 // renderer asks for them, and the fonts added to the page's font set, so that
 // the renderer's font waiter (docs/adr/0004, "Bundled fonts") finds them as
 // it finds the program's own. Nothing is fetched: a page opened from disk can
-// reach no file beside it. See docs/adr/NNNN-the-standalone-player.md.
+// reach no file beside it. See docs/adr/0030-the-standalone-player.md.
 
 import type { AssetId } from "@galatsa/core";
 import { SVG_TYPE, type ImageLevel, type ImageSource } from "@galatsa/renderer";

@@ -15,7 +15,7 @@
 // into them so that nothing in a document can end the element is in
 // embed.ts. Reading is total: what does not fit is left out (an image is
 // then drawn as missing, a font falls back), and only a page without a
-// readable document is refused. See docs/adr/NNNN-the-standalone-player.md.
+// readable document is refused. See docs/adr/0030-the-standalone-player.md.
 
 import {
   ASSET_ID_PATTERN,
