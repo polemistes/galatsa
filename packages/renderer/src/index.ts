@@ -56,6 +56,7 @@ export {
   estimateMeasurer,
   canvasMeasurer,
 } from "./text.ts";
+export { DomTextEngine } from "./text-dom.ts";
 export {
   type FontWaiter,
   BUNDLED_FAMILIES,

@@ -105,6 +105,8 @@ export interface LayoutFragment {
 
 /** One laid-out line. */
 export interface Line {
+  /** Index of its first character in the content (UTF-16 code units). */
+  readonly start: number;
   /** Top of the line box, from the layout's top, in world units. */
   readonly top: number;
   readonly height: number;
@@ -183,6 +185,8 @@ interface Piece {
   readonly text: string;
   readonly prefix: string;
   readonly color: string | null;
+  /** Index of its first character in the content. */
+  readonly index: number;
 }
 
 /**
@@ -221,6 +225,7 @@ export function layoutText(
     type Word = { pieces: Piece[]; space: Piece[]; width: number; spaceWidth: number };
     const words: Word[] = [];
     let word: Word = { pieces: [], space: [], width: 0, spaceWidth: 0 };
+    let at = paragraph.start;
     for (const run of paragraph.runs) {
       const prefix = fontPrefix(style, run);
       const color = run.color;
@@ -230,7 +235,8 @@ export function layoutText(
           words.push(word);
           word = { pieces: [], space: [], width: 0, spaceWidth: 0 };
         }
-        const piece = { text: part, prefix, color };
+        const piece = { text: part, prefix, color, index: at };
+        at += part.length;
         if (isSpace) {
           word.space.push(piece);
           word.spaceWidth += w(prefix, part);
@@ -256,22 +262,24 @@ export function layoutText(
         // Wider than the box on its own: break between grapheme clusters.
         for (const piece of wd.pieces) {
           let chunk = "";
-          for (const { segment } of graphemes.segment(piece.text)) {
+          let from = 0;
+          for (const { segment, index } of graphemes.segment(piece.text)) {
             const next = chunk + segment;
             if (
               row.width + w(piece.prefix, next) > width &&
               (chunk !== "" || row.pieces.length > 0)
             ) {
               if (chunk !== "") {
-                row.pieces.push({ ...piece, text: chunk });
+                row.pieces.push({ ...piece, text: chunk, index: piece.index + from });
                 row.width += w(piece.prefix, chunk);
               }
               flush();
               chunk = segment;
+              from = index;
             } else chunk = next;
           }
           if (chunk !== "") {
-            row.pieces.push({ ...piece, text: chunk });
+            row.pieces.push({ ...piece, text: chunk, index: piece.index + from });
             row.width += w(piece.prefix, chunk);
           }
         }
@@ -322,6 +330,7 @@ export function layoutText(
           ? markerFragment(paragraph.marker, style, family, w, indent)
           : null;
       lines.push({
+        start: r.pieces[0]?.index ?? paragraph.start,
         top,
         height: lh,
         baseline: top + baselineIn,

@@ -166,6 +166,8 @@ interface Cluster {
   readonly end: number;
   readonly run: number;
   readonly text: string;
+  /** Index of its first character in the content. */
+  readonly index: number;
 }
 
 /** The clusters of a paragraph block, run by run (a cluster never spans runs). */
@@ -175,8 +177,11 @@ function clustersOf(block: HTMLElement, paragraph: Paragraph): Cluster[] {
     (el): el is HTMLElement =>
       el.tagName === "SPAN" && (el as HTMLElement).dataset["probe"] === undefined,
   );
+  let offset = paragraph.start;
   paragraph.runs.forEach((run, r) => {
     const node = spans[r]?.firstChild;
+    const at = offset;
+    offset += run.text.length;
     if (!(node instanceof Text)) return;
     for (const { segment, index } of graphemes.segment(run.text))
       out.push({
@@ -185,6 +190,7 @@ function clustersOf(block: HTMLElement, paragraph: Paragraph): Cluster[] {
         end: index + segment.length,
         run: r,
         text: segment,
+        index: at + index,
       });
   });
   return out;
@@ -330,6 +336,7 @@ export class DomTextEngine {
             ? this.#marker(paragraph.marker, style, family, scale)
             : null;
         lines.push({
+          start: clusters[first]?.index ?? paragraph.start,
           top: top * scale,
           height: lh * scale,
           baseline: (baseline0 + offset) * scale,
