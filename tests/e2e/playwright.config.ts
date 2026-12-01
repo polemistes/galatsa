@@ -73,6 +73,8 @@ export default defineConfig({
       name: "editor-firefox",
       testMatch: [
         "main-flow.spec.ts",
+        "recovery.spec.ts",
+        "language.spec.ts",
         "editor.spec.ts",
         "selection.spec.ts",
         "selection-bar.spec.ts",
@@ -104,6 +106,8 @@ export default defineConfig({
             name: "editor-webkit",
             testMatch: [
               "main-flow.spec.ts",
+              "recovery.spec.ts",
+              "language.spec.ts",
               "editor.spec.ts",
               "selection.spec.ts",
               "selection-bar.spec.ts",
