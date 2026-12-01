@@ -189,6 +189,12 @@ describe("shortcuts in tooltips", () => {
     const mac = { mac: true };
     expect(shortcutText("Mod+Shift+z", mac, t)).toBe("⇧⌘Z");
     expect(shortcutText("Ctrl+Alt+x", mac, t)).toBe("⌃⌥X");
+    // The arrows, the delete keys and Return are symbols on a Mac, as in its menus.
+    expect(shortcutText("Alt+ArrowUp", mac, t)).toBe("⌥↑");
+    expect(shortcutText("Backspace", mac, t)).toBe("⌫");
+    expect(shortcutText("Delete", mac, t)).toBe("⌦");
+    expect(shortcutText("PageDown", pc, t)).toBe("Page Down");
+    expect(shortcutText("Alt+ArrowUp", pc, t)).toBe("Alt+Pil opp");
     i18n.setLocale("en");
     expect(shortcutText("Mod+Shift+z", pc, t)).toBe("Ctrl+Shift+Z");
     expect(shortcutText(" ", pc, t)).toBe("Space");

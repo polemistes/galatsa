@@ -232,4 +232,79 @@ export default {
   "placement.rotation": "Rotation",
   "placement.degrees": "°",
   "placement.locked": "Locked: unlock it to change the position or size.",
+
+  // Names of more keys, for the quick guide.
+  "key.pageUp": "Page Up",
+  "key.pageDown": "Page Down",
+  "key.home": "Home",
+  "key.end": "End",
+
+  // The quick guide (docs/adr/0029). Placeholders in {} are keys, which the
+  // program fills in from its keyboard map, or names of buttons and settings.
+  "guide.open": "Quick guide",
+  "guide.open.description":
+    "Read about the canvas, paths and presenting in a few minutes",
+  "guide.heading": "Quick guide",
+  "guide.intro":
+    "Galatsa is a canvas without edges. You put your content wherever you like, and make a path of slides. When you present, the camera flies from slide to slide along the path.",
+  "guide.close": "Close",
+  "guide.canvas": "The canvas",
+  "guide.canvas.navigation.mouse":
+    "Navigation is set to “{choice}”. If you use a trackpad, choose “{other}” in {settings} or at the lower right of the canvas.",
+  "guide.canvas.navigation.trackpad":
+    "Navigation is set to “{choice}”. If you use a mouse, choose “{other}” in {settings} or at the lower right of the canvas.",
+  "guide.canvas.pan.mouse":
+    "Move the canvas: drag an empty place, or hold {space} and drag.",
+  "guide.canvas.zoom.mouse":
+    "Zoom: turn the wheel. Hold {shift} and turn the wheel to move the canvas sideways.",
+  "guide.canvas.pan.trackpad":
+    "Move the canvas: drag with two fingers on the trackpad, or drag an empty place.",
+  "guide.canvas.zoom.trackpad":
+    "Zoom: pinch with two fingers, or hold {mod} and drag with two fingers.",
+  "guide.canvas.zoomKeys":
+    "With the keys: {zoomIn} zooms in, {zoomOut} zooms out, and {viewAll} shows everything.",
+  "guide.canvas.select":
+    "Click something to select it. Hold {shift} and drag across several elements to select them all.",
+  "guide.canvas.text":
+    "Text: choose Text ({tool}) and click where the text should go, or double-click an empty place. Type, and click outside when you are done.",
+  "guide.canvas.shapes":
+    "Shapes: choose a shape in the toolbar, and drag on the canvas to draw it.",
+  "guide.canvas.images":
+    "Images: press “Insert an image” in the toolbar, drag the file onto the canvas, or paste with {paste}.",
+  "guide.canvas.frames":
+    "Frames hold content together. Choose Frame ({tool}) and drag around what it should hold. You can also right-click something you have selected and choose “Put a frame around”.",
+  "guide.canvas.undo": "Undo with {undo}, and redo with {redo}.",
+  "guide.canvas.search": "Find a command with {search}: type part of its name.",
+  "guide.paths": "Paths",
+  "guide.paths.what": `A path is the slides in the order they are shown when you present. A slide shows part of the canvas: a frame, an element or an ${AREA}.`,
+  "guide.paths.fromView": `Make a slide of what you see: press “Slide from the visible ${AREA}” at the bottom of the path panel, or right-click an empty place and choose “Add the visible ${AREA} to the path”.`,
+  "guide.paths.fromSelection":
+    "Make slides of frames and elements: select them, and press “Add to the path” on the toolbar over the selection.",
+  "guide.paths.editPath":
+    "Or choose Edit path ({tool}), and click frames and elements in the order they should be shown. Press “Done” at the end.",
+  "guide.paths.panel":
+    "The path panel on the left shows the slides of the path. {toggle} shows and hides it.",
+  "guide.paths.order":
+    "Change the order: drag a slide up or down in the path panel, or choose it and press {up} or {down}.",
+  "guide.paths.slide":
+    "Choose a slide in the path panel to change its name, its notes and the speed into it. They are in the properties panel on the right.",
+  "guide.present": "Presenting",
+  "guide.present.start":
+    "Start with “{present}” at the top right, or {start}. {fromHere} starts from the slide chosen in the path panel.",
+  "guide.present.notes":
+    "To see your notes while you present, choose “Present with the notes window” in the menu next to “{present}”.",
+  "guide.present.next": "Next: {next} or a click. Previous: {previous}.",
+  "guide.present.roam":
+    "You can leave the path at any time: drag, zoom or scroll to show something else. The path waits where you were.",
+  "guide.present.back":
+    "{back} goes back to the slide you were on. “Next” goes on from there.",
+  "guide.present.overview":
+    "{overview} shows the whole canvas. Press it again to come back.",
+  "guide.present.exit":
+    "End with {exit}. In full screen, the first press leaves full screen, and the next one ends the presentation.",
+  "guide.offer.label": "Tip",
+  "guide.offer":
+    "New to Galatsa? Read a quick guide to the canvas, paths and presenting.",
+  "guide.offer.open": "Read the guide",
+  "guide.offer.dismiss": "Don’t show again",
 };
