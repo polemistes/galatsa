@@ -12,10 +12,12 @@ import type {
   Json,
   Point,
   Rect,
+  RouteId,
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
 import type { TextContent, TextStyle } from "./draw.ts";
 import type { ContributionId, ExtensionId, Label, Mode } from "./ids.ts";
+import type { ExportScopeKind } from "./transfer.ts";
 import type { MotionPreference } from "./transition.ts";
 
 export interface SelectionService {
@@ -292,6 +294,31 @@ export interface GuideService {
 }
 
 /**
+ * What the export dialog starts with (since 1.next): the exporter, the kind
+ * of scope, and for a slide or a path which one. What is left out, or not
+ * there, the dialog chooses as it would without the request.
+ */
+export interface ExportRequest {
+  readonly exporter?: ContributionId;
+  readonly scope?: ExportScopeKind;
+  readonly route?: RouteId;
+  /** The step of the route (0 is the first), for a slide. */
+  readonly position?: number;
+}
+
+/**
+ * Exporting the open document (since 1.next, docs/adr/NNNN-export.md): the
+ * editor's export dialog, where the user chooses what to export and how, and
+ * which runs the exporter and saves its file.
+ */
+export interface ExportService {
+  /** Opens the export dialog; while one is open or an export runs, does nothing. */
+  open(request?: ExportRequest): void;
+  /** Whether the dialog is open (an export may be running in it). */
+  isOpen(): boolean;
+}
+
+/**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
  *
@@ -317,6 +344,8 @@ export interface EditorServices {
   readonly tools: ToolService;
   readonly settings: UserSettingsService;
   readonly guides: GuideService;
+  /** Since 1.next. */
+  readonly exports: ExportService;
 }
 
 /**

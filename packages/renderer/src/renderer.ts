@@ -88,6 +88,8 @@ export interface RegionImage {
   readonly width: number;
   readonly height: number;
   readonly mediaType: "image/png" | "image/jpeg" | "image/webp";
+  /** Leave out the background: what nothing covers stays transparent. */
+  readonly transparent?: boolean;
 }
 
 export interface RendererOptions {
@@ -161,6 +163,14 @@ interface Target {
   readonly overlay?: OverlayDraw | null;
   /** A frame on screen (not renderRegion): the editing element follows it. */
   readonly screen?: boolean;
+  /**
+   * Where the whole picture is, in device pixels of this canvas, when the
+   * canvas is a tile of a larger one (renderTile): a gradient background
+   * spans the whole picture, not the tile. Default the canvas.
+   */
+  readonly backdrop?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  /** Draw no background (renderRegion and renderTile only). */
+  readonly transparent?: boolean;
 }
 
 const DEFAULT_CAMERA: CameraView = { space: null, cx: 0, cy: 0, zoom: 1 };
@@ -414,12 +424,12 @@ export class CanvasRenderer {
     const heightPx = Math.max(1, Math.round(viewport.height * viewport.devicePixelRatio));
     state.reset();
     const ctx = state.ctx;
-    const background = this.#background;
+    const background = target.transparent === true ? null : this.#background;
     if (background === null) ctx.clearRect(0, 0, widthPx, heightPx);
     else if (typeof background === "string") {
       state.fill(background);
       ctx.fillRect(0, 0, widthPx, heightPx);
-    } else paintScreen(state, background, widthPx, heightPx);
+    } else paintScreen(state, background, widthPx, heightPx, target.backdrop);
     stats.elementsDrawn = 0;
     stats.containersVisited = 0;
     if (!tree) return;
@@ -875,31 +885,99 @@ export class CanvasRenderer {
    * image and centred. Shape of RegionRenderer in docs/adr/0005.
    */
   async renderRegion(region: Region, image: RegionImage): Promise<Uint8Array> {
+    const canvas = await this.#drawRegion(
+      region,
+      image,
+      { x: 0, y: 0, width: image.width, height: image.height },
+      image.transparent === true,
+    );
+    const blob = await encode(canvas, image.mediaType);
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  /**
+   * Draws one tile of a picture of a region and returns its pixels: the part
+   * `tile` (in pixels of the picture, whole numbers) of the picture of
+   * `picture`'s size that `renderRegion` would draw, as RGBA bytes, not
+   * premultiplied, row after row. Tiles of one picture fit together without a
+   * seam, and a gradient background spans the whole picture. For pictures
+   * larger than one canvas can be (docs/adr/0005, BandRenderer).
+   */
+  async renderTile(
+    region: Region,
+    picture: { readonly width: number; readonly height: number },
+    tile: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    },
+    options: { readonly transparent?: boolean } = {},
+  ): Promise<Uint8ClampedArray> {
+    const canvas = await this.#drawRegion(
+      region,
+      picture,
+      tile,
+      options.transparent === true,
+    );
+    const ctx = canvas.getContext("2d") as
+      | OffscreenCanvasRenderingContext2D
+      | CanvasRenderingContext2D
+      | null;
+    if (!ctx) throw new Error("No 2D canvas context");
+    return ctx.getImageData(0, 0, tile.width, tile.height).data;
+  }
+
+  /** Draws `tile` of the picture of a region into a canvas of the tile's size. */
+  async #drawRegion(
+    region: Region,
+    picture: { readonly width: number; readonly height: number },
+    tile: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    },
+    transparent: boolean,
+  ): Promise<AnyCanvas> {
     const { rect } = region;
-    const sizes = [image.width, image.height, rect.w, rect.h];
+    const sizes = [picture.width, picture.height, rect.w, rect.h, tile.width, tile.height];
     if (
       !sizes.every((v) => Number.isFinite(v) && v > 0) ||
       !Number.isFinite(rect.x) ||
       !Number.isFinite(rect.y) ||
-      !Number.isInteger(image.width) ||
-      !Number.isInteger(image.height)
+      ![picture.width, picture.height, tile.x, tile.y, tile.width, tile.height].every(
+        Number.isInteger,
+      ) ||
+      tile.x < 0 ||
+      tile.y < 0 ||
+      tile.x + tile.width > picture.width ||
+      tile.y + tile.height > picture.height
     )
       throw new RangeError(
         "renderRegion needs a region and an image of positive, finite size",
       );
-    const { canvas, ctx } = makeCanvas(image.width, image.height);
+    const { canvas, ctx } = makeCanvas(tile.width, tile.height);
     const state = new CanvasState(ctx);
-    const zoom = Math.min(image.width / region.rect.w, image.height / region.rect.h);
+    const zoom = Math.min(picture.width / rect.w, picture.height / rect.h);
+    // The tile's middle, as an offset in pixels from the picture's middle.
+    const dx = tile.x + tile.width / 2 - picture.width / 2;
+    const dy = tile.y + tile.height / 2 - picture.height / 2;
     const camera: CameraView = {
       space: region.space,
-      cx: region.rect.x + region.rect.w / 2,
-      cy: region.rect.y + region.rect.h / 2,
+      cx: rect.x + rect.w / 2 + dx / zoom,
+      cy: rect.y + rect.h / 2 + dy / zoom,
       zoom,
     };
-    const target = {
+    const whole = tile.width === picture.width && tile.height === picture.height;
+    const target: Target = {
       state,
-      viewport: { width: image.width, height: image.height, devicePixelRatio: 1 },
+      viewport: { width: tile.width, height: tile.height, devicePixelRatio: 1 },
       camera,
+      transparent,
+      ...(whole
+        ? {}
+        : { backdrop: { x: -tile.x, y: -tile.y, w: picture.width, h: picture.height } }),
     };
     // Counters of its own, so the frames on screen keep theirs.
     const stats: RenderStats = { ...this.stats };
@@ -909,8 +987,7 @@ export class CanvasRenderer {
       await this.#images.settle();
     }
     this.#regionComplete = !stats.imagesIncomplete;
-    const blob = await encode(canvas, image.mediaType);
-    return new Uint8Array(await blob.arrayBuffer());
+    return canvas;
   }
 
   /**

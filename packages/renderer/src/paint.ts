@@ -282,8 +282,10 @@ export function paintScreen(
   fill: Fill,
   width: number,
   height: number,
+  /** Where the gradient spans, when not the drawing area (a tile of a larger picture). */
+  span?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
 ): void {
-  const box = { x: 0, y: 0, w: width, h: height };
+  const box = span ?? { x: 0, y: 0, w: width, h: height };
   const identity = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   state.identity();
   state.ctx.beginPath();

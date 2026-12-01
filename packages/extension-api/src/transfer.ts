@@ -10,10 +10,14 @@ import type {
   DocumentSnapshot,
   ElementId,
   Fragment,
+  Json,
   Rect,
+  RouteEntryId,
   RouteId,
+  StopId,
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
+import type { Control } from "./fields.ts";
 import type { IconRef, Label } from "./ids.ts";
 
 /** A kind of file, for file pickers, drag and drop and "save as". */
@@ -133,56 +137,222 @@ export interface ImporterDefinition {
   read(source: ImportSource, context: ImportContext): Promise<ImportResult>;
 }
 
+// ---------------------------------------------------------------------------
+// Export (section 6.2; the editor's side is docs/adr/NNNN-export.md)
+// ---------------------------------------------------------------------------
+
+/**
+ * What an export covers (since 1.next). The editor's export dialog offers the
+ * kinds an exporter lists in `scopes` that the document has, and the
+ * exporter gets the one the user chose.
+ *
+ * - "stop": one slide, as a path plays it: the step at `position` (0 is the
+ *   first) of `route`'s steps (`routeSteps`), which is the visit `entry` to
+ *   the slide `stop`. What the path hides there follows from the position
+ *   (`hiddenAt`).
+ * - "route": every slide of a path, in playing order.
+ * - "selection": the selected elements.
+ * - "canvas": everything on the canvas.
+ */
+export type ExportScope =
+  | {
+      readonly kind: "stop";
+      readonly route: RouteId;
+      readonly position: number;
+      readonly entry: RouteEntryId;
+      readonly stop: StopId;
+    }
+  | { readonly kind: "route"; readonly route: RouteId }
+  | { readonly kind: "selection"; readonly elements: readonly ElementId[] }
+  | { readonly kind: "canvas" };
+
+export type ExportScopeKind = ExportScope["kind"];
+
+/** Every scope kind, in the order the export dialog lists them. */
+export const EXPORT_SCOPE_KINDS: readonly ExportScopeKind[] = [
+  "stop",
+  "route",
+  "selection",
+  "canvas",
+];
+
+/** The controls an export option can have: those that need nothing of the document. */
+export type ExportControl = Extract<
+  Control,
+  { readonly kind: "number" | "select" | "toggle" | "text" }
+>;
+
+/**
+ * A choice of the exporter's own that the export dialog shows (since 1.next):
+ * a size in pixels, a background left out. The value goes to the exporter in
+ * `ExportInput.options`, under `key`.
+ */
+export interface ExportOption {
+  /** Unique within the exporter. */
+  readonly key: string;
+  readonly label: Label;
+  /** Offered in quick mode too; in quick mode an option that is not keeps its default. */
+  readonly quick?: boolean;
+  readonly control: ExportControl;
+  /**
+   * The value before the user chooses: a number for a number, a boolean for
+   * a toggle, a string for a text, one of the options' values for a select.
+   */
+  readonly default: Json;
+  /** Whether the option applies to a scope; without it, to every scope. */
+  applies?(scope: ExportScopeKind): boolean;
+}
+
+/** The options' values, by key: every option of the exporter has one. */
+export type ExportOptionValues = { readonly [key: string]: Json };
+
 /**
  * What an exporter gets. The document is always purged for sharing (removed
  * content, revisions and delete marks gone; docs/adr/0001, section 5.8), and
  * the asset reader serves only assets the purged document refers to, so
  * nothing deleted can leave the program through an export. Exporters never see
- * the live document.
+ * the live document. Since 1.next `scope` and `options` replace `route` and
+ * `selection`.
  */
 export interface ExportInput {
   readonly snapshot: DocumentSnapshot;
-  /** The route to export, for formats that are a sequence (slides, video). */
-  readonly route: RouteId | null;
-  /** Elements to export, for "export selection"; null for everything. */
-  readonly selection: readonly ElementId[] | null;
+  readonly scope: ExportScope;
+  /**
+   * The options' values as the user chose them. The editor gives each option
+   * a value of its control's kind within its limits, but an exporter reads
+   * them as any input it did not make: a value that does not fit is read as
+   * its default.
+   */
+  readonly options: ExportOptionValues;
   readonly assets: { get(id: AssetId): Promise<Uint8Array | undefined> };
 }
 
-/** Where an exporter writes: once for a whole file, many times for a stream. */
+/**
+ * Where an exporter writes: once for a whole file, many times for a stream.
+ * The host keeps what is written until the exporter's promise settles, and
+ * only then lets it reach a file, so an export that fails or is cancelled
+ * writes nothing anywhere. A chunk may be kept as it is: an exporter must not
+ * change it after writing it.
+ */
 export interface ExportOutput {
   write(chunk: Uint8Array): Promise<void>;
+}
+
+/** A region of the document to draw (`hidden` since 1.next). */
+export interface RegionRequest {
+  /** The container whose local space `rect` is in; null for the root. */
+  readonly space: ElementId | null;
+  readonly rect: Rect;
+  /** Elements left out, with everything inside them: what a slide hides (`hiddenAt`). */
+  readonly hidden?: ReadonlySet<ElementId>;
+}
+
+/** The picture a region is drawn into. */
+export interface RegionPicture {
+  /** In pixels, whole numbers. The region is fitted inside and centred. */
+  readonly width: number;
+  readonly height: number;
+  /**
+   * Leaves out the canvas's background, so that what nothing covers stays
+   * transparent (since 1.next). Default false: the document's background.
+   */
+  readonly transparent?: boolean;
 }
 
 /**
  * Draws a region of the document into an encoded image, through the renderer
  * and the element types, for exports made of pictures (PDF, a series of
  * images). The region is a rectangle in the space of a container (null for the
- * root), like a stop's view.
+ * root), like a slide's view. The picture must fit in one piece
+ * (`fitsInOnePiece` with `ExportContext.limits`; a RangeError otherwise); a
+ * larger one is drawn with `renderBands`.
  */
 export type RegionRenderer = (
-  region: { readonly space: ElementId | null; readonly rect: Rect },
-  image: {
-    readonly width: number;
-    readonly height: number;
+  region: RegionRequest,
+  image: RegionPicture & {
     readonly mediaType: "image/png" | "image/jpeg" | "image/webp";
   },
 ) => Promise<Uint8Array>;
 
+/**
+ * A horizontal band of a picture (since 1.next): `height` rows of `width`
+ * pixels from row `y`, as RGBA bytes, four per pixel, not premultiplied, row
+ * after row (the layout of the platform's ImageData).
+ */
+export interface PixelBand {
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly data: Uint8ClampedArray;
+}
+
+/**
+ * Draws a region into a picture of any size up to `limits.maxSide` on each
+ * side, handed over as bands from the top down (since 1.next). The host
+ * draws it in tiles that each fit the browser's canvas, so a poster larger
+ * than any canvas can be made; the exporter encodes the bands as they come
+ * (a PNG stream) and never holds the whole picture. The next band is drawn
+ * when `band` has settled; a band's data is the host's again after that.
+ * Rejects with CancelledError when the export is cancelled. Progress is the
+ * exporter's to report.
+ */
+export type BandRenderer = (
+  region: RegionRequest,
+  image: RegionPicture,
+  band: (band: PixelBand) => Promise<void>,
+) => Promise<void>;
+
+/** How large a picture the host draws (since 1.next). */
+export interface RenderLimits {
+  /** The largest side `render` and `renderBands` draw, in pixels. */
+  readonly maxSide: number;
+  /** The most pixels (width times height) `render` draws in one piece. */
+  readonly maxPixels: number;
+}
+
+/** True if `render` draws a picture of this size in one piece. */
+export function fitsInOnePiece(
+  limits: RenderLimits,
+  size: { readonly width: number; readonly height: number },
+): boolean {
+  return (
+    size.width <= limits.maxSide &&
+    size.height <= limits.maxSide &&
+    size.width * size.height <= limits.maxPixels
+  );
+}
+
 export interface ExportContext extends TransferContext {
   /** Present where a renderer is available (not in a headless build). */
   readonly render?: RegionRenderer;
+  /** Present with `render` (since 1.next). */
+  readonly renderBands?: BandRenderer;
+  /** Present with `render` (since 1.next). */
+  readonly limits?: RenderLimits;
 }
 
 export interface ExporterDefinition {
   /** Exporter name; the exporter id is "<extension id>/<name>". */
   readonly name: string;
+  /** Its name in the export menu and the dialog. */
   readonly label: Label;
+  /** A longer text, which the command search searches too (since 1.next). */
+  readonly description?: Label;
   readonly icon?: IconRef;
   readonly fileType: FileType;
   /** Offered in quick mode too. Every exporter is offered in advanced mode. */
   readonly quick?: boolean;
-  /** Writes the export. Rejects with CancelledError when cancelled. */
+  /**
+   * What it can export, at least one (since 1.next). The dialog chooses the
+   * first the document has.
+   */
+  readonly scopes: readonly ExportScopeKind[];
+  /** Choices of its own that the dialog shows, in this order (since 1.next). */
+  readonly options?: readonly ExportOption[];
+  /**
+   * Writes the export. Rejects with CancelledError when cancelled. Nothing it
+   * wrote reaches a file unless it resolves.
+   */
   write(
     input: ExportInput,
     output: ExportOutput,

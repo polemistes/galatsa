@@ -2,7 +2,7 @@
 
 // What importers and the editor use around imports and exports: building a
 // fragment from new elements, pasting an import as one command, and preparing
-// the purged input every exporter gets. See
+// the purged input every exporter gets, with the values of its options. See
 // docs/adr/0005-extension-interface.md, section 6.
 
 import {
@@ -16,15 +16,26 @@ import {
   type Element,
   type ElementData,
   type ElementId,
+  type DocumentSnapshot,
   type Fragment,
-  type RouteId,
+  type Json,
 } from "@galatsa/core";
 import { pasteFragment, toSnapshot, type PasteResult } from "@galatsa/core/ydoc";
 import type * as Y from "yjs";
 import type { CommandContext } from "./command.ts";
 import type { AnyElementEditing } from "./element-editing.ts";
 import type { AnyElementView } from "./element-type.ts";
-import type { ExportInput, ImportResult } from "./transfer.ts";
+import { availableIn, type Mode } from "./ids.ts";
+import {
+  EXPORT_SCOPE_KINDS,
+  type ExporterDefinition,
+  type ExportInput,
+  type ExportOption,
+  type ExportOptionValues,
+  type ExportScope,
+  type ExportScopeKind,
+  type ImportResult,
+} from "./transfer.ts";
 
 /** A new element for a fragment, positioned in the fragment's common space. */
 export interface FragmentElement {
@@ -107,24 +118,130 @@ export function pasteImport(
 
 /**
  * The input for an exporter: the document purged for sharing, and an asset
- * reader that serves only what the purged document refers to.
+ * reader that serves only what the purged document refers to. Without a
+ * scope, the whole canvas; without options, none.
  */
 export function prepareExport(
   doc: Y.Doc,
   assets: { get(id: AssetId): Promise<Uint8Array | undefined> },
   options: {
-    readonly route?: RouteId | null;
-    readonly selection?: readonly ElementId[] | null;
+    readonly scope?: ExportScope;
+    readonly options?: ExportOptionValues;
   } = {},
 ): ExportInput {
-  const snapshot = purgeSnapshot(toSnapshot(doc));
+  return prepareSnapshotExport(toSnapshot(doc), assets, options);
+}
+
+/** `prepareExport` of a snapshot of the document (since 1.next). */
+export function prepareSnapshotExport(
+  live: DocumentSnapshot,
+  assets: { get(id: AssetId): Promise<Uint8Array | undefined> },
+  options: {
+    readonly scope?: ExportScope;
+    readonly options?: ExportOptionValues;
+  } = {},
+): ExportInput {
+  const snapshot = purgeSnapshot(live);
   const allowed = referencedAssets(snapshot);
   return {
     snapshot,
-    route: options.route ?? null,
-    selection: options.selection ?? null,
+    scope: options.scope ?? { kind: "canvas" },
+    options: options.options ?? {},
     assets: {
       get: (id) => (allowed.has(id) ? assets.get(id) : Promise.resolve(undefined)),
     },
   };
+}
+
+/** Whether an export option is offered: in the mode, and for the scope. */
+export function optionOffered(
+  option: ExportOption,
+  mode: Mode,
+  scope: ExportScopeKind,
+): boolean {
+  if (!availableIn(option.quick, mode)) return false;
+  try {
+    return option.applies?.(scope) ?? true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A value for an option as its control allows it, or undefined when it is
+ * none: a finite number within its limits, on its steps from `min`; a
+ * boolean for a toggle; a string for a text; one of the values of a select.
+ */
+export function optionValue(option: ExportOption, value: Json | undefined): Json | undefined {
+  const control = option.control;
+  switch (control.kind) {
+    case "number": {
+      if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+      let n = Math.min(control.max ?? Infinity, Math.max(control.min ?? -Infinity, value));
+      const step = control.step;
+      if (step !== undefined && step > 0) {
+        const base = control.min ?? 0;
+        n = base + Math.round((n - base) / step) * step;
+        if (control.max !== undefined && n > control.max) n -= step;
+      }
+      return n;
+    }
+    case "toggle":
+      return typeof value === "boolean" ? value : undefined;
+    case "text":
+      return typeof value === "string" ? value : undefined;
+    case "select": {
+      const found = control.options.find(
+        (o) => JSON.stringify(o.value) === JSON.stringify(value),
+      );
+      return found === undefined ? undefined : found.value;
+    }
+  }
+}
+
+/**
+ * The options' values an exporter gets: for each option, the chosen value if
+ * it is offered (`optionOffered`) and fits its control (`optionValue`), else
+ * its default.
+ */
+export function exportOptionValues(
+  exporter: Pick<ExporterDefinition, "options">,
+  chosen: { readonly [key: string]: Json | undefined },
+  mode: Mode,
+  scope: ExportScopeKind,
+): ExportOptionValues {
+  const out: { [key: string]: Json } = {};
+  for (const option of exporter.options ?? []) {
+    const value = optionOffered(option, mode, scope)
+      ? optionValue(option, Object.hasOwn(chosen, option.key) ? chosen[option.key] : undefined)
+      : undefined;
+    setOwn(out, option.key, value ?? option.default);
+  }
+  return out;
+}
+
+/**
+ * What is wrong with an exporter's declaration, for the host's check at
+ * load time; undefined when nothing is. At least one scope, each known and
+ * once; option keys unique; every default fits its control.
+ */
+export function exporterProblem(exporter: ExporterDefinition): string | undefined {
+  const scopes = exporter.scopes as readonly unknown[] | undefined;
+  if (!Array.isArray(scopes) || scopes.length === 0) return "it lists no scope";
+  const seen = new Set<unknown>();
+  for (const scope of scopes) {
+    if (!EXPORT_SCOPE_KINDS.includes(scope as ExportScopeKind))
+      return `it lists the unknown scope ${String(scope)}`;
+    if (seen.has(scope)) return `it lists the scope ${String(scope)} twice`;
+    seen.add(scope);
+  }
+  const keys = new Set<string>();
+  for (const option of exporter.options ?? []) {
+    if (keys.has(option.key)) return `two options have key ${option.key}`;
+    keys.add(option.key);
+    const fitted = optionValue(option, option.default);
+    if (fitted === undefined || JSON.stringify(fitted) !== JSON.stringify(option.default))
+      return `the default of option ${option.key} does not fit its control`;
+  }
+  return undefined;
 }

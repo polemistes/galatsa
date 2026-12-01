@@ -25,6 +25,7 @@ import type { ContributionId, Mode } from "@galatsa/extension-api";
 import type {
   EditorServices,
   ElementPlacement,
+  ExportService,
   MotionPreference,
   PresentationRequest,
   PreviewChanges,
@@ -65,6 +66,8 @@ export interface ServiceHost {
   motionPreference(): MotionPreference;
   /** Pictures of regions of the document (thumbnails.ts). */
   readonly thumbnails: ThumbnailService;
+  /** The export dialog (export.ts). */
+  readonly exports: ExportService;
   /**
    * Whether an element is used as a background (docs/adr/0021): clicks and
    * bands pass over it, as over empty canvas.
@@ -276,6 +279,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     },
     motion: { preference: () => host.motionPreference() },
     thumbnails: host.thumbnails,
+    exports: host.exports,
     tools: host.tools,
     settings: host.settings,
     // The program's setting (user-settings.ts), switched by the command of
