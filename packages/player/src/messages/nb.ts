@@ -49,4 +49,20 @@ export default {
   "notes.reset": "Nullstill tiden",
   "notes.blocked":
     "Nettleseren åpnet ikke et eget vindu, så notatene vises her. Tillat popup-vinduer for å få dem i et eget vindu.",
+  "mirror.heading": "{position}: {name}",
+  "start.label": "Presentasjon: {title}",
+  "start.untitled": "Presentasjon uten tittel",
+  "start.start": "Start",
+  "start.notes": "Start med notatvindu",
+  "start.routes": "Velg sti",
+  "start.route": "{name} ({count, plural, one {# bilde} other {# bilder}})",
+  "start.motion.hint": "Bildene glir over i hverandre i stedet for at kameraet flyr.",
+  "start.free": "Presentasjonen har ingen sti. Du kan se deg fritt rundt på lerretet.",
+  "start.keys":
+    "Neste: pil høyre, mellomrom eller et klikk. Forrige: pil venstre. Avslutt: Esc.",
+  "start.touch": "Trykk for neste, trykk til venstre for forrige. To fingre zoomer.",
+  "start.failed": "Presentasjonen i denne fila kan ikke leses.",
+  "start.newer":
+    "Presentasjonen er laget med en nyere utgave av Galatsa enn den som er i denne fila.",
+  "start.missing": "Denne fila har ingen presentasjon.",
 };

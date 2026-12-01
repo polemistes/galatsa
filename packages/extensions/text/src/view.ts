@@ -63,6 +63,13 @@ export const textView = defineElementView<TextModel>({
     }
     ctx.drawText(ctx.layoutText(model.text, styleOf(model), box.w), 0, 0);
   },
+  // For a screen reader: the characters, without what they look like.
+  text(model) {
+    let out = "";
+    for (const run of model.text.delta)
+      if (typeof run.insert === "string") out += run.insert;
+    return out.replace(/\n$/, "");
+  },
 });
 
 export const textViewExtension = defineViewExtension({
