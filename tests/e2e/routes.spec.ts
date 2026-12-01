@@ -23,6 +23,7 @@
 // where Playwright's WebKit runs).
 
 import { expect, test, type Page } from "@playwright/test";
+import { PATH_PANEL_WIDE_FONT, THUMBNAILS_STALL } from "./known-bugs.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
@@ -224,7 +225,9 @@ function thumbnailPixel(
 
 test("paths and slides through the path panel, each action one undo step", async ({
   page,
+  browserName,
 }) => {
+  test.fail(browserName === "webkit", THUMBNAILS_STALL);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => {
@@ -867,6 +870,9 @@ test("unfolded with the keyboard, the path panel takes the keyboard", async ({
 test("at 1280 x 720 the list has room for three thumbnails, with the path edited on the canvas too, and a selection does not move it", async ({
   page,
 }) => {
+  // GitHub's Ubuntu runners have a wide system font; this machine's and a
+  // Mac's are narrow (see known-bugs.ts).
+  test.fail(Boolean(process.env["GITHUB_ACTIONS"]), PATH_PANEL_WIDE_FONT);
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page);
   const shape = await withEditor(

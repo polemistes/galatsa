@@ -12,8 +12,8 @@
 // Chromium (and Edge) save and open through the File System Access API; the
 // test gives the pickers files of the origin private file system, so the
 // real writes and reads run. Firefox has no such API: the file is downloaded
-// and picked with the browser's file chooser. Runs in the "chromium" and
-// "editor-firefox" projects.
+// and picked with the browser's file chooser; WebKit the same. Runs in the
+// "chromium", "editor-firefox" and "editor-webkit" projects.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
