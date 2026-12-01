@@ -196,4 +196,25 @@ export default {
 
   // Frame styles: the heading of a frame's properties.
   "properties.frame": "Ramme",
+
+  // The editor shell (docs/adr/0026): the command search, unlocking
+  // everything, and the fields for position, size and rotation.
+  "search.open": "Søk etter kommando",
+  "search.open.description": "Finn en kommando ved å skrive en del av navnet",
+  "search.label": "Kommandosøk",
+  "search.placeholder": "Skriv en del av navnet på en kommando",
+  "search.none": "Ingen kommando har et navn som ligner.",
+  "search.tool": "Verktøy",
+  "search.unavailable": "Ikke tilgjengelig nå",
+  "shell.unlockAll": "Lås opp alt",
+  "shell.unlockAll.description": "Lås opp alle låste elementer i presentasjonen",
+  "placement.set": "Endre plassering eller størrelse",
+  "placement.heading": "Plassering og størrelse",
+  "placement.x": "X",
+  "placement.y": "Y",
+  "placement.w": "Bredde",
+  "placement.h": "Høyde",
+  "placement.rotation": "Rotasjon",
+  "placement.degrees": "°",
+  "placement.locked": "Låst: lås opp for å endre plassering eller størrelse.",
 };

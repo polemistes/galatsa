@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The properties panel's fields for position, size and rotation
+// (docs/adr/0026): X and Y for every selected element, width and height
+// where every selected element has a size of its own (not a group), rotation
+// where every one may be turned (not a frame or a group). Each shows the
+// first element's value, or a mixed state when the elements differ, and a
+// change runs the shell's placement command, one undo step, which moves,
+// resizes or turns each element that does not have the value yet.
+//
+// Positions are in the space of the container the user sees an element in,
+// as the selection tool moves it there: deep in a frame, numbers in root
+// space would lose the precision the element needs (docs/adr/0009). They are
+// shown rounded to a ten-thousandth of the element's size.
+//
+// A locked element's fields are shown, greyed out, as are fields the
+// element's type does not allow changing (the size of an element of a
+// missing extension).
+
+import type { ElementId, Json } from "@galatsa/core";
+import type { Label } from "@galatsa/extension-api";
+import { elementFacts, type Control } from "@galatsa/extension-api/editing";
+import { BASICS } from "@galatsa/extension-basics";
+import type { Editor } from "../editor.ts";
+import {
+  PLACEMENT_KEYS,
+  SHELL,
+  placementOf,
+  type Placement,
+  type PlacementKey,
+} from "../shell-commands.ts";
+import { PROPERTIES_LIMIT, type PropertySection } from "./properties.ts";
+
+/** The section's type, as the panel keys its sections. */
+export const PLACEMENT_SECTION = "editor.shell/placement";
+
+const LABELS: { readonly [key in PlacementKey]: Label } = {
+  x: "editor:placement.x",
+  y: "editor:placement.y",
+  w: "editor:placement.w",
+  h: "editor:placement.h",
+  rotation: "editor:placement.rotation",
+};
+
+const CONTROLS: { readonly [key in PlacementKey]: Control } = {
+  x: { kind: "number" },
+  y: { kind: "number" },
+  w: { kind: "number", min: 0 },
+  h: { kind: "number", min: 0 },
+  rotation: { kind: "number", unit: "editor:placement.degrees" },
+};
+
+/** The section with its fields, and whether a selected element is locked. */
+export interface PlacementModel {
+  readonly section: PropertySection;
+  readonly locked: boolean;
+}
+
+/** A value rounded to a multiple of `quantum`, without the noise of binary fractions. */
+function round(value: number, quantum: number): number {
+  if (!(quantum > 0) || !Number.isFinite(quantum)) return value;
+  return Number((Math.round(value / quantum) * quantum).toPrecision(15));
+}
+
+/**
+ * The step values are rounded to: a ten-thousandth of the smallest size
+ * among the elements (a power of ten), so that rounding never moves an
+ * element by a visible amount at any zoom.
+ */
+function quantumOf(placements: readonly Placement[]): number {
+  let smallest = Infinity;
+  for (const p of placements)
+    for (const size of [p.w, p.h])
+      if (size !== undefined && size > 0) smallest = Math.min(smallest, size);
+  if (smallest === Infinity) {
+    // Groups only: their bounds give the size.
+    for (const p of placements) smallest = Math.min(smallest, Math.abs(p.x) || 1);
+  }
+  return 10 ** (Math.floor(Math.log10(smallest)) - 4);
+}
+
+/** The placement fields for the selection now, or null when there are none. */
+export function placementModel(editor: Editor): PlacementModel | null {
+  const editing = editor.services.text.current();
+  const ids =
+    editor.selection.length === 0 && editing !== null ? [editing.id] : editor.selection;
+  if (ids.length === 0 || ids.length > PROPERTIES_LIMIT) return null;
+  const r = editor.live;
+  const placements: Placement[] = [];
+  const shown: ElementId[] = [];
+  for (const id of ids) {
+    const p = placementOf(r, id);
+    if (p === null) return null;
+    placements.push(p);
+    shown.push(id);
+  }
+  const ctx = { doc: editor.doc };
+  const capabilities = shown.map((id) => {
+    try {
+      return editor.host.capabilities(elementFacts(ctx, id));
+    } catch {
+      return { resize: false, rotate: false, editContent: false };
+    }
+  });
+  const sized = placements.every((p) => p.w !== undefined);
+  const turning = sized && capabilities.every((c) => c.rotate);
+  const quantum = quantumOf(placements);
+  const locked = shown.some((id) => r.isLocked(id));
+  const allIds = [...shown];
+  const fields = PLACEMENT_KEYS.filter(
+    (key) =>
+      key === "x" || key === "y" || ((key === "w" || key === "h") && sized) || turning,
+  ).map((key) => {
+    const values = placements.map((p) =>
+      key === "rotation" ? round(p.rotation ?? 0, 0.01) : round(p[key] ?? 0, quantum),
+    );
+    const first = values[0]!;
+    return {
+      key,
+      label: LABELS[key],
+      control: CONTROLS[key],
+      command: SHELL.setPlacement,
+      ids: allIds,
+      value: first as Json,
+      mixed: values.some((v) => v !== first),
+      disabled: !canChange(editor, key, shown, placements),
+    };
+  });
+  return {
+    section: {
+      type: PLACEMENT_SECTION,
+      label: "editor:placement.heading",
+      ids: allIds,
+      fields,
+      actions: [],
+    },
+    locked,
+  };
+}
+
+/** Whether the basics would accept the change the field makes, for every element. */
+function canChange(
+  editor: Editor,
+  key: PlacementKey,
+  ids: readonly ElementId[],
+  placements: readonly Placement[],
+): boolean {
+  switch (key) {
+    case "x":
+    case "y":
+      return ids.every((id) => editor.isEnabled(BASICS.move, { ids: [id], dx: 1, dy: 1 }));
+    case "w":
+    case "h":
+      return ids.every((id, i) => {
+        const p = placements[i]!;
+        return editor.isEnabled(BASICS.resize, { id, w: (p.w ?? 0) + 1, h: (p.h ?? 0) + 1 });
+      });
+    case "rotation":
+      return ids.every((id) => editor.isEnabled(BASICS.rotate, { ids: [id], by: 0.1 }));
+  }
+}

@@ -20,6 +20,7 @@
     runAction,
     type PropertyField,
   } from "./properties.ts";
+  import { placementModel } from "./placement.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
 
   let { editor }: { editor: Editor } = $props();
@@ -28,7 +29,14 @@
   const model = $derived(
     new Watched(editorChanges(editor), () => propertiesModel(editor)),
   );
-  const sections = $derived(model.current);
+  // Position and size first (docs/adr/0026), then the types' fields.
+  const placement = $derived(
+    new Watched(editorChanges(editor), () => placementModel(editor)),
+  );
+  const sections = $derived([
+    ...(placement.current === null ? [] : [placement.current.section]),
+    ...model.current,
+  ]);
   const hint = $derived(propertiesHint(editor, sections));
   const palette = $derived(
     new Watched(editorChanges(editor), () => editor.palette.join(" ")),
@@ -84,6 +92,9 @@
           >
         {/if}
       </h2>
+      {#if section === placement.current?.section && placement.current.locked}
+        <p class="note">{t("editor:placement.locked")}</p>
+      {/if}
       {#each section.fields as field (field.key)}
         {@const id = fieldId(section.type, field)}
         <div class="field" data-key={field.key}>
@@ -95,6 +106,7 @@
               control={field.control}
               value={field.value}
               mixed={field.mixed}
+              disabled={field.disabled ?? false}
               label={t(field.label)}
               palette={colors}
               onchange={(value) => change(field, value)}
@@ -128,6 +140,11 @@
   }
   .hint {
     margin: 0;
+    color: #64748b;
+  }
+  .note {
+    margin: 0 0 6px;
+    font-size: 13px;
     color: #64748b;
   }
   section + section {

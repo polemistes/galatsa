@@ -112,6 +112,32 @@ export interface MenuClipboard {
   chooseFiles?(at?: Point): void;
 }
 
+/**
+ * The commands the context menu of a selection offers itself, besides what
+ * extensions add (`selectionMenu`): run with the selection, as a shortcut
+ * runs them. The command search offers them too (docs/adr/0026).
+ */
+export const MENU_COMMANDS: readonly ContributionId[] = [
+  BASICS.copy,
+  BASICS.paste,
+  BASICS.duplicate,
+  BASICS.delete,
+  BASICS.bringToFront,
+  BASICS.bringForward,
+  BASICS.sendBackward,
+  BASICS.sendToBack,
+  BASICS.group,
+  BASICS.ungroup,
+  BASICS.frame,
+  BASICS.removeFrame,
+  BASICS.moveIntoFrame,
+  BASICS.moveOutOfFrame,
+  RENAME_FRAME,
+  BASICS.lock,
+  BASICS.unlock,
+  BASICS.selectAll,
+];
+
 /** The entries for the current selection. */
 export function menuEntries(editor: Editor, clipboard: MenuClipboard): MenuEntry[] {
   const selection = editor.selection;

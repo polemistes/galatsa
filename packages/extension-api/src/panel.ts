@@ -5,7 +5,7 @@
 
 import type { CommandContext } from "./command.ts";
 import type { FieldDefinition } from "./fields.ts";
-import type { IconRef, Label } from "./ids.ts";
+import type { ContributionId, IconRef, Label } from "./ids.ts";
 
 /**
  * Custom panel views, by user interface binding. Empty here; a binding adds
@@ -59,4 +59,11 @@ export interface PanelDefinition {
   /** Whether it is shown now (for example only when something is selected). Default: always. */
   visible?(ctx: CommandContext): boolean;
   readonly content: PanelContent;
+  /**
+   * The commands a custom panel's controls run, so that the check that every
+   * command can be reached with the mouse and the keyboard knows where they
+   * are reached (docs/adr/0026). A panel of fields need not list its fields'
+   * commands. Since 1.17.
+   */
+  readonly commands?: readonly ContributionId[];
 }
