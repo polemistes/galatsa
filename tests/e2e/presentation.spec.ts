@@ -1485,3 +1485,59 @@ test("elements one at a time, the overview, a double click that zooms and never 
   expect(await withEditor(page, (e) => e.undo.undoStack.length, null)).toBe(undoSteps);
   expect(errors).toEqual([]);
 });
+
+test("a triple click zooms once, a double click on the black screen only lifts it, and a click before a drag or a key goes on first", async ({
+  page,
+}) => {
+  const { errors } = await open(page, WITH_BUILDS);
+  await present(page);
+  const blank = page.locator(".gp-blank");
+
+  // A triple click is a double click: it zooms to the element under the
+  // pointer, and the third click does not go on when its time is out.
+  await page.mouse.click(640, 360, { clickCount: 3 });
+  await expect(player(page)).toHaveAttribute("data-detour", "element");
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-detour", "element");
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await page.keyboard.press("Backspace");
+  await atStop(page, 0);
+
+  // A double click on the black screen lifts it, and does nothing else.
+  await page.keyboard.press("b");
+  await expect(blank).toBeVisible();
+  await page.mouse.dblclick(640, 360);
+  await expect(blank).toBeHidden();
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-phase", "stop");
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await expect(player(page)).toHaveAttribute("data-detour", "");
+
+  // A click and at once a drag: the click goes on first, and the drag then
+  // takes the camera; nothing takes it back afterwards.
+  await page.mouse.click(640, 360);
+  await page.mouse.down();
+  await page.mouse.move(560, 300, { steps: 4 });
+  await page.mouse.up();
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  await page.waitForTimeout(1000);
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  await still(page);
+  const left = await camera(page);
+  await page.waitForTimeout(1000);
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  expect(await camera(page)).toEqual(left);
+
+  // A click and at once a key: both go on, the click first.
+  await page.keyboard.press("Home");
+  await atStop(page, 0);
+  await page.mouse.click(640, 360);
+  await page.keyboard.press("PageDown");
+  await atStop(page, 2);
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-position", "2");
+  await expect(player(page)).toHaveAttribute("data-phase", "stop");
+
+  await end(page);
+  expect(errors).toEqual([]);
+});

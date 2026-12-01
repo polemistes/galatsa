@@ -27,6 +27,7 @@ import {
   type SceneAssets,
   type SceneSource,
 } from "@galatsa/renderer";
+import { Clicks } from "./clicks.ts";
 import { isReloadKey, keyAction, type KeyAction } from "./keys.ts";
 import { playerMessages } from "./messages/index.ts";
 import type { PresentationSource } from "./model.ts";
@@ -130,17 +131,6 @@ background:rgba(17,24,39,.96)}
 
 /** A pointer may move this far (CSS pixels) and still be a tap or a click. */
 const TAP_SLOP = 6;
-/**
- * Two clicks of the mouse no longer apart than this (milliseconds), at the
- * same place, are a double click, which zooms to what is under the pointer.
- * The program's own limit: a page cannot read the system's, and the first
- * click reaches it before anybody knows whether a second follows. So a
- * single click goes on only when the limit has passed, and a double click
- * never goes on in the route. Keys, clickers and touch do not wait.
- */
-export const DOUBLE_CLICK_MS = 300;
-/** Two clicks are at the same place when no farther apart than this (CSS pixels). */
-export const DOUBLE_CLICK_SLOP = 8;
 /** The controls go away after this long without the mouse moving. */
 const IDLE_MS = 2500;
 /** How long a message stays. */
@@ -290,12 +280,32 @@ function start(
 
   const blank = el("div", "gp-blank", root);
   blank.hidden = true;
-  // A click or a tap lifts the black screen, and does nothing else.
+  // A click or a tap lifts the black screen, and does nothing else: a second
+  // click in the limit of a double click does nothing either (it would go on).
+  /** The mouse button that lifted the black screen, until it is released. */
+  let lifted: { id: number; at: { x: number; y: number } } | null = null;
   blank.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     blank.hidden = true;
     root.focus({ preventScroll: true });
+    if (e.pointerType !== "mouse") {
+      clicks.flush();
+      return;
+    }
+    lifted = { id: e.pointerId, at: point(e) };
+    clicks.spend(lifted.at);
   });
+  // The limit counts from the release, as it does between two clicks.
+  listen(
+    doc,
+    "pointerup",
+    (e: PointerEvent) => {
+      if (lifted === null || e.pointerId !== lifted.id) return;
+      clicks.spend(lifted.at);
+      lifted = null;
+    },
+    { capture: true },
+  );
   const dot = el("div", "gp-laser", root);
   dot.hidden = true;
   const status = el("div", "gp-status", root);
@@ -668,7 +678,7 @@ function start(
     win.clearTimeout(idleTimer);
     win.clearTimeout(statusTimer);
     win.clearTimeout(digitsTimer);
-    win.clearTimeout(clickTimer);
+    clicks.dispose();
     notes?.close();
     notes = null;
     pictures?.dispose();
@@ -696,8 +706,23 @@ function start(
 
   let digits = "";
   let digitsTimer = 0;
-  /** The wait of a click of the mouse for a second one (see `click`). */
-  let clickTimer = 0;
+  /**
+   * The clicks of the mouse on the stage: a single click goes on when the
+   * limit for a double click is out, a double click zooms and never goes on.
+   */
+  const clicks = new Clicks(
+    {
+      now: () => win.performance.now(),
+      later: (ms, work) => win.setTimeout(work, ms),
+      cancel: (handle) => win.clearTimeout(handle as number),
+    },
+    {
+      next: () => {
+        if (!disposed) act("next");
+      },
+      zoom: (at) => zoomTo(at),
+    },
+  );
   const forgetDigits = (): void => {
     win.clearTimeout(digitsTimer);
     if (digits !== "") status.hidden = true;
@@ -705,6 +730,9 @@ function start(
   };
 
   function act(action: KeyAction): void {
+    // A click still waiting for a second one goes on first: inputs are
+    // carried out in the order they came.
+    clicks.flush();
     if (typeof action === "object") {
       digits = (digits + String(action.digit)).slice(-4);
       win.clearTimeout(digitsTimer);
@@ -858,6 +886,7 @@ function start(
     // A stop's number and Enter go to that stop, and lift a black screen.
     if (event.key === "Enter" && digits !== "") {
       event.preventDefault();
+      clicks.flush();
       const index = Number(digits) - 1;
       forgetDigits();
       blank.hidden = true;
@@ -902,38 +931,6 @@ function start(
   const pointers = new Map<number, { x: number; y: number }>();
   /** The press that may still be a tap: where it began, and whether it moved or became a pinch. */
   let press: { x: number; y: number; moved: boolean } | null = null;
-  /** A click of the mouse that goes on unless a second one makes it a double click. */
-  let clicked: { x: number; y: number; time: number } | null = null;
-
-  /**
-   * A click of the mouse at `at`. It goes on in the route when the limit for
-   * a double click has passed without a second click at the same place; a
-   * second click there in time zooms to what is under the pointer instead,
-   * so a double click never goes on.
-   */
-  const click = (at: { x: number; y: number }): void => {
-    const now = win.performance.now();
-    const first = clicked;
-    clicked = null;
-    win.clearTimeout(clickTimer);
-    if (first !== null) {
-      const double =
-        now - first.time <= DOUBLE_CLICK_MS &&
-        Math.hypot(at.x - first.x, at.y - first.y) <= DOUBLE_CLICK_SLOP;
-      if (double) {
-        zoomTo(at);
-        return;
-      }
-      // Its time was up already (the timer is late): it goes on now.
-      act("next");
-    }
-    clicked = { ...at, time: now };
-    clickTimer = win.setTimeout(() => {
-      clicked = null;
-      if (!disposed) act("next");
-    }, DOUBLE_CLICK_MS);
-  };
-
   /**
    * Zooms to the frame or the element at a point of the stage, as a detour
    * from the route. Nothing on empty canvas, or on a background.
@@ -983,9 +980,13 @@ function start(
         if (Math.hypot(at.x - press.x, at.y - press.y) <= TAP_SLOP) return;
         press.moved = true;
       }
+      // A drag: a click still waiting goes on first, so it never takes the
+      // camera back from where the drag leaves it.
+      clicks.flush();
       // With the laser pointer out, a drag points; it does not move the canvas.
       if (!laser) presentation.pan(at.x - last.x, at.y - last.y);
     } else if (pointers.size === 2) {
+      clicks.flush();
       // Two fingers: the point between them stays between them.
       const [a, b] = [...pointers.entries()];
       const other = a![0] === e.pointerId ? b![1] : a![1];
@@ -1011,7 +1012,7 @@ function start(
       // The lower edge brings the controls; the left quarter goes back.
       if (pressed.y > height * 0.85) wake();
       else act(pressed.x < width * 0.25 ? "previous" : "next");
-    } else if (blank.hidden) click(pressed);
+    } else if (blank.hidden) clicks.click(pressed);
     else act("next");
   };
   surface.addEventListener("pointerup", (e) => lift(e, true));
@@ -1024,6 +1025,7 @@ function start(
     "wheel",
     (e) => {
       e.preventDefault();
+      clicks.flush();
       const { width, height } = stage.screen;
       const action = wheelAction(e, options.navigation ?? "mouse", width, height);
       if (action.kind === "zoom") presentation.zoomAt(point(e), action.factor);
