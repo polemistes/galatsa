@@ -147,6 +147,7 @@ Pictures are stored for Chromium (`chromium`) and Firefox (`editor-firefox`) on 
 - **The viewer bundle** has about 10 kB left of its 100 kB budget (unminified) with all seven kinds; each kind took 0.3 to 2.6 kB. The budget was 80 kB until the routes' viewing part and the last four kinds outgrew it; the player's real budget is decided in F2-02.
 - The tool's preview leaves out images and text (a kind does not draw them).
 - **The drawing tool works in root space** (`ToolPointerEvent.world`) and inserts into the root. Under a camera anchored deep inside a frame it should take the pointer in the camera's space (`local`, interface 1.3) and insert into that frame, so shapes drawn there are placed to the pixel.
+  - _Changed by [0025](0025-guides-and-snapping.md):_ the tool puts the shape into the frame the drag starts in, placed from `local`, and its corners snap with guides.
 
 ## Rejected alternatives
 
