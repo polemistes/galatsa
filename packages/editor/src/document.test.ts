@@ -248,3 +248,63 @@ describe("without the browser's storage (a store in memory)", () => {
     await session.close({ evenIfUnstored: true });
   });
 });
+
+describe("saving to the same file", () => {
+  it("asks where the first time, then saves to that file without asking", async () => {
+    const { storage, i18n } = setup();
+    const session = await storage.create({ title: "Talk" });
+    const file = memoryFile("talk.galatsa");
+    const pick = vi.fn(async () => file);
+    const doc = new EditorDocument(session, {
+      i18n,
+      pickTarget: pick,
+      warnOnUnload: false,
+    });
+    expect(doc.state.file).toBeNull();
+    addBox(session.doc);
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(doc.state.file).toBe("talk.galatsa");
+    const first = file.bytes!;
+    addBox(session.doc);
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(file.bytes).not.toEqual(first);
+    expect(doc.state.status.unsavedToFile).toBe(false);
+    // "Save as" still asks.
+    await doc.saveAsFile();
+    expect(pick).toHaveBeenCalledTimes(2);
+    await session.close({ evenIfUnstored: true });
+  });
+
+  it("saves to the file it was opened from, and never to a download", async () => {
+    const { storage, i18n } = setup();
+    const opened = memoryFile("opened.galatsa");
+    const doc = new EditorDocument(await storage.create(), {
+      i18n,
+      file: opened,
+      warnOnUnload: false,
+      pickTarget: async (name) => ({
+        name,
+        canRead: false,
+        read: () => Promise.reject(new Error("a download")),
+        write: async () => {},
+      }),
+    });
+    expect(doc.state.file).toBe("opened.galatsa");
+    addBox(doc.session.doc);
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(opened.bytes).not.toBeNull();
+    // A download, chosen with "save as", is not where the next save goes.
+    await doc.saveAsFile();
+    expect(doc.state.file).toBe("opened.galatsa");
+    const downloaded = new EditorDocument(await storage.create(), {
+      i18n,
+      file: { ...memoryFile("x.galatsa"), canRead: false },
+      warnOnUnload: false,
+    });
+    expect(downloaded.state.file).toBeNull();
+    await doc.session.close({ evenIfUnstored: true });
+    await downloaded.session.close({ evenIfUnstored: true });
+  });
+});

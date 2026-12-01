@@ -66,9 +66,9 @@ export function webManifest(locale: ManifestLocale): Record<string, unknown> {
     description: text["app.description"],
     lang: locale,
     dir: "ltr",
-    // The start address is the site's folder, so the manifest's id is too:
-    // one program, whatever the language (and whatever else GitHub Pages
-    // serves on the same origin).
+    // No "id": the program's id is then its start address, the site's folder,
+    // the same whatever the language. ("./" as id would resolve against the
+    // origin's root, which GitHub Pages shares between all of a user's sites.)
     start_url: "./",
     scope: "./",
     display: "standalone",
