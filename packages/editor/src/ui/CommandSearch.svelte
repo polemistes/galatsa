@@ -179,6 +179,8 @@
           {t(entry.label)}
           {#if entry.kind === "tool"}
             <span class="tag">{t("editor:search.tool")}</span>
+          {:else if entry.kind === "exporter"}
+            <span class="tag">{t("editor:search.exporter")}</span>
           {/if}
           {#if !entry.enabled}
             <span class="tag">{t("editor:search.unavailable")}</span>

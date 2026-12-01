@@ -22,6 +22,13 @@ export interface FileTarget extends FileSource {
    * file system: a temporary file next to it, flushed, then renamed over it.)
    */
   write(bytes: Uint8Array): Promise<void>;
+  /**
+   * Replaces the file's content with a blob's, as `write` does, without
+   * reading the blob into memory first where the target can (an export,
+   * docs/adr/0031-export.md). Where it is missing, the blob's bytes go to
+   * `write`.
+   */
+  writeBlob?(blob: Blob): Promise<void>;
   /** False for a target that cannot read back what it wrote, such as a download. */
   readonly canRead: boolean;
   /**
@@ -91,20 +98,26 @@ export function fileHandleTarget(handle: FileSystemFileHandle): FileTarget {
         return false;
       }
     },
-    async write(bytes) {
-      await ensurePermission(handle, "readwrite");
-      const writable = await handle.createWritable({ keepExistingData: false });
-      try {
-        await writable.write(bytes as Uint8Array<ArrayBuffer>);
-        await writable.close();
-      } catch (error) {
-        // Nothing reaches the file until close() succeeds; abort drops the
-        // temporary copy.
-        await writable.abort().catch(() => {});
-        throw error;
-      }
-    },
+    write: (bytes) => writeHandle(handle, bytes as Uint8Array<ArrayBuffer>),
+    writeBlob: (blob) => writeHandle(handle, blob),
   };
+}
+
+async function writeHandle(
+  handle: FileSystemFileHandle,
+  data: Uint8Array<ArrayBuffer> | Blob,
+): Promise<void> {
+  await ensurePermission(handle, "readwrite");
+  const writable = await handle.createWritable({ keepExistingData: false });
+  try {
+    await writable.write(data);
+    await writable.close();
+  } catch (error) {
+    // Nothing reaches the file until close() succeeds; abort drops the
+    // temporary copy.
+    await writable.abort().catch(() => {});
+    throw error;
+  }
 }
 
 /** A file the user picked with an upload control (`<input type="file">`). */
@@ -122,7 +135,22 @@ export function uploadedFile(file: Blob & { name: string }): FileSource {
  * is a new file in the downloads folder, so nothing is ever overwritten. It
  * cannot read back what it wrote.
  */
-export function downloadTarget(name: string): FileTarget {
+export function downloadTarget(name: string, mediaType: string = MIMETYPE): FileTarget {
+  const download = (blob: Blob): void => {
+    const url = URL.createObjectURL(blob);
+    try {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.rel = "noopener";
+      document.body.append(link);
+      link.click();
+      link.remove();
+    } finally {
+      // Give the browser time to start the download before the URL goes.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }
+  };
   return {
     name,
     canRead: false,
@@ -130,20 +158,10 @@ export function downloadTarget(name: string): FileTarget {
       throw new StorageError("unavailable", "A download cannot be read back");
     },
     async write(bytes) {
-      const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: MIMETYPE });
-      const url = URL.createObjectURL(blob);
-      try {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = name;
-        link.rel = "noopener";
-        document.body.append(link);
-        link.click();
-        link.remove();
-      } finally {
-        // Give the browser time to start the download before the URL goes.
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      }
+      download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType }));
+    },
+    async writeBlob(blob) {
+      download(blob.type === mediaType ? blob : new Blob([blob], { type: mediaType }));
     },
   };
 }
@@ -153,8 +171,23 @@ interface PickerWindow {
   showSaveFilePicker?(options?: unknown): Promise<FileSystemFileHandle>;
 }
 
-function pickerTypes(description: string) {
-  return [{ description, accept: { [MIMETYPE]: [FILE_EXTENSION] } }];
+/** A kind of file to save other than a presentation (an export): its media type and name extensions. */
+export interface SaveFileType {
+  readonly mediaType: string;
+  /** Without the dot, as an exporter's file type lists them. */
+  readonly extensions: readonly string[];
+}
+
+function pickerTypes(description: string, type?: SaveFileType) {
+  return [
+    {
+      description,
+      accept:
+        type === undefined
+          ? { [MIMETYPE]: [FILE_EXTENSION] }
+          : { [type.mediaType]: type.extensions.map((e) => `.${e}`) },
+    },
+  ];
 }
 
 /** How long a file chooser's "cancel" waits for a "change" that may follow it. */
@@ -212,24 +245,29 @@ export async function pickFileToOpen(
 /**
  * Lets the user choose where to save. Uses the File System Access API where
  * there is one, otherwise saves by download. Must be called from a user action.
- * Resolves to null if the user cancels.
+ * Resolves to null if the user cancels. A presentation file unless `type`
+ * names another kind.
  */
 export async function pickFileToSave(
   suggestedName: string,
   typeLabel: string,
+  type?: SaveFileType,
 ): Promise<FileTarget | null> {
   const w = globalThis as PickerWindow;
   if (typeof w.showSaveFilePicker === "function") {
     try {
       return fileHandleTarget(
-        await w.showSaveFilePicker({ suggestedName, types: pickerTypes(typeLabel) }),
+        await w.showSaveFilePicker({
+          suggestedName,
+          types: pickerTypes(typeLabel, type),
+        }),
       );
     } catch (error) {
       if ((error as { name?: unknown }).name === "AbortError") return null;
       throw error;
     }
   }
-  return downloadTarget(suggestedName);
+  return downloadTarget(suggestedName, type?.mediaType);
 }
 
 /** A file in memory, for tests. It can simulate a save torn in the middle. */

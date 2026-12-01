@@ -13,6 +13,7 @@
   import type { EditorDocument } from "../document.ts";
   import { acceptFor } from "../dom.ts";
   import type { Editor } from "../editor.ts";
+  import ExportMenu from "./ExportMenu.svelte";
   import OpenDialog from "./OpenDialog.svelte";
   import Icon from "./Icon.svelte";
   import { ICONS } from "./icons.ts";
@@ -279,6 +280,7 @@
         <Icon path={ICONS["save-as"]!} />
       </button>
     {/if}
+    <ExportMenu {editor} disabled={busy} />
   </div>
   <div class="group">
     <button

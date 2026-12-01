@@ -118,6 +118,7 @@ import {
   type StateChange,
 } from "./services.ts";
 import { TextEditController, type TextSessionFactory } from "./text-edit.ts";
+import { ExportController, type ExportHost } from "./export.ts";
 import { editorThumbnails, type EditorThumbnails } from "./thumbnails.ts";
 import { ToolController } from "./tools.ts";
 import { rawSetting, UserSettings } from "./user-settings.ts";
@@ -180,6 +181,14 @@ export interface EditorOptions {
   readonly settings?: UserSettings;
   /** When thumbnails are drawn; default the browser's idle time. */
   readonly thumbnailSchedule?: ThumbnailScheduler;
+  /**
+   * The export host's options for tests (export.ts): where an export is
+   * saved, and its renderer.
+   */
+  readonly exportOptions?: Pick<
+    ExportHost,
+    "pickTarget" | "renderOptions" | "noRenderer"
+  >;
 }
 
 /** A pointer event as the editor takes it: a position in CSS pixels of the drawing area. */
@@ -286,6 +295,8 @@ export class Editor {
   readonly services: EditorServices;
   /** The pictures of the path panel's slides (thumbnails.ts, docs/adr/0018). */
   readonly thumbnails: EditorThumbnails;
+  /** Exporting the document: the export dialog's host (export.ts). */
+  readonly exports: ExportController;
   readonly tools: ToolController;
   /** The user's settings (user-settings.ts), for the extensions' settings service. */
   readonly settings: UserSettings;
@@ -412,6 +423,20 @@ export class Editor {
       ...(options.thumbnailSchedule ? { schedule: options.thumbnailSchedule } : {}),
     });
     this.#cleanup.push(() => this.thumbnails.dispose());
+    this.exports = new ExportController({
+      doc,
+      host: options.host,
+      i18n: options.i18n,
+      live: this.live,
+      ...(options.images ? { images: options.images } : {}),
+      assets: () => this.#assetStore,
+      mode: () => this.#state.mode,
+      selection: () => this.#state.selection,
+      viewport: () => this.services.camera.viewport(),
+      notify: (message, values) => this.#notify(message, values),
+      ...options.exportOptions,
+    });
+    this.#cleanup.push(() => this.exports.dispose());
     this.#defaultBackground = options.background ?? "#ffffff";
     this.#syncBackground();
     this.renderer.setOverlay((ctx) => this.#drawOverlay(ctx));
@@ -482,6 +507,10 @@ export class Editor {
         presenting: () => this.#presenting !== null,
         motionPreference: () => options.motion?.() ?? "system",
         thumbnails: this.thumbnails.service,
+        exports: {
+          open: (request) => this.exports.open(request),
+          isOpen: () => this.exports.isOpen,
+        },
         tools: {
           current: () => this.tools.current,
           pick: (id) => this.tools.select(id),

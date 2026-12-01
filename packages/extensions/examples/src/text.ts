@@ -269,10 +269,11 @@ const outlineExporter: ExporterDefinition = {
     mediaTypes: ["text/plain"],
     extensions: ["txt"],
   },
+  scopes: ["canvas", "selection"],
   async write(input, output, context) {
-    const { snapshot, selection } = input;
+    const { snapshot, scope } = input;
     const order = new Resolver(lookupFromRecord(snapshot.elements)).drawOrder();
-    const chosen = selection === null ? undefined : new Set(selection);
+    const chosen = scope.kind === "selection" ? new Set(scope.elements) : undefined;
     const parts: string[] = [];
     order.forEach((id, i) => {
       throwIfCancelled(context.cancellation);
