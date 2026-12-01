@@ -54,7 +54,7 @@ describe("an undo held back from taking an element out of another user's delete"
 
   for (const clients of BOTH) {
     it(`both moves are held back while the delete stands, and can be undone in turn once it is taken back (clients ${clients.join("/")})`, () => {
-      const { a, b, f, g, x, place } = movedTwice(clients);
+      const { a, b, f, g, place } = movedTwice(clients);
       // Neither undo may bring X back: it stays in F, deleted.
       a.must(BASICS.undo);
       expect(place()).toEqual([true, f]);
