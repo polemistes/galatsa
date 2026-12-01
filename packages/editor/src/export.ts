@@ -470,14 +470,20 @@ export class ExportController {
     if (scope === undefined) return null;
     const routes = this.routes();
     const asked =
-      request.route !== undefined ? routes.find((r) => r.id === request.route) : undefined;
+      request.route !== undefined
+        ? routes.find((r) => r.id === request.route)
+        : undefined;
     const inView = asked === undefined ? this.slideInView() : null;
     const route =
       asked ?? routes.find((r) => r.id === inView?.route) ?? routes[0] ?? null;
     let position = 0;
     if (route !== null) {
       const wanted =
-        asked !== undefined ? request.position : inView?.route === route.id ? inView.position : 0;
+        asked !== undefined
+          ? request.position
+          : inView?.route === route.id
+            ? inView.position
+            : 0;
       if (wanted !== undefined && route.slides.some((s) => s.position === wanted))
         position = wanted;
     }
@@ -520,7 +526,11 @@ export class ExportController {
         slide === undefined || slide.name === ""
           ? t("editor:export.name.slide", { title, number })
           : t("editor:export.name.slideNamed", { title, number, name: slide.name });
-    } else if (choice.scope === "route" && route !== undefined && route.name.trim() !== "")
+    } else if (
+      choice.scope === "route" &&
+      route !== undefined &&
+      route.name.trim() !== ""
+    )
       base = t("editor:export.name.route", { title, name: route.name.trim() });
     const exporter = this.#exporter(choice.exporter);
     const name = fileNameOf(base, fileNameOf(t("editor:document.untitled"), "export"));
@@ -606,7 +616,12 @@ export class ExportController {
         {
           ...input,
           scope,
-          options: exportOptionValues(definition, choice.options, this.#host.mode(), choice.scope),
+          options: exportOptionValues(
+            definition,
+            choice.options,
+            this.#host.mode(),
+            choice.scope,
+          ),
         },
         {
           write: async (chunk) => {
@@ -738,4 +753,21 @@ export class ExportController {
     this.close();
     this.#listeners.clear();
   }
+}
+
+/**
+ * A file size in words: bytes below 1 kB, else kB below 1 MB, else MB (the
+ * decimal units, 1 kB = 1000 bytes), with at most one decimal.
+ */
+export function sizeText(bytes: number, i18n: Pick<I18n, "t" | "formatNumber">): string {
+  const one = { maximumFractionDigits: 1 };
+  if (bytes < 1000)
+    return i18n.t("editor:export.size.bytes", { size: i18n.formatNumber(bytes) });
+  if (bytes < 1_000_000)
+    return i18n.t("editor:export.size.kb", {
+      size: i18n.formatNumber(bytes / 1000, one),
+    });
+  return i18n.t("editor:export.size.mb", {
+    size: i18n.formatNumber(bytes / 1_000_000, one),
+  });
 }

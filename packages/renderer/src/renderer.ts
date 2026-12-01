@@ -168,7 +168,12 @@ interface Target {
    * canvas is a tile of a larger one (renderTile): a gradient background
    * spans the whole picture, not the tile. Default the canvas.
    */
-  readonly backdrop?: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  readonly backdrop?: {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  };
   /** Draw no background (renderRegion and renderTile only). */
   readonly transparent?: boolean;
 }
@@ -921,9 +926,7 @@ export class CanvasRenderer {
       options.transparent === true,
     );
     const ctx = canvas.getContext("2d") as
-      | OffscreenCanvasRenderingContext2D
-      | CanvasRenderingContext2D
-      | null;
+      OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
     if (!ctx) throw new Error("No 2D canvas context");
     return ctx.getImageData(0, 0, tile.width, tile.height).data;
   }
@@ -941,7 +944,14 @@ export class CanvasRenderer {
     transparent: boolean,
   ): Promise<AnyCanvas> {
     const { rect } = region;
-    const sizes = [picture.width, picture.height, rect.w, rect.h, tile.width, tile.height];
+    const sizes = [
+      picture.width,
+      picture.height,
+      rect.w,
+      rect.h,
+      tile.width,
+      tile.height,
+    ];
     if (
       !sizes.every((v) => Number.isFinite(v) && v > 0) ||
       !Number.isFinite(rect.x) ||

@@ -9,7 +9,12 @@
 // handed over in bands of rows from the top (`renderBands`), each tile small
 // enough for every browser.
 
-import { type AssetId, type DocumentSnapshot, type ElementId, type Size } from "@galatsa/core";
+import {
+  type AssetId,
+  type DocumentSnapshot,
+  type ElementId,
+  type Size,
+} from "@galatsa/core";
 import { backgroundOf, type Label, type ViewHost } from "@galatsa/extension-api";
 import {
   CancelledError,
@@ -230,7 +235,8 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
         ...(options.images ? { images: options.images } : {}),
         assets: snapshotAssets(options.snapshot),
         t: options.t,
-        background: backgroundOf(options.snapshot.settings),
+        // As on the canvas: white where the document sets no background.
+        background: backgroundOf(options.snapshot.settings) ?? "#ffffff",
       });
       renderer.setScene(scene);
     }
@@ -244,7 +250,10 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
     return renderer;
   };
 
-  const region = (request: RegionRequest) => ({ space: request.space, rect: request.rect });
+  const region = (request: RegionRequest) => ({
+    space: request.space,
+    rect: request.rect,
+  });
 
   const render: RegionRenderer = async (request, image) => {
     throwIfCancelled(options.cancellation);

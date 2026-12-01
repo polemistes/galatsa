@@ -172,12 +172,18 @@ export function optionOffered(
  * none: a finite number within its limits, on its steps from `min`; a
  * boolean for a toggle; a string for a text; one of the values of a select.
  */
-export function optionValue(option: ExportOption, value: Json | undefined): Json | undefined {
+export function optionValue(
+  option: ExportOption,
+  value: Json | undefined,
+): Json | undefined {
   const control = option.control;
   switch (control.kind) {
     case "number": {
       if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
-      let n = Math.min(control.max ?? Infinity, Math.max(control.min ?? -Infinity, value));
+      let n = Math.min(
+        control.max ?? Infinity,
+        Math.max(control.min ?? -Infinity, value),
+      );
       const step = control.step;
       if (step !== undefined && step > 0) {
         const base = control.min ?? 0;
@@ -213,7 +219,10 @@ export function exportOptionValues(
   const out: { [key: string]: Json } = {};
   for (const option of exporter.options ?? []) {
     const value = optionOffered(option, mode, scope)
-      ? optionValue(option, Object.hasOwn(chosen, option.key) ? chosen[option.key] : undefined)
+      ? optionValue(
+          option,
+          Object.hasOwn(chosen, option.key) ? chosen[option.key] : undefined,
+        )
       : undefined;
     setOwn(out, option.key, value ?? option.default);
   }

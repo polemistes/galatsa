@@ -65,6 +65,8 @@ const EDITOR_PLACES: readonly {
   { place: "toolbar (undo and redo)", commands: [BASICS.undo, BASICS.redo] },
   // The toolbar's button saves as the command does.
   { place: "toolbar (save as a file)", commands: [SHELL.save] },
+  // The toolbar's export menu runs it for the exporter chosen there.
+  { place: "toolbar (export menu)", commands: [SHELL.export] },
   {
     place: "zoom buttons",
     commands: [NAVIGATION.zoomIn, NAVIGATION.zoomOut, NAVIGATION.viewAll],

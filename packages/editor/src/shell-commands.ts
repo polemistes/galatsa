@@ -8,6 +8,8 @@
 // - Save (Mod+S): what the toolbar's save button does (to the presentation's
 //   file, or asking where), from the keyboard, instead of the browser saving
 //   the web page.
+// - Export: opens the export dialog (docs/adr/NNNN-export.md), also from the
+//   toolbar's export menu with the exporter chosen there.
 // - The quick guide (F1, and a button in the toolbar): opens the guide to the
 //   canvas, paths and presenting (docs/adr/0029).
 // - Unlock everything: every locked element of the presentation is unlocked,
@@ -46,6 +48,7 @@ import {
   planScale,
   type CommandContext,
   type EditExtension,
+  type ExportRequest,
   type FieldChange,
   type ScaleStep,
 } from "@galatsa/extension-api/editing";
@@ -63,6 +66,7 @@ export const SHELL = {
   setPlacement: `${SHELL_EXTENSION}/set-placement`,
   save: `${SHELL_EXTENSION}/save`,
   guide: `${SHELL_EXTENSION}/guide`,
+  export: `${SHELL_EXTENSION}/export`,
 } as const;
 
 /**
@@ -394,6 +398,24 @@ const guide = defineCommand<unknown, void>({
   },
 });
 
+/**
+ * Opens the export dialog (docs/adr/NNNN-export.md), with what an
+ * `ExportRequest` asks for (an exporter, a slide); not an undo step. The
+ * toolbar's export menu runs it for the exporter chosen there.
+ */
+const exportCommand = defineCommand<ExportRequest | undefined, void>({
+  name: "export",
+  label: label("export.open"),
+  description: label("export.open.description"),
+  quick: true,
+  undoable: false,
+  search: true,
+  enabled: (ctx) => !ctx.services.exports.isOpen() && !ctx.services.presentation.active(),
+  execute(ctx, args) {
+    ctx.services.exports.open(isRecord(args) ? args : {});
+  },
+});
+
 export const shellViewExtension = defineViewExtension({
   id: SHELL_EXTENSION,
   version: "0.1.0",
@@ -404,6 +426,6 @@ export const shellViewExtension = defineViewExtension({
 export const shellExtension: EditExtension = defineEditExtension({
   view: shellViewExtension,
   contributes: {
-    commands: [search, save, guide, unlockAll, setPlacement],
+    commands: [search, save, exportCommand, guide, unlockAll, setPlacement],
   },
 });

@@ -18,6 +18,9 @@
 // Paste pastes what the last copy in this editor left; it is greyed out
 // when there is none.
 //
+// The exporters are offered too, each by its name: it opens the export
+// dialog with that exporter chosen, as the toolbar's export menu does.
+//
 // Plain TypeScript over the editor, tested in Node; CommandSearch.svelte
 // draws it.
 
@@ -29,7 +32,8 @@ import type { Editor } from "../editor.ts";
 import { SHELL } from "../shell-commands.ts";
 
 export interface SearchEntry {
-  readonly kind: "command" | "tool";
+  /** An exporter opens the export dialog with it chosen (docs/adr/NNNN-export.md). */
+  readonly kind: "command" | "tool" | "exporter";
   readonly id: ContributionId;
   readonly label: Label;
   /** The longer text, also searched. */
@@ -93,7 +97,10 @@ function middle(editor: Editor) {
   return editor.canvasPlace({ x: width / 2, y: height / 2 });
 }
 
-/** Everything the search offers now, in the order of the registry, tools last. */
+/**
+ * Everything the search offers now, in the order of the registry, then the
+ * tools, then the exporters.
+ */
 export function searchEntries(editor: Editor): SearchEntry[] {
   const env = editor.environment();
   const registry = editor.host.commands;
@@ -140,6 +147,20 @@ export function searchEntries(editor: Editor): SearchEntry[] {
         enabled: true,
         atCanvas: false,
       });
+  // The exporters, each as the export menu offers it: the dialog, with it chosen.
+  if (!editing) {
+    const exporting = editor.isEnabled(SHELL.export, {});
+    for (const exporter of editor.host.exporters(editor.mode))
+      out.push({
+        kind: "exporter",
+        id: exporter.id,
+        label: exporter.definition.label,
+        description: exporter.definition.description ?? null,
+        shortcut: null,
+        enabled: exporting,
+        atCanvas: false,
+      });
+  }
   return out;
 }
 
@@ -190,6 +211,8 @@ export function filterEntries(
 export function runEntry(editor: Editor, entry: SearchEntry): boolean {
   if (!entry.enabled) return false;
   if (entry.kind === "tool") return editor.tools.select(entry.id);
+  if (entry.kind === "exporter")
+    return editor.run(SHELL.export, { exporter: entry.id }).ok;
   if (entry.atCanvas) return editor.runCanvasAction(entry.id, middle(editor)).ok;
   return editor.runFromShortcut(entry.id).ok;
 }

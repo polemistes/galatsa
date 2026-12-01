@@ -185,7 +185,10 @@ export interface EditorOptions {
    * The export host's options for tests (export.ts): where an export is
    * saved, and its renderer.
    */
-  readonly exportOptions?: Pick<ExportHost, "pickTarget" | "renderOptions" | "noRenderer">;
+  readonly exportOptions?: Pick<
+    ExportHost,
+    "pickTarget" | "renderOptions" | "noRenderer"
+  >;
 }
 
 /** A pointer event as the editor takes it: a position in CSS pixels of the drawing area. */
