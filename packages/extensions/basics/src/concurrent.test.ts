@@ -34,7 +34,7 @@
 //
 // CONCURRENT_SEEDS ("1-40" or "1,5,9") and CONCURRENT_STEPS change the run.
 // With either set, the run ends by printing how often rule 1 left an element
-// out.
+// out (Vitest shows what a passing run prints with --silent=false).
 
 import {
   Resolver,
