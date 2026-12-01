@@ -19,7 +19,11 @@ const SCOPE = "https://example.test/galatsa/";
 class MemoryCaches {
   readonly stores = new Map<string, Map<string, Response>>();
 
-  constructor(private readonly fetch: (request: Request) => Promise<Response>) {}
+  readonly fetch: (request: Request) => Promise<Response>;
+
+  constructor(fetch: (request: Request) => Promise<Response>) {
+    this.fetch = fetch;
+  }
 
   async open(name: string): Promise<Cache> {
     let store = this.stores.get(name);
