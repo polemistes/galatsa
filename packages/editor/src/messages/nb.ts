@@ -22,17 +22,17 @@ export default {
     "Noen endringer er ikke lagret i nettleseren ennå. Lagre presentasjonen som fil før du lukker, så mister du ingenting.",
   "close.anyway": "Lukk uten å lagre",
   "close.keepOpen": "La den være åpen",
-  "conflict.heading": "Filen er endret et annet sted",
+  "conflict.heading": "Fila er endret et annet sted",
   "conflict.detail":
     "«{name}» er endret siden den ble åpnet eller sist lagret her, kanskje i et annet vindu eller et annet program. Lagrer du til den nå, forsvinner de endringene.",
-  "conflict.overwrite": "Overskriv filen",
+  "conflict.overwrite": "Overskriv fila",
   "conflict.cancel": "Ikke lagre nå",
   "unload.warning": "Noen endringer er ikke lagret ennå.",
   "recovery.deleteConfirm": "Ja, slett presentasjonen",
-  "recovery.discardConfirm": "Velg filen og forkast endringene",
-  "recovery.discardNoFile": "Filen ble ikke valgt. Ingenting er forkastet.",
+  "recovery.discardConfirm": "Velg fila og forkast endringene",
+  "recovery.discardNoFile": "Fila ble ikke valgt. Ingenting er forkastet.",
   "recovery.otherDocument":
-    "«{name}» er en annen presentasjon. Ingenting er forkastet. Velg filen presentasjonen sist ble lagret til.",
+    "«{name}» er en annen presentasjon. Ingenting er forkastet. Velg fila presentasjonen sist ble lagret til.",
   "problems.heading": "Noe ble ikke lastet",
   "menu.label": "Handlinger",
   "menu.cut": "Klipp ut",
@@ -90,7 +90,7 @@ export default {
   "open.detail":
     "Denne presentasjonen har endringer som ikke er lagret til en fil. Lagre den som fil først hvis du vil kunne åpne den igjen senere.",
   "open.downloaded":
-    "Presentasjonen ble lastet ned {when, time, short}. Har du tatt vare på den nedlastede filen, er arbeidet ditt i den.",
+    "Presentasjonen ble lastet ned {when, time, short}. Har du tatt vare på den nedlastede fila, er arbeidet ditt i den.",
   "open.withoutSaving": "Åpne uten å lagre",
   "open.choose": "Velg fil …",
   "open.cancel": "Avbryt",
@@ -131,7 +131,7 @@ export default {
   "present.label": "Presenter",
   "present.menu": "Flere måter å presentere på",
   "open.pickFailed": "Filvelgeren kunne ikke åpnes.",
-  "open.readFailed": "Filen kunne ikke leses.",
+  "open.readFailed": "Fila kunne ikke leses.",
   "properties.tooMany":
     "Over {limit} elementer er valgt: velg færre for å se og endre egenskapene.",
   "properties.noFields": "Det som er valgt, har ingen egenskaper å endre her.",
@@ -189,7 +189,7 @@ export default {
   "background.image.inFrame": "I rammen «{name}»",
   "background.image.unnamed": "Bildefil {number}",
   "background.detach": "Løs fra bakgrunnen",
-  "background.detach.step": "løsning av bildefilen fra bakgrunnen",
+  "background.detach.step": "løsning av bildefila fra bakgrunnen",
   "background.delete": "Slett",
   "background.choose": "Velg bildefil …",
   "background.add": "Legg til bakgrunnsbilde",
@@ -266,7 +266,7 @@ export default {
   "guide.canvas.shapes":
     "Former: velg en form i verktøylinjen, og dra på lerretet for å tegne den.",
   "guide.canvas.images":
-    "Bildefiler: trykk «Sett inn bildefil» i verktøylinjen, dra filen inn på lerretet, eller lim inn med {paste}.",
+    "Bildefiler: trykk «Sett inn bildefil» i verktøylinjen, dra fila inn på lerretet, eller lim inn med {paste}.",
   "guide.canvas.frames":
     "Rammer holder innhold sammen. Velg Ramme ({tool}) og dra rundt det som skal være med. Du kan også høyreklikke på noe du har valgt, og velge «Lag ramme rundt».",
   "guide.canvas.undo": "Angre med {undo}, og gjør om med {redo}.",

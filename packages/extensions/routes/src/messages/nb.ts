@@ -142,5 +142,5 @@ export default {
   "remove-build.step": "element vist sammen med bildet igjen",
   builds: "Vises ett om gangen",
   "builds.hint":
-    "Alt+Pil opp og Alt+Pil ned flytter elementet i rekkefølgen, Delete tar det ut av listen.",
+    "Alt+Pil opp og Alt+Pil ned flytter elementet i rekkefølgen, Delete tar det ut av lista.",
 };

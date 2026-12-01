@@ -5,10 +5,10 @@
 
 export default {
   "notice.file-unreadable":
-    "«{name}» kunne ikke leses. Kanskje filen er flyttet, eller Galatsa ikke har lov til å åpne den.",
+    "«{name}» kunne ikke leses. Kanskje fila er flyttet, eller Galatsa ikke har lov til å åpne den.",
   "notice.file-not-galatsa": "«{name}» er ikke en Galatsa-presentasjon.",
   "notice.file-damaged":
-    "«{name}» er skadet og kan ikke åpnes. Det kan skje hvis lagringen ble avbrutt, eller hvis filen ikke ble kopiert helt.",
+    "«{name}» er skadet og kan ikke åpnes. Det kan skje hvis lagringen ble avbrutt, eller hvis fila ikke ble kopiert helt.",
   "notice.file-newer-version":
     "«{name}» er laget med en nyere versjon av Galatsa. Oppdater Galatsa for å åpne den.",
   "notice.file-too-large": "«{name}» er for stor til at Galatsa kan åpne den.",
@@ -28,9 +28,9 @@ export default {
   "notice.merge-identity-lost":
     "Denne presentasjonen kan ikke lenger slås sammen med andre kopier av den. Du kan fortsatt hente innhold fra en annen kopi.",
   "notice.file-upgraded":
-    "Filen var laget med en eldre versjon av Galatsa og er oppdatert.",
+    "Fila var laget med en eldre versjon av Galatsa og er oppdatert.",
   "notice.document-recovered":
-    "En del av filen var skadet. Presentasjonen er hentet tilbake fra redigeringshistorikken.",
+    "En del av fila var skadet. Presentasjonen er hentet tilbake fra redigeringshistorikken.",
   "notice.content-quarantined":
     "Presentasjonen har innhold som denne versjonen av Galatsa ikke viser. Det blir tatt vare på som det er.",
   "notice.assets-damaged":
@@ -43,7 +43,7 @@ export default {
     "Lageret er fullt, så Galatsa kan ikke lagre endringene dine automatisk. Du kan arbeide videre og lagre presentasjonen som fil. Frigjør plass for å slå på automatisk lagring igjen.",
   "notice.autosave-newer-version":
     "Noen redigerer denne presentasjonen med en nyere versjon av Galatsa. Denne versjonen kan ikke lenger lagre den.",
-  "notice.save-failed": "«{name}» kunne ikke lagres. Filen du hadde, er uendret.",
+  "notice.save-failed": "«{name}» kunne ikke lagres. Fila du hadde, er uendret.",
   "notice.save-verify-failed":
     "«{name}» ble lagret, men da den ble lest tilbake, var innholdet et annet. Lagre igjen, eller velg et annet sted.",
   "notice.save-downloaded":
@@ -55,12 +55,12 @@ export default {
   "notice.save-newer-version":
     "Denne presentasjonen trenger en nyere versjon av Galatsa, så denne versjonen kan ikke lagre den.",
   "notice.save-no-merge-state":
-    "Filen ble lagret, men uten historikken som gjør at den kan slås sammen med andre kopier.",
+    "Fila ble lagret, men uten historikken som gjør at den kan slås sammen med andre kopier.",
   "notice.save-without-previews":
-    "Filen ble lagret uten de små kopiene av bildefilene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
+    "Fila ble lagret uten de små kopiene av bildefilene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
   "recovery.heading": "Ulagret arbeid",
   "recovery.offer":
-    "«{title}» ble ikke lukket som vanlig. Siste endring ble gjort {when, date, medium} klokken {when, time, short}. Vil du fortsette der du slapp?",
+    "«{title}» ble ikke lukket som vanlig. Siste endring ble gjort {when, date, medium} klokka {when, time, short}. Vil du fortsette der du slapp?",
   "recovery.untitled": "Presentasjon uten navn",
   "recovery.restore": "Hent tilbake",
   "recovery.later": "Ikke nå",
@@ -69,15 +69,15 @@ export default {
     "«{title}» blir liggende i Galatsas liste over presentasjoner med arbeidet som er hentet tilbake, og du blir ikke spurt om den igjen.",
   "recovery.discardChanges": "Forkast endringene",
   "recovery.discardChanges.detail":
-    "Endringene som er gjort etter at «{name}» sist ble lagret, {when, date, medium} klokken {when, time, short}, går tapt. Galatsa åpner filen slik den var da. Nedlastinger etter det regnes ikke som lagring.",
+    "Endringene som er gjort etter at «{name}» sist ble lagret, {when, date, medium} klokka {when, time, short}, går tapt. Galatsa åpner fila slik den var da. Nedlastinger etter det regnes ikke som lagring.",
   "recovery.delete": "Slett presentasjonen",
   "recovery.delete.detail":
     "«{title}» er aldri lagret som fil. Å slette den fjerner hele presentasjonen fra Galatsa, ikke bare de siste endringene. Dette kan ikke angres.",
   "lastGood.offer":
-    "Galatsa tok vare på en kopi av «{name}» fra {when, date, medium} klokken {when, time, short}. Vil du åpne kopien?",
+    "Galatsa tok vare på en kopi av «{name}» fra {when, date, medium} klokka {when, time, short}. Vil du åpne kopien?",
   "lastGood.open": "Åpne kopien",
   "status.saving": "Lagrer …",
   "status.saved": "Lagret {when, time, short}",
-  "status.unsavedToFile": "Endringer som ikke er lagret i filen",
+  "status.unsavedToFile": "Endringer som ikke er lagret i fila",
   "status.failed": "Ikke lagret",
 };

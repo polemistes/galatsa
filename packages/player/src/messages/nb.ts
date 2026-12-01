@@ -44,7 +44,7 @@ export default {
     "{count, plural, one {Vises nå: {number} av # element} other {Vises nå: {number} av # elementer}}",
   "notes.last": "Dette er det siste bildet.",
   "notes.paused": "På pause, utenfor stien",
-  "notes.clock": "Klokken er",
+  "notes.clock": "Klokka er",
   "notes.elapsed": "Tid brukt",
   "notes.reset": "Nullstill tiden",
   "notes.blocked":

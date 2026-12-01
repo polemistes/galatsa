@@ -44,12 +44,12 @@ export default {
   "image.set-style": "Endre bildefil",
   "image.set-crop": "Beskjær bildefil",
   "image.opacity": "Dekkevne",
-  "image.missing": "Bildefilen mangler",
+  "image.missing": "Bildefila mangler",
   "image.files": "Bildefiler",
   "image.file-type.png": "PNG-bildefil",
   "image.file-type.jpeg": "JPEG-bildefil",
   "image.file-type.webp": "WebP-bildefil",
   "image.file-type.svg": "SVG-bildefil",
   "image.notice.size-unknown":
-    "Størrelsen på {name} kunne ikke leses, så bildefilen er satt inn som et kvadrat.",
+    "Størrelsen på {name} kunne ikke leses, så bildefila er satt inn som et kvadrat.",
 };
