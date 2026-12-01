@@ -234,5 +234,11 @@ export function createTestServices(
         state.settings.set(key, value);
       },
     },
+    guides: {
+      enabled: () => state.settings.get("guides") !== false,
+      setEnabled: (on) => {
+        state.settings.set("guides", on);
+      },
+    },
   };
 }

@@ -262,6 +262,18 @@ export interface UserSettingsService {
 }
 
 /**
+ * Guides and snapping while dragging (docs/adr/0025): whether they are on,
+ * the user's own setting, which every tool that moves, resizes or draws
+ * elements follows. Holding Mod (Ctrl, Cmd on macOS) during a drag turns them
+ * off for that moment. Since 1.16.
+ */
+export interface GuideService {
+  enabled(): boolean;
+  /** Turns them on or off; remembered as the user's setting, not an undo step. */
+  setEnabled(on: boolean): void;
+}
+
+/**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
  *
@@ -286,6 +298,7 @@ export interface EditorServices {
   readonly thumbnails: ThumbnailService;
   readonly tools: ToolService;
   readonly settings: UserSettingsService;
+  readonly guides: GuideService;
 }
 
 /**

@@ -37,6 +37,7 @@ import type { MessageValues } from "@galatsa/i18n";
 import type { CanvasRenderer } from "@galatsa/renderer";
 import { fitCamera, visibleWorld, type ScreenSize } from "./camera.ts";
 import type { EditorScene } from "./scene-source.ts";
+import { GUIDES_SETTING } from "./user-settings.ts";
 
 /** What the services need from the editor. */
 export interface ServiceHost {
@@ -274,5 +275,10 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     thumbnails: host.thumbnails,
     tools: host.tools,
     settings: host.settings,
+    // The user's setting "guides" (user-settings.ts), read by every tool.
+    guides: {
+      enabled: () => host.settings.get(GUIDES_SETTING.key) !== false,
+      setEnabled: (on) => host.settings.set(GUIDES_SETTING.key, on),
+    },
   };
 }

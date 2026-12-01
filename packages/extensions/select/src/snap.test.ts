@@ -179,13 +179,13 @@ describe("cost", () => {
     for (let i = 0; i < 2000; i++)
       rects.push(rect((i % 50) * 37, Math.floor(i / 50) * 41, 30, 30));
     const t = targets(rects);
-    const started = performance.now();
+    const started = Date.now();
     for (let i = 0; i < 120; i++) {
       const box = rect(10 + i * 3.3, 20 + i * 2.1, 30, 30);
       const d = snapMove(box, t, 6);
       guidesFor(moved(box, d), t, 1e-6);
     }
-    const perMove = (performance.now() - started) / 120;
+    const perMove = (Date.now() - started) / 120;
     // Well within a frame (16 ms) per pointer move, with room for a slow machine.
     expect(perMove).toBeLessThan(4);
   });

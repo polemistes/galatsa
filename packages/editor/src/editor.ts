@@ -790,7 +790,9 @@ export class Editor {
       path.closePath();
       ctx.stroke(path, { color: SELECTION_COLOR, width: 2 * px });
     }
-    this.tools.drawOverlay(projectedContext(ctx, this.projection(null)));
+    this.tools.drawOverlay(projectedContext(ctx, this.projection(null)), (space) =>
+      projectedContext(ctx, this.projection(space)),
+    );
   }
 
   /**

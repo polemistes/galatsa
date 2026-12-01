@@ -86,6 +86,13 @@ export const MOTION_SETTING = choiceSetting<MotionPreference>(
   "system",
 );
 
+/**
+ * Whether guides show and elements snap to each other while they are moved,
+ * resized or drawn (docs/adr/0025). Holding Mod during a drag turns them off
+ * for that moment.
+ */
+export const GUIDES_SETTING = booleanSetting("guides", true);
+
 /** A list of distinct strings, such as ids; anything else in the list is left out. */
 export function stringListSetting(
   key: string,
