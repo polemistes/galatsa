@@ -96,7 +96,11 @@ export interface LayoutFragment {
   readonly prefix: string;
   /** End of the CSS font string: the family. */
   readonly family: string;
-  readonly color: string;
+  /**
+   * The run's own colour, or null for the layout's (the style's): so a
+   * layout serves a style in another colour unchanged (docs/adr/0023).
+   */
+  readonly color: string | null;
 }
 
 /** One laid-out line. */
@@ -143,6 +147,19 @@ export class RichTextLayout implements TextLayout {
     this.color = fields.color;
     this.provisional = fields.provisional ?? false;
   }
+
+  /** The same lines in another colour where runs have none of their own. */
+  withColor(color: string): RichTextLayout {
+    if (color === this.color) return this;
+    return new RichTextLayout({
+      lines: this.lines,
+      width: this.width,
+      height: this.height,
+      fontSize: this.fontSize,
+      color,
+      provisional: this.provisional,
+    });
+  }
 }
 
 /** Plain text of text content (rich text runs joined, embeds as U+FFFC). */
@@ -165,7 +182,7 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 interface Piece {
   readonly text: string;
   readonly prefix: string;
-  readonly color: string;
+  readonly color: string | null;
 }
 
 /**
@@ -206,7 +223,7 @@ export function layoutText(
     let word: Word = { pieces: [], space: [], width: 0, spaceWidth: 0 };
     for (const run of paragraph.runs) {
       const prefix = fontPrefix(style, run);
-      const color = run.color ?? style.color;
+      const color = run.color;
       for (const part of run.text.match(/[^ \t]+|[ \t]+/g) ?? []) {
         const isSpace = /^[ \t]/.test(part);
         if (!isSpace && word.space.length > 0) {
@@ -341,7 +358,7 @@ export function markerFragment(
     width: mw,
     prefix,
     family,
-    color: style.color,
+    color: null,
   };
 }
 
@@ -360,17 +377,33 @@ const LAYOUTS_PER_CONTENT = 4;
 /** Contents kept per element (each edit of a text is a new content). */
 const CONTENTS_PER_OWNER = 2;
 
+/** What a cache entry is found by when another object holds the same content. */
+function valueKey(content: TextContent): string {
+  return typeof content === "string"
+    ? `s${content}`
+    : `y${JSON.stringify(content.delta)}`;
+}
+
+interface Entry {
+  readonly layouts: Map<string, RichTextLayout>;
+  used: number;
+  /** Its content's `valueKey`, once worked out. */
+  value?: string;
+}
+
 /**
- * A cache of layouts by content, style and width, bounded in size: in all,
- * per content, and per element (`owner`), so that typing, which makes a new
- * content for every key, or dragging a width, does not fill it with layouts
- * nobody draws again (docs/adr/0011-text.md).
+ * A cache of layouts by content, style (not its colour) and width, bounded in
+ * size: in all, per content, and per element (`owner`), so that typing, which
+ * makes a new content for every key, or dragging a width, does not fill it
+ * with layouts nobody draws again (docs/adr/0011-text.md). Contents are found
+ * by identity, and, where that misses, by value: a command that measured a
+ * text (`CanvasRenderer.textHeight`) leaves the layout for the drawing of the
+ * same text from another object (docs/adr/0023).
  */
 export class LayoutCache {
-  readonly #entries = new Map<
-    TextContent,
-    { readonly layouts: Map<string, RichTextLayout>; used: number }
-  >();
+  readonly #entries = new Map<TextContent, Entry>();
+  /** The content kept for each value, for finding an entry by value. */
+  readonly #byValue = new Map<string, TextContent>();
   /** The contents of each element, oldest first, and its last layout. */
   readonly #owners = new Map<string, { contents: TextContent[]; last: RichTextLayout }>();
   #size = 0;
@@ -403,16 +436,25 @@ export class LayoutCache {
     make: () => RichTextLayout,
     owner?: string,
   ): RichTextLayout {
-    const key = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}|${style.color}|${width}`;
+    // Not the colour: a layout serves every colour (`withColor`).
+    const key = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}|${width}`;
     let entry = this.#entries.get(content);
-    const hit = entry?.layouts.get(key);
     if (entry) entry.used = ++this.#clock;
-    if (hit) {
-      this.#own(owner, content, hit);
-      return hit;
+    let found = entry?.layouts.get(key);
+    let value: string | undefined;
+    if (!found) {
+      // Another object with the same content may have it.
+      value = entry?.value ?? valueKey(content);
+      const same = this.#byValue.get(value);
+      if (same !== undefined && same !== content)
+        found = this.#entries.get(same)?.layouts.get(key);
     }
-    const layout = make();
-    if (layout.provisional) return layout;
+    if (found && entry?.layouts.get(key) === found) {
+      this.#own(owner, content, found);
+      return found.withColor(style.color);
+    }
+    const layout = found ?? make();
+    if (layout.provisional) return layout.withColor(style.color);
     if (this.#size >= this.#limit) {
       this.#evict();
       entry = this.#entries.get(content);
@@ -420,6 +462,10 @@ export class LayoutCache {
     if (!entry) {
       entry = { layouts: new Map(), used: ++this.#clock };
       this.#entries.set(content, entry);
+    }
+    if (value !== undefined && entry.value === undefined) {
+      entry.value = value;
+      this.#byValue.set(value, content);
     }
     entry.layouts.set(key, layout);
     this.#size++;
@@ -429,7 +475,17 @@ export class LayoutCache {
       this.#size--;
     }
     this.#own(owner, content, layout);
-    return layout;
+    return layout.withColor(style.color);
+  }
+
+  /** Drops a content's entry. */
+  #drop(content: TextContent): void {
+    const entry = this.#entries.get(content);
+    if (!entry) return;
+    this.#entries.delete(content);
+    this.#size -= entry.layouts.size;
+    if (entry.value !== undefined && this.#byValue.get(entry.value) === content)
+      this.#byValue.delete(entry.value);
   }
 
   /** Notes that an element shows `content`; drops its contents beyond the last few. */
@@ -444,24 +500,16 @@ export class LayoutCache {
     if (own.contents[own.contents.length - 1] === content) return;
     own.contents = own.contents.filter((c) => c !== content);
     own.contents.push(content);
-    while (own.contents.length > CONTENTS_PER_OWNER) {
-      const old = own.contents.shift()!;
-      const entry = this.#entries.get(old);
-      if (entry) {
-        this.#entries.delete(old);
-        this.#size -= entry.layouts.size;
-      }
-    }
+    while (own.contents.length > CONTENTS_PER_OWNER) this.#drop(own.contents.shift()!);
   }
 
   /** Drops the quarter of the contents used longest ago. */
   #evict(): void {
     const byAge = [...this.#entries].sort((a, b) => a[1].used - b[1].used);
     const target = Math.floor((this.#limit * 3) / 4);
-    for (const [content, entry] of byAge) {
+    for (const [content] of byAge) {
       if (this.#size <= target) break;
-      this.#entries.delete(content);
-      this.#size -= entry.layouts.size;
+      this.#drop(content);
     }
     // Owners whose last layout went with it keep only a reference to it.
     if (this.#owners.size > this.#limit) this.#owners.clear();
@@ -469,6 +517,7 @@ export class LayoutCache {
 
   clear(): void {
     this.#entries.clear();
+    this.#byValue.clear();
     this.#owners.clear();
     this.#size = 0;
   }

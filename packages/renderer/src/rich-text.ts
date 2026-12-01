@@ -8,7 +8,8 @@
 //
 // The attributes the renderer understands:
 //
-// - On characters: `bold: true`, `italic: true`, `color: "<css colour>"`.
+// - On characters: `bold` and `italic` (true; or false, regular or upright in
+//   a bold or italic style), `color: "<css colour>"`.
 // - On a paragraph's terminating "\n": `list: "bullet" | "ordered"`.
 //
 // A "\n" ends the paragraph before it and carries that paragraph's attributes.
@@ -25,8 +26,10 @@ export type ListKind = "bullet" | "ordered";
 /** A run of characters with one style. */
 export interface TextRun {
   readonly text: string;
-  readonly bold: boolean;
-  readonly italic: boolean;
+  /** Bold or not, or null for the style's. */
+  readonly bold: boolean | null;
+  /** Italic or not, or null for the style's. */
+  readonly italic: boolean | null;
   /** Colour of this run; null for the box's colour. */
   readonly color: string | null;
 }
@@ -64,11 +67,15 @@ interface Attributes {
   readonly [key: string]: unknown;
 }
 
+function flag(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
 function runStyle(attributes: Attributes | undefined): Omit<TextRun, "text"> {
   const color = attributes?.["color"];
   return {
-    bold: attributes?.["bold"] === true,
-    italic: attributes?.["italic"] === true,
+    bold: flag(attributes?.["bold"]),
+    italic: flag(attributes?.["italic"]),
     color:
       typeof color === "string" && color.length > 0 && color.length <= 64 ? color : null,
   };
@@ -157,7 +164,7 @@ export function paragraphText(paragraph: Paragraph): string {
 
 /** The CSS font prefix (style and weight) of a run in a style. */
 export function fontPrefix(style: TextStyle, run?: TextRun): string {
-  const italic = (run?.italic ?? false) || style.italic === true;
-  const bold = (run?.bold ?? false) || style.bold === true;
+  const italic = run?.italic ?? style.italic === true;
+  const bold = run?.bold ?? style.bold === true;
   return `${italic ? "italic " : ""}${bold ? "700" : "400"} `;
 }

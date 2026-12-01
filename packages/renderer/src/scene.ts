@@ -18,9 +18,11 @@ import {
   type DocumentSnapshot,
   type ElementData,
   type ElementId,
+  type Json,
   type Point,
   type Size,
 } from "@galatsa/core";
+import { settingValue } from "@galatsa/extension-api";
 
 /** The parts of an element the renderer draws. */
 export interface SceneElement {
@@ -55,6 +57,13 @@ export interface SceneSource {
   offset(from: ElementId | null, to: ElementId | null): Point;
   /** The element's record, or undefined if there is no such element. */
   element(id: ElementId): SceneElement | undefined;
+  /**
+   * A document setting, for element types whose look the document defines
+   * once for many elements (docs/adr/0023); undefined where the document has
+   * none. Without it, every setting reads as its default. A change of a
+   * setting is reported as a change of the elements that read it.
+   */
+  setting?(key: string): Json | undefined;
 }
 
 /** The asset descriptions the renderer needs: the pixel size of images. */
@@ -70,8 +79,10 @@ export interface SceneAssets {
 export function sceneFromResolver(
   resolver: Resolver,
   element: (id: ElementId) => SceneElement | undefined,
+  setting?: (key: string) => Json | undefined,
 ): SceneSource {
   return {
+    ...(setting ? { setting } : {}),
     children: (parent) => resolver.children(parent),
     parentOf: (id) => resolver.parentOf(id),
     isGone: (id) => resolver.isGone(id),
@@ -87,12 +98,18 @@ export function sceneFromResolver(
  * the document offers a live resolver, and report every element id as changed.
  */
 export function sceneFromSnapshot(
-  snapshot: Pick<DocumentSnapshot, "elements">,
+  snapshot: Pick<DocumentSnapshot, "elements"> &
+    Partial<Pick<DocumentSnapshot, "settings">>,
 ): SceneSource {
   const elements = snapshot.elements;
+  const settings = snapshot.settings;
   const resolver = new Resolver(lookupFromRecord(elements));
-  return sceneFromResolver(resolver, (id) =>
-    Object.hasOwn(elements, id) ? elements[id] : undefined,
+  return sceneFromResolver(
+    resolver,
+    (id) => (Object.hasOwn(elements, id) ? elements[id] : undefined),
+    settings
+      ? (key) => settingValue(Object.hasOwn(settings, key) ? settings[key] : undefined)
+      : undefined,
   );
 }
 

@@ -28,10 +28,11 @@ import {
   resizeElement,
   type DocumentUndoManager,
 } from "@galatsa/core/ydoc";
-import type {
-  CommandOutcome,
-  EditorHost,
-  TextEditTarget,
+import {
+  documentSettings,
+  type CommandOutcome,
+  type EditorHost,
+  type TextEditTarget,
 } from "@galatsa/extension-api/editing";
 import type { ContributionId, Shortcut } from "@galatsa/extension-api";
 import { BASICS } from "@galatsa/extension-basics";
@@ -328,7 +329,7 @@ export class TextEditController {
     const type = host.elementType(record.type);
     const editing = type?.editing;
     if (!type || !editing?.textEditing) return null;
-    const read = host.read(record);
+    const read = host.read(record, documentSettings({ doc: this.#host.doc }));
     if (read === undefined) return null;
     const size = record.size ?? { w: 0, h: 0 };
     const target = editing.textEditing(read.model, { id, w: size.w, h: size.h });

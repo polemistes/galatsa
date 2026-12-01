@@ -96,10 +96,14 @@ const LIMIT = 100_000;
  * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
  * background (docs/adr/0021) took the whole player to 352 kB, and slides
  * that follow any element and the overview slide (docs/adr/0020) with
- * them to 363 kB; its ceiling is 370 kB until the budget is decided.
+ * them to 363 kB; frame styles (docs/adr/0022) and text styles
+ * (docs/adr/0023: the document's settings for element types, the styles,
+ * layouts kept without their colour) took the core to 175.7 kB and the
+ * whole player to 371.7 kB (measured 2026-12-01), and the ceilings were
+ * raised to 180 kB and 380 kB until the budget is decided.
  */
-const PLAYER_CORE_CEILING = 175_000;
-const PLAYER_CEILING = 370_000;
+const PLAYER_CORE_CEILING = 180_000;
+const PLAYER_CEILING = 380_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

@@ -8,7 +8,12 @@
 import type { ElementId } from "@galatsa/core";
 import { roots } from "@galatsa/core/ydoc";
 import { SHAPE_INSERT, SHAPE_TYPE, shapeExtension } from "@galatsa/extension-shape";
-import { TEXT_COMMANDS, TEXT_TYPE, textExtension } from "@galatsa/extension-text";
+import {
+  STYLE_PANELS,
+  TEXT_COMMANDS,
+  TEXT_TYPE,
+  textExtension,
+} from "@galatsa/extension-text";
 import { describe, expect, it } from "vitest";
 import { loadExtensions } from "../extensions.ts";
 import { testEditor, testI18n } from "../test-support.ts";
@@ -20,7 +25,9 @@ import {
   PROPERTIES_LIMIT,
   propertiesHint,
   propertiesModel,
+  runAction,
 } from "./properties.ts";
+import { changePanelField, panelFields } from "./panel-fields.ts";
 
 function setup(mode: "quick" | "advanced" = "quick") {
   const i18n = testI18n();
@@ -216,6 +223,74 @@ describe("the properties panel", () => {
     expect(hint()).toBe("tooMany");
     editor.services.selection.set(many.slice(0, 2));
     expect(hint()).toBeNull();
+  });
+});
+
+describe("a type's commands and panels of fields (docs/adr/0023)", () => {
+  it("shows a type's commands as buttons, greyed out where they would be refused", () => {
+    const { editor } = setup();
+    const text = editor.run<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0, text: "a" });
+    if (!text.ok) throw new Error("no text");
+    editor.services.selection.set([text.value]);
+    const [section] = propertiesModel(editor);
+    expect(section!.fields[0]!.key).toBe("style");
+    const enabled = () =>
+      Object.fromEntries(
+        propertiesModel(editor)[0]!.actions.map((a) => [a.command, a.enabled]),
+      );
+    expect(enabled()).toEqual({
+      [TEXT_COMMANDS.resetToStyle]: false,
+      [TEXT_COMMANDS.editStyle]: true,
+      [TEXT_COMMANDS.updateStyle]: false,
+    });
+    changeField(
+      editor,
+      section!.fields.find((f) => f.key === "fontSize")!,
+      30,
+    );
+    expect(enabled()).toEqual({
+      [TEXT_COMMANDS.resetToStyle]: true,
+      [TEXT_COMMANDS.editStyle]: true,
+      [TEXT_COMMANDS.updateStyle]: true,
+    });
+    const reset = propertiesModel(editor)[0]!.actions[0]!;
+    const steps = editor.undo.undoStack.length;
+    expect(runAction(editor, propertiesModel(editor)[0]!, reset).ok).toBe(true);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(enabled()[TEXT_COMMANDS.resetToStyle]).toBe(false);
+  });
+
+  it("reads a panel's fields from the document, and changes them as one step each", () => {
+    const { editor } = setup();
+    const text = editor.run<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0, text: "a" });
+    if (!text.ok) throw new Error("no text");
+    editor.services.selection.set([text.value]);
+    const edit = propertiesModel(editor)[0]!.actions.find(
+      (a) => a.command === TEXT_COMMANDS.editStyle,
+    )!;
+    runAction(editor, propertiesModel(editor)[0]!, edit);
+    const panel = editor.host
+      .panels(editor.mode)
+      .find((p) => p.id === STYLE_PANELS.body)!;
+    expect(editor.services.panels.isOpen(panel.id)).toBe(true);
+    const context = editor.host.commands.context(editor.environment(), panel.extension);
+    const fields = () => panelFields(editor, panel, context);
+    expect(fields().map((f) => [f.key, f.value])).toEqual([
+      ["body.fontFamily", "sans"],
+      ["body.fontSize", 24],
+      ["body.bold", false],
+      ["body.italic", false],
+      ["body.color", "#1e293b"],
+      ["body.align", "left"],
+    ]);
+    const steps = editor.undo.undoStack.length;
+    const size = fields().find((f) => f.key === "body.fontSize")!;
+    expect(changePanelField(editor, size, 30).ok).toBe(true);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(fields().find((f) => f.key === "body.fontSize")!.value).toBe(30);
+    // The text follows its style: the size field of its properties shows it.
+    const field = propertiesModel(editor)[0]!.fields.find((f) => f.key === "fontSize")!;
+    expect(field.value).toBe(30);
   });
 });
 

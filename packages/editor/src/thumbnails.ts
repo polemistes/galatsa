@@ -10,6 +10,7 @@
 // hides may have changed).
 
 import type { LiveResolver } from "@galatsa/core";
+import { roots } from "@galatsa/core/ydoc";
 import type { Fill, Label, ViewHost } from "@galatsa/extension-api";
 import type { ThumbnailService } from "@galatsa/extension-api/editing";
 import type { MessageValues } from "@galatsa/i18n";
@@ -20,7 +21,7 @@ import {
   type ThumbnailScheduler,
 } from "@galatsa/renderer";
 import type * as Y from "yjs";
-import { EditorScene } from "./scene-source.ts";
+import { EditorScene, elementsReading } from "./scene-source.ts";
 
 export interface EditorThumbnailOptions {
   readonly doc: Y.Doc;
@@ -63,6 +64,20 @@ export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbna
         made.changed([...changes.added, ...changes.changed, ...changes.removed]),
       ),
     );
+    // Elements whose look the document's settings define (the text styles,
+    // docs/adr/0023) change with those settings.
+    const settings = roots(options.doc).settings;
+    const settingsChanged = (event: Y.YMapEvent<unknown>): void => {
+      const ids = elementsReading(
+        options.doc,
+        options.live,
+        options.host,
+        event.keysChanged,
+      );
+      if (ids.length > 0) made.changed(ids);
+    };
+    settings.observe(settingsChanged);
+    stops.push(() => settings.unobserve(settingsChanged));
     // Slides and paths are not elements: their changes come as updates.
     const update = (): void => made.refreshAll();
     options.doc.on("update", update);

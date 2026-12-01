@@ -7,7 +7,9 @@ app): on an empty document, the text tool makes a text box and starts
 editing; typed text, Space and Shift+1 go into the text and do not move the
 camera; Enter makes a paragraph and the box grows; Ctrl+Z takes the typing
 back and Ctrl+Shift+Z brings it again; Escape ends editing and selects the
-box; Enter edits it again.
+box; Enter edits it again. Then the text styles (docs/adr/0023): "Change the
+style …" in the properties, and the size typed in the style's panel makes
+the text larger with its box, as one undo step.
 
 It uses the window, server and event loop of editor_check.py. Run it without
 a visible window, from the repository root:
@@ -46,6 +48,12 @@ base.PROBE = """
   const lines = edit ? [...edit.children].map((p) => p.textContent) : null;
   const canvas = document.querySelector(".galatsa-canvas canvas");
   const rect = canvas.getBoundingClientRect();
+  const box = (selector) => {
+    const el = document.querySelector(selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
   return JSON.stringify({
     texts,
     lines,
@@ -55,6 +63,9 @@ base.PROBE = """
     steps: editor.undo.undoStack.length,
     camera: [editor.camera.cx, editor.camera.cy, editor.camera.zoom],
     canvas: { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
+    editStyle: box('[data-command="galatsa.text/edit-style"]'),
+    styleSize: box('[data-key="body.fontSize"] input'),
+    bodySize: editor.doc.getMap("settings").get("galatsa.text.style.body.fontSize") ?? null,
   });
 })()
 """
@@ -122,6 +133,31 @@ def scenario():
     yield ("wait", 300)
     state = yield ("probe",)
     assert state["steps"] >= steps + 1, state
+
+    # The text styles: "Change the style …" opens the body text's panel, and a
+    # size typed there makes the text and its box larger, as one undo step.
+    # Escape ended editing and selected the box: its properties are shown.
+    assert state["selection"] == [state["texts"][0]["id"]], state
+    assert state["editStyle"] is not None, state
+    button = state["editStyle"]
+    yield at(button["x"] - ox, button["y"] - oy)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 400)
+    state = yield ("probe",)
+    assert state["styleSize"] is not None, state
+    h1 = state["texts"][0]["h"]
+    steps = state["steps"]
+    field = state["styleSize"]
+    yield at(field["x"] - ox, field["y"] - oy)
+    yield ("xdo", ["click", "1"])
+    yield ("xdo", ["key", "ctrl+a"])
+    yield ("xdo", ["type", "--delay", "40", "48"])
+    yield ("xdo", ["key", "Return"])
+    yield ("wait", 400)
+    state = yield ("probe",)
+    assert state["bodySize"] == 48, state
+    assert state["texts"][0]["h"] > h1 * 1.9, state
+    assert state["steps"] == steps + 1, state
 
 
 base.scenario = scenario

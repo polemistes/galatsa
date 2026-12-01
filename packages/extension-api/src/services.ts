@@ -14,6 +14,7 @@ import type {
   Rect,
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
+import type { TextContent, TextStyle } from "./draw.ts";
 import type { ContributionId, ExtensionId, Label, Mode } from "./ids.ts";
 import type { MotionPreference } from "./transition.ts";
 
@@ -109,6 +110,15 @@ export interface TextEditingService {
   current(): TextEditingState | null;
   /** Moves the caret or the selection in the text being edited. */
   select(index: number, length: number): void;
+  /**
+   * How tall text is when laid out in `style` at `width` (world units), as
+   * the renderer lays it out (docs/adr/0011): what a command that changes
+   * how text looks without editing it uses to fit the box's height to the
+   * text (docs/adr/0023). With the element's id: where the fonts are not
+   * loaded yet, the height is a guess, and the element is fitted again (not
+   * as an undo step) once they are.
+   */
+  height(content: TextContent, style: TextStyle, width: number, id?: ElementId): number;
 }
 
 /** How an element is drawn during a gesture, instead of what the document says. */

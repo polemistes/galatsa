@@ -64,12 +64,17 @@ function charRuns(text: string, index: number, length: number): Array<[number, n
   return out;
 }
 
-/** Whether every character (not "\n") in the range has `key` set to true; false for none. */
+/**
+ * Whether every character (not "\n") in the range is `key` (bold, italic):
+ * set to true, or not set to false where the whole text is (`base`, the
+ * text's own or its style's). False for no characters.
+ */
 export function allHave(
   ytext: Y.Text,
   index: number,
   length: number,
   key: string,
+  base = false,
 ): boolean {
   let at = 0;
   let any = false;
@@ -82,10 +87,29 @@ export function allHave(
     for (let i = 0; i < s.length; i++, at++) {
       if (at < index || at >= end || s[i] === "\n") continue;
       any = true;
-      if (op.attributes?.[key] !== true) return false;
+      const value = op.attributes?.[key];
+      if (!(value === true || (value !== false && base))) return false;
     }
   }
   return any;
+}
+
+/** Whether any character (not "\n") has one of these attributes set. */
+export function hasCharAttributes(ytext: Y.Text, keys: readonly string[]): boolean {
+  for (const op of ytext.toDelta() as Array<{
+    insert: unknown;
+    attributes?: Record<string, unknown>;
+  }>) {
+    if (op.attributes === undefined) continue;
+    if (typeof op.insert === "string" && !/[^\n]/.test(op.insert)) continue;
+    if (
+      keys.some(
+        (key) => op.attributes![key] !== undefined && op.attributes![key] !== null,
+      )
+    )
+      return true;
+  }
+  return false;
 }
 
 /** Sets character attributes on the range, leaving every "\n" alone. */

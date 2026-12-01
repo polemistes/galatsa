@@ -4,11 +4,12 @@
 // viewing part by name and shares its model type. See
 // docs/adr/0005-extension-interface.md, section 3.
 
-import type { ElementData, Rect } from "@galatsa/core";
+import type { ElementData, Rect, Size } from "@galatsa/core";
 import type { ElementBox, ElementTypeView } from "./element-type.ts";
 import type { TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
 import type { ContributionId, ExtensionId } from "./ids.ts";
+import type { EditorServices } from "./services.ts";
 
 /** What the user may do to an element besides moving, stacking, grouping and deleting it. */
 export interface ElementCapabilities {
@@ -75,6 +76,22 @@ export interface ElementTypeEditing<M> {
    * field marked `quick` is shown in quick mode too.
    */
   readonly properties?: readonly FieldDefinition<M>[];
+  /**
+   * Commands the properties panel shows as buttons under the type's fields
+   * (docs/adr/0023), run with `{ ids }`, the elements the fields are shown
+   * for. A button is shown where the command is offered in the mode, labelled
+   * with the command's label, and greyed out where the command would not be
+   * accepted for those elements.
+   */
+  readonly actions?: readonly ContributionId[];
+  /**
+   * The size an element takes for how it looks now, where that can change
+   * without its data being edited (docs/adr/0023): it was pasted into a
+   * document whose settings it reads, or those settings changed. A text's
+   * height follows its lines. Undefined keeps the size. `services` measures
+   * text (`services.text.height`, with the element's id).
+   */
+  fitSize?(model: M, box: ElementBox, services: EditorServices): Size | undefined;
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;

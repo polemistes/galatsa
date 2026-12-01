@@ -154,6 +154,9 @@ class HidingScene implements SceneSource {
   element(id: ElementId) {
     return this.#base.element(id);
   }
+  setting(key: string) {
+    return this.#base.setting?.(key);
+  }
 }
 
 interface Watch {

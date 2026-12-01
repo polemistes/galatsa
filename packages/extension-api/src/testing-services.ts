@@ -175,6 +175,17 @@ export function createTestServices(
       select: (index, length) => {
         if (state.text) state.text = { ...state.text, index, length };
       },
+      // An estimate: one line per paragraph, as the fake drawing context lays out.
+      height: (content, style) => {
+        const text =
+          typeof content === "string"
+            ? content
+            : content.delta
+                .map((op) => (typeof op.insert === "string" ? op.insert : " "))
+                .join("");
+        const lines = text.replace(/\n$/, "").split("\n").length;
+        return lines * style.fontSize * (style.lineHeight ?? 1.2);
+      },
     },
     preview: {
       show: (changes) => {

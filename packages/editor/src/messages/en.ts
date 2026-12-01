@@ -193,6 +193,9 @@ export default {
   "background.lockedFrame":
     "That cannot be done: the frame “{name}” is locked. Unlock it first (right-click the frame and choose “Unlock”).",
   "background.refused": "That could not be done.",
+  // Panels of fields (docs/adr/0023)
+  "panel.close": "Close",
+  "properties.unknown": "Another value",
 
   // Frame styles: the heading of a frame's properties.
   "properties.frame": "Frame",

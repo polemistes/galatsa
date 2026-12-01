@@ -14,7 +14,15 @@ import {
 } from "@galatsa/extension-api";
 import type { BundleKey } from "@galatsa/i18n";
 import { textMessages } from "./messages/index.ts";
-import { LINE_HEIGHT, drawnAlign, readText, type TextModel } from "./model.ts";
+import {
+  LINE_HEIGHT,
+  STYLE_SETTING_PREFIX,
+  drawnAlign,
+  styleIdOf,
+  readText,
+  type TextLook,
+  type TextModel,
+} from "./model.ts";
 
 export * from "./model.ts";
 export { textMessages } from "./messages/index.ts";
@@ -23,14 +31,16 @@ export function textLabel(key: BundleKey<typeof textMessages>): Label {
   return messageKey(textMessages, key);
 }
 
-/** The style the renderer lays a text box out with. */
-export function styleOf(model: TextModel): TextStyle {
+/** The style the renderer lays a text box out with: the same in the editor and the player. */
+export function styleOf(look: TextLook): TextStyle {
   return {
-    fontFamily: model.fontFamily,
-    fontSize: model.fontSize,
-    color: model.color,
-    align: drawnAlign(model),
+    fontFamily: look.fontFamily,
+    fontSize: look.fontSize,
+    color: look.color,
+    align: drawnAlign(look),
     lineHeight: LINE_HEIGHT,
+    bold: look.bold,
+    italic: look.italic,
   };
 }
 
@@ -38,7 +48,11 @@ export const textView = defineElementView<TextModel>({
   name: "text",
   label: textLabel("name"),
   typeVersion: 1,
-  read: (data, _typeVersion, report) => readText(data, report),
+  // The styles are the document's (docs/adr/0023): a change of a style
+  // draws the texts of that style again: each reads its own style only.
+  settings: [STYLE_SETTING_PREFIX],
+  settingsOf: (model) => [`${STYLE_SETTING_PREFIX}${styleIdOf(model)}.`],
+  read: (data, _typeVersion, report, settings) => readText(data, report, settings),
   draw(model, ctx, box) {
     if (ctx.detail === "box") {
       // A few pixels tall: a faint bar in the text colour stands in for the text.
