@@ -239,6 +239,45 @@ describe("an undo held back from taking an element out of another user's delete"
 });
 
 describe("an undo that would put what the user sees under another user's delete", () => {
+  // A puts a frame N around X, which is in frame C, and moves N. B deletes C,
+  // having seen the frame but not the move, so N and X survive. A undoes the
+  // move and the frame, before or after receiving the delete.
+  for (const aware of [false, true])
+    for (const clients of BOTH)
+      it(`gives the same whether the undo is made ${aware ? "after" : "before"} the delete arrives (clients ${clients.join("/")})`, () => {
+        const { a, b, sync } = pair(clients);
+        const c = a.frame(0, 0, 500, 500);
+        const x = a.shape(10, 10, 10, 10, c);
+        sync();
+        const n = a.must<ElementId>(BASICS.frame, { ids: [x] });
+        sync();
+        b.must(BASICS.delete, { ids: [c] });
+        a.must(BASICS.move, { ids: [n], dx: 5, dy: 0 });
+        if (aware) sync();
+        a.must(BASICS.undo);
+        a.must(BASICS.undo);
+        sync();
+        for (const user of [a, b]) {
+          const r = user.resolver();
+          expect([r.isGone(c), r.isGone(n), r.isGone(x), r.parentOf(x)]).toEqual([
+            true,
+            true,
+            false,
+            c,
+          ]);
+        }
+        b.must(BASICS.undo);
+        sync();
+        for (const user of [a, b]) {
+          const r = user.resolver();
+          expect([r.isGone(c), r.isGone(x), r.logicalParentOf(x)]).toEqual([
+            false,
+            false,
+            c,
+          ]);
+        }
+      });
+
   // The undo is done, and its work is recorded on what it would hide.
   it("keeps a group and its members, in the deleted container's place, and the other user's undo gives the container back with them", () => {
     for (const clients of BOTH) {

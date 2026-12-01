@@ -13,6 +13,12 @@
 // aware, works on the wrapper, so it and what is in it survive the delete.
 // Then both undo and redo, with syncs and a little other work in between.
 //
+// A second kind of scenario reaches "out of a delete: held back" the same
+// way: B deletes the wrapper itself, or one of the things in it, and A does
+// not work on the wrapper. A's undos would then take things out of B's
+// delete, and are held back, in part or in whole; later undos and redos have
+// to cope with what that leaves in the undo history.
+//
 // Checked at every undo and redo, against the document of the user who makes
 // it (as in concurrent.test.ts, rules 2, 3 and 5):
 //
@@ -97,7 +103,7 @@ function checkedHistory(me: BasicsSetup, other: BasicsSetup, command: string): v
   ).toEqual([]);
 }
 
-function scenario(seed: number): void {
+function scenario(seed: number, deleted: "container" | "wrapper"): void {
   withSeed(seed, () => {
     const docA = new Y.Doc();
     // The order of the client ids decides who wins a concurrent write.
@@ -175,21 +181,33 @@ function scenario(seed: number): void {
     if (chance(0.2)) other(0, 1);
     sync();
 
-    // B deletes C, or the frame around it. A, not yet aware, works on the
-    // wrapper, and sometimes on something in it.
-    b.run(BASICS.delete, { ids: [outer !== null && chance(0.3) ? outer : c] });
-    if (chance(0.2)) other(1, 1);
-    const work = int(4);
-    if (work === 0) a.run(BASICS.move, { ids: [wrapper], dx: 5, dy: 0 });
-    else if (work === 1) a.run(BASICS.rename, { id: wrapper, name: "N" });
-    else if (work === 2) a.run(BASICS.lock, { ids: [wrapper] });
-    else {
-      a.run(BASICS.move, { ids: [wrapper], dx: 5, dy: 0 });
-      a.run(BASICS.move, { ids: [wrapper], dx: -5, dy: 0 });
+    if (deleted === "wrapper") {
+      // B deletes the wrapper, or one of the things in it. A, not yet aware,
+      // sometimes works on one of those.
+      const target = chance(0.6) ? wrapper : chosen[int(chosen.length)]!;
+      b.run(BASICS.delete, { ids: [target] });
+      if (chance(0.2)) other(1, 1);
+      if (chance(0.25))
+        a.run(BASICS.move, { ids: [chosen[int(chosen.length)]!], dx: 1, dy: 1 });
+      if (chance(0.15)) other(0, 1);
+      sync();
+    } else {
+      // B deletes C, or the frame around it. A, not yet aware, works on the
+      // wrapper, and sometimes on something in it.
+      b.run(BASICS.delete, { ids: [outer !== null && chance(0.3) ? outer : c] });
+      if (chance(0.2)) other(1, 1);
+      const work = int(4);
+      if (work === 0) a.run(BASICS.move, { ids: [wrapper], dx: 5, dy: 0 });
+      else if (work === 1) a.run(BASICS.rename, { id: wrapper, name: "N" });
+      else if (work === 2) a.run(BASICS.lock, { ids: [wrapper] });
+      else {
+        a.run(BASICS.move, { ids: [wrapper], dx: 5, dy: 0 });
+        a.run(BASICS.move, { ids: [wrapper], dx: -5, dy: 0 });
+      }
+      if (chance(0.15)) a.run(BASICS.move, { ids: [chosen[0]!], dx: 1, dy: 1 });
+      if (chance(0.15)) other(0, 1);
+      sync();
     }
-    if (chance(0.15)) a.run(BASICS.move, { ids: [chosen[0]!], dx: 1, dy: 1 });
-    if (chance(0.15)) other(0, 1);
-    sync();
 
     // Then mostly undo and redo.
     for (let i = 10 + int(25); i > 0; i--) {
@@ -215,14 +233,15 @@ function scenario(seed: number): void {
   });
 }
 
-describe("two users, a wrapper that survives a delete, and undo", () => {
-  it(`nothing deleted by the other comes back, and nothing is hidden by the other's delete (seeds ${SEEDS[0]} to ${SEEDS[SEEDS.length - 1]})`, () => {
-    for (const seed of SEEDS) {
-      try {
-        scenario(seed);
-      } catch (error) {
-        throw new Error(`seed ${seed}: ${String(error)}`, { cause: error });
+describe("two users, a wrapper, a delete, and undo", () => {
+  for (const deleted of ["container", "wrapper"] as const)
+    it(`nothing deleted by the other comes back, and nothing is hidden by the other's delete, when the other deletes the ${deleted} (seeds ${SEEDS[0]} to ${SEEDS[SEEDS.length - 1]})`, () => {
+      for (const seed of SEEDS) {
+        try {
+          scenario(seed, deleted);
+        } catch (error) {
+          throw new Error(`seed ${seed}: ${String(error)}`, { cause: error });
+        }
       }
-    }
-  }, 600_000);
+    }, 600_000);
 });
