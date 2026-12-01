@@ -28,7 +28,8 @@
 // a paste never lands in one frame while showing in another.
 //
 // "Paste" in the menu of empty canvas puts it at the point clicked instead,
-// its upper left corner there, in the frame on top at its centre.
+// its upper left corner there, in the frame the point is in (worked out in
+// that frame's space, so that it is exact at any zoom).
 
 import type { ElementId, Point, Rect } from "@galatsa/core";
 import { topFrameAt, type OpenFrame } from "@galatsa/extension-basics";
@@ -71,11 +72,16 @@ export interface PasteInput {
   /** What the camera shows, in root space; null when there is no screen. */
   readonly view: Rect | null;
   /**
-   * A point the user chose (root space): "Paste" in the menu of empty
-   * canvas. The fragment's upper left corner goes there, into the frame it
-   * shows in, whatever is selected.
+   * A point the user chose: "Paste" in the menu of empty canvas, in the
+   * space of the frame there (`space`, null for the canvas), which is exact
+   * at any zoom where root space is not. The fragment's upper left corner
+   * goes there, into that frame, whatever is selected.
    */
-  readonly at?: Point;
+  readonly at?: {
+    readonly space: ElementId | null;
+    readonly x: number;
+    readonly y: number;
+  };
 }
 
 /** The paste command's `parent`, `dx` and `dy`. */
@@ -145,13 +151,14 @@ export function pasteTarget(input: PasteInput): PasteTarget {
       ? atCopy
       : moved(bounds, scene.offset(origin.container, null));
 
-  // At a point the user chose: there, in the frame it shows in.
-  if (input.at !== undefined && bounds !== null) {
-    const there = { x: input.at.x, y: input.at.y, w: bounds.w, h: bounds.h };
-    const into = topFrameAt(input.frames, centre(there));
-    const o = scene.offset(into, null);
-    return { parent: into, dx: there.x - bounds.x - o.x, dy: there.y - bounds.y - o.y };
-  }
+  // At a point the user chose: there, in the frame there, reckoned in that
+  // frame's space (positions plus the offset are in the parent's space).
+  if (input.at !== undefined && bounds !== null && open(input.at.space))
+    return {
+      parent: input.at.space,
+      dx: input.at.x - bounds.x,
+      dy: input.at.y - bounds.y,
+    };
 
   let parent: ElementId | null | undefined;
   /** Where it lands before it is fitted to what can be seen (root space). */

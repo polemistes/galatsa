@@ -70,10 +70,12 @@
   }
 
   /** A change: a colour through its drag (committed once), anything else at once. */
-  function change(field: PropertyField, value: Json): void {
-    if (field.control.kind === "color" || field.control.kind === "fill")
+  function change(field: PropertyField, value: Json): boolean {
+    if (field.control.kind === "color" || field.control.kind === "fill") {
       colorDrag.commit(field, value);
-    else changeField(editor, field, value);
+      return true;
+    }
+    return changeField(editor, field, value).ok;
   }
 </script>
 

@@ -277,7 +277,8 @@ export class LockedError extends Error {
 }
 
 /**
- * How scaling elements by `factor` about `anchor` (root space) changes them,
+ * How scaling elements by `factor` about `anchor` (in root space, or in the
+ * space of the container `space`, since 1.17) changes them,
  * keeping proportions: every element inside a scaled group or frame is scaled
  * with it, also what is still shown inside a dissolved group or a deleted frame
  * in it. An element whose size may not change (a placeholder) keeps its size
@@ -290,6 +291,7 @@ export function planScale(
   ids: readonly ElementId[],
   anchor: Point,
   factor: number,
+  space?: ElementId | null,
 ): ScaleStep[] {
   if (!Number.isFinite(factor) || factor <= 0) throw new Error("factor must be positive");
   const r = new Resolver(yLookup(ctx.doc));
@@ -348,8 +350,15 @@ export function planScale(
   };
   for (const id of chosen) {
     if (inside(id)) continue;
-    const origin = r.spaceOrigin(r.parentOf(id));
-    visit(id, { x: anchor.x - origin.x, y: anchor.y - origin.y });
+    if (space === undefined) {
+      const origin = r.spaceOrigin(r.parentOf(id));
+      visit(id, { x: anchor.x - origin.x, y: anchor.y - origin.y });
+    } else {
+      // From the anchor's space to the element's parent's, through their
+      // nearest common container: exact deep in a frame (docs/adr/0026).
+      const d = r.offset(space, r.parentOf(id));
+      visit(id, { x: anchor.x + d.x, y: anchor.y + d.y });
+    }
   }
   return steps;
 }

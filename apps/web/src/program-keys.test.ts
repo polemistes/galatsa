@@ -15,6 +15,8 @@ import {
   problemText,
   reachability,
   programBindings,
+  TOOL_KEYS,
+  toolKeyFor,
   unreached,
 } from "@galatsa/editor";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
@@ -74,6 +76,14 @@ describe("the program's commands", () => {
 });
 
 describe("the program's default keys", () => {
+  it("name the tools' own keys of tools the program has", () => {
+    const tools = program()
+      .tools("advanced")
+      .map((t) => t.id);
+    const stale = TOOL_KEYS.filter((entry) => !tools.some((id) => toolKeyFor(entry, id)));
+    expect(stale).toEqual([]);
+  });
+
   it("do not collide, and are not the browser's", () => {
     const problems = checkShortcuts(programBindings(program()));
     expect(problems.map(problemText)).toEqual([]);

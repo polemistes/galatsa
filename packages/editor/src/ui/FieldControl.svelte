@@ -38,7 +38,8 @@
     label: string;
     t: (key: string, values?: Record<string, string | number>) => string;
     palette: readonly FillColor[];
-    onchange: (value: Json) => void;
+    /** False when the change was refused: a number box then shows the value again. */
+    onchange: (value: Json) => boolean | void;
     onpreview?: (value: Json) => void;
     oncancel?: () => void;
     onpalette?: (index: number, color: FillColor) => void;
@@ -51,12 +52,20 @@
 
   function setNumber(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
-    if (input.value.trim() === "" || control.kind !== "number") return;
+    if (control.kind !== "number") return;
+    const shown = (): void => {
+      input.value = mixed || typeof value !== "number" ? "" : String(value);
+    };
     const number = Number(input.value);
-    if (!Number.isFinite(number)) return;
-    onchange(
+    if (input.value.trim() === "" || !Number.isFinite(number)) {
+      shown();
+      return;
+    }
+    const accepted = onchange(
       Math.min(control.max ?? Infinity, Math.max(control.min ?? -Infinity, number)),
     );
+    // Refused (a width of 0, a locked element): the value as it is.
+    if (accepted === false) shown();
   }
 
   function setChoice(event: Event): void {

@@ -151,6 +151,9 @@ export {
   checkShortcuts,
   problemText,
   programBindings,
+  TEXT_KEYS,
+  TOOL_KEYS,
+  toolKeyFor,
   type KeyBinding,
   type ShortcutProblem,
 } from "./shortcut-check.ts";

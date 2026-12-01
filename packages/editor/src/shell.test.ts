@@ -158,6 +158,16 @@ describe("the command search", () => {
     expect(editor.tools.current).toBe(tool.id);
   });
 
+  it("greys out Paste until a copy left something to paste", () => {
+    const editor = make();
+    const paste = () => searchEntries(editor).find((e) => e.id === BASICS.paste)!;
+    expect(paste().enabled).toBe(false);
+    const a = rect(editor, 10, 10, 20, 20);
+    editor.services.selection.set([a]);
+    expect(editor.clipboardCopy()).toBe(true);
+    expect(paste().enabled).toBe(true);
+  });
+
   it("does not run what cannot run now", () => {
     const editor = make();
     const group = searchEntries(editor).find((e) => e.id === BASICS.group)!;
@@ -227,6 +237,98 @@ describe("position, size and rotation", () => {
     expect(placementOf(editor.live, b)?.x).toBe(5);
     editor.undo.undo();
     expect(placementOf(editor.live, b)?.x).toBe(50);
+  });
+
+  it("scales a group deep in a frame about its own corner, exactly", () => {
+    for (const key of ["w", "h"] as const) {
+      const editor = make();
+      const f = frame(editor, 2 ** 40, 2 ** 40, 1e-3, 1e-3);
+      const a = rect(editor, 1e-5, 2e-5, 3e-5, 2e-5, f);
+      const b = rect(editor, 6e-5, 2e-5, 4e-5, 2e-5, f);
+      must(editor, BASICS.group, { ids: [a, b] });
+      const group = editor.live.logicalParentOf(a)!;
+      editor.services.selection.set([group]);
+      const before = placementOf(editor.live, group)!;
+      const field = placementModel(editor)!.section.fields.find((x) => x.key === key)!;
+      expect(changeField(editor, field, before[key] * 2).ok).toBe(true);
+      const after = placementOf(editor.live, group)!;
+      // The corner stays, to a millionth of the group's size.
+      expect(Math.abs(after.x - before.x)).toBeLessThan(before.w * 1e-6);
+      expect(Math.abs(after.y - before.y)).toBeLessThan(before.h * 1e-6);
+      expect(after.w / before.w).toBeCloseTo(2, 9);
+      expect(after.h / before.h).toBeCloseTo(2, 9);
+    }
+  });
+
+  it("refuses a size of 0 or less, and values beyond the precision budget", () => {
+    const editor = make();
+    const a = rect(editor, 10, 20, 30, 40);
+    editor.services.selection.set([a]);
+    const field = (k: string) =>
+      placementModel(editor)!.section.fields.find((f) => f.key === k)!;
+    const before = steps(editor);
+    for (const [k, value] of [
+      ["w", 0],
+      ["w", -5],
+      ["h", 0],
+      ["x", 1e308],
+      ["w", 1e300],
+      ["y", Number.NaN],
+    ] as const)
+      expect(changeField(editor, field(k), value).ok).toBe(false);
+    expect(steps(editor)).toBe(before);
+    expect(placementOf(editor.live, a)).toMatchObject({ x: 10, y: 20, w: 30, h: 40 });
+  });
+
+  it("shows positions in different containers as mixed", () => {
+    const editor = make();
+    const f = frame(editor, 300, 200, 400, 300);
+    const inside = rect(editor, 20, 30, 40, 50, f);
+    const outside = rect(editor, 20, 30, 40, 50);
+    editor.services.selection.set([inside, outside]);
+    const fields = placementModel(editor)!.section.fields;
+    expect(fields.find((x) => x.key === "x")!.mixed).toBe(true);
+    expect(fields.find((x) => x.key === "y")!.mixed).toBe(true);
+    expect(fields.find((x) => x.key === "w")).toMatchObject({ mixed: false, value: 40 });
+  });
+
+  it("rounds a turn before it is shown: 359.996° is 0°", () => {
+    const editor = make();
+    const a = rect(editor, 10, 20, 30, 40);
+    must(editor, BASICS.rotate, { ids: [a], rot: (359.996 * Math.PI) / 180 });
+    editor.services.selection.set([a]);
+    const field = placementModel(editor)!.section.fields.find(
+      (x) => x.key === "rotation",
+    )!;
+    expect(field.value).toBe(0);
+  });
+
+  it("greys out the side of a group that is 0, and not the other", () => {
+    const editor = make();
+    const a = rect(editor, 10, 20, 30, 0);
+    const b = rect(editor, 50, 20, 30, 0);
+    must(editor, BASICS.group, { ids: [a, b] });
+    editor.services.selection.set([editor.live.logicalParentOf(a)!]);
+    const fields = placementModel(editor)!.section.fields;
+    expect(fields.find((x) => x.key === "h")!.disabled).toBe(true);
+    expect(fields.find((x) => x.key === "w")!.disabled).toBe(false);
+  });
+
+  it("sets 500 elements in one reading of the document, quickly", () => {
+    const editor = make();
+    const ids = Array.from({ length: 500 }, (_, i) =>
+      rect(editor, (i % 25) * 40, Math.floor(i / 25) * 40, 30, 30),
+    );
+    editor.services.selection.set(ids);
+    const field = placementModel(editor)!.section.fields.find((x) => x.key === "y")!;
+    const before = steps(editor);
+    const start = performance.now();
+    expect(changeField(editor, field, 7).ok).toBe(true);
+    const took = performance.now() - start;
+    expect(steps(editor)).toBe(before + 1);
+    expect(ids.every((id) => placementOf(editor.live, id)!.y === 7)).toBe(true);
+    // Was 0.9 s through one move per element; generous for a busy machine.
+    expect(took).toBeLessThan(400);
   });
 
   it("keeps a value deep in a frame exact, where root space would not", () => {
@@ -329,6 +431,25 @@ describe("paste at a point", () => {
     expect(made).not.toBe(a);
     expect(editor.live.logicalParentOf(made)).toBe(f);
     expect(editor.live.positionIn(made, null)).toEqual({ x: 450, y: 350 });
+  });
+
+  it("is exact deep in a frame far from the origin, at any zoom", () => {
+    for (const zoom of [1e6, 2 ** 32, 1e12]) {
+      const editor = make();
+      const f = frame(editor, 2 ** 40, 2 ** 40, 1, 1);
+      const a = rect(editor, 0.5, 0.5, 1e-10, 1e-10, f);
+      editor.services.camera.set({ space: f, cx: 0.5, cy: 0.5, zoom });
+      const z = editor.camera.zoom;
+      editor.services.selection.set([a]);
+      expect(editor.clipboardCopy()).toBe(true);
+      expect(editor.clipboardPaste(undefined, { x: 300, y: 200 })).toBe(true);
+      const made = editor.selection[0]!;
+      expect(editor.live.logicalParentOf(made)).toBe(f);
+      const at = editor.live.positionIn(made, f);
+      // Within a hundredth of a pixel of the point.
+      expect(Math.abs((at.x - (0.5 + (300 - 500) / z)) * z)).toBeLessThan(0.01);
+      expect(Math.abs((at.y - (0.5 + (200 - 400) / z)) * z)).toBeLessThan(0.01);
+    }
   });
 });
 

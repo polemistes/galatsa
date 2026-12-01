@@ -337,7 +337,9 @@
       {editor}
       onclose={() => {
         editor.services.panels.close(COMMAND_SEARCH);
-        editor.focusCanvas();
+        // Back to the text being edited, if one is; otherwise the canvas.
+        if (editor.textEdit.id !== null) editor.textEdit.focus();
+        else editor.focusCanvas();
       }}
     />
   {/if}

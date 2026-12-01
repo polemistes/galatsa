@@ -97,7 +97,7 @@ import {
   documentPalette,
 } from "./background.ts";
 import { ContextMenu } from "./context-menu.ts";
-import { pasteTarget, type PasteTarget } from "./paste-target.ts";
+import { pasteTarget, type PasteInput, type PasteTarget } from "./paste-target.ts";
 import { CameraControl } from "./camera-control.ts";
 import { screenToWorld, type ScreenSize } from "./camera.ts";
 import { documentAssets } from "./images.ts";
@@ -1245,6 +1245,11 @@ export class Editor {
     });
   }
 
+  /** Whether a copy in this editor left something to paste (what Paste in the command search pastes). */
+  get hasClipboard(): boolean {
+    return this.#clipboard !== null;
+  }
+
   /**
    * The browser's copy event: copies the selection, onto `target` (the
    * event's clipboard data) and into the editor's memory, with where it was
@@ -1275,7 +1280,12 @@ export class Editor {
    */
   clipboardPaste(content?: ClipboardContent, at?: Point): boolean {
     if (!this.#inputEnabled) return false;
-    const world = at === undefined ? undefined : this.screenToWorld(at);
+    // The point in the space of the frame there: exact at any zoom.
+    const place = at === undefined ? undefined : this.canvasPlace(at);
+    const world =
+      place === undefined
+        ? undefined
+        : { space: place.frame, x: place.local.x, y: place.local.y };
     if (content === undefined) {
       if (this.#clipboard === null) return false;
       return this.#paste(this.#clipboard.fragment, this.#clipboard.origin, world).ok;
@@ -1297,7 +1307,11 @@ export class Editor {
   }
 
   /** Pastes a fragment (still unchecked) where it was copied from, within the limits. */
-  #paste(fragment: unknown, origin: ClipboardOrigin | null, at?: Point): CommandOutcome {
+  #paste(
+    fragment: unknown,
+    origin: ClipboardOrigin | null,
+    at?: PasteInput["at"],
+  ): CommandOutcome {
     if (!withinLimits(fragment)) {
       this.#notify(PASTE_PROBLEMS["too-large"]);
       return { ok: false, reason: "disabled" };
@@ -1346,7 +1360,11 @@ export class Editor {
   }
 
   /** Where a paste lands: the rule of paste-target.ts (docs/adr/0014). */
-  #pasteTarget(raw: unknown, origin: ClipboardOrigin | null, at?: Point): PasteTarget {
+  #pasteTarget(
+    raw: unknown,
+    origin: ClipboardOrigin | null,
+    at?: PasteInput["at"],
+  ): PasteTarget {
     const { fragment } = readFragment(raw);
     const roots = fragment?.roots ?? [];
     const last = this.#lastPaste;

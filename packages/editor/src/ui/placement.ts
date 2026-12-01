@@ -20,16 +20,13 @@
 
 import type { ElementId, Json } from "@galatsa/core";
 import type { Label } from "@galatsa/extension-api";
-import {
-  elementFacts,
-  type Control,
-  type ElementCapabilities,
-} from "@galatsa/extension-api/editing";
+import { elementFacts, type Control } from "@galatsa/extension-api/editing";
 import type { Editor } from "../editor.ts";
 import {
   PLACEMENT_KEYS,
   SHELL,
   placementOf,
+  placementPlan,
   type Placement,
   type PlacementKey,
 } from "../shell-commands.ts";
@@ -49,8 +46,9 @@ const LABELS: { readonly [key in PlacementKey]: Label } = {
 const CONTROLS: { readonly [key in PlacementKey]: Control } = {
   x: { kind: "number" },
   y: { kind: "number" },
-  w: { kind: "number", min: 0 },
-  h: { kind: "number", min: 0 },
+  // No minimum: a value of 0 or less is refused, not clamped to 0.
+  w: { kind: "number" },
+  h: { kind: "number" },
   rotation: { kind: "number", unit: "editor:placement.degrees" },
 };
 
@@ -96,17 +94,17 @@ export function placementModel(editor: Editor): PlacementModel | null {
     shown.push(id);
   }
   const ctx = { doc: editor.doc };
-  const capabilities: ElementCapabilities[] = shown.map((id) => {
+  const turning = shown.every((id) => {
     try {
-      return editor.host.capabilities(elementFacts(ctx, id));
+      return editor.host.capabilities(elementFacts(ctx, id)).rotate;
     } catch {
-      return { resize: false, rotate: false, editContent: false };
+      return false;
     }
   });
-  const turning = capabilities.every((c) => c.rotate);
   const quantum = quantumOf(placements);
-  const lockedEach = shown.map((id) => r.isLocked(id));
-  const locked = lockedEach.some((l) => l);
+  const locked = shown.some((id) => r.isLocked(id));
+  // Positions in different containers' spaces are not one value.
+  const oneSpace = placements.every((p) => p.space === placements[0]!.space);
   const allIds = [...shown];
   const fields = PLACEMENT_KEYS.filter((key) => key !== "rotation" || turning).map(
     (key) => {
@@ -121,8 +119,9 @@ export function placementModel(editor: Editor): PlacementModel | null {
         command: SHELL.setPlacement,
         ids: allIds,
         value: first as Json,
-        mixed: values.some((v) => v !== first),
-        disabled: !canChange(key, lockedEach, placements, capabilities),
+        mixed:
+          values.some((v) => v !== first) || ((key === "x" || key === "y") && !oneSpace),
+        disabled: !canChange(editor, key, shown, first),
       };
     },
   );
@@ -139,29 +138,29 @@ export function placementModel(editor: Editor): PlacementModel | null {
 }
 
 /**
- * Whether the field's change would be accepted for every element, as the
- * basics decide it: nothing locked (itself or by a container), and for the
- * size and the turn, what the element's type allows. Read from the
- * resolver and the types, not by asking the commands, which resolve the
- * document anew each time: with 500 elements selected that took a frame's
- * time on every change.
+ * Whether the field's change would be accepted for every element: the
+ * placement command's own plan for a value that differs from the first
+ * element's, read from the editor's live resolver (one reading, however
+ * many elements are selected). Refused for a locked element, a type that
+ * may not be resized or turned, and a group's side that is 0.
  */
 function canChange(
+  editor: Editor,
   key: PlacementKey,
-  locked: readonly boolean[],
-  placements: readonly Placement[],
-  capabilities: readonly ElementCapabilities[],
+  ids: readonly ElementId[],
+  first: number,
 ): boolean {
-  if (locked.some((l) => l)) return false;
-  switch (key) {
-    case "x":
-    case "y":
-      return true;
-    case "w":
-    case "h":
-      // A group is scaled; what in it may not be resized moves along.
-      return placements.every((p, i) => p.group || capabilities[i]!.resize);
-    case "rotation":
-      return capabilities.every((c) => c.rotate);
-  }
+  const probe =
+    key === "rotation"
+      ? first + 1
+      : key === "w" || key === "h"
+        ? first * 2 || 1
+        : first + 1;
+  return (
+    placementPlan({ doc: editor.doc, extensions: editor.host }, editor.live, {
+      ids: [...ids],
+      key,
+      value: probe,
+    }) !== undefined
+  );
 }

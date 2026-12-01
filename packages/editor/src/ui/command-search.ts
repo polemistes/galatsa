@@ -13,6 +13,10 @@
 // offset, a field's value) are not: their tool, panel or field reaches them.
 // A command that is offered only on empty canvas runs there at the middle of
 // the visible area.
+// While a text is edited, only what runs without ending the editing is
+// offered (undo, redo, zoom, the text's own commands, saving), and no tools.
+// Paste pastes what the last copy in this editor left; it is greyed out
+// when there is none.
 //
 // Plain TypeScript over the editor, tested in Node; CommandSearch.svelte
 // draws it.
@@ -98,8 +102,11 @@ export function searchEntries(editor: Editor): SearchEntry[] {
   const ids = editor.selection;
   const args = ids.length > 0 ? { ids: [...ids] } : undefined;
   const out: SearchEntry[] = [];
+  // While a text is edited, what runs without ending it (docs/adr/0026).
+  const editing = editor.textEdit.id !== null;
   for (const command of registry.list(editor.mode)) {
     if (!searchable(command, actions) || !registry.isVisible(command.id, env)) continue;
+    if (editing && !editor.textEdit.allows(command.id)) continue;
     const atCanvas = !runsWithSelection(command, actions);
     let enabled: boolean;
     if (atCanvas)
@@ -109,7 +116,8 @@ export function searchEntries(editor: Editor): SearchEntry[] {
       );
     // Whether the clipboard holds something is not known without reading
     // it, as in the context menu.
-    else if (command.id === BASICS.paste) enabled = !registry.gestureActive(env);
+    else if (command.id === BASICS.paste)
+      enabled = editor.hasClipboard && !registry.gestureActive(env);
     else enabled = editor.isEnabled(command.id, args);
     out.push({
       kind: "command",
@@ -121,16 +129,17 @@ export function searchEntries(editor: Editor): SearchEntry[] {
       atCanvas,
     });
   }
-  for (const tool of editor.tools.available())
-    out.push({
-      kind: "tool",
-      id: tool.id,
-      label: tool.definition.label,
-      description: tool.definition.description ?? null,
-      shortcut: shortcuts.get(tool.id) ?? null,
-      enabled: true,
-      atCanvas: false,
-    });
+  if (!editing)
+    for (const tool of editor.tools.available())
+      out.push({
+        kind: "tool",
+        id: tool.id,
+        label: tool.definition.label,
+        description: tool.definition.description ?? null,
+        shortcut: shortcuts.get(tool.id) ?? null,
+        enabled: true,
+        atCanvas: false,
+      });
   return out;
 }
 

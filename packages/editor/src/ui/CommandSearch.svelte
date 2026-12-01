@@ -120,8 +120,16 @@
     close();
   }}
   onclick={(event) => {
-    // A click beside the box, on the backdrop, closes it.
-    if (event.target === dialog) close();
+    // A click beside the box, on the backdrop, closes it; one on its edge
+    // (the dialog itself, inside its box) does not.
+    if (event.target !== dialog || dialog === undefined) return;
+    const box = dialog.getBoundingClientRect();
+    const inside =
+      event.clientX >= box.left &&
+      event.clientX <= box.right &&
+      event.clientY >= box.top &&
+      event.clientY <= box.bottom;
+    if (!inside) close();
   }}
 >
   <input

@@ -27,6 +27,7 @@
 
 import { normalizeShortcut, type Mode, type Shortcut } from "@galatsa/extension-api";
 import { PLAYER_KEYS } from "@galatsa/player";
+import { allowedWhileEditing } from "./text-edit.ts";
 import {
   platformShortcut,
   shortcutCandidates,
@@ -49,6 +50,12 @@ export interface KeyBinding {
    * keys): only the browser's keys are checked for it.
    */
   readonly own?: boolean;
+  /**
+   * A tool's own key, which the tool takes before the keyboard map
+   * (`TOOL_KEYS`): the keyboard map's targets it takes on purpose. It is
+   * checked against the map's keys and the browser's, not pressed.
+   */
+  readonly shadows?: readonly string[];
 }
 
 export type ShortcutProblem =
@@ -343,17 +350,28 @@ function optionChar(index: number, shift: boolean): string {
   return String.fromCodePoint((shift ? 0x2260 : 0x2200) + index);
 }
 
-function letters(mac: boolean): { [code: string]: KeyChars } {
+function letters(
+  mac: boolean,
+  altGr: { readonly [letter: string]: string } = {},
+): { [code: string]: KeyChars } {
   const out: { [code: string]: KeyChars } = {};
   [...LETTERS].forEach((letter, i) => {
+    const alt = altGr[letter];
     out[`Key${letter.toUpperCase()}`] = {
       plain: letter,
       shift: letter.toUpperCase(),
-      ...(mac ? { alt: optionChar(i, false), shiftAlt: optionChar(i, true) } : {}),
+      ...(mac
+        ? { alt: optionChar(i, false), shiftAlt: optionChar(i, true) }
+        : alt !== undefined
+          ? { alt }
+          : {}),
     };
   });
   return out;
 }
+
+/** AltGr with a letter on a Norwegian keyboard on Windows and Linux: € and µ. */
+const NO_PC_ALTGR_LETTERS = { e: "€", m: "µ" };
 
 /** Keys with a name, the same on every layout. */
 const NAMED = [
@@ -516,7 +534,7 @@ export const LAYOUTS: readonly Layout[] = [
     name: "Norwegian, Windows and Linux",
     platform: PC,
     altGr: true,
-    keys: { ...letters(false), ...table(NO_PC_ROWS), ...named() },
+    keys: { ...letters(false, NO_PC_ALTGR_LETTERS), ...table(NO_PC_ROWS), ...named() },
   },
   {
     name: "US, macOS",
@@ -697,7 +715,29 @@ export function checkShortcuts(bindings: readonly KeyBinding[]): ShortcutProblem
     if (isAltKey(platformShortcut(binding.shortcut, PC)!))
       problems.push({ kind: "alt", shortcut: binding.shortcut, target: binding.target });
 
-  const mapped = valid.filter((b) => b.own !== true);
+  // A tool's own keys: only what it takes on purpose from the keyboard map.
+  const toolKeys = valid.filter((b) => b.shadows !== undefined);
+  for (const key of toolKeys)
+    for (const [name, platform] of PLATFORMS) {
+      const s = platformShortcut(key.shortcut, platform)!;
+      const seen = new Set<string>();
+      for (const other of valid) {
+        if (other.shadows !== undefined || other.own === true) continue;
+        if (other.context !== key.context || other.target === key.target) continue;
+        if (platformShortcut(other.shortcut, platform) !== s) continue;
+        if (key.shadows!.includes(other.target) || seen.has(other.target)) continue;
+        seen.add(other.target);
+        problems.push({
+          kind: "duplicate",
+          context: key.context,
+          platform: name,
+          shortcut: s,
+          targets: [key.target, other.target],
+        });
+      }
+    }
+
+  const mapped = valid.filter((b) => b.own !== true && b.shadows === undefined);
   const contexts = [...new Set(mapped.map((b) => b.context))];
   for (const context of contexts) {
     const own = mapped.filter((b) => b.context === context);
@@ -793,20 +833,125 @@ export const EDITOR_KEYS: readonly {
   { shortcut: "Mod+x", target: "editor:cut" },
 ];
 
+/**
+ * Keys a text being edited reads itself, besides the commands that run
+ * while it is edited (`allowedWhileEditing`): Escape ends the editing,
+ * Shift+F10 and the menu key open the element's menu, and the browser's own
+ * editing of the text takes Enter, select all and the clipboard keys.
+ */
+export const TEXT_KEYS: readonly {
+  readonly shortcut: string;
+  readonly target: string;
+}[] = [
+  { shortcut: "Escape", target: "text:end" },
+  { shortcut: "Shift+F10", target: "text:menu" },
+  { shortcut: "ContextMenu", target: "text:menu" },
+  { shortcut: "Enter", target: "text:new-line" },
+  { shortcut: "Mod+a", target: "text:select-all" },
+  { shortcut: "Mod+c", target: "text:copy" },
+  { shortcut: "Mod+x", target: "text:cut" },
+  { shortcut: "Mod+v", target: "text:paste" },
+];
+
+const ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] as const;
+const PANS = [
+  "editor.navigation/pan-left",
+  "editor.navigation/pan-right",
+  "editor.navigation/pan-up",
+  "editor.navigation/pan-down",
+];
+
+/**
+ * The tools' own keys, which a tool reads before the keyboard map
+ * (`ToolHandler.keyDown`), as the tools' code has them, with the targets of
+ * the keyboard map each one takes on purpose and when. A tool id ending in
+ * "/*" stands for every tool of that extension. Kept by hand: a change of a
+ * tool's keys belongs here too.
+ */
+export const TOOL_KEYS: readonly {
+  readonly tool: string;
+  readonly shortcut: string;
+  readonly when: string;
+  readonly shadows?: readonly string[];
+}[] = [
+  {
+    tool: "galatsa.select/select",
+    shortcut: "Escape",
+    when: "cancels a drag, hides the padlock, clears the selection",
+  },
+  {
+    tool: "galatsa.select/select",
+    shortcut: "Enter",
+    when: "while the padlock is shown: unlocks",
+    shadows: ["editor:edit-text"],
+  },
+  ...ARROWS.flatMap((arrow, i) => [
+    {
+      tool: "galatsa.select/select",
+      shortcut: arrow,
+      when: "while something is selected: nudges it",
+      shadows: [PANS[i]!],
+    },
+    {
+      tool: "galatsa.select/select",
+      shortcut: `Shift+${arrow}`,
+      when: "while something is selected: nudges it ten times as far",
+    },
+  ]),
+  { tool: "galatsa.select/frame", shortcut: "Escape", when: "cancels a drag, or ends" },
+  { tool: "galatsa.shape/*", shortcut: "Escape", when: "while drawing: cancels" },
+  { tool: "galatsa.image/crop-tool", shortcut: "Escape", when: "cancels, or ends" },
+  {
+    tool: "galatsa.image/crop-tool",
+    shortcut: "Enter",
+    when: "ends cropping",
+    shadows: ["editor:edit-text"],
+  },
+  { tool: "galatsa.routes/edit-path", shortcut: "Escape", when: "cancels, or ends" },
+  {
+    tool: "galatsa.routes/edit-path",
+    shortcut: "Mod+a",
+    when: "does nothing: select all would select what is not shown",
+    shadows: ["galatsa.basics/select-all"],
+  },
+  ...["Delete", "Backspace"].map((shortcut) => ({
+    tool: "galatsa.routes/edit-path",
+    shortcut,
+    when: "deletes the free area under the pointer",
+    shadows: ["galatsa.basics/delete"],
+  })),
+];
+
+/** Whether a tool id is one a `TOOL_KEYS` entry is for. */
+export function toolKeyFor(entry: { readonly tool: string }, tool: string): boolean {
+  return entry.tool.endsWith("/*")
+    ? tool.startsWith(entry.tool.slice(0, -1))
+    : entry.tool === tool;
+}
+
 interface Contribution {
   readonly id: string;
   readonly definition: { readonly shortcuts?: readonly string[] };
 }
 
-/** What the check needs of an editor host: its commands and tools per mode. */
+/**
+ * What the check needs of an editor host: its commands and tools per mode,
+ * and the extensions whose element types are edited as text.
+ */
 export interface KeySource {
   readonly commands: { list(mode: Mode): readonly Contribution[] };
   tools(mode: Mode): readonly Contribution[];
+  elementViews(): readonly { readonly id: string; readonly extension: string }[];
+  elementType(
+    type: string,
+  ): { readonly editing?: { readonly textEditing?: unknown } | undefined } | undefined;
 }
 
 /**
  * Every default key of the program: per mode, the commands', the tools' and
- * the editor's own on the canvas; and the presentation's.
+ * the editor's own on the canvas, the tools' own keys, and what a text being
+ * edited reads (for each extension whose texts are edited in place); and the
+ * presentation's.
  */
 export function programBindings(
   host: KeySource,
@@ -822,6 +967,30 @@ export function programBindings(
       for (const shortcut of tool.definition.shortcuts ?? [])
         out.push({ shortcut, target: tool.id, context });
     for (const key of EDITOR_KEYS) out.push({ ...key, context });
+    const tools = host.tools(mode);
+    for (const entry of TOOL_KEYS)
+      for (const tool of tools)
+        if (toolKeyFor(entry, tool.id))
+          out.push({
+            shortcut: entry.shortcut,
+            target: `${tool.id} (${entry.shortcut})`,
+            context,
+            shadows: entry.shadows ?? [],
+          });
+    const textExtensions = new Set(
+      host
+        .elementViews()
+        .filter((view) => host.elementType(view.id)?.editing?.textEditing !== undefined)
+        .map((view) => view.extension),
+    );
+    for (const extension of textExtensions) {
+      const text = `text of ${extension} (${mode})`;
+      for (const command of host.commands.list(mode))
+        if (allowedWhileEditing(command.id, extension))
+          for (const shortcut of command.definition.shortcuts ?? [])
+            out.push({ shortcut, target: command.id, context: text });
+      for (const key of TEXT_KEYS) out.push({ ...key, context: text });
+    }
   }
   for (const key of playerKeys) {
     // "+" alone is not a shortcut's spelling; no browser key is a bare +.

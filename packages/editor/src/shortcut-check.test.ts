@@ -119,14 +119,58 @@ describe("the check of default shortcuts", () => {
     expect(
       [...presses(mac)].some((p) => p.code === "KeyZ" && p.altKey && p.key !== "z"),
     ).toBe(true);
+    // AltGr+E gives € on a Norwegian keyboard on Windows and Linux.
+    expect(
+      all.some((p) => p.code === "KeyE" && p.altGraph && !p.shiftKey && p.key === "€"),
+    ).toBe(true);
+  });
+
+  it("finds a tool's own key that takes a key of the keyboard map not on purpose", () => {
+    const tool = (shortcut: string, shadows: string[]): KeyBinding => ({
+      shortcut,
+      target: "tool (key)",
+      context: "canvas",
+      shadows,
+    });
+    const map = bind(["ArrowLeft", "pan-left"], ["Mod+g", "group"]);
+    // Taken on purpose.
+    expect(checkShortcuts([...map, tool("ArrowLeft", ["pan-left"])])).toEqual([]);
+    // Not.
+    const problems = checkShortcuts([...map, tool("Mod+G", [])]);
+    expect(problems.map((p) => p.kind)).toEqual(["duplicate", "duplicate"]);
+    // A tool's key is checked against the browser's keys too.
+    expect(checkShortcuts([tool("Mod+t", [])]).map((p) => p.kind)).toContain("browser");
   });
 });
 
 describe("the editor's keys", () => {
   it("pass the check with the extensions of the tests", () => {
     const { editor } = testEditor();
-    const problems = checkShortcuts(programBindings(editor.host));
+    const bindings = programBindings(editor.host);
+    const problems = checkShortcuts(bindings);
     editor.dispose();
     expect(problems.map(problemText)).toEqual([]);
+    // The tools' own keys and a text being edited are among them.
+    expect(bindings.some((b) => b.target === "galatsa.select/select (ArrowLeft)")).toBe(
+      true,
+    );
+    expect(
+      bindings.some((b) => b.context.startsWith("text of ") && b.target === "text:end"),
+    ).toBe(true);
+  });
+
+  it("find a key of a text being edited that would end the editing's own", () => {
+    const text = (shortcut: string, target: string): KeyBinding => ({
+      shortcut,
+      target,
+      context: "text",
+    });
+    // A command on Mod+A while a text is edited would meet the browser's
+    // select all of the text.
+    expect(
+      checkShortcuts([text("Mod+a", "text:select-all"), text("Mod+A", "bold")]).map(
+        (p) => p.kind,
+      ),
+    ).toContain("duplicate");
   });
 });
