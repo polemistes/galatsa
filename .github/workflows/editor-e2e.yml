@@ -6,14 +6,16 @@
 #
 # Two jobs:
 # - "editor" must pass: the main flow (main-flow.spec.ts: text, shape and
-#   image, a path of three slides, saved, opened and presented), the
-#   development page (editor.spec.ts) and the shape tools, in all three
-#   browsers; and the web edition without a network in Chromium and Firefox.
-# - "all" runs every editor test in all three browsers, for information:
-#   most have not been run in WebKit before, so a failure there does not
-#   fail the workflow (continue-on-error) until they have been seen to pass.
-#   Stored pictures are not compared (--ignore-snapshots): they are made on
-#   one machine and kept to it (tests/e2e/README.md, "Pictures").
+#   image, a path of three slides, saved, opened and presented) and the
+#   editor's tests that have been seen to pass in all three browsers; and
+#   the web edition without a network in Chromium and Firefox.
+# - "all" runs every editor test in all three browsers, for information, so
+#   a failure there does not fail the workflow (continue-on-error). Faults of
+#   the program that a test meets in one browser or on one system are marked
+#   with test.fail (tests/e2e/known-bugs.ts). Stored pictures are not
+#   compared (--ignore-snapshots): they are made on one machine and kept to
+#   it (tests/e2e/README.md, "Pictures"). The traces of failed tests are
+#   kept as an artifact.
 
 name: editor-e2e
 
@@ -34,7 +36,7 @@ jobs:
   editor:
     name: editor (Chromium, Firefox, WebKit)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       # The same pinned actions as check.yml.
       - name: Check out the repository
@@ -57,9 +59,17 @@ jobs:
       - name: Install the browsers and their system libraries
         run: pnpm --filter @galatsa/e2e exec playwright install --with-deps chromium firefox webkit
 
-      # CI=true (set by GitHub) adds the editor-webkit project.
+      # CI=true (set by GitHub) adds the editor-webkit project. The files are
+      # patterns over the path: the "/" keeps "frames.spec.ts" from also
+      # taking path-panel-frames.spec.ts.
       - name: Run the main flow and the editor tests
-        run: pnpm --filter @galatsa/e2e exec playwright test main-flow.spec.ts editor.spec.ts shape-tool.spec.ts --project=chromium --project=editor-firefox --project=editor-webkit
+        run: >-
+          pnpm --filter @galatsa/e2e exec playwright test
+          /main-flow.spec.ts /editor.spec.ts /shape-tool.spec.ts /selection.spec.ts
+          /selection-bar.spec.ts /frames.spec.ts /camera.spec.ts /navigation.spec.ts
+          /text-edit.spec.ts /text-styles.spec.ts /text-visual.spec.ts /colors.spec.ts
+          /guides.spec.ts /recovery.spec.ts /language.spec.ts /shell.spec.ts
+          --project=chromium --project=editor-firefox --project=editor-webkit
 
       # The production build without a network, its manifest and a new
       # version (docs/adr/0027); it builds the web app itself.
@@ -96,3 +106,11 @@ jobs:
       # (the "editor" job runs it) and without comparing stored pictures.
       - name: Run every editor test
         run: pnpm --filter @galatsa/e2e exec playwright test --project=chromium --project=editor-firefox --project=storage-firefox --project=editor-webkit --ignore-snapshots --grep-invert "the web edition without a network"
+
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-traces
+          path: tests/e2e/test-results/
+          retention-days: 7

@@ -56,18 +56,35 @@ env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a \
 
 Each prints `done: every step passed` and exits with 0, or says which step
 failed. They take `E2E_WEB_PORT` (and `storage_check.py` `E2E_BENCH_PORT`).
+Xvfb's screen is 640 x 480 unless told otherwise; the windows are larger, so
+give it room when a check needs the whole window:
+`xvfb-run -a -s "-screen 0 1600x1000x24"`.
 
 ### In GitHub
 
 `.github/workflows/editor-e2e.yml` has two jobs:
 
-- **editor** must pass: the main flow, the development page and the shape
-  tools in Chromium, Firefox and WebKit, and the built web edition without a
-  network in Chromium and Firefox.
+- **editor** must pass: the main flow and the files that have been seen to
+  pass in Chromium, Firefox and WebKit (the list in the workflow), and the
+  built web edition without a network in Chromium and Firefox.
 - **all** runs every editor test in all three browsers, without comparing
-  stored pictures, and does not fail the workflow. Most of the tests have
-  not been run in WebKit before; a test that is seen to pass there can move
-  to the **editor** job.
+  stored pictures, and does not fail the workflow; the traces of failed
+  tests are kept as an artifact. A file that is seen to pass there in all
+  three can move to the **editor** job.
+
+### Known faults
+
+A fault of the program that a test meets only in one browser or on one
+system is named in `known-bugs.ts` and the test is marked with
+`test.fail(condition, …)` there, so the run stays green and the mark fails
+as soon as the fault is fixed (then the mark is taken away). Now:
+
+- `THUMBNAILS_STALL`: in WebKit, which has no `requestIdleCallback`,
+  thumbnails stop being drawn once one has taken more than about 10 ms
+  (`routes.spec.ts`, the presenter's notes in `presentation.spec.ts`).
+- `PATH_PANEL_WIDE_FONT`: with a wide system font (DejaVu Sans, on GitHub's
+  Ubuntu runners), the path panel's row of buttons wraps and the list at
+  1280 x 720 no longer has room for three thumbnails (`routes.spec.ts`).
 
 ## The main flows and what covers them
 
