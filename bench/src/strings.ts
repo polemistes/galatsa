@@ -70,10 +70,10 @@ export const STRINGS = {
       pass: boolean,
     ) =>
       `text sharp after stop: ${reported} reported, ${missing} missing, p50 ${ms(p50)}, max ${ms(max)} (target at most 200 ms): ${verdict(pass)}`,
-    memory: (bytes: number, pass: boolean) =>
-      `memory peak (host sampler) ${mb(bytes)} (target at most 1500 MB): ${verdict(pass)}`,
+    memory: (bytes: number) =>
+      `memory peak (host sampler) ${mb(bytes)} (for information, not a target)`,
     memoryUnavailable:
-      "memory: cannot judge without a host memory sampler (the page cannot see the program's memory)",
+      "memory: no host memory sampler (the page cannot see the program's memory)",
     refreshes: (missed: number, ratio: number, long: number) =>
       `on this display: ${missed} frames missed a refresh (${pct(ratio)}), ${long} took over 2.5 refreshes`,
     frame: (

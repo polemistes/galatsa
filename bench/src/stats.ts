@@ -123,8 +123,6 @@ export const TARGETS = {
   stallMs: 100,
   /** Text sharp at most 200 ms after the camera stops, at every stop. */
   textSharpMs: 200,
-  /** Memory of the whole program at most 1.5 GB (10^9 bytes). */
-  memoryBytes: 1.5e9,
 } as const;
 
 /** How far T / refresh may be from a whole number for the display to judge T. */
@@ -235,8 +233,6 @@ export interface VerdictInputs {
       readonly missing: number;
       readonly pass: boolean;
     };
-    /** Null when no host memory sampler was set: the page cannot judge it. */
-    readonly memory: { readonly peakBytes: number | null; readonly pass: boolean | null };
   };
   /**
    * Display-native counts, for this display only: frames longer than 1.5 and 2.5
@@ -255,7 +251,10 @@ export interface VerdictInputs {
   };
   /** engine.load(), which the frame times do not include. */
   readonly loadMs: number;
-  /** Peak from the host's memory sampler only; null without one. */
+  /**
+   * Peak from the host's memory sampler only; null without one. For information,
+   * not a target: it measures mostly the browser and the page's image files.
+   */
   readonly peakMemory: { readonly bytes: number; readonly source: string } | null;
   /** False if something made the run unfit for a decision; see `problems`. */
   readonly valid: boolean;
@@ -283,7 +282,6 @@ export function verdictInputs(input: {
     }
   }
   const text = input.textSharp;
-  const peak = input.peakMemory;
   return {
     refreshIntervalMs: refresh,
     refreshRateHz: 1000 / refresh,
@@ -303,10 +301,6 @@ export function verdictInputs(input: {
         pass:
           text.missing === 0 && text.maxMs !== null && text.maxMs <= TARGETS.textSharpMs,
       },
-      memory: {
-        peakBytes: peak?.bytes ?? null,
-        pass: peak === null ? null : peak.bytes <= TARGETS.memoryBytes,
-      },
     },
     missedRefreshes: countOver(input.frameMs, 1.5 * refresh),
     longRefreshes: countOver(input.frameMs, 2.5 * refresh),
@@ -315,7 +309,7 @@ export function verdictInputs(input: {
     renderMs: frameStats(input.renderMs),
     textSharp: text,
     loadMs: input.loadMs,
-    peakMemory: peak,
+    peakMemory: input.peakMemory,
     valid: input.problems.length === 0,
     problems: input.problems,
   };
@@ -334,10 +328,10 @@ export type TargetId = keyof VerdictInputs["targets"];
 
 export interface VerdictComparison {
   readonly target: TargetId;
-  /** Pass (true), fail (false) or cannot judge (null), per run. */
-  readonly a: boolean | null;
-  readonly b: boolean | null;
-  /** The number the verdict rests on, per run (ratio, count, ms or bytes). */
+  /** Pass (true) or fail (false), per run. */
+  readonly a: boolean;
+  readonly b: boolean;
+  /** The number the verdict rests on, per run (ratio, count or ms). */
   readonly valueA: number | null;
   readonly valueB: number | null;
   readonly same: boolean;
@@ -373,14 +367,12 @@ function targetValue(v: VerdictInputs, target: TargetId): number | null {
       return t.stalls.count;
     case "textSharp":
       return t.textSharp.missing > 0 ? Number.POSITIVE_INFINITY : t.textSharp.maxMs;
-    case "memory":
-      return t.memory.peakBytes;
   }
 }
 
 /**
  * Compares two runs. They agree when they reach the same verdict on every target
- * (pass, fail, or cannot judge). Raw differences of the main numbers are listed
+ * (pass or fail). Raw differences of the main numbers are listed
  * too, each with an allowance of `tolerance` relative or an absolute floor, for
  * judging how steady the meter is; they do not decide.
  */
@@ -389,7 +381,7 @@ export function compareRuns(
   b: VerdictInputs,
   tolerance = 0.05,
 ): Comparison {
-  const targets: TargetId[] = ["frames16_7", "frames33", "stalls", "textSharp", "memory"];
+  const targets: TargetId[] = ["frames16_7", "frames33", "stalls", "textSharp"];
   const verdicts = targets.map((target): VerdictComparison => {
     const passA = a.targets[target].pass;
     const passB = b.targets[target].pass;

@@ -1,6 +1,6 @@
 # @galatsa/bench
 
-A fixed benchmark for rendering engines: a generated scene of 2,000 elements, a fixed camera run over it, and a meter for frame time, memory and text sharpness. Engines implement a small interface (`BenchEngine` in `src/engine.ts`) and run in a browser.
+A fixed benchmark for rendering engines: a generated scene of 2,000 elements, a fixed camera run over it, and a meter for frame time and text sharpness (and memory, for information). Engines implement a small interface (`BenchEngine` in `src/engine.ts`) and run in a browser.
 
 ## Running it
 
@@ -30,12 +30,12 @@ The page has four engines. `renderer` is the real renderer (`@galatsa/renderer`,
 
 - `run(runs, engineId, { capture })`: resolves to `{ results, comparison }`.
 - `events`: every `BenchEvent` so far. Each event is also dispatched on `window` as a `galatsa-bench` CustomEvent with the event as `detail`. Types: `settle-start`, `settle-end`, `calibrate-start`, `calibrate-end`, `load-start`, `load-end`, `run-start`, `hold-start`, `hold-end` (with `frame` and `label`), `run-end`.
-- `setMemorySampler({ source, sample, intervalMs })`: the host's memory sampler. The runner calls `sample()` every `intervalMs` (default 250 ms) from the start of `load()` to the end of the run, and at `load-start`, `load-end`, `run-start`, each `hold-start` and `run-end`, without waiting for the answers; after the run it waits at most 5 seconds for outstanding answers (`memory.external.unanswered` counts the rest). `sample()` must answer quickly and must not block the page. Its peak is the only memory figure the verdict uses.
+- `setMemorySampler({ source, sample, intervalMs })`: the host's memory sampler. The runner calls `sample()` every `intervalMs` (default 250 ms) from the start of `load()` to the end of the run, and at `load-start`, `load-end`, `run-start`, each `hold-start` and `run-end`, without waiting for the answers; after the run it waits at most 5 seconds for outstanding answers (`memory.external.unanswered` counts the rest). `sample()` must answer quickly and must not block the page. Its peak is reported as `peakMemory`, for information.
 - A host that can take screenshots may set `window.galatsaBenchHostCapture = (rect) => Promise<dataUrl | Blob | null>`; capture runs use it for engines without `snapshot()`.
 
 For `measureUserAgentSpecificMemory()` the page must be cross-origin isolated. The harness's Vite server sends `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. A desktop shell that serves the page itself (for example Tauri on Windows, where WebView2 is Chromium) must send the same two headers, or the measurement is reported as unavailable. These figures are informational only (see "Memory").
 
-Risks for the desktop shell, from memory and not checked here: WKWebView on macOS may cap animation frames near 60 Hz by default and at 30 Hz in Low Power Mode (the meter then flags the run); the Tauri configuration that sends COOP and COEP may interfere with its IPC; and a macOS host may not be allowed to read the memory of WebKit's WebContent process, without which the memory target cannot be judged there.
+Risks for the desktop shell, from memory and not checked here: WKWebView on macOS may cap animation frames near 60 Hz by default and at 30 Hz in Low Power Mode (the meter then flags the run); the Tauri configuration that sends COOP and COEP may interfere with its IPC; and a macOS host may not be allowed to read the memory of WebKit's WebContent process, without which the program's memory cannot be reported there.
 
 ## Storage check
 
@@ -102,13 +102,12 @@ Per frame, in `frames` of the JSON result:
 
 `verdictInputs.targets` judges the run against the proposed targets, with `pass: true`, `false`, or `null` where the run cannot tell:
 
-| Target                                           | Field                | Pass when                                                                 |
-| ------------------------------------------------ | -------------------- | ------------------------------------------------------------------------- |
-| 95 % of frames within 16.7 ms (Chromium)         | `targets.frames16_7` | `ratio` at most 0.05                                                      |
-| 95 % of frames within 33 ms (WebKitGTK, Firefox) | `targets.frames33`   | `ratio` at most 0.05                                                      |
-| no frame over 100 ms                             | `targets.stalls`     | `count` 0 (wall clock or work over 100 ms)                                |
-| text sharp within 200 ms after the camera stops  | `targets.textSharp`  | `maxMs` at most 200 and `missing` 0                                       |
-| memory at most 1.5 GB                            | `targets.memory`     | host sampler peak at most 1.5 x 10^9 bytes; `null` without a host sampler |
+| Target                                           | Field                | Pass when                                  |
+| ------------------------------------------------ | -------------------- | ------------------------------------------ |
+| 95 % of frames within 16.7 ms (Chromium)         | `targets.frames16_7` | `ratio` at most 0.05                       |
+| 95 % of frames within 33 ms (WebKitGTK, Firefox) | `targets.frames33`   | `ratio` at most 0.05                       |
+| no frame over 100 ms                             | `targets.stalls`     | `count` 0 (wall clock or work over 100 ms) |
+| text sharp within 200 ms after the camera stops  | `targets.textSharp`  | `maxMs` at most 200 and `missing` 0        |
 
 A frame counts against a frame-time target when its `workMs` is over the target, or when the display shows it later than the target. The display can only judge where the target is a whole number of refresh intervals (within 10 % of one), because a vsync-paced display only shows whole numbers of refreshes: 16.7 ms at 60, 120 and 240 Hz, 33 ms at 60, 120 and 240 Hz. There the threshold sits half a refresh above that number (25 ms for 16.7 ms at 60 Hz, 20.8 ms at 120 Hz; 41.7 ms for 33 ms at 60 Hz), away from the values intervals take. At 75, 100 or 144 Hz a frame shown after two refreshes may have taken more or less than the target, so the target is judged by work alone (`judgedBy: "work only"`), and delays outside the main thread are not counted; `missedRefreshes` still shows them for that display. Each frame check lists `workOver`, `presentedOver` and the thresholds used.
 
@@ -122,7 +121,7 @@ This relies on the engine's word. An engine that zooms with CSS transforms leave
 
 ### Memory
 
-The memory target is judged only from the host's sampler (`setMemorySampler`), the memory of the whole program as the operating system sees it, sampled through the run. The page cannot see that memory: the browser's own figures cover the JavaScript heap and little else (in one run of a canvas engine with a GPU, 9.7 MB from `measureUserAgentSpecificMemory()` against 1,610 MiB of process memory, 984 MiB with the empty engine), so without a host sampler `targets.memory` is `null`. Every engine carries the same baseline of encoded image files in the page: about 395 MB, or 317 MB with `reduced=0`.
+Memory is not a target. The peak from the host's sampler (`setMemorySampler`), the memory of the whole program as the operating system sees it, sampled through the run, is reported as `peakMemory` for information: in a headless browser it measures mostly the browser itself and the page's image files, not the engine. The page cannot see that memory: the browser's own figures cover the JavaScript heap and little else (in one run of a canvas engine with a GPU, 9.7 MB from `measureUserAgentSpecificMemory()` against 1,610 MiB of process memory, 984 MiB with the empty engine), so without a host sampler `peakMemory` is `null`. Every engine carries the same baseline of encoded image files in the page: about 395 MB, or 317 MB with `reduced=0`.
 
 For information only, the result also has `measureUserAgentSpecificMemory()` before load, after load and after the run (Chromium, cross-origin isolated pages only; not in Chromium's separate headless shell; `--enable-blink-features=ForceEagerMeasureMemory` makes it answer at once) and `performance.memory` every 30 frames (Chromium, JavaScript heap only, rounded unless Chromium runs with `--enable-precise-memory-info`). Firefox and WebKitGTK offer neither.
 
