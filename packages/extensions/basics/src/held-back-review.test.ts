@@ -1,30 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What a review of the changes to held-back undos found (docs/adr/0028;
-// holdBack, heldElements and the stack handlers in
-// packages/core/src/ydoc/track.ts), as tests. Each states what should hold,
-// and fails today (`it.fails`); the controls next to them pass.
+// What a second review of held-back undos found (docs/adr/0028; holdBack,
+// release and the stack handlers in packages/core/src/ydoc/track.ts), as
+// tests. Each states what should hold, and failed before the changes that
+// followed it; the controls next to them passed.
 //
 // 1. An older step undone while a newer one is held back, then all redone and
-//    all undone (docs/adr/0001 section 13, item 25). The older step is then
-//    not undone: its key is skipped, or the whole step is. The item says that
-//    nothing in the document is lost. But the step before "put X into frame
-//    F" is usually "make F" (or the same step, for a frame put around X), and
-//    undoing that removes F with what the user sees in it: X goes with it,
-//    although X was there before F. Only this user's redo brings it back.
+//    all undone (docs/adr/0001 section 13, item 25, as it was). The older
+//    step was then not undone: its key was skipped, or the whole step was.
+//    And the step before "put X into frame F" is usually "make F" (or the
+//    same step, for a frame put around X), and undoing that removed F with
+//    what the user saw in it: X went with it, although X was there before F.
+//    Now the held-back step counts as undone with the older one, so the
+//    history is in order; and undoing "make F" removes F alone.
 //
-// 2. A held-back element is kept out of the marks this user's undos write
-//    only while the held-back step is in the undo history (heldElements).
-//    Any other work clears the redo stack, and the step with it. Undoing the
-//    creation of the frame after that lists the element again: the other
-//    user's undo of their delete does not bring it back, and a tidy up makes
-//    that permanent. Nothing on the screen changes for the undoing user at
-//    any of these steps.
+// 2. A held-back element was kept out of the marks this user's undos write
+//    only while the held-back step was in the undo history. Any other work
+//    clears the redo stack, and the step with it. Undoing the creation of
+//    the frame after that listed the element again: the other user's undo of
+//    their delete did not bring it back, and a tidy up made that permanent.
+//    Nothing on the screen changed for the undoing user at any of these
+//    steps. Now the mark of an undone creation lists what was made with the
+//    frame and nothing else, whatever the history holds.
 //
-// 3. The other way round, a held-back redo stays in the undo stack for as
-//    long as the session lasts, and its element is left out of every mark an
-//    undo or redo of this user writes meanwhile: redoing the user's own
-//    delete of the frame it is in does not delete it again.
+// 3. The other way round, a held-back redo stayed in the undo stack for as
+//    long as the session lasted, and its element was left out of every mark
+//    an undo or redo of this user wrote meanwhile: redoing the user's own
+//    delete of the frame it is in did not delete it again. That exception is
+//    gone.
 
 import type { ElementId } from "@galatsa/core";
 import { forkDoc, syncDocs, tidyUp } from "@galatsa/core/ydoc";
@@ -77,7 +80,7 @@ describe("review: an older step undone while a newer one is held back, then all 
       a.must(BASICS.undo);
       a.must(BASICS.undo);
       sync();
-      // Today: X is in the outer frame, and removed with it.
+      // (It was in the outer frame, and removed with it.)
       for (const user of [a, b]) {
         const now = user.resolver();
         expect([now.isGone(x), now.parentOf(x)]).toEqual([false, null]);
@@ -111,7 +114,7 @@ describe("review: an older step undone while a newer one is held back, then all 
       a.must(BASICS.undo); // making W
       expect(a.resolver().parentOf(x)).toBe(f);
       a.must(BASICS.undo); // into F
-      // Today: this press also undoes making F, with X in it.
+      // (This press also undid making F, with X in it.)
       const r = a.resolver();
       expect([a.undo.undoStack.length, r.isGone(f), r.isGone(x), r.parentOf(x)]).toEqual([
         1,
@@ -207,7 +210,7 @@ describe("review: a held-back redo that stays in the undo history", () => {
       a.must(BASICS.undo);
       expect(gone()).toEqual([false, false]);
       a.must(BASICS.redo);
-      // Today: F is gone and X is not.
+      // (F was gone and X was not.)
       expect(gone()).toEqual([true, true]);
     });
 });

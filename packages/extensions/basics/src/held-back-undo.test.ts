@@ -334,3 +334,162 @@ describe("an undo that would put what the user sees under another user's delete"
     }
   });
 });
+
+describe("steps of one element held back one after the other, and then let go", () => {
+  /**
+   * A moves X from the canvas into frame G1, then into G2, then into F. B
+   * deletes F, having seen that: X is deleted with it. A undoes twice (both
+   * held back: X stays in F), and B takes the delete back.
+   */
+  function heldTwice(clients: readonly [number, number]) {
+    const { a, b, sync } = pair(clients);
+    const g1 = a.frame(0, 200, 100, 100);
+    const g2 = a.frame(0, 400, 100, 100);
+    const f = a.frame(200, 0, 100, 100);
+    const x = a.shape(0, 0);
+    for (const target of [g1, g2, f]) a.must(BASICS.reparent, { ids: [x], target });
+    sync();
+    b.must(BASICS.delete, { ids: [f] });
+    sync();
+    const place = () => {
+      sync();
+      const r = a.resolver();
+      expect(b.resolver().parentOf(x)).toBe(r.parentOf(x));
+      return [r.isGone(x), r.parentOf(x)];
+    };
+    a.must(BASICS.undo);
+    expect(place()).toEqual([true, f]);
+    a.must(BASICS.undo);
+    expect(place()).toEqual([true, f]);
+    b.must(BASICS.undo);
+    expect(place()).toEqual([false, f]);
+    return { a, g1, g2, f, place };
+  }
+
+  for (const clients of BOTH) {
+    it(`a third, older step undone over both takes the element to where it was before it, and the history is in order (clients ${clients.join("/")})`, () => {
+      const { a, g1, g2, f, place } = heldTwice(clients);
+      const steps = a.undo.undoStack.length;
+      // The move into G1: X goes from F to the canvas.
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, null]);
+      expect(a.undo.undoStack.length).toBe(steps - 1);
+      for (const container of [g1, g2, f]) {
+        a.must(BASICS.redo);
+        expect(place()).toEqual([false, container]);
+      }
+      expect(a.host.commands.isEnabled(BASICS.redo, a.env())).toBe(false);
+      for (const container of [g2, g1, null]) {
+        a.must(BASICS.undo);
+        expect(place()).toEqual([false, container]);
+      }
+      expect(a.undo.undoStack.length).toBe(steps - 1);
+      for (const container of [g1, g2, f]) {
+        a.must(BASICS.redo);
+        expect(place()).toEqual([false, container]);
+      }
+    });
+
+    it(`redone and undone in turn, each press takes one step (clients ${clients.join("/")})`, () => {
+      const { a, g1, g2, f, place } = heldTwice(clients);
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+      expect(a.host.commands.isEnabled(BASICS.redo, a.env())).toBe(false);
+      for (const container of [g2, g1, null]) {
+        a.must(BASICS.undo);
+        expect(place()).toEqual([false, container]);
+      }
+    });
+
+    it(`one redone, and then undone again over the other (clients ${clients.join("/")})`, () => {
+      const { a, g1, g2, f, place } = heldTwice(clients);
+      // The move into G2 is redone (it changes nothing: X is in F), and
+      // undone again, over the value that holds the move into F back.
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, g1]);
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, g2]);
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+      for (const container of [g2, g1, null]) {
+        a.must(BASICS.undo);
+        expect(place()).toEqual([false, container]);
+      }
+    });
+  }
+});
+
+describe("undoing the making of a frame removes the frame, and nothing that was not made with it", () => {
+  for (const clients of BOTH) {
+    // Yjs does not undo over another user's later write of the same key, also
+    // when that user has taken it back: A's undo cannot move X out again.
+    it(`an element the other user moved out of the frame and back stays where the frame was (clients ${clients.join("/")})`, () => {
+      const { a, b, sync } = pair(clients);
+      const x = b.shape(10, 10);
+      sync();
+      const n = a.must<ElementId>(BASICS.frame, { ids: [x] });
+      sync();
+      b.must(BASICS.reparent, { ids: [x], target: null });
+      b.must(BASICS.undo);
+      sync();
+      const at = a.resolver().worldOrigin(x);
+      expect(a.resolver().parentOf(x)).toBe(n);
+      a.must(BASICS.undo);
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(n), r.isGone(x), r.logicalParentOf(x)]).toEqual([
+          true,
+          false,
+          null,
+        ]);
+        expect(r.worldOrigin(x)).toEqual(at);
+      }
+      // And the frame is around it again when the making is redone.
+      a.must(BASICS.redo);
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(n), r.isGone(x), r.parentOf(x)]).toEqual([false, false, n]);
+      }
+    });
+
+    it(`an element the other user put into the frame stays where the frame was (clients ${clients.join("/")})`, () => {
+      const { a, b, sync } = pair(clients);
+      const n = a.frame(100, 100, 200, 200);
+      sync();
+      const x = b.shape(10, 10, 10, 10, n);
+      const y = b.shape(400, 400);
+      b.must(BASICS.reparent, { ids: [y], target: n });
+      sync();
+      const at = [a.resolver().worldOrigin(x), a.resolver().worldOrigin(y)];
+      // A has seen both in the frame, and undoes making it.
+      a.must(BASICS.undo);
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(n), r.isGone(x), r.isGone(y)]).toEqual([true, false, false]);
+        expect([r.worldOrigin(x), r.worldOrigin(y)]).toEqual(at);
+      }
+    });
+  }
+
+  it("what was pasted in a pasted frame goes with it", () => {
+    const { a } = pair([1, 2]);
+    const n = a.frame(100, 100, 200, 200);
+    a.shape(10, 10, 10, 10, n);
+    const seen = () => a.resolver().drawOrder().length;
+    expect(seen()).toBe(2);
+    const fragment = a.must(BASICS.copy, { ids: [n] });
+    a.must(BASICS.paste, { fragment, parent: null, dx: 300, dy: 0 });
+    expect(seen()).toBe(4);
+    a.must(BASICS.undo);
+    expect(seen()).toBe(2);
+    a.must(BASICS.redo);
+    expect(seen()).toBe(4);
+  });
+});

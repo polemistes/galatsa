@@ -20,6 +20,8 @@
 //    did not apply: they never can again; and
 // 3. rewrites every delete mark the transaction wrote, so that it lists what
 //    the user sees now. This matters when undo or redo puts an old mark back.
+//    (The mark a record was created with, put back by an undo of the
+//    creation, lists the records created with it, and no others.)
 //
 // Work is: a change of a record's content; taking a delete mark off a record
 // (restoring it); and, for a stop, a new visit to it in a route, however the
@@ -659,6 +661,10 @@ function withRebases(
  *    (`withoutMarks`): what those hide goes by the user's own undo. Should
  *    the new revisions not leave every element as it was, shown or deleted
  *    (no case of that is known), the change is held back as in 2 instead.
+ *
+ *    After the two: where the step replaced a value that held a key back for
+ *    newer steps, and was not held back itself, that hold is let go (see
+ *    release).
  * 3. A change of container that would move something visible on the canvas,
  *    although the step writes no position that its place depends on, is done,
  *    but with a rebase that keeps the element where it was on the canvas. An

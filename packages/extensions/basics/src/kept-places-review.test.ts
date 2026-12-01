@@ -2,15 +2,16 @@
 
 // What a review of "kept places, from the top down" found (settleStep rule 3
 // in packages/core/src/ydoc/track.ts; docs/adr/0001 section 13, item 26;
-// docs/adr/0028), as a test that fails today (`it.fails`) and its control.
+// docs/adr/0028), as a test that failed then, and its control.
 //
 // An undo that puts an element back into a container, and that container back
 // into another, keeps both where they are on the canvas: the container's
 // place first, the element's against that. But which elements need their
-// place kept is worked out once, on the document as the undo left it, before
-// any place is kept. An element that happens to be in place at that moment
-// (the other user's moves cancel for it) gets nothing, and is then moved by
-// what keeps the containers above it.
+// place kept was worked out once, on the document as the undo left it, before
+// any place was kept. An element that happened to be in place at that moment
+// (the other user's moves cancel for it) got nothing, and was then moved by
+// what kept the containers above it. Now what has moved is found again after
+// each round of kept places.
 //
 // The step here is made with core operations, as one step that takes a frame,
 // a frame in it and a shape in that out of their containers (the built-in
