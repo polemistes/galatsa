@@ -90,6 +90,21 @@ describe("the padlock on a locked element", () => {
     expect(locked(editor, shape)).toBe(true);
   });
 
+  it("unlocks with Enter while it is shown (docs/adr/0026)", () => {
+    const editor = make();
+    const shape = rect(editor, 100, 200, 200, 100);
+    must(editor, BASICS.lock, { ids: [shape] });
+    // Without the padlock, Enter unlocks nothing.
+    editor.keyDown(key("Enter", { code: "Enter" }));
+    expect(locked(editor, shape)).toBe(true);
+    click(editor, { x: 150, y: 250 });
+    const steps = editor.undo.undoStack.length;
+    editor.keyDown(key("Enter", { code: "Enter" }));
+    expect(locked(editor, shape)).toBe(false);
+    expect(editor.selection).toEqual([shape]);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+  });
+
   it("is hit within its radius only", () => {
     const editor = make();
     const shape = rect(editor, 100, 200, 200, 100);

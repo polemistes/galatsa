@@ -15,7 +15,7 @@ import type { PanelProps } from "@galatsa/editor";
 import { messageKey } from "@galatsa/extension-api";
 import { defineEditExtension, type EditExtension } from "@galatsa/extension-api/editing";
 import type { Component } from "svelte";
-import { routesCommands } from "./commands.ts";
+import { ROUTES, routesCommands } from "./commands.ts";
 import { pathTool } from "./path-tool.ts";
 import RoutesPanel from "./RoutesPanel.svelte";
 import StopPanel from "./StopPanel.svelte";
@@ -164,6 +164,23 @@ export const routesExtension: EditExtension = defineEditExtension({
         location: "side",
         side: "start",
         content: { kind: "custom", binding: "svelte", view: panelView },
+        commands: [
+          ROUTES.addRoute,
+          ROUTES.renameRoute,
+          ROUTES.deleteRoute,
+          ROUTES.addStopFromView,
+          ROUTES.addStopsFromElements,
+          ROUTES.addOverview,
+          ROUTES.addVisit,
+          ROUTES.moveVisit,
+          ROUTES.removeVisit,
+          ROUTES.moveBuild,
+          ROUTES.removeBuild,
+          ROUTES.editPath,
+          ROUTES.setNewFramesAsSlides,
+          ROUTES.goToStop,
+          ROUTES.setScreenFormat,
+        ],
       },
       {
         // The chosen slide, under the properties of the selection.
@@ -173,6 +190,16 @@ export const routesExtension: EditExtension = defineEditExtension({
         location: "side",
         side: "end",
         content: { kind: "custom", binding: "svelte", view: stopView },
+        commands: [
+          ROUTES.renameStop,
+          ROUTES.setStopNotes,
+          ROUTES.setStopSpeed,
+          ROUTES.setVisibility,
+          ROUTES.updateStopView,
+          ROUTES.copyStopForRoute,
+          ROUTES.deleteStop,
+          ROUTES.goToStop,
+        ],
       },
     ],
     tools: [pathTool],

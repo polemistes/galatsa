@@ -209,4 +209,27 @@ export default {
 
   // Frame styles: the heading of a frame's properties.
   "properties.frame": "Frame",
+
+  // The editor shell (docs/adr/0026): the command search, unlocking
+  // everything, and the fields for position, size and rotation.
+  "search.open": "Search for a command",
+  "search.open.description": "Find a command by typing part of its name",
+  "search.label": "Command search",
+  "search.placeholder": "Type part of a command’s name",
+  "search.none": "No command has a name like that.",
+  "search.tool": "Tool",
+  "search.unavailable": "Not available now",
+  "shell.save": "Save",
+  "shell.save.description": "Save to the presentation’s file, or choose one",
+  "shell.unlockAll": "Unlock everything",
+  "shell.unlockAll.description": "Unlock every locked element in the presentation",
+  "placement.set": "Change position or size",
+  "placement.heading": "Position and size",
+  "placement.x": "X",
+  "placement.y": "Y",
+  "placement.w": "Width",
+  "placement.h": "Height",
+  "placement.rotation": "Rotation",
+  "placement.degrees": "°",
+  "placement.locked": "Locked: unlock it to change its position or size.",
 };

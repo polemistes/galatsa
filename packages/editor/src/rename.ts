@@ -14,6 +14,7 @@ import {
   defineViewExtension,
   type EditExtension,
 } from "@galatsa/extension-api/editing";
+import { BASICS } from "@galatsa/extension-basics";
 import type { BundleKey } from "@galatsa/i18n";
 import type { Component } from "svelte";
 import { editorMessages } from "./messages/index.ts";
@@ -68,6 +69,7 @@ export const framesExtension: EditExtension = defineEditExtension({
         quick: true,
         location: "side",
         content: { kind: "custom", binding: "svelte", view: panelView },
+        commands: [BASICS.rename],
       },
     ],
   },

@@ -163,6 +163,17 @@
       : t("editor:toolbar.save"),
   );
 
+  /** The save button's tooltip, with Mod+S, which saves as it does (docs/adr/0026). */
+  const saveTooltip = $derived.by(() => {
+    const shortcut = toolbar.saveShortcut;
+    return shortcut === null
+      ? saveLabel
+      : t("editor:toolbar.tooltip", {
+          label: saveLabel,
+          shortcut: shortcutText(shortcut, editor.platform, (key) => t(key)),
+        });
+  });
+
   function open(): void {
     if (doc.state.status.unsavedToFile) asking = true;
     else void chooseAndOpen();
@@ -249,7 +260,7 @@
     <button
       type="button"
       data-id="editor/save-file"
-      title={saveLabel}
+      title={saveTooltip}
       aria-label={saveLabel}
       disabled={busy}
       onclick={() => void save()}

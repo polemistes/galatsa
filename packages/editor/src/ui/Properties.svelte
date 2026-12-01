@@ -20,7 +20,9 @@
     runAction,
     type PropertyField,
   } from "./properties.ts";
+  import { PLACEMENT_SECTION, placementModel } from "./placement.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
+  import { selectionContentChanges } from "./selection-toolbar.ts";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -28,7 +30,16 @@
   const model = $derived(
     new Watched(editorChanges(editor), () => propertiesModel(editor)),
   );
-  const sections = $derived(model.current);
+  // Position and size first (docs/adr/0026), then the types' fields.
+  // Not read again when the camera moves: nothing in it depends on the view.
+  const placement = $derived(
+    new Watched(selectionContentChanges(editor), () => placementModel(editor)),
+  );
+  const placementNow = $derived(placement.current);
+  const sections = $derived([
+    ...(placementNow === null ? [] : [placementNow.section]),
+    ...model.current,
+  ]);
   const hint = $derived(propertiesHint(editor, sections));
   const palette = $derived(
     new Watched(editorChanges(editor), () => editor.palette.join(" ")),
@@ -59,10 +70,12 @@
   }
 
   /** A change: a colour through its drag (committed once), anything else at once. */
-  function change(field: PropertyField, value: Json): void {
-    if (field.control.kind === "color" || field.control.kind === "fill")
+  function change(field: PropertyField, value: Json): boolean {
+    if (field.control.kind === "color" || field.control.kind === "fill") {
       colorDrag.commit(field, value);
-    else changeField(editor, field, value);
+      return true;
+    }
+    return changeField(editor, field, value).ok;
   }
 </script>
 
@@ -75,7 +88,7 @@
     <p class="hint">{t("editor:properties.noFields")}</p>
   {/if}
   {#each sections as section (section.type)}
-    <section>
+    <section data-type={section.type}>
       <h2>
         {t(section.label)}
         {#if section.ids.length > 1}
@@ -84,6 +97,9 @@
           >
         {/if}
       </h2>
+      {#if section.type === PLACEMENT_SECTION && placementNow?.locked === true}
+        <p class="note">{t("editor:placement.locked")}</p>
+      {/if}
       {#each section.fields as field (field.key)}
         {@const id = fieldId(section.type, field)}
         <div class="field" data-key={field.key}>
@@ -95,6 +111,7 @@
               control={field.control}
               value={field.value}
               mixed={field.mixed}
+              disabled={field.disabled ?? false}
               label={t(field.label)}
               palette={colors}
               onchange={(value) => change(field, value)}
@@ -128,6 +145,11 @@
   }
   .hint {
     margin: 0;
+    color: #64748b;
+  }
+  .note {
+    margin: 0 0 6px;
+    font-size: 13px;
     color: #64748b;
   }
   section + section {

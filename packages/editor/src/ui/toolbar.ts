@@ -17,6 +17,7 @@
 import type { ContributionId, Label, Shortcut } from "@galatsa/extension-api";
 import { BASICS } from "@galatsa/extension-basics";
 import type { Editor } from "../editor.ts";
+import { SHELL } from "../shell-commands.ts";
 import type { Platform } from "../keymap.ts";
 import { iconPath } from "./icons.ts";
 
@@ -46,6 +47,8 @@ export interface ToolbarModel {
   readonly commands: readonly ToolbarGroup[];
   /** The ways to present, the first being what the "Present" button does. */
   readonly present: readonly ToolbarButton[];
+  /** The shortcut that saves as the save button does (docs/adr/0026), for its tooltip. */
+  readonly saveShortcut: Shortcut | null;
 }
 
 /**
@@ -125,6 +128,7 @@ export function toolbarModel(editor: Editor): ToolbarModel {
       historyButtons.length > 0 ? { key: "history", buttons: historyButtons } : null,
     commands,
     present,
+    saveShortcut: shortcuts.get(SHELL.save) ?? null,
   };
 }
 

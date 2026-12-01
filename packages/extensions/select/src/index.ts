@@ -14,7 +14,7 @@ import {
   defineViewExtension,
   type EditExtension,
 } from "@galatsa/extension-api/editing";
-import { BASICS_EXTENSION } from "@galatsa/extension-basics";
+import { BASICS, BASICS_EXTENSION } from "@galatsa/extension-basics";
 import type { BundleKey } from "@galatsa/i18n";
 import { startFrameTool } from "./frame-tool.ts";
 import { frameOverlay } from "./frames.ts";
@@ -101,6 +101,7 @@ export const selectExtension: EditExtension = defineEditExtension({
         quick: true,
         group: "select",
         cursor: "default",
+        commands: [BASICS.move, BASICS.resize, BASICS.scale, BASICS.rotate],
         start: startSelectTool,
       },
       {
@@ -111,6 +112,7 @@ export const selectExtension: EditExtension = defineEditExtension({
         quick: true,
         group: "frame",
         cursor: "crosshair",
+        commands: [BASICS.frame],
         start: startFrameTool,
       },
     ],

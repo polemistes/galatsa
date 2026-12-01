@@ -175,6 +175,9 @@ export const imageEditing = defineElementEditing(imageView, {
       command: IMAGE_SET_STYLE,
     },
   ],
+  // "Show the whole image" as a button under the fields: before, nothing in
+  // the interface reached it (docs/adr/0026).
+  actions: [IMAGE_CROP_RESET],
 });
 
 export interface InsertImageArgs {
@@ -192,6 +195,9 @@ const insertImage = defineCommand<InsertImageArgs, ElementId>({
   label: imageLabel("insert"),
   undoLabel: imageLabel("insert.step"),
   quick: true,
+  // Images come in through the importer, as a fragment that is pasted;
+  // this is for other extensions' commands.
+  internal: true,
   // An image without a pixel size could never be drawn: refused.
   enabled: (_ctx, args) =>
     args !== undefined &&

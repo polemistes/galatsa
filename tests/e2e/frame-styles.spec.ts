@@ -47,6 +47,21 @@ function collect(page: Page): string[] {
 
 async function open(page: Page): Promise<{ x: number; y: number }> {
   await page.goto(URL);
+  // After the page is opened again, a presentation edited a moment ago may
+  // not have been closed in time, and the program offers to go on with it
+  // ("Unsaved work"); a new one is fine here.
+  const notNow = page.getByRole("button", { name: "Not now" });
+  await expect
+    .poll(
+      async () =>
+        (await notNow.isVisible()) ||
+        (await page.evaluate(() =>
+          Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
+        )),
+      { timeout: 90_000 },
+    )
+    .toBe(true);
+  if (await notNow.isVisible()) await notNow.click();
   await page.waitForFunction(
     () => Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
     null,

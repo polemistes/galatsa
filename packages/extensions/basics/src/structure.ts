@@ -90,6 +90,9 @@ export const reparent = defineCommand<ReparentArgs, void>({
   label: label("reparent"),
   undoLabel: label("reparent.step"),
   quick: true,
+  // Nothing in the interface runs it: a drag into a frame is a move with a
+  // target, and the context menu moves into and out of frames.
+  internal: true,
   enabled: (ctx, args) => planReparent(ctx, args) !== undefined,
   execute(ctx, args) {
     const plan = planReparent(ctx, args) ?? refuse("reparent");

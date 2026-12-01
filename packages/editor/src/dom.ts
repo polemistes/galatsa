@@ -36,8 +36,14 @@ import {
   type ClipboardSource,
 } from "./clipboard.ts";
 import type { ImportFile } from "./import.ts";
-import { openContextMenu, type MenuClipboard } from "./context-menu.ts";
-import { keyInput } from "./keymap.ts";
+import {
+  isMenuKey,
+  openContextMenu,
+  openKeyboardMenu,
+  type MenuClipboard,
+} from "./context-menu.ts";
+import { keyInput, matchShortcut } from "./keymap.ts";
+import { COMMAND_SEARCH, SHELL } from "./shell-commands.ts";
 import { editorPresenter } from "./present.ts";
 import {
   isLongPressMenu,
@@ -308,8 +314,18 @@ export function mountEditor(
     gestureScale = 1;
   });
   on("blur", () => editor.focusLost());
+  /** When the menu was last opened from the keyboard: the browser's own contextmenu event that may follow is not a right click. */
+  let keyMenuAt = -Infinity;
   on("keydown", (e) => {
     if (e.isComposing) return;
+    // Shift+F10 and the menu key open the context menu (docs/adr/0026).
+    if (isMenuKey(e) && editor.inputEnabled) {
+      e.preventDefault();
+      if (e.repeat) return;
+      keyMenuAt = e.timeStamp;
+      openKeyboardMenu(editor, menuClipboard);
+      return;
+    }
     const result = editor.keyDown({ ...keyInput(e), repeat: e.repeat });
     if (result !== null) e.preventDefault();
   });
@@ -387,16 +403,16 @@ export function mountEditor(
   const menuClipboard: MenuClipboard = {
     copy: () => viaEvent("copy", () => editor.clipboardCopy()),
     cut: () => viaEvent("cut", () => editor.clipboardCut()),
-    paste: () => {
+    paste: (at) => {
       const read = navigator.clipboard?.readText?.bind(navigator.clipboard);
       const pasteText = (): void => {
         if (read === undefined) {
-          editor.clipboardPaste();
+          editor.clipboardPaste(undefined, at);
           return;
         }
         read().then(
-          (text) => editor.clipboardPaste(readClipboardText(text)),
-          () => editor.clipboardPaste(),
+          (text) => editor.clipboardPaste(readClipboardText(text), at),
+          () => editor.clipboardPaste(undefined, at),
         );
       };
       // An image on the clipboard (copied in another program) is imported;
@@ -410,7 +426,7 @@ export function mountEditor(
       readItems().then(
         async (items) => {
           const files = await imageFilesOf(items, i18n);
-          if (files.length > 0) void editor.importFiles(files);
+          if (files.length > 0) void editor.importFiles(files, at);
           else pasteText();
         },
         () => pasteText(),
@@ -432,6 +448,9 @@ export function mountEditor(
   };
   on("contextmenu", (e) => {
     e.preventDefault();
+    // The browser's own event after the menu key (on its release, on
+    // Windows): not from the right button, which a real right click is.
+    if (e.timeStamp - keyMenuAt < 1000 && e.button !== 2) return;
     // A finger or a pen held still draws a band; the long press is not a
     // right click (nor the browser's own menu, prevented above).
     const type = (e as MouseEvent & { pointerType?: string }).pointerType;
@@ -450,6 +469,41 @@ export function mountEditor(
       surface.focus({ preventScroll: true });
   });
   offList.push(stopMenu);
+
+  // Keys that work from the whole page, not only on the canvas
+  // (docs/adr/0026): Mod+S saves and Mod+K opens the command search from a
+  // field of a panel, the search box or a text being edited, where the
+  // browser would otherwise save the web page or go to its address bar; and
+  // Shift+F10 or the menu key in a text being edited ends the editing and
+  // opens the element's menu. Not while presenting, and not while another
+  // dialog holds the keyboard (Mod+S still saves).
+  const pageKey = (e: KeyboardEvent): void => {
+    if (e.isComposing || e.defaultPrevented || !editor.inputEnabled) return;
+    if (editor.services.presentation.active()) return;
+    if (isMenuKey(e) && editor.textEdit.id !== null) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      editor.textEdit.end();
+      keyMenuAt = e.timeStamp;
+      openKeyboardMenu(editor, menuClipboard);
+      return;
+    }
+    const match = matchShortcut(keyInput(e), editor.platform, editor.keymap());
+    if (match?.value.kind !== "command") return;
+    const id = match.value.id;
+    if (id !== SHELL.save && id !== SHELL.search) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (id === SHELL.search) {
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog !== null || editor.services.panels.isOpen(COMMAND_SEARCH)) return;
+    }
+    editor.runFromShortcut(id);
+  };
+  window.addEventListener("keydown", pageKey, true);
+  offList.push(() => window.removeEventListener("keydown", pageKey, true));
   offList.push(() => editor.contextMenu.close());
   offList.push(() => editor.setCanvasFocus(null));
   offList.push(() => editor.setPresenter(null));

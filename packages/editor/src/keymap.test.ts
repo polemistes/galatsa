@@ -299,3 +299,83 @@ describe("platform shortcuts", () => {
     expect(platformShortcut("Bogus+Z", PC)).toBeUndefined();
   });
 });
+
+describe("the program's default shortcuts on Norwegian and US keyboards", () => {
+  // The keys as the program sets them (docs/adr/0026), each pressed as a
+  // user of each keyboard presses it.
+  const map = (platform: { mac: boolean }): Map<string, string> =>
+    new Map(
+      [
+        ["Mod+K", "search"],
+        ["Mod+Shift+8", "bullets"],
+        ["Mod+Shift+7", "numbers"],
+        ["Shift+1", "view-all"],
+        ["Shift+2", "view-selection"],
+        ["Mod+[", "send-backward"],
+        ["Mod+]", "bring-forward"],
+        ["Mod+Shift+[", "send-to-back"],
+        ["Mod+Shift+]", "bring-to-front"],
+        ["Mod++", "zoom-in"],
+        ["Mod+-", "zoom-out"],
+        ["Mod+0", "actual-size"],
+        ["Shift+R", "path-panel"],
+        ["F2", "rename"],
+      ].map(([s, v]) => [platformShortcut(s!, platform)!, v!]),
+    );
+  const hit = (input: KeyInput, platform: { mac: boolean }): string | undefined =>
+    matchShortcut(input, platform, map(platform))?.value;
+
+  it("opens the command search with Ctrl+K and Cmd+K", () => {
+    expect(hit(press("k", "KeyK", { ctrlKey: true }), PC)).toBe("search");
+    expect(hit(press("k", "KeyK", { metaKey: true }), MAC)).toBe("search");
+  });
+
+  it("reaches the lists with Shift and a digit, whatever the digit's shifted character", () => {
+    // US: Shift+8 is *, Shift+7 is &; Norwegian: ( and /.
+    const ctrlShift = { ctrlKey: true, shiftKey: true };
+    expect(hit(press("*", "Digit8", ctrlShift), PC)).toBe("bullets");
+    expect(hit(press("(", "Digit8", ctrlShift), PC)).toBe("bullets");
+    expect(hit(press("&", "Digit7", ctrlShift), PC)).toBe("numbers");
+    expect(hit(press("/", "Digit7", ctrlShift), PC)).toBe("numbers");
+    expect(hit(press("(", "Digit8", { metaKey: true, shiftKey: true }), MAC)).toBe(
+      "bullets",
+    );
+  });
+
+  it("shows everything with Shift+1 and the selection with Shift+2 on both", () => {
+    expect(hit(press("!", "Digit1", { shiftKey: true }), PC)).toBe("view-all");
+    expect(hit(press("@", "Digit2", { shiftKey: true }), PC)).toBe("view-selection");
+    expect(hit(press('"', "Digit2", { shiftKey: true }), PC)).toBe("view-selection");
+  });
+
+  it("reaches the stacking order by place on a Norwegian keyboard, by character on a US one", () => {
+    // Norwegian: Å and the dead key ¨ right of it.
+    const ctrl = { ctrlKey: true };
+    const ctrlShift = { ctrlKey: true, shiftKey: true };
+    expect(hit(press("å", "BracketLeft", ctrl), PC)).toBe("send-backward");
+    expect(hit(press("Dead", "BracketRight", ctrl), PC)).toBe("bring-forward");
+    expect(hit(press("Å", "BracketLeft", ctrlShift), PC)).toBe("send-to-back");
+    expect(hit(press("Dead", "BracketRight", ctrlShift), PC)).toBe("bring-to-front");
+    // Norwegian on Linux, with AltGr: Ctrl+AltGr+8 gives [.
+    expect(hit(press("[", "Digit8", { ctrlKey: true, altGraph: true }), PC)).toBe(
+      "send-backward",
+    );
+    // macOS, Norwegian: Cmd and Å.
+    expect(hit(press("å", "BracketLeft", { metaKey: true }), MAC)).toBe("send-backward");
+    // US.
+    expect(hit(press("[", "BracketLeft", ctrl), PC)).toBe("send-backward");
+    expect(hit(press("{", "BracketLeft", ctrlShift), PC)).toBe("send-to-back");
+  });
+
+  it("zooms with Ctrl and + on a Norwegian keyboard, and Ctrl and - on both", () => {
+    expect(hit(press("+", "Minus", { ctrlKey: true }), PC)).toBe("zoom-in");
+    expect(hit(press("-", "Slash", { ctrlKey: true }), PC)).toBe("zoom-out");
+    expect(hit(press("-", "Minus", { ctrlKey: true }), PC)).toBe("zoom-out");
+    expect(hit(press("0", "Digit0", { ctrlKey: true }), PC)).toBe("actual-size");
+  });
+
+  it("folds the path panel with Shift+R, and renames with F2", () => {
+    expect(hit(press("R", "KeyR", { shiftKey: true }), PC)).toBe("path-panel");
+    expect(hit(press("F2", "F2"), MAC)).toBe("rename");
+  });
+});

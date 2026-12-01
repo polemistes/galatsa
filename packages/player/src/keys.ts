@@ -70,6 +70,13 @@ const BY_KEY: { readonly [key: string]: KeyAction } = {
 };
 
 /**
+ * The keys a presentation reads, by `KeyboardEvent.key`, without modifiers
+ * (Shift+Space too, and the digits). For the check of the program's keys
+ * against the browser's (docs/adr/0026).
+ */
+export const PLAYER_KEYS: readonly string[] = Object.keys(BY_KEY);
+
+/**
  * What a key press asks for, or null if it is not the player's. Keys with
  * Ctrl, Alt or Cmd are the browser's and the system's. A letter is read by
  * the character it gives, or, on a keyboard without Latin letters, by its
