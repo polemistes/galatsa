@@ -4,7 +4,7 @@
   keys of the keyboard map as they are marked on this platform, and what
   moves the canvas for the user's navigation setting (guide.ts). A modal
   dialog, as the settings are: the keyboard stays in it, Escape or "Close"
-  closes it, and focus goes back to where it was. It follows a change of
+  closes it, and the keyboard goes back to where it was (EditorUi.svelte). It follows a change of
   language or of the setting while it is open.
 -->
 <script lang="ts">
@@ -13,7 +13,18 @@
   import { guideModel, guideParts } from "./guide.ts";
   import { translator, Watched } from "./reactive.ts";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let {
+    editor,
+    onclose,
+  }: {
+    editor: Editor;
+    /** Called when the guide closes, with what had the keyboard when it opened. */
+    onclose: (opener: HTMLElement | null) => void;
+  } = $props();
+
+  /** What had the keyboard when the guide opened, to give it back. */
+  const opener =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   const t = $derived(translator(editor.i18n));
   const navigation = $derived(
@@ -36,7 +47,7 @@
   class="galatsa-guide"
   aria-labelledby="galatsa-guide-heading"
   data-navigation={model.navigation}
-  {onclose}
+  onclose={() => onclose(opener)}
 >
   <h2 id="galatsa-guide-heading">{t("editor:guide.heading")}</h2>
   <p class="intro">{t("editor:guide.intro")}</p>

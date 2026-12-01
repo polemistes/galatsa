@@ -5,8 +5,11 @@
 // then not made again; opened with F1, from its toolbar button and from the
 // command search; its three parts with the keys of the keyboard map; the
 // lines on moving the canvas following the navigation setting; Escape and
-// "Close" closing it, with the canvas keeping the keyboard. Runs in the
-// "chromium" project.
+// "Close" closing it, with the canvas keeping the keyboard. After the review:
+// the offer stays within the canvas at 800 x 600 and gives way to the
+// editor's notice; F1 never reaches the browser (in the guide, in a text
+// being edited, in a presentation); closing gives the keyboard back to where
+// it was. Runs in the "chromium" project.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
@@ -17,6 +20,9 @@ interface Dev {
   galatsaDev: {
     editor(): {
       run(command: string, args?: unknown): { ok: boolean };
+      services: { notices: { show(message: string): void } };
+      textEdit: { id: string | null };
+      presenting: unknown;
     } | null;
   };
 }
@@ -127,7 +133,7 @@ test("the quick guide in Norwegian: from the toolbar and the command search, fol
   await expect(
     dialog.locator('[data-line="editor:guide.canvas.navigation.mouse"]'),
   ).toHaveText(
-    "Navigering er satt til «Mus». Bruker du styreflate, velg «Styreflate» under Innstillinger eller nede til høyre på lerretet.",
+    "Navigering er satt til «Mus». Bruker du styreflate, velg «Styreflate» under Innstillinger eller med knappen nede til høyre på lerretet.",
   );
   await expect(dialog.locator('[data-line="editor:guide.canvas.undo"]')).toHaveText(
     "Angre med Ctrl+Z, og gjør om med Ctrl+Skift+Z.",
@@ -167,4 +173,98 @@ test("the quick guide in Norwegian: from the toolbar and the command search, fol
   );
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+
+/** Records, on the window, whether each F1 press was kept from the browser. */
+async function watchF1(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const w = window as unknown as { f1: boolean[] };
+    w.f1 = [];
+    // Seen first (capture), read after every handler had it, even one that
+    // stops it from going further.
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key === "F1") setTimeout(() => w.f1.push(event.defaultPrevented), 0);
+      },
+      true,
+    );
+  });
+}
+const f1Presses = (page: Page) =>
+  page.evaluate(() => (window as unknown as { f1: boolean[] }).f1);
+
+const textEditId = (page: Page) =>
+  page.evaluate(() => (window as unknown as Dev).galatsaDev.editor()!.textEdit.id);
+
+test("after the review: the offer within the canvas, F1 everywhere, the keyboard given back", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 800, height: 600 });
+  await open(page, "nb");
+  await watchF1(page);
+
+  // The offer lies within the canvas, never over the side columns.
+  await expect(offer(page)).toBeVisible();
+  const card = (await offer(page).boundingBox())!;
+  const start = (await page.locator(".column.start").boundingBox())!;
+  const end = (await page.locator(".column.end").boundingBox())!;
+  expect(card.x).toBeGreaterThanOrEqual(start.x + start.width);
+  expect(card.x + card.width).toBeLessThanOrEqual(end.x);
+
+  // The editor's notice takes its place while it is shown.
+  await page.evaluate(() =>
+    (window as unknown as Dev).galatsaDev
+      .editor()!
+      .services.notices.show("editor:open.pickFailed"),
+  );
+  await expect(page.locator(".galatsa-editor-notice")).toBeVisible();
+  await expect(offer(page)).toBeHidden();
+  await page.locator(".galatsa-editor-notice button").click();
+  await expect(offer(page)).toBeVisible();
+
+  // F1 in the path panel: the guide opens, F1 in it keeps it open, and
+  // closing gives the keyboard back to the panel's button.
+  const panelButton = page.locator(".column.start button").first();
+  await panelButton.focus();
+  await page.keyboard.press("F1");
+  const dialog = guide(page);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("F1");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(panelButton).toBeFocused();
+
+  // F1 in a text being edited opens the guide; closing it goes back to the text.
+  const box = (await page.locator(".galatsa-canvas").boundingBox())!;
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2 + 60);
+  await expect.poll(() => textEditId(page)).not.toBeNull();
+  await page.keyboard.type("Hei");
+  await page.keyboard.press("F1");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Lukk" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await textEditId(page)).not.toBeNull();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => textEditId(page)).toBeNull();
+
+  // In a presentation F1 opens nothing, and the browser does not get it.
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("F5");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as Dev).galatsaDev.editor()!.presenting !== null,
+      ),
+    )
+    .toBe(true);
+  await page.keyboard.press("F1");
+  await expect(dialog).toBeHidden();
+
+  // Every F1 was kept from the browser.
+  const presses = await f1Presses(page);
+  expect(presses).toHaveLength(4);
+  expect(presses.every(Boolean)).toBe(true);
 });

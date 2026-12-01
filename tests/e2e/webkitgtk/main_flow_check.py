@@ -289,7 +289,7 @@ def scenario(files: dict, picture: str):
         b = yield ("js", BOUNDS % json.dumps(id))
         yield from click_at(b["x"] + b["w"] / 2, b["y"] + b["h"] / 2)
         yield from until(lambda s, id=id: s["selection"] == [id], "selected")
-        yield from click(name="More for the path")
+        yield from click(name="More path options")
         yield ("wait", 100)
         yield from click(name="Slides from selected elements")
         yield from until(lambda s, count=count: s["slides"] == count, f"slide {count}")

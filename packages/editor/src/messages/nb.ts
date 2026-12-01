@@ -43,7 +43,7 @@ export default {
   "paste.damaged":
     "Innholdet på utklippstavlen kunne ikke limes inn fordi det er skadet eller ufullstendig.",
   "import.clipboardName": "Innlimt bildefil {number}",
-  "import.choose": "Sett inn en fil …",
+  "import.choose": "Sett inn bildefil …",
   "import.unsupported":
     "«{name}» kan ikke settes inn: ingen del av programmet leser filer av den typen.",
   "present.failed": "Presentasjonen kunne ikke starte.",
@@ -189,7 +189,7 @@ export default {
   "background.image.inFrame": "I rammen «{name}»",
   "background.image.unnamed": "Bildefil {number}",
   "background.detach": "Løs fra bakgrunnen",
-  "background.detach.step": "bildefil løst fra bakgrunnen",
+  "background.detach.step": "løsning av bildefilen fra bakgrunnen",
   "background.delete": "Slett",
   "background.choose": "Velg bildefil …",
   "background.add": "Legg til bakgrunnsbilde",
@@ -246,9 +246,9 @@ export default {
   "guide.close": "Lukk",
   "guide.canvas": "Lerretet",
   "guide.canvas.navigation.mouse":
-    "Navigering er satt til «{choice}». Bruker du styreflate, velg «{other}» under {settings} eller nede til høyre på lerretet.",
+    "Navigering er satt til «{choice}». Bruker du styreflate, velg «{other}» under {settings} eller med knappen nede til høyre på lerretet.",
   "guide.canvas.navigation.trackpad":
-    "Navigering er satt til «{choice}». Bruker du mus, velg «{other}» under {settings} eller nede til høyre på lerretet.",
+    "Navigering er satt til «{choice}». Bruker du mus, velg «{other}» under {settings} eller med knappen nede til høyre på lerretet.",
   "guide.canvas.pan.mouse":
     "Flytt lerretet: dra på et tomt sted, eller hold {space} og dra.",
   "guide.canvas.zoom.mouse":
@@ -283,7 +283,7 @@ export default {
   "guide.paths.panel":
     "Stipanelet til venstre viser bildene i stien. {toggle} viser og skjuler det.",
   "guide.paths.order":
-    "Endre rekkefølgen: dra et bilde opp eller ned i stipanelet, eller velg det og trykk {up} eller {down}.",
+    "Endre rekkefølgen: dra et bilde opp eller ned i stipanelet. Med tastaturet: gå til bildet med Tab og piltastene, og trykk {up} eller {down}.",
   "guide.paths.slide":
     "Velg et bilde i stipanelet for å endre navnet, notatene og farten inn til bildet. De står i egenskapspanelet til høyre.",
   "guide.present": "Presentasjon",
@@ -297,7 +297,7 @@ export default {
   "guide.present.back":
     "{back} går tilbake til bildet du var på. «Neste» går videre derfra.",
   "guide.present.overview":
-    "{overview} viser hele lerretet. Trykk en gang til for å komme tilbake.",
+    "{overview} viser alt innholdet. Trykk en gang til for å komme tilbake.",
   "guide.present.exit":
     "Avslutt med {exit}. I fullskjerm går det første trykket ut av fullskjerm, og det neste avslutter.",
   // Between keys that do the same thing: "A, B or C".

@@ -46,7 +46,7 @@ export default {
   "paste.damaged":
     "What is on the clipboard could not be pasted: it is damaged or incomplete.",
   "import.clipboardName": "Pasted image {number}",
-  "import.choose": "Insert a file…",
+  "import.choose": "Insert an image…",
   "import.unsupported":
     "“{name}” cannot be inserted: no part of the program reads files of its kind.",
   "present.failed": "The presentation could not start.",
@@ -250,9 +250,9 @@ export default {
   "guide.close": "Close",
   "guide.canvas": "The canvas",
   "guide.canvas.navigation.mouse":
-    "Navigation is set to “{choice}”. If you use a trackpad, choose “{other}” in {settings} or at the lower right of the canvas.",
+    "Navigation is set to “{choice}”. If you use a trackpad, choose “{other}” in {settings} or with the button at the lower right of the canvas.",
   "guide.canvas.navigation.trackpad":
-    "Navigation is set to “{choice}”. If you use a mouse, choose “{other}” in {settings} or at the lower right of the canvas.",
+    "Navigation is set to “{choice}”. If you use a mouse, choose “{other}” in {settings} or with the button at the lower right of the canvas.",
   "guide.canvas.pan.mouse":
     "Move the canvas: drag an empty place, or hold {space} and drag.",
   "guide.canvas.zoom.mouse":
@@ -285,7 +285,7 @@ export default {
   "guide.paths.panel":
     "The path panel on the left shows the slides of the path. {toggle} shows and hides it.",
   "guide.paths.order":
-    "Change the order: drag a slide up or down in the path panel, or choose it and press {up} or {down}.",
+    "Change the order: drag a slide up or down in the path panel. With the keyboard: go to the slide with Tab and the arrow keys, and press {up} or {down}.",
   "guide.paths.slide":
     "Choose a slide in the path panel to change its name, its notes and the speed into it. They are in the properties panel on the right.",
   "guide.present": "Presenting",
@@ -299,7 +299,7 @@ export default {
   "guide.present.back":
     "{back} goes back to the slide you were on. “Next” goes on from there.",
   "guide.present.overview":
-    "{overview} shows the whole canvas. Press it again to come back.",
+    "{overview} shows everything on the canvas. Press it again to come back.",
   "guide.present.exit":
     "End with {exit}. In full screen, the first press leaves full screen, and the next one ends the presentation.",
   // Between keys that do the same thing: "A, B or C".

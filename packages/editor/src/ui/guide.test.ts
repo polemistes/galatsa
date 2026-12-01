@@ -126,7 +126,7 @@ describe("the quick guide", () => {
     expect(model.navigation).toBe("trackpad");
     expect(lineOf(model, "guide.canvas.pan.mouse")).toBeUndefined();
     expect(read(lineOf(model, "guide.canvas.navigation.trackpad")!, t)).toBe(
-      "Navigation is set to “Trackpad”. If you use a mouse, choose “Mouse” in Settings or at the lower right of the canvas.",
+      "Navigation is set to “Trackpad”. If you use a mouse, choose “Mouse” in Settings or with the button at the lower right of the canvas.",
     );
     expect(read(lineOf(model, "guide.canvas.zoom.trackpad")!, t)).toContain(
       "hold [Ctrl] and",

@@ -328,7 +328,7 @@ test("text, shape and image, a path of three slides, saved, opened and presented
         ]),
       )
       .toEqual([id]);
-    await panel.getByRole("button", { name: "More for the path" }).click();
+    await panel.getByRole("button", { name: "More path options" }).click();
     await panel.getByRole("button", { name: "Slides from selected elements" }).click();
     await expect(slides.getByRole("listitem")).toHaveCount(index);
   }

@@ -172,12 +172,41 @@
       return true;
     });
   });
+  // Not while the editor's notice is shown: they would take the same place.
+  const noticeShown = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(editor, () => editor.notice !== null);
+  });
   const guideOffered = $derived(
     shellEditor !== null &&
       !guideOpen &&
       offerWanted.current &&
+      !(noticeShown?.current ?? false) &&
       (canvasEmpty?.current ?? false),
   );
+
+  // F1 is the guide's wherever the keyboard is in the editor: on the canvas
+  // (where the keyboard map runs the command too), in a panel, in a text being
+  // edited, and in the guide itself, which stays open. The browser never gets
+  // it, so it never opens its own help. Another dialog (the settings, the
+  // command search) keeps the keyboard; a presentation has the page, and the
+  // player keeps F1 from the browser itself.
+  $effect(() => {
+    const editor = shellEditor;
+    if (editor === null) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "F1") return;
+      event.preventDefault();
+      if (editor.presenting !== null) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (editor.services.panels.isOpen(GUIDE)) return;
+      if (document.querySelector("dialog[open]") !== null) return;
+      editor.services.panels.open(GUIDE);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
 
   // Mod+S (docs/adr/0026): the open presentation is saved, as the toolbar's
   // save button saves it.
@@ -411,9 +440,14 @@
     {@const editor = shellEditor}
     <GuideDialog
       {editor}
-      onclose={() => {
+      onclose={(opener) => {
         editor.services.panels.close(GUIDE);
+        // Back to where the keyboard was: the text being edited, or what had
+        // it (a panel, a button); the canvas when that is gone, as the offer's
+        // button is once the guide opens.
         if (editor.textEdit.id !== null) editor.textEdit.focus();
+        else if (opener !== null && opener.isConnected && opener !== document.body)
+          opener.focus();
         else editor.focusCanvas();
       }}
     />
@@ -527,7 +561,12 @@
       (100% + var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px)) / 2
     );
     transform: translateX(-50%);
-    max-width: min(28rem, calc(100% - 32px));
+    box-sizing: border-box;
+    /* Within the canvas, never over the side columns. */
+    max-width: min(
+      28rem,
+      calc(100% - var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px) - 32px)
+    );
   }
   .guide-offer p {
     margin: 0 0 8px;
