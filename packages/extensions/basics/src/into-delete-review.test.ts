@@ -70,7 +70,7 @@ describe("review: an undo held back from another user's delete", () => {
   }
 
   for (const clients of BOTH) {
-    it.fails(
+    it(
       `the other user's undo of the delete brings back what an undone frame was around (clients ${clients.join("/")})`,
       () => {
         const { a, b, sync, c, x, y } = framedInDeleted(clients);
@@ -86,7 +86,7 @@ describe("review: an undo held back from another user's delete", () => {
       },
     );
 
-    it.fails(
+    it(
       `and still does after the first user has gone on working (no redo left) (clients ${clients.join("/")})`,
       () => {
         const { a, b, sync, c, x, y } = framedInDeleted(clients);
@@ -106,7 +106,7 @@ describe("review: an undo held back from another user's delete", () => {
 
   // A tidy up deletes what is removed from the document for good, on every
   // replica: after it, not even the first user's redo brings X and Y back.
-  it.fails(
+  it(
     "a tidy up by the other user, after both undos, leaves the elements in the document",
     () => {
       const { a, b, sync, c, x, y } = framedInDeleted([1, 2]);
@@ -159,7 +159,7 @@ describe("review: an undo held back from another user's delete", () => {
   }
 
   for (const clients of BOTH) {
-    it.fails(
+    it(
       `undoing the creation of a frame keeps an element that was there before, also after a held-back undo of moving it in (clients ${clients.join("/")})`,
       () => {
         const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
@@ -177,7 +177,7 @@ describe("review: an undo held back from another user's delete", () => {
       },
     );
 
-    it.fails(
+    it(
       `the other user's undo of the delete brings back an element held back in a frame whose creation was then undone (clients ${clients.join("/")})`,
       () => {
         const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
@@ -226,7 +226,7 @@ describe("review: an undo held back from another user's delete", () => {
     // The value the held-back undo wrote becomes "the value before" of the
     // redo, so the undo after it puts that back and not the container from
     // before the step. The step can never be undone again.
-    it.fails(
+    it(
       `a held-back undo can be done once the delete is taken back: redo, then undo (clients ${clients.join("/")})`,
       () => {
         const { a, sync, c, x } = heldBackThenRestored(clients, false);
@@ -240,7 +240,7 @@ describe("review: an undo held back from another user's delete", () => {
     // docs/adr/0001 section 13, item 25, reached through this rule: the undo
     // of the older step is skipped as empty, and the press goes on to the
     // step before it, here the creation of X.
-    it.fails(
+    it(
       `after a held-back undo, the next undo takes back the next older step and no other (clients ${clients.join("/")})`,
       () => {
         const { a, sync, x } = heldBackThenRestored(clients, true);
@@ -255,7 +255,7 @@ describe("review: an undo held back from another user's delete", () => {
 
   // The same for the older rule, "out of a delete: held back" (not part of
   // what docs/adr/0014 added, but the same mechanism).
-  it.fails(
+  it(
     "a held-back undo of a move into a deleted frame can be done once the delete is taken back: redo, then undo",
     () => {
       const { a, b, sync } = pair([1, 2]);
@@ -342,7 +342,7 @@ describe("review: an undone change of container keeps the element's place", () =
   // to depend on it, because Q's position is written in D's space (placedBy
   // in packages/core/src/ydoc/track.ts), and lets M move: M jumps by B's move
   // of P.
-  it.fails("also when the step moved a frame that a container above was once in", () => {
+  it("also when the step moved a frame that a container above was once in", () => {
     undoneDragOut(true);
   });
 });

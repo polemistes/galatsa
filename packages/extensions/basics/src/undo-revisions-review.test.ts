@@ -39,7 +39,7 @@ describe("review: an undo or redo leaves revisions alone", () => {
   // of the grouping, which is the ninth and gets a new revision entry. The
   // undo is finished with a rebase (B moved the group), so its redo covers
   // that entry.
-  it.fails(
+  it(
     "a redo after receiving the other user's delete leaves the element deleted",
     () => {
       const { a, b, sync } = pair([1, 2]);
@@ -72,7 +72,7 @@ describe("review: an undo or redo leaves revisions alone", () => {
   // the same time, and A's write won: A has the higher client id), so its redo
   // covers R's new revision entry. The redo deletes the entry: R has the
   // revision B's delete saw, and is hidden by it.
-  it.fails("a redo does not hide an element by a delete that it had survived", () => {
+  it("a redo does not hide an element by a delete that it had survived", () => {
     const { a, b, sync } = pair([2, 1]);
     const c = b.frame(0, 0, 500, 500);
     const f2 = b.frame(600, 0, 100, 100);
