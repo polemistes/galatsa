@@ -288,7 +288,8 @@ function withPositionsOf(after: DocumentSnapshot, before: DocumentSnapshot): Res
  *   longer what they were.
  *
  * Section 13 item 26 (a step that changes the container of an element and of
- * a container above it) has no exemption: no run has needed one.
+ * a container above it) has no exemption: the undo manager keeps such places
+ * from the top down.
  */
 type Exemption = "cycle" | "converted";
 

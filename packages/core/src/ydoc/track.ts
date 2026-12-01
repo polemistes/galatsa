@@ -36,6 +36,7 @@ import { defaultRandomBytes, newId, type RandomBytes } from "../model/ids.ts";
 import {
   Resolver,
   withoutMarks,
+  type ElementEnvelope,
   type ElementLookup,
   type Point,
 } from "../model/resolve.ts";
@@ -547,6 +548,31 @@ function samePoint(a: Point, b: Point): boolean {
 }
 
 /**
+ * An envelope with some keys replaced. Copied key by key: an envelope may
+ * compute its keys when asked.
+ */
+function envelopeWith(
+  element: ElementEnvelope,
+  changes: Partial<ElementEnvelope>,
+): ElementEnvelope {
+  return {
+    type: element.type,
+    parent: element.parent,
+    order: element.order,
+    pos: element.pos,
+    rebase: element.rebase ?? null,
+    locked: element.locked,
+    rev: element.rev ?? {},
+    deleted: element.deleted ?? {},
+    dissolved: element.dissolved === true,
+    purged: element.purged === true,
+    size: element.size,
+    rot: element.rot,
+    ...changes,
+  };
+}
+
+/**
  * A lookup in which the given elements have been worked on: each has a
  * revision that no delete mark lists.
  */
@@ -556,22 +582,23 @@ function workedOn(lookup: ElementLookup, worked: ReadonlySet<string>): ElementLo
     get(id) {
       const element = lookup.get(id);
       if (!element || !worked.has(id)) return element;
-      // Copied key by key: an envelope may compute its keys when asked.
-      return {
-        type: element.type,
-        parent: element.parent,
-        order: element.order,
-        pos: element.pos,
-        rebase: element.rebase ?? null,
-        locked: element.locked,
-        // No writer has this key: a writer's key has a session and a number.
-        rev: { ...element.rev, "+": 1 },
-        deleted: element.deleted ?? {},
-        dissolved: element.dissolved === true,
-        purged: element.purged === true,
-        size: element.size,
-        rot: element.rot,
-      };
+      // No writer has this key: a writer's key has a session and a number.
+      return envelopeWith(element, { rev: { ...element.rev, "+": 1 } });
+    },
+  };
+}
+
+/** A lookup in which the given elements have other rebases. */
+function withRebases(
+  lookup: ElementLookup,
+  rebases: ReadonlyMap<string, Rebase>,
+): ElementLookup {
+  return {
+    ids: () => lookup.ids(),
+    get(id) {
+      const element = lookup.get(id);
+      const rebase = rebases.get(id);
+      return element && rebase ? envelopeWith(element, { rebase }) : element;
     },
   };
 }
@@ -655,7 +682,8 @@ function settleStep(
   // Only what changed its effective parent (the moved elements, and what a
   // cycle made or broke moves with them), and what is inside it, can come out
   // of a delete or go into one.
-  let now = new Resolver(lookup);
+  let seen = lookup;
+  let now = new Resolver(seen);
   const candidates = new Set<string>();
   for (const id of ids) {
     if (now.get(id) === undefined || then.parentOf(id) === now.parentOf(id)) continue;
@@ -716,10 +744,12 @@ function settleStep(
         return parent === null || !among.has(parent);
       }),
     );
-    const worked = new Resolver(workedOn(lookup, topmost));
+    const recorded = workedOn(lookup, topmost);
+    const worked = new Resolver(recorded);
     if ([...candidates].every((at) => then.isDeleted(at) === worked.isDeleted(at))) {
       const noted = trackers.get(doc)!.noted;
       for (const id of topmost) noted.set(elements.get(id) as RecordMap, true);
+      seen = recorded;
       now = worked;
       break;
     }
@@ -742,9 +772,18 @@ function settleStep(
   if (shifted.length === 0) return;
   // A rebase for each moved element the shift depends on. One that did not move
   // itself gets one too: its position may be what others are converted from.
-  const rebases = [...blame(shifted, still, depends)]
+  // From the top down: where a container is kept is what the places of the
+  // elements in it are kept against.
+  const depth = (id: string) => ancestorsOf(after, id).length;
+  const keepers = [...blame(shifted, still, depends)]
     .filter((id) => after.get(id) !== undefined)
-    .map((id) => [id, placeKeeping(then, after, id)] as const);
+    .sort((a, b) => depth(a) - depth(b));
+  const rebases = new Map<string, Rebase>();
+  for (const id of keepers) {
+    const kept = depends(id).some((at) => at !== id && rebases.has(at));
+    const view = kept ? new Resolver(withRebases(seen, rebases)) : after;
+    rebases.set(id, placeKeeping(then, view, id));
+  }
   finish(doc, origin, () => {
     for (const [id, rebase] of rebases)
       (elements.get(id) as Y.Map<unknown>).set("rebase", rebase);
