@@ -53,10 +53,19 @@
     return `galatsa-search-option-${index}`;
   }
 
+  /**
+   * Closes the search. The modal dialog is closed first, so that the canvas
+   * can take the keyboard back: nothing outside an open modal dialog can.
+   */
+  function close(): void {
+    if (dialog?.open === true) dialog.close();
+    onclose();
+  }
+
   /** Closes the search and runs the entry, if it can run now. */
   function choose(entry: SearchEntry | null): void {
     if (entry === null || !entry.enabled) return;
-    onclose();
+    close();
     runEntry(editor, entry);
   }
 
@@ -83,7 +92,7 @@
     }
     if (event.key === "Escape") {
       event.preventDefault();
-      onclose();
+      close();
       return;
     }
     // The keyboard stays in the box: Tab has nowhere else to go.
@@ -108,11 +117,11 @@
   aria-label={t("editor:search.label")}
   oncancel={(event) => {
     event.preventDefault();
-    onclose();
+    close();
   }}
   onclick={(event) => {
     // A click beside the box, on the backdrop, closes it.
-    if (event.target === dialog) onclose();
+    if (event.target === dialog) close();
   }}
 >
   <input

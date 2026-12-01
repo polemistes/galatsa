@@ -20,7 +20,7 @@
     runAction,
     type PropertyField,
   } from "./properties.ts";
-  import { placementModel } from "./placement.ts";
+  import { PLACEMENT_SECTION, placementModel } from "./placement.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
 
   let { editor }: { editor: Editor } = $props();
@@ -33,8 +33,9 @@
   const placement = $derived(
     new Watched(editorChanges(editor), () => placementModel(editor)),
   );
+  const placementNow = $derived(placement.current);
   const sections = $derived([
-    ...(placement.current === null ? [] : [placement.current.section]),
+    ...(placementNow === null ? [] : [placementNow.section]),
     ...model.current,
   ]);
   const hint = $derived(propertiesHint(editor, sections));
@@ -92,7 +93,7 @@
           >
         {/if}
       </h2>
-      {#if section === placement.current?.section && placement.current.locked}
+      {#if section.type === PLACEMENT_SECTION && placementNow?.locked === true}
         <p class="note">{t("editor:placement.locked")}</p>
       {/if}
       {#each section.fields as field (field.key)}

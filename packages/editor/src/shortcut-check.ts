@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// i18n-ignore-file: messages for developers in test failures; nothing here is shown to users
 
 // The check of the program's default shortcuts (docs/adr/0026). It finds:
 //
