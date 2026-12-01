@@ -15,14 +15,18 @@
 // work in the middle (which cuts off what A could redo), or B also moves
 // things and puts them in other containers.
 //
-// At the end B undoes all it did, and A redoes all, undoes all and redoes all
-// again. Checked each time, against what A saw at that point of its history
-// the first time (after its last step; before its first):
+// At the end B undoes all it did, and A redoes all, undoes all, redoes all
+// and undoes all again. Checked each time, against what A saw at that point
+// of its history the first time (after its last step; before its first):
 //
 // - nothing A saw then is gone or missing now, in every kind of scenario;
 // - and where only undo and redo happened in between (no other work by A, no
 //   moves by B), everything A saw then is in the same container and at the
-//   same place on the canvas.
+//   same place on the canvas. Not after the first "redo all", though: a redo
+//   that was held back while B's delete stood has left its step on the undo
+//   stack, not redone, and it is redone only when it has been undone and
+//   redone again (docs/adr/0001 section 13, item 32; seed 6108 of the first
+//   kind). From the first "undo all" on, the history is whole.
 //
 // What may be left over is a frame or group that A made and could not take
 // back (docs/adr/0001 section 13, item 29). With B moving things, places and
@@ -30,7 +34,7 @@
 //
 // And after every sync the two replicas hold the same document.
 //
-// HISTORY_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 6000 of
+// HISTORY_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 10 000 of
 // each kind passed when the undo manager last changed.)
 
 import {
@@ -219,24 +223,28 @@ function scenario(seed: number, kind: Kind): void {
     // After other work, what A can redo no longer leads to what it saw after
     // its last step: what was there before its first step must still be there.
     const exact = kind !== "moves by the other user" && !worked;
-    const check = (label: string, then: Seen) => {
+    const check = (label: string, then: Seen, whole = true) => {
       const found = differences(worked ? first : then, seenBy(a)).filter(
-        (d) => exact || d.startsWith("gone") || d.startsWith("missing"),
+        (d) => (exact && whole) || d.startsWith("gone") || d.startsWith("missing"),
       );
       expect(found, label).toEqual([]);
     };
     sync();
     all(b, BASICS.undo);
     sync();
+    // A redo that was held back earlier is still to be redone after this.
     all(a, BASICS.redo);
     sync();
-    check("all redone", last);
+    check("all redone", last, false);
     all(a, BASICS.undo);
     sync();
     check("all undone", first);
     all(a, BASICS.redo);
     sync();
     check("all redone again", last);
+    all(a, BASICS.undo);
+    sync();
+    check("all undone again", first);
   });
 }
 
