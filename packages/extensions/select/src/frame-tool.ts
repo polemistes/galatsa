@@ -17,10 +17,11 @@ import type {
   ToolPointerEvent,
   ToolSession,
 } from "@galatsa/extension-api/editing";
-import { BASICS, frameAt } from "@galatsa/extension-basics";
+import { BASICS } from "@galatsa/extension-basics";
 import {
   contextIn,
   drawGuides,
+  drawingParent,
   pointIn,
   snapDistances,
   snapping,
@@ -136,7 +137,7 @@ export function startFrameTool(session: ToolSession): ToolHandler {
     pointerDown(event) {
       if (event.button !== 0) return;
       const s = services();
-      const parent = frameAt(session.environment().doc, event.world);
+      const parent = drawingParent(session.environment().doc, s, event);
       const targets = s.guides.enabled() ? snapTargets(s, parent, []) : null;
       let from = pointIn(s.scene, event, parent);
       if (targets !== null && snapping(s, event.modifiers)) {

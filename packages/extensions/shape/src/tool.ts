@@ -14,10 +14,10 @@ import type {
   ToolPointerEvent,
   ToolSession,
 } from "@galatsa/extension-api/editing";
-import { frameAt } from "@galatsa/extension-basics";
 import {
   contextIn,
   drawGuides,
+  drawingParent,
   guidesFor,
   pointIn,
   snapDistances,
@@ -247,7 +247,7 @@ export function shapeTool(
           const env = session.environment();
           const s = env.services;
           // Into the frame on top under the press that can take it, or the canvas.
-          const parent = frameAt(env.doc, event.world);
+          const parent = drawingParent(env.doc, s, event);
           const targets = s.guides.enabled() ? snapTargets(s, parent, []) : null;
           let from = pointIn(s.scene, event, parent);
           if (targets !== null && snapping(s, event.modifiers)) {

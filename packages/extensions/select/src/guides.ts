@@ -6,7 +6,14 @@
 // The selection tool, the frame tool and the shape tools use it. The
 // arithmetic is in snap.ts.
 
-import type { ElementId, Point, Rect } from "@galatsa/core";
+import {
+  PRECISION_BUDGET,
+  Resolver,
+  type ElementId,
+  type Point,
+  type Rect,
+} from "@galatsa/core";
+import { yLookup } from "@galatsa/core/ydoc";
 import type {
   DrawContext,
   EditorServices,
@@ -14,6 +21,8 @@ import type {
   SceneQuery,
   ToolPointerEvent,
 } from "@galatsa/extension-api/editing";
+import { frameAt, isFrame } from "@galatsa/extension-basics";
+import type * as Y from "yjs";
 import type { Guide, SnapTargets } from "./snap.ts";
 
 /** How near (CSS pixels on screen, at any zoom) a dragged edge comes before it snaps. */
@@ -54,6 +63,35 @@ export function pointIn(
   const from = event.local ?? { space: null, x: event.world.x, y: event.world.y };
   const d = scene.offset(from.space, space);
   return { x: from.x + d.x, y: from.y + d.y };
+}
+
+/**
+ * The frame something drawn from a press goes into: the one on top at the
+ * press that can take it (`frameAt`), or null for the canvas. Root space
+ * cannot tell where the press is deep in a frame far from the root (beyond
+ * the precision budget, docs/adr/0001 section 7); there the frame the camera
+ * is anchored in is taken when the press is inside it, as seen in its own
+ * space, unless what `frameAt` found is inside it.
+ */
+export function drawingParent(
+  doc: Y.Doc,
+  services: EditorServices,
+  event: ToolPointerEvent,
+): ElementId | null {
+  const found = frameAt(doc, event.world);
+  const local = event.local;
+  const zoom = services.camera.get().zoom;
+  const far = Math.max(Math.abs(event.world.x), Math.abs(event.world.y)) * zoom;
+  if (local === undefined || local.space === null || !(far > PRECISION_BUDGET))
+    return found;
+  const anchor = local.space;
+  const r = new Resolver(yLookup(doc));
+  const size = r.get(anchor)?.size;
+  if (!isFrame(r, anchor) || size === undefined || r.isGone(anchor) || r.isLocked(anchor))
+    return found;
+  if (found !== null && r.isWithin(found, anchor)) return found;
+  const inside = local.x >= 0 && local.y >= 0 && local.x <= size.w && local.y <= size.h;
+  return inside ? anchor : found;
 }
 
 /** What is on screen, in the local space of `space`. */

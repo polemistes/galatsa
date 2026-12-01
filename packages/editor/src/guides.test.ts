@@ -13,7 +13,7 @@ import { addElement } from "@galatsa/core/ydoc";
 import type { DrawContext, Path } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
 import { SHAPE_TYPE } from "@galatsa/extension-examples";
-import { GUIDE_COLOR, GUIDES_COMMAND } from "@galatsa/extension-select";
+import { FRAME_TOOL, GUIDE_COLOR, GUIDES_COMMAND } from "@galatsa/extension-select";
 import { afterEach, describe, expect, it } from "vitest";
 import { canvasMenuEntries, type MenuClipboard } from "./context-menu.ts";
 import type { Editor } from "./editor.ts";
@@ -346,6 +346,38 @@ describe("guides", () => {
     // 2 px from the element off screen (650): no snap.
     dragTo(s.editor, from, { x: from.x + 352, y: from.y });
     expect(s.box(s.b).x).toBe(652);
+  });
+});
+
+describe("drawing", () => {
+  for (const { name, zoom, far } of ZOOMS) {
+    it(`draws a frame whose corners snap, in the frame it starts in: ${name}`, () => {
+      const s = scene(zoom, far);
+      s.editor.tools.select(FRAME_TOOL);
+      // From 3 px off B's right edge and A's bottom (343, 47)... to make a
+      // frame 97 × 52: it snaps to (340, 50) and to A's size, 100 × 50.
+      const from = s.screen(343, 47);
+      const rec = recorder();
+      dragTo(s.editor, from, { x: from.x + 97, y: from.y + 52 }, {}, () =>
+        rec.draw(s.editor),
+      );
+      expect(rec.guides().map((g) => g.space)).toEqual([s.space]);
+      const made = s.editor.selection[0]!;
+      expect(s.editor.live.logicalParentOf(made)).toBe(s.space);
+      const box = s.box(made);
+      expect(Math.abs(box.x - 340)).toBeLessThan(1e-6);
+      expect(Math.abs(box.y - 50)).toBeLessThan(1e-6);
+      expect(Math.abs(box.w - 100)).toBeLessThan(1e-6);
+      expect(Math.abs(box.h - 50)).toBeLessThan(1e-6);
+    });
+  }
+
+  it("draws a frame without snapping with Mod held", () => {
+    const s = scene(1, null);
+    s.editor.tools.select(FRAME_TOOL);
+    const from = s.screen(343, 47);
+    dragTo(s.editor, from, { x: from.x + 97, y: from.y + 52 }, { ctrlKey: true });
+    expect(s.box(s.editor.selection[0]!)).toEqual({ x: 343, y: 47, w: 97, h: 52 });
   });
 });
 

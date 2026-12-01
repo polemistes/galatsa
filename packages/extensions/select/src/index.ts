@@ -29,6 +29,7 @@ export {
   SNAP_DISTANCE,
   contextIn,
   drawGuides,
+  drawingParent,
   pointIn,
   snapDistances,
   snapTargets,
