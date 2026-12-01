@@ -106,6 +106,9 @@ export function offerNoted(i18n: I18n, app: EditorApp): void {
   const notice = new CornerNotice(i18n, "galatsa-reopen");
   let busy = false;
   const declined = new Set<string>();
+  // Only what was noted when this page started: a note another window
+  // makes later is that window's, which opens it after its own reload.
+  const atStart = new Set(notedReopens());
 
   const next = async (): Promise<void> => {
     if (busy || app.state.phase !== "editing") return;
@@ -117,7 +120,7 @@ export function offerNoted(i18n: I18n, app: EditorApp): void {
       showFailure(problem);
       return;
     }
-    const slot = notedReopens().find((s) => !declined.has(s));
+    const slot = notedReopens().find((s) => atStart.has(s) && !declined.has(s));
     if (slot === undefined) return;
     busy = true;
     const stored = await app.storage.list().catch(() => null);
