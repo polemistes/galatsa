@@ -22,7 +22,7 @@ import { textExtension } from "@galatsa/extension-text";
 import "@galatsa/renderer/fonts.css";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
 import { webMessages } from "./messages/index.ts";
-import { linkManifest, startOffline, takeReopen } from "./offline.ts";
+import { linkManifest, reopenNoted, startOffline } from "./offline.ts";
 
 declare global {
   interface Window {
@@ -75,11 +75,8 @@ const ready = EditorApp.start({
   },
   async openDefault(storage) {
     // After an update, the presentation that was open opens again.
-    const reopen = takeReopen();
-    if (reopen !== null) {
-      const result = await storage.open(reopen);
-      if (result.ok) return result;
-    }
+    const reopened = await reopenNoted(storage);
+    if (reopened !== null) return reopened;
     if (params.get("scene") !== "bench") {
       const session = await storage.create();
       return { ok: true, session, notices: [] };

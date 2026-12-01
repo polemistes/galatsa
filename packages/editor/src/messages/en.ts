@@ -25,6 +25,11 @@ export default {
     "Some changes are not yet stored in the browser. Save the presentation as a file before closing, so nothing is lost.",
   "close.anyway": "Close without saving",
   "close.keepOpen": "Keep it open",
+  "conflict.heading": "The file has changed elsewhere",
+  "conflict.detail":
+    "“{name}” has changed since it was opened or last saved here, perhaps in another window or another program. If you save to it now, those changes are lost.",
+  "conflict.overwrite": "Overwrite the file",
+  "conflict.cancel": "Don’t save now",
   "unload.warning": "Some changes are not saved yet.",
   "recovery.deleteConfirm": "Yes, delete the presentation",
   "recovery.discardConfirm": "Choose the file and discard the changes",

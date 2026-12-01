@@ -26,6 +26,8 @@ import type { I18n } from "@galatsa/i18n";
 import {
   pickFileToSave,
   requestPersistentStorage,
+  sameStamp,
+  type FileStamp,
   type FileTarget,
   type Notice,
   type SaveResult,
@@ -57,6 +59,12 @@ export interface DocumentState {
    * it in place), or null: a save asks where.
    */
   readonly file: string | null;
+  /**
+   * The file a save was about to write without asking has changed since it
+   * was opened or last saved here (another window or program wrote it): the
+   * user is asked (`resolveConflict`) before anything is written.
+   */
+  readonly fileConflict: boolean;
 }
 
 /** The save status in words: a message key of the editor or the storage layer, and its values. */
@@ -107,7 +115,12 @@ export interface DocumentOptions {
   readonly volatile?: boolean;
   /** The file the document was opened from, if it can be saved to in place. */
   readonly file?: FileTarget;
+  /** That file's state when it was read (`FileTarget.stat`), to notice later writes by others. */
+  readonly fileStamp?: FileStamp | null;
 }
+
+/** What the user chose when the file changed elsewhere (`DocumentState.fileConflict`). */
+export type ConflictChoice = "overwrite" | "save-as" | "cancel";
 
 /** A file a save can write again without asking: one that can be read back (not a download). */
 function inPlace(file: FileTarget | undefined | null): FileTarget | null {
@@ -123,6 +136,10 @@ export class EditorDocument {
   readonly #cleanup: Array<() => void> = [];
   /** Where `saveFile` writes without asking (DocumentState.file). */
   #file: FileTarget | null;
+  /** That file's state when this program last read or wrote it, if known. */
+  #fileStamp: FileStamp | null;
+  /** The save that ran into a changed file came from the offer before closing. */
+  #closeAfterConflict = false;
 
   constructor(
     session: StorageSession,
@@ -133,6 +150,7 @@ export class EditorDocument {
     this.#i18n = options.i18n;
     this.#options = options;
     this.#file = inPlace(options.file);
+    this.#fileStamp = options.fileStamp ?? null;
     this.#state = {
       phase: session.closed ? "closed" : "open",
       status: session.status,
@@ -140,6 +158,7 @@ export class EditorDocument {
       savingFile: false,
       volatile: options.volatile === true,
       file: this.#file?.name ?? null,
+      fileConflict: false,
     };
     this.#cleanup.push(
       session.subscribe((status) => {
@@ -225,11 +244,34 @@ export class EditorDocument {
 
   /**
    * Saves the document to its file (`state.file`) without asking, or, when
-   * it has none, as `saveAsFile` does. Resolves to null if the user cancelled
-   * the choice. Its notices are shown.
+   * it has none, as `saveAsFile` does. Resolves to null if nothing was
+   * written: the user cancelled the choice, or the file changed elsewhere
+   * since this program read or wrote it, and the user is asked first
+   * (`state.fileConflict`, then `resolveConflict`). Its notices are shown.
    */
   async saveFile(): Promise<SaveResult | null> {
-    return this.#file !== null ? this.#saveTo(this.#file) : this.saveAsFile();
+    return this.#file !== null
+      ? this.#saveTo(this.#file, { checkChanged: true })
+      : this.saveAsFile();
+  }
+
+  /**
+   * After a save found the file changed elsewhere: overwrite it anyway, save
+   * as a new file, or write nothing. When the save came from the offer before
+   * closing, the document closes once the file is known to hold everything.
+   */
+  async resolveConflict(choice: ConflictChoice): Promise<SaveResult | null> {
+    if (!this.#state.fileConflict) return null;
+    const close = this.#closeAfterConflict;
+    this.#closeAfterConflict = false;
+    this.#set({ fileConflict: false });
+    if (choice === "cancel" || this.#file === null) return null;
+    const result =
+      choice === "overwrite"
+        ? await this.#saveTo(this.#file, { checkChanged: false })
+        : await this.saveAsFile();
+    if (close) await this.#closeIfSaved(result);
+    return result;
   }
 
   /**
@@ -243,22 +285,49 @@ export class EditorDocument {
       ((name: string) => pickFileToSave(name, this.#i18n.t("editor:file.type")));
     const target = await pick(this.suggestedName());
     if (target === null) return null;
-    return this.#saveTo(target);
+    return this.#saveTo(target, { checkChanged: false });
   }
 
-  async #saveTo(target: FileTarget): Promise<SaveResult> {
+  async #saveTo(
+    target: FileTarget,
+    options: { checkChanged: boolean },
+  ): Promise<SaveResult | null> {
     this.#set({ savingFile: true });
     try {
+      // Permission first, while the user's click is fresh: the browser may
+      // refuse to ask after the save's heavier work.
+      if (target.requestWrite !== undefined && !(await target.requestWrite())) {
+        const problem: Notice = {
+          code: "save-failed",
+          severity: "error",
+          values: { name: target.name },
+        };
+        this.addNotices([problem]);
+        return { ok: false, problem };
+      }
+      if (options.checkChanged && (await this.#changedElsewhere(target))) {
+        this.#set({ fileConflict: true });
+        return null;
+      }
       const result = await this.session.saveToFile(target);
       this.addNotices(result.ok ? result.notices : [result.problem]);
       if (result.ok && inPlace(target) !== null) {
         this.#file = target;
+        this.#fileStamp = (await target.stat?.().catch(() => null)) ?? null;
         this.#set({ file: target.name });
       }
       return result;
     } finally {
       this.#set({ savingFile: false });
     }
+  }
+
+  /** True if the file changed since this program last read or wrote it (as far as can be told). */
+  async #changedElsewhere(target: FileTarget): Promise<boolean> {
+    if (this.#fileStamp === null || target.stat === undefined) return false;
+    const now = await target.stat().catch(() => null);
+    // A file that cannot be looked at now (moved, deleted) is written as it is.
+    return now !== null && !sameStamp(now, this.#fileStamp);
   }
 
   /**
@@ -314,14 +383,21 @@ export class EditorDocument {
    * user may cancel the browser's dialog), so the offer stays, with the notice
    * that tells the user to check the downloads folder, and the user closes.
    */
-  async saveThenClose(): Promise<DocumentPhase> {
+  async saveThenClose(options: { asNew?: boolean } = {}): Promise<DocumentPhase> {
     if (this.#state.phase !== "offer-save" || this.#state.savingFile)
       return this.#state.phase;
-    const result = await this.saveFile();
+    const result =
+      options.asNew === true ? await this.saveAsFile() : await this.saveFile();
+    if (this.#state.fileConflict) this.#closeAfterConflict = true;
+    await this.#closeIfSaved(result);
+    return this.#state.phase;
+  }
+
+  /** At the offer: closes if the save is known to have put everything in the file. */
+  async #closeIfSaved(result: SaveResult | null): Promise<void> {
     const confirmed =
       result?.ok === true && !result.notices.some((n) => n.code === "save-downloaded");
     if (confirmed && this.#state.phase === "offer-save") await this.closeAnyway();
-    return this.#state.phase;
   }
 
   /**

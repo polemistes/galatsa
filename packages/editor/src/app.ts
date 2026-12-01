@@ -22,8 +22,10 @@ import {
   workerEncoder,
   type DiscardResult,
   type FileSource,
+  type FileStamp,
   type FileTarget,
   type Notice,
+  type NoticeCode,
   type OpenResult,
   type RecoveryOffer,
   type StorageBackend,
@@ -85,6 +87,19 @@ export interface EditorAppOptions {
   readonly onEditor?: (editor: Editor) => void;
   /** The user's settings; default those kept in the browser's localStorage. */
   readonly settings?: UserSettings;
+}
+
+/** Notices of a file that opened damaged: it does not become the place saves go without asking. */
+const DAMAGE: ReadonlySet<NoticeCode> = new Set([
+  "document-recovered",
+  "content-quarantined",
+  "assets-damaged",
+  "assets-missing",
+]);
+
+/** True if a file opened with notices that it was damaged (`DAMAGE`). */
+export function openedDamaged(notices: readonly Notice[]): boolean {
+  return notices.some((n) => DAMAGE.has(n.code));
 }
 
 /** How long opening a file waits for the open document's last changes to be stored. */
@@ -231,10 +246,38 @@ export class EditorApp {
    * and the result says why.
    */
   async openFile(source: FileSource): Promise<OpenResult> {
+    const target = "write" in source ? (source as FileTarget) : undefined;
+    // The file's state before it is read, so that a later save can tell
+    // whether someone else wrote it in between.
+    const fileStamp = (await target?.stat?.().catch(() => null)) ?? null;
     const result = await this.storage.openFile(source);
     if (!result.ok) return result;
-    // A file the browser can write in place is saved to again without asking.
-    const file = "write" in source ? (source as FileTarget) : undefined;
+    // A file the browser can write in place is saved to again without
+    // asking; not one that opened damaged, which the first save must not
+    // overwrite with what could be read of it.
+    const damaged = openedDamaged(result.notices);
+    const file = damaged || target === undefined ? undefined : { target, fileStamp };
+    await this.#replaceWith(result, file);
+    return result;
+  }
+
+  /**
+   * Opens a document the store keeps (`DocumentStorage.list`) in place of the
+   * open one, as `openFile` does. The web page uses it to open again the
+   * presentation that was open before an update (docs/adr/0027). If it
+   * cannot be opened, the open document stays, and the result says why.
+   */
+  async openStored(slot: string): Promise<OpenResult> {
+    const result = await this.storage.open(slot);
+    if (result.ok) await this.#replaceWith(result);
+    return result;
+  }
+
+  /** Stores and closes the open document (if any), then shows the opened one. */
+  async #replaceWith(
+    result: Extract<OpenResult, { ok: true }>,
+    file?: { target: FileTarget; fileStamp: FileStamp | null },
+  ): Promise<void> {
     const previous = this.#state.document;
     this.#closeEditor();
     this.#set({ phase: "opening", editor: null, document: null });
@@ -247,12 +290,11 @@ export class EditorApp {
       previous.dispose();
     }
     await this.#show(result, file);
-    return result;
   }
 
   async #show(
     result: OpenResult | { ok: true; session: StorageSession; notices: Notice[] },
-    file?: FileTarget,
+    file?: { target: FileTarget; fileStamp: FileStamp | null },
   ): Promise<void> {
     if (!result.ok) {
       this.#set({ phase: "failed", problem: result.problem });
@@ -262,7 +304,11 @@ export class EditorApp {
     const session = result.session;
     const doc = new EditorDocument(
       session,
-      { i18n: this.i18n, volatile: this.#state.noStorage, ...(file ? { file } : {}) },
+      {
+        i18n: this.i18n,
+        volatile: this.#state.noStorage,
+        ...(file ? { file: file.target, fileStamp: file.fileStamp } : {}),
+      },
       result.notices,
     );
     let editor: Editor | null = null;

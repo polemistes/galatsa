@@ -9,9 +9,11 @@ import {
   createMemoryStore,
   memoryFile,
   memoryLiveness,
+  type MemoryFile,
   type MemoryStore,
 } from "@galatsa/storage";
 import { describe, expect, it, vi } from "vitest";
+import { openedDamaged } from "./app.ts";
 import { acceptsInput, EditorDocument, statusMessage } from "./document.ts";
 import { registerEditorMessages } from "./extensions.ts";
 import { testI18n } from "./test-support.ts";
@@ -306,5 +308,139 @@ describe("saving to the same file", () => {
     expect(downloaded.state.file).toBeNull();
     await doc.session.close({ evenIfUnstored: true });
     await downloaded.session.close({ evenIfUnstored: true });
+  });
+
+  /** A document opened from `file`, as EditorApp.openFile opens one. */
+  async function openedFrom(file: MemoryFile) {
+    const { storage, i18n } = setup();
+    const fileStamp = await file.stat!();
+    const doc = new EditorDocument(await storage.create(), {
+      i18n,
+      file,
+      fileStamp,
+      warnOnUnload: false,
+      pickTarget: async () => memoryFile("new.galatsa"),
+    });
+    addBox(doc.session.doc);
+    return doc;
+  }
+
+  it("asks before writing over a file someone else saved to since, and writes only when told", async () => {
+    const file = memoryFile("talk.galatsa", new Uint8Array([1]));
+    const doc = await openedFrom(file);
+    // Another window saves to the file.
+    await file.write(new Uint8Array([2, 2]));
+    expect(await doc.saveFile()).toBeNull();
+    expect(doc.state.fileConflict).toBe(true);
+    expect(file.bytes).toEqual(new Uint8Array([2, 2]));
+    // "Don't save now": nothing written; the next save asks again.
+    expect(await doc.resolveConflict("cancel")).toBeNull();
+    expect(doc.state.fileConflict).toBe(false);
+    expect(file.bytes).toEqual(new Uint8Array([2, 2]));
+    expect(await doc.saveFile()).toBeNull();
+    // "Overwrite the file": written; then it is this program's own last save.
+    expect((await doc.resolveConflict("overwrite"))?.ok).toBe(true);
+    expect(file.bytes!.length).toBeGreaterThan(2);
+    addBox(doc.session.doc);
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(doc.state.fileConflict).toBe(false);
+    await doc.session.close({ evenIfUnstored: true });
+  });
+
+  it("saves as a new file instead, when the user chooses that", async () => {
+    const file = memoryFile("talk.galatsa", new Uint8Array([1]));
+    const doc = await openedFrom(file);
+    await file.write(new Uint8Array([2, 2]));
+    expect(await doc.saveFile()).toBeNull();
+    expect((await doc.resolveConflict("save-as"))?.ok).toBe(true);
+    expect(file.bytes).toEqual(new Uint8Array([2, 2]));
+    expect(doc.state.file).toBe("new.galatsa");
+    await doc.session.close({ evenIfUnstored: true });
+  });
+
+  it("asks for permission to write first, and writes nothing when it is refused", async () => {
+    const file = memoryFile("talk.galatsa", new Uint8Array([1]));
+    const order: string[] = [];
+    const guarded = {
+      ...file,
+      requestWrite: async () => {
+        order.push("permission");
+        return false;
+      },
+      write: async (bytes: Uint8Array) => {
+        order.push("write");
+        await file.write(bytes);
+      },
+    };
+    const { storage, i18n } = setup();
+    const doc = new EditorDocument(await storage.create(), {
+      i18n,
+      file: guarded,
+      warnOnUnload: false,
+    });
+    const result = await doc.saveFile();
+    expect(result).toEqual({
+      ok: false,
+      problem: expect.objectContaining({ code: "save-failed" }),
+    });
+    expect(order).toEqual(["permission"]);
+    expect(file.bytes).toEqual(new Uint8Array([1]));
+    expect(doc.state.notices.map((n) => n.code)).toEqual(["save-failed"]);
+    await doc.session.close({ evenIfUnstored: true });
+  });
+
+  it("closes from the offer after the user overwrites a changed file, or saves as a new file", async () => {
+    const store = createMemoryStore();
+    const file = memoryFile("talk.galatsa", new Uint8Array([1]));
+    const { storage, i18n } = setup(store);
+    const doc = new EditorDocument(await storage.create(), {
+      i18n,
+      file,
+      fileStamp: await file.stat!(),
+      warnOnUnload: false,
+      pickTarget: async () => memoryFile("new.galatsa"),
+    });
+    addBox(doc.session.doc);
+    await file.write(new Uint8Array([2, 2]));
+    store.failWrites(1_000_000, "full");
+    expect(await doc.close()).toBe("offer-save");
+    expect(await doc.saveThenClose()).toBe("offer-save");
+    expect(doc.state.fileConflict).toBe(true);
+    await doc.resolveConflict("overwrite");
+    expect(doc.state.phase).toBe("closed");
+  });
+
+  it("offers to save as a new file from the offer, when saving to the file fails", async () => {
+    const store = createMemoryStore();
+    const file = memoryFile("talk.galatsa", new Uint8Array([1]));
+    const fresh = memoryFile("new.galatsa");
+    const { storage, i18n } = setup(store);
+    const doc = new EditorDocument(await storage.create(), {
+      i18n,
+      file,
+      warnOnUnload: false,
+      pickTarget: async () => fresh,
+    });
+    addBox(doc.session.doc);
+    store.failWrites(1_000_000, "full");
+    expect(await doc.close()).toBe("offer-save");
+    file.failNextWrite();
+    expect(await doc.saveThenClose()).toBe("offer-save");
+    expect(await doc.saveThenClose({ asNew: true })).toBe("closed");
+    expect(fresh.bytes).not.toBeNull();
+  });
+});
+
+describe("a file that opened damaged", () => {
+  it("is not where saves go without asking", () => {
+    for (const code of [
+      "document-recovered",
+      "content-quarantined",
+      "assets-damaged",
+      "assets-missing",
+    ] as const)
+      expect(openedDamaged([{ code, severity: "warning" }])).toBe(true);
+    expect(openedDamaged([{ code: "file-upgraded", severity: "info" }])).toBe(false);
+    expect(openedDamaged([])).toBe(false);
   });
 });

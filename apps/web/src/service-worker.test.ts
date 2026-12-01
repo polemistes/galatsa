@@ -5,7 +5,7 @@ import {
   cacheName,
   cachesToRemove,
   installServiceWorker,
-  META_CACHE,
+  metaCacheName,
   SKIP_WAITING,
   type WaitableEvent,
   type WorkerFetchEvent,
@@ -45,6 +45,9 @@ class MemoryCaches {
       },
       async put(request: RequestInfo | URL, response: Response) {
         entries.set(key(request), response);
+      },
+      async delete(request: RequestInfo | URL) {
+        return entries.delete(key(request));
       },
       async addAll(requests: Request[]) {
         // All or nothing, as the browser's addAll.
@@ -159,7 +162,7 @@ describe("the service worker", () => {
     const network = site("1");
     const caches = new MemoryCaches(network.fetch);
     await worker(network, caches, "1", FILES).install();
-    const store = caches.stores.get(cacheName("1"))!;
+    const store = caches.stores.get(cacheName(SCOPE, "1"))!;
     expect([...store.keys()].sort()).toEqual(FILES.map((f) => `${SCOPE}${f}`).sort());
     expect(network.requests.every((r) => r.cache === "reload")).toBe(true);
   });
@@ -169,7 +172,7 @@ describe("the service worker", () => {
     network.files.delete(`${SCOPE}assets/font.woff2`);
     const caches = new MemoryCaches(network.fetch);
     await expect(worker(network, caches, "1", FILES).install()).rejects.toThrow();
-    expect(caches.stores.get(cacheName("1"))?.size ?? 0).toBe(0);
+    expect(await caches.keys()).toEqual([]);
   });
 
   it("answers the page and its files from the cache without a network", async () => {
@@ -201,7 +204,7 @@ describe("the service worker", () => {
     );
     expect(network.requests.length).toBe(before + 1);
     // Nothing new is kept.
-    expect(caches.stores.get(cacheName("1"))!.size).toBe(FILES.length);
+    expect(caches.stores.get(cacheName(SCOPE, "1"))!.size).toBe(FILES.length);
     expect(await sw.fetch("https://elsewhere.test/x.js")).toBeNull();
     expect(await sw.fetch("https://example.test/other/x.js")).toBeNull();
     expect(await sw.fetch(`${SCOPE}assets/index.js`, { method: "POST" })).toBeNull();
@@ -217,9 +220,15 @@ describe("the service worker", () => {
       await sw.install();
       await sw.activate();
     }
-    expect(await caches.keys()).toEqual([META_CACHE, cacheName("2"), cacheName("3")]);
+    expect(await caches.keys()).toEqual([
+      metaCacheName(SCOPE),
+      cacheName(SCOPE, "2"),
+      cacheName(SCOPE, "3"),
+    ]);
     // A page still on version 2 finds a file only version 2 has.
-    caches.stores.get(cacheName("2"))!.set(`${SCOPE}assets/old.js`, new Response("old"));
+    caches.stores
+      .get(cacheName(SCOPE, "2"))!
+      .set(`${SCOPE}assets/old.js`, new Response("old"));
     const network = site("3");
     network.online = false;
     const sw = worker(network, caches, "3", FILES);
@@ -240,7 +249,41 @@ describe("the service worker", () => {
     const three = worker(site("3"), caches, "3", FILES);
     await three.install();
     await three.activate();
-    expect(await caches.keys()).toEqual([cacheName("1"), META_CACHE, cacheName("3")]);
+    expect(await caches.keys()).toEqual([
+      cacheName(SCOPE, "1"),
+      metaCacheName(SCOPE),
+      cacheName(SCOPE, "3"),
+    ]);
+  });
+
+  it("looks for a missing file only in the version before, not in older ones or another site's", async () => {
+    let current = site("1");
+    const caches = new MemoryCaches((request) => current.fetch(request));
+    // Another site on the same origin, with a cache of its own.
+    const other = "https://example.test/other/";
+    (await caches.open(cacheName(other, "x"))).put(
+      `${SCOPE}assets/elsewhere.js`,
+      new Response("other site"),
+    );
+    for (const version of ["1", "2"]) {
+      current = site(version);
+      const sw = worker(current, caches, version, FILES);
+      await sw.install();
+      await sw.activate();
+    }
+    expect(await caches.has(cacheName(other, "x"))).toBe(true);
+    // A file only version 1 had, while version 2 runs: found (1 is the previous).
+    caches.stores
+      .get(cacheName(SCOPE, "1"))!
+      .set(`${SCOPE}assets/one.js`, new Response("1"));
+    const network = site("2");
+    network.online = false;
+    const two = worker(network, caches, "2", FILES);
+    expect(await (await two.fetch(`${SCOPE}assets/one.js`))!.text()).toBe("1");
+    // Not from another site's cache: that goes to the network (here: none).
+    await expect(two.fetch(`${SCOPE}assets/elsewhere.js`)).rejects.toThrow(
+      "Failed to fetch",
+    );
   });
 
   it("waits for the page to let it take over, and takes control of open pages when it does", async () => {
@@ -259,16 +302,17 @@ describe("the service worker", () => {
 });
 
 describe("cachesToRemove", () => {
-  it("removes only this program's version caches but the current and the previous", () => {
+  it("removes only this site's version caches but the current and the previous", () => {
+    const other = "https://example.test/other/";
+    const v = (version: string) => cacheName(SCOPE, version);
     expect(
       cachesToRemove(
-        ["galatsa-v-a", "galatsa-v-b", "galatsa-v-c", "galatsa-meta", "other"],
-        "galatsa-v-c",
-        "galatsa-v-b",
+        [v("a"), v("b"), v("c"), metaCacheName(SCOPE), cacheName(other, "a"), "other"],
+        SCOPE,
+        v("c"),
+        v("b"),
       ),
-    ).toEqual(["galatsa-v-a"]);
-    expect(cachesToRemove(["galatsa-v-a", "galatsa-v-b"], "galatsa-v-b", null)).toEqual([
-      "galatsa-v-a",
-    ]);
+    ).toEqual([v("a")]);
+    expect(cachesToRemove([v("a"), v("b")], SCOPE, v("b"), null)).toEqual([v("a")]);
   });
 });

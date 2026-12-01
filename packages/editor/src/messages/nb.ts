@@ -22,6 +22,11 @@ export default {
     "Noen endringer er ikke lagret i nettleseren ennå. Lagre presentasjonen som fil før du lukker, så mister du ingenting.",
   "close.anyway": "Lukk uten å lagre",
   "close.keepOpen": "La den være åpen",
+  "conflict.heading": "Fila er endret et annet sted",
+  "conflict.detail":
+    "«{name}» er endret siden den ble åpnet eller sist lagret her, kanskje i et annet vindu eller et annet program. Lagrer du til den nå, forsvinner de endringene.",
+  "conflict.overwrite": "Overskriv fila",
+  "conflict.cancel": "Ikke lagre nå",
   "unload.warning": "Noen endringer er ikke lagret ennå.",
   "recovery.deleteConfirm": "Ja, slett presentasjonen",
   "recovery.discardConfirm": "Velg filen og forkast endringene",

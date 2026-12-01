@@ -55,6 +55,12 @@ let work = "";
 class Site {
   root = first;
   requests: string[] = [];
+  /**
+   * GitHub Pages lets browsers keep files for ten minutes. The test without a
+   * network sends "no-store", so that nothing can come from the browser's
+   * HTTP cache: what the page gets offline, the worker gave it.
+   */
+  cacheControl = "max-age=600";
   #server: Server | null = null;
 
   async start(): Promise<void> {
@@ -79,10 +85,9 @@ class Site {
         res.writeHead(404).end();
         return;
       }
-      // GitHub Pages lets browsers keep files for ten minutes.
       res.writeHead(200, {
         "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
-        "Cache-Control": "max-age=600",
+        "Cache-Control": this.cacheControl,
       });
       res.end(body);
     });
@@ -176,6 +181,19 @@ function pickersOverPrivateFiles(): void {
   };
 }
 
+interface DevApp {
+  galatsaDev: {
+    ready: Promise<{
+      state: {
+        document: {
+          session: { slot: string };
+          close(): Promise<string>;
+        } | null;
+      };
+    }>;
+  };
+}
+
 interface Dev {
   galatsaDev: {
     editor(): {
@@ -211,12 +229,27 @@ async function editorReady(page: Page): Promise<void> {
   await expect(page.locator(".galatsa-canvas")).toBeVisible();
 }
 
-/** Waits until the service worker is active and has kept the program's files. */
+/**
+ * Waits until the site's service worker (sw.js) is active and has kept the
+ * program's files; returns the names of the site's version caches. Fails if
+ * there is no worker.
+ */
 async function workerReady(page: Page): Promise<string[]> {
-  return page.evaluate(async () => {
-    await navigator.serviceWorker.ready;
-    return (await caches.keys()).filter((name) => name.startsWith("galatsa-v-"));
-  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return registration?.active?.scriptURL ?? null;
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(`${BASE}sw.js`);
+  const prefix = `galatsa:${BASE}:v-`;
+  return page.evaluate(
+    async (start) => (await caches.keys()).filter((name) => name.startsWith(start)),
+    prefix,
+  );
 }
 
 /** Draws a rectangle with the toolbar and the mouse, at an offset from the canvas's corner. */
@@ -228,6 +261,27 @@ async function drawRectangle(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.down();
   await page.mouse.move(box.x + x + 160, box.y + y + 100, { steps: 6 });
   await page.mouse.up();
+}
+
+type Box = { x: number; y: number; width: number; height: number } | null;
+
+/** True if two boxes on the page overlap. */
+function overlap(a: Box, b: Box): boolean {
+  if (a === null || b === null) return false;
+  return (
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height
+  );
+}
+
+/** The open presentation's stored slot. */
+async function openSlot(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const app = await (window as unknown as DevApp).galatsaDev.ready;
+    return app.state.document!.session.slot;
+  });
 }
 
 function collectErrors(page: Page): string[] {
@@ -333,6 +387,11 @@ test.describe("the web edition without a network", () => {
       await editorReady(page);
     };
 
+    // Nothing from the browser's HTTP cache (see Site.cacheControl).
+    await site.stop();
+    site.cacheControl = "no-store";
+    await site.start();
+
     // The first visit: the program starts, and its worker keeps its files.
     await page.goto(PAGE);
     await editorReady(page);
@@ -348,14 +407,27 @@ test.describe("the web edition without a network", () => {
         await page.evaluate(() => (window as unknown as Dev).galatsaPicks?.saves),
       ).toBe(1);
 
-    // No network at all: the browser is offline and the server is gone.
+    // The browser is offline; the server stays and counts what reaches it.
     await context.setOffline(true);
-    await site.stop();
     const served = site.requests.length;
+    const responses: { url: string; fromWorker: boolean }[] = [];
+    page.on("response", (response) =>
+      responses.push({ url: response.url(), fromWorker: response.fromServiceWorker() }),
+    );
 
     await startAgain(1);
     expect(await elementTypes(page)).toEqual([]);
     await expect(page).toHaveTitle("Galatsa");
+    // The page is in the worker's hands, and (Chromium tells) everything it
+    // loaded came from the worker.
+    expect(
+      await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null),
+    ).toBe(`${BASE}sw.js`);
+    if (chromium) {
+      const own = responses.filter((r) => r.url.startsWith(BASE));
+      expect(own.length).toBeGreaterThan(5);
+      expect(own.filter((r) => !r.fromWorker)).toEqual([]);
+    }
 
     // Open the presentation from its file.
     await open(firstFile);
@@ -375,7 +447,11 @@ test.describe("the web edition without a network", () => {
         await page.evaluate(() => (window as unknown as Dev).galatsaPicks?.saves),
       ).toBe(0);
 
-    // The file has both: start again (still offline) and open it.
+    // Nothing reached the server while the browser was offline.
+    expect(site.requests.slice(served)).toEqual([]);
+
+    // The file has both: start again, now with the server gone too, and open it.
+    await site.stop();
     await startAgain(2);
     await open(secondFile);
     expect(await elementTypes(page)).toEqual([
@@ -383,9 +459,7 @@ test.describe("the web edition without a network", () => {
       "galatsa.shape/shape",
     ]);
 
-    // Nothing reached the server after it stopped, and nothing ever went
-    // anywhere but the site.
-    expect(site.requests.length).toBe(served);
+    // Nothing ever went anywhere but the site.
     expect(
       requests.filter(
         (url) => !url.startsWith(`${ORIGIN}/`) && !/^(data|blob):/.test(url),
@@ -497,6 +571,13 @@ test.describe("the web edition without a network", () => {
     const notice = page.locator(".galatsa-update");
     await expect(notice).toBeVisible({ timeout: 30_000 });
     await expect(notice).toContainText("A new version of Galatsa is ready.");
+    // It covers neither the zoom controls nor the navigation switch.
+    expect(
+      overlap(
+        await notice.boundingBox(),
+        await page.locator(".galatsa-zoom").boundingBox(),
+      ),
+    ).toBe(false);
 
     // Nothing changes by itself: the same page, the old version.
     await page.waitForTimeout(1500);
@@ -525,6 +606,8 @@ test.describe("the web edition without a network", () => {
     expect(await elementTypes(page)).toEqual(["galatsa.shape/shape"]);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator(".galatsa-update")).toBeHidden();
+    // It was opened again, so it is no longer noted.
+    expect(await page.evaluate(() => localStorage.getItem("galatsa.reopen"))).toBeNull();
 
     // The new version's files are kept, and the old version's too, for
     // pages that still run it.
@@ -532,6 +615,180 @@ test.describe("the web edition without a network", () => {
     expect(after).toHaveLength(2);
     expect(after).toEqual(expect.arrayContaining(before));
     expect(errors).toEqual([]);
+    await context.close();
+  });
+
+  test("a presentation noted before an update opens at the next start, also in a new tab, or is offered", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const context = await browser.newContext();
+    const first = await context.newPage();
+    await first.goto(PAGE);
+    await editorReady(first);
+    await workerReady(first);
+
+    // Two presentations, each with a rectangle: one closed as an update
+    // closes it and noted, the other left by a tab that stopped (it is
+    // offered for recovery).
+    await drawRectangle(first, 200, 200);
+    await expect(first.locator(".galatsa-save-status")).toHaveText(/Saved/);
+    const noted = await openSlot(first);
+    await first.evaluate(async () => {
+      const app = await (window as unknown as DevApp).galatsaDev.ready;
+      const slot = app.state.document!.session.slot;
+      localStorage.setItem("galatsa.reopen", JSON.stringify([slot]));
+      await app.state.document!.close();
+    });
+    // The tab goes before the new version takes over.
+    await first.close({ runBeforeUnload: false });
+
+    // A new tab opens it, and the note is gone.
+    const second = await context.newPage();
+    const errors = collectErrors(second);
+    await second.goto(PAGE);
+    await editorReady(second);
+    expect(await openSlot(second)).toBe(noted);
+    expect(await elementTypes(second)).toEqual(["galatsa.shape/shape"]);
+    expect(
+      await second.evaluate(() => localStorage.getItem("galatsa.reopen")),
+    ).toBeNull();
+
+    // Now work that stopped (offered for recovery) and a noted presentation:
+    // the start offers the recovery first; the noted one is offered after.
+    await second.evaluate(async () => {
+      const app = await (window as unknown as DevApp).galatsaDev.ready;
+      await app.state.document!.close();
+    });
+    const third = await context.newPage();
+    await third.goto(PAGE);
+    await editorReady(third);
+    await drawRectangle(third, 300, 300);
+    await expect(third.locator(".galatsa-save-status")).toHaveText(/Saved/);
+    const stopped = await openSlot(third);
+    expect(stopped).not.toBe(noted);
+    await third.evaluate(
+      (slot) => localStorage.setItem("galatsa.reopen", JSON.stringify([slot])),
+      noted,
+    );
+    await third.close({ runBeforeUnload: false });
+    await second.close({ runBeforeUnload: false });
+
+    const fourth = await context.newPage();
+    await fourth.goto(PAGE);
+    const offer = fourth.getByRole("dialog", { name: "Unsaved work" });
+    await expect(offer).toBeVisible({ timeout: 90_000 });
+    await offer.getByRole("button", { name: "Restore" }).click();
+    await editorReady(fourth);
+    expect(await openSlot(fourth)).toBe(stopped);
+    const reopen = fourth.locator(".galatsa-reopen");
+    await expect(reopen).toContainText("was open when Galatsa was updated");
+    await reopen.getByRole("button", { name: "Open it" }).click();
+    await expect.poll(() => openSlot(fourth)).toBe(noted);
+    await expect(reopen).toBeHidden();
+    expect(
+      await fourth.evaluate(() => localStorage.getItem("galatsa.reopen")),
+    ).toBeNull();
+
+    // A noted presentation that cannot be opened is said, not passed over.
+    await fourth.evaluate(() =>
+      localStorage.setItem("galatsa.reopen", JSON.stringify(["no-such-presentation"])),
+    );
+    await fourth.reload();
+    await editorReady(fourth);
+    await expect(reopen).toContainText(
+      "The presentation that was open before the update could not be opened again.",
+    );
+    expect(
+      await fourth.evaluate(() => localStorage.getItem("galatsa.reopen")),
+    ).toBeNull();
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
+  test("saving to the same file asks first when another window has saved to it", async ({
+    browser,
+    browserName,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "Chromium saves to the same file (File System Access API)",
+    );
+    test.setTimeout(180_000);
+    const context = await browser.newContext();
+    await context.addInitScript(pickersOverPrivateFiles);
+    const a = await context.newPage();
+    const b = await context.newPage();
+    const save = (page: Page) =>
+      page
+        .getByRole("toolbar", { name: "Toolbar" })
+        .locator('button[data-id="editor/save-file"]');
+    /** When the file in the private file system last changed. */
+    const fileTime = () =>
+      a.evaluate(async () => {
+        const root =
+          (await navigator.storage.getDirectory()) as FileSystemDirectoryHandle & {
+            values(): AsyncIterable<FileSystemHandle>;
+          };
+        for await (const handle of root.values())
+          if (handle.kind === "file" && handle.name.endsWith(".galatsa"))
+            return (await (handle as FileSystemFileHandle).getFile()).lastModified;
+        return null;
+      });
+
+    // A saves a presentation as a file; B opens it.
+    await a.goto(PAGE);
+    await editorReady(a);
+    await drawRectangle(a, 200, 200);
+    await save(a).click();
+    await expect(a.locator(".galatsa-save-status")).toHaveText(/Saved/);
+    await b.goto(PAGE);
+    await editorReady(b);
+    await b.evaluate(() => {
+      const dev = window as unknown as Dev;
+      dev.galatsaMark = dev.galatsaDev.editor()!.doc;
+    });
+    await b
+      .getByRole("toolbar", { name: "Toolbar" })
+      .locator('button[data-id="editor/open-file"]')
+      .click();
+    await b.waitForFunction(() => {
+      const dev = window as unknown as Dev;
+      const editor = dev.galatsaDev.editor();
+      return editor !== null && editor.doc !== dev.galatsaMark;
+    });
+    expect(await elementTypes(b)).toEqual(["galatsa.shape/shape"]);
+
+    // A changes it and saves again: its own last save, no question.
+    await a.bringToFront();
+    await drawRectangle(a, 420, 260);
+    await save(a).click();
+    await expect(a.locator(".galatsa-save-status")).toHaveText(/Saved/);
+    await expect(a.getByRole("dialog")).toHaveCount(0);
+    const afterA = await fileTime();
+
+    // B changes it and saves: the file changed since B opened it, so B asks.
+    await b.bringToFront();
+    await drawRectangle(b, 300, 120);
+    await save(b).click();
+    const dialog = b.getByRole("dialog", { name: "The file has changed elsewhere" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Don’t save now" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await fileTime()).toBe(afterA);
+
+    // Asked again; this time B overwrites it, knowingly.
+    await save(b).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Overwrite the file" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(b.locator(".galatsa-save-status")).toHaveText(/Saved/);
+    await expect.poll(fileTime).not.toBe(afterA);
+    // B's own last save: the next one asks nothing.
+    await drawRectangle(b, 500, 300);
+    await save(b).click();
+    await expect(b.locator(".galatsa-save-status")).toHaveText(/Saved/);
+    await expect(dialog).toHaveCount(0);
     await context.close();
   });
 });
