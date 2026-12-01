@@ -15,7 +15,8 @@ window, from the repository root:
     env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a \\
         python3 tests/e2e/webkitgtk/storage_check.py
 
-It starts the bench's Vite server on port 5199 itself, unless one is running.
+It starts the bench's Vite server on port 5199 (or E2E_BENCH_PORT) itself,
+unless one is running there.
 Exit code 0 when both phases pass.
 """
 
@@ -33,7 +34,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("WebKit", "6.0")
 from gi.repository import GLib, Gtk, WebKit  # noqa: E402
 
-PORT = 5199
+PORT = int(os.environ.get("E2E_BENCH_PORT", "5199"))
 BASE = f"http://localhost:{PORT}/storage-check.html"
 TIMEOUT_S = 120
 
