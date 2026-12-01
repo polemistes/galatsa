@@ -30,9 +30,8 @@
 //
 // And after every sync the two replicas hold the same document.
 //
-// HISTORY_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 6000 of the
-// first kind, 1 to 4000 of the second and 1 to 3000 of the third passed when
-// the undo manager last changed.)
+// HISTORY_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 6000 of
+// each kind passed when the undo manager last changed.)
 
 import {
   Resolver,

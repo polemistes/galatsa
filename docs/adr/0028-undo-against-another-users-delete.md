@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-01
-- Code: `settleStep`, `holdBack`, `release`, `finish`, `placedBy`, the refreshing of marks in `afterTransaction` and the stack handlers of `createUndoManager` in `packages/core/src/ydoc/track.ts`; `DeleteMark.creation` in `packages/core/src/model/types.ts`, read in `model/grammar.ts`, written in `ydoc/ops.ts`, `ydoc/document-ops.ts` and `ydoc/snapshot.ts`; `packages/extensions/basics/src`: `into-delete-review.test.ts`, `undo-revisions-review.test.ts`, `held-back-review.test.ts`, `kept-places-review.test.ts`, `held-back-undo.test.ts`, `into-delete-scenarios.test.ts`, `redo-all-undo-all.test.ts`, `concurrent.test.ts`, `lostRevisions` in `testing.ts`
+- Code: `settleStep`, `holdBack`, `release`, `finish`, `placedBy`, the refreshing of marks in `afterTransaction` and the stack handlers of `createUndoManager` in `packages/core/src/ydoc/track.ts`; `DeleteMark.creation` in `packages/core/src/model/types.ts`, read in `model/grammar.ts`, written in `ydoc/ops.ts`, `ydoc/document-ops.ts` and `ydoc/snapshot.ts`; `packages/extensions/basics/src`: `into-delete-review.test.ts`, `undo-revisions-review.test.ts`, `held-back-review.test.ts`, `kept-places-review.test.ts`, `held-back-undo.test.ts`, `into-delete-scenarios.test.ts`, `redo-all-undo-all.test.ts`, `kept-places-scenarios.test.ts`, `concurrent.test.ts`, `lostRevisions` in `testing.ts`
 
 ## Context
 
@@ -71,7 +71,7 @@ With its exemption gone, the two-user test met 0001 section 13, item 26 (seed 19
 
 `concurrent.test.ts` (0005 section 12.1): the exemptions of its rule 1 are narrowed to what 0001 section 13 says (a cycle: only when the undo changed the chain of containers above the element; a converted position: only when the undo changed the container or rebase of something it is converted through), the one for item 26 is gone, and their use is counted, printed and bounded at one undo in a thousand. Rule 3 asks that what disappears is gone by the user's own marks alone. Rule 4 (the undo is done) follows a press through the steps it passes over to the one it takes, counts a value as the step's also when it has been written again since (redone, or held back), passes a rebase that the undo wrote anew, and exempts only what would bring back something deleted. A fifth rule, also in the scenarios test: no undo or redo takes away a revision entry that still counts.
 
-`into-delete-scenarios.test.ts` has a second kind of scenario, in which the other user deletes the wrapper, which reaches "out of a delete" in most runs. `redo-all-undo-all.test.ts` (from the second review) ends such scenarios with the whole history: the other user undoes all, the first redoes all, undoes all and redoes all, and nothing the first user saw at those points of its history may be gone; where nothing but undo and redo happened in between, it is all in the same containers and places.
+`into-delete-scenarios.test.ts` has a second kind of scenario, in which the other user deletes the wrapper, which reaches "out of a delete" in most runs. `redo-all-undo-all.test.ts` (from the second review) ends such scenarios with the whole history: the other user undoes all, the first redoes all, undoes all and redoes all, and nothing the first user saw at those points of its history may be gone; where nothing but undo and redo happened in between, it is all in the same containers and places. `kept-places-scenarios.test.ts` (also from the second review) takes nested containers and what is in them out in one step, lets the other user move things, and asks that no undo or redo moves anything on the canvas.
 
 ## Known limitations
 
@@ -85,7 +85,7 @@ With its exemption gone, the two-user test met 0001 section 13, item 26 (seed 19
 - `into-delete-review.test.ts` and `undo-revisions-review.test.ts`: the first review's 17 cases. `held-back-review.test.ts` and `kept-places-review.test.ts`: the second review's 11, with their controls. Each with the client ids in both orders where the order matters.
 - `held-back-undo.test.ts`: two moves held back and undone in turn after the restore; the older step undone over a held-back one, then redone and undone step by step; a held-back redo; a step held back in part, and in whole (the document unchanged by its redo, the step on the stack with its name); an element held back in a frame whose creation is then undone; a group moved into a delete by an undo; the same outcome before and after the delete arrives; what an undone making of a frame leaves (an element the other user moved out and back, elements the other user put in) and takes (what was pasted with a pasted frame).
 - `packages/core/src/ydoc/undo-settle.test.ts`: an element and the container it goes back into both keep their place.
-- `into-delete-scenarios.test.ts`: seeds 1 to 15 000 of both kinds. `redo-all-undo-all.test.ts`: seeds 1 to 6000, 4000 and 3000 of its three kinds. `concurrent.test.ts`: seeds 1 to 900 with 600 steps.
+- `into-delete-scenarios.test.ts`: seeds 1 to 15 000 of both kinds. `redo-all-undo-all.test.ts`: seeds 1 to 6000 of its three kinds. `kept-places-scenarios.test.ts`: seeds 1 to 4000 without deletes, 1 to 8000 with. `concurrent.test.ts`: seeds 1 to 900 with 600 steps.
 
 ## Alternatives considered
 
