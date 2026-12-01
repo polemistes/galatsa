@@ -70,7 +70,7 @@ jobs:
           /text-edit.spec.ts /text-styles.spec.ts /text-visual.spec.ts /colors.spec.ts
           /guides.spec.ts /recovery.spec.ts /language.spec.ts /shell.spec.ts
           /path-editing.spec.ts /routes.spec.ts /presentation.spec.ts /frame-styles.spec.ts
-          /text-edit-more.spec.ts /guide.spec.ts
+          /text-edit-more.spec.ts /guide.spec.ts /text-engines.spec.ts
           --project=chromium --project=editor-firefox --project=editor-webkit
 
       # The production build without a network, its manifest and a new

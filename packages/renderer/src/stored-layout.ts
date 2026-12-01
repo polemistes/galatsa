@@ -50,7 +50,11 @@ export interface StoredLayout {
   readonly lines: readonly (readonly number[])[];
 }
 
-/** 53 bits of a string (cyrb53, a public-domain hash), as hex. */
+/**
+ * 53 bits of a string, as hex: cyrb53, (c) 2018 bryc
+ * (https://github.com/bryc/code, jshash/experimental/cyrb53.js), "Public
+ * domain (or MIT if needed)".
+ */
 function hash53(text: string, seed: number): string {
   let h1 = 0xdeadbeef ^ seed;
   let h2 = 0x41c6ce57 ^ seed;

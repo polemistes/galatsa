@@ -25,7 +25,7 @@ import {
   type BrowserType,
   type Page,
 } from "@playwright/test";
-import { sampleCases } from "../../bench/src/text-samples.ts";
+import { sampleCases } from "@galatsa/bench/text-samples";
 import { EMPTY, frames } from "./text-support.ts";
 
 const WEBKIT = Boolean(process.env["CI"] || process.env["E2E_WEBKIT"]);
@@ -78,7 +78,7 @@ interface PageEditor {
   invalidate(): void;
 }
 
-type PageWindow = Window & {
+type PageWindow = {
   galatsaDev: { ready: Promise<Program>; editor(): PageEditor | null };
   galatsaUpdates?: number;
 };

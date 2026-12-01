@@ -13,8 +13,8 @@
     },
     "./text-samples": {
       "@galatsa/source": "./src/text-samples.ts",
-      "types": "./dist/text-samples.d.ts",
-      "default": "./dist/text-samples.js"
+      "types": "./src/text-samples.ts",
+      "default": "./src/text-samples.ts"
     },
     "./text-layout": {
       "@galatsa/source": "./src/text-layout.ts",
