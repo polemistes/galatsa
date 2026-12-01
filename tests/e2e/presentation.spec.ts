@@ -20,7 +20,6 @@
 // (docs/adr/0024). Runs in the "chromium" and "editor-firefox" projects.
 
 import { expect, test, type Page } from "@playwright/test";
-import { THUMBNAILS_STALL } from "./known-bugs.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
@@ -1296,9 +1295,7 @@ async function pictured(notes: Page, selector: string): Promise<string | null> {
 
 test("elements one at a time, the overview, a double click that zooms and never goes on, and pictures in the notes", async ({
   page,
-  browserName,
 }) => {
-  test.fail(browserName === "webkit", THUMBNAILS_STALL);
   const { made, errors } = await open(page, WITH_BUILDS);
   const [cyan, magenta] = (await withEditor(
     page,

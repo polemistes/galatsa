@@ -5,18 +5,6 @@
 // it says until the program is fixed; then the mark is taken away.
 
 /**
- * WebKit has no requestIdleCallback. The thumbnails' fallback scheduler
- * (browserThumbnailScheduler in packages/renderer/src/thumbnails.ts) gives
- * each slice at most 10 ms, and Thumbnails#work waits for a slice at least as
- * long as its running estimate of a picture's drawing time. Once one picture
- * has taken more than about 10 ms, the estimate stays above what a slice can
- * give, and no picture is ever drawn again: thumbnails in the path panel and
- * the pictures in the presenter's notes stop following the document.
- */
-export const THUMBNAILS_STALL =
-  "WebKit: thumbnails stop being drawn once one took over 10 ms (no requestIdleCallback; packages/renderer/src/thumbnails.ts)";
-
-/**
  * The path panel at 1280 x 720 has room for three thumbnails only with a
  * narrow interface font. The editor's interface uses `system-ui`; where that
  * is a wider font (DejaVu Sans on GitHub's Ubuntu runners), the row "New

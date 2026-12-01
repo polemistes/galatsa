@@ -23,7 +23,7 @@
 // where Playwright's WebKit runs).
 
 import { expect, test, type Page } from "@playwright/test";
-import { PATH_PANEL_WIDE_FONT, THUMBNAILS_STALL } from "./known-bugs.ts";
+import { PATH_PANEL_WIDE_FONT } from "./known-bugs.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
@@ -225,9 +225,7 @@ function thumbnailPixel(
 
 test("paths and slides through the path panel, each action one undo step", async ({
   page,
-  browserName,
 }) => {
-  test.fail(browserName === "webkit", THUMBNAILS_STALL);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => {
