@@ -1027,9 +1027,16 @@ test("elements shown one at a time: from the selection, listed under the slide, 
   await withEditor(page, (editor) => editor.services.selection.set([]), null);
   await page.mouse.click(box.x + at.x, box.y + at.y, { button: "right" });
   await expect(page.getByRole("menu")).toBeVisible();
-  await page.getByRole("menuitem", { name: "Show one at a time" }).click();
+  // The entry says whether it is on, as the toolbar's button does.
+  const showEntry = page.getByRole("menuitemcheckbox", { name: "Show one at a time" });
+  await expect(showEntry).toHaveAttribute("aria-checked", "false");
+  await showEntry.click();
   await expect(rows).toHaveText(["1 Three", "2 One", "3 Two"]);
   expect((await routes(page)).undoSteps).toBe(start + 2);
+  await page.mouse.click(box.x + at.x, box.y + at.y, { button: "right" });
+  await expect(showEntry).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   // A drag in the slide's list: Two above Three, one undo step.
   const from = (await rows.nth(2).boundingBox())!;

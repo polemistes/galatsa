@@ -7,7 +7,7 @@
 
 import { buildsAt, hiddenAt, stopBuilds, type ElementId } from "@galatsa/core";
 import { initDocument, renameElement } from "@galatsa/core/ydoc";
-import { Editor, loadExtensions } from "@galatsa/editor";
+import { Editor, loadExtensions, menuEntries } from "@galatsa/editor";
 import { BASICS } from "@galatsa/extension-basics";
 import { fixturesExtension, visibleState } from "@galatsa/extension-basics/testing";
 import { shapeExtension, SHAPE_INSERT } from "@galatsa/extension-examples";
@@ -162,6 +162,25 @@ describe("showing elements one at a time", () => {
     expect(builds(s, s.one.stop)).toEqual([s.a, s.c]);
     oneStep(s, ROUTES.showOneAtATime, { ids: [s.a, s.c], on: false });
     expect(builds(s, s.one.stop)).toEqual([]);
+  });
+
+  it("shows in the context menu whether it is on, as the toolbar over the selection does", () => {
+    const s = setup();
+    const clipboard = { copy() {}, cut() {}, paste() {} };
+    const entry = () =>
+      menuEntries(s.editor, clipboard).find((e) => e.key === ROUTES.showOneAtATime);
+    s.select(s.a, s.b);
+    expect(entry()?.checked).toBe(false);
+    entry()!.run();
+    expect(builds(s, s.one.stop)).toEqual([s.a, s.b]);
+    expect(entry()?.checked).toBe(true);
+    // One of them, and one that is not in the list: not on.
+    s.select(s.b, s.c);
+    expect(entry()?.checked).toBe(false);
+    // Entries of commands that switch nothing on and off have no check mark.
+    expect(
+      menuEntries(s.editor, clipboard).find((e) => e.key === ROUTES.addStopsFromElements),
+    ).not.toHaveProperty("checked");
   });
 
   it("finds the slide: the one that shows the least around the elements, whichever is chosen", () => {

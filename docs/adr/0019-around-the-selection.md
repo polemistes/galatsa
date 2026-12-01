@@ -72,7 +72,7 @@ A button runs its command as a shortcut does, with the selection, as one undo st
 
 **Keyboard.** It is the first thing in the interface's layer, so Tab from the canvas reaches it first; the arrow keys, Home and End move along it, Escape gives the keyboard back to the canvas. After a click with the mouse the canvas has the keyboard again, as after the toolbar's buttons; pressed with the keyboard, the focus stays in it, on the next button when the one pressed is greyed out (to the front, once in front), or goes back to the canvas when it closes (delete).
 
-**Since [0024](0024-one-at-a-time-overview-and-zoom.md)** a button of a command that has `active` shows as pressed while that holds for the selection (`SelectionButton.pressed`): "Show one at a time", for elements their slide shows one at a time.
+**Since [0024](0024-one-at-a-time-overview-and-zoom.md)** a button of a command that has `active` shows as pressed while that holds for the selection (`SelectionButton.pressed`), and its entry in the selection's context menu has a check mark (`MenuEntry.checked`): "Show one at a time", for elements their slide shows one at a time.
 
 ## User behaviour (Claude's choices)
 
