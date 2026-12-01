@@ -98,6 +98,49 @@ describe("an undo held back from taking an element out of another user's delete"
       expect(place()).toEqual([false, f]);
     });
 
+    // X is older than frame N, and in it only because the undo of moving it
+    // in was held back. Undoing the creation of N removes N with what the
+    // user sees in it, and by the user's history X is not in it.
+    for (const more of [false, true])
+      it(`an element held back in a frame is not removed with the frame when the frame's creation is undone${more ? ", also when the first user has gone on working" : ""} (clients ${clients.join("/")})`, () => {
+        const { a, b, sync } = pair(clients);
+        const x = b.shape(10, 10);
+        sync();
+        const n = a.frame(100, 100, 100, 100);
+        a.must(BASICS.reparent, { ids: [x], target: n });
+        sync();
+        b.must(BASICS.delete, { ids: [n] });
+        sync();
+        const at = a.resolver().worldOrigin(x);
+        const state = () => {
+          sync();
+          const r = a.resolver();
+          expect(b.resolver().isGone(x)).toBe(r.isGone(x));
+          expect(r.worldOrigin(x)).toEqual(at);
+          return [r.isGone(n), r.isGone(x), r.parentOf(x)];
+        };
+        a.must(BASICS.undo); // moving X into N: held back
+        expect(state()).toEqual([true, true, n]);
+        a.must(BASICS.undo); // making N
+        expect(state()).toEqual([true, true, n]);
+        if (more) a.shape(300, 300);
+        // B takes the delete back. N stays removed, by A's undo; X is B's to
+        // bring back, and is shown where N was.
+        b.must(BASICS.undo);
+        expect(state()).toEqual([true, false, n]);
+        expect(a.resolver().logicalParentOf(x)).toBe(null);
+        if (more) return;
+        // A's history still holds both steps.
+        a.must(BASICS.redo);
+        expect(state()).toEqual([false, false, n]);
+        a.must(BASICS.redo);
+        expect(state()).toEqual([false, false, n]);
+        a.must(BASICS.undo);
+        expect(state()).toEqual([false, false, null]);
+        a.must(BASICS.undo);
+        expect(state()).toEqual([true, false, null]);
+      });
+
     it(`a held-back redo can be done once the delete is taken back (clients ${clients.join("/")})`, () => {
       const { a, b, sync } = pair(clients);
       const f = a.frame(0, 0, 200, 200);
