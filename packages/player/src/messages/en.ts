@@ -40,7 +40,8 @@ export default {
   "notes.next": "Next: {name}",
   "notes.next.build": "Next: element {number} of {count} on this slide",
   "notes.now": "Shown now",
-  "notes.builds": "Shown now: {number} of {count} elements",
+  "notes.builds":
+    "{count, plural, one {Shown now: {number} of # element} other {Shown now: {number} of # elements}}",
   "notes.last": "This is the last slide.",
   "notes.paused": "Paused, away from the path",
   "notes.clock": "The time is",

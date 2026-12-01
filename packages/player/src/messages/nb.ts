@@ -40,7 +40,8 @@ export default {
   "notes.next": "Neste: {name}",
   "notes.next.build": "Neste: element {number} av {count} på dette bildet",
   "notes.now": "Vises nå",
-  "notes.builds": "Vises nå: {number} av {count} elementer",
+  "notes.builds":
+    "{count, plural, one {Vises nå: {number} av # element} other {Vises nå: {number} av # elementer}}",
   "notes.last": "Dette er det siste bildet.",
   "notes.paused": "På pause, utenfor stien",
   "notes.clock": "Klokka er",

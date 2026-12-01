@@ -164,4 +164,14 @@ describe("the pictures of the notes", () => {
     expect(notesPictures(empty)).toEqual({ now: null, next: null });
     expect(upcomingText(t, empty.state)).toBe("");
   });
+
+  it("count the elements shown with one element and with several, in both languages", () => {
+    const nb = createI18n({ dev: false, locale: "nb" }).translator(playerMessages);
+    expect(t("notes.builds", { number: 1, count: 1 })).toBe("Shown now: 1 of 1 element");
+    expect(t("notes.builds", { number: 0, count: 3 })).toBe("Shown now: 0 of 3 elements");
+    expect(nb("notes.builds", { number: 1, count: 1 })).toBe("Vises nå: 1 av 1 element");
+    expect(nb("notes.builds", { number: 2, count: 3 })).toBe(
+      "Vises nå: 2 av 3 elementer",
+    );
+  });
 });
