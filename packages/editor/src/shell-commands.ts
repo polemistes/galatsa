@@ -8,6 +8,8 @@
 // - Save (Mod+S): what the toolbar's save button does (to the presentation's
 //   file, or asking where), from the keyboard, instead of the browser saving
 //   the web page.
+// - The quick guide (F1, and a button in the toolbar): opens the guide to the
+//   canvas, paths and presenting (docs/adr/0029).
 // - Unlock everything: every locked element of the presentation is unlocked,
 //   as one undo step. A locked element cannot be selected with a click, so
 //   this is how the keyboard reaches what the padlock and the context menu
@@ -60,6 +62,7 @@ export const SHELL = {
   unlockAll: `${SHELL_EXTENSION}/unlock-all`,
   setPlacement: `${SHELL_EXTENSION}/set-placement`,
   save: `${SHELL_EXTENSION}/save`,
+  guide: `${SHELL_EXTENSION}/guide`,
 } as const;
 
 /**
@@ -71,6 +74,9 @@ export const SAVE_REQUEST = `${SHELL_EXTENSION}/save-request`;
 
 /** The command search, opened and closed through the panel service. */
 export const COMMAND_SEARCH = `${SHELL_EXTENSION}/command-search`;
+
+/** The quick guide (docs/adr/0029), opened and closed through the panel service. */
+export const GUIDE = `${SHELL_EXTENSION}/quick-guide`;
 
 /** The keys of the placement fields. */
 export const PLACEMENT_KEYS = ["x", "y", "w", "h", "rotation"] as const;
@@ -373,6 +379,21 @@ const save = defineCommand<unknown, void>({
   },
 });
 
+/** Opens the quick guide (not an undo step: it changes nothing). */
+const guide = defineCommand<unknown, void>({
+  name: "guide",
+  label: label("guide.open"),
+  description: label("guide.open.description"),
+  icon: "help",
+  shortcuts: ["F1"],
+  quick: true,
+  undoable: false,
+  toolbar: "search",
+  execute(ctx) {
+    ctx.services.panels.open(GUIDE);
+  },
+});
+
 export const shellViewExtension = defineViewExtension({
   id: SHELL_EXTENSION,
   version: "0.1.0",
@@ -383,6 +404,6 @@ export const shellViewExtension = defineViewExtension({
 export const shellExtension: EditExtension = defineEditExtension({
   view: shellViewExtension,
   contributes: {
-    commands: [search, save, unlockAll, setPlacement],
+    commands: [search, save, guide, unlockAll, setPlacement],
   },
 });

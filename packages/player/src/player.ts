@@ -862,6 +862,12 @@ function start(
       event.preventDefault();
       return;
     }
+    // Nor does F1 open the browser's help over it (the editor's quick guide
+    // has F1, docs/adr/0029); in the notes window too, which sends its keys here.
+    if (event.key === "F1") {
+      event.preventDefault();
+      return;
+    }
     const target = event.target as Element | null;
     if (
       event.key === "Tab" &&

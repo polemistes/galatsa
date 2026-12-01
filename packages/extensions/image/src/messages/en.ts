@@ -23,6 +23,7 @@ export default {
   "file-type.jpeg": "JPEG image",
   "file-type.webp": "WebP image",
   "file-type.svg": "SVG image",
-  "notice.size-unknown": "{name} could not be read as an image, so it was not inserted.",
-  "notice.not-image": "{name} is not an image this program can read.",
+  "notice.size-unknown":
+    "“{name}” could not be read as an image, so it was not inserted.",
+  "notice.not-image": "“{name}” is not an image this program can read.",
 };

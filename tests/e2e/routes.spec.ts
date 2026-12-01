@@ -23,6 +23,7 @@
 // where Playwright's WebKit runs).
 
 import { expect, test, type Page } from "@playwright/test";
+import { PATH_PANEL_WIDE_FONT } from "./known-bugs.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
@@ -286,10 +287,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // A slide from the selected frame, named after the frame.
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
-  // Behind "More for the path", with the other choices used less often.
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  // Behind "More path options", with the other choices used less often.
+  await panel.getByRole("button", { name: "More path options" }).click();
   await panel.getByRole("button", { name: "Slides from selected elements" }).click();
-  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
+  await expect(panel.getByRole("group", { name: "More path options" })).toHaveCount(0);
   await expect(steps.getByRole("listitem")).toHaveCount(2);
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Intro");
   now = await routes(page);
@@ -573,10 +574,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // The screen format: 4:3 makes the thumbnails 4:3, as one undo step.
   const formatSteps = (await routes(page)).undoSteps;
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "More path options" }).click();
   await panel.getByLabel("Screen format").selectOption("4:3");
   await page.keyboard.press("Escape");
-  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
+  await expect(panel.getByRole("group", { name: "More path options" })).toHaveCount(0);
   await expect
     .poll(async () => {
       const b = (await steps.locator(".thumbnail").first().boundingBox())!;
@@ -867,6 +868,9 @@ test("unfolded with the keyboard, the path panel takes the keyboard", async ({
 test("at 1280 x 720 the list has room for three thumbnails, with the path edited on the canvas too, and a selection does not move it", async ({
   page,
 }) => {
+  // GitHub's Ubuntu runners have a wide system font; this machine's and a
+  // Mac's are narrow (see known-bugs.ts).
+  test.fail(Boolean(process.env["GITHUB_ACTIONS"]), PATH_PANEL_WIDE_FONT);
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page);
   const shape = await withEditor(

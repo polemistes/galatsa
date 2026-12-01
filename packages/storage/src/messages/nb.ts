@@ -26,7 +26,7 @@ export default {
   "notice.changes-incomplete":
     "Noen endringer kunne ikke vises, fordi endringer de bygger på, mangler.",
   "notice.merge-identity-lost":
-    "Denne presentasjonen kan ikke lenger flettes med andre kopier av den. Du kan fortsatt hente innhold fra en annen kopi.",
+    "Denne presentasjonen kan ikke lenger slås sammen med andre kopier av den. Du kan fortsatt hente innhold fra en annen kopi.",
   "notice.file-upgraded":
     "Fila var laget med en eldre versjon av Galatsa og er oppdatert.",
   "notice.document-recovered":
@@ -55,9 +55,9 @@ export default {
   "notice.save-newer-version":
     "Denne presentasjonen trenger en nyere versjon av Galatsa, så denne versjonen kan ikke lagre den.",
   "notice.save-no-merge-state":
-    "Fila ble lagret, men uten historikken som gjør at den kan flettes med andre kopier.",
+    "Fila ble lagret, men uten historikken som gjør at den kan slås sammen med andre kopier.",
   "notice.save-without-previews":
-    "Fila ble lagret uten de mindre utgavene av bildefilene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
+    "Fila ble lagret uten de små kopiene av bildefilene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
   "recovery.heading": "Ulagret arbeid",
   "recovery.offer":
     "«{title}» ble ikke lukket som vanlig. Siste endring ble gjort {when, date, medium} klokka {when, time, short}. Vil du fortsette der du slapp?",

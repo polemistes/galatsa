@@ -288,7 +288,7 @@ describe("changing a style", () => {
     setSetting(doc, styleSetting("title", "fontSize"), 70);
     const size = content.fields.find((f) => f.key === "title.fontSize")!;
     expect(size.get({ doc })).toBe(70);
-    // "Change the style …" opens the panel of the text's style, and only it.
+    // "Change the style…" opens the panel of the text's style, and only it.
     const id = insert({ style: "subtitle" });
     services.state.openPanels.add(STYLE_PANELS.title);
     must(TEXT_COMMANDS.editStyle, { ids: [id] });

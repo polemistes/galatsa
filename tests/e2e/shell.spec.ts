@@ -12,8 +12,8 @@
 // Chromium (and Edge) save and open through the File System Access API; the
 // test gives the pickers files of the origin private file system, so the
 // real writes and reads run. Firefox has no such API: the file is downloaded
-// and picked with the browser's file chooser. Runs in the "chromium" and
-// "editor-firefox" projects.
+// and picked with the browser's file chooser; WebKit the same. Runs in the
+// "chromium", "editor-firefox" and "editor-webkit" projects.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
@@ -235,7 +235,7 @@ test("a presentation made with the mouse is saved as a file and opened again", a
     .poll(async () => (await contents(page)).elements.length, { timeout: 30_000 })
     .toBe(3);
 
-  // One frame button, the frame tool: "Frame selection" is in the context
+  // One frame button, the frame tool: "Put a frame around" is in the context
   // menu. No two buttons in the toolbar look the same.
   await expect(toolbar.locator('button[data-id="galatsa.basics/frame"]')).toHaveCount(0);
   await expect(button("galatsa.select/frame")).toHaveAttribute(

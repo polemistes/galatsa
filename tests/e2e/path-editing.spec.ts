@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Editing the path on the canvas (docs/adr/0020), on the development page in
-// a real browser with the mouse: "Edit path" in the path panel starts it; a
+// a real browser with the mouse: "Edit path" in the path panel starts it, and
+// its help, in the editor's message over the canvas, is dismissed; a
 // path of four slides is made with four clicks on elements; one is put in
 // between with a drag of the "+" on a line; one is pointed at another
 // element with a drag of its mark; one is taken out of the path with a drag
 // of its mark out onto empty canvas; each is one undo step, and Ctrl+Z takes
 // the last back; Escape ends it. A right click on an element offers "Add to
-// the path" and "Zoom here". Runs in the "chromium" and "editor-firefox"
-// projects.
+// the path" and "Zoom here". Runs in the "chromium", "editor-firefox" and
+// "editor-webkit" projects.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
@@ -113,6 +114,25 @@ test("a path of four slides made with clicks, one put in between, one pointed el
   });
   const origin = await open(page);
   const at = (x: number, y: number) => ({ x: origin.x + x, y: origin.y + y });
+  /**
+   * The mouse is sent to a point on the page, whatever is there: the canvas
+   * must be what is on top at a point on it before it is clicked or dragged
+   * from, or the test would fail later and say less.
+   */
+  const expectCanvasAt = async (x: number, y: number) =>
+    expect(
+      await page.evaluate(
+        ([px, py]) => {
+          const top = document.elementFromPoint(px, py);
+          if (top === null) return "nothing";
+          if (top.closest(".galatsa-canvas") !== null) return "the canvas";
+          return `${top.tagName.toLowerCase()}.${[...top.classList].join(".")}`;
+        },
+        [at(x, y).x, at(x, y).y] as const,
+      ),
+      `what is on top at (${x}, ${y}) on the canvas`,
+    ).toBe("the canvas");
+  let before: number;
   const rect = (x: number, y: number) =>
     run(page, "galatsa.shape/insert", { kind: "rect", x, y, w: 100, h: 80 });
   // Two rows of three, 100 x 80: the first row's centres at y = 100, the second's at 340.
@@ -131,14 +151,26 @@ test("a path of four slides made with clicks, one put in between, one pointed el
   await expect.poll(() => tool(page)).toBe(PATH_TOOL);
   await expect(panel.getByRole("button", { name: "Done" })).toBeVisible();
 
+  // How it works, the first time, in the editor's message over the top of
+  // the canvas, until dismissed. A user reads it and dismisses it; the clicks
+  // and drags below must not land on it. How far down it reaches depends on
+  // the system's font: with the one on GitHub's runners, WebKit wraps it
+  // onto four lines, over the top of the first row of rectangles.
+  const hint = page.getByRole("alert");
+  await expect(hint).toContainText("Click a frame or an element");
+  before = await steps(page);
+  await hint.getByRole("button", { name: "Dismiss the message" }).click();
+  await expect(hint).toHaveCount(0);
+  expect(await steps(page)).toBe(before);
+
   // Four clicks, four slides, one step each.
-  let before = await steps(page);
   for (const [x, y] of [
     [90, 100],
     [310, 100],
     [530, 100],
     [90, 340],
   ] as const) {
+    await expectCanvasAt(x, y);
     await page.mouse.click(at(x, y).x, at(x, y).y);
     await expect.poll(() => steps(page)).toBe(++before);
   }
@@ -151,6 +183,8 @@ test("a path of four slides made with clicks, one put in between, one pointed el
     from: { x: number; y: number },
     to: { x: number; y: number },
   ) => {
+    await expectCanvasAt(from.x, from.y);
+    await expectCanvasAt(to.x, to.y);
     await page.mouse.move(at(from.x, from.y).x, at(from.x, from.y).y);
     await page.mouse.down();
     await page.mouse.move(at(to.x, to.y).x, at(to.x, to.y).y, { steps: 10 });
@@ -183,10 +217,10 @@ test("a path of four slides made with clicks, one put in between, one pointed el
   await panel.getByRole("button", { name: "Add the visible area" }).click();
   await expect.poll(() => steps(page)).toBe(before + 1);
   expect(await follows(page)).toEqual([a, e, f, d, "rect"]);
-  // "Add overview", among the choices behind "More for the path": after the
+  // "Add overview", among the choices behind "More path options": after the
   // chosen slide, the one just added.
   before = await steps(page);
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "More path options" }).click();
   await panel.getByRole("button", { name: "Add overview" }).click();
   await expect.poll(() => steps(page)).toBe(before + 1);
   expect(await follows(page)).toEqual([a, e, f, d, "rect", "overview"]);
@@ -204,6 +238,7 @@ test("a path of four slides made with clicks, one put in between, one pointed el
   await expect(panel.getByRole("button", { name: "Done" })).toHaveCount(0);
 
   // A right click on an element: Add to the path and Zoom here.
+  await expectCanvasAt(310, 100);
   await page.mouse.click(at(310, 100).x, at(310, 100).y, { button: "right" });
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Zoom here" })).toBeEnabled();
@@ -228,7 +263,7 @@ test("New frames become slides, turned on in the path panel: a frame drawn is pu
   await panel.getByRole("button", { name: "Slide from the visible area" }).click();
   await expect.poll(() => follows(page)).toEqual(["rect"]);
   // Off at first.
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "More path options" }).click();
   const check = panel.getByRole("checkbox", { name: "New frames become slides" });
   await expect(check).not.toBeChecked();
   await check.check();
@@ -272,7 +307,7 @@ test("New frames become slides, turned on in the path panel: a frame drawn is pu
   );
   await page
     .getByRole("region", { name: "Paths" })
-    .getByRole("button", { name: "More for the path" })
+    .getByRole("button", { name: "More path options" })
     .click();
   await expect(
     page

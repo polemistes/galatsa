@@ -94,6 +94,12 @@ export const MOTION_SETTING = choiceSetting<MotionPreference>(
  */
 export const GUIDES_SETTING = booleanSetting("editor.canvas.guides", true);
 
+/**
+ * Whether an empty canvas offers the quick guide (docs/adr/0029). Set to
+ * false once the user has opened the guide or turned the offer down.
+ */
+export const GUIDE_OFFER_SETTING = booleanSetting("editor.guide.offer", true);
+
 /** A list of distinct strings, such as ids; anything else in the list is left out. */
 export function stringListSetting(
   key: string,

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { FRAME_TYPE, type Element, type ElementId } from "@galatsa/core";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sceneFromSnapshot, type SceneSource } from "./scene.ts";
 import type { ImageSource } from "./images.ts";
 import { box, IMAGE, RECT, RecordingContext, record, testHost } from "./test-support.ts";
 import {
+  THUMBNAIL_MAX_WAIT,
   Thumbnails,
   type ThumbnailRequest,
   type ThumbnailScheduler,
@@ -241,6 +242,36 @@ describe("thumbnails", () => {
     await idle(0.5);
     expect(urls).toEqual([]);
     await idle(40);
+    expect(urls).toEqual(["picture:1"]);
+  });
+
+  it("draws a picture anyway once it has waited too long for idle time (Safari's short slices)", async () => {
+    const t = setup(ELEMENTS);
+    const urls: (string | null)[] = [];
+    t.thumbnails.watch(
+      () => request(950),
+      (url) => urls.push(url),
+    );
+    let now = 1000;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    try {
+      const idle = async (left: number) => {
+        t.schedule.waits.shift()?.work();
+        t.schedule.idles.shift()?.(() => left);
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      };
+      // Slices shorter than the estimate: it waits...
+      await idle(0.5);
+      now += THUMBNAIL_MAX_WAIT - 1;
+      await idle(0.5);
+      expect(urls).toEqual([]);
+      // ...until it has waited THUMBNAIL_MAX_WAIT, and then draws.
+      now += 2;
+      await idle(0.5);
+    } finally {
+      clock.mockRestore();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(urls).toEqual(["picture:1"]);
   });
 

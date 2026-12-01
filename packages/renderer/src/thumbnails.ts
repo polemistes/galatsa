@@ -226,6 +226,13 @@ export class Thumbnails {
   #drawing = false;
   /** How long a picture took to draw, as a running estimate in milliseconds. */
   #estimate = 4;
+  /**
+   * When the picture now out of date first found too little idle time, or
+   * null. After `THUMBNAIL_MAX_WAIT` it is drawn anyway: without idle
+   * callbacks (Safari) a slice is at most 10 ms, and a picture whose estimate
+   * is longer would otherwise wait for ever.
+   */
+  #waitingSince: number | null = null;
   #disposed = false;
 
   constructor(options: ThumbnailOptions) {
@@ -417,9 +424,14 @@ export class Thumbnails {
       return;
     }
     if (left() < this.#estimate) {
-      this.#kick(0);
-      return;
+      const now = performance.now();
+      this.#waitingSince ??= now;
+      if (now - this.#waitingSince < THUMBNAIL_MAX_WAIT) {
+        this.#kick(0);
+        return;
+      }
     }
+    this.#waitingSince = null;
     this.#drawing = true;
     try {
       await this.#draw(next.watch, next.request, next.key);

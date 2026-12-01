@@ -6,7 +6,8 @@
   dragged it and folded away where the user folded it (docs/adr/0018); the
   zoom controls at the canvas's lower right corner, the save status and the
   storage layer's notices, the recovery offers at start (docs/adr/0006,
-  section 7.1), extensions that were not loaded, and shortcut conflicts. The
+  section 7.1), extensions that were not loaded, and shortcut conflicts; the
+  quick guide, and on an empty canvas an offer to read it (docs/adr/0029). The
   canvas lies between the columns, under none of them.
 -->
 <script lang="ts">
@@ -19,12 +20,14 @@
     FOLDED_PANELS_SETTING,
     PANEL_MAX_WIDTH,
     PANEL_MIN_WIDTH,
+    GUIDE_OFFER_SETTING,
     START_PANEL_WIDTH_SETTING,
   } from "../user-settings.ts";
   import { BACKGROUND_DIALOG } from "../background.ts";
   import BackgroundDialog from "./BackgroundDialog.svelte";
   import CommandSearch from "./CommandSearch.svelte";
-  import { COMMAND_SEARCH, SAVE_REQUEST } from "../shell-commands.ts";
+  import { COMMAND_SEARCH, GUIDE, SAVE_REQUEST } from "../shell-commands.ts";
+  import GuideDialog from "./GuideDialog.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import DocumentBar from "./DocumentBar.svelte";
   import EditorNotice from "./EditorNotice.svelte";
@@ -39,7 +42,7 @@
   import Splitter from "./Splitter.svelte";
   import Toolbar from "./Toolbar.svelte";
   import ZoomControls from "./ZoomControls.svelte";
-  import { translator, Watched } from "./reactive.ts";
+  import { editorChanges, translator, Watched } from "./reactive.ts";
 
   let { app }: { app: EditorApp } = $props();
 
@@ -141,6 +144,69 @@
     );
   });
   const searchOpen = $derived(commandSearch?.current ?? false);
+
+  // The quick guide, opened by its command (F1, its button, the command
+  // search) or from the offer on an empty canvas, through the panel service
+  // (docs/adr/0029). Once it has been opened, the offer is not made again.
+  const guide = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () => editor.services.panels.isOpen(GUIDE));
+  });
+  const guideOpen = $derived(guide?.current ?? false);
+  $effect(() => {
+    if (guideOpen && settings.get(GUIDE_OFFER_SETTING))
+      settings.set(GUIDE_OFFER_SETTING, false);
+  });
+
+  // The offer: while the presentation is empty and the user has neither
+  // opened the guide nor turned the offer down.
+  const offerWanted = $derived(
+    new Watched(settings, () => settings.get(GUIDE_OFFER_SETTING)),
+  );
+  const canvasEmpty = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(editorChanges(editor), () => {
+      for (const id of editor.live.ids()) if (!editor.live.isGone(id)) return false;
+      return true;
+    });
+  });
+  // Not while the editor's notice is shown: they would take the same place.
+  const noticeShown = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(editor, () => editor.notice !== null);
+  });
+  const guideOffered = $derived(
+    shellEditor !== null &&
+      !guideOpen &&
+      offerWanted.current &&
+      !(noticeShown?.current ?? false) &&
+      (canvasEmpty?.current ?? false),
+  );
+
+  // F1 is the guide's wherever the keyboard is in the editor: on the canvas
+  // (where the keyboard map runs the command too), in a panel, in a text being
+  // edited, and in the guide itself, which stays open. The browser never gets
+  // it, so it never opens its own help. Another dialog (the settings, the
+  // command search) keeps the keyboard; a presentation has the page, and the
+  // player keeps F1 from the browser itself.
+  $effect(() => {
+    const editor = shellEditor;
+    if (editor === null) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== "F1") return;
+      event.preventDefault();
+      if (editor.presenting !== null) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      if (editor.services.panels.isOpen(GUIDE)) return;
+      if (document.querySelector("dialog[open]") !== null) return;
+      editor.services.panels.open(GUIDE);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
 
   // Mod+S (docs/adr/0026): the open presentation is saved, as the toolbar's
   // save button saves it.
@@ -344,6 +410,48 @@
       }}
     />
   {/if}
+  {#if guideOffered && shellEditor !== null}
+    {@const editor = shellEditor}
+    <aside class="card guide-offer" aria-label={t("editor:guide.offer.label")}>
+      <p>{t("editor:guide.offer")}</p>
+      <div class="offer-buttons">
+        <button
+          type="button"
+          class="primary"
+          data-id="editor/guide-offer-open"
+          onclick={() => editor.services.panels.open(GUIDE)}
+        >
+          {t("editor:guide.offer.open")}
+        </button>
+        <button
+          type="button"
+          data-id="editor/guide-offer-dismiss"
+          onclick={() => {
+            settings.set(GUIDE_OFFER_SETTING, false);
+            editor.focusCanvas();
+          }}
+        >
+          {t("editor:guide.offer.dismiss")}
+        </button>
+      </div>
+    </aside>
+  {/if}
+  {#if guideOpen && shellEditor !== null}
+    {@const editor = shellEditor}
+    <GuideDialog
+      {editor}
+      onclose={(opener) => {
+        editor.services.panels.close(GUIDE);
+        // Back to where the keyboard was: the text being edited, or what had
+        // it (a panel, a button); the canvas when that is gone, as the offer's
+        // button is once the guide opens.
+        if (editor.textEdit.id !== null) editor.textEdit.focus();
+        else if (opener !== null && opener.isConnected && opener !== document.body)
+          opener.focus();
+        else editor.focusCanvas();
+      }}
+    />
+  {/if}
   {#if appState.editor !== null}
     <ContextMenu editor={appState.editor} />
     <EditorNotice editor={appState.editor} />
@@ -445,6 +553,46 @@
   .top {
     left: 8px;
     top: 8px;
+  }
+  /* The offer of the quick guide: at the top of an empty canvas, in the middle. */
+  .guide-offer {
+    top: calc(var(--galatsa-stage-top, 0px) + 12px);
+    left: calc(
+      (100% + var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px)) / 2
+    );
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    /* Within the canvas, never over the side columns. */
+    max-width: min(
+      28rem,
+      calc(100% - var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px) - 32px)
+    );
+  }
+  .guide-offer p {
+    margin: 0 0 8px;
+  }
+  .offer-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .offer-buttons button {
+    font: inherit;
+    padding: 4px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: #1e293b;
+    cursor: pointer;
+  }
+  .offer-buttons button.primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+  }
+  .offer-buttons button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
   }
   /* Above the zoom controls. */
   .corner {
