@@ -20,6 +20,7 @@ import { shapeExtension } from "@galatsa/extension-examples";
 import {
   CLICK_FRAME,
   FRAME_TOOL,
+  GUIDES_COMMAND,
   LABEL_HEIGHT,
   padlockCentre,
   SELECT_TOOL,
@@ -172,9 +173,10 @@ describe("the context menu on empty canvas", () => {
       ["import", 0, true],
       [BASICS.paste, 1, true],
       ["new-frame", 1, true],
-      ["test.canvas/look", 2, true],
-      [CHANGE_BACKGROUND, 3, true],
-      [BASICS.selectAll, 4, true],
+      [GUIDES_COMMAND, 2, true],
+      ["test.canvas/look", 3, true],
+      [CHANGE_BACKGROUND, 4, true],
+      [BASICS.selectAll, 5, true],
     ]);
     expect(menu.entries.find((e) => e.key === "test.canvas/look")!.label).toBe(
       "test.canvas:look.menu",

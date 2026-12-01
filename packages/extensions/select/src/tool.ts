@@ -484,8 +484,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   let drag: Drag | null = null;
   let cursor: Cursor | null = null;
   /** The guides of the drag in progress, in the space they were worked out in. */
-  let guides: { readonly space: ElementId | null; readonly list: readonly Guide[] } | null =
-    null;
+  let guides: {
+    readonly space: ElementId | null;
+    readonly list: readonly Guide[];
+  } | null = null;
   /** The last pointer event of the drag in progress: a modifier key follows it again. */
   let lastEvent: ToolPointerEvent | null = null;
 
@@ -508,16 +510,16 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     ids: readonly ElementId[],
     snaps: boolean,
   ): DragSpace => {
-    const r = resolver();
-    const space = ids.length > 0 ? r.logicalParentOf(ids[0]!) : null;
+    const scene = services().scene;
+    const space = ids.length > 0 ? resolver().logicalParentOf(ids[0]!) : null;
     const box = union(
-      ids.map((id) => r.boundsIn(id, space)).filter((b): b is Rect => b !== null),
-    ) ?? { ...pointIn(services().scene, start, space), w: 0, h: 0 };
+      ids.map((id) => scene.boundsIn(id, space)).filter((b): b is Rect => b !== null),
+    ) ?? { ...pointIn(scene, start, space), w: 0, h: 0 };
     return {
       space,
       from: pointIn(services().scene, start, space),
       box,
-      targets: snaps ? snapTargets(doc, services(), space, ids) : null,
+      targets: snaps ? snapTargets(services(), space, ids) : null,
     };
   };
 
@@ -618,11 +620,31 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     const gesture = session.gesture();
     if (handle.kind === "corner" || handle.kind === "side") {
       // A turned element does not snap: its edges are not along the axes.
-      const space = dragSpace(event, f.ids, f.box.rot === 0);
+      const space = dragSpace(
+        event,
+        f.ids,
+        f.box.rot === 0 && services().guides.enabled(),
+      );
       drag =
         handle.kind === "corner"
-          ? { kind: "corner", start: event, gesture, frame: f, space, handle, result: null }
-          : { kind: "side", start: event, gesture, frame: f, space, handle, result: null };
+          ? {
+              kind: "corner",
+              start: event,
+              gesture,
+              frame: f,
+              space,
+              handle,
+              result: null,
+            }
+          : {
+              kind: "side",
+              start: event,
+              gesture,
+              frame: f,
+              space,
+              handle,
+              result: null,
+            };
     } else {
       const pivot = { x: f.box.cx, y: f.box.cy };
       drag = {
@@ -741,7 +763,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       d.space = dragSpace(
         d.start,
         d.items.map((item) => item.id),
-        true,
+        services().guides.enabled(),
       );
     }
     const s = d.space!;

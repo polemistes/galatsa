@@ -226,6 +226,9 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
         });
       },
       bounds: (id) => (live.get(id) === undefined ? null : live.bounds(id)),
+      boundsIn: (id, space) =>
+        live.get(id) === undefined ? null : live.boundsIn(id, space),
+      children: (space) => live.logicalChildren(space),
       offset: (from, to) => scene.offset(from, to),
       placement(id): ElementPlacement | null {
         const e = live.get(id);

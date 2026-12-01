@@ -81,6 +81,18 @@ export interface SceneQuery {
   elementsIn(rect: Rect, how: "inside" | "touching"): ElementId[];
   /** Bounding box in root space (rotation included), or null if the element is gone. */
   bounds(id: ElementId): Rect | null;
+  /**
+   * Bounding box in the local space of `space` (a container, or null for the
+   * root), exact far from the root as `offset` is; null if the element is
+   * gone. Since 1.16.
+   */
+  boundsIn(id: ElementId, space: ElementId | null): Rect | null;
+  /**
+   * The elements in a container (null: the canvas) as the user sees them: a
+   * group is one element, a dissolved group's members are the container's.
+   * Since 1.16.
+   */
+  children(space: ElementId | null): readonly ElementId[];
   placement(id: ElementId): ElementPlacement | null;
   /** Elements drawn in the current view, back to front: candidates for snapping and guides. */
   visible(): readonly ElementId[];

@@ -236,7 +236,10 @@ export class ToolController {
     return typeof this.#active?.handler.drawOverlay === "function";
   }
 
-  drawOverlay(ctx: DrawContext, inSpace?: (space: ElementId | null) => DrawContext): void {
+  drawOverlay(
+    ctx: DrawContext,
+    inSpace?: (space: ElementId | null) => DrawContext,
+  ): void {
     this.#call("drawOverlay", (h) => h.drawOverlay?.(ctx, inSpace));
   }
 

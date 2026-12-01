@@ -134,7 +134,10 @@ export interface ToolHandler {
    * were computed (since 1.16). Optional so that calls made by hand (tests)
    * need not give it; the editor always does.
    */
-  drawOverlay?(ctx: DrawContext, inSpace?: (space: ElementId | null) => DrawContext): void;
+  drawOverlay?(
+    ctx: DrawContext,
+    inSpace?: (space: ElementId | null) => DrawContext,
+  ): void;
   /** The user picked another tool; drop any preview. */
   stop?(): void;
   /**

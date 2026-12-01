@@ -6,8 +6,7 @@
 // The selection tool, the frame tool and the shape tools use it. The
 // arithmetic is in snap.ts.
 
-import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
-import { yLookup } from "@galatsa/core/ydoc";
+import type { ElementId, Point, Rect } from "@galatsa/core";
 import type {
   DrawContext,
   EditorServices,
@@ -15,8 +14,6 @@ import type {
   SceneQuery,
   ToolPointerEvent,
 } from "@galatsa/extension-api/editing";
-import { isFrame } from "@galatsa/extension-basics";
-import type * as Y from "yjs";
 import type { Guide, SnapTargets } from "./snap.ts";
 
 /** How near (CSS pixels on screen, at any zoom) a dragged edge comes before it snaps. */
@@ -74,33 +71,38 @@ function intersects(a: Rect, b: Rect): boolean {
 /**
  * What elements dragged in `space` snap to, in that space: the other
  * elements in it (as the user sees them: a group is one) that are on screen,
- * and the box of the frame when `space` is one. `exclude`: the dragged
- * elements.
+ * and the box of the frame when `space` is one (a group, the only other
+ * container, has no box of its own). `exclude`: the dragged elements.
  */
 export function snapTargets(
-  doc: Y.Doc,
   services: EditorServices,
   space: ElementId | null,
   exclude: Iterable<ElementId>,
 ): SnapTargets {
-  const r = new Resolver(yLookup(doc));
+  const scene = services.scene;
   const skip = new Set(exclude);
   const view = viewIn(services, space);
   const rects: Rect[] = [];
-  for (const id of r.logicalChildren(space)) {
-    if (skip.has(id) || r.isGone(id)) continue;
-    const b = r.boundsIn(id, space);
+  for (const id of scene.children(space)) {
+    if (skip.has(id)) continue;
+    const b = scene.boundsIn(id, space);
     if (b !== null && intersects(b, view)) rects.push(b);
   }
-  const size = space === null || !isFrame(r, space) ? undefined : r.get(space)?.size;
-  return { rects, frame: size === undefined ? null : { x: 0, y: 0, ...size } };
+  const at = space === null ? null : scene.placement(space);
+  const frame =
+    at !== null && at.w > 0 && at.h > 0 ? { x: 0, y: 0, w: at.w, h: at.h } : null;
+  return { rects, frame };
 }
 
 /**
  * Draws guides through `ctx`, a context in the space they were computed in,
  * at `zoom` CSS pixels per unit.
  */
-export function drawGuides(ctx: DrawContext, guides: readonly Guide[], zoom: number): void {
+export function drawGuides(
+  ctx: DrawContext,
+  guides: readonly Guide[],
+  zoom: number,
+): void {
   if (guides.length === 0) return;
   const px = 1 / (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
   const path = ctx.createPath();

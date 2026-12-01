@@ -10,6 +10,7 @@
 
 import { EXTENSION_API_VERSION, messageKey, type Label } from "@galatsa/extension-api";
 import {
+  defineCommand,
   defineEditExtension,
   defineViewExtension,
   type EditExtension,
@@ -22,6 +23,18 @@ import { selectMessages } from "./messages/index.ts";
 import { startSelectTool } from "./tool.ts";
 
 export { selectMessages } from "./messages/index.ts";
+export * from "./snap.ts";
+export {
+  GUIDE_COLOR,
+  SNAP_DISTANCE,
+  contextIn,
+  drawGuides,
+  pointIn,
+  snapDistances,
+  snapTargets,
+  snapping,
+  viewIn,
+} from "./guides.ts";
 export {
   CLICK_SLOP,
   HANDLE_FRAME_MIN,
@@ -63,6 +76,8 @@ export const SELECT_EXTENSION = "galatsa.select";
 export const SELECT_TOOL = `${SELECT_EXTENSION}/select`;
 /** The frame tool's id. */
 export const FRAME_TOOL = `${SELECT_EXTENSION}/frame`;
+/** The command that turns guides on and off. */
+export const GUIDES_COMMAND = `${SELECT_EXTENSION}/guides`;
 
 function label(key: BundleKey<typeof selectMessages>): Label {
   return messageKey(selectMessages, key);
@@ -76,9 +91,29 @@ export const selectViewExtension = defineViewExtension({
   messages: [selectMessages],
 });
 
+/**
+ * Turns guides and snapping on or off (docs/adr/0025): the user's setting,
+ * not an undo step. In the menu of empty canvas, with a check mark while on.
+ */
+const guidesCommand = defineCommand<unknown, boolean>({
+  name: "guides",
+  label: label("guides"),
+  description: label("guides.description"),
+  quick: true,
+  undoable: false,
+  canvas: { group: "guides" },
+  active: (ctx) => ctx.services.guides.enabled(),
+  execute(ctx) {
+    const on = !ctx.services.guides.enabled();
+    ctx.services.guides.setEnabled(on);
+    return on;
+  },
+});
+
 export const selectExtension: EditExtension = defineEditExtension({
   view: selectViewExtension,
   contributes: {
+    commands: [guidesCommand],
     tools: [
       {
         name: "select",

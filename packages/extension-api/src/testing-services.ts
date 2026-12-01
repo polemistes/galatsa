@@ -144,6 +144,8 @@ export function createTestServices(
         });
       },
       bounds: (id) => resolver().bounds(id),
+      boundsIn: (id, space) => resolver().boundsIn(id, space),
+      children: (space) => resolver().logicalChildren(space),
       offset: (from, to) => resolver().offset(from, to),
       placement(id) {
         const r = resolver();

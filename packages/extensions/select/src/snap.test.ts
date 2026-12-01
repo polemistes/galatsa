@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import { guidesFor, snapMove, snapScale, snapValue, type SnapTargets } from "./snap.ts";
 
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
-const targets = (rects: Rect[], frame: Rect | null = null): SnapTargets => ({ rects, frame });
+const targets = (rects: Rect[], frame: Rect | null = null): SnapTargets => ({
+  rects,
+  frame,
+});
 const moved = (r: Rect, d: { dx: number; dy: number }): Rect => ({
   ...r,
   x: r.x + d.dx,
@@ -114,19 +117,17 @@ describe("snapScale", () => {
     const t = targets([rect(0, 0, 210, 10)]);
     // A 100 x 100 box at 0..100 scaled about (0, 0) by 2.07: its right edge
     // is at 207, 3 from the target's right edge (210).
-    expect(snapScale(rect(0, 20, 100, 100), { x: 0, y: 20 }, 2.07, t, 6, 0.01)).toBeCloseTo(
-      2.1,
-      12,
-    );
+    expect(
+      snapScale(rect(0, 20, 100, 100), { x: 0, y: 20 }, 2.07, t, 6, 0.01),
+    ).toBeCloseTo(2.1, 12);
   });
 
   it("snaps a scaling to a target's size", () => {
     const t = targets([rect(500, 500, 150, 150)]);
     // About its centre: 100 wide by 1.52 is 152, near 150.
-    expect(snapScale(rect(0, 0, 100, 100), { x: 50, y: 50 }, 1.52, t, 6, 0.01)).toBeCloseTo(
-      1.5,
-      12,
-    );
+    expect(
+      snapScale(rect(0, 0, 100, 100), { x: 50, y: 50 }, 1.52, t, 6, 0.01),
+    ).toBeCloseTo(1.5, 12);
     // Not when no edge moves within the distance.
     expect(snapScale(rect(0, 0, 100, 100), { x: 0, y: 0 }, 1.6, t, 6, 0.01)).toBe(1.6);
   });
