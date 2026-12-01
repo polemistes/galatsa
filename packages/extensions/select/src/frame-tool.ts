@@ -138,7 +138,9 @@ export function startFrameTool(session: ToolSession): ToolHandler {
       if (event.button !== 0) return;
       const s = services();
       const parent = drawingParent(session.environment().doc, s, event);
-      const targets = s.guides.enabled() ? snapTargets(s, parent, []) : null;
+      const targets = s.guides.enabled()
+        ? snapTargets(session.environment().doc, s, parent, [])
+        : null;
       let from = pointIn(s.scene, event, parent);
       if (targets !== null && snapping(s, event.modifiers)) {
         const { tolerance } = snapDistances(zoom());

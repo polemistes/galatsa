@@ -10,6 +10,7 @@
 // Node. `dom.ts` turns DOM events into those values.
 
 import {
+  PRECISION_BUDGET,
   FRAME_TYPE,
   type AssetId,
   type CameraView,
@@ -62,7 +63,12 @@ import {
   openFrames,
   readFragment,
 } from "@galatsa/extension-basics";
-import { SELECT_TOOL, labelAt, shownFrames } from "@galatsa/extension-select";
+import {
+  SELECT_TOOL,
+  frameAtExactly,
+  labelAt,
+  shownFrames,
+} from "@galatsa/extension-select";
 import type { I18n, MessageValues } from "@galatsa/i18n";
 import {
   CanvasRenderer,
@@ -1094,9 +1100,15 @@ export class Editor {
    */
   canvasPlace(point: Point): CanvasPlace {
     const world = this.screenToWorld(point);
-    const frame = frameAt(this.doc, world);
     // Through the camera's own space, which is exact at any zoom.
     const at = this.#view.pointAt(point);
+    // Root space cannot tell frames apart deep in a frame far from the root
+    // (docs/adr/0025): there each frame is asked in its own space.
+    const zoom = this.#state.camera.zoom;
+    const frame =
+      Math.max(Math.abs(world.x), Math.abs(world.y)) * zoom > PRECISION_BUDGET
+        ? frameAtExactly(this.doc, this.services.scene, at)
+        : frameAt(this.doc, world);
     const shift = this.services.scene.offset(at.space, frame);
     return {
       world,

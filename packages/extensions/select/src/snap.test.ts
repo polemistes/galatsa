@@ -133,8 +133,14 @@ describe("snapScale", () => {
   });
 
   it("never gives a factor below the minimum", () => {
-    const t = targets([rect(-5, 0, 1, 1)]);
-    expect(snapScale(rect(0, 0, 100, 100), { x: 0, y: 0 }, 0.02, t, 6, 0.01)).toBe(0.02);
+    // Scaled by 0.05 about (0, 0), the box's centre is at 2.5 and its right
+    // edge at 5; the target's right edge (0.5) is 2 from the centre (factor
+    // 0.01) and 4.5 from the right edge (factor 0.005).
+    const t = targets([rect(-50, 500, 50.5, 1)]);
+    const box = rect(0, 0, 100, 100);
+    expect(snapScale(box, { x: 0, y: 0 }, 0.05, t, 6, 0.001)).toBeCloseTo(0.01, 12);
+    // With a minimum of 0.02 neither is taken.
+    expect(snapScale(box, { x: 0, y: 0 }, 0.05, t, 6, 0.02)).toBe(0.05);
   });
 });
 

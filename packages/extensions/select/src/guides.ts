@@ -19,9 +19,17 @@ import type {
   EditorServices,
   Modifiers,
   SceneQuery,
+  SpacePoint,
   ToolPointerEvent,
 } from "@galatsa/extension-api/editing";
-import { frameAt, isFrame } from "@galatsa/extension-basics";
+import { insideFrameShape, isBackground } from "@galatsa/extension-api/editing";
+import {
+  frameAt,
+  frameIds,
+  frameShapeOf,
+  isFrame,
+  openFrames,
+} from "@galatsa/extension-basics";
 import type * as Y from "yjs";
 import type { Guide, SnapTargets } from "./snap.ts";
 
@@ -66,32 +74,72 @@ export function pointIn(
 }
 
 /**
- * The frame something drawn from a press goes into: the one on top at the
- * press that can take it (`frameAt`), or null for the canvas. Root space
- * cannot tell where the press is deep in a frame far from the root (beyond
- * the precision budget, docs/adr/0001 section 7); there the frame the camera
- * is anchored in is taken when the press is inside it, as seen in its own
- * space, unless what `frameAt` found is inside it.
+ * The frame on top at a press, as `topFrameAt` finds it (the frontmost open
+ * frame whose shape holds the press, where clipping frames around it let it
+ * be seen), but with the press carried into each frame's own space from the
+ * camera's (`at`, in the camera's space, as `ToolPointerEvent.local`), so it
+ * is exact deep in a frame far from the root, where root space cannot tell
+ * one frame from another.
+ */
+export function frameAtExactly(
+  doc: Y.Doc,
+  scene: Pick<SceneQuery, "offset">,
+  at: SpacePoint,
+): ElementId | null {
+  const r = new Resolver(yLookup(doc));
+  /** Whether the frame's shape holds the press, in its own space. */
+  const holds = (id: ElementId): boolean => {
+    const size = r.get(id)?.size;
+    if (size === undefined) return false;
+    const d = scene.offset(at.space, id);
+    const p = { x: at.x + d.x, y: at.y + d.y };
+    const style = frameShapeOf(doc, id).ellipse ? "ellipse" : "none";
+    return insideFrameShape(style, size.w, size.h, p.x, p.y);
+  };
+  const frames = openFrames(doc, r, frameIds(doc));
+  for (let i = frames.length - 1; i >= 0; i--) {
+    const id = frames[i]!.id;
+    if (!holds(id)) continue;
+    let seen = true;
+    for (let at = r.parentOf(id); at !== null && seen; at = r.parentOf(at))
+      if (isFrame(r, at) && !r.isGone(at) && frameShapeOf(doc, at).clip) seen = holds(at);
+    if (seen) return id;
+  }
+  return null;
+}
+
+/**
+ * The container something drawn from a press goes into (docs/adr/0025):
+ *
+ * - the frame on top at the press that can take it, found in root space
+ *   (`frameAt`) where root space is precise enough, and otherwise (deep in a
+ *   frame far from the root, beyond the precision budget of docs/adr/0001
+ *   section 7) in each frame's own space;
+ * - but only where what is on top at the press (locked elements too) is that
+ *   frame or something in it, so that what is drawn is never hidden under
+ *   something that lies over the frame. Elsewhere it goes into the container
+ *   of what is on top there when that is a frame that can take it, or on top
+ *   of the canvas.
  */
 export function drawingParent(
   doc: Y.Doc,
   services: EditorServices,
   event: ToolPointerEvent,
 ): ElementId | null {
-  const found = frameAt(doc, event.world);
-  const local = event.local;
   const zoom = services.camera.get().zoom;
   const far = Math.max(Math.abs(event.world.x), Math.abs(event.world.y)) * zoom;
-  if (local === undefined || local.space === null || !(far > PRECISION_BUDGET))
-    return found;
-  const anchor = local.space;
+  const frame =
+    event.local !== undefined && far > PRECISION_BUDGET
+      ? frameAtExactly(doc, services.scene, event.local)
+      : frameAt(doc, event.world);
+  const hit = services.scene.elementAt(event.world, 0, { locked: true });
+  if (hit === null) return frame;
   const r = new Resolver(yLookup(doc));
-  const size = r.get(anchor)?.size;
-  if (!isFrame(r, anchor) || size === undefined || r.isGone(anchor) || r.isLocked(anchor))
-    return found;
-  if (found !== null && r.isWithin(found, anchor)) return found;
-  const inside = local.x >= 0 && local.y >= 0 && local.x <= size.w && local.y <= size.h;
-  return inside ? anchor : found;
+  if (frame !== null && r.isWithin(hit, frame)) return frame;
+  const container = r.logicalParentOf(hit);
+  return isFrame(r, container) && !r.isGone(container) && !r.isLocked(container)
+    ? container
+    : null;
 }
 
 /** What is on screen, in the local space of `space`. */
@@ -110,9 +158,11 @@ function intersects(a: Rect, b: Rect): boolean {
  * What elements dragged in `space` snap to, in that space: the other
  * elements in it (as the user sees them: a group is one) that are on screen,
  * and the box of the frame when `space` is one (a group, the only other
- * container, has no box of its own). `exclude`: the dragged elements.
+ * container, has no box of its own); not backgrounds, which count as empty
+ * canvas. `exclude`: the dragged elements.
  */
 export function snapTargets(
+  doc: Y.Doc,
   services: EditorServices,
   space: ElementId | null,
   exclude: Iterable<ElementId>,
@@ -122,7 +172,8 @@ export function snapTargets(
   const view = viewIn(services, space);
   const rects: Rect[] = [];
   for (const id of scene.children(space)) {
-    if (skip.has(id)) continue;
+    // Backgrounds count as empty canvas (docs/adr/0021).
+    if (skip.has(id) || isBackground({ doc }, id)) continue;
     const b = scene.boundsIn(id, space);
     if (b !== null && intersects(b, view)) rects.push(b);
   }

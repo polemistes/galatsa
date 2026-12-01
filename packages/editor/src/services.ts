@@ -278,10 +278,12 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     thumbnails: host.thumbnails,
     tools: host.tools,
     settings: host.settings,
-    // The user's setting "guides" (user-settings.ts), read by every tool.
+    // The program's setting (user-settings.ts), switched by the command of
+    // the editor's canvas extension (background.ts), read by every tool.
     guides: {
-      enabled: () => host.settings.get(GUIDES_SETTING.key) !== false,
-      setEnabled: (on) => host.settings.set(GUIDES_SETTING.key, on),
+      enabled: () =>
+        GUIDES_SETTING.read(host.settings.get(GUIDES_SETTING.key)) ??
+        GUIDES_SETTING.fallback,
     },
   };
 }

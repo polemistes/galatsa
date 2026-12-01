@@ -7,7 +7,4 @@ export default {
   "frame-tool": "Ramme",
   "frame-tool.description": "Tegn en ramme",
   "frame.unnamed": "Ramme",
-  guides: "Hjelpelinjer",
-  "guides.description":
-    "Vis hjelpelinjer og fest til andre elementer når du flytter, endrer størrelse eller tegner. Hold Ctrl (Cmd på Mac) mens du drar for å slå dem av et øyeblikk.",
 };

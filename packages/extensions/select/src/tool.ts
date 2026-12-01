@@ -519,7 +519,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       space,
       from: pointIn(services().scene, start, space),
       box,
-      targets: snaps ? snapTargets(services(), space, ids) : null,
+      targets: snaps ? snapTargets(doc, services(), space, ids) : null,
     };
   };
 

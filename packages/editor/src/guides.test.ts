@@ -8,16 +8,18 @@
 // turns them off; the user's setting turns them off altogether, from the
 // canvas menu with a check mark; and moving among 2,000 elements stays quick.
 
-import { FRAME_TYPE, type ElementId, type Point } from "@galatsa/core";
-import { addElement } from "@galatsa/core/ydoc";
+import { BACKGROUND_SLOT, FRAME_TYPE, type ElementId, type Point } from "@galatsa/core";
+import { addElement, setExt, setLocked } from "@galatsa/core/ydoc";
 import type { DrawContext, Path } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
 import { SHAPE_TYPE } from "@galatsa/extension-examples";
-import { FRAME_TOOL, GUIDE_COLOR, GUIDES_COMMAND } from "@galatsa/extension-select";
+import { FRAME_TOOL, GUIDE_COLOR } from "@galatsa/extension-select";
+import { TOGGLE_GUIDES } from "./background.ts";
 import { afterEach, describe, expect, it } from "vitest";
 import { canvasMenuEntries, type MenuClipboard } from "./context-menu.ts";
 import type { Editor } from "./editor.ts";
 import { key, pointer, testEditor } from "./test-support.ts";
+import { GUIDES_SETTING } from "./user-settings.ts";
 
 const editors: Editor[] = [];
 afterEach(() => {
@@ -285,7 +287,7 @@ describe("guides", () => {
       canvasMenuEntries(s.editor, noClipboard, s.editor.canvasPlace({ x: 900, y: 700 }), {
         x: 900,
         y: 700,
-      }).find((e) => e.key === GUIDES_COMMAND)!;
+      }).find((e) => e.key === TOGGLE_GUIDES)!;
     expect(entry().checked).toBe(true);
     const steps = s.editor.undo.undoStack.length;
     s.editor.contextMenu.choose(entry());
@@ -293,14 +295,24 @@ describe("guides", () => {
     expect(entry().checked).toBe(false);
     // Not an undo step; remembered with the user's settings.
     expect(s.editor.undo.undoStack.length).toBe(steps);
-    expect(s.editor.settings.get({ key: "guides", fallback: true, read: (v) => v })).toBe(
-      false,
-    );
+    expect(s.editor.settings.get(GUIDES_SETTING)).toBe(false);
     const from = s.screen(320, 220);
     dragTo(s.editor, from, { x: from.x - 195, y: from.y });
     expect(s.box(s.b).x).toBe(105);
-    s.editor.run(GUIDES_COMMAND);
+    s.editor.run(TOGGLE_GUIDES);
     expect(s.editor.services.guides.enabled()).toBe(true);
+  });
+
+  it("does not snap to a background, which counts as empty canvas", () => {
+    const s = scene(1, null);
+    // A background picture whose left edge is at 103.
+    const back = s.rect(103, 500, 300, 300);
+    setExt(s.editor.doc, back, BACKGROUND_SLOT, true);
+    s.editor.services.selection.set([]);
+    // B's left edge from 300 to 105: 2 from 103, 5 from A's right edge (100).
+    const from = s.screen(320, 220);
+    dragTo(s.editor, from, { x: from.x - 195, y: from.y });
+    expect(s.box(s.b).x).toBe(100);
   });
 
   it("snaps to the edges and centre of the frame the elements are in", () => {
@@ -372,6 +384,69 @@ describe("drawing", () => {
     });
   }
 
+  for (const zoom of [2 ** 20, 2 ** 32]) {
+    it(`finds the frame drawn in, nested in a frame 2^40 from the root, in its own space: zoom ${zoom}`, () => {
+      const s = scene(zoom, 2 ** 40);
+      // G, in F, at (400, 250) to (550, 400) of the layout; the camera is in F, outside G.
+      const g = addElement(s.editor.doc, {
+        type: FRAME_TYPE,
+        parent: s.space,
+        x: s.at(400),
+        y: s.at(250),
+        size: { w: 150 * s.u, h: 150 * s.u },
+        data: {},
+      });
+      // A and B go: their outline, 2 units wide, would cover the whole view.
+      expect(s.editor.run(BASICS.delete, { ids: [s.a, s.b] }).ok).toBe(true);
+      s.editor.services.selection.set([]);
+      const draw = (x: number, y: number): ElementId => {
+        s.editor.tools.select(FRAME_TOOL);
+        const from = s.screen(x, y);
+        dragTo(s.editor, from, { x: from.x + 20, y: from.y + 20 }, { ctrlKey: true });
+        return s.editor.selection[0]!;
+      };
+      // The menu of empty canvas finds the same frames.
+      expect(s.editor.canvasPlace(s.screen(450, 300)).frame).toBe(g);
+      expect(s.editor.canvasPlace(s.screen(350, 300)).frame).toBe(s.space);
+      // In G: into G.
+      expect(s.editor.live.logicalParentOf(draw(450, 300))).toBe(g);
+      // 50 px left of G, in F: into F (not G, not the frame just drawn).
+      expect(s.editor.live.logicalParentOf(draw(350, 300))).toBe(s.space);
+      // 30 px right of the frame just drawn (350..370): into F.
+      expect(s.editor.live.logicalParentOf(draw(390, 300))).toBe(s.space);
+    });
+  }
+
+  it("draws into a frame only where it is on top: not under what lies over it", () => {
+    const s = scene(1, null);
+    const frame = (x: number, y: number, w: number, h: number): ElementId =>
+      addElement(s.editor.doc, {
+        type: FRAME_TYPE,
+        parent: null,
+        x,
+        y,
+        size: { w, h },
+        data: {},
+      });
+    const f = frame(400, 300, 300, 300);
+    // A shape on the canvas over part of F, and a locked frame over another part.
+    s.rect(600, 300, 100, 100);
+    const l = frame(400, 500, 100, 100);
+    setLocked(s.editor.doc, l, true);
+    s.editor.services.selection.set([]);
+    const draw = (x: number, y: number): ElementId | null => {
+      s.editor.tools.select(FRAME_TOOL);
+      const from = s.screen(x, y);
+      dragTo(s.editor, from, { x: from.x + 20, y: from.y + 20 }, { ctrlKey: true });
+      return s.editor.live.logicalParentOf(s.editor.selection[0]!);
+    };
+    expect(draw(450, 350)).toBe(f);
+    // Over the shape: on top of the canvas, so it is seen.
+    expect(draw(630, 330)).toBeNull();
+    // Over the locked frame: on the canvas too.
+    expect(draw(430, 530)).toBeNull();
+  });
+
   it("draws a frame without snapping with Mod held", () => {
     const s = scene(1, null);
     s.editor.tools.select(FRAME_TOOL);
@@ -422,7 +497,7 @@ describe("cost", () => {
     editor.services.camera.set({ space: null, cx: 500, cy: 400, zoom: 1 });
     /** Milliseconds for the start of a drag (its first move) and for each move after it. */
     const time = (on: boolean): { start: number; move: number } => {
-      editor.services.guides.setEnabled(on);
+      editor.settings.set(GUIDES_SETTING, on);
       editor.services.selection.set([]);
       let t = performance.now();
       editor.pointerDown(pointer(507, 407));

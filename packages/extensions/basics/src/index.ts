@@ -64,6 +64,7 @@ export {
   drawingPath,
   frameAt,
   frameIds,
+  frameShapeOf,
   openFrames,
   topFrameAt,
   type OpenFrame,

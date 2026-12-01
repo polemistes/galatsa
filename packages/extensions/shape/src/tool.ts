@@ -248,7 +248,7 @@ export function shapeTool(
           const s = env.services;
           // Into the frame on top under the press that can take it, or the canvas.
           const parent = drawingParent(env.doc, s, event);
-          const targets = s.guides.enabled() ? snapTargets(s, parent, []) : null;
+          const targets = s.guides.enabled() ? snapTargets(env.doc, s, parent, []) : null;
           let from = pointIn(s.scene, event, parent);
           if (targets !== null && snapping(s, event.modifiers)) {
             const { tolerance } = snapDistances(zoomOf(session));

@@ -1175,7 +1175,7 @@ describe("the drawing tool's guides (docs/adr/0025)", () => {
       pos: { x: 103, y: 300 },
       size: { w: 97, h: 52 },
     });
-    t.services.guides.setEnabled(false);
+    t.services.state.guides = false;
     const b = tool(t, "rect").handler;
     b.pointerDown!(pointer({ x: 103, y: 400 }));
     b.pointerUp!(pointer({ x: 200, y: 452 }));
