@@ -20,6 +20,19 @@ const SIGNATURE = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
 /** The largest IDAT chunk written: 256 KiB, so that no chunk is held long. */
 const IDAT_BYTES = 256 * 1024;
 
+/**
+ * After how many rows the encoder lets the page do its other work (draw the
+ * progress, take a click on Cancel). A chosen number, not a measured optimum:
+ * often enough that a wide picture does not hold the page for long, seldom
+ * enough that the waits cost little next to the filtering.
+ */
+const YIELD_ROWS = 64;
+
+/** A task of its own, so that the page gets a turn before the next rows. */
+function yieldToPage(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -168,6 +181,8 @@ export class PngWriter {
     const width = this.#width;
     const n = this.#channels;
     for (let row = 0; row < band.height; row++) {
+      // The page draws and takes clicks between runs of rows.
+      if (row > 0 && row % YIELD_ROWS === 0) await yieldToPage();
       const source = band.data.subarray(row * width * 4, (row + 1) * width * 4);
       const current = this.#current;
       if (n === 4) current.set(source);

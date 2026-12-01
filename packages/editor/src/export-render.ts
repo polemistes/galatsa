@@ -109,6 +109,15 @@ export function planBands(
   return bands;
 }
 
+/**
+ * Lets the page do its other work (draw the progress, take a click on
+ * Cancel) before the next step of a long export: a task of its own, not a
+ * microtask, which would run before the page gets a turn.
+ */
+export function yieldToPage(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** The document, with some elements and everything inside them read as gone. */
 class HidingScene implements SceneSource {
   readonly #base: SceneSource;
@@ -284,6 +293,8 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
       const size = width * plan.height * 4;
       if (data === null || data.length !== size) data = new Uint8ClampedArray(size);
       for (const tile of plan.tiles) {
+        // The page draws and takes clicks (Cancel) between tiles.
+        await yieldToPage();
         throwIfCancelled(options.cancellation);
         const pixels = await drawer.renderTile(
           region(request),

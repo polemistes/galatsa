@@ -294,9 +294,19 @@ export class ExportController {
   #file: { blob: Blob; name: string; exporter: Registered<ExporterDefinition> } | null =
     null;
   #lastProgress = -1;
+  #renderOptions: ExportHost["renderOptions"];
 
   constructor(host: ExportHost) {
     this.#host = host;
+    this.#renderOptions = host.renderOptions;
+  }
+
+  /**
+   * For tests of the whole program: smaller tiles and limits, so that a
+   * small picture is drawn in bands of several tiles. Not for the program.
+   */
+  useRenderOptions(options: ExportHost["renderOptions"]): void {
+    this.#renderOptions = options;
   }
 
   get state(): ExportState {
@@ -606,7 +616,7 @@ export class ExportController {
           ...(this.#host.images ? { images: this.#host.images } : {}),
           t: (label, values) => this.#host.i18n.t(label, values),
           cancellation,
-          ...this.#host.renderOptions,
+          ...this.#renderOptions,
         });
     this.#lastProgress = -1;
     this.#set({ phase: "running", progress: undefined, problem: null, notices: [] });
