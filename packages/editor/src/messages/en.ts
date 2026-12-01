@@ -119,7 +119,7 @@ export default {
     "The wheel zooms. Drag the canvas to move it, or hold Shift and turn the wheel to move it sideways.",
   "settings.navigation.trackpad": "Trackpad",
   "settings.navigation.trackpad.detail":
-    "Two fingers move the canvas, and a pinch zooms. With a mouse, the wheel scrolls and Ctrl with the wheel zooms.",
+    "Two fingers move the canvas, and a pinch zooms. With a mouse, the wheel moves the canvas, and Ctrl with the wheel zooms.",
   "settings.motion": "Motion",
   "settings.motion.system": "Follow the system",
   "settings.motion.reduce": "Always without motion",
@@ -150,7 +150,7 @@ export default {
   "colors.paletteColor": "Palette colour {number}",
   "colors.editPalette": "Change the palette",
   "colors.editPalette.hint":
-    "Choose a colour of the palette and change it with the colour field below. What is coloured already does not change.",
+    "Choose a colour in the palette and change it with the colour field below. What has that colour already does not change.",
   "colors.editPalette.done": "Done",
   "colors.shade": "Saturation and brightness",
   "colors.shade.value": "saturation {saturation} %, brightness {value} %",
@@ -171,9 +171,9 @@ export default {
   "colors.linear": "straight gradient from {from} to {to}, {angle} degrees",
   "colors.radial": "round gradient from {from} in the centre to {to} at the edge",
   "colors.close": "Close",
-  "palette.set": "Change a colour of the palette",
+  "palette.set": "Change a colour in the palette",
   "palette.set.step": "palette change",
-  "background.change": "Change the background …",
+  "background.change": "Change the background…",
   "background.change.description": "Change the canvas's background",
   guides: "Guides",
   "guides.description":
@@ -183,7 +183,7 @@ export default {
   "background.heading": "Background",
   "background.fill": "The canvas's background",
   "background.fill.detail":
-    "Fills the whole screen behind everything else, however far you zoom in or out, in the presentation too. None gives white.",
+    "Fills the whole screen behind everything else, however far you zoom in or out, in the presentation too. With None, it is white.",
   "background.images": "Background images",
   "background.images.detail":
     "Images used as a background zoom and move with the canvas, but cannot be selected there. Right-click an image and choose “Use as background” to add one.",
@@ -194,7 +194,7 @@ export default {
   "background.detach": "Detach from the background",
   "background.detach.step": "detaching from the background",
   "background.delete": "Delete",
-  "background.choose": "Choose an image …",
+  "background.choose": "Choose an image…",
   "background.add": "Add a background image",
   "background.add.step": "new background image",
   "background.add.notImage":
@@ -231,5 +231,5 @@ export default {
   "placement.h": "Height",
   "placement.rotation": "Rotation",
   "placement.degrees": "°",
-  "placement.locked": "Locked: unlock it to change its position or size.",
+  "placement.locked": "Locked: unlock it to change the position or size.",
 };

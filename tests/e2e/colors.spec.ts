@@ -385,7 +385,7 @@ test("the canvas's background: from the canvas's menu, at every zoom, in the pre
   );
 
   await page.mouse.click(origin.x + 300, origin.y + 300, { button: "right" });
-  await page.getByRole("menuitem", { name: "Change the background …" }).click();
+  await page.getByRole("menuitem", { name: "Change the background…" }).click();
   const dialog = page.getByRole("dialog", { name: "Background" });
   await expect(dialog).toBeVisible();
   await dialog.locator('[data-id="background-fill"]').click();
@@ -582,10 +582,10 @@ test("images used as a background: empty canvas for the pointer, listed, detache
   await expect.poll(() => ofType(page, IMAGE)).toHaveLength(0);
   expect(await steps(page)).toBe(before + 1);
 
-  // "Choose an image …": it fills what is seen of the canvas, at the back.
+  // "Choose an image…": it fills what is seen of the canvas, at the back.
   const [picked] = await Promise.all([
     page.waitForEvent("filechooser"),
-    dialog.getByRole("button", { name: "Choose an image …" }).click(),
+    dialog.getByRole("button", { name: "Choose an image…" }).click(),
   ]);
   before = await steps(page);
   await picked.setFiles({

@@ -226,7 +226,7 @@ test("a right click on empty canvas opens the canvas's menu", async ({ page }) =
     "Paste",
     "New frame here",
     "Add the visible area to the path",
-    "Change the background …",
+    "Change the background…",
     "Select all",
   ]);
 

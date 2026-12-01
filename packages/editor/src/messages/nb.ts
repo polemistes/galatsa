@@ -22,10 +22,10 @@ export default {
     "Noen endringer er ikke lagret i nettleseren ennå. Lagre presentasjonen som fil før du lukker, så mister du ingenting.",
   "close.anyway": "Lukk uten å lagre",
   "close.keepOpen": "La den være åpen",
-  "conflict.heading": "Fila er endret et annet sted",
+  "conflict.heading": "Filen er endret et annet sted",
   "conflict.detail":
     "«{name}» er endret siden den ble åpnet eller sist lagret her, kanskje i et annet vindu eller et annet program. Lagrer du til den nå, forsvinner de endringene.",
-  "conflict.overwrite": "Overskriv fila",
+  "conflict.overwrite": "Overskriv filen",
   "conflict.cancel": "Ikke lagre nå",
   "unload.warning": "Noen endringer er ikke lagret ennå.",
   "recovery.deleteConfirm": "Ja, slett presentasjonen",
@@ -90,7 +90,7 @@ export default {
   "open.detail":
     "Denne presentasjonen har endringer som ikke er lagret til en fil. Lagre den som fil først hvis du vil kunne åpne den igjen senere.",
   "open.downloaded":
-    "Presentasjonen ble lastet ned {when, time, short}. Har du tatt vare på den nedlastede fila, er arbeidet ditt i den.",
+    "Presentasjonen ble lastet ned {when, time, short}. Har du tatt vare på den nedlastede filen, er arbeidet ditt i den.",
   "open.withoutSaving": "Åpne uten å lagre",
   "open.choose": "Velg fil …",
   "open.cancel": "Avbryt",
@@ -116,7 +116,7 @@ export default {
     "Hjulet zoomer. Dra i lerretet for å flytte det, eller hold Skift og vri på hjulet for å flytte det sidelengs.",
   "settings.navigation.trackpad": "Styreflate",
   "settings.navigation.trackpad.detail":
-    "To fingre flytter lerretet, og knip zoomer. Med mus ruller hjulet, og Ctrl + hjul zoomer.",
+    "To fingre flytter lerretet, og knip zoomer. Med mus flytter hjulet lerretet, og Ctrl + hjul zoomer.",
   "settings.motion": "Bevegelse",
   "settings.motion.system": "Følg systemet",
   "settings.motion.reduce": "Alltid bevegelsesfri",
@@ -131,7 +131,7 @@ export default {
   "present.label": "Presenter",
   "present.menu": "Flere måter å presentere på",
   "open.pickFailed": "Filvelgeren kunne ikke åpnes.",
-  "open.readFailed": "Fila kunne ikke leses.",
+  "open.readFailed": "Filen kunne ikke leses.",
   "properties.tooMany":
     "Over {limit} elementer er valgt: velg færre for å se og endre egenskapene.",
   "properties.noFields": "Det som er valgt, har ingen egenskaper å endre her.",
@@ -147,7 +147,7 @@ export default {
   "colors.paletteColor": "Palettfarge {number}",
   "colors.editPalette": "Endre paletten",
   "colors.editPalette.hint":
-    "Velg en farge i paletten, og endre den med fargefeltet under. Det som alt er farget, endres ikke.",
+    "Velg en farge i paletten, og endre den med fargefeltet under. Det som alt har fått en farge, endres ikke.",
   "colors.editPalette.done": "Ferdig",
   "colors.shade": "Metning og lyshet",
   "colors.shade.value": "metning {saturation} %, lyshet {value} %",
@@ -156,8 +156,8 @@ export default {
   "colors.none": "Ingen",
   "colors.kind": "Fyll",
   "colors.kind.solid": "Én farge",
-  "colors.kind.linear": "Rett overgang",
-  "colors.kind.radial": "Rund overgang",
+  "colors.kind.linear": "Rett fargeovergang",
+  "colors.kind.radial": "Rund fargeovergang",
   "colors.from": "Fra",
   "colors.to": "Til",
   "colors.from.radial": "Midten",
@@ -165,8 +165,8 @@ export default {
   "colors.angle": "Vinkel",
   "colors.angle.unit": "grader",
   "colors.mixed": "Ulike farger",
-  "colors.linear": "rett overgang fra {from} til {to}, {angle} grader",
-  "colors.radial": "rund overgang fra {from} i midten til {to} i kanten",
+  "colors.linear": "rett fargeovergang fra {from} til {to}, {angle} grader",
+  "colors.radial": "rund fargeovergang fra {from} i midten til {to} i kanten",
   "colors.close": "Lukk",
   "palette.set": "Endre en farge i paletten",
   "palette.set.step": "endring av paletten",
@@ -180,7 +180,7 @@ export default {
   "background.heading": "Bakgrunn",
   "background.fill": "Lerretets bakgrunn",
   "background.fill.detail":
-    "Fyller hele skjermen bak alt annet, uansett hvor langt inn eller ut du zoomer, også i presentasjonen. Ingen gir hvitt.",
+    "Fyller hele skjermen bak alt annet, uansett hvor langt inn eller ut du zoomer, også i presentasjonen. Velger du Ingen, blir bakgrunnen hvit.",
   "background.images": "Bakgrunnsbilder",
   "background.images.detail":
     "Bildefiler brukt som bakgrunn zoomer og flyttes med lerretet, men kan ikke velges der. Høyreklikk på en bildefil og velg «Bruk som bakgrunn» for å legge den til.",
@@ -189,7 +189,7 @@ export default {
   "background.image.inFrame": "I rammen «{name}»",
   "background.image.unnamed": "Bildefil {number}",
   "background.detach": "Løs fra bakgrunnen",
-  "background.detach.step": "løsning fra bakgrunnen",
+  "background.detach.step": "bildefil løst fra bakgrunnen",
   "background.delete": "Slett",
   "background.choose": "Velg bildefil …",
   "background.add": "Legg til bakgrunnsbilde",

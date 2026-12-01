@@ -157,7 +157,7 @@ describe("the toolbar", () => {
         ...(model.history ? [model.history] : []),
         ...model.commands,
       ].flatMap((g) => g.buttons);
-      // "Frame selection" is in the context menu, not here.
+      // "Put a frame around" is in the context menu, not here.
       expect(ids(all)).not.toContain(BASICS.frame);
       const frameTool = all.find((b) => b.id === "galatsa.select/frame")!;
       expect(frameTool).toMatchObject({

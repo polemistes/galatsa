@@ -2,7 +2,7 @@
 
 // The presentation's text styles (docs/adr/0023), in the editor's page:
 //
-// - the style is the first field of a text's properties; "Change the style …"
+// - the style is the first field of a text's properties; "Change the style…"
 //   opens the style's panel, where a change of the size changes every text of
 //   the style, with new line breaks and heights, as one undo step;
 // - what a text sets itself wins over its style, the style can be updated
@@ -191,8 +191,8 @@ test("changing a style changes every text of it, with new line breaks, as one un
   const styleField = properties.locator('[data-key="style"] select');
   await expect(styleField.locator("option:checked")).toHaveText("Title");
 
-  // "Change the style …" opens the style's panel.
-  await properties.getByRole("button", { name: "Change the style …" }).click();
+  // "Change the style…" opens the style's panel.
+  await properties.getByRole("button", { name: "Change the style…" }).click();
   const panel = page.locator('[data-panel="galatsa.text/style-title"]');
   await expect(panel.getByRole("heading", { name: "Text style: Title" })).toBeVisible();
   const size = panel.locator('[data-key="title.fontSize"] input');

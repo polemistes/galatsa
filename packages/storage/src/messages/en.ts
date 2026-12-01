@@ -18,7 +18,7 @@ export default {
     "The copy Galatsa kept of this presentation is damaged and cannot be opened.",
   "notice.stored-missing": "Galatsa no longer has a copy of this presentation.",
   "notice.storage-unavailable":
-    "Galatsa cannot use the browser’s storage. Your work is not being saved automatically.",
+    "Galatsa cannot use the browser’s storage. Your work is not saved automatically.",
   "notice.restored-previous-copy":
     "The latest copy Galatsa kept was damaged. Your work was restored from the copy before it, with the changes made since.",
   "notice.changes-lost":
@@ -26,7 +26,7 @@ export default {
   "notice.changes-incomplete":
     "Some changes could not be shown, because changes they depend on are missing.",
   "notice.merge-identity-lost":
-    "This presentation will no longer merge with other copies of it. You can still bring in content from another copy.",
+    "This presentation can no longer be merged with other copies of it. You can still bring in content from another copy.",
   "notice.file-upgraded":
     "The file was made with an older version of Galatsa and was updated.",
   "notice.document-recovered":
@@ -55,7 +55,7 @@ export default {
   "notice.save-newer-version":
     "This presentation needs a newer version of Galatsa, so this version cannot save it.",
   "notice.save-no-merge-state":
-    "The file was saved, but without the history that lets it merge with other copies.",
+    "The file was saved, but without the history that lets it be merged with other copies.",
   "notice.save-without-previews":
     "The file was saved without the smaller copies of its images, because it would have been too large with them. It opens more slowly; nothing of the presentation is missing.",
   "recovery.heading": "Unsaved work",
