@@ -263,7 +263,10 @@ test("after the review: the offer within the canvas, F1 everywhere, the keyboard
   await page.keyboard.press("F1");
   await expect(dialog).toBeHidden();
 
-  // Every F1 was kept from the browser.
+  // Every F1 was kept from the browser. Each press is recorded in a task of
+  // its own after the handlers (watchF1), which may come after this test's
+  // next look at the page: the last one is waited for.
+  await expect.poll(() => f1Presses(page).then((p) => p.length)).toBe(4);
   const presses = await f1Presses(page);
   expect(presses).toHaveLength(4);
   expect(presses.every(Boolean)).toBe(true);
