@@ -88,7 +88,7 @@ These were decided by Claude, not by the users, and can be changed when the user
 
 - The presentation command needs `toolbar` set on it to get a button (see above).
 - Size, position and rotation are not in the properties panel: no field describes them in 0005, and they are changed with the selection tool's handles. A field bound to the basics' `resize` could be added.
-- Saving always asks where to save: the session keeps no file handle (0007, "Storage"), so there is no "save" to the same file yet.
+- ~~Saving always asks where to save.~~ Changed by [0027](0027-the-web-edition-offline-and-installable.md): with the File System Access API, a presentation opened from or saved to a file is saved to it again without asking, while it is open; elsewhere every save is still a download.
 - Every opened file and every first visit makes a new stored presentation, and nothing removes the empty ones or lists the others (0006 section 11, item 4).
 - A number is committed per change, not scrubbed with the mouse; how often a colour picker reports a value while it is dragged depends on the browser.
 - The toolbar is reached with Tab, button by button; arrow keys do not move within it.

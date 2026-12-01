@@ -4,6 +4,27 @@
 
 export default {
   "sample.title": "Sample scene",
-  "page.title": "Galatsa – development page",
+  "page.title": "Galatsa",
+  "app.name": "Galatsa",
+  "app.shortName": "Galatsa",
+  "app.description":
+    "Presentations on an infinite canvas: the camera flies along a path of slides. Works offline.",
+  "update.ready": "A new version of Galatsa is ready.",
+  "update.explain":
+    "Your work is stored in the browser before the program restarts, and the presentation opens again. If you choose “Later”, the new version is used the next time Galatsa starts after every window with the program has been closed.",
+  "update.now": "Update now",
+  "update.later": "Later",
+  "update.working": "Storing the presentation and restarting…",
+  "update.notStored": "Galatsa was not updated, and the presentation is still open.",
+  "update.notStoredHelp":
+    "The presentation could not be stored in the browser, so the program did not restart. Nothing is lost. Save it as a file, and press “Update now” again.",
+  "reopen.offer": "“{title}” was open when Galatsa was updated.",
+  "reopen.untitled": "The untitled presentation",
+  "reopen.explain":
+    "It is stored in the browser. If you choose “Later”, it is offered again the next time Galatsa starts.",
+  "reopen.open": "Open it",
+  "reopen.failed":
+    "The presentation that was open before the update could not be opened again.",
+  "notice.dismiss": "Close",
   "gallery.title": "Galatsa – shapes",
 };

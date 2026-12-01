@@ -4,6 +4,27 @@
 
 export default {
   "sample.title": "Prøvescene",
-  "page.title": "Galatsa – utviklingsside",
+  "page.title": "Galatsa",
+  "app.name": "Galatsa",
+  "app.shortName": "Galatsa",
+  "app.description":
+    "Presentasjoner på et uendelig lerret: kameraet flyr langs en sti av bilder. Virker uten nett.",
+  "update.ready": "En ny utgave av Galatsa er klar.",
+  "update.explain":
+    "Arbeidet lagres i nettleseren før programmet starter på nytt, og presentasjonen åpnes igjen. Velger du «Senere», tas den nye utgaven i bruk neste gang Galatsa startes etter at alle vinduene med programmet er lukket.",
+  "update.now": "Oppdater nå",
+  "update.later": "Senere",
+  "update.working": "Lagrer presentasjonen og starter på nytt …",
+  "update.notStored": "Galatsa ble ikke oppdatert, og presentasjonen er fortsatt åpen.",
+  "update.notStoredHelp":
+    "Presentasjonen kunne ikke lagres i nettleseren, så programmet startet ikke på nytt. Ingenting er tapt. Lagre den som fil, og trykk «Oppdater nå» igjen.",
+  "reopen.offer": "«{title}» var åpen da Galatsa ble oppdatert.",
+  "reopen.untitled": "Presentasjonen uten tittel",
+  "reopen.explain":
+    "Den er lagret i nettleseren. Velger du «Senere», tilbys den igjen neste gang Galatsa starter.",
+  "reopen.open": "Åpne den",
+  "reopen.failed":
+    "Presentasjonen som var åpen før oppdateringen, kunne ikke åpnes igjen.",
+  "notice.dismiss": "Lukk",
   "gallery.title": "Galatsa – former",
 };

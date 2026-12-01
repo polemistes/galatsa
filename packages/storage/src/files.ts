@@ -24,6 +24,29 @@ export interface FileTarget extends FileSource {
   write(bytes: Uint8Array): Promise<void>;
   /** False for a target that cannot read back what it wrote, such as a download. */
   readonly canRead: boolean;
+  /**
+   * When the file last changed and its size, so that a program that saves to
+   * it again can tell whether someone else wrote it in between (another
+   * window, another program). Missing where the target cannot tell.
+   */
+  stat?(): Promise<FileStamp>;
+  /**
+   * Asks for permission to write, if the browser wants it asked. Call it from
+   * the user's action, before the save's heavy work: browsers allow the
+   * question only shortly after a click. False if it is refused.
+   */
+  requestWrite?(): Promise<boolean>;
+}
+
+/** What tells one state of a file from another, short of reading it. */
+export interface FileStamp {
+  readonly lastModified: number;
+  readonly size: number;
+}
+
+/** True if two stamps are of the same state of a file. */
+export function sameStamp(a: FileStamp, b: FileStamp): boolean {
+  return a.lastModified === b.lastModified && a.size === b.size;
 }
 
 /** The parts of the File System Access API used here. */
@@ -54,6 +77,19 @@ export function fileHandleTarget(handle: FileSystemFileHandle): FileTarget {
       await ensurePermission(handle, "read");
       const file = await handle.getFile();
       return new Uint8Array(await file.arrayBuffer());
+    },
+    async stat() {
+      await ensurePermission(handle, "read");
+      const file = await handle.getFile();
+      return { lastModified: file.lastModified, size: file.size };
+    },
+    async requestWrite() {
+      try {
+        await ensurePermission(handle, "readwrite");
+        return true;
+      } catch {
+        return false;
+      }
     },
     async write(bytes) {
       await ensurePermission(handle, "readwrite");
@@ -211,10 +247,15 @@ export interface MemoryFile extends FileTarget {
 export function memoryFile(name: string, bytes: Uint8Array | null = null): MemoryFile {
   let tearAt: number | null = null;
   let fail = false;
+  // Counts writes, as a file system's modification time would change.
+  let written = 0;
   const file: MemoryFile = {
     name,
     bytes,
     canRead: true,
+    async stat() {
+      return { lastModified: written, size: file.bytes?.length ?? 0 };
+    },
     async read() {
       if (!file.bytes) throw new StorageError("failed", "The file does not exist");
       return file.bytes.slice();
@@ -231,6 +272,7 @@ export function memoryFile(name: string, bytes: Uint8Array | null = null): Memor
         throw new StorageError("failed", "Simulated torn write");
       }
       file.bytes = data.slice();
+      written++;
     },
     tearNextWrite(atByte) {
       tearAt = atByte;

@@ -10,6 +10,11 @@ import { defineConfig, devices } from "@playwright/test";
 export const BENCH_PORT = Number(process.env["E2E_BENCH_PORT"] ?? 5199);
 /** Port of the web app's dev server (apps/web, the editor's development page). */
 export const WEB_PORT = Number(process.env["E2E_WEB_PORT"] ?? 5198);
+/**
+ * Port of the server offline.spec.ts starts itself for the production build
+ * of the web app (E2E_OFFLINE_PORT changes it).
+ */
+export const OFFLINE_PORT = Number(process.env["E2E_OFFLINE_PORT"] ?? 5197);
 
 /**
  * Playwright's WebKit needs the libraries of the Ubuntu release it was built
@@ -80,6 +85,7 @@ export default defineConfig({
         "images.spec.ts",
         "text-*.spec.ts",
         "shell.spec.ts",
+        "offline.spec.ts",
         "path-panel-frames.spec.ts",
         "path-editing.spec.ts",
         "colors.spec.ts",

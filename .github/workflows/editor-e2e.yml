@@ -50,3 +50,8 @@ jobs:
       # CI=true (set by GitHub) adds the editor-webkit project.
       - name: Run the editor tests
         run: pnpm --filter @galatsa/e2e exec playwright test editor.spec.ts shape-tool.spec.ts --project=chromium --project=editor-firefox --project=editor-webkit
+
+      # The production build without a network, its manifest and a new
+      # version (docs/adr/0027); it builds the web app itself.
+      - name: Run the tests of the web edition without a network
+        run: pnpm --filter @galatsa/e2e exec playwright test offline.spec.ts --project=chromium --project=editor-firefox

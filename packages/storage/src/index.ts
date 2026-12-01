@@ -37,8 +37,10 @@ export {
   memoryFile,
   pickFileToOpen,
   pickFileToSave,
+  sameStamp,
   uploadedFile,
   type FileSource,
+  type FileStamp,
   type FileTarget,
   type MemoryFile,
 } from "./files.ts";
