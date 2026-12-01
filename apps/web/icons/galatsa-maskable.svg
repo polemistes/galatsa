@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+  <!-- Galatsa's icon for masks (the system cuts its own shape): the whole
+       square is background, and the drawing keeps inside the middle 80 %. -->
+  <rect width="512" height="512" fill="#1e3a8a"/>
+  <g transform="translate(256 256) scale(0.78) translate(-256 -256)">
+    <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="84" y="300" width="132" height="96" rx="14" stroke-width="26"/>
+      <path d="M246 348C296 348 312 306 326 262" stroke-width="22" stroke-dasharray="0 37"/>
+    </g>
+    <rect x="264" y="104" width="168" height="124" rx="16" fill="#fbbf24" stroke="#ffffff" stroke-width="26" stroke-linejoin="round"/>
+  </g>
+</svg>
