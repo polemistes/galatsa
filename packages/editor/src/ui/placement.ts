@@ -20,8 +20,11 @@
 
 import type { ElementId, Json } from "@galatsa/core";
 import type { Label } from "@galatsa/extension-api";
-import { elementFacts, type Control } from "@galatsa/extension-api/editing";
-import { BASICS } from "@galatsa/extension-basics";
+import {
+  elementFacts,
+  type Control,
+  type ElementCapabilities,
+} from "@galatsa/extension-api/editing";
 import type { Editor } from "../editor.ts";
 import {
   PLACEMENT_KEYS,
@@ -93,7 +96,7 @@ export function placementModel(editor: Editor): PlacementModel | null {
     shown.push(id);
   }
   const ctx = { doc: editor.doc };
-  const capabilities = shown.map((id) => {
+  const capabilities: ElementCapabilities[] = shown.map((id) => {
     try {
       return editor.host.capabilities(elementFacts(ctx, id));
     } catch {
@@ -102,7 +105,8 @@ export function placementModel(editor: Editor): PlacementModel | null {
   });
   const turning = capabilities.every((c) => c.rotate);
   const quantum = quantumOf(placements);
-  const locked = shown.some((id) => r.isLocked(id));
+  const lockedEach = shown.map((id) => r.isLocked(id));
+  const locked = lockedEach.some((l) => l);
   const allIds = [...shown];
   const fields = PLACEMENT_KEYS.filter((key) => key !== "rotation" || turning).map(
     (key) => {
@@ -118,7 +122,7 @@ export function placementModel(editor: Editor): PlacementModel | null {
         ids: allIds,
         value: first as Json,
         mixed: values.some((v) => v !== first),
-        disabled: !canChange(editor, key, shown, placements),
+        disabled: !canChange(key, lockedEach, placements, capabilities),
       };
     },
   );
@@ -134,32 +138,30 @@ export function placementModel(editor: Editor): PlacementModel | null {
   };
 }
 
-/** Whether the basics would accept the change the field makes, for every element. */
+/**
+ * Whether the field's change would be accepted for every element, as the
+ * basics decide it: nothing locked (itself or by a container), and for the
+ * size and the turn, what the element's type allows. Read from the
+ * resolver and the types, not by asking the commands, which resolve the
+ * document anew each time: with 500 elements selected that took a frame's
+ * time on every change.
+ */
 function canChange(
-  editor: Editor,
   key: PlacementKey,
-  ids: readonly ElementId[],
+  locked: readonly boolean[],
   placements: readonly Placement[],
+  capabilities: readonly ElementCapabilities[],
 ): boolean {
+  if (locked.some((l) => l)) return false;
   switch (key) {
     case "x":
     case "y":
-      return ids.every((id) =>
-        editor.isEnabled(BASICS.move, { ids: [id], dx: 1, dy: 1 }),
-      );
+      return true;
     case "w":
     case "h":
-      return ids.every((id, i) => {
-        const p = placements[i]!;
-        return p.group
-          ? editor.isEnabled(BASICS.scale, {
-              ids: [id],
-              anchor: { x: 0, y: 0 },
-              factor: 2,
-            })
-          : editor.isEnabled(BASICS.resize, { id, w: p.w + 1, h: p.h + 1 });
-      });
+      // A group is scaled; what in it may not be resized moves along.
+      return placements.every((p, i) => p.group || capabilities[i]!.resize);
     case "rotation":
-      return ids.every((id) => editor.isEnabled(BASICS.rotate, { ids: [id], by: 0.1 }));
+      return capabilities.every((c) => c.rotate);
   }
 }

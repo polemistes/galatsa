@@ -22,6 +22,7 @@
   } from "./properties.ts";
   import { PLACEMENT_SECTION, placementModel } from "./placement.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
+  import { selectionContentChanges } from "./selection-toolbar.ts";
 
   let { editor }: { editor: Editor } = $props();
 
@@ -30,8 +31,9 @@
     new Watched(editorChanges(editor), () => propertiesModel(editor)),
   );
   // Position and size first (docs/adr/0026), then the types' fields.
+  // Not read again when the camera moves: nothing in it depends on the view.
   const placement = $derived(
-    new Watched(editorChanges(editor), () => placementModel(editor)),
+    new Watched(selectionContentChanges(editor), () => placementModel(editor)),
   );
   const placementNow = $derived(placement.current);
   const sections = $derived([
@@ -84,7 +86,7 @@
     <p class="hint">{t("editor:properties.noFields")}</p>
   {/if}
   {#each sections as section (section.type)}
-    <section>
+    <section data-type={section.type}>
       <h2>
         {t(section.label)}
         {#if section.ids.length > 1}

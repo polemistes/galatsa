@@ -185,7 +185,9 @@ test("changing a style changes every text of it, with new line breaks, as one un
   // The style is the first field of the text's properties.
   await select(page, [a]);
   const properties = page.locator(".galatsa-properties");
-  await expect(properties.locator(".field").first()).toHaveAttribute("data-key", "style");
+  await expect(
+    properties.locator('section[data-type="galatsa.text/text"] .field').first(),
+  ).toHaveAttribute("data-key", "style");
   const styleField = properties.locator('[data-key="style"] select');
   await expect(styleField.locator("option:checked")).toHaveText("Title");
 
