@@ -138,7 +138,7 @@ describe("runBenchmark", () => {
     expect(v.frames).toBe(12);
     expect(v.missedRefreshes.thresholdMs).toBeCloseTo(25, 6);
     expect(v.targets.frames16_7.judgedBy).toBe("work and display");
-    expect(v.targets.memory).toEqual({ peakBytes: null, pass: null });
+    expect(v.peakMemory).toBeNull();
     expect(v.problems).toEqual([]);
     expect(v.valid).toBe(true);
     expect(result.stats.frameMsByKind.hold?.count).toBe(5);
@@ -227,7 +227,6 @@ describe("runBenchmark", () => {
     expect(samples.some((s) => s.event === "poll")).toBe(true);
     const peak = Math.max(...samples.map((s) => s.bytes));
     expect(result.verdictInputs.peakMemory).toEqual({ bytes: peak, source: "test" });
-    expect(result.verdictInputs.targets.memory).toEqual({ peakBytes: peak, pass: true });
     expect(result.memory.external.unanswered).toBe(0);
   });
 

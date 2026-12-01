@@ -165,6 +165,9 @@ export default {
   "palette.set.step": "endring av paletten",
   "background.change": "Endre bakgrunn …",
   "background.change.description": "Endre lerretets bakgrunn",
+  guides: "Hjelpelinjer",
+  "guides.description":
+    "Vis hjelpelinjer og fest til andre elementer når du flytter, endrer størrelse eller tegner. Hold Ctrl (Cmd på Mac) mens du drar for å slå dem av et øyeblikk.",
   "background.set": "Endre bakgrunnen",
   "background.set.step": "endring av bakgrunnen",
   "background.heading": "Bakgrunn",

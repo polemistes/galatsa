@@ -36,6 +36,7 @@ import {
   ADD_BACKGROUND_IMAGE,
   BACKGROUND_DIALOG,
   CHANGE_BACKGROUND,
+  TOGGLE_GUIDES,
   DETACH_BACKGROUND,
   SET_BACKGROUND,
   SET_PALETTE_COLOR,
@@ -145,8 +146,8 @@ describe("the canvas's background", () => {
     openContextMenu(editor, { x: 600, y: 500 }, noClipboard);
     const entries = editor.contextMenu.state!.entries;
     const keys = entries.map((e) => e.key);
-    // Last before select all.
-    expect(keys.slice(-2)).toEqual([CHANGE_BACKGROUND, BASICS.selectAll]);
+    // Last but guides (docs/adr/0025) before select all.
+    expect(keys.slice(-3)).toEqual([CHANGE_BACKGROUND, TOGGLE_GUIDES, BASICS.selectAll]);
     editor.contextMenu.choose(entries.find((e) => e.key === CHANGE_BACKGROUND)!);
     expect(editor.services.panels.isOpen(BACKGROUND_DIALOG)).toBe(true);
     const toolbar = editor.host.commands.toolbar("quick");

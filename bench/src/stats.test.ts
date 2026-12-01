@@ -218,13 +218,11 @@ describe("other targets", () => {
     ).toBe(false);
   });
 
-  it("judges memory only with a host sampler", () => {
-    expect(base().targets.memory).toEqual({ peakBytes: null, pass: null });
-    const ok = base({ peakMemory: { bytes: 1.2e9, source: "host" } });
-    expect(ok.targets.memory.pass).toBe(true);
-    expect(
-      base({ peakMemory: { bytes: 1.6e9, source: "host" } }).targets.memory.pass,
-    ).toBe(false);
+  it("reports memory without judging it", () => {
+    expect(base().peakMemory).toBeNull();
+    const big = base({ peakMemory: { bytes: 4e9, source: "host" } });
+    expect(big.peakMemory).toEqual({ bytes: 4e9, source: "host" });
+    expect(Object.keys(big.targets)).not.toContain("memory");
   });
 
   it("counts strictly over a threshold", () => {
@@ -284,12 +282,8 @@ describe("compareRuns", () => {
     });
   });
 
-  it("treats two runs that cannot judge memory as agreeing", () => {
+  it("does not compare memory", () => {
     const c = compareRuns(run(0), run(0));
-    expect(c.verdicts.find((v) => v.target === "memory")).toMatchObject({
-      a: null,
-      b: null,
-      same: true,
-    });
+    expect(c.verdicts.map((v) => v.target)).not.toContain("memory");
   });
 });

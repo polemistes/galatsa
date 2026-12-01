@@ -2,15 +2,31 @@
 
 // The drawing tool of a shape kind: while the user drags, the overlay shows
 // the shape as it will be made, in its real style; on release one command
-// makes it (one undo step); Escape cancels without writing anything.
+// makes it (one undo step); Escape cancels without writing anything. The
+// shape goes into the frame the drag starts in, and its corners snap to the
+// other elements there, with guides (docs/adr/0025).
 
-import type { Point } from "@galatsa/core";
+import type { ElementId, Point } from "@galatsa/core";
 import type {
   ToolDefinition,
   ToolHandler,
+  ToolKeyEvent,
   ToolPointerEvent,
   ToolSession,
 } from "@galatsa/extension-api/editing";
+import {
+  contextIn,
+  drawGuides,
+  drawingParent,
+  guidesFor,
+  pointIn,
+  snapDistances,
+  snapping,
+  snapTargets,
+  snapValue,
+  type Guide,
+  type SnapTargets,
+} from "@galatsa/extension-select";
 import { drawShape, placedContext } from "./draw.ts";
 import type { ShapeKind } from "./kind.ts";
 import {
@@ -127,6 +143,24 @@ function zoomOf(session: ToolSession): number {
   }
 }
 
+/**
+ * A drag of a drawing tool, worked out in the space of the frame it started
+ * in (where the shape goes), from the pointer in the camera's space, so it is
+ * exact at any zoom (docs/adr/0010, 0025).
+ */
+interface Drag {
+  readonly start: ToolPointerEvent;
+  readonly parent: ElementId | null;
+  /** What the corners snap to (docs/adr/0025); null with guides off. */
+  readonly targets: SnapTargets | null;
+  /** Where the drag started, in `parent`, snapped. */
+  readonly from: Point;
+  current: ToolPointerEvent;
+  /** Where the pointer is, in `parent`, snapped. */
+  to: Point;
+  guides: readonly Guide[];
+}
+
 /** The drawing tool of `kind`, which runs `insertCommand` with InsertShapeArgs. */
 export function shapeTool(
   table: KindTable,
@@ -137,10 +171,7 @@ export function shapeTool(
   // The preview is drawn with the style a new shape gets at the zoom.
   const modelAt = (zoom: number): ShapeModel =>
     readShape(table, newShapeData(table, kind.kind, newStyleAt(kind, zoom)), () => {});
-  const placed = (from: ToolPointerEvent, to: ToolPointerEvent): Placed =>
-    kind.drawing === "line"
-      ? dragLine(from.world, to.world, to.modifiers.shift)
-      : dragBox(from.world, to.world, to.modifiers.shift, to.modifiers.alt);
+  const line = kind.drawing === "line";
   return {
     name: kind.kind,
     label: kind.label,
@@ -150,71 +181,141 @@ export function shapeTool(
     cursor: "crosshair",
     commands: [insertCommand],
     start(session): ToolHandler {
-      let start: ToolPointerEvent | null = null;
-      let current: ToolPointerEvent | null = null;
-      const reset = (): void => {
-        if (start === null) return;
-        start = current = null;
+      const services = () => session.environment().services;
+      let drag: Drag | null = null;
+
+      const placed = (d: Drag): Placed => {
+        const { shift, alt } = d.current.modifiers;
+        return line ? dragLine(d.from, d.to, shift) : dragBox(d.from, d.to, shift, alt);
+      };
+
+      const moved = (d: Drag): number =>
+        Math.hypot(
+          d.current.screen.x - d.start.screen.x,
+          d.current.screen.y - d.start.screen.y,
+        );
+
+      /** Follows the pointer: the far corner (or the line's end) snaps where guides allow. */
+      const follow = (d: Drag, event: ToolPointerEvent): void => {
+        d.current = event;
+        const s = services();
+        let to = pointIn(s.scene, event, d.parent);
+        let guides: Guide[] = [];
+        // A line held to its angle steps (Shift) does not snap.
+        if (
+          d.targets !== null &&
+          snapping(s, event.modifiers) &&
+          !(line && event.modifiers.shift)
+        ) {
+          const { tolerance, epsilon } = snapDistances(zoomOf(session));
+          const sized = (from: number) =>
+            line ? undefined : { from, scale: event.modifiers.alt ? 2 : 1 };
+          to = {
+            x: to.x + snapValue(to.x, "x", d.targets, tolerance, sized(d.from.x)),
+            y: to.y + snapValue(to.y, "y", d.targets, tolerance, sized(d.from.y)),
+          };
+          d.to = to;
+          const p = placed(d);
+          guides = guidesFor(
+            line ? { x: to.x, y: to.y, w: 0, h: 0 } : { x: p.x, y: p.y, w: p.w, h: p.h },
+            d.targets,
+            epsilon,
+            line ? {} : { sizes: { x: true, y: true } },
+          );
+        }
+        d.to = to;
+        d.guides = guides;
         session.requestOverlay();
       };
+
+      const reset = (): void => {
+        if (drag === null) return;
+        drag = null;
+        session.requestOverlay();
+      };
+
+      /** A modifier pressed or let go: the drag follows it without waiting for the pointer. */
+      const modifiersChanged = (event: ToolKeyEvent): boolean => {
+        const d = drag;
+        if (d === null || !MODIFIER_KEYS.has(event.key)) return false;
+        follow(d, { ...d.current, modifiers: event.modifiers });
+        return false;
+      };
+
       return {
         pointerDown(event) {
           if (event.button !== 0) return;
-          start = current = event;
+          const env = session.environment();
+          const s = env.services;
+          // Into the frame on top under the press that can take it, or the canvas.
+          const parent = drawingParent(env.doc, s, event);
+          const targets = s.guides.enabled() ? snapTargets(env.doc, s, parent, []) : null;
+          let from = pointIn(s.scene, event, parent);
+          if (targets !== null && snapping(s, event.modifiers)) {
+            const { tolerance } = snapDistances(zoomOf(session));
+            from = {
+              x: from.x + snapValue(from.x, "x", targets, tolerance),
+              y: from.y + snapValue(from.y, "y", targets, tolerance),
+            };
+          }
+          drag = {
+            start: event,
+            parent,
+            targets,
+            from,
+            current: event,
+            to: from,
+            guides: [],
+          };
           session.requestOverlay();
         },
         pointerMove(event) {
-          if (start === null) return;
-          current = event;
-          session.requestOverlay();
+          if (drag === null) return;
+          follow(drag, event);
         },
         pointerUp(event) {
-          if (start === null) return;
-          const from = start;
+          const d = drag;
+          if (d === null) return;
+          follow(d, event);
           reset();
-          const moved = Math.hypot(
-            event.screen.x - from.screen.x,
-            event.screen.y - from.screen.y,
-          );
           const zoom = zoomOf(session);
-          const box =
-            moved < CLICK_SLOP ? clickShape(kind, from.world, zoom) : placed(from, event);
+          const box = moved(d) < CLICK_SLOP ? clickShape(kind, d.from, zoom) : placed(d);
           session.run(insertCommand, {
             kind: kind.kind,
             ...box,
+            parent: d.parent,
             style: newStyleAt(kind, zoom),
           } satisfies InsertShapeArgs);
           session.done();
         },
         pointerCancel: reset,
         keyDown(event) {
-          if (event.key !== "Escape" || start === null) return false;
+          if (event.key !== "Escape") return modifiersChanged(event);
+          if (drag === null) return false;
           reset();
           return true;
         },
-        drawOverlay(ctx) {
-          if (start === null || current === null) return;
-          const moved = Math.hypot(
-            current.screen.x - start.screen.x,
-            current.screen.y - start.screen.y,
-          );
-          if (moved < CLICK_SLOP) return;
-          const p = placed(start, current);
+        keyUp: modifiersChanged,
+        drawOverlay(ctx, inSpace) {
+          const d = drag;
+          if (d === null || moved(d) < CLICK_SLOP) return;
+          const p = placed(d);
           const rot = p.rot ?? 0;
-          // The overlay draws in root space and only translates; the kind
-          // draws in its box, turned about the box centre.
+          const zoom = zoomOf(session);
+          // The kind draws in its box, turned about the box centre; the
+          // overlay only translates. In the space of the frame it goes in.
           const cx = p.x + p.w / 2;
           const cy = p.y + p.h / 2;
           const cos = Math.cos(rot);
           const sin = Math.sin(rot);
-          const placedCtx = placedContext(ctx, {
-            rot,
-            dx: cx - (cos * p.w) / 2 + (sin * p.h) / 2,
-            dy: cy - (sin * p.w) / 2 - (cos * p.h) / 2,
-          });
-          drawShape(table, typeId, modelAt(zoomOf(session)), placedCtx, {
-            w: p.w,
-            h: p.h,
+          contextIn(ctx, inSpace, services().scene, d.parent, (c) => {
+            const placedCtx = placedContext(c, {
+              rot,
+              dx: cx - (cos * p.w) / 2 + (sin * p.h) / 2,
+              dy: cy - (sin * p.w) / 2 - (cos * p.h) / 2,
+            });
+            drawShape(table, typeId, modelAt(zoom), placedCtx, { w: p.w, h: p.h });
+            drawGuides(c, d.guides, zoom);
           });
         },
         stop: reset,
@@ -222,3 +323,6 @@ export function shapeTool(
     },
   };
 }
+
+/** Keys whose press or release changes what a drag does. */
+const MODIFIER_KEYS = new Set(["Control", "Meta", "Shift", "Alt"]);

@@ -42,6 +42,8 @@ export interface TestServices extends EditorServices {
     tool: string | null;
     /** The user's settings, by key. */
     settings: Map<string, Json>;
+    /** Whether guides are on (the program's setting); default true. */
+    guides: boolean;
   };
 }
 
@@ -82,6 +84,7 @@ export function createTestServices(
     presentations: [],
     tool: null,
     settings: new Map(),
+    guides: true,
   };
   const resolver = (): Resolver => new Resolver(yLookup(doc));
   const selectable = (r: Resolver): ElementId[] =>
@@ -144,6 +147,8 @@ export function createTestServices(
         });
       },
       bounds: (id) => resolver().bounds(id),
+      boundsIn: (id, space) => resolver().boundsIn(id, space),
+      children: (space) => resolver().logicalChildren(space),
       offset: (from, to) => resolver().offset(from, to),
       placement(id) {
         const r = resolver();
@@ -234,5 +239,6 @@ export function createTestServices(
         state.settings.set(key, value);
       },
     },
+    guides: { enabled: () => state.guides },
   };
 }

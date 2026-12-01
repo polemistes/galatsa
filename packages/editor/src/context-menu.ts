@@ -280,6 +280,9 @@ export function canvasMenuEntries(
         label: canvas.label ?? action.definition.label,
         enabled: editor.isEnabled(action.id, editor.canvasArgs(action.id, place)),
         group: number,
+        ...(action.definition.active !== undefined
+          ? { checked: editor.host.commands.isActive(action.id, env) }
+          : {}),
         run: () => {
           editor.runCanvasAction(action.id, place);
         },

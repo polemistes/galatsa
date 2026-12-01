@@ -71,7 +71,8 @@ describe(`random scenarios: ${SEEDS} seeds from ${FIRST}`, () => {
         expect(steps.get(name) ?? 0, name).toBeGreaterThan(0);
       }
     },
-    Math.max(30_000, SEEDS * STEPS * 5),
+    // About 26 s alone; generous, because other test files run at the same time.
+    Math.max(120_000, SEEDS * STEPS * 20),
   );
 });
 

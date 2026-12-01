@@ -35,6 +35,13 @@
 //   undo step, and selects it. A press anywhere else, a context menu,
 //   Escape, a change of the selection or editing a text hides it. Where the element is locked by a locked
 //   container, the padlock is the container's.
+// - Guides (docs/adr/0025): a move, a resize and a scaling snap to the
+//   edges and centres of the other elements in the same container that are
+//   on screen, and of its frame, to equal spacings and to equal sizes, and
+//   show why with lines. Worked out in the container's own space, from the
+//   pointer in the camera's space (`local`), so they are exact at any zoom.
+//   Mod held during the drag turns them off; the user's setting turns them
+//   off altogether.
 
 import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
@@ -53,6 +60,14 @@ import {
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import { BASICS, isFrame } from "@galatsa/extension-basics";
+import {
+  contextIn,
+  drawGuides,
+  pointIn,
+  snapDistances,
+  snapping,
+  snapTargets,
+} from "./guides.ts";
 import {
   dropBox,
   dropInto,
@@ -80,6 +95,14 @@ import {
   type Box,
   type Handle,
 } from "./geometry.ts";
+import {
+  guidesFor,
+  snapMove,
+  snapScale,
+  snapValue,
+  type Guide,
+  type SnapTargets,
+} from "./snap.ts";
 
 // Distances in CSS pixels on screen, whatever the zoom.
 /** A press that moves less than this is a click. */
@@ -147,6 +170,20 @@ export interface Placed {
   readonly at: ElementPlacement;
 }
 
+/**
+ * Where a drag of the selection is worked out: the local space of the
+ * container of what is dragged, which is exact at any zoom.
+ */
+interface DragSpace {
+  readonly space: ElementId | null;
+  /** The pointer where the drag started, in `space`. */
+  readonly from: Point;
+  /** The box of what is dragged when the drag started, in `space` (unturned). */
+  readonly box: Rect;
+  /** What it snaps to; null where it does not snap (a turned element). */
+  readonly targets: SnapTargets | null;
+}
+
 type Drag =
   | {
       readonly kind: "move";
@@ -161,6 +198,8 @@ type Drag =
       plan: DropPlan | null;
       /** The container a drop here moves them into; undefined: they stay where they are. */
       target: ElementId | null | undefined;
+      /** Set when the press becomes a drag. */
+      space: DragSpace | null;
     }
   | {
       readonly kind: "band";
@@ -197,6 +236,7 @@ type Drag =
       readonly start: ToolPointerEvent;
       readonly gesture: Gesture;
       readonly frame: Frame;
+      readonly space: DragSpace;
       readonly handle: { readonly u: -1 | 1; readonly v: -1 | 1 };
       /** What the pointer does now: scale the selection, or resize the one element (Shift). */
       result:
@@ -209,6 +249,7 @@ type Drag =
       readonly start: ToolPointerEvent;
       readonly gesture: Gesture;
       readonly frame: Frame;
+      readonly space: DragSpace;
       readonly handle: { readonly u: -1 | 0 | 1; readonly v: -1 | 0 | 1 };
       result: ResizeResult | null;
     }
@@ -442,6 +483,51 @@ export function startSelectTool(session: ToolSession): ToolHandler {
 
   let drag: Drag | null = null;
   let cursor: Cursor | null = null;
+  /** The guides of the drag in progress, in the space they were worked out in. */
+  let guides: {
+    readonly space: ElementId | null;
+    readonly list: readonly Guide[];
+  } | null = null;
+  /** The last pointer event of the drag in progress: a modifier key follows it again. */
+  let lastEvent: ToolPointerEvent | null = null;
+
+  const showGuides = (space: ElementId | null, list: readonly Guide[]): void => {
+    if (list.length === 0 && (guides === null || guides.list.length === 0)) {
+      guides = null;
+      return;
+    }
+    guides = list.length === 0 ? null : { space, list };
+    session.requestOverlay();
+  };
+
+  /**
+   * The space a drag of `ids` is worked out in: the container of the first
+   * (as the user sees it), the pointer and their box there, and what they
+   * snap to when `snaps` (a box that is not turned).
+   */
+  const dragSpace = (
+    start: ToolPointerEvent,
+    ids: readonly ElementId[],
+    snaps: boolean,
+  ): DragSpace => {
+    const scene = services().scene;
+    const space = ids.length > 0 ? resolver().logicalParentOf(ids[0]!) : null;
+    const box = union(
+      ids.map((id) => scene.boundsIn(id, space)).filter((b): b is Rect => b !== null),
+    ) ?? { ...pointIn(scene, start, space), w: 0, h: 0 };
+    return {
+      space,
+      from: pointIn(services().scene, start, space),
+      box,
+      targets: snaps ? snapTargets(doc, services(), space, ids) : null,
+    };
+  };
+
+  /** How far the pointer has moved since the drag started, in the drag's space. */
+  const movedBy = (s: DragSpace, event: ToolPointerEvent): Point => {
+    const p = pointIn(services().scene, event, s.space);
+    return { x: p.x - s.from.x, y: p.y - s.from.y };
+  };
 
   /**
    * The padlock shown by a locked element after a click on it, while the
@@ -514,6 +600,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   const endDrag = (cancel: boolean): void => {
     const d = drag;
     drag = null;
+    guides = null;
+    lastEvent = null;
     unhold(d);
     if (d !== null && cancel && d.kind !== "band" && d.kind !== "pan")
       d.gesture?.cancel();
@@ -530,10 +618,33 @@ export function startSelectTool(session: ToolSession): ToolHandler {
 
   const startHandle = (event: ToolPointerEvent, f: Frame, handle: Handle): void => {
     const gesture = session.gesture();
-    if (handle.kind === "corner") {
-      drag = { kind: "corner", start: event, gesture, frame: f, handle, result: null };
-    } else if (handle.kind === "side") {
-      drag = { kind: "side", start: event, gesture, frame: f, handle, result: null };
+    if (handle.kind === "corner" || handle.kind === "side") {
+      // A turned element does not snap: its edges are not along the axes.
+      const space = dragSpace(
+        event,
+        f.ids,
+        f.box.rot === 0 && services().guides.enabled(),
+      );
+      drag =
+        handle.kind === "corner"
+          ? {
+              kind: "corner",
+              start: event,
+              gesture,
+              frame: f,
+              space,
+              handle,
+              result: null,
+            }
+          : {
+              kind: "side",
+              start: event,
+              gesture,
+              frame: f,
+              space,
+              handle,
+              result: null,
+            };
     } else {
       const pivot = { x: f.box.cx, y: f.box.cy };
       drag = {
@@ -566,6 +677,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       offset: { x: 0, y: 0 },
       plan: null,
       target: undefined,
+      space: null,
     };
   };
 
@@ -648,13 +760,35 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           DROP_REACH / zoom(),
         );
       setCursor("move");
+      d.space = dragSpace(
+        d.start,
+        d.items.map((item) => item.id),
+        services().guides.enabled(),
+      );
     }
-    let dx = event.world.x - d.start.world.x;
-    let dy = event.world.y - d.start.world.y;
+    const s = d.space!;
+    let { x: dx, y: dy } = movedBy(s, event);
+    let axes = { x: true, y: true };
     if (event.modifiers.shift) {
-      if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
-      else dx = 0;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        dy = 0;
+        axes = { x: true, y: false };
+      } else {
+        dx = 0;
+        axes = { x: false, y: true };
+      }
     }
+    if (s.targets !== null && snapping(services(), event.modifiers)) {
+      const { tolerance, epsilon } = snapDistances(zoom());
+      const at = { ...s.box, x: s.box.x + dx, y: s.box.y + dy };
+      const snap = snapMove(at, s.targets, tolerance, axes);
+      dx += snap.dx;
+      dy += snap.dy;
+      showGuides(
+        s.space,
+        guidesFor({ ...s.box, x: s.box.x + dx, y: s.box.y + dy }, s.targets, epsilon),
+      );
+    } else showGuides(s.space, []);
     d.offset = { x: dx, y: dy };
     // Let go here, the selection stays in its frame unless its centre,
     // moved by the same offset (Shift's lock included), clearly lands
@@ -699,8 +833,9 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   ): void => {
     const f = d.frame;
     const { u, v } = d.handle;
+    const moved = movedBy(d.space, event);
     if (event.modifiers.shift && f.resize && f.single !== null) {
-      const args = resizeTo(f, u, v, d.start, event);
+      const args = snappedResize(d.space, f, u, v, moved, event);
       d.result = { kind: "resize", args };
       d.gesture.preview(resizePreview(args));
       return;
@@ -712,11 +847,29 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     const longest = Math.max(f.box.w, f.box.h);
     const min = longest > 0 ? MIN_SIZE / zoom() / longest : 1e-9;
     // The corner follows the pointer from where it was taken.
-    const to = {
-      x: corner.x + event.world.x - d.start.world.x,
-      y: corner.y + event.world.y - d.start.world.y,
-    };
-    const factor = scaleFactor(anchor, corner, to, min);
+    const to = { x: corner.x + moved.x, y: corner.y + moved.y };
+    let factor = scaleFactor(anchor, corner, to, min);
+    // Snapped in the drag's space, about the same anchor there.
+    const targets = d.space.targets;
+    if (targets !== null && snapping(services(), event.modifiers)) {
+      const { tolerance, epsilon } = snapDistances(zoom());
+      const b = d.space.box;
+      const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+      const local = event.modifiers.alt
+        ? c
+        : { x: c.x - (u * b.w) / 2, y: c.y - (v * b.h) / 2 };
+      factor = snapScale(b, local, factor, targets, tolerance, min);
+      const scaled = {
+        x: local.x + (b.x - local.x) * factor,
+        y: local.y + (b.y - local.y) * factor,
+        w: b.w * factor,
+        h: b.h * factor,
+      };
+      showGuides(
+        d.space.space,
+        guidesFor(scaled, targets, epsilon, { sizes: { x: true, y: true } }),
+      );
+    } else showGuides(d.space.space, []);
     d.result = { kind: "scale", anchor, factor };
     let steps;
     try {
@@ -740,13 +893,16 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     d.gesture.preview(changes);
   };
 
-  /** The resize of the one selected element that the pointer asks for. */
+  /**
+   * The resize of the one selected element that the pointer asks for, moved
+   * by `moved` since the drag started; with `alt`, about the centre.
+   */
   const resizeTo = (
     f: Frame,
     u: -1 | 0 | 1,
     v: -1 | 0 | 1,
-    start: ToolPointerEvent,
-    event: ToolPointerEvent,
+    moved: Point,
+    alt: boolean,
   ): ResizeResult => {
     const single = f.single!;
     // The handle follows the pointer from where it was taken.
@@ -755,12 +911,9 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       f.box,
       u,
       v,
-      {
-        x: handle.x + event.world.x - start.world.x,
-        y: handle.y + event.world.y - start.world.y,
-      },
+      { x: handle.x + moved.x, y: handle.y + moved.y },
       MIN_SIZE / zoom(),
-      event.modifiers.alt,
+      alt,
     );
     // The stored corner is that of the unturned box, in the parent's space;
     // the box turns about its centre, so the corner follows the centre.
@@ -771,6 +924,55 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     const r = resolver();
     const d = r.offset(r.parentOf(single.id), r.logicalParentOf(single.id));
     return { id: single.id, w: next.w, h: next.h, x: x + d.x, y: y + d.y, px: x, py: y };
+  };
+
+  /**
+   * A resize that snaps: the dragged edges of an element that is not turned
+   * go to the targets' edges and centres, or give it a target's width or
+   * height. `args.x`, `args.y` are in the space of the container the user
+   * sees it in, the drag's space.
+   */
+  const snappedResize = (
+    s: DragSpace,
+    f: Frame,
+    u: -1 | 0 | 1,
+    v: -1 | 0 | 1,
+    moved: Point,
+    event: ToolPointerEvent,
+  ): ResizeResult => {
+    const alt = event.modifiers.alt;
+    const args = resizeTo(f, u, v, moved, alt);
+    const targets = s.targets;
+    if (targets === null || !snapping(services(), event.modifiers)) {
+      showGuides(s.space, []);
+      return args;
+    }
+    const { tolerance, epsilon } = snapDistances(zoom());
+    // The dragged edge along an axis, and the edge (or centre) that stays.
+    const correction = (axis: "x" | "y", side: -1 | 0 | 1): number => {
+      if (side === 0) return 0;
+      const start = axis === "x" ? args.x : args.y;
+      const length = axis === "x" ? args.w : args.h;
+      const edge = side > 0 ? start + length : start;
+      const from = alt ? start + length / 2 : side > 0 ? start : start + length;
+      return snapValue(edge, axis, targets, tolerance, { from, scale: alt ? 2 : 1 });
+    };
+    const cx = correction("x", u);
+    const cy = correction("y", v);
+    const snapped =
+      cx === 0 && cy === 0
+        ? args
+        : resizeTo(f, u, v, { x: moved.x + cx, y: moved.y + cy }, alt);
+    showGuides(
+      s.space,
+      guidesFor(
+        { x: snapped.x, y: snapped.y, w: snapped.w, h: snapped.h },
+        targets,
+        epsilon,
+        { sizes: { x: u !== 0, y: v !== 0 } },
+      ),
+    );
+    return snapped;
   };
 
   /** The preview of a resize: the corner in the element's own parent space. */
@@ -851,6 +1053,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
 
   /** Follows the pointer during a drag. */
   const follow = (d: Drag, event: ToolPointerEvent): void => {
+    lastEvent = event;
     switch (d.kind) {
       case "band":
         d.current = event.world;
@@ -866,7 +1069,14 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         scaleTo(d, event);
         return;
       case "side": {
-        const args = resizeTo(d.frame, d.handle.u, d.handle.v, d.start, event);
+        const args = snappedResize(
+          d.space,
+          d.frame,
+          d.handle.u,
+          d.handle.v,
+          movedBy(d.space, event),
+          event,
+        );
         d.result = args;
         d.gesture.preview(resizePreview(args));
         return;
@@ -875,6 +1085,17 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         rotateTo(d, event);
         return;
     }
+  };
+
+  /**
+   * A modifier was pressed or let go during a drag: the drag follows the
+   * pointer again with it (Mod turns the guides off and on), without waiting
+   * for the pointer to move.
+   */
+  const followModifiers = (modifiers: ToolPointerEvent["modifiers"]): void => {
+    const d = drag;
+    if (d === null || lastEvent === null || d.kind === "pan" || d.kind === "band") return;
+    follow(d, { ...lastEvent, modifiers });
   };
 
   // -------------------------------------------------------------------------
@@ -987,6 +1208,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       }
       follow(d, event);
       drag = null;
+      guides = null;
+      lastEvent = null;
       unhold(d);
       session.requestOverlay();
       switch (d.kind) {
@@ -1078,6 +1301,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     },
 
     keyDown(event) {
+      if (modifierKey(event.key)) {
+        followModifiers(event.modifiers);
+        return false;
+      }
       if (event.key === "Escape") {
         if (drag !== null) {
           endDrag(true);
@@ -1121,9 +1348,20 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       return true;
     },
 
-    drawOverlay(ctx) {
+    keyUp(event) {
+      if (modifierKey(event.key)) followModifiers(event.modifiers);
+      return false;
+    },
+
+    drawOverlay(ctx, inSpace) {
       const k = zoom();
       const px = 1 / k;
+      if (drag !== null && guides !== null) {
+        const shown = guides;
+        contextIn(ctx, inSpace, services().scene, shown.space, (c) =>
+          drawGuides(c, shown.list, k),
+        );
+      }
       const lock = padlockAt();
       if (lock !== null) drawPadlock(ctx, lock, px);
       if (drag?.kind === "band") {
@@ -1212,7 +1450,17 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       drag = null;
       doc.off("update", bump);
     },
-  } satisfies ToolHandler & { drawOverlay(ctx: DrawContext): void };
+  } satisfies ToolHandler & {
+    drawOverlay(
+      ctx: DrawContext,
+      inSpace?: (space: ElementId | null) => DrawContext,
+    ): void;
+  };
+}
+
+/** Whether a key is a modifier, whose press or release changes what a drag does. */
+function modifierKey(key: string): boolean {
+  return key === "Control" || key === "Meta" || key === "Shift" || key === "Alt";
 }
 
 /** The padlock: a white disc with a closed padlock in it, `px` root units to a CSS pixel. */

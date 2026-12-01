@@ -108,6 +108,7 @@ The menu is a Svelte component over the canvas, drawn from a small store on the 
 - Pasting into another document carries the fragment but not image bytes: images pasted from another document show their stand-in until their bytes come with them.
 - Pasting into another program gives the envelope's JSON as text.
 - No snapping and no guides while dragging.
+  - _Changed by [0025](0025-guides-and-snapping.md):_ moving, resizing and scaling snap to the other elements in the container and show guides; Mod held turns that off.
 - The rubber band selects when it is let go; it does not show what it would select while dragging.
 - Each arrow key press is an undo step of its own.
 - The context menu shows no shortcuts and has no submenus; there is no long press for touch, and only the first pointer is used (0007).

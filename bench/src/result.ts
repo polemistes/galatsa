@@ -14,8 +14,9 @@ export const RESULT_FORMAT = "galatsa-bench-result";
  * 2: wall-clock frame times, verdictInputs, captures.
  * 3: per-frame main-thread work time, targets judged on any refresh rate, run mode,
  *    memory verdict from the host sampler only.
+ * 4: no memory target; the host sampler's peak is for information only.
  */
-export const RESULT_VERSION = 3;
+export const RESULT_VERSION = 4;
 
 export interface TextSharpEvent {
   /** Label of the hold segment in which the camera stood still. */
@@ -224,9 +225,7 @@ export function formatSummary(result: BenchResult): string {
       t.textSharp.maxMs,
       t.textSharp.pass,
     ),
-    t.memory.pass === null
-      ? s.memoryUnavailable
-      : s.memory(t.memory.peakBytes ?? 0, t.memory.pass),
+    v.peakMemory === null ? s.memoryUnavailable : s.memory(v.peakMemory.bytes),
     s.refreshes(v.missedRefreshes.count, v.missedRefreshes.ratio, v.longRefreshes.count),
     s.frame(v.frameMs.mean, v.frameMs.p95, v.workMs.p50, v.workMs.p95, v.workMs.max),
     s.render(v.renderMs.p50, v.renderMs.p95, v.renderMs.max),

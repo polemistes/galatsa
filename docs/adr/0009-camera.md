@@ -71,6 +71,7 @@ No camera move is animated: zoom steps from the keyboard are immediate. In the e
 ## Known limitations
 
 - Root-space queries (rubber bands, bounds, `placement().worldX`, `world` of pointer events other than for clicks) lose sub-pixel precision at deep zoom far from the root, as described above; the editor's own tools do not use `local` yet.
+  - _Changed by [0025](0025-guides-and-snapping.md):_ moving and resizing with the selection tool, drawing frames and shapes, and their snapping use `local`, carried into the container's space. The handles and the rubber band are still in root space.
 - When the frame being looked at deep down is moved very far by a command, the view moves with the frame instead of staying (see above).
 - The arrow keys pan only where no tool or earlier extension takes them (see above).
 - Pinch and scroll speeds are our choices, not measured with users; the wheel zoom per notch is the same in Chromium, Firefox and WebKitGTK only by the cap.

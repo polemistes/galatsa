@@ -79,8 +79,27 @@ export interface SceneQuery {
    * inside it, or touching it.
    */
   elementsIn(rect: Rect, how: "inside" | "touching"): ElementId[];
-  /** Bounding box in root space (rotation included), or null if the element is gone. */
+  /**
+   * Bounding box in root space (rotation included), or null if the element is
+   * gone; a group's (and a gone container's) is the union of its members'
+   * that are seen.
+   */
   bounds(id: ElementId): Rect | null;
+  /**
+   * Bounding box in the local space of `space` (a container, or null for the
+   * root), rotation included, exact far from the root as `offset` is. As
+   * `bounds`: a group's (and a deleted or dissolved container's) is the union
+   * of its members' that are seen, null when it has none; null for any other
+   * element that is gone, and for an id the document does not have. Since
+   * 1.16.
+   */
+  boundsIn(id: ElementId, space: ElementId | null): Rect | null;
+  /**
+   * The elements in a container (null: the canvas) as the user sees them: a
+   * group is one element, a dissolved group's members are the container's.
+   * Since 1.16.
+   */
+  children(space: ElementId | null): readonly ElementId[];
   placement(id: ElementId): ElementPlacement | null;
   /** Elements drawn in the current view, back to front: candidates for snapping and guides. */
   visible(): readonly ElementId[];
@@ -262,11 +281,22 @@ export interface UserSettingsService {
 }
 
 /**
+ * Guides and snapping while dragging (docs/adr/0025): whether they are on.
+ * That is a setting of the program, which the user switches with the
+ * editor's own command; every tool that moves, resizes or draws elements
+ * follows it, and none can change it. Holding Mod (Ctrl, Cmd on macOS)
+ * during a drag turns them off for that moment. Since 1.16.
+ */
+export interface GuideService {
+  enabled(): boolean;
+}
+
+/**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
  *
  *   declare module "@galatsa/extension-api/editing" {
- *     interface EditorServices { guides: GuideService }
+ *     interface EditorServices { rulers: RulerService }
  *   }
  *
  * and extensions that need them depend on the editor's extension.
@@ -286,6 +316,7 @@ export interface EditorServices {
   readonly thumbnails: ThumbnailService;
   readonly tools: ToolService;
   readonly settings: UserSettingsService;
+  readonly guides: GuideService;
 }
 
 /**

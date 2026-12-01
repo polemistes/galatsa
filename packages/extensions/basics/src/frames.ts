@@ -114,7 +114,10 @@ export function frameIds(doc: Y.Doc): ElementId[] {
  * The keys of a frame's data that say where it can be seen and found:
  * whether it clips what is in it (`data.clip`) and whether it is an ellipse.
  */
-function frameShapeOf(doc: Y.Doc, id: ElementId): { clip: boolean; ellipse: boolean } {
+export function frameShapeOf(
+  doc: Y.Doc,
+  id: ElementId,
+): { clip: boolean; ellipse: boolean } {
   const record = roots(doc).elements.get(id) as YRecord;
   const data = typeof record?.get === "function" ? record.get("data") : undefined;
   if (data === null || typeof data !== "object") return { clip: false, ellipse: false };
