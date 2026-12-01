@@ -28,6 +28,7 @@ import { availableIn, type ContributionId, type Mode } from "./ids.ts";
 import type { OverlayDefinition } from "./overlay.ts";
 import type { PanelDefinition } from "./panel.ts";
 import type { ToolDefinition } from "./tool.ts";
+import { exporterProblem } from "./transfer-ops.ts";
 import type { ExporterDefinition, ImporterDefinition } from "./transfer.ts";
 
 const CAPABILITIES_NONE: ElementCapabilities = {
@@ -113,6 +114,10 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
           if (frameFields.has(field.key))
             return `frame properties: two fields have key ${field.key}`;
           frameFields.add(field.key);
+        }
+        for (const exporter of c.exporters ?? []) {
+          const problem = exporterProblem(exporter);
+          if (problem !== undefined) return `exporter ${exporter.name}: ${problem}`;
         }
         return undefined;
       },
@@ -260,6 +265,11 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
 
   exporters(mode?: Mode): Registered<ExporterDefinition>[] {
     return this.#inMode(this.#exporters, mode);
+  }
+
+  /** An exporter by its id (since 1.19). */
+  exporter(id: ContributionId): Registered<ExporterDefinition> | undefined {
+    return this.#exporters.get(id);
   }
 
   panels(mode?: Mode): Registered<PanelDefinition>[] {

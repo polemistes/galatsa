@@ -19,6 +19,9 @@ import {
   DEFAULT_FAMILIES,
   readStoredLayout,
   sceneFromSnapshot,
+  type TextEditOptions,
+  type TextEditSession,
+  type TextSelection,
 } from "@galatsa/renderer";
 import { toSnapshot } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
@@ -33,11 +36,31 @@ function fresh(): Y.Doc {
   return doc;
 }
 
+/** A stand-in for the editing element: it keeps the selection it is given. */
+function session(id: string, options: TextEditOptions): TextEditSession {
+  let selection: TextSelection = options.selection ?? { index: 0, length: 0 };
+  return {
+    id,
+    element: {} as HTMLElement,
+    composing: false,
+    setContent: (_content, next) => {
+      if (next) selection = next;
+    },
+    setTarget: () => {},
+    selection: () => selection,
+    select: (next) => {
+      selection = next;
+    },
+    contentHeight: () => 0,
+    end: () => {},
+  };
+}
+
 function editorOn(doc = fresh()): Editor {
   const i18n = testI18n();
   const loaded = loadExtensions(i18n, [textExtension]);
   expect(loaded.problems).toEqual([]);
-  const { editor } = testEditor({ doc, i18n, host: loaded.host });
+  const { editor } = testEditor({ doc, i18n, host: loaded.host, textSessions: session });
   editor.undo.captureTimeout = 0;
   return editor;
 }
@@ -196,5 +219,34 @@ describe("line breaking stored with the text", () => {
     expect(drawn!.lines.map((l) => l.start)).toEqual(
       lines(editor, id)!.lines.map((l) => l.start),
     );
+  });
+
+  it("is stored anew with the height when a list's indent wraps a line, also while the text is edited", () => {
+    const editor = editorOn();
+    // One line of 9 characters at 24 units (the estimate: 13.2 units each)
+    // in a box of 130; with the list's indent of 36 it wraps.
+    const make = (): ElementId =>
+      must<ElementId>(editor, TEXT_COMMANDS.insert, {
+        x: 0,
+        y: 0,
+        w: 130,
+        text: "aaaa bbbb",
+        scale: 1,
+      });
+    const id = make();
+    expect(lines(editor, id)!.lineCount).toBe(1);
+    const steps = editor.undo.undoStack.length;
+    must(editor, TEXT_COMMANDS.bullets, { ids: [id] });
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(lines(editor, id)?.lineCount).toBe(2);
+    expect(size(editor, id).h).toBeCloseTo(lines(editor, id)!.height, 6);
+
+    // The same from the keyboard's command while the text is edited in place.
+    const edited = make();
+    expect(editor.editText(edited)).toBe(true);
+    editor.services.text.select(0, 4);
+    must(editor, TEXT_COMMANDS.numbers, {});
+    expect(lines(editor, edited)?.lineCount).toBe(2);
+    expect(size(editor, edited).h).toBeCloseTo(lines(editor, edited)!.height, 6);
   });
 });

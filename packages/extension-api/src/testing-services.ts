@@ -16,6 +16,7 @@ import type { TextContent, TextStyle } from "./draw.ts";
 import type { Mode } from "./ids.ts";
 import type {
   EditorServices,
+  ExportRequest,
   PresentationRequest,
   PreviewChanges,
   TextEditingState,
@@ -45,6 +46,8 @@ export interface TestServices extends EditorServices {
     settings: Map<string, Json>;
     /** Whether guides are on (the program's setting); default true. */
     guides: boolean;
+    /** Export dialogs that were opened, oldest first. */
+    exports: ExportRequest[];
   };
 }
 
@@ -98,6 +101,7 @@ export function createTestServices(
     tool: null,
     settings: new Map(),
     guides: true,
+    exports: [],
   };
   const resolver = (): Resolver => new Resolver(yLookup(doc));
   const selectable = (r: Resolver): ElementId[] =>
@@ -245,5 +249,11 @@ export function createTestServices(
       },
     },
     guides: { enabled: () => state.guides },
+    exports: {
+      open: (request) => {
+        state.exports.push(request ?? {});
+      },
+      isOpen: () => false,
+    },
   };
 }

@@ -7,7 +7,8 @@
   zoom controls at the canvas's lower right corner, the save status and the
   storage layer's notices, the recovery offers at start (docs/adr/0006,
   section 7.1), extensions that were not loaded, and shortcut conflicts; the
-  quick guide, and on an empty canvas an offer to read it (docs/adr/0029). The
+  quick guide, and on an empty canvas an offer to read it (docs/adr/0029); the
+  export dialog (docs/adr/0031-export.md). The
   canvas lies between the columns, under none of them.
 -->
 <script lang="ts">
@@ -27,6 +28,7 @@
   import BackgroundDialog from "./BackgroundDialog.svelte";
   import CommandSearch from "./CommandSearch.svelte";
   import { COMMAND_SEARCH, GUIDE, SAVE_REQUEST } from "../shell-commands.ts";
+  import ExportDialog from "./ExportDialog.svelte";
   import GuideDialog from "./GuideDialog.svelte";
   import ContextMenu from "./ContextMenu.svelte";
   import DocumentBar from "./DocumentBar.svelte";
@@ -144,6 +146,15 @@
     );
   });
   const searchOpen = $derived(commandSearch?.current ?? false);
+
+  // The export dialog, opened by "Export …" (the toolbar's export menu, the
+  // command search) through the export service (docs/adr/0031-export.md).
+  const exportDialog = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(editor.exports, () => editor.exports.isOpen);
+  });
+  const exportOpen = $derived(exportDialog?.current ?? false);
 
   // The quick guide, opened by its command (F1, its button, the command
   // search) or from the offer on an empty canvas, through the panel service
@@ -407,6 +418,16 @@
         // Back to the text being edited, if one is; otherwise the canvas.
         if (editor.textEdit.id !== null) editor.textEdit.focus();
         else editor.focusCanvas();
+      }}
+    />
+  {/if}
+  {#if exportOpen && shellEditor !== null}
+    {@const editor = shellEditor}
+    <ExportDialog
+      {editor}
+      onclose={() => {
+        editor.exports.close();
+        editor.focusCanvas();
       }}
     />
   {/if}

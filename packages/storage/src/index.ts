@@ -43,6 +43,7 @@ export {
   type FileStamp,
   type FileTarget,
   type MemoryFile,
+  type SaveFileType,
 } from "./files.ts";
 export {
   indexedDbBackend,

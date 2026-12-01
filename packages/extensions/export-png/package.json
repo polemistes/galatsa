@@ -1,0 +1,34 @@
+{
+  "name": "@galatsa/extension-export-png",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in PNG export: one slide of a path as a PNG file, in any size up to what the program draws, with a PNG encoder that writes a picture as it is drawn in bands",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@galatsa/core": "workspace:*",
+    "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-routes": "workspace:*",
+    "@galatsa/i18n": "workspace:*"
+  }
+}

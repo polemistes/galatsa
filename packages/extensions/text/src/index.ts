@@ -419,6 +419,12 @@ function listToggle(name: "bullets" | "numbers", kind: ListKind, shortcut: strin
       edit(ctx.doc, () => {
         for (const { t, paragraphs } of list)
           setLists(t.text, paragraphs, off ? null : kind);
+        // The indent can make lines wrap: the height and the stored lines
+        // follow, in this step, also for the text being edited in place.
+        fitHeights(
+          ctx,
+          list.map(({ t }) => t.id),
+        );
       });
     },
   });
