@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The properties panel's fields for position, size and rotation
-// (docs/adr/0026): X and Y for every selected element, width and height
-// where every selected element has a size of its own (not a group), rotation
-// where every one may be turned (not a frame or a group). Each shows the
-// first element's value, or a mixed state when the elements differ, and a
-// change runs the shell's placement command, one undo step, which moves,
-// resizes or turns each element that does not have the value yet.
+// (docs/adr/0026): X, Y, width and height for every selected element (a
+// group's are those of its bounds, and its size changes by scaling it,
+// keeping proportions), and rotation where every one may be turned (not a
+// frame or a group). Each shows the first element's value, or a mixed state
+// when the elements differ, and a change runs the shell's placement command,
+// one undo step, which moves, resizes, scales or turns each element that does
+// not have the value yet.
 //
 // Positions are in the space of the container the user sees an element in,
 // as the selection tool moves it there: deep in a frame, numbers in root
@@ -70,12 +71,9 @@ function round(value: number, quantum: number): number {
 function quantumOf(placements: readonly Placement[]): number {
   let smallest = Infinity;
   for (const p of placements)
-    for (const size of [p.w, p.h])
-      if (size !== undefined && size > 0) smallest = Math.min(smallest, size);
-  if (smallest === Infinity) {
-    // Groups only: their bounds give the size.
-    for (const p of placements) smallest = Math.min(smallest, Math.abs(p.x) || 1);
-  }
+    for (const size of [p.w, p.h]) if (size > 0) smallest = Math.min(smallest, size);
+  // Nothing with a size (lines along an axis have one side of 0, not both).
+  if (smallest === Infinity) return 0;
   return 10 ** (Math.floor(Math.log10(smallest)) - 4);
 }
 
@@ -102,30 +100,28 @@ export function placementModel(editor: Editor): PlacementModel | null {
       return { resize: false, rotate: false, editContent: false };
     }
   });
-  const sized = placements.every((p) => p.w !== undefined);
-  const turning = sized && capabilities.every((c) => c.rotate);
+  const turning = capabilities.every((c) => c.rotate);
   const quantum = quantumOf(placements);
   const locked = shown.some((id) => r.isLocked(id));
   const allIds = [...shown];
-  const fields = PLACEMENT_KEYS.filter(
-    (key) =>
-      key === "x" || key === "y" || ((key === "w" || key === "h") && sized) || turning,
-  ).map((key) => {
-    const values = placements.map((p) =>
-      key === "rotation" ? round(p.rotation ?? 0, 0.01) : round(p[key] ?? 0, quantum),
-    );
-    const first = values[0]!;
-    return {
-      key,
-      label: LABELS[key],
-      control: CONTROLS[key],
-      command: SHELL.setPlacement,
-      ids: allIds,
-      value: first as Json,
-      mixed: values.some((v) => v !== first),
-      disabled: !canChange(editor, key, shown, placements),
-    };
-  });
+  const fields = PLACEMENT_KEYS.filter((key) => key !== "rotation" || turning).map(
+    (key) => {
+      const values = placements.map((p) =>
+        key === "rotation" ? round(p.rotation ?? 0, 0.01) : round(p[key], quantum),
+      );
+      const first = values[0]!;
+      return {
+        key,
+        label: LABELS[key],
+        control: CONTROLS[key],
+        command: SHELL.setPlacement,
+        ids: allIds,
+        value: first as Json,
+        mixed: values.some((v) => v !== first),
+        disabled: !canChange(editor, key, shown, placements),
+      };
+    },
+  );
   return {
     section: {
       type: PLACEMENT_SECTION,
@@ -148,12 +144,20 @@ function canChange(
   switch (key) {
     case "x":
     case "y":
-      return ids.every((id) => editor.isEnabled(BASICS.move, { ids: [id], dx: 1, dy: 1 }));
+      return ids.every((id) =>
+        editor.isEnabled(BASICS.move, { ids: [id], dx: 1, dy: 1 }),
+      );
     case "w":
     case "h":
       return ids.every((id, i) => {
         const p = placements[i]!;
-        return editor.isEnabled(BASICS.resize, { id, w: (p.w ?? 0) + 1, h: (p.h ?? 0) + 1 });
+        return p.group
+          ? editor.isEnabled(BASICS.scale, {
+              ids: [id],
+              anchor: { x: 0, y: 0 },
+              factor: 2,
+            })
+          : editor.isEnabled(BASICS.resize, { id, w: p.w + 1, h: p.h + 1 });
       });
     case "rotation":
       return ids.every((id) => editor.isEnabled(BASICS.rotate, { ids: [id], by: 0.1 }));

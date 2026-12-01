@@ -104,7 +104,8 @@ export class ContextMenu {
 export interface MenuClipboard {
   copy(): void;
   cut(): void;
-  paste(): void;
+  /** Pastes; at a point on screen when one is given (the menu of empty canvas). */
+  paste(at?: Point): void;
   /**
    * Picks files to import ("Insert a file"), placed at a point on screen
    * when one is given; absent where files cannot be imported.
@@ -305,7 +306,7 @@ export function canvasMenuEntries(
       label: editor.host.commands.get(BASICS.paste)!.definition.label,
       enabled: !busy,
       group: 1,
-      run: () => clipboard.paste(),
+      run: () => clipboard.paste(at),
     });
   }
   if (offered(BASICS.frame)) {
@@ -428,4 +429,48 @@ export function openContextMenu(
   if (hit !== null && !(empty && inside) && !editor.selection.includes(hit))
     editor.services.selection.set([hit]);
   editor.contextMenu.open(point.x, point.y, menuEntries(editor, clipboard));
+}
+
+/**
+ * Whether a key press opens the context menu from the keyboard: Shift+F10,
+ * or the menu key (docs/adr/0026).
+ */
+export function isMenuKey(input: {
+  readonly key: string;
+  readonly shiftKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+}): boolean {
+  if (input.ctrlKey || input.altKey || input.metaKey) return false;
+  return input.key === "ContextMenu" || (input.key === "F10" && input.shiftKey);
+}
+
+/**
+ * Opens the context menu from the keyboard (docs/adr/0026): the selection's
+ * menu at the middle of the selection (kept on the canvas), or, with nothing
+ * selected, the menu of empty canvas for the middle of the visible area, so
+ * that what it inserts or pastes lands there. Nothing under that point is
+ * selected, as a right click would.
+ */
+export function openKeyboardMenu(editor: Editor, clipboard: MenuClipboard): void {
+  if (!editor.inputEnabled) return;
+  editor.tools.dismiss();
+  const { width, height } = editor.screen;
+  const middle = { x: width / 2, y: height / 2 };
+  const ids = editor.selection;
+  const found = ids.length === 0 ? null : selectionBox(editor.services.scene, ids);
+  if (found === null) {
+    const place = editor.canvasPlace(middle);
+    editor.contextMenu.open(
+      middle.x,
+      middle.y,
+      canvasMenuEntries(editor, clipboard, place, middle),
+    );
+    return;
+  }
+  const at = editor.worldToScreen({ x: found.box.cx, y: found.box.cy });
+  const x = Math.min(Math.max(at.x, 0), width);
+  const y = Math.min(Math.max(at.y, 0), height);
+  editor.contextMenu.open(x, y, menuEntries(editor, clipboard));
 }

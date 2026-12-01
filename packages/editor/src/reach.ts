@@ -58,7 +58,10 @@ const BOTH = { mouse: true, keyboard: true };
  * the toolbar's undo and redo, the zoom buttons, the colour pickers' palette,
  * the background dialog, and the placement fields with the commands they run.
  */
-const EDITOR_PLACES: readonly { readonly place: string; readonly commands: readonly ContributionId[] }[] = [
+const EDITOR_PLACES: readonly {
+  readonly place: string;
+  readonly commands: readonly ContributionId[];
+}[] = [
   { place: "toolbar (undo and redo)", commands: [BASICS.undo, BASICS.redo] },
   {
     place: "zoom buttons",
@@ -78,10 +81,7 @@ const EDITOR_PLACES: readonly { readonly place: string; readonly commands: reado
 ];
 
 /** Every place each command offered in the mode is reached from. */
-export function reachability(
-  host: EditorHost,
-  mode: Mode,
-): Map<ContributionId, Reach[]> {
+export function reachability(host: EditorHost, mode: Mode): Map<ContributionId, Reach[]> {
   const registry = host.commands;
   const commands = registry.list(mode);
   const out = new Map<ContributionId, Reach[]>(commands.map((c) => [c.id, []]));
@@ -104,7 +104,8 @@ export function reachability(
       add(command.id, { place: "toolbar over the selection", ...BOTH });
     if (d.selectionMenu !== undefined || MENU_COMMANDS.includes(command.id))
       add(command.id, { place: "context menu", ...BOTH });
-    if (actions.has(command.id)) add(command.id, { place: "properties (button)", ...BOTH });
+    if (actions.has(command.id))
+      add(command.id, { place: "properties (button)", ...BOTH });
   }
   // The properties panel's fields, and panels of fields.
   for (const view of host.elementViews()) {

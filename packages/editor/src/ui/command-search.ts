@@ -47,7 +47,10 @@ export function typeActionsOf(host: EditorHost): Set<ContributionId> {
 }
 
 /** Whether a command runs with the selection, as a shortcut runs it, from somewhere other than the canvas. */
-function runsWithSelection(command: RegisteredCommand, actions: Set<ContributionId>): boolean {
+function runsWithSelection(
+  command: RegisteredCommand,
+  actions: Set<ContributionId>,
+): boolean {
   const d = command.definition;
   return (
     d.search === true ||
@@ -64,7 +67,10 @@ function runsWithSelection(command: RegisteredCommand, actions: Set<Contribution
  * Whether the command search offers a command (in any mode that offers the
  * command): see the top of this file.
  */
-export function searchable(command: RegisteredCommand, actions: Set<ContributionId>): boolean {
+export function searchable(
+  command: RegisteredCommand,
+  actions: Set<ContributionId>,
+): boolean {
   if (command.id === SHELL.search) return false;
   return runsWithSelection(command, actions) || command.definition.canvas !== undefined;
 }
@@ -96,11 +102,14 @@ export function searchEntries(editor: Editor): SearchEntry[] {
     if (!searchable(command, actions) || !registry.isVisible(command.id, env)) continue;
     const atCanvas = !runsWithSelection(command, actions);
     let enabled: boolean;
-    if (atCanvas) enabled = editor.isEnabled(command.id, editor.canvasArgs(command.id, middle(editor)));
+    if (atCanvas)
+      enabled = editor.isEnabled(
+        command.id,
+        editor.canvasArgs(command.id, middle(editor)),
+      );
     // Whether the clipboard holds something is not known without reading
     // it, as in the context menu.
-    else if (command.id === BASICS.paste)
-      enabled = !registry.gestureActive(env);
+    else if (command.id === BASICS.paste) enabled = !registry.gestureActive(env);
     else enabled = editor.isEnabled(command.id, args);
     out.push({
       kind: "command",
@@ -151,7 +160,11 @@ export function filterEntries(
     let rank: number;
     if (words.length === 0) rank = 0;
     else if (words.every((w) => name.includes(w)))
-      rank = name.startsWith(q) ? 0 : name.split(/[\s\-–—/(]+/u).some((w) => w.startsWith(words[0]!)) ? 1 : 2;
+      rank = name.startsWith(q)
+        ? 0
+        : name.split(/[\s\-–—/(]+/u).some((w) => w.startsWith(words[0]!))
+          ? 1
+          : 2;
     else if (words.every((w) => name.includes(w) || about.includes(w))) rank = 3;
     else return;
     ranked.push({ entry, rank: rank * 2 + (entry.enabled ? 0 : 1), index });

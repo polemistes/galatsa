@@ -122,7 +122,9 @@
     aria-expanded="true"
     aria-controls="galatsa-search-list"
     aria-autocomplete="list"
-    aria-activedescendant={current === null ? undefined : optionId(shown.indexOf(current))}
+    aria-activedescendant={current === null
+      ? undefined
+      : optionId(shown.indexOf(current))}
     aria-label={t("editor:search.label")}
     placeholder={t("editor:search.placeholder")}
     autocomplete="off"
@@ -131,9 +133,13 @@
     oninput={typed}
     onkeydown={keydown}
   />
-  <ul id="galatsa-search-list" role="listbox" bind:this={list} aria-label={t("editor:search.label")}>
+  <ul
+    id="galatsa-search-list"
+    role="listbox"
+    bind:this={list}
+    aria-label={t("editor:search.label")}
+  >
     {#each shown as entry, index (entry.kind + entry.id)}
-      <!-- svelte-ignore a11y_click_events_have_key_events: the keys are the box's, which keeps the keyboard -->
       <li
         id={optionId(index)}
         role="option"
@@ -143,7 +149,13 @@
         aria-disabled={!entry.enabled}
         class:current={entry === current}
         class:disabled={!entry.enabled}
-        onclick={() => choose(entry)}
+        onpointerdown={(event) => {
+          // The box keeps the keyboard: a press on an entry does not take it.
+          event.preventDefault();
+        }}
+        onpointerup={(event) => {
+          if (event.button === 0) choose(entry);
+        }}
         onpointermove={() => (active = index)}
       >
         <span class="name">

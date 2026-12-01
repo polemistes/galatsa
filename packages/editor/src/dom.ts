@@ -36,7 +36,12 @@ import {
   type ClipboardSource,
 } from "./clipboard.ts";
 import type { ImportFile } from "./import.ts";
-import { openContextMenu, type MenuClipboard } from "./context-menu.ts";
+import {
+  isMenuKey,
+  openContextMenu,
+  openKeyboardMenu,
+  type MenuClipboard,
+} from "./context-menu.ts";
 import { keyInput } from "./keymap.ts";
 import { editorPresenter } from "./present.ts";
 import {
@@ -308,8 +313,18 @@ export function mountEditor(
     gestureScale = 1;
   });
   on("blur", () => editor.focusLost());
+  /** When the menu was last opened from the keyboard: the browser's own contextmenu event that may follow is not a right click. */
+  let keyMenuAt = -Infinity;
   on("keydown", (e) => {
     if (e.isComposing) return;
+    // Shift+F10 and the menu key open the context menu (docs/adr/0026).
+    if (isMenuKey(e) && editor.inputEnabled) {
+      e.preventDefault();
+      if (e.repeat) return;
+      keyMenuAt = e.timeStamp;
+      openKeyboardMenu(editor, menuClipboard);
+      return;
+    }
     const result = editor.keyDown({ ...keyInput(e), repeat: e.repeat });
     if (result !== null) e.preventDefault();
   });
@@ -387,16 +402,16 @@ export function mountEditor(
   const menuClipboard: MenuClipboard = {
     copy: () => viaEvent("copy", () => editor.clipboardCopy()),
     cut: () => viaEvent("cut", () => editor.clipboardCut()),
-    paste: () => {
+    paste: (at) => {
       const read = navigator.clipboard?.readText?.bind(navigator.clipboard);
       const pasteText = (): void => {
         if (read === undefined) {
-          editor.clipboardPaste();
+          editor.clipboardPaste(undefined, at);
           return;
         }
         read().then(
-          (text) => editor.clipboardPaste(readClipboardText(text)),
-          () => editor.clipboardPaste(),
+          (text) => editor.clipboardPaste(readClipboardText(text), at),
+          () => editor.clipboardPaste(undefined, at),
         );
       };
       // An image on the clipboard (copied in another program) is imported;
@@ -410,7 +425,7 @@ export function mountEditor(
       readItems().then(
         async (items) => {
           const files = await imageFilesOf(items, i18n);
-          if (files.length > 0) void editor.importFiles(files);
+          if (files.length > 0) void editor.importFiles(files, at);
           else pasteText();
         },
         () => pasteText(),
@@ -432,6 +447,8 @@ export function mountEditor(
   };
   on("contextmenu", (e) => {
     e.preventDefault();
+    // The browser's own event after the menu key (on its release, on Windows).
+    if (e.timeStamp - keyMenuAt < 1000) return;
     // A finger or a pen held still draws a band; the long press is not a
     // right click (nor the browser's own menu, prevented above).
     const type = (e as MouseEvent & { pointerType?: string }).pointerType;

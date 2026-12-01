@@ -123,7 +123,12 @@ export const BROWSER_KEYS: readonly BrowserKey[] = [
   { shortcut: "Mod+Shift+n", on: "both", reserved: true, what: "new private window" },
   { shortcut: "Mod+Shift+t", on: "both", reserved: true, what: "reopen a closed tab" },
   { shortcut: "Mod+Shift+w", on: "both", reserved: true, what: "close the window" },
-  { shortcut: "Mod+Shift+p", on: "both", reserved: true, what: "new private window (Firefox)" },
+  {
+    shortcut: "Mod+Shift+p",
+    on: "both",
+    reserved: true,
+    what: "new private window (Firefox)",
+  },
   { shortcut: "Mod+Shift+q", on: "pc", reserved: true, what: "quit" },
   { shortcut: "Ctrl+Tab", on: "both", reserved: true, what: "next tab" },
   { shortcut: "Ctrl+Shift+Tab", on: "both", reserved: true, what: "previous tab" },
@@ -131,25 +136,75 @@ export const BROWSER_KEYS: readonly BrowserKey[] = [
   { shortcut: "Mod+PageDown", on: "pc", reserved: true, what: "next tab" },
   { shortcut: "F11", on: "pc", reserved: true, what: "full screen" },
   // Used by the browsers; a page may take them.
-  { shortcut: "Mod+Shift+a", on: "both", reserved: false, what: "add-ons (Firefox), tab search (Chromium)" },
+  {
+    shortcut: "Mod+Shift+a",
+    on: "both",
+    reserved: false,
+    what: "add-ons (Firefox), tab search (Chromium)",
+  },
   { shortcut: "Mod+Shift+b", on: "both", reserved: false, what: "bookmarks toolbar" },
   { shortcut: "Mod+Shift+c", on: "both", reserved: false, what: "developer tools" },
   { shortcut: "Mod+Shift+d", on: "both", reserved: false, what: "bookmark all tabs" },
-  { shortcut: "Mod+Shift+e", on: "both", reserved: false, what: "network monitor (Firefox)" },
+  {
+    shortcut: "Mod+Shift+e",
+    on: "both",
+    reserved: false,
+    what: "network monitor (Firefox)",
+  },
   { shortcut: "Mod+Shift+g", on: "both", reserved: false, what: "find previous" },
   { shortcut: "Mod+Shift+h", on: "both", reserved: false, what: "history" },
   { shortcut: "Mod+Shift+i", on: "both", reserved: false, what: "developer tools" },
-  { shortcut: "Mod+Shift+j", on: "both", reserved: false, what: "developer tools, downloads" },
+  {
+    shortcut: "Mod+Shift+j",
+    on: "both",
+    reserved: false,
+    what: "developer tools, downloads",
+  },
   { shortcut: "Mod+Shift+k", on: "both", reserved: false, what: "web console (Firefox)" },
-  { shortcut: "Mod+Shift+m", on: "both", reserved: false, what: "switch user (Chromium), responsive view (Firefox)" },
+  {
+    shortcut: "Mod+Shift+m",
+    on: "both",
+    reserved: false,
+    what: "switch user (Chromium), responsive view (Firefox)",
+  },
   { shortcut: "Mod+Shift+o", on: "both", reserved: false, what: "bookmarks" },
-  { shortcut: "Mod+Shift+r", on: "both", reserved: false, what: "reload without the cache" },
+  {
+    shortcut: "Mod+Shift+r",
+    on: "both",
+    reserved: false,
+    what: "reload without the cache",
+  },
   { shortcut: "Mod+Shift+s", on: "both", reserved: false, what: "screenshot (Firefox)" },
-  { shortcut: "Mod+Shift+x", on: "pc", reserved: false, what: "text direction (Firefox)" },
-  { shortcut: "Mod+Shift+y", on: "pc", reserved: false, what: "downloads (Firefox on Linux)" },
-  { shortcut: "Mod+Shift+Delete", on: "pc", reserved: false, what: "clear browsing data" },
-  { shortcut: "Mod+Shift+Backspace", on: "mac", reserved: false, what: "clear browsing data" },
-  { shortcut: "Mod+Shift+]", on: "both", reserved: false, what: "picture-in-picture (Firefox), next tab (macOS)" },
+  {
+    shortcut: "Mod+Shift+x",
+    on: "pc",
+    reserved: false,
+    what: "text direction (Firefox)",
+  },
+  {
+    shortcut: "Mod+Shift+y",
+    on: "pc",
+    reserved: false,
+    what: "downloads (Firefox on Linux)",
+  },
+  {
+    shortcut: "Mod+Shift+Delete",
+    on: "pc",
+    reserved: false,
+    what: "clear browsing data",
+  },
+  {
+    shortcut: "Mod+Shift+Backspace",
+    on: "mac",
+    reserved: false,
+    what: "clear browsing data",
+  },
+  {
+    shortcut: "Mod+Shift+]",
+    on: "both",
+    reserved: false,
+    what: "picture-in-picture (Firefox), next tab (macOS)",
+  },
   { shortcut: "Mod+Shift+[", on: "mac", reserved: false, what: "previous tab" },
   { shortcut: "Mod+Shift+z", on: "both", reserved: false, what: "redo" },
   { shortcut: "Mod+a", on: "both", reserved: false, what: "select all" },
@@ -171,23 +226,36 @@ export const BROWSER_KEYS: readonly BrowserKey[] = [
   { shortcut: "Mod+u", on: "both", reserved: false, what: "page source" },
   { shortcut: "Mod+v", on: "both", reserved: false, what: "paste" },
   { shortcut: "Mod+x", on: "both", reserved: false, what: "cut" },
-  { shortcut: "Mod+y", on: "pc", reserved: false, what: "redo, history (Firefox on Windows)" },
+  {
+    shortcut: "Mod+y",
+    on: "pc",
+    reserved: false,
+    what: "redo, history (Firefox on Windows)",
+  },
   { shortcut: "Mod+z", on: "both", reserved: false, what: "undo" },
-  { shortcut: "Mod+[", on: "both", reserved: false, what: "back (Firefox on Linux, macOS)" },
-  { shortcut: "Mod+]", on: "both", reserved: false, what: "forward (Firefox on Linux, macOS)" },
+  {
+    shortcut: "Mod+[",
+    on: "both",
+    reserved: false,
+    what: "back (Firefox on Linux, macOS)",
+  },
+  {
+    shortcut: "Mod+]",
+    on: "both",
+    reserved: false,
+    what: "forward (Firefox on Linux, macOS)",
+  },
   { shortcut: "Mod+0", on: "both", reserved: false, what: "page zoom" },
   { shortcut: "Mod+-", on: "both", reserved: false, what: "page zoom" },
   { shortcut: "Mod+=", on: "both", reserved: false, what: "page zoom" },
   { shortcut: "Mod++", on: "both", reserved: false, what: "page zoom" },
   { shortcut: "Mod+Shift++", on: "both", reserved: false, what: "page zoom" },
-  ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(
-    (digit): BrowserKey => ({
-      shortcut: `Mod+${digit}`,
-      on: "both",
-      reserved: false,
-      what: "go to a tab",
-    }),
-  ),
+  ...["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit): BrowserKey => ({
+    shortcut: `Mod+${digit}`,
+    on: "both",
+    reserved: false,
+    what: "go to a tab",
+  })),
   { shortcut: "Mod+F4", on: "pc", reserved: false, what: "close the tab" },
   { shortcut: "Mod+F5", on: "pc", reserved: false, what: "reload" },
   { shortcut: "Alt+F4", on: "pc", reserved: true, what: "close the window" },
@@ -230,14 +298,19 @@ export const OVERRIDES: readonly Override[] = [
   { shortcut: "Mod+b", why: "bold, as in word processors" },
   { shortcut: "Mod+i", why: "italic, as in word processors" },
   { shortcut: "Mod+k", why: "the command search, as in many programs in a browser" },
-  ...["Mod+0", "Mod+-", "Mod+=", "Mod++", "Mod+Shift++"].map(
-    (shortcut): Override => ({ shortcut, why: "zooms the canvas instead of the page" }),
-  ),
-  ...["Mod+[", "Mod+]", "Mod+Shift+[", "Mod+Shift+]"].map(
-    (shortcut): Override => ({ shortcut, why: "the stacking order, as in drawing programs" }),
-  ),
+  ...["Mod+0", "Mod+-", "Mod+=", "Mod++", "Mod+Shift++"].map((shortcut): Override => ({
+    shortcut,
+    why: "zooms the canvas instead of the page",
+  })),
+  ...["Mod+[", "Mod+]", "Mod+Shift+[", "Mod+Shift+]"].map((shortcut): Override => ({
+    shortcut,
+    why: "the stacking order, as in drawing programs",
+  })),
   { shortcut: "F5", why: "presents, as in presentation programs" },
-  { shortcut: "Shift+F5", why: "presents from the chosen slide, as in presentation programs" },
+  {
+    shortcut: "Shift+F5",
+    why: "presents from the chosen slide, as in presentation programs",
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -306,7 +379,13 @@ function named(): { [code: string]: KeyChars } {
 }
 
 function table(
-  rows: readonly (readonly [string, string, string, (string | undefined)?, (string | undefined)?])[],
+  rows: readonly (readonly [
+    string,
+    string,
+    string,
+    (string | undefined)?,
+    (string | undefined)?,
+  ])[],
 ): { [code: string]: KeyChars } {
   const out: { [code: string]: KeyChars } = {};
   for (const [code, plain, shift, alt, shiftAlt] of rows)
@@ -493,9 +572,25 @@ export function* presses(layout: Layout): Generator<KeyInput> {
             } else if (alt && layout.altGr) {
               // AltGr: Linux reports AltGraph (with Ctrl when it is held);
               // Windows reports Ctrl and Alt.
-              yield { key, code, ctrlKey: mod, altKey: false, shiftKey: shift, metaKey: false, altGraph: true };
+              yield {
+                key,
+                code,
+                ctrlKey: mod,
+                altKey: false,
+                shiftKey: shift,
+                metaKey: false,
+                altGraph: true,
+              };
               if (!mod && !other)
-                yield { key, code, ctrlKey: true, altKey: true, shiftKey: shift, metaKey: false, altGraph: true };
+                yield {
+                  key,
+                  code,
+                  ctrlKey: true,
+                  altKey: true,
+                  shiftKey: shift,
+                  metaKey: false,
+                  altGraph: true,
+                };
             } else {
               // Ctrl (Mod), the Windows key (other), Alt.
               yield {
@@ -562,7 +657,11 @@ export function checkShortcuts(bindings: readonly KeyBinding[]): ShortcutProblem
   for (const binding of bindings) {
     const normal = normalizeShortcut(binding.shortcut);
     if (normal === undefined)
-      problems.push({ kind: "invalid", shortcut: binding.shortcut, target: binding.target });
+      problems.push({
+        kind: "invalid",
+        shortcut: binding.shortcut,
+        target: binding.target,
+      });
     else valid.push({ ...binding, shortcut: normal });
   }
 
@@ -637,7 +736,13 @@ export function checkShortcuts(bindings: readonly KeyBinding[]): ShortcutProblem
           const key = `${press} ${targets.join(" ")}`;
           if (ambiguous.has(key)) continue;
           ambiguous.add(key);
-          problems.push({ kind: "ambiguous", context, layout: layout.name, press, targets });
+          problems.push({
+            kind: "ambiguous",
+            context,
+            layout: layout.name,
+            press,
+            targets,
+          });
         }
       }
       for (const target of new Set(own.map((b) => b.target)))
@@ -675,7 +780,10 @@ export function problemText(problem: ShortcutProblem): string {
  * edits the selected text, Space held moves the canvas, Shift+F10 and the
  * menu key open the context menu, and Mod+X cuts (the browser's cut event).
  */
-export const EDITOR_KEYS: readonly { readonly shortcut: string; readonly target: string }[] = [
+export const EDITOR_KEYS: readonly {
+  readonly shortcut: string;
+  readonly target: string;
+}[] = [
   { shortcut: "Enter", target: "editor:edit-text" },
   { shortcut: "Space", target: "editor:hand" },
   { shortcut: "Shift+F10", target: "editor:menu" },

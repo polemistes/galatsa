@@ -154,11 +154,5 @@ export {
   type KeyBinding,
   type ShortcutProblem,
 } from "./shortcut-check.ts";
-export {
-  COMMAND_SEARCH,
-  SHELL,
-  SHELL_EXTENSION,
-  placementOf,
-
-} from "./shell-commands.ts";
+export { COMMAND_SEARCH, SHELL, SHELL_EXTENSION, placementOf } from "./shell-commands.ts";
 export { reachability, unreached, type Reach, type ReachProblem } from "./reach.ts";

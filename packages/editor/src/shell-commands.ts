@@ -68,11 +68,13 @@ export interface Placement {
   /** The top left corner before turning (for a group, of its bounds). */
   readonly x: number;
   readonly y: number;
-  /** Absent for a group, which has no size of its own. */
-  readonly w?: number;
-  readonly h?: number;
-  /** In degrees, from 0 up to 360; absent for a group. */
+  /** The size (for a group, of its bounds: a group is scaled, keeping proportions). */
+  readonly w: number;
+  readonly h: number;
+  /** In degrees, from 0 up to 360; absent for a group, which does not turn. */
   readonly rotation?: number;
+  /** A group: its size is changed by scaling what is in it. */
+  readonly group: boolean;
 }
 
 /** The placement of an element, or null when it has none (gone, or an empty group). */
@@ -82,7 +84,9 @@ export function placementOf(r: Resolver, id: ElementId): Placement | null {
   const space = r.logicalParentOf(id);
   if (element.type === GROUP_TYPE) {
     const bounds = r.boundsIn(id, space);
-    return bounds === null ? null : { space, x: bounds.x, y: bounds.y };
+    return bounds === null
+      ? null
+      : { space, x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h, group: true };
   }
   const at = r.positionIn(id, space);
   const size = element.size ?? { w: 0, h: 0 };
@@ -93,6 +97,7 @@ export function placementOf(r: Resolver, id: ElementId): Placement | null {
     w: size.w,
     h: size.h,
     rotation: normalDegrees(((element.rot ?? 0) * 180) / Math.PI),
+    group: false,
   };
 }
 
@@ -143,17 +148,28 @@ export function placementStep(
     }
     case "w":
     case "h": {
-      if (now.w === undefined || now.h === undefined) return null;
       const w = key === "w" ? value : now.w;
       const h = key === "h" ? value : now.h;
       if (w === now.w && h === now.h) return null;
-      return { command: BASICS.resize, args: { id, w, h } };
+      if (!now.group) return { command: BASICS.resize, args: { id, w, h } };
+      // A group is scaled about its upper left corner, keeping proportions.
+      const from = key === "w" ? now.w : now.h;
+      if (!(from > 0) || !(value > 0)) return null;
+      const corner = r.boundsIn(id, null);
+      if (corner === null) return null;
+      return {
+        command: BASICS.scale,
+        args: { ids: [id], anchor: { x: corner.x, y: corner.y }, factor: value / from },
+      };
     }
     case "rotation": {
       if (now.rotation === undefined) return null;
       const degrees = normalDegrees(value);
       if (degrees === now.rotation) return null;
-      return { command: BASICS.rotate, args: { ids: [id], rot: (degrees * Math.PI) / 180 } };
+      return {
+        command: BASICS.rotate,
+        args: { ids: [id], rot: (degrees * Math.PI) / 180 },
+      };
     }
   }
 }
@@ -176,7 +192,9 @@ const setPlacement = defineCommand<FieldChange, void>({
     const change = readChange(args);
     if (change === undefined) return false;
     const r = resolverOf(ctx);
-    return change.ids.some((id) => placementStep(r, id, change.key, change.value) !== null);
+    return change.ids.some(
+      (id) => placementStep(r, id, change.key, change.value) !== null,
+    );
   },
   execute(ctx, args) {
     const change = readChange(args);
@@ -270,4 +288,3 @@ export const shellExtension: EditExtension = defineEditExtension({
     commands: [search, unlockAll, setPlacement],
   },
 });
-
