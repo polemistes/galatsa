@@ -26,6 +26,10 @@
 // target is on top at the centre of where it lands (not one of the copied
 // frames, nor a copy of them), it goes into that frame, at the same place. So
 // a paste never lands in one frame while showing in another.
+//
+// "Paste" in the menu of empty canvas puts it at the point clicked instead,
+// its upper left corner there, in the frame the point is in (worked out in
+// that frame's space, so that it is exact at any zoom).
 
 import type { ElementId, Point, Rect } from "@galatsa/core";
 import { topFrameAt, type OpenFrame } from "@galatsa/extension-basics";
@@ -67,6 +71,17 @@ export interface PasteInput {
   readonly selection: readonly ElementId[];
   /** What the camera shows, in root space; null when there is no screen. */
   readonly view: Rect | null;
+  /**
+   * A point the user chose: "Paste" in the menu of empty canvas, in the
+   * space of the frame there (`space`, null for the canvas), which is exact
+   * at any zoom where root space is not. The fragment's upper left corner
+   * goes there, into that frame, whatever is selected.
+   */
+  readonly at?: {
+    readonly space: ElementId | null;
+    readonly x: number;
+    readonly y: number;
+  };
 }
 
 /** The paste command's `parent`, `dx` and `dy`. */
@@ -135,6 +150,15 @@ export function pasteTarget(input: PasteInput): PasteTarget {
     bounds === null || origin.container === null || !open(origin.container)
       ? atCopy
       : moved(bounds, scene.offset(origin.container, null));
+
+  // At a point the user chose: there, in the frame there, reckoned in that
+  // frame's space (positions plus the offset are in the parent's space).
+  if (input.at !== undefined && bounds !== null && open(input.at.space))
+    return {
+      parent: input.at.space,
+      dx: input.at.x - bounds.x,
+      dy: input.at.y - bounds.y,
+    };
 
   let parent: ElementId | null | undefined;
   /** Where it lands before it is fitted to what can be seen (root space). */

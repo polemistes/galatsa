@@ -183,26 +183,39 @@ export const resize = defineCommand<ResizeArgs, void>({
 
 export interface ScaleArgs {
   readonly ids: readonly ElementId[];
-  /** The point that stays where it is, in root space. */
+  /** The point that stays where it is, in root space or in `space`. */
   readonly anchor: Point;
   readonly factor: number;
+  /**
+   * The container whose space the anchor is in (null for the root). Absent:
+   * root space, which loses precision deep in a frame far from the origin.
+   */
+  readonly space?: ElementId | null;
 }
 
 function readScale(ctx: CommandContext, args: unknown): ScaleArgs | undefined {
   const ids = readIds(args);
-  const { anchor, factor } = (args ?? {}) as Partial<ScaleArgs>;
+  const { anchor, factor, space } = (args ?? {}) as Partial<ScaleArgs>;
   if (ids === undefined || !isFiniteNumber(factor) || factor <= 0 || factor === 1)
     return undefined;
   if (anchor === null || typeof anchor !== "object") return undefined;
   if (!isFiniteNumber(anchor.x) || !isFiniteNumber(anchor.y)) return undefined;
+  if (space !== undefined && space !== null && !isId(space)) return undefined;
   const r = resolve(ctx);
+  if (space !== undefined && space !== null && r.get(space) === undefined)
+    return undefined;
   if (!canTargetAll(ctx, r, ids)) return undefined;
   // Something must be resizable: scaling only placeholders would just move them.
   if (!outermost(r, ids).some((id) => capabilitiesOf(ctx, id).resize)) return undefined;
-  const plan = { ids, anchor: { x: anchor.x, y: anchor.y }, factor };
+  const plan = {
+    ids,
+    anchor: { x: anchor.x, y: anchor.y },
+    factor,
+    ...(space !== undefined ? { space } : {}),
+  };
   try {
     // Refused if it would change a locked element inside a group or frame.
-    planScale(ctx, ids, plan.anchor, factor);
+    planScale(ctx, ids, plan.anchor, factor, space);
   } catch (error) {
     if (error instanceof LockedError) return undefined;
     throw error;
@@ -224,7 +237,7 @@ export const scale = defineCommand<ScaleArgs, void>({
   enabled: (ctx, args) => readScale(ctx, args) !== undefined,
   execute(ctx, args) {
     const a = readScale(ctx, args) ?? refuse("scale");
-    applyScale(ctx, planScale(ctx, a.ids, a.anchor, a.factor));
+    applyScale(ctx, planScale(ctx, a.ids, a.anchor, a.factor, a.space));
   },
 });
 

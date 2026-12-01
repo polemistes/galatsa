@@ -58,6 +58,26 @@ const ZOOM_COMMANDS: ReadonlySet<string> = new Set([
   "editor.navigation/actual-size",
 ]);
 
+/** The shell's commands that run while a text is edited: the search and saving. */
+const TEXT_SHELL_COMMANDS: ReadonlySet<string> = new Set([
+  "editor.shell/search",
+  "editor.shell/save",
+]);
+
+/**
+ * Whether a command runs while a text of an element type of `extension` is
+ * edited, without ending the editing (docs/adr/0026).
+ */
+export function allowedWhileEditing(command: string, extension: string): boolean {
+  return (
+    command === BASICS.undo ||
+    command === BASICS.redo ||
+    ZOOM_COMMANDS.has(command) ||
+    TEXT_SHELL_COMMANDS.has(command) ||
+    command.startsWith(`${extension}/`)
+  );
+}
+
 /** Origin of the binding's transactions; the editor's undo manager tracks it. */
 export const TEXT_ORIGIN = "galatsa:text-binding";
 
@@ -478,14 +498,28 @@ export class TextEditController {
     const match = matchShortcut(key, this.#host.platform, this.#host.keymap());
     if (match === undefined || match.value.kind !== "command") return false;
     const command = match.value.id;
-    const own =
-      command === BASICS.undo ||
-      command === BASICS.redo ||
-      ZOOM_COMMANDS.has(command) ||
-      command.startsWith(`${active.extension}/`);
-    if (!own) return false;
+    if (!this.allows(command)) return false;
     this.#host.runFromShortcut(command);
     return true;
+  }
+
+  /**
+   * Whether a command runs while a text is edited, without ending the
+   * editing: undo and redo, zoom, the text's own commands (bold, lists),
+   * and the shell's command search and saving (docs/adr/0026). The command
+   * search offers only these then. False when no text is edited.
+   */
+  allows(command: string): boolean {
+    const active = this.#active;
+    return active !== null && allowedWhileEditing(command, active.extension);
+  }
+
+  /** Gives the text being edited the keyboard back, with its selection. */
+  focus(): void {
+    const active = this.#active;
+    if (active === null) return;
+    active.session.element.focus({ preventScroll: true });
+    if (active.selection !== null) active.session.select(active.selection);
   }
 
   /** The document changed: follow the element's style and box; end if it went away. */

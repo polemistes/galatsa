@@ -65,7 +65,7 @@
           value={field.value}
           label={t(field.label)}
           palette={colors}
-          onchange={(value) => changePanelField(editor, field, value)}
+          onchange={(value) => changePanelField(editor, field, value).ok}
           onpalette={(index, color) => editor.run(SET_PALETTE_COLOR, { index, color })}
         />
       </div>

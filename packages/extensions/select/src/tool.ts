@@ -31,7 +31,7 @@
 //   and let go outside its frame moves it out.
 // - A padlock (docs/adr/0019): a click on a locked element clears the
 //   selection and shows a small padlock by it, at its upper right corner
-//   (kept on screen); a click on the padlock unlocks the element, as one
+//   (kept on screen); a click on the padlock, or Enter, unlocks the element, as one
 //   undo step, and selects it. A press anywhere else, a context menu,
 //   Escape, a change of the selection or editing a text hides it. Where the element is locked by a locked
 //   container, the padlock is the container's.
@@ -1319,6 +1319,15 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           return true;
         }
         return false;
+      }
+      // Enter while the padlock is shown unlocks, as a click on it does
+      // (docs/adr/0026).
+      if (event.key === "Enter" && drag === null && padlockAt() !== null) {
+        const id = padlock!.id;
+        padlock = null;
+        if (session.run(BASICS.unlock, { ids: [id] }).ok) services().selection.set([id]);
+        session.requestOverlay();
+        return true;
       }
       if (drag !== null || event.modifiers.mod || event.modifiers.alt) return false;
       const arrows: Record<string, [number, number]> = {

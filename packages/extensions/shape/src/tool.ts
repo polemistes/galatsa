@@ -179,6 +179,7 @@ export function shapeTool(
     quick: kind.quick ?? true,
     group: "shapes",
     cursor: "crosshair",
+    commands: [insertCommand],
     start(session): ToolHandler {
       const services = () => session.environment().services;
       let drag: Drag | null = null;

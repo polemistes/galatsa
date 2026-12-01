@@ -19,6 +19,7 @@
     control,
     value,
     mixed = false,
+    disabled = false,
     label,
     t,
     palette,
@@ -31,11 +32,14 @@
     control: Control;
     value: Json;
     mixed?: boolean;
+    /** Shown but not changeable (a locked element's). */
+    disabled?: boolean;
     /** The control's accessible name, for the colour swatch. */
     label: string;
     t: (key: string, values?: Record<string, string | number>) => string;
     palette: readonly FillColor[];
-    onchange: (value: Json) => void;
+    /** False when the change was refused: a number box then shows the value again. */
+    onchange: (value: Json) => boolean | void;
     onpreview?: (value: Json) => void;
     oncancel?: () => void;
     onpalette?: (index: number, color: FillColor) => void;
@@ -48,12 +52,20 @@
 
   function setNumber(event: Event): void {
     const input = event.currentTarget as HTMLInputElement;
-    if (input.value.trim() === "" || control.kind !== "number") return;
+    if (control.kind !== "number") return;
+    const shown = (): void => {
+      input.value = mixed || typeof value !== "number" ? "" : String(value);
+    };
     const number = Number(input.value);
-    if (!Number.isFinite(number)) return;
-    onchange(
+    if (input.value.trim() === "" || !Number.isFinite(number)) {
+      shown();
+      return;
+    }
+    const accepted = onchange(
       Math.min(control.max ?? Infinity, Math.max(control.min ?? -Infinity, number)),
     );
+    // Refused (a width of 0, a locked element): the value as it is.
+    if (accepted === false) shown();
   }
 
   function setChoice(event: Event): void {
@@ -81,6 +93,7 @@
     step={control.step ?? "any"}
     value={mixed || typeof value !== "number" ? "" : value}
     placeholder={mixed ? t("editor:properties.mixed") : ""}
+    {disabled}
     onchange={setNumber}
   />
   {#if control.unit !== undefined}
@@ -94,6 +107,7 @@
     value={fillOf(value)}
     {mixed}
     allowNone={control.allowNone ?? false}
+    {disabled}
     {palette}
     {label}
     onpreview={(fill) => onpreview?.(fill)}
@@ -107,7 +121,7 @@
     <span class="mixed">{t("editor:properties.none")}</span>
   {/if}
 {:else if control.kind === "select"}
-  <select {id} value={chosen} onchange={setChoice}>
+  <select {id} value={chosen} {disabled} onchange={setChoice}>
     {#if chosen === ""}
       <!-- The values differ, or none of the options has the value (a later version's). -->
       <option value="" disabled
@@ -124,6 +138,7 @@
     type="checkbox"
     checked={value === true && !mixed}
     indeterminate={mixed}
+    {disabled}
     onchange={(event) => onchange((event.currentTarget as HTMLInputElement).checked)}
   />
 {:else if control.multiline}
@@ -131,6 +146,7 @@
     {id}
     value={mixed || typeof value !== "string" ? "" : value}
     placeholder={mixed ? t("editor:properties.mixed") : ""}
+    {disabled}
     onchange={(event) => onchange((event.currentTarget as HTMLTextAreaElement).value)}
   ></textarea>
 {:else}
@@ -139,6 +155,7 @@
     type="text"
     value={mixed || typeof value !== "string" ? "" : value}
     placeholder={mixed ? t("editor:properties.mixed") : ""}
+    {disabled}
     onchange={(event) => onchange((event.currentTarget as HTMLInputElement).value)}
   />
 {/if}

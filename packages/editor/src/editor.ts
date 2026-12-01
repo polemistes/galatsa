@@ -97,7 +97,7 @@ import {
   documentPalette,
 } from "./background.ts";
 import { ContextMenu } from "./context-menu.ts";
-import { pasteTarget, type PasteTarget } from "./paste-target.ts";
+import { pasteTarget, type PasteInput, type PasteTarget } from "./paste-target.ts";
 import { CameraControl } from "./camera-control.ts";
 import { screenToWorld, type ScreenSize } from "./camera.ts";
 import { documentAssets } from "./images.ts";
@@ -1189,6 +1189,11 @@ export class Editor {
       if (selection.length === 1 && this.textEdit.canEdit(selection[0]!)) {
         if (this.editText(selection[0]!)) return { kind: "edit-text" };
       }
+      // With a tool other than the default one, Enter does what a click in
+      // the middle of the visible area does (docs/adr/0026), so that what a
+      // tool makes with a click (a shape, a text, a frame) is reached from
+      // the keyboard too.
+      if (this.#clickWithTool()) return { kind: "tool-key" };
     }
     if (isHandKey(input) && this.#view.holdHand(this.#toolPointer))
       return { kind: "hand" };
@@ -1207,6 +1212,28 @@ export class Editor {
     };
   }
 
+  /** A click of the current tool in the middle of the visible area, unless it is the default tool. */
+  #clickWithTool(): boolean {
+    const current = this.tools.current;
+    if (current === null || current === this.tools.defaultTool) return false;
+    const { width, height } = this.screen;
+    if (!(width > 0 && height > 0)) return false;
+    const press: PointerInput = {
+      x: width / 2,
+      y: height / 2,
+      pointerType: "mouse",
+      button: 0,
+      pressure: 0.5,
+      shiftKey: false,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+    };
+    this.pointerDown(press);
+    this.pointerUp(press);
+    return true;
+  }
+
   keyUp(input: KeyInput): boolean {
     if (!this.#inputEnabled) return false;
     // Space let go with a modifier held still puts the hand away.
@@ -1216,6 +1243,11 @@ export class Editor {
       modifiers: this.#modifiers(input),
       repeat: false,
     });
+  }
+
+  /** Whether a copy in this editor left something to paste (what Paste in the command search pastes). */
+  get hasClipboard(): boolean {
+    return this.#clipboard !== null;
   }
 
   /**
@@ -1246,11 +1278,17 @@ export class Editor {
    * told in a notice. Without `content`, pastes what the last copy in this
    * editor gave. True if something was pasted.
    */
-  clipboardPaste(content?: ClipboardContent): boolean {
+  clipboardPaste(content?: ClipboardContent, at?: Point): boolean {
     if (!this.#inputEnabled) return false;
+    // The point in the space of the frame there: exact at any zoom.
+    const place = at === undefined ? undefined : this.canvasPlace(at);
+    const world =
+      place === undefined
+        ? undefined
+        : { space: place.frame, x: place.local.x, y: place.local.y };
     if (content === undefined) {
       if (this.#clipboard === null) return false;
-      return this.#paste(this.#clipboard.fragment, this.#clipboard.origin).ok;
+      return this.#paste(this.#clipboard.fragment, this.#clipboard.origin, world).ok;
     }
     if (content.problem !== null) {
       this.#notify(PASTE_PROBLEMS[content.problem]);
@@ -1262,21 +1300,25 @@ export class Editor {
       // import starts, so the browser does nothing else with them.
       const files = content.files.filter(isImportFile);
       if (files.length === 0 || !this.canImport) return false;
-      void this.importFiles(files);
+      void this.importFiles(files, at);
       return true;
     }
-    return this.#paste(content.fragment, content.origin).ok;
+    return this.#paste(content.fragment, content.origin, world).ok;
   }
 
   /** Pastes a fragment (still unchecked) where it was copied from, within the limits. */
-  #paste(fragment: unknown, origin: ClipboardOrigin | null): CommandOutcome {
+  #paste(
+    fragment: unknown,
+    origin: ClipboardOrigin | null,
+    at?: PasteInput["at"],
+  ): CommandOutcome {
     if (!withinLimits(fragment)) {
       this.#notify(PASTE_PROBLEMS["too-large"]);
       return { ok: false, reason: "disabled" };
     }
     const outcome = this.run(BASICS.paste, {
       fragment,
-      ...this.#pasteTarget(fragment, origin),
+      ...this.#pasteTarget(fragment, origin, at),
     });
     if (outcome.ok) {
       this.dismissNotice();
@@ -1318,7 +1360,11 @@ export class Editor {
   }
 
   /** Where a paste lands: the rule of paste-target.ts (docs/adr/0014). */
-  #pasteTarget(raw: unknown, origin: ClipboardOrigin | null): PasteTarget {
+  #pasteTarget(
+    raw: unknown,
+    origin: ClipboardOrigin | null,
+    at?: PasteInput["at"],
+  ): PasteTarget {
     const { fragment } = readFragment(raw);
     const roots = fragment?.roots ?? [];
     const last = this.#lastPaste;
@@ -1333,6 +1379,7 @@ export class Editor {
       origin,
       selection: this.selection,
       view: this.screen.width === 0 ? null : this.services.camera.viewport(),
+      ...(at !== undefined ? { at } : {}),
     });
   }
 

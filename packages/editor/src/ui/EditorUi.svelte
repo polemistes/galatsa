@@ -23,6 +23,8 @@
   } from "../user-settings.ts";
   import { BACKGROUND_DIALOG } from "../background.ts";
   import BackgroundDialog from "./BackgroundDialog.svelte";
+  import CommandSearch from "./CommandSearch.svelte";
+  import { COMMAND_SEARCH, SAVE_REQUEST } from "../shell-commands.ts";
   import ContextMenu from "./ContextMenu.svelte";
   import DocumentBar from "./DocumentBar.svelte";
   import EditorNotice from "./EditorNotice.svelte";
@@ -128,6 +130,36 @@
     );
   });
   const backgroundOpen = $derived(backgroundDialog?.current ?? false);
+
+  // The command search, opened by "Search for a command" (Mod+K, and its
+  // button) through the panel service (docs/adr/0026).
+  const commandSearch = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () =>
+      editor.services.panels.isOpen(COMMAND_SEARCH),
+    );
+  });
+  const searchOpen = $derived(commandSearch?.current ?? false);
+
+  // Mod+S (docs/adr/0026): the open presentation is saved, as the toolbar's
+  // save button saves it.
+  const saveRequest = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () =>
+      editor.services.panels.isOpen(SAVE_REQUEST),
+    );
+  });
+  $effect(() => {
+    const editor = shellEditor;
+    const doc = appState.document;
+    if (!(saveRequest?.current ?? false) || editor === null) return;
+    editor.services.panels.close(SAVE_REQUEST);
+    if (doc === null || doc.state.phase !== "open" || doc.state.savingFile) return;
+    // Save: to the presentation's file when it has one, else asking where.
+    void doc.saveFile().then(() => editor.focusCanvas());
+  });
   /** The start column: its panels, a narrow edge to unfold them, or nothing. */
   const startState = $derived(
     startPanels.shown.length > 0
@@ -297,6 +329,18 @@
       onclose={() => {
         editor.services.panels.close(BACKGROUND_DIALOG);
         editor.focusCanvas();
+      }}
+    />
+  {/if}
+  {#if searchOpen && shellEditor !== null}
+    {@const editor = shellEditor}
+    <CommandSearch
+      {editor}
+      onclose={() => {
+        editor.services.panels.close(COMMAND_SEARCH);
+        // Back to the text being edited, if one is; otherwise the canvas.
+        if (editor.textEdit.id !== null) editor.textEdit.focus();
+        else editor.focusCanvas();
       }}
     />
   {/if}

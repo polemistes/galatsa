@@ -7,7 +7,9 @@
 // then the built-in transitions (viewing only: what a presentation plays
 // between stops, docs/adr/0015), then the frame panel (rename.ts,
 // docs/adr/0014), then the program's other extensions, and last the
-// canvas's background and the palette (background.ts, docs/adr/0021). The
+// canvas's background and the palette (background.ts, docs/adr/0021), and the
+// shell's commands: the command search, unlocking everything, position and
+// size (shell-commands.ts, docs/adr/0026). The
 // basics come first so that they keep
 // their shortcuts when another extension claims the same one ("select all" in
 // the selection sketch, say): the first registered keeps a shortcut. The
@@ -32,6 +34,7 @@ import { editorMessages } from "./messages/index.ts";
 import { navigationExtension } from "./navigation.ts";
 import { canvasExtension } from "./background.ts";
 import { framesExtension } from "./rename.ts";
+import { shellExtension } from "./shell-commands.ts";
 
 export interface LoadedExtensions {
   readonly host: EditorHost;
@@ -66,6 +69,9 @@ export function loadExtensions(
     // After the program's extensions, so that "Change the background …"
     // comes last in the canvas's menu and the toolbar.
     canvasExtension,
+    // The shell's commands (docs/adr/0026): the command search's button
+    // comes last in the toolbar before the Present button.
+    shellExtension,
   ]);
   const followProblems = host.commands.followProblems();
   for (const problem of followProblems)

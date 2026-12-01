@@ -143,3 +143,19 @@ export { svelteView, type PanelProps } from "./ui/panels.ts";
 export { Watched, translator, type Store } from "./ui/reactive.ts";
 export { default as EditorUi } from "./ui/EditorUi.svelte";
 export { editorMessages } from "./messages/index.ts";
+export {
+  BROWSER_KEYS,
+  EDITOR_KEYS,
+  LAYOUTS,
+  OVERRIDES,
+  checkShortcuts,
+  problemText,
+  programBindings,
+  TEXT_KEYS,
+  TOOL_KEYS,
+  toolKeyFor,
+  type KeyBinding,
+  type ShortcutProblem,
+} from "./shortcut-check.ts";
+export { COMMAND_SEARCH, SHELL, SHELL_EXTENSION, placementOf } from "./shell-commands.ts";
+export { reachability, unreached, type Reach, type ReachProblem } from "./reach.ts";

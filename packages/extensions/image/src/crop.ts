@@ -190,6 +190,7 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
     quick: true,
     icon: "crop",
     cursor: "default",
+    commands: [parts.command],
     start(session) {
       const services = () => session.environment().services;
       /** World units per CSS pixel. */

@@ -802,5 +802,13 @@ export const pathTool: ToolDefinition = {
   quick: true,
   group: "path",
   cursor: "grab",
+  commands: [
+    ROUTES.addVisit,
+    ROUTES.addStopsFromElements,
+    ROUTES.pointStopAt,
+    ROUTES.setStopArea,
+    ROUTES.removeVisit,
+    ROUTES.deleteStop,
+  ],
   start: startPathTool,
 };

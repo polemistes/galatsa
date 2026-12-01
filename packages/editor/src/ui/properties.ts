@@ -37,6 +37,8 @@ export interface PropertyField {
   readonly value: Json;
   /** The elements' values differ. */
   readonly mixed: boolean;
+  /** Shown, but its command would be refused (a locked element's position). */
+  readonly disabled?: boolean;
 }
 
 export interface PropertySection {

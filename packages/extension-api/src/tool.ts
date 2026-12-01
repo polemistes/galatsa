@@ -169,5 +169,12 @@ export interface ToolDefinition {
   /** Where in the toolbar it goes: tools with the same group stand together. */
   readonly group?: string;
   readonly cursor?: Cursor;
+  /**
+   * The commands the tool runs (with arguments of its own, from a drag or a
+   * click), so that the check that every command can be reached with the
+   * mouse and the keyboard knows where they are reached (docs/adr/0026).
+   * Since 1.17.
+   */
+  readonly commands?: readonly ContributionId[];
   start(session: ToolSession): ToolHandler;
 }
