@@ -1573,6 +1573,43 @@ describe("detours", () => {
     expect(single(run(LONG))).toEqual(viewOf("s0"));
   });
 
+  it("goes on from where a broken-off cross-fade came to rest with what that view showed", () => {
+    // From a view the presenter moved to, a jump into the slide that
+    // cross-fades, broken off near its end by the overview and at once by
+    // the way back to the slide shown last: the cross-fade ends at the
+    // slide's view, which goes on with what it showed while the camera
+    // flies back.
+    const { p, clock, run, viewOf } = setup(withBuilds(), { step: 1 });
+    p.pan(200, 100);
+    run(LONG);
+    p.goTo(2);
+    let last = p.picture();
+    while (!(last.kind === "blend" && last.mix > 0.97)) {
+      clock.advance(5);
+      last = p.picture();
+    }
+    p.overview();
+    clock.advance(5);
+    p.overview();
+    expect(p.state.position).toBe(1);
+    let ended = false;
+    for (let t = 0; t < LONG && !ended; t += 5) {
+      clock.advance(5);
+      const picture = p.picture();
+      if (last.kind === "blend" && picture.kind === "view") {
+        ended = true;
+        expect(last.to.view).toEqual(viewOf("s2"));
+        expect(p.state.phase).toBe("moving");
+        expect(hiddenOf(picture)).toEqual([...last.to.hidden].sort());
+      }
+      last = picture;
+    }
+    expect(ended).toBe(true);
+    // Back at the slide shown last, as it was left.
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+  });
+
   it("is fitted to the screen it arrives on", () => {
     const { p, run, clock, source } = setup();
     const wide = { width: 1440, height: 810 };
@@ -1603,6 +1640,15 @@ describe("detours", () => {
     expect(empty.p.moving).toBe(false);
   });
 });
+
+/**
+ * Seeds of the test with random input: 60 by default; GALATSA_PLAYER_SEEDS
+ * runs more, once, by hand.
+ */
+const RANDOM_SEEDS = Number(
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.GALATSA_PLAYER_SEEDS ?? 60,
+);
 
 describe("input at any time", () => {
   /** What an input may do to the document and the screen. */
@@ -1667,8 +1713,20 @@ describe("input at any time", () => {
   /** Elements a detour zooms to: at the root, in a frame, deep in the far frame, and none. */
   const ZOOMED = ["fB", "box", "chart", "b2", "d1", "fD", "nothing"];
 
-  it("never jumps and never locks, whatever is pressed and whenever", () => {
-    for (let seed = 1; seed <= 60; seed++) {
+  /**
+   * The elements hidden in one picture and not in the other, when both are
+   * one view each; null when either is a cross-fade.
+   */
+  const hiddenChange = (a: Picture, b: Picture): Set<string> | null => {
+    if (a.kind !== "view" || b.kind !== "view") return null;
+    const out = new Set<string>();
+    for (const id of a.hidden) if (!b.hidden.has(id)) out.add(id);
+    for (const id of b.hidden) if (!a.hidden.has(id)) out.add(id);
+    return out;
+  };
+
+  it(`never jumps and never locks, whatever is pressed and whenever (${RANDOM_SEEDS} seeds)`, () => {
+    for (let seed = 1; seed <= RANDOM_SEEDS; seed++) {
       const random = seeded(seed);
       const { p, clock, source, viewOf, doc, stepLimit } = setup(withBuilds());
       let screen = SCREEN;
@@ -1682,20 +1740,65 @@ describe("input at any time", () => {
       let last = p.picture();
       for (let i = 0; i < 50; i++) {
         // Wait a random while, often too short for the transition to end.
-        const wait = random() < 0.7 ? random() * 700 : random() * 5000;
+        // (Often shorter than a fade, so that presses come during one.)
+        const roll = random();
+        const wait =
+          roll < 0.3 ? random() * 200 : roll < 0.75 ? random() * 700 : random() * 5000;
         for (let t = 0; t < wait; t += 5) {
+          // A transition of the camera runs: on the route (also one that
+          // waits for a fade to end), or on a detour (not a fade of elements
+          // at rest, which is a cross-fade of one view).
+          const phaseThen = p.state.phase;
+          const flying =
+            p.moving &&
+            (phaseThen === "moving" ||
+              !(last.kind === "blend" && sameView(last.from.view, last.to.view)));
           clock.advance(5);
           const picture = p.picture();
           expect(usable(picture)).toBe(true);
-          const { gap } = pictureGap(source.resolver, last, picture, screen.width);
+          const { gap, popped, shift } = pictureGap(
+            source.resolver,
+            last,
+            picture,
+            screen.width,
+          );
           if (gap >= stepLimit())
             throw new Error(
               `seed ${seed}, input ${i}: the picture jumped by ${gap} in 5 ms`,
             );
+          // Between presses nothing appears or disappears without a fade,
+          // except on arrival: where a transition ends, or a broken-off one
+          // comes to rest at a view it was going to, with the camera there.
+          // (Also an element too small for the light it moves to count.)
+          const changed = popped || (hiddenChange(last, picture)?.size ?? 0) > 0;
+          const arrived = flying && shift < 0.002;
+          if (changed && !arrived)
+            throw new Error(
+              `seed ${seed}, input ${i}: what is hidden changed without a fade ${flying ? "in mid-flight" : "at rest"}`,
+            );
+          // Where a cross-fade ends and the camera goes on (it has not
+          // arrived), the side that filled the screen goes on with what it
+          // showed.
+          const goesOn = p.moving && p.state.phase === phaseThen;
+          if (goesOn && last.kind === "blend" && picture.kind === "view") {
+            const side = last.mix < 0.5 ? last.from : last.to;
+            const near =
+              pictureGap(
+                source.resolver,
+                { kind: "view", ...side },
+                { kind: "view", view: picture.view, hidden: side.hidden },
+                screen.width,
+              ).gap < 0.002;
+            if (near && (hiddenChange({ kind: "view", ...side }, picture)?.size ?? 0) > 0)
+              throw new Error(
+                `seed ${seed}, input ${i}: where a cross-fade ended, what is hidden changed`,
+              );
+          }
           last = picture;
         }
         const routeBefore = p.state.route;
         const phaseBefore = p.state.phase;
+        const stopBefore = p.state.steps[p.state.position]?.stop;
         const kind = INPUTS[Math.floor(random() * INPUTS.length)]!(p, random, world);
         const picture = p.picture();
         expect(usable(picture)).toBe(true);
@@ -1715,16 +1818,32 @@ describe("input at any time", () => {
               `seed ${seed}, input ${i}: pressing made the picture jump by ${gap}`,
             );
           // What is hidden changes at once in three cases only: another
-          // route at a stop both visit; an element a stop shows by itself,
-          // with reduced motion, at the stop; and a stop the camera is at
+          // route that visits the stop shown, at that stop or roaming from
+          // it; an element a stop shows by itself, with reduced motion, at
+          // the stop (only such elements); and a stop the camera is at
           // already (after a detour to its frame), which it arrives at with
           // the press.
-          if (popped && p.state.route === routeBefore) {
-            const atOnce = p.state.reducedMotion && phaseBefore === "stop";
-            const arrived = phaseBefore !== "stop" && p.state.phase === "stop";
-            if (!atOnce && !arrived)
+          if (popped || (hiddenChange(last, picture)?.size ?? 0) > 0) {
+            const otherRoute =
+              p.state.route !== routeBefore &&
+              phaseBefore !== "moving" &&
+              stopBefore !== undefined &&
+              p.state.steps.some((step) => step.stop === stopBefore);
+            const change = hiddenChange(last, picture);
+            const own = new Set<string>(p.state.steps[p.state.position]?.builds ?? []);
+            const atOnce =
+              p.state.route === routeBefore &&
+              p.state.reducedMotion &&
+              phaseBefore === "stop" &&
+              change !== null &&
+              [...change].every((id) => own.has(id));
+            const arrived =
+              p.state.route === routeBefore &&
+              phaseBefore !== "stop" &&
+              p.state.phase === "stop";
+            if (!otherRoute && !atOnce && !arrived)
               throw new Error(
-                `seed ${seed}, input ${i}: pressing changed what is hidden (${phaseBefore} -> ${p.state.phase})`,
+                `seed ${seed}, input ${i}: pressing changed what is hidden (${phaseBefore} -> ${p.state.phase}${p.state.route !== routeBefore ? ", another route" : ""})`,
               );
           }
         }

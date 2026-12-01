@@ -172,6 +172,12 @@ interface Run {
   marks: readonly Shot[];
   /** What the presenter moved since the motion was left to come to rest. */
   nudge: Nudge;
+  /**
+   * The side of the last cross-fade shown that filled more of the screen,
+   * with what was hidden in it: where a cross-fade ends, its view goes on
+   * with that (a motion's next view is computed, and may be a hair off).
+   */
+  blended: Hidden | null;
 }
 
 function durationOf(motion: CameraMotion): number {
@@ -309,7 +315,10 @@ export class Playback {
       return;
     }
     this.#hidden = hidden;
-    if (run !== null) run.marks = [];
+    if (run !== null) {
+      run.marks = [];
+      run.blended = null;
+    }
   }
 
   /**
@@ -385,16 +394,21 @@ export class Playback {
     if (frame.kind === "view" || !(frame.mix > 0) || frame.mix >= 1) {
       const view = dominant(frame);
       // A view that fills the screen decides what is hidden from here on: on
-      // arrival, and where a cross-fade that was broken off came to rest.
-      const known = mark(view);
-      if (known !== undefined) this.#hidden = known.hidden;
+      // arrival, and where a cross-fade that was broken off came to rest
+      // (with what its side that filled the screen showed).
+      const known = mark(view)?.hidden ?? run.blended;
+      run.blended = null;
+      if (known !== null) this.#hidden = known;
       return { kind: "view", view: this.#show(run, view, now), hidden: this.#hidden };
     }
     const side = (view: CameraView): Shot => ({
       view: this.#show(run, view, now),
       hidden: mark(view)?.hidden ?? this.#hidden,
     });
-    return { kind: "blend", from: side(frame.from), to: side(frame.to), mix: frame.mix };
+    const from = side(frame.from);
+    const to = side(frame.to);
+    run.blended = frame.mix < 0.5 ? from.hidden : to.hidden;
+    return { kind: "blend", from, to, mix: frame.mix };
   }
 
   /** The view that fills the screen at `now`, or most of it. */
@@ -460,11 +474,19 @@ export class Playback {
     // The views on screen keep what they show, also a view no mark knows
     // (after `setHidden`) that is the goal's view: the goal's own state is
     // shown when the camera has arrived.
-    this.#begin(motion, now, run.space, leg, to, [
-      ...this.#marks(run, now),
-      ...this.#onScreen(run, now),
-      { view: to, hidden: leg.goal.hidden },
-    ]);
+    this.#begin(
+      motion,
+      now,
+      run.space,
+      leg,
+      to,
+      [
+        ...this.#marks(run, now),
+        ...this.#onScreen(run, now),
+        { view: to, hidden: leg.goal.hidden },
+      ],
+      this.#blended(run, now),
+    );
   }
 
   /**
@@ -607,7 +629,27 @@ export class Playback {
     } catch {
       motion = still(this.#show(run, dominant(this.#frame(run, time)), now));
     }
-    return this.#begin(motion, now, run.space, null, null, this.#marks(run, now));
+    return this.#begin(
+      motion,
+      now,
+      run.space,
+      null,
+      null,
+      this.#marks(run, now),
+      this.#blended(run, now),
+    );
+  }
+
+  /**
+   * What the side of a cross-fade on screen at `now` that fills more of the
+   * screen shows, for the motion that follows when it is broken off: where
+   * that cross-fade comes to rest, its view goes on with it.
+   */
+  #blended(run: Run, now: number): Hidden | null {
+    const frame = this.#frame(run, now - run.start);
+    if (frame.kind === "view" || !(frame.mix > 0) || frame.mix >= 1) return run.blended;
+    const [from, to] = this.#onScreen(run, now);
+    return (frame.mix < 0.5 ? from : to)?.hidden ?? null;
   }
 
   /** Starts a motion; one without duration is over at once. */
@@ -618,6 +660,7 @@ export class Playback {
     leg: Leg | null,
     to: CameraView | null,
     marks: readonly Shot[],
+    blended: Hidden | null = null,
   ): Run | null {
     const duration = durationOf(motion);
     const run: Run = {
@@ -633,6 +676,7 @@ export class Playback {
       reachWidth: 1,
       marks,
       nudge: NO_NUDGE,
+      blended,
     };
     this.#run = run;
     this.#advance(now);
@@ -669,8 +713,8 @@ export class Playback {
         continue;
       }
       const view = dominant(this.#frame(run, run.duration));
-      const known = run.marks.find((m) => sameView(m.view, view));
-      if (known !== undefined) this.#hidden = known.hidden;
+      const known = run.marks.find((m) => sameView(m.view, view))?.hidden ?? run.blended;
+      if (known !== null) this.#hidden = known;
       this.#view = this.#spaces.place(this.#show(run, view, end));
       return;
     }
