@@ -291,7 +291,7 @@ export default {
     "Start med «{present}» øverst til høyre, eller {start}. {fromHere} starter fra bildet som er valgt i stipanelet.",
   "guide.present.notes":
     "Vil du se notatene dine mens du presenterer, velg «Presenter med notatvindu» i menyen ved siden av «{present}».",
-  "guide.present.next": "Neste: {next} eller et klikk. Forrige: {previous}.",
+  "guide.present.next": "Neste: {next}, eller klikk med musen. Forrige: {previous}.",
   "guide.present.roam":
     "Du kan gå utenfor stien når som helst: dra, zoom eller rull for å vise noe annet. Stien venter der du var.",
   "guide.present.back":
@@ -300,6 +300,9 @@ export default {
     "{overview} viser hele lerretet. Trykk en gang til for å komme tilbake.",
   "guide.present.exit":
     "Avslutt med {exit}. I fullskjerm går det første trykket ut av fullskjerm, og det neste avslutter.",
+  // Between keys that do the same thing: "A, B or C".
+  "guide.and": ", ",
+  "guide.or": " eller ",
   "guide.offer.label": "Tips",
   "guide.offer":
     "Ny i Galatsa? Les en kort veiledning om lerretet, stier og presentasjon.",

@@ -293,7 +293,7 @@ export default {
     "Start with “{present}” at the top right, or {start}. {fromHere} starts from the slide chosen in the path panel.",
   "guide.present.notes":
     "To see your notes while you present, choose “Present with the notes window” in the menu next to “{present}”.",
-  "guide.present.next": "Next: {next} or a click. Previous: {previous}.",
+  "guide.present.next": "Next: {next}, or a click of the mouse. Previous: {previous}.",
   "guide.present.roam":
     "You can leave the path at any time: drag, zoom or scroll to show something else. The path waits where you were.",
   "guide.present.back":
@@ -302,6 +302,9 @@ export default {
     "{overview} shows the whole canvas. Press it again to come back.",
   "guide.present.exit":
     "End with {exit}. In full screen, the first press leaves full screen, and the next one ends the presentation.",
+  // Between keys that do the same thing: "A, B or C".
+  "guide.and": ", ",
+  "guide.or": " or ",
   "guide.offer.label": "Tip",
   "guide.offer":
     "New to Galatsa? Read a quick guide to the canvas, paths and presenting.",

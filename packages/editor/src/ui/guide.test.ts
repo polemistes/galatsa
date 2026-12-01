@@ -102,7 +102,7 @@ describe("the quick guide", () => {
       "Start med «Presenter» øverst til høyre, eller [F5]. [Skift+F5] starter fra bildet som er valgt i stipanelet.",
     );
     expect(read(lineOf(model, "guide.present.next")!, t)).toBe(
-      "Neste: [Pil høyre] [Page Down] [Mellomrom] eller et klikk. Forrige: [Pil venstre] [Page Up].",
+      "Neste: [Pil høyre], [Page Down] eller [Mellomrom], eller klikk med musen. Forrige: [Pil venstre] eller [Page Up].",
     );
     expect(read(lineOf(model, "guide.present.exit")!, t)).toContain("Avslutt med [Esc].");
   });
@@ -113,7 +113,7 @@ describe("the quick guide", () => {
     expect(read(lineOf(model, "guide.canvas.search")!, t)).toContain("[⌘K]");
     expect(read(lineOf(model, "guide.paths.order")!, t)).toContain("[⌥↑] or [⌥↓]");
     expect(read(lineOf(model, "guide.present.back")!, t)).toMatch(
-      /^\[⌫\] \[R\] goes back/,
+      /^\[⌫\] or \[R\] goes back/,
     );
     expect(read(lineOf(model, "guide.canvas.zoom.mouse")!, t)).toContain("Hold [⇧] and");
   });
@@ -167,7 +167,7 @@ describe("the quick guide", () => {
       { key: "A" },
       { text: " zooms in, " },
       { key: "B" },
-      { text: " " },
+      { text: " or " },
       { key: "C" },
       { text: " zooms out, and " },
       { key: "D" },

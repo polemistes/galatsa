@@ -279,8 +279,12 @@ export function guideParts(
   for (const match of text.matchAll(marker)) {
     if (match.index > at) parts.push({ text: text.slice(at, match.index) });
     const keys = keyLists[Number(match[1])] ?? [];
+    // Keys that do the same: "A, B or C", in the language's words.
     keys.forEach((key, i) => {
-      if (i > 0) parts.push({ text: " " });
+      if (i > 0)
+        parts.push({
+          text: i === keys.length - 1 ? t("editor:guide.or") : t("editor:guide.and"),
+        });
       parts.push({ key });
     });
     at = match.index + match[0].length;
