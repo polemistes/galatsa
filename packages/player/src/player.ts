@@ -615,6 +615,9 @@ function start(
         ...(options.assets ? { assets: options.assets } : {}),
         t: (label, values) => i18n.t(label, values),
         background: backgroundNow(),
+        // Not while the camera flies or an element fades in: the audience's
+        // picture comes first, and the notes' pictures follow when it rests.
+        busy: () => presentation.moving,
       });
     } catch (error) {
       // Without pictures the notes are still notes.
