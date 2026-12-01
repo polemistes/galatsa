@@ -654,6 +654,15 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../extension-api
+      '@galatsa/extension-image':
+        specifier: workspace:*
+        version: link:../extensions/image
+      '@galatsa/extension-shape':
+        specifier: workspace:*
+        version: link:../extensions/shape
+      '@galatsa/extension-text':
+        specifier: workspace:*
+        version: link:../extensions/text
       '@galatsa/extension-transitions':
         specifier: workspace:*
         version: link:../extensions/transitions
@@ -664,6 +673,21 @@ importers:
         specifier: workspace:*
         version: link:../renderer
     devDependencies:
+      '@fontsource/noto-sans':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/noto-sans-mono':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@fontsource/noto-serif':
+        specifier: 5.3.0
+        version: 5.3.0
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@26.6.6)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
