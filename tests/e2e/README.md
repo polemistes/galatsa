@@ -1,0 +1,164 @@
+# End-to-end tests
+
+Tests that run the whole program in a browser: the web app's development page
+(`apps/web`, served by Vite), the built web edition (`offline.spec.ts`), and
+the benchmark harness (`bench/`, the `bench-*.spec.ts` files). They use
+[Playwright](https://playwright.dev/) and are not part of `pnpm check`.
+
+## Running them
+
+Install the browsers once:
+
+```sh
+pnpm --filter @galatsa/e2e exec playwright install chromium firefox
+```
+
+Then, from the repository root:
+
+```sh
+# Everything that runs on this machine (Chromium and Firefox):
+pnpm --filter @galatsa/e2e exec playwright test --project=chromium \
+  --project=editor-firefox --project=storage-firefox
+# One file:
+pnpm --filter @galatsa/e2e exec playwright test main-flow.spec.ts \
+  --project=chromium --project=editor-firefox
+```
+
+The config starts the Vite servers it needs, or uses servers already
+listening on their ports. When several checkouts run tests at the same
+time, each must use ports of its own, or it tests another checkout's code:
+`E2E_WEB_PORT` (the development page, default 5198), `E2E_BENCH_PORT` (the
+bench, 5199) and `E2E_OFFLINE_PORT` (the built web edition, 5197).
+
+### Projects
+
+| Project           | Browser          | What                                                                  |
+| ----------------- | ---------------- | --------------------------------------------------------------------- |
+| `chromium`        | Chromium         | every test but the bench                                              |
+| `editor-firefox`  | Firefox          | the editor's tests (the list in `playwright.config.ts`)               |
+| `storage-firefox` | Firefox          | `storage.spec.ts`                                                     |
+| `editor-webkit`   | WebKit (Safari)  | most editor tests; only with `CI` or `E2E_WEBKIT=1` set               |
+| `bench-*`         | Chromium/Firefox | the bench harness and the renderer's measurements (`bench-*.spec.ts`) |
+
+### WebKit
+
+Playwright's WebKit needs the libraries of the Ubuntu release it was built
+for, so it runs in GitHub Actions (`.github/workflows/editor-e2e.yml`), not
+on other Linux systems. On those, the checks in `webkitgtk/` run the same
+steps in the system's WebKitGTK, the engine of the Linux desktop app, with
+real mouse and keys through `xdotool`. They need python-gobject, WebKitGTK
+6.0, xdotool and Xvfb, and run without a visible window:
+
+```sh
+env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a \
+  python3 tests/e2e/webkitgtk/main_flow_check.py
+```
+
+Each prints `done: every step passed` and exits with 0, or says which step
+failed. They take `E2E_WEB_PORT` (and `storage_check.py` `E2E_BENCH_PORT`).
+
+### In GitHub
+
+`.github/workflows/editor-e2e.yml` has two jobs:
+
+- **editor** must pass: the main flow, the development page and the shape
+  tools in Chromium, Firefox and WebKit, and the built web edition without a
+  network in Chromium and Firefox.
+- **all** runs every editor test in all three browsers, without comparing
+  stored pictures, and does not fail the workflow. Most of the tests have
+  not been run in WebKit before; a test that is seen to pass there can move
+  to the **editor** job.
+
+## The main flows and what covers them
+
+The main flow, `main-flow.spec.ts`, goes through the program the way a
+presentation is made and held: a text, a shape and an image from a file; a
+path of three slides in the path panel; saved as a file and opened again;
+presented with next, previous, a detour and back, and Escape. It must pass
+in all three browsers.
+
+The other flows, and the tests that cover each. Chromium runs every one of
+them; "FF" is the `editor-firefox` (or `storage-firefox`) project, "WK" the
+`editor-webkit` project (GitHub only), and "WebKitGTK" a check in
+`webkitgtk/`.
+
+| Flow                                                                       | Tests                                                                                       | FF  | WK                 | WebKitGTK                                   |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --- | ------------------ | ------------------------------------------- |
+| **Main flow**: text, shape, image, path, save, open, present               | `main-flow.spec.ts`                                                                         | yes | yes (must pass)    | `main_flow_check.py`                        |
+| Making and editing text, styles, lists, composing                          | `text-edit.spec.ts`, `text-edit-more.spec.ts`, `text-styles.spec.ts`, `text-visual.spec.ts` | yes | yes                | `text_check.py`                             |
+| Shapes, with the tools and the mouse                                       | `shape-tool.spec.ts`                                                                        | yes | yes (must pass)    | `shape_check.py`                            |
+| Images from files, pasting, cropping, large files                          | `images.spec.ts`                                                                            | yes | no                 | `image_check.py`                            |
+| Frames, stacking, frame styles                                             | `frames.spec.ts`, `frame-styles.spec.ts`                                                    | yes | yes                | `frames_check.py`, `frame_styles_check.py`  |
+| Selecting, moving, scaling, turning, grouping, copying                     | `selection.spec.ts`, `selection-bar.spec.ts`, `editor.spec.ts`                              | yes | yes                | `editor_check.py`, `selection_bar_check.py` |
+| Guides and snapping                                                        | `guides.spec.ts`                                                                            | yes | yes                | no                                          |
+| Undo and redo with the keyboard                                            | `editor.spec.ts`, and each tool's test                                                      | yes | yes (must pass)    | `editor_check.py`                           |
+| Camera: mouse, trackpad, touch, keyboard                                   | `camera.spec.ts`, `navigation.spec.ts`                                                      | yes | yes                | `camera_check.py`                           |
+| Colours, gradients, the canvas's background                                | `colors.spec.ts`                                                                            | yes | yes                | `colors_check.py`                           |
+| Paths and slides: the path panel, editing on the canvas                    | `routes.spec.ts`, `path-editing.spec.ts`, `path-panel-frames.spec.ts`                       | yes | yes (not the last) | in `main_flow_check.py`                     |
+| Saving as a file and opening                                               | `main-flow.spec.ts`, `shell.spec.ts`, `offline.spec.ts`                                     | yes | yes (not offline)  | `main_flow_check.py`                        |
+| Recovery after a tab or program that stopped                               | `recovery.spec.ts`, `storage.spec.ts`, `offline.spec.ts`                                    | yes | yes (`recovery`)   | `storage_check.py`                          |
+| Presenting: next and previous, jumps, detours and back, notes, full screen | `presentation.spec.ts`, `main-flow.spec.ts`                                                 | yes | yes                | `presentation_check.py`                     |
+| Settings and language                                                      | `language.spec.ts`, `navigation.spec.ts` (the Navigation setting), `shell.spec.ts`          | yes | yes                | no                                          |
+| Without a network; installing the web edition                              | `offline.spec.ts` (the built page, served as GitHub Pages serves it)                        | yes | no                 | no                                          |
+| Frame times while editing                                                  | `path-panel-frames.spec.ts`, `images.spec.ts` (a 12-megapixel image)                        | yes | no                 | no                                          |
+| The renderer's measurements                                                | `bench-*.spec.ts` (`bench-chromium`, `bench-firefox`)                                       | yes | no                 | no                                          |
+
+## Pictures
+
+Drawing and text are compared with stored pictures in the `*-visual.spec.ts`
+files and in `images.spec.ts`:
+
+| File                          | What                                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `shapes-visual.spec.ts`       | every shape kind, from the shape gallery (`apps/web/shapes.html`)                               |
+| `colors-visual.spec.ts`       | a straight and a round gradient                                                                 |
+| `frame-styles-visual.spec.ts` | the four frame styles, while editing and in the presentation                                    |
+| `drawn-text-visual.spec.ts`   | text: styles, families, formatting, lists, alignment, turned, in a frame, at zoom 1, 4 and 0.25 |
+| `images.spec.ts`              | an image, a cropped image and the crop tool                                                     |
+
+The pixels come from the canvas itself (`toDataURL`), not from a screenshot
+of the page, so the compositor, scroll bars and the screen's pixel ratio
+play no part, and the fonts are the program's own (Noto, from
+`@fontsource`), not the system's. Rendering is the same from run to run in
+one browser build on one machine. It is not the same across machines and
+systems: anti-aliasing, the font rasteriser's settings and the browser's
+build all show in the edges of letters and shapes.
+
+So the pictures are stored per browser and platform
+(`<name>-<project>-<platform>.png`), only for Chromium and Firefox on Linux,
+made on the machine the tests are developed on, and compared there. GitHub's
+runs do not compare them (`--ignore-snapshots`): they would fail on another
+machine's rounding, not on a change of the program. The allowance is small
+on purpose (a colour channel may differ by about 1 % in a few pixels), so a
+changed line break, weight, colour or outline fails.
+
+`text-visual.spec.ts` compares the canvas with the editing element in the
+same run, and needs no stored pictures; it runs in every browser.
+
+After a deliberate change to how something is drawn, or after a browser
+update, make new pictures, look at them, and check them in:
+
+```sh
+rm tests/e2e/drawn-text-visual.spec.ts-snapshots/*
+pnpm --filter @galatsa/e2e exec playwright test drawn-text-visual.spec.ts \
+  --project=chromium --project=editor-firefox --update-snapshots=missing
+```
+
+A new shape kind needs its pictures before `pnpm check` passes
+(`scripts/lib/shape-pictures.test.ts`).
+
+## Writing a test
+
+- Wait for states, not for time: `expect(...).toHaveAttribute`,
+  `expect.poll`, `page.waitForFunction`. The machines that run the tests
+  are often busy; a test that sleeps a fixed time fails there.
+- The development page puts the running program on `window.galatsaDev`
+  (`apps/web/src/main.ts`): `editor()` gives the open document's editor,
+  `ready` the program. Tests read the document through it and act through
+  the mouse, the keyboard and the user interface where a user would.
+- Collect the page's errors (`pageerror`, and `console` errors) and expect
+  none at the end.
+- Name buttons and regions as the user sees them (`getByRole` with the
+  English text, `?lang=en`).
+- Add a new file to the Firefox project, and to the WebKit project when it
+  can run there, in `playwright.config.ts`, and to the table above.
