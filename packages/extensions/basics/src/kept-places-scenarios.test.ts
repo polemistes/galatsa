@@ -22,9 +22,8 @@
 //
 // And after every sync the two replicas hold the same document.
 //
-// KEPT_PLACES_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 4000 of
-// the first kind and 1 to 8000 of the second passed when the undo manager
-// last changed.)
+// KEPT_PLACES_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 8000 of
+// both kinds passed when the undo manager last changed.)
 
 import { Resolver, lookupFromRecord, type ElementId, type Point } from "@galatsa/core";
 import { seededRandom } from "@galatsa/core/testing";

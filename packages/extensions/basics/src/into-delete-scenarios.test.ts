@@ -30,9 +30,10 @@
 //
 // And after every sync the two replicas hold the same document.
 //
-// INTO_DELETE_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 9500
-// passed when the undo manager last changed; seed 5910 is the one that found
-// what undo-revisions-review.test.ts is about.)
+// INTO_DELETE_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 15 000
+// of both kinds passed when the undo manager last changed; seed 5910 of the
+// first kind is the one that found what undo-revisions-review.test.ts is
+// about.)
 
 import {
   Resolver,

@@ -67,7 +67,7 @@ const STEPS = envNumber("CONCURRENT_STEPS", 400);
 // These run by default. A change to the random commands (WEIGHTS in
 // testing.ts), or to what a command does, makes every seed another scenario,
 // so a wider range that passed once says nothing afterwards: run it again.
-// (Seeds 1 to 700 with 600 steps passed when the undo manager last changed.)
+// (Seeds 1 to 900 with 600 steps passed when the undo manager last changed.)
 const SEEDS = envList("CONCURRENT_SEEDS", [1, 2, 3, 4]);
 /** True when the run was asked for with other seeds or steps than the default. */
 const REPORT =
@@ -586,17 +586,19 @@ function concurrentScenario(seed: number, steps: number): void {
 }
 
 describe("two users undoing concurrently", () => {
-  // The exemptions of rule 1 are for rare states: one or two undos in ten
-  // thousand needed them when this was written (39 of 241 255, and 5 of
-  // 68 500). A run that needs them in more than one in a thousand has found
-  // something else. (The five are for a run of one seed that meets a cycle.)
+  // The exemptions of rule 1 are for rare states: two undos in ten thousand
+  // needed them when this was written (57 of 309 710, seeds 1 to 900 with 600
+  // steps). A run that needs them in more than one in a thousand has found
+  // something else. (The eight are for a short run that meets a cycle, which
+  // is then undone and redone a few times: five in one seed, 568, and eight
+  // in ten seeds were the most.)
   afterAll(() => {
     const { cycle, converted } = exemptions;
     if (REPORT)
       (globalThis as { console?: { info(text: string): void } }).console?.info(
         `two users undoing: ${checked} undos and redos checked; rule 1 left elements out in ${exempted} of them (${cycle} for a cycle, ${converted} for a converted position); ${passed} steps passed over`,
       );
-    expect(exempted).toBeLessThanOrEqual(5 + checked / 1000);
+    expect(exempted).toBeLessThanOrEqual(8 + checked / 1000);
   });
 
   for (const seed of SEEDS) {

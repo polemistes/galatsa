@@ -85,7 +85,7 @@ With its exemption gone, the two-user test met 0001 section 13, item 26 (seed 19
 - `into-delete-review.test.ts` and `undo-revisions-review.test.ts`: the first review's 17 cases. `held-back-review.test.ts` and `kept-places-review.test.ts`: the second review's 11, with their controls. Each with the client ids in both orders where the order matters.
 - `held-back-undo.test.ts`: two moves held back and undone in turn after the restore; the older step undone over a held-back one, then redone and undone step by step; a held-back redo; a step held back in part, and in whole (the document unchanged by its redo, the step on the stack with its name); an element held back in a frame whose creation is then undone; a group moved into a delete by an undo; the same outcome before and after the delete arrives; what an undone making of a frame leaves (an element the other user moved out and back, elements the other user put in) and takes (what was pasted with a pasted frame).
 - `packages/core/src/ydoc/undo-settle.test.ts`: an element and the container it goes back into both keep their place.
-- `into-delete-scenarios.test.ts`: seeds 1 to 15 000 of both kinds. `redo-all-undo-all.test.ts`: seeds 1 to 6000 of its three kinds. `kept-places-scenarios.test.ts`: seeds 1 to 4000 without deletes, 1 to 8000 with. `concurrent.test.ts`: seeds 1 to 900 with 600 steps.
+- `into-delete-scenarios.test.ts`: seeds 1 to 15 000 of both kinds. `redo-all-undo-all.test.ts`: seeds 1 to 6000 of its three kinds. `kept-places-scenarios.test.ts`: seeds 1 to 8000 of both kinds. `concurrent.test.ts`: seeds 1 to 900 with 600 steps.
 
 ## Alternatives considered
 
