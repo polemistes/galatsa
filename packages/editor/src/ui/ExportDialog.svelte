@@ -60,6 +60,8 @@
   $effect(() => {
     if (dialog !== undefined && !dialog.open) dialog.showModal();
   });
+  // Closed by the export itself (saved): the canvas gets the keyboard back.
+  $effect(() => () => editor.focusCanvas());
 
   /** A change of the choice; the file name follows unless the user typed one. */
   function change(patch: Partial<ExportChoice>): void {

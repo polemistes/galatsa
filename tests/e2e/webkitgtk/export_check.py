@@ -7,7 +7,9 @@ menu, "The slide as PNG", a width of 640 typed into the dialog, Export: the
 PNG is downloaded (WebKitGTK has no save dialog of the File System Access
 API), 640 by 360 with the frame's blue in the middle. Then an export 30000
 pixels wide, drawn in bands, cancelled while it runs: no file is
-downloaded, and the dialog is back at the choice. See
+downloaded, and the dialog is back at the choice. Last, a slide over a
+gradient background exported in one piece and in bands of tiles: the same
+picture. See
 docs/adr/NNNN-export.md.
 
 Mouse and keys are sent to the X server with xdotool (XTEST), so they reach
@@ -101,6 +103,75 @@ RECT = """
   if (!el) return JSON.stringify(null);
   const r = el.getBoundingClientRect();
   return JSON.stringify({ x: r.x, y: r.y, w: r.width, h: r.height });
+})()
+"""
+
+
+# A slide of the view over a gradient background, exported in one piece and
+# in bands of three tiles across (each 600 pixels wide); the downloads are
+# caught in the page and compared there. Reports the pixels off by more
+# than a rounding, and the rows and columns along tiles' edges that differ
+# over a tenth of their length (seams).
+TILES = """
+(() => {
+  if (window.__tiles) return JSON.stringify(window.__tiles);
+  window.__tiles = { state: "running" };
+  const editor = window.galatsaDev.editor();
+  const files = [];
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    files.push(fetch(this.href).then((r) => r.arrayBuffer()));
+  };
+  editor.run("editor.canvas/set-background", {
+    fill: { kind: "linear", from: "#fde68a", to: "#1e3a8a", angle: 30 },
+  });
+  editor.services.camera.fit({ x: 0, y: 0, w: 600, h: 400 }, null);
+  editor.run("galatsa.routes/add-stop-from-view");
+  const once = async () => {
+    editor.exports.open({});
+    const c = editor.exports.initialChoice();
+    await editor.exports.start({ ...c, options: { width: 600 } });
+    const bitmap = await createImageBitmap(
+      new Blob([await files[files.length - 1]], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(bitmap, 0, 0);
+    return { w: bitmap.width, h: bitmap.height,
+             data: ctx.getImageData(0, 0, bitmap.width, bitmap.height).data };
+  };
+  (async () => {
+    try {
+      const whole = await once();
+      editor.exports.useRenderOptions({
+        limits: { maxSide: 65535, maxPixels: 1 }, tilePixels: 600 * 40, tileSide: 200 });
+      const tiled = await once();
+      const { w, h } = whole;
+      const rows = new Array(h).fill(0);
+      const columns = new Array(w).fill(0);
+      let differing = 0;
+      for (let i = 0; i < whole.data.length; i += 4) {
+        let most = 0;
+        for (let c = 0; c < 3; c++)
+          most = Math.max(most, Math.abs(whole.data[i + c] - tiled.data[i + c]));
+        if (most <= 2) continue;
+        differing++;
+        rows[Math.floor(i / 4 / w)]++;
+        columns[(i / 4) % w]++;
+      }
+      const seams = [
+        ...rows.map((n, y) => [n, y]).filter(([n, y]) => (y % 40 === 0 || y % 40 === 39) && n > w / 10),
+        ...columns.map((n, x) => [n, x]).filter(([n, x]) => (x % 200 === 0 || x % 200 === 199) && n > h / 10),
+      ];
+      window.__tiles = { state: "done", size: [w, h, tiled.w, tiled.h], differing, seams };
+    } catch (error) {
+      window.__tiles = { state: "error", error: String(error) };
+    } finally {
+      HTMLAnchorElement.prototype.click = click;
+    }
+  })();
+  return JSON.stringify(window.__tiles);
 })()
 """
 
@@ -236,6 +307,23 @@ def scenario(files: dict):
     yield ("wait", 1000)
     f = yield ("files",)
     assert f["started"] == 0 and f["saved"] is None, ("nothing downloaded", f)
+
+    # In bands of tiles, the same picture: no seam, no pixel off by more than
+    # a rounding (each tile drawn on a canvas of at least MIN_TILE_PIXELS,
+    # docs/adr/NNNN-export.md).
+    yield from click('dialog.galatsa-export [data-action="close"]')
+    deadline = time.time() + 60
+    while True:
+        t = yield ("js", TILES)
+        if t["state"] != "running":
+            break
+        if time.time() > deadline:
+            raise AssertionError(f"tiles: {t}")
+        yield ("wait", 200)
+    assert t["state"] == "done", t
+    assert t["size"] == [600, 338, 600, 338], t
+    assert t["seams"] == [], t
+    assert t["differing"] == 0, t
 
 
 def main() -> int:

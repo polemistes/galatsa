@@ -110,6 +110,52 @@ export function planBands(
 }
 
 /**
+ * The fewest pixels a tile's canvas has: 256 × 256. WebKit smooths edges
+ * differently on a small canvas than on a large one (WebKitGTK 2.54.3 under
+ * Xvfb: a canvas of 12800 pixels or less drew a horizontal edge at a third
+ * of a pixel 13 levels darker than one of 20000 or more), so a tile smaller
+ * than this is drawn as a larger piece of the picture around it and cut
+ * out. Five times the largest small canvas seen drawn differently.
+ */
+export const MIN_TILE_PIXELS = 256 * 256;
+
+/** Where a tile is drawn: a part of the picture that holds it, and where it is in that part. */
+export interface TileCanvas {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** The tile's place in the part drawn. */
+  readonly dx: number;
+  readonly dy: number;
+}
+
+/**
+ * The part of a picture of `width` × `height` drawn for a tile: the tile
+ * itself, or, when it has fewer than `min` pixels, the tile grown down and
+ * up, then right and left, within the picture, until it has.
+ */
+export function tileCanvas(
+  tile: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  },
+  width: number,
+  height: number,
+  min = MIN_TILE_PIXELS,
+): TileCanvas {
+  let h = tile.height;
+  let w = tile.width;
+  if (w * h < min) h = Math.min(height, Math.max(h, Math.ceil(min / w)));
+  if (w * h < min) w = Math.min(width, Math.max(w, Math.ceil(min / h)));
+  const y = Math.min(tile.y, height - h);
+  const x = Math.min(tile.x, width - w);
+  return { x, y, width: w, height: h, dx: tile.x - x, dy: tile.y - y };
+}
+
+/**
  * Lets the page do its other work (draw the progress, take a click on
  * Cancel) before the next step of a long export: a task of its own, not a
  * microtask, which would run before the page gets a turn.
@@ -199,6 +245,7 @@ export interface ExportRenderOptions {
   /** For tests: smaller tiles. */
   readonly tilePixels?: number;
   readonly tileSide?: number;
+  readonly minTilePixels?: number;
   /** For tests: another limit for one piece. */
   readonly limits?: RenderLimits;
 }
@@ -296,19 +343,33 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
         // The page draws and takes clicks (Cancel) between tiles.
         await yieldToPage();
         throwIfCancelled(options.cancellation);
+        const part = tileCanvas(
+          { x: tile.x, y: plan.y, width: tile.width, height: plan.height },
+          width,
+          height,
+          options.minTilePixels,
+        );
         const pixels = await drawer.renderTile(
           region(request),
           { width, height },
-          { x: tile.x, y: plan.y, width: tile.width, height: plan.height },
+          { x: part.x, y: part.y, width: part.width, height: part.height },
           { transparent: image.transparent === true },
         );
-        if (plan.tiles.length === 1) data.set(pixels);
+        if (
+          plan.tiles.length === 1 &&
+          part.width === width &&
+          part.dy === 0 &&
+          part.height === plan.height
+        )
+          data.set(pixels);
         else
-          for (let row = 0; row < plan.height; row++)
+          for (let row = 0; row < plan.height; row++) {
+            const from = ((part.dy + row) * part.width + part.dx) * 4;
             data.set(
-              pixels.subarray(row * tile.width * 4, (row + 1) * tile.width * 4),
+              pixels.subarray(from, from + tile.width * 4),
               (row * width + tile.x) * 4,
             );
+          }
       }
       throwIfCancelled(options.cancellation);
       const out: PixelBand = { y: plan.y, width, height: plan.height, data };

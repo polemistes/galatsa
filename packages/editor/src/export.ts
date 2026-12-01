@@ -163,7 +163,7 @@ export interface ExportHost {
   readonly pickTarget?: ExportTargetPicker;
   /** For tests: the export renderer's options. */
   readonly renderOptions?: Partial<
-    Pick<ExportRenderOptions, "tilePixels" | "tileSide" | "limits">
+    Pick<ExportRenderOptions, "tilePixels" | "tileSide" | "minTilePixels" | "limits">
   >;
   /** For tests: no renderer at all (Node has no canvas). */
   readonly noRenderer?: boolean;

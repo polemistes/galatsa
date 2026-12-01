@@ -31,7 +31,7 @@ import {
   withExtension,
   type ExportTargetPicker,
 } from "./export.ts";
-import { planBands, TILE_PIXELS, TILE_SIDE } from "./export-render.ts";
+import { planBands, tileCanvas, TILE_PIXELS, TILE_SIDE } from "./export-render.ts";
 import { loadExtensions, registerEditorMessages } from "./extensions.ts";
 import { SHELL } from "./shell-commands.ts";
 import { runEntry, searchEntries } from "./ui/command-search.ts";
@@ -451,6 +451,45 @@ describe("bands and tiles", () => {
       expect(x).toBe(width);
     }
     expect(rows).toBe(height);
+  });
+
+  it("draws a small tile as a larger part of the picture around it", () => {
+    // Large enough: as it is.
+    expect(tileCanvas({ x: 0, y: 0, width: 400, height: 200 }, 400, 300, 1000)).toEqual({
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 200,
+      dx: 0,
+      dy: 0,
+    });
+    // The last band of 5 rows: grown upwards within the picture.
+    expect(tileCanvas({ x: 0, y: 295, width: 100, height: 5 }, 100, 300, 1000)).toEqual({
+      x: 0,
+      y: 290,
+      width: 100,
+      height: 10,
+      dx: 0,
+      dy: 5,
+    });
+    // A narrow tile in a band of one row: taller, then wider.
+    expect(tileCanvas({ x: 95, y: 0, width: 5, height: 1 }, 100, 10, 200)).toEqual({
+      x: 80,
+      y: 0,
+      width: 20,
+      height: 10,
+      dx: 15,
+      dy: 0,
+    });
+    // A picture smaller than the least: all of it.
+    expect(tileCanvas({ x: 2, y: 1, width: 3, height: 2 }, 5, 4, 1000)).toEqual({
+      x: 0,
+      y: 0,
+      width: 5,
+      height: 4,
+      dx: 2,
+      dy: 1,
+    });
   });
 
   it("draws a row at a time when one row is more than a tile holds", () => {

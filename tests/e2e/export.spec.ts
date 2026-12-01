@@ -159,7 +159,9 @@ async function exportFile(
     page.waitForEvent("download", { timeout: 30_000 }),
     click(),
   ]);
-  expect(download.suggestedFilename()).toBe(name);
+  // Playwright's WebKit gives spaces in a download's name as "_" (seen in
+  // GitHub); WebKitGTK, Firefox and Chromium keep them.
+  expect([name, name.replaceAll(" ", "_")]).toContain(download.suggestedFilename());
   const path = testInfo.outputPath(name);
   await download.saveAs(path);
   return readFileSync(path);
@@ -327,19 +329,34 @@ test("a picture drawn in bands of tiles is the one drawn in one piece", async ({
   );
   const tiled = await exportOnce("tiled");
   expect(tiled.length).toBe(whole.length);
+  const width = 600;
+  const height = 338;
+  /** Pixels off by more than a rounding, in all and by row and column. */
   let differing = 0;
-  let largest = 0;
+  const rows = new Array<number>(height).fill(0);
+  const columns = new Array<number>(width).fill(0);
   for (let i = 0; i < whole.length; i += 4) {
     let most = 0;
     for (let c = 0; c < 3; c++)
       most = Math.max(most, Math.abs(whole[i + c]! - tiled[i + c]!));
-    largest = Math.max(largest, most);
-    if (most > 2) differing++;
+    // Within a rounding: the browser's encoder and the program's may round
+    // a gradient's last bit differently.
+    if (most <= 2) continue;
+    differing++;
+    rows[Math.floor(i / 4 / width)]!++;
+    columns[(i / 4) % width]!++;
   }
-  // The same picture: no pixel off by more than a rounding (the browser's
-  // encoder and the program's may round a gradient's last bit differently).
+  // No seam where the tiles meet, in any engine: no row or column along a
+  // tile's edge differs over a tenth of its length.
+  const seams = [
+    ...rows.filter((n, y) => (y % 40 === 0 || y % 40 === 39) && n > width / 10),
+    ...columns.filter((n, x) => (x % 200 === 0 || x % 200 === 199) && n > height / 10),
+  ];
+  expect(seams).toEqual([]);
+  // The same picture. (WebKit smooths edges differently on a small canvas;
+  // tiles are drawn on a canvas of at least MIN_TILE_PIXELS for that,
+  // docs/adr/NNNN-export.md.)
   expect(differing).toBe(0);
-  expect(largest).toBeLessThanOrEqual(2);
 });
 
 test("the export dialog in Norwegian", async ({ page }) => {
