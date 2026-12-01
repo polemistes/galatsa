@@ -66,10 +66,11 @@ export default defineConfig({
       use: { ...devices["Desktop Firefox"] },
     },
     {
-      // The editor's development page, the selection tool, the camera and the
-      // shape tools, frames, guides, the routes panel and presentation mode in Firefox and WebKit too, and (Firefox only, until WebKit
-      // pictures are stored) the shape screenshots and the image tests. Chromium runs them in the
-      // "chromium" project above.
+      // The editor's tests in Firefox; most run in WebKit too (the
+      // "editor-webkit" project below). The stored pictures (*-visual) are
+      // Firefox's and Chromium's only, and the image tests are left to the
+      // WebKitGTK check there. Chromium runs them all in the "chromium"
+      // project above. README.md lists what each covers.
       name: "editor-firefox",
       testMatch: [
         "main-flow.spec.ts",
@@ -116,7 +117,9 @@ export default defineConfig({
               "navigation.spec.ts",
               "shape-tool.spec.ts",
               "routes.spec.ts",
+              "path-editing.spec.ts",
               "presentation.spec.ts",
+              "shell.spec.ts",
               "text-*.spec.ts",
               "colors.spec.ts",
               "frame-styles.spec.ts",

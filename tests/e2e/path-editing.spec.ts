@@ -7,8 +7,8 @@
 // element with a drag of its mark; one is taken out of the path with a drag
 // of its mark out onto empty canvas; each is one undo step, and Ctrl+Z takes
 // the last back; Escape ends it. A right click on an element offers "Add to
-// the path" and "Zoom here". Runs in the "chromium" and "editor-firefox"
-// projects.
+// the path" and "Zoom here". Runs in the "chromium", "editor-firefox" and
+// "editor-webkit" projects.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
