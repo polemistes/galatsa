@@ -169,6 +169,7 @@ test("a double click puts the caret where it was clicked", async ({ page }) => {
 
 test("typing keeps few layouts; copy gives plain text and plain HTML; tabs and zoom", async ({
   page,
+  browserName,
 }) => {
   const errors = await openEmpty(page);
   const id = await newBox(page, 200, 200);
@@ -206,20 +207,29 @@ test("typing keeps few layouts; copy gives plain text and plain HTML; tabs and z
     expect(copied.html).toBe("<p>The</p>");
   }
 
-  // A pasted tab becomes a space, as the canvas would draw it.
+  // A pasted tab becomes a space, as the canvas would draw it. WebKit leaves
+  // out the data of a beforeinput event a page makes, so there the paste
+  // comes as the paste event a real paste starts with (Firefox empties a
+  // page's own clipboard events instead).
   await page.keyboard.press("ControlOrMeta+End");
-  await editing(page).evaluate((el) => {
+  await editing(page).evaluate((el, clipboardEvent) => {
     const data = new DataTransfer();
     data.setData("text/plain", "a\tb");
     el.dispatchEvent(
-      new InputEvent("beforeinput", {
-        inputType: "insertFromPaste",
-        dataTransfer: data,
-        bubbles: true,
-        cancelable: true,
-      }),
+      clipboardEvent
+        ? new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          })
+        : new InputEvent("beforeinput", {
+            inputType: "insertFromPaste",
+            dataTransfer: data,
+            bubbles: true,
+            cancelable: true,
+          }),
     );
-  });
+  }, browserName === "webkit");
   await expect.poll(async () => (await textOf(page, id)).endsWith("a b\n")).toBe(true);
 
   // Ctrl and = zooms the canvas, not the page.
