@@ -13,7 +13,9 @@
 //
 // 1. changes the revision of every record that was worked on, unless the record
 //    is deleted as the local user sees it (work done knowingly on a deleted
-//    thing, such as undoing an old edit, does not bring it back);
+//    thing, such as undoing an old edit, does not bring it back; but an undo
+//    that would itself put what the user sees under a delete is recorded on
+//    that, see settleStep);
 // 2. removes, from each record whose revision it changed, the delete marks that
 //    did not apply: they never can again; and
 // 3. rewrites every delete mark the transaction wrote, so that it lists what
@@ -556,7 +558,8 @@ function workedOn(lookup: ElementLookup, worked: ReadonlySet<string>): ElementLo
  *    element (or something in it) out of a delete that hides it is not made:
  *    the element keeps the place it had before the undo (see holdBack). An
  *    undo or redo made after receiving a delete leaves what the delete hides
- *    deleted, as an undo of a move of the element itself does.
+ *    deleted, as an undo of a move of the element itself does. The other
+ *    changes of container in the same step are made.
  * 2b. Into a delete: done, and recorded as work. A change of container that
  *    would put an element the user sees (or something in it) under another
  *    user's delete that hides it is made, and the work is recorded on what it

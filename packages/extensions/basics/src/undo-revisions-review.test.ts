@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Review: an undo or redo must not change a revision (docs/adr/0001 section
-// 10, "Undo never writes a revision"). It does, after an undo or redo that
-// the undo manager had to finish (settleStep in
+// An undo or redo must not change a revision (docs/adr/0001 section 10,
+// "Undo never writes a revision"). A review found that it did, after an undo
+// or redo that the undo manager had to finish (settleStep in
 // packages/core/src/ydoc/track.ts: a filled hole, a change of container held
 // back, a rebase that keeps a place).
 //
@@ -10,14 +10,16 @@
 // while the undo's own transaction ends. Yjs gives the undo manager, as what a
 // finishing transaction inserted, everything written until that transaction
 // itself ends, and by then the work tracker has written too. So the stack
-// item of the finishing writes, which is joined to the step, also covers a
+// item of the finishing writes, which is joined to the step, also covered a
 // revision entry that the tracker made: the entry of a session's first work
 // on a record, or the one that replaces a used-up counter (the 9th unit of
 // work on a record, then every 64th). Undoing or redoing the step later
-// deletes that entry, and the record has an older revision again.
+// deleted that entry, and the record had an older revision again. The undo
+// manager now joins to the step only what the finishing transactions wrote
+// themselves.
 //
-// Both tests are marked `it.fails`: each states what should hold, and fails
-// today. Found by into-delete-scenarios.test.ts with seed 5910.
+// Each test states what should hold, and failed before that. Found by
+// into-delete-scenarios.test.ts with seed 5910.
 
 import type { ElementId } from "@galatsa/core";
 import { forkDoc, syncDocs } from "@galatsa/core/ydoc";
@@ -37,8 +39,8 @@ function pair(clients: readonly [number, number]) {
 describe("review: an undo or redo leaves revisions alone", () => {
   // A's units of work on X: making it, six moves, the grouping, and the undo
   // of the grouping, which is the ninth and gets a new revision entry. The
-  // undo is finished with a rebase (B moved the group), so its redo covers
-  // that entry.
+  // undo is finished with a rebase (B moved the group), so its redo covered
+  // that entry, and deleted it.
   it("a redo after receiving the other user's delete leaves the element deleted", () => {
     const { a, b, sync } = pair([1, 2]);
     const x = a.shape(0, 0);
@@ -67,8 +69,8 @@ describe("review: an undo or redo leaves revisions alone", () => {
   // eight times, so R survives the delete. A's undo of the last of them is the
   // ninth unit of work on R; it is finished by filling a hole (B moved M at
   // the same time, and A's write won: A has the higher client id), so its redo
-  // covers R's new revision entry. The redo deletes the entry: R has the
-  // revision B's delete saw, and is hidden by it.
+  // covered R's new revision entry. The redo deleted the entry: R had the
+  // revision B's delete saw, and was hidden by it.
   it("a redo does not hide an element by a delete that it had survived", () => {
     const { a, b, sync } = pair([2, 1]);
     const c = b.frame(0, 0, 500, 500);

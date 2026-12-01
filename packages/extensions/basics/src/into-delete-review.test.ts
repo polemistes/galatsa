@@ -1,26 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Review of "into a delete: held back" (rule 2b of settleStep in
-// packages/core/src/ydoc/track.ts; docs/adr/0001 section 10, docs/adr/0014).
+// An undo that would put what the user sees under another user's delete
+// (rule 2b of settleStep in packages/core/src/ydoc/track.ts; docs/adr/0001
+// section 10, docs/adr/0014): what a review of the first version of that rule
+// found, as tests.
 //
-// The rule keeps an element in the container an undo would take it out of,
-// when the undo would put it under another user's delete. The tests marked
-// `it.fails` show what that costs: each states what should hold, and fails
-// today. They are marked so that the test run stays green; remove the mark
-// when the rule is changed.
+// The first version kept the element in the container the undo would take it
+// out of ("into a delete: held back"). Each test states what should hold, and
+// failed with it:
 //
-// 1. The element is kept in a frame, and the frame is then removed by an undo
-//    of its creation (the same undo, for a frame put around elements; the
-//    next one, for an element moved into a new frame). An undo of a creation
-//    removes the frame with what the user sees in it (docs/adr/0001 section
-//    10), so the element goes with it, by the undoing user's own mark. The
-//    other user's undo of their delete then no longer brings it back, and the
-//    undoing user's redo is the only way left.
-// 2. A held-back undo can never be done later: after a redo, the undo puts
-//    back the value that held it back. The same goes for the older rule,
+// 1. The element was kept in a frame, and the frame was then removed by an
+//    undo of its creation (the same undo, for a frame put around elements;
+//    the next one, for an element moved into a new frame). An undo of a
+//    creation removes the frame with what the user sees in it (docs/adr/0001
+//    section 10), so the element went with it, by the undoing user's own
+//    mark. The other user's undo of their delete then no longer brought it
+//    back, and the undoing user's redo was the only way left.
+// 2. A held-back undo could never be done later: after a redo, the undo put
+//    back the value that held it back. The same went for the older rule,
 //    "out of a delete: held back".
-// 3. The value that held it back stands in the way of an older undo of the
-//    same element, which is skipped (docs/adr/0001 section 13, item 25).
+// 3. The value that held it back stood in the way of an older undo of the
+//    same element, which was skipped (docs/adr/0001 section 13, item 25).
+//
+// Now such an undo is made, and its work is recorded on what it would hide,
+// so nothing is held back in these scenarios; and a key that is held back
+// (out of a delete) stays to be undone (held-back-undo.test.ts has more).
 //
 // The last group of tests is about the rule after it in settleStep, found on
 // the way.
@@ -45,7 +49,7 @@ const BOTH = [
   [2, 1],
 ] as const;
 
-describe("review: an undo held back from another user's delete", () => {
+describe("review: an undo into another user's delete", () => {
   /**
    * A puts a frame N around X and Y, which are in frame C. B deletes C, seeing
    * all of it; A, not yet aware, moves N, so N, X and Y survive the delete. A
@@ -122,7 +126,7 @@ describe("review: an undo held back from another user's delete", () => {
   /**
    * X is in frame C. A makes a frame N in C and moves X into it. B deletes C,
    * seeing all of it; A, not yet aware, moves N, so N and X survive. A undoes
-   * the move, then the move of X into N (held back today: X stays in N).
+   * the move, then the move of X into N: X is in C again, and still seen.
    */
   function movedIntoNewFrame(clients: readonly [number, number]) {
     const { a, b, sync } = pair(clients);
@@ -141,7 +145,7 @@ describe("review: an undo held back from another user's delete", () => {
     a.must(BASICS.undo);
     a.must(BASICS.undo);
     sync();
-    // X is still seen (today in N, where the undo was held back).
+    // X is still seen, where C is.
     for (const user of [a, b]) {
       const r = user.resolver();
       expect([r.isGone(x), r.isGone(n)]).toEqual([false, false]);
@@ -150,7 +154,7 @@ describe("review: an undo held back from another user's delete", () => {
   }
 
   for (const clients of BOTH) {
-    it(`undoing the creation of a frame keeps an element that was there before, also after a held-back undo of moving it in (clients ${clients.join("/")})`, () => {
+    it(`undoing the creation of a frame keeps an element that was there before, also after an undo of moving it in that went into a delete (clients ${clients.join("/")})`, () => {
       const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
       // B takes the delete back. Nobody's delete stands now.
       b.must(BASICS.undo);
@@ -165,7 +169,7 @@ describe("review: an undo held back from another user's delete", () => {
       }
     });
 
-    it(`the other user's undo of the delete brings back an element held back in a frame whose creation was then undone (clients ${clients.join("/")})`, () => {
+    it(`the other user's undo of the delete brings back an element moved out of a frame by an undo, when the frame's creation was then undone (clients ${clients.join("/")})`, () => {
       const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
       a.must(BASICS.undo); // creating N
       sync();
@@ -182,10 +186,10 @@ describe("review: an undo held back from another user's delete", () => {
   /**
    * X is in frame C, and so is frame N. A moves X into N. B deletes C, seeing
    * all of it; A, not yet aware, moves N, so N and X survive. A undoes the
-   * move of N, then the move of X into N (held back today). Then B takes the
-   * delete back: nothing is deleted any more (and today X is still in N).
+   * move of N, then the move of X into N. Then B takes the delete back:
+   * nothing is deleted any more.
    */
-  function heldBackThenRestored(clients: readonly [number, number], older: boolean) {
+  function undoneThenRestored(clients: readonly [number, number], older: boolean) {
     const { a, b, sync } = pair(clients);
     const c = a.frame(0, 0, 500, 500);
     const n = a.frame(100, 100, 100, 100, c);
@@ -208,22 +212,22 @@ describe("review: an undo held back from another user's delete", () => {
   }
 
   for (const clients of BOTH) {
-    // The value the held-back undo wrote becomes "the value before" of the
-    // redo, so the undo after it puts that back and not the container from
-    // before the step. The step can never be undone again.
-    it(`a held-back undo can be done once the delete is taken back: redo, then undo (clients ${clients.join("/")})`, () => {
-      const { a, sync, c, x } = heldBackThenRestored(clients, false);
+    // With the undo held back, the value that held it back became "the value
+    // before" of the redo, so the undo after it put that back and not the
+    // container from before the step: the step could never be undone again.
+    it(`an undo into a delete can be redone and undone again once the delete is taken back (clients ${clients.join("/")})`, () => {
+      const { a, sync, c, x } = undoneThenRestored(clients, false);
       a.must(BASICS.redo);
       a.must(BASICS.undo);
       sync();
       expect(a.resolver().parentOf(x)).toBe(c);
     });
 
-    // docs/adr/0001 section 13, item 25, reached through this rule: the undo
-    // of the older step is skipped as empty, and the press goes on to the
-    // step before it, here the creation of X.
-    it(`after a held-back undo, the next undo takes back the next older step and no other (clients ${clients.join("/")})`, () => {
-      const { a, sync, x } = heldBackThenRestored(clients, true);
+    // With the undo held back, the undo of the older step was skipped as
+    // empty, and the press went on to the step before it, here the creation
+    // of X (docs/adr/0001 section 13, item 25, reached through this rule).
+    it(`after an undo into a delete, the next undo takes back the next older step and no other (clients ${clients.join("/")})`, () => {
+      const { a, sync, x } = undoneThenRestored(clients, true);
       // The next older step moved X from the canvas into C.
       a.must(BASICS.undo);
       sync();
@@ -232,8 +236,8 @@ describe("review: an undo held back from another user's delete", () => {
     });
   }
 
-  // The same for the older rule, "out of a delete: held back" (not part of
-  // what docs/adr/0014 added, but the same mechanism).
+  // The same for the older rule, "out of a delete: held back", which still
+  // holds back (not part of what docs/adr/0014 added, but the same mechanism).
   it("a held-back undo of a move into a deleted frame can be done once the delete is taken back: redo, then undo", () => {
     const { a, b, sync } = pair([1, 2]);
     const f = a.frame(100, 0);
@@ -254,9 +258,8 @@ describe("review: an undo held back from another user's delete", () => {
     expect(b.resolver().parentOf(x)).toBe(null);
   });
 
-  // What holds today, and should go on holding: the first user's redo puts
-  // the frame back around the elements, seen. (Today it is the only way to
-  // get them back.)
+  // What held with the first version too: the first user's redo puts the
+  // frame back around the elements, seen.
   it("the undoing user's redo puts the frame back around the elements", () => {
     const { a, b, sync, n, x, y } = framedInDeleted([1, 2]);
     a.must(BASICS.redo);
@@ -270,7 +273,7 @@ describe("review: an undo held back from another user's delete", () => {
 });
 
 // Found with seed 31 of the two-user test (concurrent.test.ts, 600 steps),
-// which fails since the random commands got a new entry: not the rule above,
+// which failed after the random commands got a new entry: not the rule above,
 // but the next one in settleStep, "moving it on the canvas: done, keeping the
 // place" (docs/adr/0001 section 10).
 describe("review: an undone change of container keeps the element's place", () => {
@@ -314,10 +317,10 @@ describe("review: an undone change of container keeps the element's place", () =
     undoneDragOut(false);
   });
 
-  // The step also wrote the position of D. The undo manager takes M's place
+  // The step also wrote the position of D. The undo manager took M's place
   // to depend on it, because Q's position is written in D's space (placedBy
-  // in packages/core/src/ydoc/track.ts), and lets M move: M jumps by B's move
-  // of P.
+  // in packages/core/src/ydoc/track.ts), and let M move: M jumped by B's move
+  // of P. But Q has a fixed shift for that space, wherever D is.
   it("also when the step moved a frame that a container above was once in", () => {
     undoneDragOut(true);
   });
