@@ -24,7 +24,7 @@
   import { BACKGROUND_DIALOG } from "../background.ts";
   import BackgroundDialog from "./BackgroundDialog.svelte";
   import CommandSearch from "./CommandSearch.svelte";
-  import { COMMAND_SEARCH } from "../shell-commands.ts";
+  import { COMMAND_SEARCH, SAVE_REQUEST } from "../shell-commands.ts";
   import ContextMenu from "./ContextMenu.svelte";
   import DocumentBar from "./DocumentBar.svelte";
   import EditorNotice from "./EditorNotice.svelte";
@@ -141,6 +141,24 @@
     );
   });
   const searchOpen = $derived(commandSearch?.current ?? false);
+
+  // Mod+S (docs/adr/0026): the open presentation is saved as a file, as the
+  // toolbar's button saves it.
+  const saveRequest = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () =>
+      editor.services.panels.isOpen(SAVE_REQUEST),
+    );
+  });
+  $effect(() => {
+    const editor = shellEditor;
+    const doc = appState.document;
+    if (!(saveRequest?.current ?? false) || editor === null) return;
+    editor.services.panels.close(SAVE_REQUEST);
+    if (doc === null || doc.state.phase !== "open" || doc.state.savingFile) return;
+    void doc.saveAsFile().then(() => editor.focusCanvas());
+  });
   /** The start column: its panels, a narrow edge to unfold them, or nothing. */
   const startState = $derived(
     startPanels.shown.length > 0

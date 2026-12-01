@@ -291,6 +291,27 @@ test("the keyboard opens the context menu, and unlocks what is locked", async ({
     .toBe(false);
 });
 
+test("Ctrl+S saves the presentation as a file, not the web page", async ({ page }) => {
+  await open(page);
+  await rect(page, 100, 100, 80, 60);
+  // The save picker is asked for, and the user cancels it.
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      showSaveFilePicker: () => Promise<never>;
+      saveAsked?: boolean;
+    };
+    w.showSaveFilePicker = () => {
+      w.saveAsked = true;
+      return Promise.reject(new DOMException("Cancelled", "AbortError"));
+    };
+  });
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("Control+s");
+  await expect
+    .poll(() => page.evaluate(() => (window as { saveAsked?: boolean }).saveAsked))
+    .toBe(true);
+});
+
 test("the colour in the toolbar over the selection can be set to none", async ({
   page,
 }) => {

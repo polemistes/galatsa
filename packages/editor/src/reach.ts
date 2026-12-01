@@ -63,6 +63,8 @@ const EDITOR_PLACES: readonly {
   readonly commands: readonly ContributionId[];
 }[] = [
   { place: "toolbar (undo and redo)", commands: [BASICS.undo, BASICS.redo] },
+  // The toolbar's button saves as the command does.
+  { place: "toolbar (save as a file)", commands: [SHELL.save] },
   {
     place: "zoom buttons",
     commands: [NAVIGATION.zoomIn, NAVIGATION.zoomOut, NAVIGATION.viewAll],

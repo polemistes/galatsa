@@ -8,7 +8,7 @@
 
 The users want to try the program in a browser as soon as possible, from a public copy on GitHub Pages, together with a partner on Windows. They are not technical and do not know the shortcuts, so everything must be reachable with the mouse: making text, shapes, images and frames, making a route of stops, presenting, and saving to and opening from a file. Until now the editor had no toolbar and no properties panel ([0007](0007-editor-foundation.md)): tools were picked with keys, styles could not be changed at all, and opening a file was only reachable from the recovery dialog. The development page opened the benchmark scene of 2,000 elements.
 
-This is the first part of the editor shell (F1-16): a simple toolbar and a simple properties panel, opening and saving files, and an empty presentation on the first visit. The command search, checking shortcuts for collisions and the strip of thumbnails come in the second part.
+This is the first part of the editor shell (F1-16): a simple toolbar and a simple properties panel, opening and saving files, and an empty presentation on the first visit. The command search, checking shortcuts for collisions and the strip of thumbnails come in the second part (the search and the shortcuts: [0026](0026-command-search-shortcuts-and-placement.md); the thumbnails: [0018](0018-path-panel-and-side-panels.md)).
 
 ## Decision
 
@@ -87,7 +87,7 @@ These were decided by Claude, not by the users, and can be changed when the user
 ## Known limitations
 
 - The presentation command needs `toolbar` set on it to get a button (see above).
-- Size, position and rotation are not in the properties panel: no field describes them in 0005, and they are changed with the selection tool's handles. A field bound to the basics' `resize` could be added.
+- Size, position and rotation are not in the properties panel: no field describes them in 0005, and they are changed with the selection tool's handles. A field bound to the basics' `resize` could be added. (_Changed by [0026](0026-command-search-shortcuts-and-placement.md):_ the panel has a section for position, size and rotation.)
 - Saving always asks where to save: the session keeps no file handle (0007, "Storage"), so there is no "save" to the same file yet.
 - Every opened file and every first visit makes a new stored presentation, and nothing removes the empty ones or lists the others (0006 section 11, item 4).
 - A number is committed per change, not scrubbed with the mouse; how often a colour picker reports a value while it is dragged depends on the browser.

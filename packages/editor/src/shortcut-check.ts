@@ -299,6 +299,7 @@ export const OVERRIDES: readonly Override[] = [
   { shortcut: "Mod+b", why: "bold, as in word processors" },
   { shortcut: "Mod+i", why: "italic, as in word processors" },
   { shortcut: "Mod+k", why: "the command search, as in many programs in a browser" },
+  { shortcut: "Mod+s", why: "saves the presentation as a file instead of the web page" },
   ...["Mod+0", "Mod+-", "Mod+=", "Mod++", "Mod+Shift++"].map((shortcut): Override => ({
     shortcut,
     why: "zooms the canvas instead of the page",

@@ -5,6 +5,8 @@
 //
 // - Search for a command (Mod+K, and a button in the toolbar): opens the
 //   command search, where a command is found by typing part of its name.
+// - Save as a file (Mod+S): what the toolbar's save button does, from the
+//   keyboard, instead of the browser saving the web page.
 // - Unlock everything: every locked element of the presentation is unlocked,
 //   as one undo step. A locked element cannot be selected with a click, so
 //   this is how the keyboard reaches what the padlock and the context menu
@@ -48,7 +50,15 @@ export const SHELL = {
   search: `${SHELL_EXTENSION}/search`,
   unlockAll: `${SHELL_EXTENSION}/unlock-all`,
   setPlacement: `${SHELL_EXTENSION}/set-placement`,
+  save: `${SHELL_EXTENSION}/save`,
 } as const;
+
+/**
+ * A request to save the presentation as a file, through the panel service:
+ * the editor's interface, which has the open document, saves it and closes
+ * the request.
+ */
+export const SAVE_REQUEST = `${SHELL_EXTENSION}/save-request`;
 
 /** The command search, opened and closed through the panel service. */
 export const COMMAND_SEARCH = `${SHELL_EXTENSION}/command-search`;
@@ -275,6 +285,18 @@ const search = defineCommand<unknown, void>({
   },
 });
 
+/** Saves the presentation as a file, as the toolbar's button does (not an undo step). */
+const save = defineCommand<unknown, void>({
+  name: "save",
+  label: label("action.saveAsFile"),
+  shortcuts: ["Mod+S"],
+  quick: true,
+  undoable: false,
+  execute(ctx) {
+    ctx.services.panels.open(SAVE_REQUEST);
+  },
+});
+
 export const shellViewExtension = defineViewExtension({
   id: SHELL_EXTENSION,
   version: "0.1.0",
@@ -285,6 +307,6 @@ export const shellViewExtension = defineViewExtension({
 export const shellExtension: EditExtension = defineEditExtension({
   view: shellViewExtension,
   contributes: {
-    commands: [search, unlockAll, setPlacement],
+    commands: [search, save, unlockAll, setPlacement],
   },
 });
