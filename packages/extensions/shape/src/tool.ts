@@ -148,6 +148,7 @@ export function shapeTool(
     quick: kind.quick ?? true,
     group: "shapes",
     cursor: "crosshair",
+    commands: [insertCommand],
     start(session): ToolHandler {
       let start: ToolPointerEvent | null = null;
       let current: ToolPointerEvent | null = null;

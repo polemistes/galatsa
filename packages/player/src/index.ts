@@ -8,7 +8,7 @@
 // file is the same code. See docs/adr/0015-presentation.md.
 
 export * from "./core.ts";
-export { keyAction, type KeyAction, type PlayerKey } from "./keys.ts";
+export { PLAYER_KEYS, keyAction, type KeyAction, type PlayerKey } from "./keys.ts";
 export { Stage, type StageOptions } from "./stage.ts";
 export { DOUBLE_CLICK_MS, DOUBLE_CLICK_SLOP } from "./clicks.ts";
 export { mountPlayer, type MountedPlayer, type PlayerOptions } from "./player.ts";

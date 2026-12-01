@@ -12,12 +12,9 @@
 // `window.galatsaDev` gives tests and the browser console the running program.
 
 import { EditorApp, renderEditorUi, type Editor } from "@galatsa/editor";
-import { imageExtension } from "@galatsa/extension-image";
-import { routesExtension } from "@galatsa/extension-routes";
-import { shapeExtension } from "@galatsa/extension-shape";
-import { textExtension } from "@galatsa/extension-text";
 import "@galatsa/renderer/fonts.css";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
+import { PROGRAM_EXTENSIONS } from "./extensions.ts";
 import { webMessages } from "./messages/index.ts";
 
 declare global {
@@ -54,11 +51,8 @@ let app: EditorApp | null = null;
 const ready = EditorApp.start({
   root,
   i18n,
-  // The text, shape, image and routes (paths and slides) extensions. The
-  // shape, image, text and selection sketches are left out: the extensions
-  // replace three of them, and the editor's own selection tool
-  // (galatsa.select) is loaded first and is the default tool.
-  extensions: [textExtension, shapeExtension, imageExtension, routesExtension],
+  // The program's extensions (extensions.ts).
+  extensions: PROGRAM_EXTENSIONS,
   createWorker: () =>
     new Worker(new URL("./checkpoint-worker.ts", import.meta.url), { type: "module" }),
   mode: params.get("mode") === "advanced" ? "advanced" : "quick",

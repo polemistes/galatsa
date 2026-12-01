@@ -154,9 +154,18 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    * offered there anyway; this is for a command that runs that way and has
    * none of them ("New path"). Commands that need arguments of their own
    * (a move by an offset, a field's value) leave it out: the tool, panel or
-   * field that gives them the arguments reaches them.
+   * field that gives them the arguments reaches them. Since 1.17.
    */
   readonly search?: boolean;
+  /**
+   * A building block that no part of the interface runs itself, for other
+   * commands and tools to run with arguments of their own (moving elements
+   * into a container without moving them on the canvas, inserting an image
+   * whose bytes are stored already). The check that every command can be
+   * reached with the mouse and the keyboard leaves it out (docs/adr/0026).
+   * Since 1.17.
+   */
+  readonly internal?: boolean;
   /**
    * Makes this command a follow-up of another (docs/adr/0020): each time the
    * command with this id has run and succeeded, from anywhere, this one runs

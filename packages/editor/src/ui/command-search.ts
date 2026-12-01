@@ -18,7 +18,7 @@
 // draws it.
 
 import type { ContributionId, Label, Shortcut } from "@galatsa/extension-api";
-import type { RegisteredCommand } from "@galatsa/extension-api/editing";
+import type { EditorHost, RegisteredCommand } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
 import { MENU_COMMANDS } from "../context-menu.ts";
 import type { Editor } from "../editor.ts";
@@ -39,10 +39,10 @@ export interface SearchEntry {
 }
 
 /** The commands element types offer as buttons under their fields (docs/adr/0023). */
-export function typeActions(editor: Editor): Set<ContributionId> {
+export function typeActionsOf(host: EditorHost): Set<ContributionId> {
   const out = new Set<ContributionId>();
-  for (const view of editor.host.elementViews())
-    for (const id of editor.host.elementType(view.id)?.editing?.actions ?? []) out.add(id);
+  for (const view of host.elementViews())
+    for (const id of host.elementType(view.id)?.editing?.actions ?? []) out.add(id);
   return out;
 }
 
@@ -88,7 +88,7 @@ export function searchEntries(editor: Editor): SearchEntry[] {
   const env = editor.environment();
   const registry = editor.host.commands;
   const shortcuts = shortcutsOf(editor);
-  const actions = typeActions(editor);
+  const actions = typeActionsOf(editor.host);
   const ids = editor.selection;
   const args = ids.length > 0 ? { ids: [...ids] } : undefined;
   const out: SearchEntry[] = [];
