@@ -22,6 +22,20 @@ import { selectMessages } from "./messages/index.ts";
 import { startSelectTool } from "./tool.ts";
 
 export { selectMessages } from "./messages/index.ts";
+export * from "./snap.ts";
+export {
+  GUIDE_COLOR,
+  SNAP_DISTANCE,
+  contextIn,
+  drawGuides,
+  drawingParent,
+  frameAtExactly,
+  pointIn,
+  snapDistances,
+  snapTargets,
+  snapping,
+  viewIn,
+} from "./guides.ts";
 export {
   CLICK_SLOP,
   HANDLE_FRAME_MIN,

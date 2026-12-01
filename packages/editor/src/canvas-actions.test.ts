@@ -34,7 +34,7 @@ import {
   openContextMenu,
   type MenuClipboard,
 } from "./context-menu.ts";
-import { CHANGE_BACKGROUND } from "./background.ts";
+import { CHANGE_BACKGROUND, TOGGLE_GUIDES } from "./background.ts";
 import { Editor } from "./editor.ts";
 import { loadExtensions } from "./extensions.ts";
 import { nullContext, pointer, testI18n, VIEW } from "./test-support.ts";
@@ -174,7 +174,8 @@ describe("the context menu on empty canvas", () => {
       ["new-frame", 1, true],
       ["test.canvas/look", 2, true],
       [CHANGE_BACKGROUND, 3, true],
-      [BASICS.selectAll, 4, true],
+      [TOGGLE_GUIDES, 4, true],
+      [BASICS.selectAll, 5, true],
     ]);
     expect(menu.entries.find((e) => e.key === "test.canvas/look")!.label).toBe(
       "test.canvas:look.menu",

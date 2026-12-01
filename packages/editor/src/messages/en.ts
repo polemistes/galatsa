@@ -168,6 +168,9 @@ export default {
   "palette.set.step": "palette change",
   "background.change": "Change the background …",
   "background.change.description": "Change the canvas's background",
+  guides: "Guides",
+  "guides.description":
+    "Show guides and snap to other elements while moving, resizing or drawing. Hold Ctrl (Cmd on a Mac) while dragging to turn them off for a moment.",
   "background.set": "Change the background",
   "background.set.step": "background change",
   "background.heading": "Background",

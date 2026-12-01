@@ -37,6 +37,7 @@ import type { MessageValues } from "@galatsa/i18n";
 import type { CanvasRenderer } from "@galatsa/renderer";
 import { fitCamera, visibleWorld, type ScreenSize } from "./camera.ts";
 import type { EditorScene } from "./scene-source.ts";
+import { GUIDES_SETTING } from "./user-settings.ts";
 
 /** What the services need from the editor. */
 export interface ServiceHost {
@@ -225,6 +226,9 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
         });
       },
       bounds: (id) => (live.get(id) === undefined ? null : live.bounds(id)),
+      boundsIn: (id, space) =>
+        live.get(id) === undefined ? null : live.boundsIn(id, space),
+      children: (space) => live.logicalChildren(space),
       offset: (from, to) => scene.offset(from, to),
       placement(id): ElementPlacement | null {
         const e = live.get(id);
@@ -274,5 +278,12 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     thumbnails: host.thumbnails,
     tools: host.tools,
     settings: host.settings,
+    // The program's setting (user-settings.ts), switched by the command of
+    // the editor's canvas extension (background.ts), read by every tool.
+    guides: {
+      enabled: () =>
+        GUIDES_SETTING.read(host.settings.get(GUIDES_SETTING.key)) ??
+        GUIDES_SETTING.fallback,
+    },
   };
 }

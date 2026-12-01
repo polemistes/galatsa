@@ -62,7 +62,7 @@ export default defineConfig({
     },
     {
       // The editor's development page, the selection tool, the camera and the
-      // shape tools, frames, the routes panel and presentation mode in Firefox and WebKit too, and (Firefox only, until WebKit
+      // shape tools, frames, guides, the routes panel and presentation mode in Firefox and WebKit too, and (Firefox only, until WebKit
       // pictures are stored) the shape screenshots and the image tests. Chromium runs them in the
       // "chromium" project above.
       name: "editor-firefox",
@@ -86,6 +86,7 @@ export default defineConfig({
         "colors-visual.spec.ts",
         "frame-styles.spec.ts",
         "frame-styles-visual.spec.ts",
+        "guides.spec.ts",
       ],
       use: { ...devices["Desktop Firefox"] },
     },
@@ -106,6 +107,7 @@ export default defineConfig({
               "text-*.spec.ts",
               "colors.spec.ts",
               "frame-styles.spec.ts",
+              "guides.spec.ts",
             ],
             use: { ...devices["Desktop Safari"] },
           },

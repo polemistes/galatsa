@@ -30,6 +30,7 @@ import {
   createRecordingDrawContext,
   createTestServices,
 } from "@galatsa/extension-api/testing";
+import { GUIDE_COLOR } from "@galatsa/extension-select";
 import { createI18n, memoryLocaleStorage, type Locale } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
@@ -1139,5 +1140,67 @@ describe("the drawing tool", () => {
     handler.pointerDown!(pointer({ x: 0, y: 0 }, { button: 2 }));
     handler.pointerUp!(pointer({ x: 50, y: 50 }, { button: 2 }));
     expect(t.undo.undoStack).toHaveLength(0);
+  });
+});
+
+describe("the drawing tool's guides (docs/adr/0025)", () => {
+  const MOD = { shift: false, alt: false, ctrl: true, meta: false, mod: true };
+
+  it("snaps the corners to another shape's edges and size, and draws the guides", () => {
+    const t = setup();
+    t.must(SHAPE_INSERT, { kind: "rect", x: 0, y: 0, w: 100, h: 50 });
+    const { handler } = tool(t, "rect");
+    // From 3 px right of the shape's right edge to a box of 97 × 52.
+    handler.pointerDown!(pointer({ x: 103, y: 300 }));
+    handler.pointerMove!(pointer({ x: 200, y: 352 }));
+    const overlay = createRecordingDrawContext();
+    handler.drawOverlay!(overlay);
+    expect(
+      overlay.calls.some((c) => c.op === "stroke" && c.style.color === GUIDE_COLOR),
+    ).toBe(true);
+    handler.pointerUp!(pointer({ x: 200, y: 352 }));
+    expect(t.element(t.services.state.selection[0]!)).toMatchObject({
+      pos: { x: 100, y: 300 },
+      size: { w: 100, h: 50 },
+    });
+  });
+
+  it("does not snap with Mod held, nor with guides turned off", () => {
+    const t = setup();
+    t.must(SHAPE_INSERT, { kind: "rect", x: 0, y: 0, w: 100, h: 50 });
+    const a = tool(t, "rect").handler;
+    a.pointerDown!(pointer({ x: 103, y: 300 }, { modifiers: MOD }));
+    a.pointerUp!(pointer({ x: 200, y: 352 }, { modifiers: MOD }));
+    expect(t.element(t.services.state.selection[0]!)).toMatchObject({
+      pos: { x: 103, y: 300 },
+      size: { w: 97, h: 52 },
+    });
+    t.services.state.guides = false;
+    const b = tool(t, "rect").handler;
+    b.pointerDown!(pointer({ x: 103, y: 400 }));
+    b.pointerUp!(pointer({ x: 200, y: 452 }));
+    expect(t.element(t.services.state.selection[0]!)).toMatchObject({
+      pos: { x: 103, y: 400 },
+      size: { w: 97, h: 52 },
+    });
+  });
+
+  it("puts the shape into the frame it is drawn in, placed in the frame's space", () => {
+    const t = setup();
+    const f = addElement(t.doc, {
+      type: FRAME_TYPE,
+      x: 500,
+      y: 400,
+      size: { w: 300, h: 300 },
+    });
+    const { handler } = tool(t, "ellipse");
+    handler.pointerDown!(pointer({ x: 520, y: 430 }));
+    handler.pointerUp!(pointer({ x: 620, y: 500 }));
+    const id = t.services.state.selection[0]!;
+    expect(t.element(id)).toMatchObject({
+      parent: f,
+      pos: { x: 20, y: 30 },
+      size: { w: 100, h: 70 },
+    });
   });
 });

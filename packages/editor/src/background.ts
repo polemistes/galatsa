@@ -58,6 +58,7 @@ import { BASICS, canTarget, type PasteOutcome } from "@galatsa/extension-basics"
 import type { BundleKey } from "@galatsa/i18n";
 import type * as Y from "yjs";
 import { editorMessages } from "./messages/index.ts";
+import { GUIDES_SETTING } from "./user-settings.ts";
 
 export const CANVAS_EXTENSION = "editor.canvas";
 /** Sets the canvas's background: `{ fill }`, a fill or null for none (white). */
@@ -66,6 +67,8 @@ export const SET_BACKGROUND = `${CANVAS_EXTENSION}/set-background`;
 export const SET_PALETTE_COLOR = `${CANVAS_EXTENSION}/set-palette-color`;
 /** Opens the background dialog. */
 export const CHANGE_BACKGROUND = `${CANVAS_EXTENSION}/change-background`;
+/** Turns guides and snapping on or off (docs/adr/0025). */
+export const TOGGLE_GUIDES = `${CANVAS_EXTENSION}/guides`;
 /** Pastes an imported image as a background filling a rectangle: `{ fragment, rect }`. */
 export const ADD_BACKGROUND_IMAGE = `${CANVAS_EXTENSION}/add-background-image`;
 /** Makes background elements ordinary elements again: `{ ids }`. */
@@ -267,6 +270,26 @@ const changeBackground = defineCommand<unknown, void>({
   },
 });
 
+/**
+ * Turns guides and snapping on or off (docs/adr/0025): the program's setting
+ * (`GUIDES_SETTING`, under this extension's key), not an undo step. In the
+ * menu of empty canvas, with a check mark while they are on.
+ */
+const toggleGuides = defineCommand<unknown, boolean>({
+  name: "guides",
+  label: label("guides"),
+  description: label("guides.description"),
+  quick: true,
+  undoable: false,
+  canvas: { group: "guides" },
+  active: (ctx) => ctx.services.guides.enabled(),
+  execute(ctx) {
+    const on = !ctx.services.guides.enabled();
+    ctx.services.settings.set(GUIDES_SETTING.key, on);
+    return on;
+  },
+});
+
 function readIds(args: unknown): ElementId[] | undefined {
   if (!isRecord(args) || !Array.isArray(args["ids"])) return undefined;
   const ids = args["ids"] as unknown[];
@@ -387,6 +410,7 @@ export const canvasExtension: EditExtension = defineEditExtension({
       setPaletteColor,
       addBackgroundImage,
       detachBackground,
+      toggleGuides,
     ],
   },
 });

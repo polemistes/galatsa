@@ -128,8 +128,16 @@ export interface ToolHandler {
   /**
    * Draws previews (a rubber band, the outline of a shape being drawn) in root
    * space, above the document. Called by the renderer after requestOverlay.
+   * `inSpace` gives a context that draws in the local space of a container
+   * (null: the root) instead, exact at any zoom where root space is not (deep
+   * in a frame far from the root, docs/adr/0009): guides drawn where they
+   * were computed (since 1.16). Optional so that calls made by hand (tests)
+   * need not give it; the editor always does.
    */
-  drawOverlay?(ctx: DrawContext): void;
+  drawOverlay?(
+    ctx: DrawContext,
+    inSpace?: (space: ElementId | null) => DrawContext,
+  ): void;
   /** The user picked another tool; drop any preview. */
   stop?(): void;
   /**

@@ -86,6 +86,14 @@ export const MOTION_SETTING = choiceSetting<MotionPreference>(
   "system",
 );
 
+/**
+ * Whether guides show and elements snap to each other while they are moved,
+ * resized or drawn (docs/adr/0025). Holding Mod during a drag turns them off
+ * for that moment. Under the key of the editor's canvas extension
+ * ("editor.canvas", background.ts), whose command switches it.
+ */
+export const GUIDES_SETTING = booleanSetting("editor.canvas.guides", true);
+
 /** A list of distinct strings, such as ids; anything else in the list is left out. */
 export function stringListSetting(
   key: string,
