@@ -69,8 +69,13 @@ export interface ServiceHost {
    * bands pass over it, as over empty canvas.
    */
   isBackground?(id: ElementId): boolean;
+  /**
+   * An element whose text was measured before its fonts had loaded: to be
+   * fitted again when they have (docs/adr/0023).
+   */
+  measureAgain?(id: ElementId): void;
   /** The text being edited in place (text-edit.ts). */
-  readonly text?: TextEditingService;
+  readonly text?: Pick<TextEditingService, "current" | "select">;
   /** The tools: the current one, and picking another (tools.ts). */
   readonly tools: ToolService;
   /** The user's settings, for the extensions' own (user-settings.ts). */
@@ -245,6 +250,11 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     text: {
       current: () => host.text?.current() ?? null,
       select: (index, length) => host.text?.select(index, length),
+      height: (content, style, width, id) => {
+        const measured = renderer.textHeight(content, style, width);
+        if (measured.provisional && id !== undefined) host.measureAgain?.(id);
+        return measured.height;
+      },
     },
     preview: {
       show: (changes) => setPreview(changes),

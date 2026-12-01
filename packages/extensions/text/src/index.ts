@@ -3,24 +3,34 @@
 // @galatsa/extension-text: text boxes, with their editing part. A text box is
 // shared rich text in a box whose width breaks the lines and whose height
 // follows the text. The renderer lays it out and edits it in place; this
-// extension says where (textEditing), and formats it: font, size, colour and
-// alignment for the box, bold and italic for characters, lists for
-// paragraphs. A viewer imports "@galatsa/extension-text/view". See
-// docs/adr/0011-text.md.
+// extension says where (textEditing), and formats it: a style for the box
+// (title, subtitle or body text, defined once for the presentation), what
+// the user sets over the style (font, size, bold, italic, colour and
+// alignment), bold and italic for characters, lists for paragraphs. A viewer
+// imports "@galatsa/extension-text/view". See docs/adr/0011-text.md and
+// docs/adr/0023-text-styles.md.
 
 import type { ElementId, Json } from "@galatsa/core";
-import { dataMap, edit } from "@galatsa/core/ydoc";
+import { dataMap, edit, roots, setSetting } from "@galatsa/core/ydoc";
 import {
   capabilitiesOf,
   defineCommand,
   defineEditExtension,
   defineElementEditing,
+  documentSettings,
   elementFacts,
+  fitElementSize,
   insertElement,
+  readData,
+  typeSettings,
   updateElementData,
   type CommandContext,
+  type ContributionId,
+  type Control,
   type EditExtension,
   type FieldChange,
+  type FieldDefinition,
+  type PanelDefinition,
   type ToolDefinition,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
@@ -28,6 +38,7 @@ import {
   allHave,
   allLists,
   formatChars,
+  hasCharAttributes,
   paragraphRanges,
   paragraphsIn,
   setLists,
@@ -37,20 +48,32 @@ import {
 } from "./format.ts";
 import {
   ALIGNS,
-  DEFAULT_SIZE,
   FAMILIES,
   LINE_HEIGHT,
-  STYLE_KEYS,
+  MAX_SIZE,
+  LOOK_KEYS,
+  STYLES,
   TEXT_EXTENSION,
   TEXT_TYPE,
-  isStyleValue,
+  isLookKey,
+  isLookValue,
+  isStyleId,
   newTextData,
+  readStyle,
+  sameLookValue,
+  scaleAt,
+  styleIdOf,
   styleOf,
+  styleSetting,
   textLabel,
   textView,
   textViewExtension,
   type Align,
   type Family,
+  type LookKey,
+  type StyleId,
+  type TextLook,
+  type TextModel,
 } from "./view.ts";
 
 export * from "./view.ts";
@@ -58,6 +81,7 @@ export {
   allHave,
   allLists,
   formatChars,
+  hasCharAttributes,
   paragraphRanges,
   paragraphsIn,
   setLists,
@@ -73,75 +97,46 @@ export const TEXT_COMMANDS = {
   italic: `${TEXT_EXTENSION}/italic`,
   bullets: `${TEXT_EXTENSION}/bullets`,
   numbers: `${TEXT_EXTENSION}/numbers`,
+  resetToStyle: `${TEXT_EXTENSION}/reset-to-style`,
+  editStyle: `${TEXT_EXTENSION}/edit-style`,
+  updateStyle: `${TEXT_EXTENSION}/update-style`,
+  changeStyle: `${TEXT_EXTENSION}/change-style`,
 } as const;
 
-/** Font size of new text, in screen pixels at the zoom it is made at. */
-export const NEW_TEXT_PIXELS = 24;
+/** The panel that changes a style ("Change the style …"), one per style. */
+export const STYLE_PANELS: { readonly [S in StyleId]: ContributionId } = {
+  // i18n-ignore: a panel id, not text
+  title: `${TEXT_EXTENSION}/style-title`,
+  subtitle: `${TEXT_EXTENSION}/style-subtitle`,
+  body: `${TEXT_EXTENSION}/style-body`,
+};
+
 /** Width of new text, in font sizes. */
 export const NEW_TEXT_WIDTH = 12;
+/** The character attributes "Reset to the style" takes away. */
+const CHAR_STYLE_ATTRIBUTES = ["bold", "italic", "color"] as const;
 
-/** A number rounded to three significant digits, for sizes made from a zoom. */
-function tidy(value: number): number {
-  if (!(value > 0) || !Number.isFinite(value)) return DEFAULT_SIZE;
-  const p = 10 ** (Math.floor(Math.log10(value)) - 2);
-  return Math.round(value / p) * p;
+// ---------------------------------------------------------------------------
+// Reading texts and styles
+// ---------------------------------------------------------------------------
+
+/** A text box's model as it is drawn now: with the document's styles. */
+function modelOf(ctx: Pick<CommandContext, "doc">, id: ElementId): TextModel {
+  return textView.read(
+    readData(ctx, id),
+    textView.typeVersion,
+    () => {},
+    typeSettings(textView, documentSettings(ctx)),
+  );
 }
 
-/** The font size a new text box gets at a zoom: NEW_TEXT_PIXELS on screen. */
-export function fontSizeAt(zoom: number): number {
-  return tidy(NEW_TEXT_PIXELS / (zoom > 0 && Number.isFinite(zoom) ? zoom : 1));
+/** A style of the document now. */
+export function documentStyle(
+  ctx: Pick<CommandContext, "doc">,
+  style: StyleId,
+): TextLook {
+  return readStyle(documentSettings(ctx), style);
 }
-
-export const textEditing = defineElementEditing(textView, {
-  textEditing(model, box) {
-    return {
-      key: "text",
-      style: styleOf(model),
-      box: { x: 0, y: 0, w: box.w, h: box.h },
-      autoHeight: true,
-    };
-  },
-  properties: [
-    {
-      key: "fontSize",
-      label: textLabel("font-size"),
-      quick: true,
-      control: { kind: "number", min: 1, max: 1000, step: 1 },
-      get: (m) => m.fontSize,
-      command: TEXT_COMMANDS.setStyle,
-    },
-    {
-      key: "color",
-      label: textLabel("color"),
-      quick: true,
-      control: { kind: "color" },
-      get: (m) => m.color,
-      command: TEXT_COMMANDS.setStyle,
-    },
-    {
-      key: "align",
-      label: textLabel("align"),
-      quick: true,
-      control: {
-        kind: "select",
-        options: ALIGNS.map((value) => ({ value, label: textLabel(`align.${value}`) })),
-      },
-      get: (m) => m.align,
-      command: TEXT_COMMANDS.setStyle,
-    },
-    {
-      key: "fontFamily",
-      label: textLabel("font-family"),
-      quick: true,
-      control: {
-        kind: "select",
-        options: FAMILIES.map((value) => ({ value, label: textLabel(`font.${value}`) })),
-      },
-      get: (m) => m.fontFamily,
-      command: TEXT_COMMANDS.setStyle,
-    },
-  ],
-});
 
 /** True if every id is a text box whose content may be edited. */
 function allEditableText(
@@ -178,6 +173,128 @@ function idsOf(args: unknown): readonly unknown[] {
   const ids = (args as { ids?: unknown }).ids;
   return Array.isArray(ids) ? ids : [];
 }
+
+/**
+ * The text boxes of the document, with a style if given: those that are
+ * seen, and the deleted ones (not purged), which an undo, also another
+ * user's, may bring back.
+ */
+function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
+  const out: ElementId[] = [];
+  for (const [id, record] of roots(ctx.doc).elements.entries()) {
+    if (!(record instanceof Y.Map) || record.get("type") !== TEXT_TYPE) continue;
+    if (record.get("purged") === true) continue;
+    try {
+      if (elementFacts(ctx, id).typeVersion > textView.typeVersion) continue;
+      if (style !== undefined && styleIdOf(modelOf(ctx, id)) !== style) continue;
+    } catch {
+      continue;
+    }
+    out.push(id);
+  }
+  return out;
+}
+
+/** Whether a key of a look can break the lines anew: not the colour nor the alignment. */
+function changesLines(key: string): boolean {
+  return key !== "color" && key !== "align";
+}
+
+/**
+ * Fits the height of text boxes to their text as it is laid out now (a
+ * style, a size or a font changed without editing): in the command's undo
+ * step, as typing does (docs/adr/0011).
+ */
+function fitHeights(ctx: CommandContext, ids: Iterable<ElementId>): void {
+  for (const id of ids) fitElementSize(ctx, id);
+}
+
+// ---------------------------------------------------------------------------
+// Fields
+// ---------------------------------------------------------------------------
+
+const LOOK_LABELS = {
+  fontFamily: textLabel("font-family"),
+  fontSize: textLabel("font-size"),
+  bold: textLabel("bold"),
+  italic: textLabel("italic"),
+  color: textLabel("color"),
+  align: textLabel("align"),
+} as const;
+
+/** The control of a key of a look, in the properties and in a style's panel. */
+const LOOK_CONTROLS: { readonly [K in LookKey]: Control } = {
+  fontFamily: {
+    kind: "select",
+    options: FAMILIES.map((value) => ({ value, label: textLabel(`font.${value}`) })),
+  },
+  // Text made far from zoom 1 is small or large in world units (its scale).
+  fontSize: { kind: "number", min: 0.001, max: 1_000_000 },
+  bold: { kind: "toggle" },
+  italic: { kind: "toggle" },
+  color: { kind: "color" },
+  align: {
+    kind: "select",
+    options: ALIGNS.map((value) => ({ value, label: textLabel(`align.${value}`) })),
+  },
+};
+
+/** The order of the fields: as they read, from the font to where the lines stand. */
+const FIELD_ORDER: readonly LookKey[] = [
+  "fontFamily",
+  "fontSize",
+  "bold",
+  "italic",
+  "color",
+  "align",
+];
+
+export const textEditing = defineElementEditing(textView, {
+  textEditing(model, box) {
+    return {
+      key: "text",
+      style: styleOf(model),
+      box: { x: 0, y: 0, w: box.w, h: box.h },
+      autoHeight: true,
+    };
+  },
+  properties: [
+    // The style first: what the rest is laid over.
+    {
+      key: "style",
+      label: textLabel("style"),
+      quick: true,
+      control: {
+        kind: "select",
+        options: STYLES.map((value) => ({ value, label: textLabel(`style.${value}`) })),
+      },
+      get: (m) => m.style,
+      command: TEXT_COMMANDS.setStyle,
+    },
+    ...FIELD_ORDER.map((key): FieldDefinition<TextModel> => ({
+      key,
+      label: LOOK_LABELS[key],
+      quick: true,
+      control: LOOK_CONTROLS[key],
+      get: (m) => m[key],
+      command: TEXT_COMMANDS.setStyle,
+    })),
+  ],
+  // The height follows the lines, as they are laid out now (docs/adr/0023).
+  fitSize(model, box, services) {
+    const h = services.text.height(model.text, styleOf(model), box.w, box.id);
+    return h > 0 && Number.isFinite(h) ? { w: box.w, h } : undefined;
+  },
+  actions: [
+    TEXT_COMMANDS.resetToStyle,
+    TEXT_COMMANDS.editStyle,
+    TEXT_COMMANDS.updateStyle,
+  ],
+});
+
+// ---------------------------------------------------------------------------
+// Formatting
+// ---------------------------------------------------------------------------
 
 /** Where a formatting command acts: a range of one shared text each. */
 interface Target {
@@ -219,6 +336,12 @@ function targets(ctx: CommandContext, args: unknown, chars: boolean): Target[] {
   return out;
 }
 
+/**
+ * Bold and italic. While a text is edited, on the selected characters: a
+ * character is bold where it says so, or where the whole text is and it does
+ * not say otherwise. On whole boxes, the box's own value (and characters
+ * follow it again), so that "Update the style from this text" takes it.
+ */
 function charToggle(name: "bold" | "italic", shortcut: string) {
   return defineCommand<unknown, void>({
     name,
@@ -231,11 +354,30 @@ function charToggle(name: "bold" | "italic", shortcut: string) {
         /[^\n]/.test(t.text.toString().slice(t.index, t.index + t.length)),
       ),
     execute(ctx, args) {
-      const list = targets(ctx, args, true);
-      const on = !list.every((t) => allHave(t.text, t.index, t.length, name));
+      const list = targets(ctx, args, true).map((t) => ({
+        t,
+        model: modelOf(ctx, t.id),
+      }));
+      const on = !list.every(({ t, model }) =>
+        allHave(t.text, t.index, t.length, name, model[name]),
+      );
       edit(ctx.doc, () => {
-        for (const t of list)
-          formatChars(t.text, t.index, t.length, { [name]: on ? true : null });
+        for (const { t, model } of list) {
+          if (t.whole) {
+            const own = sameLookValue(name, on, model.base[name]) ? null : on;
+            if ((model.own[name] ?? null) !== own)
+              updateElementData(ctx, t.id, { [name]: own });
+            formatChars(t.text, 0, t.text.length, { [name]: null });
+          } else {
+            const box = model[name];
+            const value = on ? (box ? null : true) : box ? false : null;
+            formatChars(t.text, t.index, t.length, { [name]: value });
+          }
+        }
+        fitHeights(
+          ctx,
+          list.map(({ t }) => t.id),
+        );
       });
     },
   });
@@ -268,6 +410,10 @@ function listToggle(name: "bullets" | "numbers", kind: ListKind, shortcut: strin
   });
 }
 
+// ---------------------------------------------------------------------------
+// A text's style and what it sets over it
+// ---------------------------------------------------------------------------
+
 /** Arguments of a field's command, checked. */
 function readFieldChange(args: unknown): FieldChange | undefined {
   if (args === null || typeof args !== "object") return undefined;
@@ -277,6 +423,45 @@ function readFieldChange(args: unknown): FieldChange | undefined {
   return { ids, key, value: value as Json };
 }
 
+/**
+ * What a field of a text writes, per text: the style; or a key of the look,
+ * set on the text, or taken off it (null) where the value is the style's,
+ * so that the text follows its style again. Empty where nothing changes;
+ * undefined where the change is not one this version writes.
+ */
+function fieldWrites(
+  ctx: CommandContext,
+  change: FieldChange,
+): Map<ElementId, Record<string, Json>> | undefined {
+  const { key, value } = change;
+  if (key === "style") {
+    if (!isStyleId(value)) return undefined;
+  } else if (!isLookKey(key) || !isLookValue(key, value)) return undefined;
+  if (!allEditableText(ctx, change.ids)) return undefined;
+  const out = new Map<ElementId, Record<string, Json>>();
+  for (const id of change.ids) {
+    if (key === "style") {
+      if (modelOf(ctx, id).style !== value) out.set(id, { style: value });
+      continue;
+    }
+    const model = modelOf(ctx, id);
+    const own = sameLookValue(key, value, model.base[key])
+      ? null
+      : key === "color"
+        ? String(value).toLowerCase()
+        : value;
+    const now = model.own[key] ?? null;
+    if (own === null ? now !== null : !sameLookValue(key, own, now))
+      out.set(id, { [key]: own });
+  }
+  return out;
+}
+
+/**
+ * The fields' command: the style of the given boxes, or a key of their look
+ * set over the style (font, size, bold, italic, colour, alignment). A change
+ * that changes nothing is not offered.
+ */
 const setStyle = defineCommand<unknown, void>({
   name: "set-style",
   label: textLabel("set-style"),
@@ -284,33 +469,232 @@ const setStyle = defineCommand<unknown, void>({
   quick: true,
   enabled(ctx, args) {
     const change = readFieldChange(args);
-    if (change === undefined || !STYLE_KEYS.includes(change.key)) return false;
-    if (!isStyleValue(change.key, change.value) || !allEditableText(ctx, change.ids))
-      return false;
-    // A change that changes nothing is not offered.
-    const value =
-      change.key === "color" ? String(change.value).toLowerCase() : change.value;
-    return change.ids.some((id) => dataMap(ctx.doc, id).get(change.key) !== value);
+    if (change === undefined) return false;
+    const writes = fieldWrites(ctx, change);
+    return writes !== undefined && writes.size > 0;
   },
   execute(ctx, args) {
     const change = readFieldChange(args)!;
-    const value =
-      change.key === "color" ? String(change.value).toLowerCase() : change.value;
-    for (const id of change.ids)
-      if (dataMap(ctx.doc, id).get(change.key) !== value)
-        updateElementData(ctx, id, { [change.key]: value });
+    const writes = fieldWrites(ctx, change)!;
+    edit(ctx.doc, () => {
+      for (const [id, data] of writes) updateElementData(ctx, id, data);
+      if (change.key === "style" || changesLines(change.key))
+        fitHeights(ctx, writes.keys());
+    });
   },
 });
+
+/** Whether a text sets anything over its style: keys of its own, or formatted characters. */
+function hasOwn(ctx: CommandContext, id: ElementId): boolean {
+  const model = modelOf(ctx, id);
+  if (Object.keys(model.own).length > 0) return true;
+  const text = sharedText(ctx, id);
+  return text !== null && hasCharAttributes(text, CHAR_STYLE_ATTRIBUTES);
+}
+
+/**
+ * "Reset to the style": the boxes look as their style says again. What the
+ * user set on them goes, on the box and on characters (bold, italic,
+ * colour); lists stay, as they are the text's structure. One undo step.
+ */
+const resetToStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
+  name: "reset-to-style",
+  label: textLabel("reset-to-style"),
+  undoLabel: textLabel("reset-to-style.step"),
+  quick: true,
+  enabled(ctx, args) {
+    const ids = idsOf(args);
+    return allEditableText(ctx, ids) && ids.some((id) => hasOwn(ctx, id));
+  },
+  execute(ctx, args) {
+    const ids = idsOf(args) as ElementId[];
+    edit(ctx.doc, () => {
+      for (const id of ids) {
+        const model = modelOf(ctx, id);
+        const clear: Record<string, null> = {};
+        for (const key of Object.keys(model.own)) clear[key] = null;
+        if (Object.keys(clear).length > 0) updateElementData(ctx, id, clear);
+        const text = sharedText(ctx, id);
+        if (text !== null && hasCharAttributes(text, CHAR_STYLE_ATTRIBUTES))
+          formatChars(text, 0, text.length, { bold: null, italic: null, color: null });
+      }
+      fitHeights(ctx, ids);
+    });
+  },
+});
+
+/** The one style of the given text boxes, or null when they have several or none. */
+function oneStyle(ctx: CommandContext, args: unknown): StyleId | null {
+  const ids = idsOf(args);
+  if (!allEditableText(ctx, ids)) return null;
+  const styles = new Set(ids.map((id) => styleIdOf(modelOf(ctx, id))));
+  return styles.size === 1 ? [...styles][0]! : null;
+}
+
+/**
+ * "Change the style …": opens the panel of the boxes' style, in which each
+ * key of the style is a field. Not an undo step: it changes nothing itself.
+ */
+const editStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
+  name: "edit-style",
+  label: textLabel("edit-style"),
+  quick: true,
+  undoable: false,
+  enabled: (ctx, args) => oneStyle(ctx, args) !== null,
+  execute(ctx, args) {
+    const style = oneStyle(ctx, args);
+    if (style === null) throw new Error("Not text boxes of one style");
+    for (const other of STYLES)
+      if (other !== style) ctx.services.panels.close(STYLE_PANELS[other]);
+    ctx.services.panels.open(STYLE_PANELS[style]);
+  },
+});
+
+/**
+ * What "Update the style from this text" writes to the style: each key the
+ * text sets over it, the size as it would be at scale 1. Undefined when the
+ * boxes are not of one style and one look, or set nothing.
+ */
+function styleUpdate(
+  ctx: CommandContext,
+  args: unknown,
+): { style: StyleId; keys: Partial<TextLook>; ids: ElementId[] } | undefined {
+  const style = oneStyle(ctx, args);
+  if (style === null) return undefined;
+  const ids = idsOf(args) as ElementId[];
+  const models = ids.map((id) => modelOf(ctx, id));
+  const first = models[0]!;
+  // Several boxes only when they look the same.
+  for (const m of models)
+    for (const key of LOOK_KEYS)
+      if (!sameLookValue(key, m[key], first[key]) || m.scale !== first.scale)
+        return undefined;
+  const keys: Record<string, unknown> = {};
+  for (const key of LOOK_KEYS) {
+    if (!models.some((m) => m.own[key] !== undefined)) continue;
+    keys[key] =
+      key === "fontSize" ? Math.min(MAX_SIZE, first.fontSize / first.scale) : first[key];
+  }
+  if (Object.keys(keys).length === 0) return undefined;
+  return { style, keys: keys as Partial<TextLook>, ids };
+}
+
+/**
+ * "Update the style from this text": the style takes what the text sets over
+ * it, and the text follows its style again. Every text of the style changes
+ * with it; what the others set themselves stays theirs. One undo step.
+ */
+const updateStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
+  name: "update-style",
+  label: textLabel("update-style"),
+  undoLabel: textLabel("update-style.step"),
+  quick: true,
+  enabled: (ctx, args) => styleUpdate(ctx, args) !== undefined,
+  execute(ctx, args) {
+    const update = styleUpdate(ctx, args);
+    if (update === undefined) throw new Error("Nothing to update the style with");
+    const clear: Record<string, null> = {};
+    for (const key of Object.keys(update.keys)) clear[key] = null;
+    edit(ctx.doc, () => {
+      for (const [key, value] of Object.entries(update.keys))
+        setSetting(ctx.doc, styleSetting(update.style, key as LookKey), value as Json);
+      for (const id of update.ids) updateElementData(ctx, id, clear);
+      fitHeights(ctx, textsOf(ctx, update.style));
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// The styles themselves
+// ---------------------------------------------------------------------------
+
+/** A style panel's field change, `{ key: "<style>.<key>", value }`, checked. */
+function readStyleChange(
+  args: unknown,
+): { style: StyleId; key: LookKey; value: Json } | undefined {
+  const change = readFieldChange(args);
+  if (change === undefined) return undefined;
+  const dot = change.key.indexOf(".");
+  const style = change.key.slice(0, dot);
+  const key = change.key.slice(dot + 1);
+  if (dot < 0 || !isStyleId(style) || !isLookKey(key)) return undefined;
+  if (!isLookValue(key, change.value)) return undefined;
+  const value = key === "color" ? String(change.value).toLowerCase() : change.value;
+  return { style, key, value };
+}
+
+/**
+ * Changes one key of a style: every text with the style changes with it
+ * (with new line breaks and heights), except where a text sets the key
+ * itself. One undo step; a change that changes nothing is not offered.
+ */
+const changeStyle = defineCommand<FieldChange, void>({
+  name: "change-style",
+  label: textLabel("change-style"),
+  undoLabel: textLabel("change-style.step"),
+  quick: true,
+  enabled(ctx, args) {
+    const change = readStyleChange(args);
+    if (change === undefined) return false;
+    return !sameLookValue(
+      change.key,
+      documentStyle(ctx, change.style)[change.key],
+      change.value,
+    );
+  },
+  execute(ctx, args) {
+    const change = readStyleChange(args);
+    if (change === undefined) throw new Error("Not a change of a style");
+    edit(ctx.doc, () => {
+      setSetting(ctx.doc, styleSetting(change.style, change.key), change.value);
+      if (changesLines(change.key)) fitHeights(ctx, textsOf(ctx, change.style));
+    });
+  },
+});
+
+/** The panel of one style: a field per key, read from the document. */
+function stylePanel(style: StyleId): PanelDefinition {
+  return {
+    name: `style-${style}`,
+    label: textLabel(`style-panel.${style}`),
+    quick: true,
+    location: "side",
+    content: {
+      kind: "fields",
+      fields: FIELD_ORDER.map((key): FieldDefinition<CommandContext> => ({
+        key: `${style}.${key}`,
+        label: LOOK_LABELS[key],
+        quick: true,
+        control: LOOK_CONTROLS[key],
+        get: (ctx) => documentStyle(ctx, style)[key],
+        command: TEXT_COMMANDS.changeStyle,
+      })),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// New text
+// ---------------------------------------------------------------------------
 
 export interface InsertTextArgs {
   /** Top-left corner of the box, in the parent's space (default: the middle of the view). */
   readonly x?: number;
   readonly y?: number;
+  /** Instead of `y`: where the middle of the first line is, in the parent's space. */
+  readonly firstLineY?: number;
   /** Width of the box; default NEW_TEXT_WIDTH font sizes. */
   readonly w?: number;
   readonly text?: string;
+  /** Default body text. */
+  readonly style?: StyleId;
+  /** Default from the zoom (`scaleAt`). */
+  readonly scale?: number;
+  /** Set on the text over its style. */
   readonly fontSize?: number;
   readonly fontFamily?: Family;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
   readonly color?: string;
   readonly align?: Align;
   readonly parent?: ElementId | null;
@@ -322,15 +706,14 @@ function readInsert(args: unknown): InsertTextArgs | null {
   const a = args as Record<string, unknown>;
   const finite = (v: unknown): boolean =>
     v === undefined || (typeof v === "number" && Number.isFinite(v));
-  if (!finite(a["x"]) || !finite(a["y"])) return null;
-  if (
-    a["w"] !== undefined &&
-    !(typeof a["w"] === "number" && Number.isFinite(a["w"]) && a["w"] > 0)
-  )
-    return null;
+  if (!finite(a["x"]) || !finite(a["y"]) || !finite(a["firstLineY"])) return null;
+  const positive = (v: unknown): boolean =>
+    v === undefined || (typeof v === "number" && Number.isFinite(v) && v > 0);
+  if (!positive(a["w"]) || !positive(a["scale"])) return null;
   if (a["text"] !== undefined && typeof a["text"] !== "string") return null;
-  for (const key of STYLE_KEYS)
-    if (a[key] !== undefined && !isStyleValue(key, a[key])) return null;
+  if (a["style"] !== undefined && !isStyleId(a["style"])) return null;
+  for (const key of LOOK_KEYS)
+    if (a[key] !== undefined && !isLookValue(key, a[key])) return null;
   if (
     a["parent"] !== undefined &&
     a["parent"] !== null &&
@@ -338,6 +721,11 @@ function readInsert(args: unknown): InsertTextArgs | null {
   )
     return null;
   return a as InsertTextArgs;
+}
+
+/** The font size a new text of a style and scale gets, with what it sets itself. */
+function newSize(ctx: CommandContext, a: InsertTextArgs, scale: number): number {
+  return a.fontSize ?? documentStyle(ctx, a.style ?? "body").fontSize * scale;
 }
 
 const insertText = defineCommand<unknown, ElementId>({
@@ -350,11 +738,10 @@ const insertText = defineCommand<unknown, ElementId>({
   canvas: {
     group: "insert",
     args(place): InsertTextArgs {
-      const fontSize = fontSizeAt(place.zoom);
       return {
         x: place.local.x,
-        y: place.local.y - (fontSize * LINE_HEIGHT) / 2,
-        fontSize,
+        firstLineY: place.local.y,
+        scale: scaleAt(place.zoom),
         parent: place.frame,
       };
     },
@@ -364,26 +751,34 @@ const insertText = defineCommand<unknown, ElementId>({
   enabled: (_ctx, args) => readInsert(args) !== null,
   execute(ctx, args) {
     const a = readInsert(args)!;
-    const fontSize = a.fontSize ?? fontSizeAt(ctx.services.camera.get().zoom);
+    const scale = a.scale ?? scaleAt(ctx.services.camera.get().zoom);
+    const fontSize = newSize(ctx, a, scale);
     const text = a.text ?? "";
     const w = a.w ?? fontSize * NEW_TEXT_WIDTH;
     const lines = text.replace(/\n$/, "").split("\n").length;
     const h = lines * fontSize * LINE_HEIGHT;
     const view = ctx.services.camera.viewport();
-    return insertElement(ctx, {
+    const own: Partial<Record<LookKey, unknown>> = {};
+    for (const key of LOOK_KEYS) if (a[key] !== undefined) own[key] = a[key];
+    const id = insertElement(ctx, {
       type: TEXT_TYPE,
       parent: a.parent ?? null,
       x: a.x ?? view.x + view.w / 2 - w / 2,
-      y: a.y ?? view.y + view.h / 2 - h / 2,
+      y:
+        a.firstLineY !== undefined
+          ? a.firstLineY - (fontSize * LINE_HEIGHT) / 2
+          : (a.y ?? view.y + view.h / 2 - h / 2),
       size: { w, h },
       data: newTextData({
         text,
-        fontSize,
-        ...(a.fontFamily !== undefined ? { fontFamily: a.fontFamily } : {}),
-        ...(a.color !== undefined ? { color: a.color } : {}),
-        ...(a.align !== undefined ? { align: a.align } : {}),
+        style: a.style ?? "body",
+        scale,
+        ...(own as Parameters<typeof newTextData>[0]),
       }),
     });
+    // Lines that wrap at the box's width make it taller (in the same step).
+    if (text !== "") fitHeights(ctx, [id]);
+    return id;
   },
 });
 
@@ -403,11 +798,11 @@ const textTool: ToolDefinition = {
     return {
       pointerDown(event) {
         if (event.button !== 0) return;
-        const fontSize = fontSizeAt(session.environment().services.camera.get().zoom);
+        const zoom = session.environment().services.camera.get().zoom;
         const outcome = session.run<ElementId>(TEXT_COMMANDS.insert, {
           x: event.world.x,
-          y: event.world.y - (fontSize * LINE_HEIGHT) / 2,
-          fontSize,
+          firstLineY: event.world.y,
+          scale: scaleAt(zoom),
         } satisfies InsertTextArgs);
         if (outcome.ok) session.editText(outcome.value);
         session.done();
@@ -427,7 +822,12 @@ export const textExtension: EditExtension = defineEditExtension({
       charToggle("italic", "Mod+I"),
       listToggle("bullets", "bullet", "Mod+Shift+8"),
       listToggle("numbers", "ordered", "Mod+Shift+7"),
+      resetToStyle,
+      editStyle,
+      updateStyle,
+      changeStyle,
     ],
     tools: [textTool],
+    panels: STYLES.map(stylePanel),
   },
 });

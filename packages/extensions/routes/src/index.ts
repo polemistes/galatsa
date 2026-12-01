@@ -6,7 +6,8 @@
 // editing the path on the canvas (a tool), and jumps to a stop along its
 // transition.
 // A viewer imports "@galatsa/extension-routes/view", which has only the
-// viewing part (its messages): playing routes is the player's. See
+// viewing part (its identity; the texts are the editing part's): playing
+// routes is the player's. See
 // docs/adr/0013-routes-and-stops.md.
 
 // The editor's Svelte binding for custom panels (CustomPanelViews.svelte).
@@ -18,7 +19,8 @@ import { routesCommands } from "./commands.ts";
 import { pathTool } from "./path-tool.ts";
 import RoutesPanel from "./RoutesPanel.svelte";
 import StopPanel from "./StopPanel.svelte";
-import { routesMessages, routesViewExtension } from "./view.ts";
+import { routesMessages } from "./messages/index.ts";
+import { routesViewExtension } from "./view.ts";
 
 export {
   FRAME_COMMAND,
@@ -141,13 +143,16 @@ export {
   watchChoice,
   type RouteChoice,
 } from "./state.ts";
-export { ROUTES_EXTENSION, routesMessages, routesViewExtension } from "./view.ts";
+export { routesMessages };
+export { ROUTES_EXTENSION, routesViewExtension } from "./view.ts";
 
 const panelView: Component<PanelProps> = RoutesPanel;
 const stopView: Component<PanelProps> = StopPanel;
 
 export const routesExtension: EditExtension = defineEditExtension({
   view: routesViewExtension,
+  // The texts are the editor's only: a viewer shows none of them.
+  messages: [routesMessages],
   contributes: {
     commands: routesCommands,
     panels: [

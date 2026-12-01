@@ -1,0 +1,168 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!--
+  The control of one field (docs/adr/0005, section 3.9), the same in the
+  properties panel and in a panel of fields (docs/adr/0023): a number, a
+  colour or a fill with the program's picker, a choice, a tick box or text.
+  Where the values of several elements differ (`mixed`), or a choice holds a
+  value none of its options has, it says so. A change is told once
+  (`onchange`); a colour being dragged is told as a preview first, where the
+  caller can show one.
+-->
+<script lang="ts">
+  import type { Json } from "@galatsa/core";
+  import { readFill, type Fill, type FillColor } from "@galatsa/extension-api";
+  import type { Control } from "@galatsa/extension-api/editing";
+  import ColorPicker from "./ColorPicker.svelte";
+
+  let {
+    id,
+    control,
+    value,
+    mixed = false,
+    label,
+    t,
+    palette,
+    onchange,
+    onpreview,
+    oncancel,
+    onpalette,
+  }: {
+    id: string;
+    control: Control;
+    value: Json;
+    mixed?: boolean;
+    /** The control's accessible name, for the colour swatch. */
+    label: string;
+    t: (key: string, values?: Record<string, string | number>) => string;
+    palette: readonly FillColor[];
+    onchange: (value: Json) => void;
+    onpreview?: (value: Json) => void;
+    oncancel?: () => void;
+    onpalette?: (index: number, color: FillColor) => void;
+  } = $props();
+
+  /** A value as the colour picker shows it: a fill, or null for none. */
+  function fillOf(json: Json): Fill | null {
+    return readFill(json) ?? null;
+  }
+
+  function setNumber(event: Event): void {
+    const input = event.currentTarget as HTMLInputElement;
+    if (input.value.trim() === "" || control.kind !== "number") return;
+    const number = Number(input.value);
+    if (!Number.isFinite(number)) return;
+    onchange(
+      Math.min(control.max ?? Infinity, Math.max(control.min ?? -Infinity, number)),
+    );
+  }
+
+  function setChoice(event: Event): void {
+    if (control.kind !== "select") return;
+    const index = Number((event.currentTarget as HTMLSelectElement).value);
+    const option = control.options[index];
+    if (option !== undefined) onchange(option.value);
+  }
+
+  /** The option shown, or "" where the values differ or none has the value. */
+  const chosen = $derived.by(() => {
+    if (mixed || control.kind !== "select") return "";
+    const json = JSON.stringify(value);
+    const index = control.options.findIndex((o) => JSON.stringify(o.value) === json);
+    return index < 0 ? "" : String(index);
+  });
+</script>
+
+{#if control.kind === "number"}
+  <input
+    {id}
+    type="number"
+    min={control.min}
+    max={control.max}
+    step={control.step ?? "any"}
+    value={mixed || typeof value !== "number" ? "" : value}
+    placeholder={mixed ? t("editor:properties.mixed") : ""}
+    onchange={setNumber}
+  />
+  {#if control.unit !== undefined}
+    <span class="unit">{t(control.unit)}</span>
+  {/if}
+{:else if control.kind === "color" || control.kind === "fill"}
+  <ColorPicker
+    {id}
+    {t}
+    kind={control.kind}
+    value={fillOf(value)}
+    {mixed}
+    allowNone={control.allowNone ?? false}
+    {palette}
+    {label}
+    onpreview={(fill) => onpreview?.(fill)}
+    oncommit={(fill) => onchange(fill)}
+    oncancel={() => oncancel?.()}
+    onpalette={(index, color) => onpalette?.(index, color)}
+  />
+  {#if mixed}
+    <span class="mixed">{t("editor:properties.mixed")}</span>
+  {:else if value === null}
+    <span class="mixed">{t("editor:properties.none")}</span>
+  {/if}
+{:else if control.kind === "select"}
+  <select {id} value={chosen} onchange={setChoice}>
+    {#if chosen === ""}
+      <!-- The values differ, or none of the options has the value (a later version's). -->
+      <option value="" disabled
+        >{mixed ? t("editor:properties.mixed") : t("editor:properties.unknown")}</option
+      >
+    {/if}
+    {#each control.options as option, index (index)}
+      <option value={String(index)}>{t(option.label)}</option>
+    {/each}
+  </select>
+{:else if control.kind === "toggle"}
+  <input
+    {id}
+    type="checkbox"
+    checked={value === true && !mixed}
+    indeterminate={mixed}
+    onchange={(event) => onchange((event.currentTarget as HTMLInputElement).checked)}
+  />
+{:else if control.multiline}
+  <textarea
+    {id}
+    value={mixed || typeof value !== "string" ? "" : value}
+    placeholder={mixed ? t("editor:properties.mixed") : ""}
+    onchange={(event) => onchange((event.currentTarget as HTMLTextAreaElement).value)}
+  ></textarea>
+{:else}
+  <input
+    {id}
+    type="text"
+    value={mixed || typeof value !== "string" ? "" : value}
+    placeholder={mixed ? t("editor:properties.mixed") : ""}
+    onchange={(event) => onchange((event.currentTarget as HTMLInputElement).value)}
+  />
+{/if}
+
+<style>
+  input[type="number"],
+  input[type="text"],
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 3px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+  }
+  input[type="number"] {
+    width: 5.5rem;
+  }
+  .mixed,
+  .unit {
+    color: #64748b;
+  }
+</style>

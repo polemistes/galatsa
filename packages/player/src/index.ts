@@ -11,11 +11,7 @@ export * from "./core.ts";
 export { keyAction, type KeyAction, type PlayerKey } from "./keys.ts";
 export { Stage, type StageOptions } from "./stage.ts";
 export { DOUBLE_CLICK_MS, DOUBLE_CLICK_SLOP } from "./clicks.ts";
-export {
-  mountPlayer,
-  type MountedPlayer,
-  type PlayerOptions,
-} from "./player.ts";
+export { mountPlayer, type MountedPlayer, type PlayerOptions } from "./player.ts";
 export { NOTES_PICTURE_WIDTH, notesPictures, upcomingText } from "./notes.ts";
 export { playerMessages } from "./messages/index.ts";
 export {

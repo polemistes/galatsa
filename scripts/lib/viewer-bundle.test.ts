@@ -96,19 +96,23 @@ const LIMIT = 100_000;
  * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
  * background (docs/adr/0021) took the whole player to 352 kB, and slides
  * that follow any element and the overview slide (docs/adr/0020) with
- * them to 363 kB (the core 175 kB). Elements shown one at a time, the
- * overview and the zoom as detours, and pictures in the notes
- * (docs/adr/0024) took the core to 190 kB and the whole player to 394 kB
- * (measured 2026-11-30: 190 020 and 394 278 bytes; the bundle without the
- * player 99 815, of which the path panel's new texts are 1.2 kB): the
- * presentation's and the camera's new states are 13 kB of the core, and the
- * renderer's thumbnails, which draw the notes' pictures, 12 kB of the whole
- * player. With the frame styles (docs/adr/0022) the whole player is 399 kB
- * (398 941 bytes). The ceilings are 195 kB and 410 kB until the budget is
- * decided.
+ * them to 363 kB; frame styles (docs/adr/0022) and text styles
+ * (docs/adr/0023: the document's settings for element types, the styles,
+ * layouts kept without their colour) took the core to 175.7 kB and the
+ * whole player to 371.7 kB (measured 2026-12-01), and the ceilings were
+ * raised to 180 kB and 380 kB. Elements shown one at a time, the overview
+ * and the zoom as detours, and pictures in the notes (docs/adr/0024) took
+ * the core to 178.8 kB and the whole player to 393.8 kB (measured
+ * 2026-12-01: 178 828 and 393 803 bytes; the bundle without the player
+ * 88 623): the presentation's and the camera's new states are about 13 kB
+ * of the core, and the renderer's thumbnails, which draw the notes'
+ * pictures, about 12 kB of the whole player. The routes extension's texts
+ * (12 kB, the path panel's and its commands') left the viewing part then,
+ * since a viewer shows none of them, which took all three bundles down by
+ * as much. The ceilings are 185 kB and 400 kB until the budget is decided.
  */
-const PLAYER_CORE_CEILING = 195_000;
-const PLAYER_CEILING = 410_000;
+const PLAYER_CORE_CEILING = 185_000;
+const PLAYER_CEILING = 400_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

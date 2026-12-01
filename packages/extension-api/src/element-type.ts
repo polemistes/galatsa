@@ -5,7 +5,7 @@
 // properties, text editing, capabilities) is in element-editing.ts, in the
 // editing entry. See docs/adr/0005-extension-interface.md, section 3.
 
-import type { AssetId, ElementData, ElementId, Point, Rect } from "@galatsa/core";
+import type { AssetId, ElementData, ElementId, Json, Point, Rect } from "@galatsa/core";
 import type { DrawContext } from "./draw.ts";
 import type { Label } from "./ids.ts";
 
@@ -17,6 +17,50 @@ import type { Label } from "./ids.ts";
  * its default (section 3.8).
  */
 export type DataReport = (path: string, problem: string) => void;
+
+/**
+ * Read access to the document's settings (docs/adr/0001: plain JSON under
+ * keys "<owner>.<name>"): the value of a key, or undefined where the document
+ * has none. What an element type's `read` gets to resolve what the document
+ * defines once for many elements (the text styles, docs/adr/0023).
+ */
+export type DocumentSettings = (key: string) => Json | undefined;
+
+/** No settings: every key reads as undefined, so a type reads its defaults. */
+export const NO_SETTINGS: DocumentSettings = () => undefined;
+
+/**
+ * Whether a setting key is one of those a type says its `read` reads
+ * (`ElementTypeView.settings`): equal to one, or under one that ends in ".".
+ */
+export function readsSetting(prefixes: readonly string[], key: string): boolean {
+  return prefixes.some((p) => (p.endsWith(".") ? key.startsWith(p) : key === p));
+}
+
+/**
+ * The settings a type gets: only those under the keys it lists in
+ * `settings`, so that a type cannot read what the host would not draw it
+ * again for; every other key reads as undefined.
+ */
+export function typeSettings(
+  view: { readonly settings?: readonly string[] | undefined },
+  settings: DocumentSettings,
+): DocumentSettings {
+  const prefixes = view.settings;
+  if (prefixes === undefined || prefixes.length === 0) return NO_SETTINGS;
+  return (key) => (readsSetting(prefixes, key) ? settings(key) : undefined);
+}
+
+/**
+ * A setting's value as a reader may keep it: a copy of an object or an
+ * array, so that no reader changes what the document holds.
+ */
+export function settingValue(value: unknown): Json | undefined {
+  if (value === undefined) return undefined;
+  return value !== null && typeof value === "object"
+    ? (JSON.parse(JSON.stringify(value)) as Json)
+    : (value as Json);
+}
 
 /** The envelope facts an element type needs to draw and hit-test an element. */
 export interface ElementBox {
@@ -52,9 +96,35 @@ export interface ElementTypeView<M> {
    * this definition's; newer elements never reach `read` (they are drawn as
    * placeholders). Data that reads without reports is valid: the editor uses
    * this to check data before a command writes it. Pure, so the result may be
-   * cached until the element's data changes.
+   * cached until the element's data, or a document setting it reads, changes.
+   *
+   * `settings` are the document's settings (docs/adr/0023), for a
+   * type whose look the document defines once for many elements; a type that
+   * reads them lists the keys in `settings`. Absent (a caller with no
+   * document): every setting reads as its default. A setting never makes
+   * the data invalid, so a reader reports only what is wrong with `data`.
    */
-  read(data: ElementData, typeVersion: number, report: DataReport): M;
+  read(
+    data: ElementData,
+    typeVersion: number,
+    report: DataReport,
+    settings?: DocumentSettings,
+  ): M;
+
+  /**
+   * The document settings `read` reads: keys, or prefixes ending in "."
+   * ("galatsa.text.style."). When one changes, a host reads and draws the
+   * elements of this type again, as if their data had changed. Without it,
+   * `read` reads no settings.
+   */
+  readonly settings?: readonly string[];
+
+  /**
+   * The keys of `settings` one element reads now, so that a change of a
+   * setting draws again only the elements it reaches (a text reads its own
+   * style's). Default: all of `settings`.
+   */
+  settingsOf?(model: M): readonly string[];
 
   /** Draws the element in its local box. Pure: everything comes from the model and the box. */
   draw(model: M, ctx: DrawContext, box: ElementBox): void;

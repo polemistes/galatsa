@@ -8,7 +8,7 @@ import type { TextRun } from "@galatsa/core";
 import { describe, expect, it } from "vitest";
 import { CanvasState } from "./canvas.ts";
 import { CanvasDrawContext } from "./draw-context.ts";
-import { parseRichText } from "./rich-text.ts";
+import { fontPrefix, parseRichText } from "./rich-text.ts";
 import { RecordingContext } from "./test-support.ts";
 import { DEFAULT_FAMILIES, estimateMeasurer, LayoutCache, layoutText } from "./text.ts";
 import { diffText, transformEdit } from "./text-edit.ts";
@@ -54,10 +54,32 @@ describe("rich text", () => {
       ],
     });
     expect(rich.paragraphs[0]!.runs).toEqual([
-      { text: "a", bold: true, italic: false, color: null },
+      { text: "a", bold: true, italic: null, color: null },
       { text: "b", bold: true, italic: true, color: "#f00" },
     ]);
     expect(rich.paragraphs.map((p) => p.marker)).toEqual(["1.", "2.", "•", null, "1."]);
+  });
+
+  it("reads false as regular or upright in a bold or italic style (docs/adr/0023)", () => {
+    const rich = parseRichText({
+      $y: "text",
+      delta: [
+        { insert: "a" },
+        { insert: "b", attributes: { bold: false, italic: false } },
+      ],
+    });
+    const [a, b] = rich.paragraphs[0]!.runs;
+    const style = {
+      fontFamily: "sans",
+      fontSize: 10,
+      color: "#000",
+      align: "left" as const,
+      bold: true,
+      italic: true,
+    };
+    expect(fontPrefix(style, a)).toBe("italic 700 ");
+    expect(fontPrefix(style, b)).toBe("400 ");
+    expect(fontPrefix({ ...style, bold: false, italic: false }, a)).toBe("400 ");
   });
 });
 

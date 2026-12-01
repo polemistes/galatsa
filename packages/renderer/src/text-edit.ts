@@ -681,8 +681,8 @@ export class DomTextEditSession implements PlacedTextEditSession {
         const b = Math.min(to, at + run.text.length);
         if (b > a) {
           let t = escape(run.text.slice(a - at, b - at));
-          if (run.italic) t = `<i>${t}</i>`;
-          if (run.bold) t = `<b>${t}</b>`;
+          if (run.italic ?? this.#style.italic === true) t = `<i>${t}</i>`;
+          if (run.bold ?? this.#style.bold === true) t = `<b>${t}</b>`;
           html += t;
         }
         at += run.text.length;

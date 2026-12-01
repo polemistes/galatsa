@@ -38,6 +38,7 @@ import {
   dataProblems,
   frameDataProblems,
   defineCommand,
+  fitElementSize,
   type CommandContext,
 } from "@galatsa/extension-api/editing";
 import {
@@ -255,6 +256,10 @@ function pasteInto(
   target: { parent: ElementId | null; dx: number; dy: number },
 ): PasteOutcome {
   const result = pasteFragment(ctx.doc, fragment, target);
+  // Pasted into another document, an element may look otherwise there (a
+  // text in that document's styles, docs/adr/0023): its type fits it, in the
+  // same undo step.
+  for (const id of result.ids.values()) fitElementSize(ctx, id);
   const ids = fragment.roots.map((id) => result.ids.get(id)!);
   ctx.services.selection.set(ids);
   return { ids, assets: result.assets };

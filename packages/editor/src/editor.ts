@@ -21,8 +21,10 @@ import {
 } from "@galatsa/core";
 import {
   createUndoManager,
+  edit,
   detachLiveResolver,
   liveResolver,
+  roots,
   trackWork,
   type DocumentUndoManager,
 } from "@galatsa/core/ydoc";
@@ -52,7 +54,7 @@ import type {
   SpacePoint,
   ToolPointerEvent,
 } from "@galatsa/extension-api/editing";
-import { isBackground } from "@galatsa/extension-api/editing";
+import { fitElementSize, isBackground } from "@galatsa/extension-api/editing";
 import {
   BASICS,
   frameAt,
@@ -102,7 +104,7 @@ import {
   type Platform,
 } from "./keymap.ts";
 import { projectedContext, type Projection } from "./overlay.ts";
-import { EditorScene } from "./scene-source.ts";
+import { EditorScene, elementsReading } from "./scene-source.ts";
 import {
   createServices,
   topLevel,
@@ -125,6 +127,12 @@ import {
 
 /** Runs `frame` before the next repaint; returns how to cancel it. */
 export type FrameScheduler = (frame: () => void) => () => void;
+
+/**
+ * The origin of what the editor fits after another user's change, or once
+ * fonts have loaded (docs/adr/0023): work, but not an undo step.
+ */
+export const FIT_ORIGIN = "galatsa:fit";
 
 export interface EditorOptions {
   /** The document to edit. Work tracking is attached to it before anything else. */
@@ -301,6 +309,8 @@ export class Editor {
   /** The context menu (right click), drawn by the interface. */
   readonly contextMenu = new ContextMenu();
   #disposed = false;
+  /** Elements to fit again when the fonts have loaded (`fontsLoaded`). */
+  readonly #measureAgain = new Set<ElementId>();
   #version = 0;
   #inputEnabled = true;
   /** The camera controls (anchoring, zoom, pan, the hand). */
@@ -381,6 +391,7 @@ export class Editor {
         this.invalidate();
       },
       textEditing: domTextEditing,
+      onFontsLoaded: () => this.fontsLoaded(),
     });
     this.renderer.setScene(this.scene);
     this.renderer.setCamera(this.#state.camera);
@@ -408,6 +419,28 @@ export class Editor {
         this.invalidate();
       }),
     );
+    // Elements whose look the document's settings define (the text styles,
+    // docs/adr/0023) are read and drawn again when those settings change, as
+    // if their own data had.
+    const settingsMap = roots(doc).settings;
+    const settingsChanged = (event: Y.YMapEvent<unknown>): void => {
+      const ids = elementsReading(doc, this.live, options.host, event.keysChanged);
+      if (ids.length > 0) {
+        this.renderer.applyChanges(ids);
+        this.textEdit?.documentChanged(ids);
+        this.invalidate();
+      }
+      // A change from another user: the elements here that it reaches are
+      // fitted to how they look now (a text made or moved to a style here
+      // while the style was changed there), deleted ones too, as they may
+      // come back with an undo. Not an undo step of this user's.
+      if (!event.transaction.local) {
+        const keys = [...event.keysChanged];
+        queueMicrotask(() => this.#fitAfterRemote(keys));
+      }
+    };
+    settingsMap.observe(settingsChanged);
+    this.#cleanup.push(() => settingsMap.unobserve(settingsChanged));
     // Overlays show what the live resolver does not report (stops, routes):
     // any change to the document draws them again (docs/adr/0013).
     const documentChanged = (): void => {
@@ -453,6 +486,7 @@ export class Editor {
           set: (key, value) => this.settings.set(rawSetting(key), value),
         },
         isBackground: (id) => isBackground({ doc: this.doc }, id),
+        measureAgain: (id) => this.#measureAgain.add(id),
         text: {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),
@@ -1340,6 +1374,47 @@ export class Editor {
   previewBackground(fill: Fill | null | undefined): void {
     this.#backgroundPreview = fill;
     this.#syncBackground();
+  }
+
+  /**
+   * Fits the elements that read these settings to how they look now
+   * (`fitElementSize`, docs/adr/0023), with an origin the undo manager does
+   * not track: what another user's change of a setting made of them here.
+   * The deleted ones too: an undo may bring them back.
+   */
+  #fitAfterRemote(keys: readonly string[]): void {
+    if (this.#disposed) return;
+    const ids = elementsReading(this.doc, this.live, this.host, keys, { gone: true });
+    if (ids.length === 0) return;
+    const env = { ...this.environment(), extensions: this.host };
+    edit(
+      this.doc,
+      () => {
+        for (const id of ids) fitElementSize(env, id, { origin: FIT_ORIGIN });
+      },
+      { origin: FIT_ORIGIN },
+    );
+  }
+
+  /**
+   * The renderer's fonts have loaded: the elements whose text was measured
+   * before they had (a fit of a text in a font not loaded yet) are fitted
+   * again with them, not as an undo step (docs/adr/0023).
+   */
+  fontsLoaded(): void {
+    if (this.#disposed || this.#measureAgain.size === 0) return;
+    const ids = [...this.#measureAgain];
+    this.#measureAgain.clear();
+    const env = { ...this.environment(), extensions: this.host };
+    edit(
+      this.doc,
+      () => {
+        for (const id of ids)
+          if (this.live.get(id) !== undefined)
+            fitElementSize(env, id, { origin: FIT_ORIGIN });
+      },
+      { origin: FIT_ORIGIN },
+    );
   }
 
   /** Gives the renderer and the thumbnails the background now. */

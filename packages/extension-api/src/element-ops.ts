@@ -29,10 +29,16 @@ import {
   valueFromY,
   yLookup,
   type NewElement,
+  type OpOptions,
 } from "@galatsa/core/ydoc";
 import * as Y from "yjs";
 import type { CommandContext } from "./command.ts";
-import type { AnyElementView } from "./element-type.ts";
+import {
+  settingValue,
+  typeSettings,
+  type AnyElementView,
+  type DocumentSettings,
+} from "./element-type.ts";
 import type { ElementCapabilities, RegisteredElementType } from "./element-editing.ts";
 import { BACKGROUND_SLOT } from "./fill.ts";
 import type { ElementFacts } from "./host.ts";
@@ -119,6 +125,60 @@ export function readData(ctx: Pick<CommandContext, "doc">, id: ElementId): Eleme
     });
   }
   return out;
+}
+
+/**
+ * The document's settings as an element type's `read` takes them
+ * (docs/adr/0023): read live, so a reader always sees the document now.
+ */
+export function documentSettings(ctx: Pick<CommandContext, "doc">): DocumentSettings {
+  const settings = roots(ctx.doc).settings;
+  return (key) => settingValue(settings.get(key));
+}
+
+/**
+ * Fits an element to how it looks now, with its type's `fitSize`
+ * (docs/adr/0023): after a paste into a document whose settings it reads, or
+ * a change of those settings. True if its size changed. Elements of types
+ * without `fitSize`, groups and placeholders keep their size.
+ */
+export function fitElementSize(
+  env: Pick<CommandContext, "doc" | "extensions" | "services">,
+  id: ElementId,
+  options?: OpOptions,
+): boolean {
+  let facts: ElementFacts;
+  try {
+    facts = elementFacts(env, id);
+  } catch {
+    return false;
+  }
+  const type = env.extensions.elementType(facts.type);
+  const fit = type?.editing?.fitSize;
+  if (type === undefined || fit === undefined) return false;
+  if (facts.typeVersion > type.view.typeVersion) return false;
+  const size = roots(env.doc).elements.get(id)?.get("size") as
+    { w: number; h: number } | undefined;
+  if (size === undefined || !(size.w >= 0) || !(size.h >= 0)) return false;
+  let next: { w: number; h: number } | undefined;
+  try {
+    const model = type.view.read(
+      readData(env, id),
+      facts.typeVersion,
+      () => {},
+      typeSettings(type.view, documentSettings(env)),
+    );
+    next = fit.call(type.editing, model, { id, w: size.w, h: size.h }, env.services);
+  } catch {
+    return false;
+  }
+  if (next === undefined || !(next.w >= 0) || !(next.h >= 0)) return false;
+  if (!Number.isFinite(next.w) || !Number.isFinite(next.h)) return false;
+  const close = (a: number, b: number): boolean =>
+    Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 1e-9;
+  if (close(next.w, size.w) && close(next.h, size.h)) return false;
+  resizeElement(env.doc, id, next.w, next.h, options);
+  return true;
 }
 
 export type NewTypedElement = Omit<

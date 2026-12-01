@@ -14,7 +14,7 @@ The document model has had stops and routes from the start ([0001](0001-document
 
 ### A built-in extension
 
-Routes and stops are a built-in extension, `galatsa.routes` (`packages/extensions/routes`), written against the same interface as the other extensions ([0005](0005-extension-interface.md)): commands, a custom panel and an overlay. Its viewing part carries only its messages: a viewer has nothing of it to draw, since playing routes is the player's. It has an entry of its own, `@galatsa/extension-routes/view`, which imports no panel, no editor and no commands; the viewer bundle test loads it and checks that. The panel needs `@galatsa/editor` only for types (`PanelProps`); its translations follow the language through a small helper of its own.
+Routes and stops are a built-in extension, `galatsa.routes` (`packages/extensions/routes`), written against the same interface as the other extensions ([0005](0005-extension-interface.md)): commands, a custom panel and an overlay. Its viewing part carries only its identity: a viewer has nothing of it to draw, since playing routes is the player's, and shows none of its texts, which are the editing part's (`EditExtension.messages`; since [0024](0024-one-at-a-time-overview-and-zoom.md), when the path panel's texts grew). It has an entry of its own, `@galatsa/extension-routes/view`, which imports no panel, no editor and no commands; the viewer bundle test loads it and checks that. The panel needs `@galatsa/editor` only for types (`PanelProps`); its translations follow the language through a small helper of its own.
 
 ### Commands
 

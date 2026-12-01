@@ -16,15 +16,23 @@ import {
   envelopeField,
   type ElementData,
   type ElementId,
+  type Json,
   type LiveResolver,
   type Point,
 } from "@galatsa/core";
 import { roots } from "@galatsa/core/ydoc";
 import {
+  documentSettings,
   readData,
   type ElementPreview,
   type PreviewChanges,
 } from "@galatsa/extension-api/editing";
+import {
+  readsSetting,
+  settingValue,
+  typeSettings,
+  type ViewHost,
+} from "@galatsa/extension-api";
 import type { SceneElement, SceneSource } from "@galatsa/renderer";
 import * as Y from "yjs";
 
@@ -146,4 +154,62 @@ export class EditorScene implements SceneSource {
         record.rot !== undefined && preview.rot !== undefined ? preview.rot : record.rot,
     };
   }
+
+  /** A document setting (docs/adr/0023), as plain JSON. */
+  setting(key: string): Json | undefined {
+    return settingValue(roots(this.#doc).settings.get(key));
+  }
+}
+
+/**
+ * The elements that read any of these document settings, as their types say
+ * (`ElementTypeView.settings`, and `settingsOf` for each element, docs/adr/0023):
+ * what is drawn again when the settings change. Gone elements are left out,
+ * unless `gone` says to keep the deleted ones (not purged): they may come
+ * back with an undo.
+ */
+export function elementsReading(
+  doc: Y.Doc,
+  live: LiveResolver,
+  host: ViewHost,
+  keys: Iterable<string>,
+  options: { readonly gone?: boolean } = {},
+): ElementId[] {
+  const changed = [...keys];
+  const types = new Set<string>();
+  for (const registered of host.elementViews()) {
+    const reads = registered.definition.settings;
+    if (reads !== undefined && changed.some((key) => readsSetting(reads, key)))
+      types.add(registered.id);
+  }
+  if (types.size === 0) return [];
+  const settings = documentSettings({ doc });
+  const out: ElementId[] = [];
+  for (const [id, map] of roots(doc).elements.entries()) {
+    if (!(map instanceof Y.Map)) continue;
+    const type: unknown = map.get("type");
+    if (typeof type !== "string" || !types.has(type)) continue;
+    if (live.get(id) === undefined || map.get("purged") === true) continue;
+    if (live.isGone(id) && options.gone !== true) continue;
+    const view = host.elementView(type);
+    if (view?.settingsOf !== undefined) {
+      try {
+        const facts = {
+          type,
+          typeVersion: envelopeField.typeVersion(map.get("typeVersion"), new Problems(0)),
+        };
+        const read = host.read(
+          { ...facts, data: readData({ doc }, id) },
+          typeSettings(view, settings),
+        );
+        if (read === undefined) continue;
+        const reads = view.settingsOf(read.model);
+        if (!changed.some((key) => readsSetting(reads, key))) continue;
+      } catch {
+        // An element that cannot be read is drawn again, to be safe.
+      }
+    }
+    out.push(id);
+  }
+  return out;
 }
