@@ -41,6 +41,12 @@ export interface MenuEntry {
   readonly enabled: boolean;
   /** Entries of one group stand together; groups are separated. */
   readonly group: number;
+  /**
+   * For a command that switches something on and off (`active`): whether it
+   * is on now, shown with a check mark, as the toolbar over the selection
+   * shows it pressed. Absent for the others.
+   */
+  readonly checked?: boolean;
   run(): void;
 }
 
@@ -203,6 +209,9 @@ export function menuEntries(editor: Editor, clipboard: MenuClipboard): MenuEntry
       label: menu.label ?? entry.definition.label,
       enabled: true,
       group: 6 + groups.indexOf(menu.group ?? entry.id),
+      ...(entry.definition.active !== undefined
+        ? { checked: editor.host.commands.isActive(entry.id, env) }
+        : {}),
       run: () => {
         editor.runFromShortcut(entry.id);
       },

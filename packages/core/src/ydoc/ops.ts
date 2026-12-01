@@ -30,6 +30,7 @@ import {
   MAX_SHIFTS,
   checked,
   readAsset,
+  readBuildStep,
   readElement,
   readJson,
   readRoute,
@@ -844,6 +845,7 @@ export function addStop(
         view: init.view,
         notes: { $y: "text", delta: init.notes ?? [] },
         visibility: {},
+        builds: {},
         transition: null,
         rev: {},
         deleted: { [action]: { seen: { [id]: "" } } },
@@ -934,6 +936,72 @@ export function setVisibility(
     }
     if (change === null) (visibility as Y.Map<unknown>).delete(element);
     else (visibility as Y.Map<unknown>).set(element, cloneJson(change));
+  });
+}
+
+function buildsMap(stop: Y.Map<unknown>): Y.Map<unknown> {
+  let builds = stop.get("builds");
+  if (!(builds instanceof Y.Map)) stop.set("builds", (builds = new Y.Map<unknown>()));
+  return builds as Y.Map<unknown>;
+}
+
+function buildList(builds: Y.Map<unknown>, except?: ElementId): Ordered[] {
+  return sortOrdered(
+    [...builds.entries()]
+      .filter(([id]) => id !== except)
+      .map(([id, step]) => {
+        const order = (step as { order?: unknown } | null)?.order;
+        return { id, order: typeof order === "string" ? order : "" };
+      }),
+  );
+}
+
+/**
+ * Makes an element one the stop shows by itself (section 6.4), at `index`
+ * among the stop's other builds (default: last). An element that is a build
+ * of the stop already is moved there, and keeps its `ext`.
+ */
+export function setBuild(
+  doc: Y.Doc,
+  stop: StopId,
+  element: ElementId,
+  options?: OpOptions & { index?: number; ext?: JsonExt },
+): void {
+  checkId(element, "element id");
+  prepare(doc, options);
+  // Re-keys the builds if their order keys have grown long.
+  const stored = stopMap(doc, stop).get("builds");
+  if (stored instanceof Y.Map) {
+    const builds = stored as Y.Map<unknown>;
+    rebalance(doc, buildList(builds), (id, order) => {
+      const step = builds.get(id);
+      if (typeof step === "object" && step !== null) builds.set(id, { ...step, order });
+    });
+  }
+  transact(doc, options, () => {
+    const builds = buildsMap(stopMap(doc, stop));
+    const others = buildList(builds, element);
+    const current = builds.get(element);
+    const raw: Record<string, unknown> = {
+      ...(typeof current === "object" && current !== null ? current : {}),
+      order: keyAt(others, options?.index ?? others.length, options?.random),
+    };
+    if (options?.ext) raw.ext = options.ext;
+    builds.set(element, cloneJson(checked("build", (p) => readBuildStep(raw, p))));
+  });
+}
+
+/** The element is no longer shown by itself at the stop. */
+export function removeBuild(
+  doc: Y.Doc,
+  stop: StopId,
+  element: ElementId,
+  options?: OpOptions,
+): void {
+  checkId(element, "element id");
+  transact(doc, options, () => {
+    const builds = stopMap(doc, stop).get("builds");
+    if (builds instanceof Y.Map) (builds as Y.Map<unknown>).delete(element);
   });
 }
 

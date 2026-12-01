@@ -68,6 +68,7 @@ export function stop(view: StopView, more: Partial<Stop> = {}): Stop {
     view,
     notes: { $y: "text", delta: [] },
     visibility: {},
+    builds: {},
     transition: null,
     rev: { w: 1 },
     deleted: {},
@@ -169,58 +170,72 @@ function sameHidden(a: Shot["hidden"], b: Shot["hidden"]): boolean {
 const SAME_VIEW = 0.02;
 
 /**
+ * A view that changed what it hides shows as this much more of the screen's
+ * light changing hands than the pictures' views alone explain. A fade between
+ * two pictures of one view moves light too, but a little at a time.
+ */
+const POP = 0.05;
+
+/**
  * How far apart two pictures are, between 0 (the same) and about 1 (nothing in
  * common). Two single views: their gap on screen (0 to 1 and beyond).
  * Otherwise the share of the screen's light that changed hands between the
  * views shown (a cross-fade moving on), plus how far the views that stayed
- * moved. `popped` says that a view that stayed changed what is hidden in it.
+ * moved; `shift` is that last part alone. `popped` says that a view that
+ * stayed changed what is hidden in it at once: the change is explained much
+ * better when a view may change what it hides than when it may not (a view
+ * fading between two states of what it hides is not that).
  */
 export function pictureGap(
   resolver: Resolver,
   a: Picture,
   b: Picture,
   width: number,
-): { gap: number; popped: boolean } {
+): { gap: number; popped: boolean; shift: number } {
   const la = layers(a);
   const lb = layers(b);
-  if (la.length === 1 && lb.length === 1)
-    return {
-      gap: viewGap(resolver, la[0]!.view, lb[0]!.view, width),
-      popped: !sameHidden(la[0]!.hidden, lb[0]!.hidden),
+  if (la.length === 1 && lb.length === 1) {
+    const gap = viewGap(resolver, la[0]!.view, lb[0]!.view, width);
+    return { gap, popped: !sameHidden(la[0]!.hidden, lb[0]!.hidden), shift: gap };
+  }
+  /**
+   * The pairing of the views of the two pictures that explains the change
+   * best; with `alike`, only views that hide the same elements are paired.
+   */
+  const explain = (alike: boolean): { gap: number; shift: number } => {
+    let best = { gap: Infinity, shift: 0 };
+    const pair = (
+      i: number,
+      used: readonly Layer[],
+      moved: number,
+      shifted: number,
+    ): void => {
+      const p = la[i];
+      if (p === undefined) {
+        for (const q of lb) if (!used.includes(q)) moved += q.weight;
+        const gap = moved / 2 + shifted;
+        if (gap < best.gap) best = { gap, shift: shifted };
+        return;
+      }
+      pair(i + 1, used, moved + p.weight, shifted);
+      for (const q of lb) {
+        if (used.includes(q)) continue;
+        if (alike && !sameHidden(p.hidden, q.hidden)) continue;
+        const gap = viewGap(resolver, p.view, q.view, width);
+        if (gap >= SAME_VIEW) continue;
+        pair(
+          i + 1,
+          [...used, q],
+          moved + Math.abs(p.weight - q.weight),
+          shifted + gap * Math.min(p.weight, q.weight),
+        );
+      }
     };
-  // The pairing of the views of the two pictures that explains the change best.
-  let best = { gap: Infinity, popped: false };
-  const pair = (
-    i: number,
-    used: readonly Layer[],
-    moved: number,
-    shifted: number,
-    popped: boolean,
-  ): void => {
-    const p = la[i];
-    if (p === undefined) {
-      for (const q of lb) if (!used.includes(q)) moved += q.weight;
-      const gap = moved / 2 + shifted;
-      if (gap < best.gap) best = { gap, popped };
-      return;
-    }
-    pair(i + 1, used, moved + p.weight, shifted, popped);
-    for (const q of lb) {
-      if (used.includes(q)) continue;
-      const gap = viewGap(resolver, p.view, q.view, width);
-      if (gap >= SAME_VIEW) continue;
-      const shared = Math.min(p.weight, q.weight);
-      pair(
-        i + 1,
-        [...used, q],
-        moved + Math.abs(p.weight - q.weight),
-        shifted + gap * shared,
-        popped || (!sameHidden(p.hidden, q.hidden) && shared > 0),
-      );
-    }
+    pair(0, [], 0, 0);
+    return best;
   };
-  pair(0, [], 0, 0, false);
-  return best;
+  const best = explain(false);
+  return { ...best, popped: explain(true).gap - best.gap > POP };
 }
 
 /** Every view of a picture is a usable camera. */

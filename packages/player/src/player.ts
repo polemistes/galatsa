@@ -2,20 +2,32 @@
 
 // The player in a page: the stage, the keyboard, clickers, the mouse and
 // touch, full screen, the laser pointer, the black screen, the list of stops
-// and routes, and the presenter's notes, around a presentation
+// and routes, the overview and the zoom to an element (detours from the
+// route), and the presenter's notes, around a presentation
 // (presentation.ts). The editor presents the open document with this, and a
 // player of its own is the same code over a document read from a file. Plain
 // DOM: no framework, and only the viewing parts of the extensions. See
 // docs/adr/0015-presentation.md.
 
-import type { CameraView, ElementId, RouteId } from "@galatsa/core";
+import {
+  isBackgroundEnvelope,
+  type CameraView,
+  type ElementId,
+  type RouteId,
+} from "@galatsa/core";
 import { DEFAULT_BACKGROUND, type Fill, type ViewHost } from "@galatsa/extension-api";
 import {
   watchSystemReducedMotion,
   type ComfortPreferences,
 } from "@galatsa/extension-transitions";
 import type { I18n } from "@galatsa/i18n";
-import type { ImageSource, SceneAssets, SceneSource } from "@galatsa/renderer";
+import {
+  Thumbnails,
+  type ImageSource,
+  type SceneAssets,
+  type SceneSource,
+} from "@galatsa/renderer";
+import { Clicks } from "./clicks.ts";
 import { isReloadKey, keyAction, type KeyAction } from "./keys.ts";
 import { playerMessages } from "./messages/index.ts";
 import type { PresentationSource } from "./model.ts";
@@ -93,9 +105,9 @@ border-radius:50%;background:#ff2a2a;pointer-events:none;
 box-shadow:0 0 6px 3px rgba(255,42,42,.7),0 0 18px 8px rgba(255,42,42,.35)}
 .gp-status{position:absolute;left:16px;top:16px;max-width:60%;padding:6px 10px;border-radius:6px;
 background:rgba(17,24,39,.85);pointer-events:none}
-.gp-bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;
-max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center;padding:6px;border-radius:10px;
-background:rgba(17,24,39,.9);transition:opacity .2s}
+.gp-bar{position:absolute;left:8px;right:8px;bottom:16px;margin:0 auto;width:fit-content;
+box-sizing:border-box;display:flex;gap:4px;max-width:calc(100% - 16px);flex-wrap:wrap;
+justify-content:center;padding:6px;border-radius:10px;background:rgba(17,24,39,.9);transition:opacity .2s}
 .gp-idle .gp-bar{opacity:0;pointer-events:none}
 .gp-bar button,.gp-list button,.gp-list select{font:inherit;color:inherit;
 background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:6px;
@@ -268,12 +280,32 @@ function start(
 
   const blank = el("div", "gp-blank", root);
   blank.hidden = true;
-  // A click or a tap lifts the black screen, and does nothing else.
+  // A click or a tap lifts the black screen, and does nothing else: a second
+  // click in the limit of a double click does nothing either (it would go on).
+  /** The mouse button that lifted the black screen, until it is released. */
+  let lifted: { id: number; at: { x: number; y: number } } | null = null;
   blank.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     blank.hidden = true;
     root.focus({ preventScroll: true });
+    if (e.pointerType !== "mouse") {
+      clicks.flush();
+      return;
+    }
+    lifted = { id: e.pointerId, at: point(e) };
+    clicks.spend(lifted.at);
   });
+  // The limit counts from the release, as it does between two clicks.
+  listen(
+    doc,
+    "pointerup",
+    (e: PointerEvent) => {
+      if (lifted === null || e.pointerId !== lifted.id) return;
+      clicks.spend(lifted.at);
+      lifted = null;
+    },
+    { capture: true },
+  );
   const dot = el("div", "gp-laser", root);
   dot.hidden = true;
   const status = el("div", "gp-status", root);
@@ -338,6 +370,12 @@ function start(
   const positionButton = button("gp-position", "", withKey(t("stops"), "G"), "list");
   const nextButton = button("gp-next", "›", withKey(t("next"), "→"), "next");
   const backButton = button("gp-back", t("back"), withKey(t("back"), backKey), "back");
+  const overviewButton = button(
+    "gp-overview",
+    t("overview"),
+    withKey(t("overview"), "O"),
+    "overview",
+  );
   const laserButton = button(
     "gp-laser-toggle",
     t("laser"),
@@ -394,6 +432,8 @@ function start(
 
   let laser = false;
   let notes: NotesView | null = null;
+  /** Draws the pictures of the notes, while they are open: as the stage draws. */
+  let pictures: Thumbnails | null = null;
   let started = win.performance.now();
   let wasRoaming = presentation.state.phase === "roaming";
 
@@ -469,15 +509,19 @@ function start(
 
   const update = (): void => {
     const state = presentation.state;
-    const { steps, position, phase } = state;
+    const { steps, position, phase, built } = state;
     const roaming = phase === "roaming";
     root.dataset["phase"] = phase;
     root.dataset["position"] = String(position);
+    root.dataset["built"] = String(built);
+    root.dataset["detour"] = state.detour ?? "";
     root.dataset["route"] = state.route ?? "";
+    // The position counts stops, not the elements a stop shows one at a time.
     positionButton.textContent = positionText(t, position, steps.length);
-    previousButton.disabled = !roaming && position <= 0;
-    nextButton.disabled = roaming ? position < 0 : position + 1 >= steps.length;
+    previousButton.disabled = !roaming && position <= 0 && built <= 0;
+    nextButton.disabled = roaming ? position < 0 : state.upcoming === null;
     backButton.disabled = !roaming || position < 0;
+    overviewButton.setAttribute("aria-pressed", String(state.detour === "overview"));
     motionButton.setAttribute("aria-pressed", String(state.reducedMotion));
     laserButton.setAttribute("aria-pressed", String(laser));
     notesButton.setAttribute("aria-pressed", String(notes !== null));
@@ -549,6 +593,8 @@ function start(
   const closeNotes = (): void => {
     notes?.close();
     notes = null;
+    pictures?.dispose();
+    pictures = null;
     update();
   };
   const toggleNotes = (): void => {
@@ -558,6 +604,26 @@ function start(
     }
     // A new window takes the browser out of full screen; that is not the end.
     expectLeaving();
+    // The notes' pictures are drawn as the path panel's thumbnails are, with
+    // a renderer of their own: what a stop shows, with what it hides left out.
+    let drawer: Thumbnails | null = null;
+    try {
+      drawer = new Thumbnails({
+        host: options.host,
+        scene: options.scene,
+        ...(options.images ? { images: options.images } : {}),
+        ...(options.assets ? { assets: options.assets } : {}),
+        t: (label, values) => i18n.t(label, values),
+        background: backgroundNow(),
+        // Not while the camera flies or an element fades in: the audience's
+        // picture comes first, and the notes' pictures follow when it rests.
+        busy: () => presentation.moving,
+      });
+    } catch (error) {
+      // Without pictures the notes are still notes.
+      console.error(error);
+    }
+    pictures = drawer;
     notes = openNotes(
       notesPanel,
       {
@@ -573,6 +639,7 @@ function start(
         onClose: () => {
           if (notes !== null) closeNotes();
         },
+        ...(drawer !== null ? { pictures: drawer } : {}),
       },
       () => win.open("", "galatsa-notes", "popup,width=560,height=680"),
     );
@@ -584,6 +651,8 @@ function start(
   listen(win, "pagehide", () => {
     notes?.close();
     notes = null;
+    pictures?.dispose();
+    pictures = null;
   });
 
   // The screen stays on while presenting, where the browser can keep it on.
@@ -612,8 +681,11 @@ function start(
     win.clearTimeout(idleTimer);
     win.clearTimeout(statusTimer);
     win.clearTimeout(digitsTimer);
+    clicks.dispose();
     notes?.close();
     notes = null;
+    pictures?.dispose();
+    pictures = null;
     if (doc.fullscreenElement === root) void doc.exitFullscreen?.().catch(() => {});
   });
 
@@ -637,6 +709,23 @@ function start(
 
   let digits = "";
   let digitsTimer = 0;
+  /**
+   * The clicks of the mouse on the stage: a single click goes on when the
+   * limit for a double click is out, a double click zooms and never goes on.
+   */
+  const clicks = new Clicks(
+    {
+      now: () => win.performance.now(),
+      later: (ms, work) => win.setTimeout(work, ms),
+      cancel: (handle) => win.clearTimeout(handle as number),
+    },
+    {
+      next: () => {
+        if (!disposed) act("next");
+      },
+      zoom: (at) => zoomTo(at),
+    },
+  );
   const forgetDigits = (): void => {
     win.clearTimeout(digitsTimer);
     if (digits !== "") status.hidden = true;
@@ -644,6 +733,9 @@ function start(
   };
 
   function act(action: KeyAction): void {
+    // A click still waiting for a second one goes on first: inputs are
+    // carried out in the order they came.
+    clicks.flush();
     if (typeof action === "object") {
       digits = (digits + String(action.digit)).slice(-4);
       win.clearTimeout(digitsTimer);
@@ -686,6 +778,9 @@ function start(
       case "list":
         if (list.hidden) openList();
         else closeList();
+        break;
+      case "overview":
+        presentation.overview();
         break;
       case "laser":
         laser = !laser;
@@ -794,6 +889,7 @@ function start(
     // A stop's number and Enter go to that stop, and lift a black screen.
     if (event.key === "Enter" && digits !== "") {
       event.preventDefault();
+      clicks.flush();
       const index = Number(digits) - 1;
       forgetDigits();
       blank.hidden = true;
@@ -838,6 +934,20 @@ function start(
   const pointers = new Map<number, { x: number; y: number }>();
   /** The press that may still be a tap: where it began, and whether it moved or became a pinch. */
   let press: { x: number; y: number; moved: boolean } | null = null;
+  /**
+   * Zooms to the frame or the element at a point of the stage, as a detour
+   * from the route. Nothing on empty canvas, or on a background.
+   */
+  const zoomTo = (at: { x: number; y: number }): void => {
+    const resolver = options.source.resolver;
+    const hit = stage.renderer.hitTest(at.x, at.y, {
+      accept: (id) => {
+        const element = resolver.get(id);
+        return element !== undefined && !isBackgroundEnvelope(element);
+      },
+    });
+    if (hit !== null && presentation.zoomTo(hit)) kick();
+  };
 
   const showDot = (e: PointerEvent): void => {
     if (!laser) return;
@@ -873,9 +983,13 @@ function start(
         if (Math.hypot(at.x - press.x, at.y - press.y) <= TAP_SLOP) return;
         press.moved = true;
       }
+      // A drag: a click still waiting goes on first, so it never takes the
+      // camera back from where the drag leaves it.
+      clicks.flush();
       // With the laser pointer out, a drag points; it does not move the canvas.
       if (!laser) presentation.pan(at.x - last.x, at.y - last.y);
     } else if (pointers.size === 2) {
+      clicks.flush();
       // Two fingers: the point between them stays between them.
       const [a, b] = [...pointers.entries()];
       const other = a![0] === e.pointerId ? b![1] : a![1];
@@ -901,7 +1015,8 @@ function start(
       // The lower edge brings the controls; the left quarter goes back.
       if (pressed.y > height * 0.85) wake();
       else act(pressed.x < width * 0.25 ? "previous" : "next");
-    } else act("next");
+    } else if (blank.hidden) clicks.click(pressed);
+    else act("next");
   };
   surface.addEventListener("pointerup", (e) => lift(e, true));
   surface.addEventListener("pointercancel", (e) => lift(e, false));
@@ -913,6 +1028,7 @@ function start(
     "wheel",
     (e) => {
       e.preventDefault();
+      clicks.flush();
       const { width, height } = stage.screen;
       const action = wheelAction(e, options.navigation ?? "mouse", width, height);
       if (action.kind === "zoom") presentation.zoomAt(point(e), action.factor);
@@ -936,9 +1052,15 @@ function start(
   );
   const stopWatching = options.watch?.((ids) => {
     if (disposed) return;
+    const changed = [...ids];
     stage.setBackground(backgroundNow());
-    stage.changed(ids);
+    stage.changed(changed);
     presentation.documentChanged();
+    // The notes' pictures: the elements are read again, or only what the
+    // pictures show (stops and routes changed).
+    pictures?.setBackground(backgroundNow());
+    if (changed.length > 0) pictures?.changed(changed);
+    else pictures?.refreshAll();
     kick();
   });
   if (stopWatching) undo.push(stopWatching);

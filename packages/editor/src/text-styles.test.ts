@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { Editor } from "./editor.ts";
 import { loadExtensions } from "./extensions.ts";
+import { presentationWatch } from "./present.ts";
 import { elementsReading } from "./scene-source.ts";
 import { testEditor, testI18n } from "./test-support.ts";
 
@@ -172,5 +173,29 @@ describe("text styles in the editor", () => {
     editor.renderer.textHeight = () => ({ height: 1, provisional: false });
     editor.fontsLoaded();
     expect(height(editor, id)).toBeCloseTo(100 * LINE);
+  });
+
+  it("tells a presentation of the texts a change of a style reaches, for the stage and the notes' pictures", async () => {
+    const editor = editorOn(fresh());
+    const titled = title(editor);
+    must<ElementId>(editor, TEXT_COMMANDS.insert, { x: 0, y: 300, text: "b" });
+    const reports: ElementId[][] = [];
+    const stop = presentationWatch(editor)((ids) => reports.push([...ids]));
+    editor.run(TEXT_COMMANDS.changeStyle, {
+      ids: [],
+      key: "title.color",
+      value: "#ff0000",
+    });
+    await settle();
+    expect(reports.length).toBe(1);
+    expect(reports[0]).toContain(titled);
+    stop();
+    editor.run(TEXT_COMMANDS.changeStyle, {
+      ids: [],
+      key: "title.color",
+      value: "#00ff00",
+    });
+    await settle();
+    expect(reports.length).toBe(1);
   });
 });

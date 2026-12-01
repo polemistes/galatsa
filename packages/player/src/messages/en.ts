@@ -9,6 +9,7 @@ export default {
   next: "Next",
   previous: "Previous",
   back: "Back to the slide",
+  overview: "Overview",
   stops: "Slides and paths",
   position: "{number} of {count}",
   "position.none": "No slides",
@@ -37,6 +38,10 @@ export default {
   "notes.title": "Presenter notes",
   "notes.none": "No notes for this slide.",
   "notes.next": "Next: {name}",
+  "notes.next.build": "Next: element {number} of {count} on this slide",
+  "notes.now": "Shown now",
+  "notes.builds":
+    "{count, plural, one {Shown now: {number} of # element} other {Shown now: {number} of # elements}}",
   "notes.last": "This is the last slide.",
   "notes.paused": "Paused, away from the path",
   "notes.clock": "The time is",

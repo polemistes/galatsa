@@ -10,16 +10,32 @@
 //   last stop showed and hid stays, "back" returns to that stop, and "next"
 //   goes on to the stop after it.
 //
+// A stop may show some of its elements one at a time (its builds): the
+// presentation is then at a stop with a number of them shown. "Next" shows
+// one more, fading it in, before the route goes on; "previous" takes one
+// back. A stop is arrived at from the one before with none shown, and from
+// anywhere else (from behind, by a jump) with all of them.
+//
+// A detour takes the camera off the route to show something else: all the
+// content (the overview), or one element. It is roaming with a flight to
+// begin it: "back" returns to the stop, "next" goes on.
+//
 // Every input is accepted in every state and at any time, also in the middle
 // of a transition: the camera (playback.ts) continues from what is on screen,
 // without a jump. See docs/adr/0015-presentation.md.
 
 import {
+  defaultElementPadding,
   hiddenAt,
+  OVERVIEW_PADDING,
   stopRegion,
+  viewRegion,
   type CameraView,
+  type ElementId,
   type Json,
+  type Region,
   type RouteId,
+  type StopView,
 } from "@galatsa/core";
 import {
   readTransitionValue,
@@ -57,6 +73,9 @@ import { Anchor } from "./roam.ts";
 
 export type Phase = "stop" | "moving" | "roaming";
 
+/** Where a detour takes the camera: to all the content, or to one element. */
+export type Detour = "overview" | "element";
+
 export interface PresentationState {
   /** The routes that can be played, in list order. */
   readonly routes: readonly RouteInfo[];
@@ -69,7 +88,20 @@ export interface PresentationState {
    * way to, or, while roaming, the stop shown last. -1 when there is none.
    */
   readonly position: number;
+  /** How many of the builds of the step at `position` are shown (or will be, when the camera is there). */
+  readonly built: number;
   readonly phase: Phase;
+  /**
+   * The detour the camera is on, until the presenter moves it or the route
+   * goes on: the overview or an element. Null on the route, and when the
+   * presenter roams by hand.
+   */
+  readonly detour: Detour | null;
+  /**
+   * What one press of "next" shows: a step and how many of its builds. Null
+   * when "next" does nothing (the end of the route).
+   */
+  readonly upcoming: { readonly position: number; readonly built: number } | null;
   /** Whether the camera moves without motion now (cross-fades only). */
   readonly reducedMotion: boolean;
   /** The presenter's own choice of that for this presentation; null: as set up. */
@@ -114,7 +146,7 @@ export class Presentation {
   readonly #anchor: Anchor;
   readonly #playback: Playback;
   readonly #listeners = new Set<() => void>();
-  readonly #hidden = new Map<number, Hidden>();
+  readonly #hidden = new Map<string, Hidden>();
   #system: boolean;
   #choice: boolean | null = null;
   #sr: StopsAndRoutes;
@@ -123,9 +155,17 @@ export class Presentation {
   #steps: Step[];
   /** The step shown last: where "back" returns to. */
   #at: number;
+  /** How many of its builds are shown. */
+  #atBuilt = 0;
   /** The step the camera is on its way to (while moving). */
   #target: number;
+  /** How many of that step's builds are shown when the camera arrives. */
+  #targetArrive = 0;
+  /** How many are shown a moment after: those asked for on the way fade in then. */
+  #targetBuilt = 0;
   #phase: Phase;
+  /** The detour the camera is on, with what it shows, read again when the screen changes size. */
+  #detour: { readonly kind: Detour; readonly view: StopView } | null = null;
   #state: PresentationState | null = null;
 
   constructor(options: PresentationOptions) {
@@ -146,7 +186,9 @@ export class Presentation {
     this.#phase = this.#at < 0 ? "roaming" : "stop";
     const resolver = this.#source.resolver;
     this.#anchor = new Anchor(resolver);
-    const first = this.#at < 0 ? null : this.#shot(this.#at, options.screen);
+    // The presentation starts as the route arrives at a stop: none of the
+    // stop's builds is shown yet.
+    const first = this.#at < 0 ? null : this.#shot(this.#at, 0, options.screen);
     this.#playback = new Playback({
       view: first?.view ?? options.view ?? ORIGIN,
       hidden: first?.hidden ?? NOTHING,
@@ -172,7 +214,10 @@ export class Presentation {
       route: this.#route,
       steps: this.#steps,
       position: this.#phase === "moving" ? this.#target : this.#at,
+      built: this.#phase === "moving" ? this.#targetBuilt : this.#atBuilt,
       phase: this.#phase,
+      detour: this.#phase === "roaming" ? (this.#detour?.kind ?? null) : null,
+      upcoming: this.#upcoming(),
       reducedMotion: this.#comfort().reducedMotion,
       motionChoice: this.#choice,
     };
@@ -184,6 +229,23 @@ export class Presentation {
     const picture = this.#playback.picture(now);
     this.#settle(now);
     return picture;
+  }
+
+  /** The size of the screen the stops are fitted to. */
+  get screen(): Screen {
+    return this.#playback.screen;
+  }
+
+  /**
+   * What a step of the route shows with `built` of its builds shown: the
+   * region of its stop and what is hidden there. Null when there is no such
+   * step, or its stop shows nothing. For pictures of the stops (the notes).
+   */
+  shown(index: number, built: number): { region: Region; hidden: Hidden } | null {
+    const step = this.#steps[index];
+    if (step === undefined) return null;
+    const region = stopRegion(this.#sr, this.#source.resolver, step.stop);
+    return region === null ? null : { region, hidden: this.#hiddenAt(index, built) };
   }
 
   /**
@@ -212,41 +274,99 @@ export class Presentation {
   // -------------------------------------------------------------------------
 
   /**
-   * The next stop. While roaming: the stop after the one shown last (the
-   * route goes on from where it was left), or back to that stop if it was the
-   * route's last. At the last stop nothing happens.
+   * One step on: the next of the stop's builds, or, when all of them are
+   * shown, the next stop (with none of its builds shown). While roaming: on
+   * from the stop shown last (the route goes on from where it was left), or
+   * back to that stop if nothing comes after it. At the end of the route
+   * nothing happens.
    */
   next(): void {
     this.#settle();
-    const base = this.#phase === "moving" ? this.#target : this.#at;
-    if (base + 1 < this.#steps.length) this.#travel(base + 1);
+    const { index, built } = this.#base();
+    if (built < this.#builds(index)) this.#build(index, built + 1);
+    else if (index + 1 < this.#steps.length) this.#travel(index + 1, 0);
     else if (this.#phase === "roaming") this.back();
   }
 
-  /** The stop before. While roaming: back to the stop shown last. */
+  /**
+   * One step back: the build shown last is taken away, or, when none is
+   * shown, the stop before (with all its builds shown). While roaming: back
+   * to the stop shown last.
+   */
   previous(): void {
     this.#settle();
     if (this.#phase === "roaming") this.back();
     else {
-      const base = this.#phase === "moving" ? this.#target : this.#at;
-      if (base > 0) this.#travel(base - 1);
+      const { index, built } = this.#base();
+      if (built > 0 && index >= 0) this.#build(index, built - 1);
+      else if (index > 0) this.#travel(index - 1, this.#builds(index - 1));
     }
   }
 
-  /** After roaming: back to the stop shown last. Otherwise nothing. */
+  /** After roaming or a detour: back to the stop shown last, as it was left. Otherwise nothing. */
   back(): void {
     this.#settle();
-    if (this.#phase === "roaming" && this.#at >= 0) this.#travel(this.#at);
+    if (this.#phase === "roaming" && this.#at >= 0) this.#travel(this.#at, this.#atBuilt);
   }
 
-  /** Jumps to a step of the route (0 is the first), along that stop's transition. */
+  /**
+   * Jumps to a step of the route (0 is the first), along that stop's
+   * transition, with all its builds shown: what walking there and through
+   * it leaves on screen.
+   */
   goTo(index: number): void {
     this.#settle();
     if (!Number.isInteger(index) || index < 0 || index >= this.#steps.length) return;
-    // The stop shown, or the one the camera is on its way to: nothing to do.
-    if (this.#phase === "stop" && index === this.#at) return;
-    if (this.#phase === "moving" && index === this.#target) return;
-    this.#travel(index);
+    const all = this.#builds(index);
+    // The stop shown, or the one the camera is on its way to: only its
+    // builds are left to show.
+    if (this.#phase !== "roaming" && index === this.#base().index) {
+      if (this.#base().built !== all) this.#build(index, all);
+      return;
+    }
+    this.#travel(index, all);
+  }
+
+  /** Where `next` goes, without going there. */
+  #upcoming(): { position: number; built: number } | null {
+    const { index, built } = this.#base();
+    if (index < 0 && this.#steps.length === 0) return null;
+    if (built < this.#builds(index)) return { position: index, built: built + 1 };
+    if (index + 1 < this.#steps.length) return { position: index + 1, built: 0 };
+    return this.#phase === "roaming" ? { position: index, built } : null;
+  }
+
+  /** The step input counts from, with its builds: the one the camera is heading for, else the one shown last. */
+  #base(): { index: number; built: number } {
+    return this.#phase === "moving"
+      ? { index: this.#target, built: this.#targetBuilt }
+      : { index: this.#at, built: this.#atBuilt };
+  }
+
+  /** How many builds a step has. */
+  #builds(index: number): number {
+    return this.#steps[index]?.builds.length ?? 0;
+  }
+
+  /**
+   * Shows `built` of the builds of the step the presentation is at. At the
+   * stop the change fades. On the way there the motion and what it arrives
+   * at are left alone, and the change fades when the camera is there. From
+   * roaming the camera goes back to the stop as it was left, and the change
+   * fades there.
+   */
+  #build(index: number, built: number): void {
+    const now = this.#now();
+    this.#settle(now);
+    if (this.#phase === "stop") {
+      this.#atBuilt = built;
+      this.#playback.fadeTo(this.#hiddenAt(index, built), now);
+      this.#emit();
+    } else if (this.#phase === "moving") {
+      this.#targetBuilt = built;
+      this.#playback.follow(this.#leg(index), now, "document");
+      this.#emit();
+    } else this.#travel(index, built, this.#atBuilt);
   }
 
   /**
@@ -262,13 +382,15 @@ export class Presentation {
     const same = stop === undefined ? -1 : this.#steps.findIndex((s) => s.stop === stop);
     const now = this.#now();
     this.#at = same;
+    this.#atBuilt = this.#builds(same);
     if (this.#steps.length === 0) this.#stranded(now);
     else if (same >= 0 && this.#phase === "roaming")
-      this.#playback.setHidden(this.#hiddenAt(same), now);
+      this.#playback.setHidden(this.#hiddenAt(same, this.#atBuilt), now);
     else {
       // At the same stop the camera stays, and what the new route shows and
-      // hides there takes over; otherwise the new route starts.
-      this.#travel(Math.max(same, 0));
+      // hides there takes over (with all the stop's builds shown); otherwise
+      // the new route starts, as a presentation does.
+      this.#travel(Math.max(same, 0), same < 0 ? 0 : this.#atBuilt);
       return;
     }
     this.#emit();
@@ -280,19 +402,26 @@ export class Presentation {
 
   /** Moves the picture by a distance in CSS pixels. The route is paused. */
   pan(dx: number, dy: number): void {
-    this.#playback.pan(dx, dy, this.#now());
+    const now = this.#now();
+    // A stop the camera has just arrived at is the one the route is paused at.
+    this.#settle(now);
+    this.#playback.pan(dx, dy, now);
+    this.#detour = null;
     this.#roaming();
   }
 
   /** Zooms by `factor` about a point on screen (CSS pixels), which stays where it is. */
   zoomAt(point: { readonly x: number; readonly y: number }, factor: number): void {
     const screen = this.#playback.screen;
+    const now = this.#now();
+    this.#settle(now);
     this.#playback.zoomAt(
       point.x - screen.width / 2,
       point.y - screen.height / 2,
       factor,
-      this.#now(),
+      now,
     );
+    this.#detour = null;
     this.#roaming();
   }
 
@@ -310,10 +439,80 @@ export class Presentation {
   }
 
   #roaming(): void {
-    if (this.#phase === "roaming") return;
-    this.#settle();
+    if (this.#phase === "roaming") {
+      // The presenter moved the camera off a detour.
+      if (this.#state?.detour != null) this.#emit();
+      return;
+    }
     this.#phase = "roaming";
     this.#emit();
+  }
+
+  // -------------------------------------------------------------------------
+  // Detours
+  // -------------------------------------------------------------------------
+
+  /**
+   * The overview: the camera flies out to show all the content, as a detour
+   * from the route; asked for again while it is shown, back to the stop.
+   * Nothing on an empty canvas.
+   */
+  overview(): void {
+    this.#settle();
+    if (this.#phase === "roaming" && this.#detour?.kind === "overview") {
+      if (this.#at >= 0) this.back();
+      return;
+    }
+    this.#fly("overview", { kind: "overview", padding: OVERVIEW_PADDING });
+  }
+
+  /**
+   * Zooms to an element (a frame, any element with a size, a group) as a
+   * detour from the route: the camera flies to show it as a stop that
+   * follows it would. False when there is no such element to show.
+   */
+  zoomTo(element: ElementId): boolean {
+    this.#settle();
+    const record = this.#source.resolver.get(element);
+    if (record === undefined) return false;
+    return this.#fly("element", {
+      kind: "element",
+      element,
+      padding: defaultElementPadding(record.type),
+    });
+  }
+
+  /** The region a detour shows now, fitted to the screen; null when it shows nothing. */
+  #detourView(view: StopView): CameraView | null {
+    let region: Region | null;
+    try {
+      region = viewRegion(this.#source.resolver, view);
+    } catch {
+      region = null;
+    }
+    return region === null ? null : viewOfRegion(region, this.#playback.screen);
+  }
+
+  /** Leaves the route and flies to what `view` shows, with what the stop shown last hides. */
+  #fly(kind: Detour, view: StopView): boolean {
+    const goal = this.#detourView(view);
+    if (goal === null) return false;
+    const now = this.#now();
+    this.#detour = { kind, view };
+    this.#playback.to(this.#flight(goal), now);
+    this.#phase = "roaming";
+    this.#emit();
+    return true;
+  }
+
+  /** A flight to a view off the route. */
+  #flight(view: CameraView): Leg {
+    const hidden = this.#at < 0 ? NOTHING : this.#hiddenAt(this.#at, this.#atBuilt);
+    return {
+      goal: { view, hidden },
+      transition: fly as AnyTransition,
+      options: fly.read(null),
+    };
   }
 
   // -------------------------------------------------------------------------
@@ -374,7 +573,11 @@ export class Presentation {
     this.#routes = readRoutes(this.#sr);
     const at = this.#steps[this.#at]?.entry;
     const target = this.#steps[this.#target]?.entry;
-    const hiddenBefore = this.#at < 0 ? NOTHING : this.#hiddenAt(this.#at);
+    const hiddenBefore = this.#at < 0 ? NOTHING : this.#hiddenAt(this.#at, this.#atBuilt);
+    // A stop with all its builds shown keeps all of them, also new ones.
+    const atAll = this.#atBuilt >= this.#builds(this.#at);
+    const targetAll = this.#targetBuilt >= this.#builds(this.#target);
+    const arriveAll = this.#targetArrive >= this.#builds(this.#target);
     if (!this.#routes.some((r) => r.id === this.#route))
       this.#route = this.#routes[0]?.id ?? null;
     this.#rereadSteps();
@@ -387,6 +590,11 @@ export class Presentation {
     else {
       if (this.#at >= 0) this.#at = find(at, this.#at);
       this.#target = find(target, this.#target);
+      const count = (index: number, built: number, all: boolean): number =>
+        all ? this.#builds(index) : Math.min(built, this.#builds(index));
+      this.#atBuilt = count(this.#at, this.#atBuilt, atAll);
+      this.#targetBuilt = count(this.#target, this.#targetBuilt, targetAll);
+      this.#targetArrive = count(this.#target, this.#targetArrive, arriveAll);
       this.#refit("document", hiddenBefore);
     }
     this.#emit();
@@ -396,6 +604,10 @@ export class Presentation {
   #stranded(now: number): void {
     this.#at = -1;
     this.#target = -1;
+    this.#atBuilt = 0;
+    this.#targetBuilt = 0;
+    this.#targetArrive = 0;
+    this.#detour = null;
     // A transition that was running comes to rest by itself.
     this.#playback.halt(now);
     this.#playback.setHidden(NOTHING, now);
@@ -409,14 +621,19 @@ export class Presentation {
    */
   #refit(change: GoalChange, hiddenBefore?: Hidden): void {
     const now = this.#now();
-    if (this.#phase === "stop") this.#playback.rest(this.#goal(this.#at));
+    this.#settle(now);
+    if (this.#phase === "stop") this.#playback.rest(this.#goal(this.#at, this.#atBuilt));
     else if (this.#phase === "moving")
       this.#playback.follow(this.#leg(this.#target), now, change);
     else if (hiddenBefore !== undefined) {
       // Roaming: what the stop shown last hides is shown as it is now, if the
       // document changed it; otherwise the picture is left as it is.
-      const hidden = this.#at < 0 ? NOTHING : this.#hiddenAt(this.#at);
+      const hidden = this.#at < 0 ? NOTHING : this.#hiddenAt(this.#at, this.#atBuilt);
       if (!sameMembers(hidden, hiddenBefore)) this.#playback.setHidden(hidden, now);
+    } else if (this.#detour !== null && this.#playback.heading(now) !== null) {
+      // On the way to a detour: it is fitted to the new screen.
+      const view = this.#detourView(this.#detour.view);
+      if (view !== null) this.#playback.follow(this.#flight(view), now, change);
     }
   }
 
@@ -434,32 +651,46 @@ export class Presentation {
     this.#hidden.clear();
   }
 
-  /** What the route hides at a step, as one set per step until the document changes. */
-  #hiddenAt(index: number): Hidden {
-    let hidden = this.#hidden.get(index);
+  /**
+   * What the route hides at a step with `built` of its builds shown, as one
+   * set per state until the document changes.
+   */
+  #hiddenAt(index: number, built: number): Hidden {
+    const step = this.#steps[index];
+    if (this.#route === null || step === undefined) return NOTHING;
+    const all = built >= step.builds.length;
+    const key = `${index}/${all ? "all" : built}`;
+    let hidden = this.#hidden.get(key);
     if (hidden === undefined) {
-      const step = this.#steps[index];
-      hidden =
-        this.#route !== null && step !== undefined
-          ? hiddenAt(this.#sr, this.#route, step.place)
-          : NOTHING;
-      this.#hidden.set(index, hidden);
+      if (all) hidden = hiddenAt(this.#sr, this.#route, step.place);
+      else {
+        // The builds played here are those whose elements are there to show.
+        const set = hiddenAt(this.#sr, this.#route, step.place, 0);
+        for (const element of step.builds.slice(0, Math.max(0, built)))
+          set.delete(element);
+        hidden = set;
+      }
+      this.#hidden.set(key, hidden);
     }
     return hidden;
   }
 
   /** A step as the screen shows it at rest; the view is null if the stop shows nothing now. */
-  #shot(index: number, screen: Screen): { view: CameraView | null; hidden: Hidden } {
+  #shot(
+    index: number,
+    built: number,
+    screen: Screen,
+  ): { view: CameraView | null; hidden: Hidden } {
     const step = this.#steps[index];
     const region = step ? stopRegion(this.#sr, this.#source.resolver, step.stop) : null;
     return {
       view: region !== null ? viewOfRegion(region, screen) : null,
-      hidden: this.#hiddenAt(index),
+      hidden: this.#hiddenAt(index, built),
     };
   }
 
-  #goal(index: number): Shot {
-    const shot = this.#shot(index, this.#playback.screen);
+  #goal(index: number, built: number): Shot {
+    const shot = this.#shot(index, built, this.#playback.screen);
     // A stop that shows nothing any more leaves the camera where it is.
     return {
       view: shot.view ?? this.#playback.current(this.#now()),
@@ -467,8 +698,14 @@ export class Presentation {
     };
   }
 
-  /** The way to a step: its goal, and the transition into its stop. */
+  /**
+   * The way to the step the camera is heading for: its goal, the transition
+   * into its stop, and the builds asked for on the way, which fade in when
+   * the camera is there.
+   */
   #leg(index: number): Leg {
+    const arrive = this.#targetArrive;
+    const built = this.#targetBuilt;
     const stop = this.#sr.stops[this.#steps[index]?.stop ?? ""];
     const value = readTransitionValue((stop?.transition ?? null) as Json);
     const transition: AnyTransition =
@@ -480,26 +717,40 @@ export class Presentation {
     } catch {
       options = null;
     }
-    return { goal: this.#goal(index), transition, options };
+    const goal = this.#goal(index, arrive);
+    if (built === arrive) return { goal, transition, options };
+    return { goal, transition, options, then: this.#hiddenAt(index, built) };
   }
 
-  #travel(index: number): void {
+  /**
+   * Goes to a step, to show it with `built` of its builds: `arrive` of them
+   * when the camera arrives (default all of those), the rest fading in then.
+   */
+  #travel(index: number, built: number, arrive = built): void {
     const now = this.#now();
     this.#target = index;
+    this.#targetBuilt = built;
+    this.#targetArrive = arrive;
+    this.#detour = null;
     this.#playback.to(this.#leg(index), now);
-    if (this.#playback.moving(now)) this.#phase = "moving";
+    if (this.#playback.heading(now) !== null) this.#phase = "moving";
     else {
       this.#phase = "stop";
       this.#at = index;
+      this.#atBuilt = built;
     }
     this.#emit();
   }
 
-  /** Notices that the camera has arrived. */
+  /**
+   * Notices that the camera has arrived. Builds that were asked for on the
+   * way may still be fading in then, as at a stop.
+   */
   #settle(now: number = this.#now()): void {
-    if (this.#phase !== "moving" || this.#playback.moving(now)) return;
+    if (this.#phase !== "moving" || this.#playback.heading(now) !== null) return;
     this.#phase = "stop";
     this.#at = this.#target;
+    this.#atBuilt = this.#targetBuilt;
     this.#emit();
   }
 

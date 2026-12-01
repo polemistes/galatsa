@@ -9,6 +9,7 @@ export default {
   next: "Neste",
   previous: "Forrige",
   back: "Tilbake til bildet",
+  overview: "Oversikt",
   stops: "Bilder og stier",
   position: "{number} av {count}",
   "position.none": "Ingen bilder",
@@ -37,6 +38,10 @@ export default {
   "notes.title": "Notater for presentasjonen",
   "notes.none": "Ingen notater til dette bildet.",
   "notes.next": "Neste: {name}",
+  "notes.next.build": "Neste: element {number} av {count} på dette bildet",
+  "notes.now": "Vises nå",
+  "notes.builds":
+    "{count, plural, one {Vises nå: {number} av # element} other {Vises nå: {number} av # elementer}}",
   "notes.last": "Dette er det siste bildet.",
   "notes.paused": "På pause, utenfor stien",
   "notes.clock": "Klokka er",

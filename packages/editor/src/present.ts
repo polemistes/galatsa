@@ -14,8 +14,10 @@ import type { PresentationRequest } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
 import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
 import { mountPlayer, type MountedPlayer } from "@galatsa/player";
+import type * as Y from "yjs";
 import { documentBackground } from "./background.ts";
 import type { Editor, Presenter } from "./editor.ts";
+import { elementsReading } from "./scene-source.ts";
 import {
   MOTION_SETTING,
   NAVIGATION_SETTING,
@@ -55,33 +57,7 @@ export function presentEditor(
     // The canvas's background as the document has it, read again after
     // every change (docs/adr/0021).
     background: () => documentBackground(doc),
-    watch(changed) {
-      // One report per change of the document: the elements the live resolver
-      // names, and, since stops and routes are not elements, every update.
-      let pending: Set<ElementId> | null = null;
-      let stopped = false;
-      const note = (ids: Iterable<ElementId>): void => {
-        if (pending === null) {
-          const collected = new Set<ElementId>();
-          pending = collected;
-          queueMicrotask(() => {
-            pending = null;
-            if (!stopped) changed(collected);
-          });
-        }
-        for (const id of ids) pending.add(id);
-      };
-      const stopElements = editor.live.subscribe((changes) =>
-        note([...changes.added, ...changes.changed, ...changes.removed]),
-      );
-      const update = (): void => note([]);
-      doc.on("update", update);
-      return () => {
-        stopped = true;
-        stopElements();
-        doc.off("update", update);
-      };
-    },
+    watch: presentationWatch(editor),
     ...(request.route !== undefined ? { route: request.route } : {}),
     ...(request.step !== undefined ? { step: request.step } : {}),
     view: editor.camera,
@@ -92,6 +68,52 @@ export function presentEditor(
     mac: editor.platform.mac,
     onExit: ended,
   });
+}
+
+/**
+ * How the player hears of changes to the editor's document while it
+ * presents: one report per change, with the elements to read again (none
+ * when only stops or routes changed).
+ */
+export function presentationWatch(
+  editor: Editor,
+): (changed: (ids: Iterable<ElementId>) => void) => () => void {
+  const doc = editor.doc;
+  return (changed) => {
+    // One report per change of the document: the elements the live resolver
+    // names, and, since stops and routes are not elements, every update.
+    let pending: Set<ElementId> | null = null;
+    let stopped = false;
+    const note = (ids: Iterable<ElementId>): void => {
+      if (pending === null) {
+        const collected = new Set<ElementId>();
+        pending = collected;
+        queueMicrotask(() => {
+          pending = null;
+          if (!stopped) changed(collected);
+        });
+      }
+      for (const id of ids) pending.add(id);
+    };
+    const stopElements = editor.live.subscribe((changes) =>
+      note([...changes.added, ...changes.changed, ...changes.removed]),
+    );
+    // Elements whose look the document's settings define (the text styles,
+    // docs/adr/0023) change with those settings, on the stage and in the
+    // notes' pictures.
+    const settings = roots(doc).settings;
+    const settingsChanged = (event: Y.YMapEvent<unknown>): void =>
+      note(elementsReading(doc, editor.live, editor.host, event.keysChanged));
+    settings.observe(settingsChanged);
+    const update = (): void => note([]);
+    doc.on("update", update);
+    return () => {
+      stopped = true;
+      stopElements();
+      settings.unobserve(settingsChanged);
+      doc.off("update", update);
+    };
+  };
 }
 
 /** A presenter for `Editor.setPresenter`: presents in `parent`. */

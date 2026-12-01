@@ -8,8 +8,11 @@ import {
   hiddenAt,
   MAX_ZOOM,
   maxPreciseZoom,
+  OVERVIEW_PADDING,
   stopRegion,
+  viewRegion,
   type CameraView,
+  type Resolver,
 } from "@galatsa/core";
 import {
   contributionId,
@@ -29,7 +32,7 @@ import {
 } from "@galatsa/extension-transitions";
 import { describe, expect, it, vi } from "vitest";
 import { sameView, sourceFromSnapshot, viewOfRegion } from "./model.ts";
-import type { Picture } from "./playback.ts";
+import { BUILD_FADE, type Picture } from "./playback.ts";
 import { Presentation, type PresentationOptions } from "./presentation.ts";
 import { MIN_STEER_MS } from "./steer.ts";
 import {
@@ -1074,6 +1077,632 @@ describe("the surroundings", () => {
   });
 });
 
+/**
+ * The document of document() with builds: the opening shows one element by
+ * itself, the detail three (in the order of their keys, not of their ids),
+ * and the frame deep inside the far one shows one.
+ */
+function withBuilds(): TestDocument {
+  const doc = document();
+  Object.assign(doc.elements, {
+    intro: element({ parent: "fA", pos: { x: 100, y: 100, space: "fA" } }),
+    b1: element({ pos: { x: 500, y: 300, space: null } }),
+    b2: element({ pos: { x: 600, y: 300, space: null } }),
+    b3: element({ pos: { x: 700, y: 300, space: null } }),
+    d1: element({ parent: "fD", pos: { x: 10, y: 10, space: "fD" } }),
+  });
+  doc.stops["s0"]!.builds = { intro: { order: "a0" } };
+  doc.stops["s1"]!.builds = {
+    b3: { order: "a2" },
+    b1: { order: "a0" },
+    b2: { order: "a1" },
+  };
+  doc.stops["s5"]!.builds = { d1: { order: "a0" } };
+  return doc;
+}
+
+/** Long enough for an element to fade in. */
+const FADED = BUILD_FADE + 50;
+
+describe("elements shown one at a time", () => {
+  it("starts a stop with none shown, and fades them in one for each press before the route goes on", () => {
+    const { p, run, clock, viewOf } = setup(withBuilds());
+    expect(p.state.steps.map((s) => s.builds)).toEqual([
+      ["intro"],
+      ["b1", "b2", "b3"],
+      [],
+      [],
+      [],
+      ["d1"],
+      [],
+    ]);
+    expect(p.state.built).toBe(0);
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1", "intro"]);
+    let changes = 0;
+    p.subscribe(() => changes++);
+    p.next();
+    // Still at the stop: the element fades in, the camera stays.
+    expect(p.state.phase).toBe("stop");
+    expect(p.state.position).toBe(0);
+    expect(p.state.built).toBe(1);
+    expect(changes).toBe(1);
+    expect(p.moving).toBe(true);
+    expect(hiddenOf(p.picture())).toContain("intro");
+    clock.advance(BUILD_FADE / 2);
+    const half = p.picture();
+    expect(half.kind).toBe("blend");
+    if (half.kind !== "blend") return;
+    expect(half.mix).toBeCloseTo(0.5);
+    expect(half.from.view).toEqual(viewOf("s0"));
+    expect(half.to.view).toEqual(viewOf("s0"));
+    expect([...half.from.hidden]).toContain("intro");
+    expect([...half.to.hidden]).not.toContain("intro");
+    expect(single(run(FADED))).toEqual(viewOf("s0"));
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    // All shown: the route goes on, and the next stop begins with none.
+    p.next();
+    expect(p.state.phase).toBe("moving");
+    expect(p.state.position).toBe(1);
+    expect(p.state.built).toBe(0);
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    // In the order of the stop's list.
+    for (const [i, left] of [["b2", "b3"], ["b3"], []].entries()) {
+      p.next();
+      expect(p.state.position).toBe(1);
+      expect(p.state.built).toBe(i + 1);
+      run(FADED);
+      expect(hiddenOf(p.picture())).toEqual([...left, "chart", "d1"]);
+    }
+    p.next();
+    expect(p.state.position).toBe(2);
+    expect(p.state.built).toBe(0);
+  });
+
+  it("takes one back with previous, and comes to a stop from behind with all of them shown", () => {
+    const { p, run, clock, viewOf } = setup(withBuilds(), { step: 1 });
+    // Started here: what the stops before it show is shown, its own are not.
+    expect(p.state.built).toBe(0);
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    p.next();
+    run(FADED);
+    p.next();
+    run(FADED);
+    expect(hiddenOf(p.picture())).toEqual(["b3", "chart", "d1"]);
+    p.previous();
+    expect(p.state.position).toBe(1);
+    expect(p.state.built).toBe(1);
+    clock.advance(BUILD_FADE / 3);
+    const fading = p.picture();
+    expect(fading.kind).toBe("blend");
+    if (fading.kind !== "blend") return;
+    // It fades out: from the picture with it to the one without.
+    expect([...fading.from.hidden]).not.toContain("b2");
+    expect([...fading.to.hidden]).toContain("b2");
+    run(FADED);
+    expect(hiddenOf(p.picture())).toEqual(["b2", "b3", "chart", "d1"]);
+    p.previous();
+    run(FADED);
+    expect(p.state.built).toBe(0);
+    // None left to take back: the stop before, as the route left it.
+    p.previous();
+    expect(p.state.phase).toBe("moving");
+    expect(p.state.position).toBe(0);
+    expect(p.state.built).toBe(1);
+    expect(single(run(LONG))).toEqual(viewOf("s0"));
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    p.previous();
+    run(FADED);
+    expect(p.state.built).toBe(0);
+    expect(hiddenOf(p.picture())).toContain("intro");
+    // At the very start nothing happens.
+    p.previous();
+    expect(p.state.position).toBe(0);
+    expect(p.state.built).toBe(0);
+    expect(p.moving).toBe(false);
+  });
+
+  it("shows all of them after a jump: the same picture as walking there", () => {
+    const walked = setup(withBuilds());
+    for (let presses = 0; presses < 40; presses++) {
+      const { position, built, steps } = walked.p.state;
+      if (position === 5 && built === steps[5]!.builds.length) break;
+      walked.p.next();
+      walked.run(LONG);
+    }
+    const jumped = setup(withBuilds());
+    jumped.p.goTo(5);
+    expect(jumped.p.state.position).toBe(5);
+    expect(jumped.p.state.built).toBe(1);
+    jumped.run(LONG);
+    expect(jumped.p.picture()).toEqual(walked.p.picture());
+    expect(hiddenOf(jumped.p.picture())).toEqual([]);
+    // Back over stops with builds: what comes after the stop is hidden again.
+    jumped.p.goTo(1);
+    jumped.run(LONG);
+    expect(jumped.p.state.built).toBe(3);
+    expect(hiddenOf(jumped.p.picture())).toEqual(["chart", "d1"]);
+    // A jump to the stop shown shows what is left of it.
+    jumped.p.previous();
+    jumped.p.previous();
+    jumped.run(LONG);
+    expect(jumped.p.state.built).toBe(1);
+    jumped.p.goTo(1);
+    expect(jumped.p.state.phase).toBe("stop");
+    expect(jumped.p.state.built).toBe(3);
+    jumped.run(LONG);
+    expect(hiddenOf(jumped.p.picture())).toEqual(["chart", "d1"]);
+    jumped.p.goTo(1);
+    expect(jumped.p.moving).toBe(false);
+  });
+
+  it("counts every press: a press on the way to a stop fades its first element in when the camera is there, and leaves the flight alone", () => {
+    const one = setup(withBuilds());
+    const two = setup(withBuilds());
+    for (const { p, run } of [one, two]) {
+      p.next();
+      run(FADED);
+      p.next();
+    }
+    two.clock.advance(100);
+    one.clock.advance(100);
+    const before = two.p.picture();
+    two.p.next();
+    expect(two.p.picture()).toEqual(before);
+    expect(two.p.state.phase).toBe("moving");
+    expect(two.p.state.position).toBe(1);
+    expect(two.p.state.built).toBe(1);
+    // The same flight as without the press, frame by frame.
+    while (one.p.moving) {
+      one.clock.advance(20);
+      two.clock.advance(20);
+      const a = one.p.picture();
+      const b = two.p.picture();
+      if (one.p.state.phase !== "moving") break;
+      expect(single(b)).toEqual(single(a));
+      expect(hiddenOf(b)).toEqual(hiddenOf(a));
+    }
+    // There, with none shown, and then the element fades in as at the stop.
+    expect(two.p.state.phase).toBe("stop");
+    expect(two.p.moving).toBe(true);
+    expect(hiddenOf(one.p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    two.clock.advance(BUILD_FADE / 2);
+    const fading = two.p.picture();
+    expect(fading.kind).toBe("blend");
+    if (fading.kind !== "blend") return;
+    expect([...fading.from.hidden].sort()).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    expect([...fading.to.hidden].sort()).toEqual(["b2", "b3", "chart", "d1"]);
+    two.run(FADED);
+    expect(two.p.moving).toBe(false);
+    expect(hiddenOf(two.p.picture())).toEqual(["b2", "b3", "chart", "d1"]);
+    // And a press back on the way takes it away again.
+    two.p.next();
+    two.run(LONG);
+    two.p.goTo(0);
+    two.clock.advance(100);
+    expect(two.p.state.built).toBe(1);
+    two.p.previous();
+    expect(two.p.state.position).toBe(0);
+    expect(two.p.state.built).toBe(0);
+    two.run(LONG);
+    expect(hiddenOf(two.p.picture())).toContain("intro");
+  });
+
+  it("turns a fade back from where it is, and fades on to what was asked for meanwhile", () => {
+    const { p, run, clock, source } = setup(withBuilds(), { step: 1 });
+    p.next();
+    clock.advance(100);
+    const before = p.picture();
+    p.previous();
+    // The same picture at the moment of the press, and back in the time it took.
+    expect(
+      pictureGap(source.resolver, before, p.picture(), SCREEN.width).gap,
+    ).toBeCloseTo(0, 12);
+    clock.advance(50);
+    const back = p.picture();
+    expect(back.kind).toBe("blend");
+    if (back.kind !== "blend") return;
+    expect([...back.to.hidden]).toContain("b1");
+    expect(back.mix).toBeCloseTo(1 - 50 / BUILD_FADE);
+    run(60);
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    // Two presses in quick succession: the second follows the first.
+    p.next();
+    clock.advance(100);
+    const first = p.picture();
+    p.next();
+    expect(p.state.built).toBe(2);
+    expect(p.picture()).toEqual(first);
+    run(BUILD_FADE - 100 + 10);
+    const second = p.picture();
+    expect(second.kind).toBe("blend");
+    if (second.kind !== "blend") return;
+    expect([...second.from.hidden].sort()).toEqual(["b2", "b3", "chart", "d1"]);
+    expect([...second.to.hidden].sort()).toEqual(["b3", "chart", "d1"]);
+    run(FADED);
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).toEqual(["b3", "chart", "d1"]);
+  });
+
+  it("goes on to the next stop when the fade has ended, unless the presenter takes the camera", () => {
+    const { p, run, clock, viewOf } = setup(withBuilds());
+    p.next();
+    clock.advance(100);
+    const before = p.picture();
+    p.next();
+    // The press counts at once; the camera leaves when the element is there.
+    expect(p.state.phase).toBe("moving");
+    expect(p.state.position).toBe(1);
+    expect(p.picture()).toEqual(before);
+    clock.advance(BUILD_FADE - 100 - 10);
+    const still = p.picture();
+    expect(still.kind).toBe("blend");
+    if (still.kind !== "blend") return;
+    expect(still.to.view).toEqual(viewOf("s0"));
+    run(100);
+    expect(single(p.picture())).not.toEqual(viewOf("s0"));
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+    expect(p.state.phase).toBe("stop");
+    // Taking the camera while the next stop waits for a fade pauses the route here.
+    p.next();
+    clock.advance(100);
+    p.next();
+    expect(p.state.position).toBe(1);
+    expect(p.state.built).toBe(2);
+    p.goTo(4);
+    expect(p.state.position).toBe(4);
+    p.pan(40, 0);
+    expect(p.state.phase).toBe("roaming");
+    expect(p.state.position).toBe(1);
+    expect(p.state.built).toBe(2);
+    run(LONG);
+    expect(p.state.phase).toBe("roaming");
+    p.back();
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+    expect(hiddenOf(p.picture())).toEqual(["b3", "chart", "d1"]);
+  });
+
+  it("shows an element at once with reduced motion", () => {
+    const { p } = setup(withBuilds());
+    p.setReducedMotion(true);
+    p.next();
+    expect(p.state.built).toBe(1);
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    p.previous();
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).toContain("intro");
+  });
+
+  it("goes back to the stop to show the next element after roaming", () => {
+    const { p, run, viewOf } = setup(withBuilds(), { step: 1 });
+    p.next();
+    run(FADED);
+    p.pan(200, 50);
+    run(100);
+    p.next();
+    expect(p.state.phase).toBe("moving");
+    expect(p.state.position).toBe(1);
+    expect(p.state.built).toBe(2);
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+    expect(hiddenOf(p.picture())).toEqual(["b3", "chart", "d1"]);
+    // Previous while roaming goes back to the stop as it was left.
+    p.pan(200, 50);
+    p.previous();
+    run(LONG);
+    expect(p.state.built).toBe(2);
+    expect(hiddenOf(p.picture())).toEqual(["b3", "chart", "d1"]);
+  });
+
+  it("does not play an element that is gone, nor one the route has shown already", () => {
+    const doc = withBuilds();
+    delete doc.elements["b2"];
+    // The opening's element is in the detail's list too: shown there already.
+    doc.stops["s1"]!.builds["intro"] = { order: "a00" };
+    const { p } = setup(doc);
+    expect(p.state.steps[1]!.builds).toEqual(["b1", "b3"]);
+    // The side route comes to the opening last, and plays its element there.
+    const side = setup(doc, { route: "side" });
+    expect(side.p.state.steps.map((s) => s.builds)).toEqual([[], [], ["intro"]]);
+    expect(hiddenOf(side.p.picture())).toEqual(["intro"]);
+  });
+
+  it("keeps its place among the elements when the document changes", () => {
+    const { p, run, doc } = setup(withBuilds(), { step: 1 });
+    p.next();
+    run(FADED);
+    // One more in the list, after the one shown: one is still shown.
+    doc.elements["b4"] = element({ pos: { x: 800, y: 300, space: null } });
+    doc.stops["s1"]!.builds["b4"] = { order: "a3" };
+    p.documentChanged();
+    expect(p.state.steps[1]!.builds).toEqual(["b1", "b2", "b3", "b4"]);
+    expect(p.state.built).toBe(1);
+    expect(hiddenOf(p.picture())).toEqual(["b2", "b3", "b4", "chart", "d1"]);
+    p.goTo(1);
+    run(FADED);
+    expect(p.state.built).toBe(4);
+    // With all shown, a new one is shown too; fewer leave no more than there are.
+    doc.elements["b5"] = element({ pos: { x: 900, y: 300, space: null } });
+    doc.stops["s1"]!.builds["b5"] = { order: "a4" };
+    p.documentChanged();
+    expect(p.state.built).toBe(5);
+    expect(hiddenOf(p.picture())).toEqual(["chart", "d1"]);
+    p.previous();
+    run(FADED);
+    doc.stops["s1"]!.builds = { b1: { order: "a0" } };
+    p.documentChanged();
+    expect(p.state.built).toBe(1);
+    expect(hiddenOf(p.picture())).toEqual(["chart", "d1"]);
+  });
+
+  it("goes on fading when the document changes elsewhere or the screen changes size", () => {
+    const { p, run, clock, source, viewOf } = setup(withBuilds());
+    p.next();
+    clock.advance(100);
+    const before = p.picture();
+    p.documentChanged();
+    expect(pictureGap(source.resolver, before, p.picture(), SCREEN.width)).toEqual({
+      gap: 0,
+      popped: false,
+      shift: 0,
+    });
+    const wide = { width: 1440, height: 810 };
+    p.resize(wide);
+    const after = p.picture();
+    expect(after.kind).toBe("blend");
+    if (after.kind !== "blend") return;
+    expect(after.mix).toBeCloseTo(100 / BUILD_FADE);
+    expect(after.to.view).toEqual(viewOf("s0", wide));
+    run(FADED);
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).not.toContain("intro");
+  });
+
+  it("goes on fading through a change elsewhere that changes what is hidden, which shows at once in both pictures", () => {
+    const { p, run, clock, doc } = setup(withBuilds());
+    p.next();
+    clock.advance(100);
+    doc.stops["s0"]!.visibility = { box: { action: "hide" } };
+    p.documentChanged();
+    const during = p.picture();
+    expect(during.kind).toBe("blend");
+    if (during.kind !== "blend") return;
+    expect(during.mix).toBeCloseTo(100 / BUILD_FADE);
+    expect(during.from.hidden.has("intro")).toBe(true);
+    expect(during.to.hidden.has("intro")).toBe(false);
+    expect(during.from.hidden.has("box")).toBe(true);
+    expect(during.to.hidden.has("box")).toBe(true);
+    // And back, during a second fade asked for meanwhile (the element taken back).
+    p.previous();
+    clock.advance(50);
+    doc.stops["s0"]!.visibility = {};
+    p.documentChanged();
+    const back = p.picture();
+    expect(back.kind).toBe("blend");
+    if (back.kind !== "blend") return;
+    expect(back.from.hidden.has("box")).toBe(false);
+    expect(back.to.hidden.has("box")).toBe(false);
+    run(FADED + BUILD_FADE);
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).toContain("intro");
+    expect(hiddenOf(p.picture())).not.toContain("box");
+  });
+
+  it("ends a fade at once when the change is of the element that fades", () => {
+    const { p, run, clock, doc } = setup(withBuilds());
+    // Fading in, and no longer shown by itself: it goes on fading in, to
+    // where it is shown with the slide.
+    p.next();
+    clock.advance(100);
+    doc.stops["s0"]!.builds = {};
+    p.documentChanged();
+    expect(p.picture().kind).toBe("blend");
+    run(FADED);
+    expect(hiddenOf(p.picture())).not.toContain("intro");
+    // Fading out, and no longer shown by itself: shown with the slide, at once.
+    doc.stops["s0"]!.builds = { intro: { order: "a0" } };
+    p.documentChanged();
+    p.previous();
+    clock.advance(100);
+    expect(p.picture().kind).toBe("blend");
+    doc.stops["s0"]!.builds = {};
+    p.documentChanged();
+    expect(p.moving).toBe(false);
+    expect(hiddenOf(p.picture())).not.toContain("intro");
+  });
+
+  it("shows all the elements of a stop that another route goes on from", () => {
+    const { p, run } = setup(withBuilds(), { route: "side", step: 2 });
+    expect(p.state.built).toBe(0);
+    expect(hiddenOf(p.picture())).toEqual(["box", "intro"]);
+    p.setRoute("main");
+    run(LONG);
+    expect(p.state.position).toBe(0);
+    expect(p.state.built).toBe(1);
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+  });
+});
+
+describe("detours", () => {
+  /** The view that shows all the content, as a stop that is an overview does. */
+  const overviewOf = (source: { resolver: Resolver }, screen = SCREEN): CameraView =>
+    viewOfRegion(
+      viewRegion(source.resolver, { kind: "overview", padding: OVERVIEW_PADDING })!,
+      screen,
+    );
+
+  it("flies out to show all the content, with the route paused at the stop", () => {
+    const { p, run, source, viewOf } = setup(withBuilds());
+    p.goTo(6);
+    run(LONG);
+    let changes = 0;
+    p.subscribe(() => changes++);
+    const before = p.picture();
+    p.overview();
+    expect(p.picture()).toEqual(before);
+    expect(p.state.phase).toBe("roaming");
+    expect(p.state.detour).toBe("overview");
+    expect(p.state.position).toBe(6);
+    expect(changes).toBe(1);
+    expect(p.moving).toBe(true);
+    expect(single(run(LONG))).toEqual(overviewOf(source));
+    expect(p.moving).toBe(false);
+    // What the stop hides stays hidden out here.
+    expect(hiddenOf(p.picture())).toEqual(["box"]);
+    p.back();
+    expect(p.state.phase).toBe("moving");
+    expect(p.state.detour).toBe(null);
+    expect(single(run(LONG))).toEqual(viewOf("s6"));
+    expect(p.state.phase).toBe("stop");
+  });
+
+  it("goes back to the stop when the overview is asked for again, and out again after the presenter moved the camera", () => {
+    const { p, run, source, viewOf } = setup();
+    p.overview();
+    run(700);
+    // Also on the way out.
+    p.overview();
+    expect(p.state.phase).toBe("moving");
+    expect(single(run(LONG))).toEqual(viewOf("s0"));
+    p.overview();
+    run(LONG);
+    p.pan(30, 0);
+    expect(p.state.detour).toBe(null);
+    expect(p.state.phase).toBe("roaming");
+    p.overview();
+    expect(p.state.detour).toBe("overview");
+    expect(single(run(LONG))).toEqual(overviewOf(source));
+    // The route goes on from the stop shown last.
+    p.next();
+    expect(p.state.position).toBe(1);
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+  });
+
+  it("zooms to an element as a stop that follows it would show it", () => {
+    const { p, run, source, viewOf } = setup(withBuilds(), { step: 1 });
+    const follows = (id: string, padding: number): CameraView =>
+      viewOfRegion(
+        viewRegion(source.resolver, { kind: "element", element: id, padding })!,
+        SCREEN,
+      );
+    expect(p.zoomTo("fB")).toBe(true);
+    expect(p.state.phase).toBe("roaming");
+    expect(p.state.detour).toBe("element");
+    expect(p.state.position).toBe(1);
+    // A frame without a margin, another element with some air.
+    expect(single(run(LONG))).toEqual(follows("fB", 0));
+    expect(p.zoomTo("box")).toBe(true);
+    expect(single(run(LONG))).toEqual(follows("box", 0.1));
+    // Deep inside the far frame: in the frame's own space.
+    expect(p.zoomTo("d1")).toBe(true);
+    const deep = single(run(LONG));
+    expect(deep).toEqual(follows("d1", 0.1));
+    expect(deep.space).toBe("fD");
+    // The stop's own elements are as they were left.
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+    expect(p.zoomTo("nothing")).toBe(false);
+    expect(p.moving).toBe(false);
+    p.back();
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+    expect(p.state.built).toBe(0);
+  });
+
+  it("leaves the route in the middle of a transition without a jump, paused at the stop shown last", () => {
+    const { p, run, clock, source, viewOf } = setup();
+    p.next();
+    clock.advance(300);
+    const before = p.picture();
+    p.overview();
+    expect(p.picture()).toEqual(before);
+    expect(p.state.phase).toBe("roaming");
+    expect(p.state.position).toBe(0);
+    expect(single(run(LONG))).toEqual(overviewOf(source));
+    // From the overview on to an element, and back to the stop from there.
+    p.zoomTo("fB");
+    clock.advance(200);
+    p.back();
+    expect(single(run(LONG))).toEqual(viewOf("s0"));
+  });
+
+  it("goes on from where a broken-off cross-fade came to rest with what that view showed", () => {
+    // From a view the presenter moved to, a jump into the slide that
+    // cross-fades, broken off near its end by the overview and at once by
+    // the way back to the slide shown last: the cross-fade ends at the
+    // slide's view, which goes on with what it showed while the camera
+    // flies back.
+    const { p, clock, run, viewOf } = setup(withBuilds(), { step: 1 });
+    p.pan(200, 100);
+    run(LONG);
+    p.goTo(2);
+    let last = p.picture();
+    while (!(last.kind === "blend" && last.mix > 0.97)) {
+      clock.advance(5);
+      last = p.picture();
+    }
+    p.overview();
+    clock.advance(5);
+    p.overview();
+    expect(p.state.position).toBe(1);
+    let ended = false;
+    for (let t = 0; t < LONG && !ended; t += 5) {
+      clock.advance(5);
+      const picture = p.picture();
+      if (last.kind === "blend" && picture.kind === "view") {
+        ended = true;
+        expect(last.to.view).toEqual(viewOf("s2"));
+        expect(p.state.phase).toBe("moving");
+        expect(hiddenOf(picture)).toEqual([...last.to.hidden].sort());
+      }
+      last = picture;
+    }
+    expect(ended).toBe(true);
+    // Back at the slide shown last, as it was left.
+    expect(single(run(LONG))).toEqual(viewOf("s1"));
+    expect(hiddenOf(p.picture())).toEqual(["b1", "b2", "b3", "chart", "d1"]);
+  });
+
+  it("is fitted to the screen it arrives on", () => {
+    const { p, run, clock, source } = setup();
+    const wide = { width: 1440, height: 810 };
+    p.overview();
+    clock.advance(400);
+    p.resize(wide);
+    expect(single(run(LONG))).toEqual(overviewOf(source, wide));
+    // At rest out there, the camera stays when the screen changes size.
+    p.resize(SCREEN);
+    expect(single(p.picture())).toEqual(overviewOf(source, wide));
+  });
+
+  it("is the camera's when the document has no stops, and nothing on an empty canvas", () => {
+    const { p, run, source } = setup({
+      elements: { only: element({ pos: { x: 0, y: 0, space: null } }) },
+      stops: {},
+      routes: {},
+    });
+    p.overview();
+    expect(p.state.detour).toBe("overview");
+    expect(single(run(LONG))).toEqual(overviewOf(source));
+    // Nowhere to go back to.
+    p.overview();
+    expect(p.moving).toBe(false);
+    const empty = setup({ elements: {}, stops: {}, routes: {} });
+    empty.p.overview();
+    expect(empty.p.state.detour).toBe(null);
+    expect(empty.p.moving).toBe(false);
+  });
+});
+
+/**
+ * Seeds of the test with random input: 60 by default; GALATSA_PLAYER_SEEDS
+ * runs more, once, by hand.
+ */
+const RANDOM_SEEDS = Number(
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+    ?.GALATSA_PLAYER_SEEDS ?? 60,
+);
+
 describe("input at any time", () => {
   /** What an input may do to the document and the screen. */
   interface World {
@@ -1130,12 +1759,29 @@ describe("input at any time", () => {
       resize(SCREENS[Math.floor(random() * SCREENS.length)]!),
       "cut"
     ),
+    // Detours: the overview (and back from it), and an element to zoom to.
+    (p) => (p.overview(), "route"),
+    (p, random) => (p.zoomTo(ZOOMED[Math.floor(random() * ZOOMED.length)]!), "route"),
   ];
+  /** Elements a detour zooms to: at the root, in a frame, deep in the far frame, and none. */
+  const ZOOMED = ["fB", "box", "chart", "b2", "d1", "fD", "nothing"];
 
-  it("never jumps and never locks, whatever is pressed and whenever", () => {
-    for (let seed = 1; seed <= 60; seed++) {
+  /**
+   * The elements hidden in one picture and not in the other, when both are
+   * one view each; null when either is a cross-fade.
+   */
+  const hiddenChange = (a: Picture, b: Picture): Set<string> | null => {
+    if (a.kind !== "view" || b.kind !== "view") return null;
+    const out = new Set<string>();
+    for (const id of a.hidden) if (!b.hidden.has(id)) out.add(id);
+    for (const id of b.hidden) if (!a.hidden.has(id)) out.add(id);
+    return out;
+  };
+
+  it(`never jumps and never locks, whatever is pressed and whenever (${RANDOM_SEEDS} seeds)`, () => {
+    for (let seed = 1; seed <= RANDOM_SEEDS; seed++) {
       const random = seeded(seed);
-      const { p, clock, source, viewOf, doc, stepLimit } = setup();
+      const { p, clock, source, viewOf, doc, stepLimit } = setup(withBuilds());
       let screen = SCREEN;
       const world: World = {
         doc,
@@ -1147,20 +1793,65 @@ describe("input at any time", () => {
       let last = p.picture();
       for (let i = 0; i < 50; i++) {
         // Wait a random while, often too short for the transition to end.
-        const wait = random() < 0.7 ? random() * 700 : random() * 5000;
+        // (Often shorter than a fade, so that presses come during one.)
+        const roll = random();
+        const wait =
+          roll < 0.3 ? random() * 200 : roll < 0.75 ? random() * 700 : random() * 5000;
         for (let t = 0; t < wait; t += 5) {
+          // A transition of the camera runs: on the route (also one that
+          // waits for a fade to end), or on a detour (not a fade of elements
+          // at rest, which is a cross-fade of one view).
+          const phaseThen = p.state.phase;
+          const flying =
+            p.moving &&
+            (phaseThen === "moving" ||
+              !(last.kind === "blend" && sameView(last.from.view, last.to.view)));
           clock.advance(5);
           const picture = p.picture();
           expect(usable(picture)).toBe(true);
-          const { gap } = pictureGap(source.resolver, last, picture, screen.width);
+          const { gap, popped, shift } = pictureGap(
+            source.resolver,
+            last,
+            picture,
+            screen.width,
+          );
           if (gap >= stepLimit())
             throw new Error(
               `seed ${seed}, input ${i}: the picture jumped by ${gap} in 5 ms`,
             );
+          // Between presses nothing appears or disappears without a fade,
+          // except on arrival: where a transition ends, or a broken-off one
+          // comes to rest at a view it was going to, with the camera there.
+          // (Also an element too small for the light it moves to count.)
+          const changed = popped || (hiddenChange(last, picture)?.size ?? 0) > 0;
+          const arrived = flying && shift < 0.002;
+          if (changed && !arrived)
+            throw new Error(
+              `seed ${seed}, input ${i}: what is hidden changed without a fade ${flying ? "in mid-flight" : "at rest"}`,
+            );
+          // Where a cross-fade ends and the camera goes on (it has not
+          // arrived), the side that filled the screen goes on with what it
+          // showed.
+          const goesOn = p.moving && p.state.phase === phaseThen;
+          if (goesOn && last.kind === "blend" && picture.kind === "view") {
+            const side = last.mix < 0.5 ? last.from : last.to;
+            const near =
+              pictureGap(
+                source.resolver,
+                { kind: "view", ...side },
+                { kind: "view", view: picture.view, hidden: side.hidden },
+                screen.width,
+              ).gap < 0.002;
+            if (near && (hiddenChange({ kind: "view", ...side }, picture)?.size ?? 0) > 0)
+              throw new Error(
+                `seed ${seed}, input ${i}: where a cross-fade ended, what is hidden changed`,
+              );
+          }
           last = picture;
         }
         const routeBefore = p.state.route;
         const phaseBefore = p.state.phase;
+        const stopBefore = p.state.steps[p.state.position]?.stop;
         const kind = INPUTS[Math.floor(random() * INPUTS.length)]!(p, random, world);
         const picture = p.picture();
         expect(usable(picture)).toBe(true);
@@ -1179,12 +1870,44 @@ describe("input at any time", () => {
             throw new Error(
               `seed ${seed}, input ${i}: pressing made the picture jump by ${gap}`,
             );
-          if (popped) expect(p.state.route).not.toBe(routeBefore);
+          // What is hidden changes at once in three cases only: another
+          // route that visits the stop shown, at that stop or roaming from
+          // it; an element a stop shows by itself, with reduced motion, at
+          // the stop (only such elements); and a stop the camera is at
+          // already (after a detour to its frame), which it arrives at with
+          // the press.
+          if (popped || (hiddenChange(last, picture)?.size ?? 0) > 0) {
+            const otherRoute =
+              p.state.route !== routeBefore &&
+              phaseBefore !== "moving" &&
+              stopBefore !== undefined &&
+              p.state.steps.some((step) => step.stop === stopBefore);
+            const change = hiddenChange(last, picture);
+            const own = new Set<string>(p.state.steps[p.state.position]?.builds ?? []);
+            const atOnce =
+              p.state.route === routeBefore &&
+              p.state.reducedMotion &&
+              phaseBefore === "stop" &&
+              change !== null &&
+              [...change].every((id) => own.has(id));
+            const arrived =
+              p.state.route === routeBefore &&
+              phaseBefore !== "stop" &&
+              p.state.phase === "stop";
+            if (!otherRoute && !atOnce && !arrived)
+              throw new Error(
+                `seed ${seed}, input ${i}: pressing changed what is hidden (${phaseBefore} -> ${p.state.phase}${p.state.route !== routeBefore ? ", another route" : ""})`,
+              );
+          }
         }
         last = picture;
         const state = p.state;
         expect(state.position).toBeGreaterThanOrEqual(-1);
         expect(state.position).toBeLessThan(state.steps.length);
+        expect(state.built).toBeGreaterThanOrEqual(0);
+        expect(state.built).toBeLessThanOrEqual(
+          state.steps[state.position]?.builds.length ?? 0,
+        );
       }
       // Never locked: a jump is always obeyed, and ends exactly at the stop.
       world.resize(SCREEN);
@@ -1204,6 +1927,7 @@ describe("input at any time", () => {
       }
       expect(p.state.phase).toBe("stop");
       expect(p.state.position).toBe(index);
+      expect(p.state.built).toBe(steps[index]!.builds.length);
       expect(p.moving).toBe(false);
       const end = p.picture();
       expect(single(end)).toEqual(viewOf(steps[index]!.stop));
@@ -1216,21 +1940,23 @@ describe("input at any time", () => {
   it("changes what is hidden only where the camera is at rest or fading", () => {
     for (let seed = 100; seed < 130; seed++) {
       const random = seeded(seed);
-      const { p, clock, source } = setup();
+      const { p, clock, source } = setup(withBuilds());
       let last = p.picture();
       for (let i = 0; i < 40; i++) {
         const wait = random() * 1200;
         for (let t = 0; t < wait; t += 5) {
           clock.advance(5);
           const picture = p.picture();
-          const { gap, popped } = pictureGap(
+          const { popped, shift } = pictureGap(
             source.resolver,
             last,
             picture,
             SCREEN.width,
           );
-          // Elements appear and disappear on arrival, never in mid-flight.
-          if (popped) expect(gap).toBeLessThan(0.002);
+          // Elements appear and disappear on arrival, never in mid-flight
+          // (those a stop shows by itself fade, which is not a view that
+          // changed what it hides).
+          if (popped) expect(shift).toBeLessThan(0.002);
           last = picture;
         }
         INPUTS[Math.floor(random() * 5)]!(p, random, {
@@ -1242,6 +1968,42 @@ describe("input at any time", () => {
     }
   }, 120_000);
 
+  it("shows the same picture at a stop however it got there", () => {
+    for (let seed = 200; seed < 230; seed++) {
+      const random = seeded(seed);
+      const { p, run, viewOf, doc } = setup(withBuilds());
+      for (let i = 0; i < 40; i++) {
+        const roll = random();
+        if (roll < 0.45) p.next();
+        else if (roll < 0.7) p.previous();
+        else if (roll < 0.8) p.setRoute(random() < 0.5 ? "main" : "side");
+        else if (roll < 0.9) {
+          // A detour, or the camera by hand, and back.
+          if (random() < 0.5) p.overview();
+          else p.pan(random() * 200, random() * 100);
+          run(random() * 800);
+          p.back();
+          // Nowhere to go back to, in a route none of whose stops was shown yet.
+          if (p.state.position < 0) p.goTo(0);
+        } else p.goTo(Math.floor(random() * p.state.steps.length));
+        // Sometimes pressed again before it has come to rest.
+        if (random() < 0.3) {
+          run(random() * 400);
+          continue;
+        }
+        run(LONG);
+        const { position, built, steps, route, phase } = p.state;
+        expect(phase).toBe("stop");
+        const step = steps[position]!;
+        const picture = p.picture();
+        expect(single(picture)).toEqual(viewOf(step.stop));
+        expect(hiddenOf(picture)).toEqual(
+          [...hiddenAt(doc, route!, step.place, built)].sort(),
+        );
+      }
+    }
+  }, 120_000);
+
   it("obeys input in the middle of every kind of transition between every pair of stops", () => {
     const { p: probe } = setup();
     const count = probe.state.steps.length;
@@ -1249,7 +2011,7 @@ describe("input at any time", () => {
       for (let to = 0; to < count; to++) {
         if (from === to) continue;
         for (const when of [1, 120, 450]) {
-          const { p, clock, viewOf, run } = setup(document(), { step: from });
+          const { p, clock, viewOf, run } = setup(withBuilds(), { step: from });
           p.goTo(to);
           clock.advance(when);
           const third = (to + 3) % count;

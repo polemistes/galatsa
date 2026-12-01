@@ -100,10 +100,19 @@ const LIMIT = 100_000;
  * (docs/adr/0023: the document's settings for element types, the styles,
  * layouts kept without their colour) took the core to 175.7 kB and the
  * whole player to 371.7 kB (measured 2026-12-01), and the ceilings were
- * raised to 180 kB and 380 kB until the budget is decided.
+ * raised to 180 kB and 380 kB. Elements shown one at a time, the overview
+ * and the zoom as detours, and pictures in the notes (docs/adr/0024) took
+ * the core to 178.8 kB and the whole player to 393.8 kB (measured
+ * 2026-12-01: 178 828 and 393 803 bytes; the bundle without the player
+ * 88 623): the presentation's and the camera's new states are about 13 kB
+ * of the core, and the renderer's thumbnails, which draw the notes'
+ * pictures, about 12 kB of the whole player. The routes extension's texts
+ * (12 kB, the path panel's and its commands') left the viewing part then,
+ * since a viewer shows none of them, which took all three bundles down by
+ * as much. The ceilings are 185 kB and 400 kB until the budget is decided.
  */
-const PLAYER_CORE_CEILING = 180_000;
-const PLAYER_CEILING = 380_000;
+const PLAYER_CORE_CEILING = 185_000;
+const PLAYER_CEILING = 400_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

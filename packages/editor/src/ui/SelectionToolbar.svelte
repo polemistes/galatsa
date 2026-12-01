@@ -197,6 +197,7 @@
           data-id={button.id}
           title={tooltip(button)}
           aria-label={t(button.label)}
+          aria-pressed={button.pressed ?? undefined}
           disabled={!button.enabled}
           onclick={(event) => void press(button, event)}
         >
@@ -257,6 +258,10 @@
   }
   button[disabled] {
     color: #94a3b8;
+  }
+  button[aria-pressed="true"] {
+    background: #dbeafe;
+    color: #1d4ed8;
   }
   .color {
     position: relative;

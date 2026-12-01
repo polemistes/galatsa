@@ -7,6 +7,7 @@
 // into a snapshot. See docs/adr/0015-presentation.md.
 
 import {
+  buildsAt,
   clampZoom,
   liveRoutes,
   lookupFromRecord,
@@ -57,6 +58,11 @@ export interface Step {
   readonly name: string;
   /** The speaker notes, as plain text. */
   readonly notes: string;
+  /**
+   * The elements the stop shows one at a time here, in order: one press of
+   * "next" each, before the route goes on (docs/adr/0001, section 6.4).
+   */
+  readonly builds: readonly ElementId[];
 }
 
 /** A source over a document that was read into a snapshot (a file). */
@@ -76,6 +82,8 @@ export function readRoutes(sr: StopsAndRoutes): RouteInfo[] {
   return liveRoutes(sr).map((id) => ({ id, name: sr.routes[id]?.name ?? "" }));
 }
 
+const NO_BUILDS: readonly ElementId[] = [];
+
 /** Notes as plain text: the text runs joined, embedded objects left out. */
 export function notesText(notes: YTextValue | undefined): string {
   let text = "";
@@ -87,6 +95,7 @@ export function notesText(notes: YTextValue | undefined): string {
 /**
  * The steps of a route in playing order. A stop that shows nothing (its
  * frame's record is missing entirely) is skipped (docs/adr/0001, section 6.2).
+ * A build whose element is gone is not played.
  */
 export function readSteps(
   source: PresentationSource,
@@ -101,12 +110,20 @@ export function readSteps(
     let name = stop.name;
     if (name === "" && stop.view.kind === "element")
       name = source.nameOf?.(stop.view.element) ?? "";
+    const resolver = source.resolver;
+    const builds =
+      Object.keys(stop.builds).length === 0
+        ? NO_BUILDS
+        : buildsAt(sr, route, place).filter(
+            (id) => resolver.get(id) !== undefined && !resolver.isGone(id),
+          );
     out.push({
       entry: step.entry,
       stop: step.stop,
       place,
       name,
       notes: notesText(stop.notes),
+      builds,
     });
   }
   return out;

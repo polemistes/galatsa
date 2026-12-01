@@ -7,14 +7,17 @@
   a slide and flies there; a drag up or down moves it, with a line where it
   lands; the cross by the pointer takes it out of the path (the slide stays).
   With the keyboard: the arrows go between the slides, Alt and an arrow moves
-  one, Delete takes it out. At the bottom: a slide from the visible area,
+  one, Delete takes it out. Under a slide, indented: the elements it shows one
+  at a time (docs/adr/0024), in order; a drag or Alt and an arrow moves one, the
+  cross or Delete shows it with the slide again, a click selects it on the
+  canvas. At the bottom: a slide from the visible area,
   slides from selected frames, the screen format, and the slides that are
   not in the path, folded. The chosen slide's properties are in the
   properties column (StopPanel.svelte). Every change runs a command, one
   undo step each.
 -->
 <script lang="ts">
-  import type { RouteEntryId, StopId } from "@galatsa/core";
+  import type { ElementId, RouteEntryId, StopId } from "@galatsa/core";
   // Types only: the editor's Svelte binding for custom panels.
   import type { PanelProps } from "@galatsa/editor";
   import { tick, untrack } from "svelte";
@@ -39,6 +42,7 @@
     slidesOf,
     slidesOutside,
     slideThumbnail,
+    type BuildItem,
     type SlideItem,
   } from "./panel-model.ts";
   import { keepFocus, runCommand } from "./run-command.ts";
@@ -94,7 +98,12 @@
       label: sr.routes[id]!.name || t("galatsa.routes:route.untitled", { n: i + 1 }),
       name: sr.routes[id]!.name,
     }));
-    const slides = slidesOf(doc, sr, choice.route, t);
+    // An element without a name or a text is called by what it is.
+    const typeLabel = (type: string): string | undefined => {
+      const label = context.extensions.elementType(type)?.view.label;
+      return label === undefined ? undefined : i18n.t(label);
+    };
+    const slides = slidesOf(doc, sr, choice.route, t, typeLabel);
     const chosenIndex = slides.findIndex((slide) => slide.entry === choice.entry);
     const format = screenFormatOf(doc);
     return {
@@ -191,6 +200,7 @@
 
   function windowKey(event: KeyboardEvent): void {
     dragKey(event);
+    buildDragKey(event);
     moreKey(event);
   }
 
@@ -233,6 +243,96 @@
       ?.focus();
   }
 
+  /** The rows the arrow keys go between: each slide, then the elements it shows one at a time. */
+  const rows = $derived(
+    model.slides.flatMap((slide) => [
+      { entry: slide.entry, element: null as ElementId | null },
+      ...slide.builds.map((build) => ({
+        entry: slide.entry,
+        element: build.element as ElementId | null,
+      })),
+    ]),
+  );
+
+  async function focusBuild(entry: RouteEntryId, element: ElementId): Promise<void> {
+    await tick();
+    list
+      ?.querySelector<HTMLElement>(
+        `li[data-entry="${CSS.escape(entry)}"] li[data-element="${CSS.escape(element)}"] button.build`,
+      )
+      ?.focus();
+  }
+
+  /** Moves the keyboard `by` rows from a row (a slide, or one of its elements). */
+  function focusRow(entry: RouteEntryId, element: ElementId | null, by: number): void {
+    const at = rows.findIndex((row) => row.entry === entry && row.element === element);
+    const to = rows[Math.min(rows.length - 1, Math.max(0, at + by))];
+    if (at < 0 || to === undefined) return;
+    if (to.element === null) void focusSlide(to.entry);
+    else void focusBuild(to.entry, to.element);
+  }
+
+  /** The keys of an element a slide shows by itself: as a slide's, within the slide's list. */
+  function buildKey(
+    event: KeyboardEvent,
+    slide: SlideItem,
+    index: number,
+    build: BuildItem,
+  ): void {
+    const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    const mod = (event.ctrlKey || event.metaKey) && !event.altKey;
+    const key = event.key.toLowerCase();
+    const again = (): void => void focusBuild(slide.entry, build.element);
+    let handled = true;
+    if (mod && key === "z") {
+      context.run(event.shiftKey ? REDO : UNDO);
+      again();
+    } else if (mod && !event.shiftKey && key === "y") {
+      context.run(REDO);
+      again();
+    } else if (plain && !event.altKey && event.key === "Escape") focusCanvas();
+    else if (
+      plain &&
+      event.altKey &&
+      (event.key === "ArrowUp" || event.key === "ArrowDown")
+    ) {
+      // Moving keeps the keyboard on the element, so it can be moved again.
+      const to = index + (event.key === "ArrowUp" ? -1 : 1);
+      if (to >= 0 && to < slide.builds.length)
+        run(ROUTES.moveBuild, { stop: slide.stop, element: build.element, index: to });
+      again();
+    } else if (plain && !event.altKey && event.key === "ArrowUp")
+      focusRow(slide.entry, build.element, -1);
+    else if (plain && !event.altKey && event.key === "ArrowDown")
+      focusRow(slide.entry, build.element, 1);
+    else if (plain && !event.altKey && event.key === "Home")
+      void focusSlide(model.slides[0]?.entry);
+    else if (plain && !event.altKey && event.key === "End")
+      void focusSlide(model.slides[model.slides.length - 1]?.entry);
+    else if (
+      plain &&
+      !event.altKey &&
+      (event.key === "Delete" || event.key === "Backspace")
+    ) {
+      // The canvas gets the keyboard, so Ctrl+Z takes the element back at once.
+      run(ROUTES.removeBuild, { stop: slide.stop, element: build.element });
+      focusEntry = slide.entry;
+      focusCanvas();
+    } else handled = false;
+    if (handled) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  /** A click on an element in a slide's list chooses the slide and selects the element on the canvas. */
+  function clickBuild(slide: SlideItem, build: BuildItem): void {
+    if (dragged) return;
+    if (model.route !== null) choose(doc, { route: model.route, entry: slide.entry });
+    services.selection.set([build.element]);
+    focusCanvas();
+  }
+
   function slideKey(event: KeyboardEvent, index: number, slide: SlideItem): void {
     const slides = model.slides;
     const route = model.route;
@@ -260,9 +360,9 @@
         run(ROUTES.moveVisit, { route, entry: slide.entry, index: to });
       void focusSlide(slide.entry);
     } else if (plain && !event.altKey && event.key === "ArrowUp")
-      void focusSlide(slides[Math.max(0, index - 1)]?.entry);
+      focusRow(slide.entry, null, -1);
     else if (plain && !event.altKey && event.key === "ArrowDown")
-      void focusSlide(slides[Math.min(slides.length - 1, index + 1)]?.entry);
+      focusRow(slide.entry, null, 1);
     else if (plain && !event.altKey && event.key === "Home")
       void focusSlide(slides[0]?.entry);
     else if (plain && !event.altKey && event.key === "End")
@@ -314,6 +414,8 @@
   function press(event: PointerEvent, index: number, slide: SlideItem): void {
     const target = event.target as Element;
     if (event.button !== 0 || target.closest(".remove") !== null) return;
+    // The elements a slide shows one at a time are dragged among themselves.
+    if (target.closest(".builds") !== null) return;
     // A finger drags by the number, the slide's grip; elsewhere it scrolls
     // the list.
     if (event.pointerType === "touch" && target.closest(".number") === null) return;
@@ -433,6 +535,116 @@
     goTo(slide);
     focusCanvas();
   }
+
+  // -------------------------------------------------------------------------
+  // The list: dragging an element a slide shows one at a time to another place
+  // -------------------------------------------------------------------------
+
+  let buildDrag = $state<{
+    readonly pointer: number;
+    readonly entry: RouteEntryId;
+    readonly stop: StopId;
+    readonly element: ElementId;
+    readonly y: number;
+    active: boolean;
+    gap: number;
+  } | null>(null);
+
+  /** The rows of the elements a slide shows one at a time. */
+  function buildRows(entry: RouteEntryId): HTMLElement[] {
+    return list === null
+      ? []
+      : [
+          ...list.querySelectorAll<HTMLElement>(
+            `:scope > li[data-entry="${CSS.escape(entry)}"] ol.builds > li`,
+          ),
+        ];
+  }
+
+  function buildPress(
+    event: PointerEvent,
+    slide: SlideItem,
+    index: number,
+    build: BuildItem,
+  ): void {
+    const target = event.target as Element;
+    if (event.button !== 0 || target.closest(".remove") !== null) return;
+    // A finger drags by the number; elsewhere it scrolls the list.
+    if (event.pointerType === "touch" && target.closest(".order") === null) return;
+    buildDrag = {
+      pointer: event.pointerId,
+      entry: slide.entry,
+      stop: slide.stop,
+      element: build.element,
+      y: event.clientY,
+      active: false,
+      gap: index,
+    };
+  }
+
+  function buildMove(event: PointerEvent): void {
+    if (buildDrag === null || event.pointerId !== buildDrag.pointer) return;
+    if (!buildDrag.active) {
+      if (Math.abs(event.clientY - buildDrag.y) < DRAG_START) return;
+      buildDrag.active = true;
+      try {
+        (event.currentTarget as Element).setPointerCapture(event.pointerId);
+      } catch {
+        // A pointer the browser no longer tracks: the list's own events carry on.
+      }
+    }
+    buildDrag.gap = gapAt(
+      event.clientY,
+      buildRows(buildDrag.entry).map((item) => item.getBoundingClientRect()),
+    );
+  }
+
+  function buildUp(event: PointerEvent): void {
+    if (buildDrag === null || event.pointerId !== buildDrag.pointer) return;
+    const done = buildDrag;
+    buildDrag = null;
+    if (!done.active) return;
+    dragged = true;
+    setTimeout(() => (dragged = false), 0);
+    // From the list as it is now: another user may have changed it meanwhile.
+    const gap = gapAt(
+      event.clientY,
+      buildRows(done.entry).map((item) => item.getBoundingClientRect()),
+    );
+    const builds = model.slides.find((slide) => slide.entry === done.entry)?.builds ?? [];
+    const to = dropTarget(
+      builds.map((build) => build.element),
+      done.element,
+      gap,
+    );
+    if (to !== null)
+      run(ROUTES.moveBuild, { stop: done.stop, element: done.element, index: to });
+    focusCanvas();
+  }
+
+  function buildCancel(event: PointerEvent): void {
+    if (buildDrag !== null && event.pointerId === buildDrag.pointer) buildDrag = null;
+  }
+
+  /** Escape during a drag leaves the element where it was. */
+  function buildDragKey(event: KeyboardEvent): void {
+    if (buildDrag === null || !buildDrag.active || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragged = true;
+    setTimeout(() => (dragged = false), 0);
+    buildDrag = null;
+  }
+
+  /** Where the line that shows where the element lands is drawn, in its list's space. */
+  const buildLine = $derived.by(() => {
+    if (buildDrag === null || !buildDrag.active) return null;
+    const all = buildRows(buildDrag.entry);
+    if (all.length === 0) return null;
+    const gap = buildDrag.gap;
+    const item = all[Math.min(gap, all.length - 1)]!;
+    return gap < all.length ? item.offsetTop - 2 : item.offsetTop + item.offsetHeight;
+  });
 </script>
 
 <svelte:window onkeydowncapture={windowKey} onpointerdowncapture={outsideMore} />
@@ -519,6 +731,7 @@
       <p class="hint">{t("galatsa.routes:no-steps")}</p>
     {:else}
       <p id="{uid}-hint" class="sr-only">{t("galatsa.routes:slides.hint")}</p>
+      <p id="{uid}-builds-hint" class="sr-only">{t("galatsa.routes:builds.hint")}</p>
       <ol
         class="slides"
         class:dragging={drag?.active}
@@ -569,6 +782,71 @@
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
             </button>
+            {#if slide.builds.length > 0}
+              <!-- The elements the slide shows one at a time, in order. -->
+              <div class="builds">
+                <ol
+                  class="builds"
+                  class:dragging={buildDrag?.active && buildDrag.entry === slide.entry}
+                  aria-label={t("galatsa.routes:builds")}
+                  onpointermove={buildMove}
+                  onpointerup={buildUp}
+                  onpointercancel={buildCancel}
+                >
+                  {#each slide.builds as build, b (build.element)}
+                    <li
+                      data-element={build.element}
+                      class:moving={buildDrag?.active &&
+                        buildDrag.entry === slide.entry &&
+                        buildDrag.element === build.element}
+                      onpointerdown={(e) => buildPress(e, slide, b, build)}
+                    >
+                      <button
+                        type="button"
+                        class="build"
+                        tabindex="-1"
+                        aria-describedby="{uid}-builds-hint"
+                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete"
+                        onclick={() => clickBuild(slide, build)}
+                        onkeydown={(e) => buildKey(e, slide, b, build)}
+                      >
+                        <span class="order">{b + 1}</span>
+                        <span class="name">{build.label}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="remove"
+                        tabindex="-1"
+                        aria-label="{t('galatsa.routes:remove-build')}: {build.label}"
+                        title={t("galatsa.routes:remove-build")}
+                        onclick={act(() =>
+                          run(ROUTES.removeBuild, {
+                            stop: slide.stop,
+                            element: build.element,
+                          }),
+                        )}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="12"
+                          height="12"
+                          aria-hidden="true"
+                        >
+                          <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                      </button>
+                    </li>
+                  {/each}
+                </ol>
+                {#if buildLine !== null && buildDrag?.entry === slide.entry}
+                  <div
+                    class="drop-line"
+                    style:top="{buildLine}px"
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+              </div>
+            {/if}
           </li>
         {/each}
       </ol>
@@ -942,12 +1220,78 @@
     background: rgba(255, 255, 255, 0.92);
     opacity: 0;
   }
-  .slides li:hover .remove,
-  .slides li:focus-within .remove {
+  .slides > li:hover > .remove,
+  .slides > li:focus-within > .remove {
     opacity: 1;
   }
-  .slides.dragging .remove {
+  .slides.dragging .remove,
+  ol.builds.dragging .remove {
     opacity: 0;
+  }
+  /* The elements a slide shows one at a time: indented under it, in order. */
+  div.builds {
+    position: relative;
+    margin: 0 6px 4px calc(1.5rem + 6px);
+  }
+  ol.builds {
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  ol.builds.dragging {
+    cursor: grabbing;
+  }
+  ol.builds li {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  ol.builds li.moving {
+    opacity: 0.45;
+  }
+  .build {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 2px 26px 2px 4px;
+    border-color: transparent;
+    background: none;
+    text-align: left;
+  }
+  .build:hover {
+    background: #f8fafc;
+  }
+  .order {
+    flex: 0 0 1rem;
+    text-align: right;
+    color: #64748b;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    /* The grip a finger drags the element by. */
+    touch-action: none;
+    cursor: grab;
+  }
+  ol.builds .remove {
+    top: 1px;
+    right: 2px;
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+  }
+  ol.builds li:hover .remove,
+  ol.builds li:focus-within .remove {
+    opacity: 1;
+  }
+  div.builds .drop-line {
+    left: 0;
+    right: 0;
+    height: 2px;
   }
   .drop-line {
     position: absolute;

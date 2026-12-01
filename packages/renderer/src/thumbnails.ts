@@ -72,10 +72,18 @@ export interface ThumbnailOptions extends Pick<
   readonly settle?: number;
   /** Called after each picture is drawn, with the time drawing took (for tests and measuring). */
   readonly onDrawn?: (ms: number) => void;
+  /**
+   * Whether drawing now would be in the way (the presentation's camera is
+   * flying). While it is, no picture is drawn, also when one has waited
+   * longer than `THUMBNAIL_MAX_WAIT`; they are drawn when it no longer is.
+   */
+  readonly busy?: () => boolean;
 }
 
 /** How long a picture may wait for idle time before it is drawn anyway, in milliseconds. */
 export const THUMBNAIL_MAX_WAIT = 700;
+/** How often pictures that wait for `busy` to end look again, in milliseconds. */
+const BUSY_RETRY = 100;
 
 const NOTHING: ReadonlySet<ElementId> = new Set();
 /** What a watch drew when its request was null. */
@@ -209,6 +217,7 @@ export class Thumbnails {
   readonly #urls: PictureUrls;
   readonly #settle: number;
   readonly #onDrawn: ((ms: number) => void) | undefined;
+  readonly #busy: (() => boolean) | undefined;
   readonly #watches = new Set<Watch>();
   /** Rises with every change of the elements: every picture may be out of date. */
   #epoch = 0;
@@ -238,6 +247,7 @@ export class Thumbnails {
     this.#urls = options.urls ?? blobUrls();
     this.#settle = options.settle ?? 150;
     this.#onDrawn = options.onDrawn;
+    this.#busy = options.busy;
   }
 
   /** The renderer that draws the pictures. */
@@ -402,6 +412,10 @@ export class Thumbnails {
     if (this.#disposed) return;
     const next = this.#next();
     if (next === null) return;
+    if (this.#busy?.() === true) {
+      this.#kick(BUSY_RETRY);
+      return;
+    }
     if (left() < this.#estimate) {
       this.#kick(0);
       return;

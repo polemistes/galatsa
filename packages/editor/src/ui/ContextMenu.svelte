@@ -105,7 +105,8 @@
       {/if}
       <button
         type="button"
-        role="menuitem"
+        role={entry.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+        aria-checked={entry.checked}
         data-key={entry.key}
         disabled={!entry.enabled}
         onclick={() => menu.choose(entry)}>{t(entry.label)}</button
@@ -144,6 +145,12 @@
   }
   button[disabled] {
     color: #94a3b8;
+  }
+  /* A command that is on: a check mark in the margin before its name. */
+  button[aria-checked="true"]::before {
+    content: "✓";
+    position: absolute;
+    margin-inline-start: -12px;
   }
   hr {
     margin: 4px 0;

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Notes for the one who presents: the notes of the stop, which stop comes
-// next, the time and the time used, in a window of its own, so that it can
+// Notes for the one who presents: a picture of what the audience sees at the
+// stop and of what the next press shows, the notes of the stop, the time and
+// the time used, in a window of its own, so that it can
 // stay on the presenter's screen while the presentation fills the audience's.
 // The window is opened by this page and drawn by it (no second program and no
 // messages between windows). Where the browser does not open one, the same
@@ -9,9 +10,10 @@
 
 import type { I18n, Translate } from "@galatsa/i18n";
 import type { BundleKey } from "@galatsa/i18n";
+import type { ThumbnailRequest, ThumbnailWatch } from "@galatsa/renderer";
 import type { playerMessages } from "./messages/index.ts";
 import type { Step } from "./model.ts";
-import type { Presentation } from "./presentation.ts";
+import type { Presentation, PresentationState } from "./presentation.ts";
 
 type T = Translate<BundleKey<typeof playerMessages>>;
 
@@ -27,6 +29,54 @@ export function stepName(t: T, step: Step, index: number): string {
 export function positionText(t: T, position: number, count: number): string {
   if (count === 0) return t("position.none");
   return t("position", { number: position < 0 ? "–" : position + 1, count });
+}
+
+/** The width in pixels of the pictures in the notes. */
+export const NOTES_PICTURE_WIDTH = 480;
+
+/**
+ * What the notes show pictures of: the step the presentation is at (the stop
+ * shown, or the one the camera is on its way to) as the audience sees it at
+ * rest, and what one press of "next" shows, each fitted to a picture in the
+ * shape of the screen. Null where there is nothing to show: no step, a stop
+ * that shows nothing, or nothing after the last step.
+ */
+export function notesPictures(
+  presentation: Presentation,
+  width: number = NOTES_PICTURE_WIDTH,
+): { now: ThumbnailRequest | null; next: ThumbnailRequest | null } {
+  const { position, built, upcoming } = presentation.state;
+  const screen = presentation.screen;
+  const height =
+    screen.width > 0 && screen.height > 0
+      ? Math.max(1, Math.round((width * screen.height) / screen.width))
+      : 0;
+  const picture = (index: number, count: number): ThumbnailRequest | null => {
+    const shown = height > 0 ? presentation.shown(index, count) : null;
+    return shown === null ? null : { ...shown, width, height };
+  };
+  return {
+    now: picture(position, built),
+    next: upcoming === null ? null : picture(upcoming.position, upcoming.built),
+  };
+}
+
+/**
+ * What comes with the next press, in words: the next stop's name, or which
+ * of the stop's elements is shown next ("2 of 3"). "" when there is no stop.
+ */
+export function upcomingText(t: T, state: PresentationState): string {
+  const { steps, position, built, upcoming } = state;
+  const step = steps[position];
+  if (upcoming === null) return step !== undefined ? t("notes.last") : "";
+  const after = steps[upcoming.position];
+  if (after === undefined) return "";
+  if (upcoming.position === position && upcoming.built > built)
+    return t("notes.next.build", {
+      number: upcoming.built,
+      count: after.builds.length,
+    });
+  return t("notes.next", { name: stepName(t, after, upcoming.position) });
 }
 
 /** Minutes and seconds (and hours, past the first), in digits. */
@@ -48,6 +98,10 @@ background:#111827;color:#f9fafb;font:16px/1.45 system-ui,sans-serif;user-select
 .gn-dim{color:#9ca3af;font-size:13px}
 .gn-where{font-size:18px;font-weight:600}
 .gn-paused{color:#fbbf24}
+.gn-pictures{display:flex;gap:12px}
+.gn-picture{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;gap:4px}
+.gn-frame{background:#000;border:1px solid #4b5563;border-radius:4px;overflow:hidden}
+.gn-frame img{display:block;width:100%;height:100%;object-fit:contain}
 .gn-text{flex:1;min-height:60px;overflow:auto;white-space:pre-wrap;font-size:20px;
 padding:12px;border-radius:8px;background:#1f2937}
 .gn-row{display:flex;flex-wrap:wrap;gap:8px}
@@ -68,6 +122,17 @@ export interface NotesOptions {
   act(action: "next" | "previous" | "back"): void;
   /** Called when the notes are closed (the window was closed, or the view's button). */
   onClose(): void;
+  /**
+   * Keeps a picture of a region up to date and hands it over as a URL (the
+   * renderer's `Thumbnails`, which draws as the stage does). Without it the
+   * notes have no pictures.
+   */
+  readonly pictures?: {
+    watch(
+      read: () => ThumbnailRequest | null,
+      deliver: (url: string | null) => void,
+    ): ThumbnailWatch;
+  };
 }
 
 export interface NotesView {
@@ -78,12 +143,12 @@ export interface NotesView {
   close(): void;
 }
 
-/** Builds the notes into `container`; returns how to update them. */
+/** Builds the notes into `container`; returns how to update them, and how to let their pictures go. */
 function build(
   container: HTMLElement,
   options: NotesOptions,
   inWindow: boolean,
-): () => void {
+): { update: () => void; dispose: () => void } {
   const { t, i18n, presentation } = options;
   const doc = container.ownerDocument;
   const el = <K extends keyof HTMLElementTagNameMap>(
@@ -129,8 +194,37 @@ function build(
   const where = el("div", "gn-where", root);
   const paused = el("div", "gn-paused", root);
   paused.textContent = t("notes.paused");
+  // What the audience sees at the stop, and what the next press shows.
+  const pictures = el("div", "gn-pictures", root);
+  const figure = (
+    className: string,
+  ): { frame: HTMLElement; image: HTMLImageElement; caption: HTMLElement } => {
+    const box = el("figure", `gn-picture ${className}`, pictures);
+    const frame = el("div", "gn-frame", box);
+    const image = el("img", "", frame);
+    image.alt = "";
+    image.hidden = true;
+    return { frame, image, caption: el("figcaption", "gn-dim", box) };
+  };
+  const nowPicture = figure("gn-now");
+  const nextPicture = figure("gn-upcoming");
+  const next = nextPicture.caption;
+  next.classList.add("gn-next");
+  /** The pictures asked for now; read by the watches when they draw. */
+  let asked = notesPictures(presentation);
+  let askedKey = "";
+  const watches = [nowPicture, nextPicture].map((part, i) =>
+    options.pictures?.watch(
+      () => (i === 0 ? asked.now : asked.next),
+      (url) => {
+        part.image.hidden = url === null;
+        if (url !== null) part.image.src = url;
+        else part.image.removeAttribute("src");
+      },
+    ),
+  );
+  if (options.pictures === undefined) pictures.hidden = true;
   const text = el("div", "gn-text", root);
-  const next = el("div", "gn-next", root);
   const row = el("div", "gn-row", root);
   const previousButton = button(t("previous"), "gn-previous", row, () =>
     options.act("previous"),
@@ -141,7 +235,7 @@ function build(
 
   const update = (): void => {
     const state = presentation.state;
-    const { steps, position } = state;
+    const { steps, position, built, upcoming } = state;
     const step = steps[position];
     time.textContent = i18n.formatDate(Date.now(), {
       hour: "2-digit",
@@ -153,24 +247,47 @@ function build(
       step === undefined
         ? positionText(t, position, steps.length)
         : `${positionText(t, position, steps.length)} · ${stepName(t, step, position)}`;
+    // The stop's elements that are shown one at a time: how many are shown.
+    nowPicture.caption.textContent =
+      step !== undefined && step.builds.length > 0
+        ? t("notes.builds", { number: built, count: step.builds.length })
+        : t("notes.now");
+    const screen = presentation.screen;
+    const shape = `${Math.max(1, screen.width)} / ${Math.max(1, screen.height)}`;
+    nowPicture.frame.style.aspectRatio = shape;
+    nextPicture.frame.style.aspectRatio = shape;
+    // The pictures are asked for again only when what they show is another.
+    const key = [
+      state.route,
+      step?.entry,
+      built,
+      upcoming?.position,
+      upcoming?.built,
+      screen.width,
+      screen.height,
+    ].join("/");
+    asked = notesPictures(presentation);
+    if (key !== askedKey) {
+      askedKey = key;
+      for (const watch of watches) watch?.refresh();
+    }
     paused.hidden = state.phase !== "roaming" || step === undefined;
     const notes = step?.notes ?? "";
     text.textContent = notes !== "" ? notes : t("notes.none");
     text.classList.toggle("gn-dim", notes === "");
-    const after = steps[position + 1];
-    next.textContent =
-      after !== undefined
-        ? t("notes.next", { name: stepName(t, after, position + 1) })
-        : step !== undefined
-          ? t("notes.last")
-          : "";
+    next.textContent = upcomingText(t, state);
     const roaming = state.phase === "roaming";
-    previousButton.disabled = !roaming && position <= 0;
-    nextButton.disabled = roaming ? position < 0 : position + 1 >= steps.length;
+    previousButton.disabled = !roaming && position <= 0 && built <= 0;
+    nextButton.disabled = roaming ? position < 0 : upcoming === null;
     backButton.disabled = !roaming || position < 0;
   };
   update();
-  return update;
+  return {
+    update,
+    dispose: () => {
+      for (const watch of watches) watch?.dispose();
+    },
+  };
 }
 
 /**
@@ -192,10 +309,12 @@ export function openNotes(
   if (other === null) {
     fallback.replaceChildren();
     fallback.hidden = false;
+    const view = build(fallback, options, false);
     return {
       window: null,
-      update: build(fallback, options, false),
+      update: view.update,
       close() {
+        view.dispose();
         fallback.hidden = true;
         fallback.replaceChildren();
       },
@@ -206,7 +325,7 @@ export function openNotes(
   doc.title = options.t("notes.title");
   doc.documentElement.lang = options.i18n.locale;
   doc.body.replaceChildren();
-  const update = build(doc.body, options, true);
+  const view = build(doc.body, options, true);
   const onKey = (event: KeyboardEvent): void => options.onKey(event);
   doc.addEventListener("keydown", onKey);
   // The presenter closed the window.
@@ -214,8 +333,9 @@ export function openNotes(
   win.addEventListener("pagehide", onHide);
   return {
     window: win,
-    update,
+    update: view.update,
     close() {
+      view.dispose();
       win.removeEventListener("pagehide", onHide);
       doc.removeEventListener("keydown", onKey);
       win.close();

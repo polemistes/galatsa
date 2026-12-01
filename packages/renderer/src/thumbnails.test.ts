@@ -64,7 +64,11 @@ afterEach(() => {
   (globalThis as { OffscreenCanvas?: unknown }).OffscreenCanvas = saved;
 });
 
-function setup(elements: { [id: ElementId]: Element }, images?: ImageSource) {
+function setup(
+  elements: { [id: ElementId]: Element },
+  images?: ImageSource,
+  busy?: () => boolean,
+) {
   const { host, drawn } = testHost();
   let scene: SceneSource = sceneFromSnapshot({ elements });
   // The thumbnails read the scene through a source whose answers the test can replace.
@@ -91,6 +95,7 @@ function setup(elements: { [id: ElementId]: Element }, images?: ImageSource) {
       revoke: (url) => revoked.push(url),
     },
     onDrawn: (ms) => times.push(ms),
+    ...(busy ? { busy } : {}),
   });
   return {
     thumbnails,
@@ -236,6 +241,29 @@ describe("thumbnails", () => {
     await idle(0.5);
     expect(urls).toEqual([]);
     await idle(40);
+    expect(urls).toEqual(["picture:1"]);
+  });
+
+  it("draws nothing while it is busy, also after waiting too long, and draws when it is not", async () => {
+    let busy = true;
+    const t = setup(ELEMENTS, undefined, () => busy);
+    const urls: (string | null)[] = [];
+    t.thumbnails.watch(
+      () => request(950),
+      (url) => urls.push(url),
+    );
+    // Idle periods that waited too long (Infinity left) while the camera flies.
+    for (let round = 0; round < 5; round++) {
+      t.schedule.waits.shift()?.work();
+      t.schedule.idles.shift()?.(() => Infinity);
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    }
+    expect(urls).toEqual([]);
+    expect(t.times).toEqual([]);
+    // It looks again a little later, as long as it is busy.
+    expect(t.schedule.waits.map((w) => w.ms)).toEqual([100]);
+    busy = false;
+    await t.schedule.settle();
     expect(urls).toEqual(["picture:1"]);
   });
 

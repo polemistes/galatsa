@@ -131,4 +131,17 @@ export default {
   "follows-overview": "Shows all the content",
   "stop.in-use":
     "{count, plural, one {The slide is used in # path, so it is not deleted here. Delete it in the path panel.} other {The slide is used in # paths, so it is not deleted here. Delete it in the path panel.}}",
+
+  // Elements shown one at a time on a slide (docs/adr/0024).
+  "show-one-at-a-time": "Show one at a time",
+  "show-one-at-a-time.step": "showing one at a time",
+  "show-one-at-a-time.description":
+    "Show the selected elements one at a time on the slide they are on: one for each press of “next”",
+  "move-build": "Change the order the elements are shown in",
+  "move-build.step": "order of elements shown one at a time",
+  "remove-build": "Show with the slide again",
+  "remove-build.step": "element no longer shown by itself",
+  builds: "Shown one at a time",
+  "builds.hint":
+    "Alt+Up and Alt+Down move the element in the order, Delete takes it out of the list.",
 };

@@ -14,7 +14,10 @@
 // leaves full screen, and Escape in a window ends the presentation and gives
 // the keys back to the editor; the editor under the player is inert, Tab stays
 // in the player, the clicker's keys always drive it, and keys that reload the
-// page do nothing. Runs in the "chromium" and "editor-firefox" projects.
+// page do nothing. A slide shows elements one at a time; the overview and a
+// double click that zooms are detours from the path, and a double click never
+// goes on; the notes show pictures of the slide and of what comes next
+// (docs/adr/0024). Runs in the "chromium" and "editor-firefox" projects.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
@@ -88,6 +91,8 @@ interface DevPlayer {
     state: {
       route: string | null;
       position: number;
+      built: number;
+      detour: string | null;
       phase: string;
       reducedMotion: boolean;
       steps: { stop: string; name: string; entry: string }[];
@@ -142,7 +147,10 @@ interface Made {
 }
 
 /** Opens the page on an empty document and makes the frames, the stops and two routes. */
-async function open(page: Page): Promise<{ made: Made; errors: string[] }> {
+async function open(
+  page: Page,
+  frames: typeof FRAGMENT = FRAGMENT,
+): Promise<{ made: Made; errors: string[] }> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => {
@@ -206,7 +214,7 @@ async function open(page: Page): Promise<{ made: Made; errors: string[] }> {
         stops: [first[0]!.stop, first[1]!.stop, third.stop, last[0]!.stop],
       };
     },
-    FRAGMENT,
+    frames,
   );
   // The new route is the one shown; the long one is chosen in the path panel, as a user would.
   const panel = page.getByRole("region", { name: "Paths" });
@@ -1227,6 +1235,309 @@ test("when the system asks for reduced motion, the editor and the presentation s
     "aria-pressed",
     "true",
   );
+  await end(page);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * The frames of FRAGMENT with two more in the middle of the red one, the
+ * magenta over the cyan: the red slide shows them one at a time.
+ */
+const WITH_BUILDS = {
+  ...FRAGMENT,
+  elements: {
+    ...FRAGMENT.elements,
+    cyan: frame("Cyan", 300, 125, 200, 200, "#00ffff", "red", "a0"),
+    magenta: frame("Magenta", 350, 175, 100, 100, "#ff00ff", "red", "a1"),
+  },
+};
+
+/** Where a point of the canvas (root space) is on the stage, with the camera at rest. */
+async function onStage(page: Page, x: number, y: number) {
+  const view = await camera(page);
+  const offset = await withEditor(
+    page,
+    (editor, space) => editor.scene.offset(space, null),
+    view.space,
+  );
+  const screen = await withPlayer(page, (p) => p.stage.screen, null);
+  return {
+    x: (x - (view.cx + offset.x)) * view.zoom + screen.width / 2,
+    y: (y - (view.cy + offset.y)) * view.zoom + screen.height / 2,
+  };
+}
+
+/** The colour in the middle of a picture of the notes; null while there is none. */
+async function pictured(notes: Page, selector: string): Promise<string | null> {
+  return notes.evaluate(async (sel) => {
+    const image = document.querySelector<HTMLImageElement>(sel);
+    if (image === null || image.hidden || image.src === "") return null;
+    try {
+      await image.decode();
+    } catch {
+      return null;
+    }
+    if (image.naturalWidth === 0) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(image, 0, 0);
+    const data = ctx.getImageData(
+      Math.floor(canvas.width / 2),
+      Math.floor(canvas.height / 2),
+      1,
+      1,
+    ).data;
+    return `#${[data[0]!, data[1]!, data[2]!].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  }, selector);
+}
+
+test("elements one at a time, the overview, a double click that zooms and never goes on, and pictures in the notes", async ({
+  page,
+}) => {
+  const { made, errors } = await open(page, WITH_BUILDS);
+  const [cyan, magenta] = (await withEditor(
+    page,
+    (editor, red) => [...editor.live.children(red)],
+    made.frames.red,
+  )) as [string, string];
+  // "Show one at a time" for the two frames: on the slide they are in.
+  const slide = await withEditor(
+    page,
+    (editor, ids) => {
+      const outcome = editor.run("galatsa.routes/show-one-at-a-time", { ids });
+      if (!outcome.ok) throw new Error("show-one-at-a-time did not run");
+      return outcome.value;
+    },
+    [cyan, magenta],
+  );
+  expect(slide).toBe(made.stops[0]);
+  const undoSteps = await withEditor(page, (e) => e.undo.undoStack.length, null);
+  await present(page);
+  const built = (count: number) =>
+    expect(player(page)).toHaveAttribute("data-built", String(count));
+  const position = page.locator(".gp-position");
+
+  // The slide begins with neither; each press shows one, and the position
+  // counts slides, not elements.
+  await built(0);
+  expect(await middle(page)).toBe("#ff0000");
+  await expect(position).toHaveText("1 of 4");
+  await page.keyboard.press("PageDown");
+  await built(1);
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await expect.poll(() => middle(page)).toBe("#00ffff");
+  await expect(position).toHaveText("1 of 4");
+  // The element fades in; the camera stays.
+  await still(page);
+  expect(await camera(page)).toEqual(await fitted(page, RED));
+  // A click of the mouse goes on too, when the limit for a double click is out.
+  await page.mouse.click(200, 600);
+  await built(2);
+  await expect.poll(() => middle(page)).toBe("#ff00ff");
+  // Previous takes one back.
+  await page.keyboard.press("ArrowLeft");
+  await built(1);
+  await expect.poll(() => middle(page)).toBe("#00ffff");
+  await page.keyboard.press("PageDown");
+  await built(2);
+  // All shown: the path goes on.
+  await page.keyboard.press("PageDown");
+  await atStop(page, 1);
+  await built(0);
+  expect(await middle(page)).toBe("#00ff00");
+  // Come to from behind, the slide shows all its elements; so after a jump.
+  await page.keyboard.press("PageUp");
+  await atStop(page, 0);
+  await built(2);
+  await expect.poll(() => middle(page)).toBe("#ff00ff");
+  await page.keyboard.press("End");
+  await atStop(page, 3);
+  await page.keyboard.press("Home");
+  await atStop(page, 0);
+  await built(2);
+  await expect.poll(() => middle(page)).toBe("#ff00ff");
+  await still(page);
+  expect(await camera(page)).toEqual(await fitted(page, RED));
+
+  // The overview: O flies out to all the content, as a detour; Backspace
+  // goes back to the slide.
+  const ALL = { x: -90, y: -90, w: 1980, h: 1430 };
+  const overview = page.getByRole("button", { name: /^Overview/ });
+  await page.keyboard.press("o");
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  await expect(player(page)).toHaveAttribute("data-detour", "overview");
+  await expect(overview).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".gp-status")).toContainText("The path is paused.");
+  await still(page);
+  const out = await camera(page);
+  const all = await fitted(page, ALL);
+  expect(out.cx).toBeCloseTo(all.cx, 6);
+  expect(out.cy).toBeCloseTo(all.cy, 6);
+  expect(out.zoom).toBeCloseTo(all.zoom, 9);
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await page.keyboard.press("Backspace");
+  await atStop(page, 0);
+  await built(2);
+  await expect(overview).toHaveAttribute("aria-pressed", "false");
+  expect(await camera(page)).toEqual(await fitted(page, RED));
+  // The button does the same, and once more goes back.
+  await page.mouse.move(640, 500);
+  await overview.click();
+  await expect(player(page)).toHaveAttribute("data-detour", "overview");
+  await still(page);
+  await overview.click();
+  await atStop(page, 0);
+  await expect(player(page)).toHaveAttribute("data-detour", "");
+
+  // A double click zooms to the frame under the pointer, and never goes on.
+  await page.keyboard.press("o");
+  await still(page);
+  const blue = await onStage(page, 400, 1025);
+  await page.mouse.dblclick(blue.x, blue.y);
+  await expect(player(page)).toHaveAttribute("data-detour", "element");
+  await still(page);
+  expect(await camera(page)).toEqual(await fitted(page, BLUE));
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await built(2);
+  // On empty canvas it does nothing, and does not go on either.
+  await page.keyboard.press("o");
+  await still(page);
+  const empty = await onStage(page, 1400, 1000);
+  await page.mouse.dblclick(empty.x, empty.y);
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-detour", "overview");
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  // At a slide: the element under the pointer, with the slide still the same.
+  await page.keyboard.press("Backspace");
+  await atStop(page, 0);
+  await page.mouse.dblclick(640, 360);
+  await expect(player(page)).toHaveAttribute("data-detour", "element");
+  await still(page);
+  expect(await camera(page)).toEqual({
+    ...(await fitted(page, { x: 350, y: 175, w: 100, h: 100 })),
+    space: made.frames.red,
+  });
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await built(2);
+  // A single click goes on from there, when its time is out.
+  await page.mouse.click(640, 360);
+  await atStop(page, 1);
+  expect(await camera(page)).toEqual(await fitted(page, GREEN));
+
+  // The notes: a picture of the slide as the audience sees it, and of what
+  // the next press shows; after next, previous and a jump.
+  await page.keyboard.press("PageUp");
+  await atStop(page, 0);
+  const opening = page.waitForEvent("popup");
+  await page.keyboard.press("s");
+  const notes = await opening;
+  const now = () => pictured(notes, ".gn-now img");
+  const next = () => pictured(notes, ".gn-upcoming img");
+  await expect.poll(now).toBe("#ff00ff");
+  await expect.poll(next).toBe("#00ff00");
+  await expect(notes.locator(".gn-now figcaption")).toHaveText(
+    "Shown now: 2 of 2 elements",
+  );
+  await expect(notes.locator(".gn-next")).toHaveText("Next: Green");
+  await page.keyboard.press("PageDown");
+  await atStop(page, 1);
+  await expect.poll(now).toBe("#00ff00");
+  await expect.poll(next).toBe("#ffff00");
+  await expect(notes.locator(".gn-now figcaption")).toHaveText("Shown now");
+  await page.keyboard.press("PageUp");
+  await atStop(page, 0);
+  await expect.poll(now).toBe("#ff00ff");
+  await expect.poll(next).toBe("#00ff00");
+  // One element back: the slide without it, and the next press shows it.
+  await page.keyboard.press("PageUp");
+  await built(1);
+  await expect.poll(now).toBe("#00ffff");
+  await expect.poll(next).toBe("#ff00ff");
+  await expect(notes.locator(".gn-now figcaption")).toHaveText(
+    "Shown now: 1 of 2 elements",
+  );
+  await expect(notes.locator(".gn-next")).toHaveText(
+    "Next: element 2 of 2 on this slide",
+  );
+  // A jump: to the third slide by its number, and to the last.
+  await page.keyboard.press("3");
+  await page.keyboard.press("Enter");
+  await atStop(page, 2);
+  await expect.poll(now).toBe("#ffff00");
+  await expect.poll(next).toBe("#0000ff");
+  await page.keyboard.press("End");
+  await atStop(page, 3);
+  await expect.poll(now).toBe("#0000ff");
+  await expect.poll(next).toBe(null);
+  await expect(notes.locator(".gn-next")).toHaveText("This is the last slide.");
+  await page.keyboard.press("Home");
+  await atStop(page, 0);
+  await expect.poll(now).toBe("#ff00ff");
+
+  await end(page);
+  await expect.poll(() => notes.isClosed()).toBe(true);
+  // Presenting changed nothing in the document.
+  expect(await withEditor(page, (e) => e.undo.undoStack.length, null)).toBe(undoSteps);
+  expect(errors).toEqual([]);
+});
+
+test("a triple click zooms once, a double click on the black screen only lifts it, and a click before a drag or a key goes on first", async ({
+  page,
+}) => {
+  const { errors } = await open(page, WITH_BUILDS);
+  await present(page);
+  const blank = page.locator(".gp-blank");
+
+  // A triple click is a double click: it zooms to the element under the
+  // pointer, and the third click does not go on when its time is out.
+  await page.mouse.click(640, 360, { clickCount: 3 });
+  await expect(player(page)).toHaveAttribute("data-detour", "element");
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-detour", "element");
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await page.keyboard.press("Backspace");
+  await atStop(page, 0);
+
+  // A double click on the black screen lifts it, and does nothing else.
+  await page.keyboard.press("b");
+  await expect(blank).toBeVisible();
+  await page.mouse.dblclick(640, 360);
+  await expect(blank).toBeHidden();
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-phase", "stop");
+  await expect(player(page)).toHaveAttribute("data-position", "0");
+  await expect(player(page)).toHaveAttribute("data-detour", "");
+
+  // A click and at once a drag: the click goes on first, and the drag then
+  // takes the camera; nothing takes it back afterwards.
+  await page.mouse.click(640, 360);
+  await page.mouse.down();
+  await page.mouse.move(560, 300, { steps: 4 });
+  await page.mouse.up();
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  await page.waitForTimeout(1000);
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  await still(page);
+  const left = await camera(page);
+  await page.waitForTimeout(1000);
+  await expect(player(page)).toHaveAttribute("data-phase", "roaming");
+  expect(await camera(page)).toEqual(left);
+
+  // A click and at once a key: both go on, the click first.
+  await page.keyboard.press("Home");
+  await atStop(page, 0);
+  await page.mouse.click(640, 360);
+  await page.keyboard.press("PageDown");
+  await atStop(page, 2);
+  await page.waitForTimeout(700);
+  await expect(player(page)).toHaveAttribute("data-position", "2");
+  await expect(player(page)).toHaveAttribute("data-phase", "stop");
+
   await end(page);
   expect(errors).toEqual([]);
 });

@@ -77,6 +77,7 @@ stop Y.Map
   name, view, transition              JSON values
   notes                               Y.Text
   visibility                          Y.Map: ElementId -> { action, ext? } (JSON)
+  builds                              Y.Map: ElementId -> { order, ext? } (JSON)
   ext                                 Y.Map
   rev, deleted
 
@@ -228,7 +229,7 @@ An element whose `data` or `ext` refers to other elements or stops (a connector,
 Copy, duplicate and paste go through a _fragment_ (`copyFragment` in `model/fragment.ts`): normalized copies of the selected elements and everything visible inside them (positions resolved, no rebases, revisions or delete marks, children of gone containers lifted, order keys regenerated), optionally stops and routes, and the descriptions of the assets they refer to. A rectangle stop whose space is not a frame or group among the copied elements is expressed in the space of the copied roots ([0013](0013-routes-and-stops.md)). For a stop following an element that is not copied and was gone where the fragment was made, the fragment also holds the rectangle the stop showed there (such a stop still works, section 6.2, and a copy of it must too). The entries of a copied route get fresh order keys in playing order. `pasteFragment` (`ydoc/document-ops.ts`) writes a fragment with new ids:
 
 - every element, stop, route and route entry gets a new id; the old-to-new map is returned;
-- parents, position spaces, element stops, rectangle-stop spaces and visibility entries that point into the fragment are remapped; a rectangle stop whose space is not a frame or group of the fragment is read in the roots' space, so it lands in the paste's target and never names an unrelated element ([0013](0013-routes-and-stops.md)); visibility entries for elements outside the fragment are dropped; a route entry is kept if its stop is pasted too or exists in the target document;
+- parents, position spaces, element stops, rectangle-stop spaces, visibility entries and builds that point into the fragment are remapped; a rectangle stop whose space is not a frame or group of the fragment is read in the roots' space, so it lands in the paste's target and never names an unrelated element ([0013](0013-routes-and-stops.md)); visibility entries and builds for elements outside the fragment are dropped; a route entry is kept if its stop is pasted too or exists in the target document;
 - in `data` and `ext`, every string value and map key equal to an id that the element lists in `refs` and that was pasted is replaced; `refs` is remapped the same way; references to things not pasted stay as they were; text of rich text runs is never changed;
 - roots go into the target container, moved by an offset, in front of everything the user sees there (also in front of former members of a dissolved group), keeping their relative order; routes go after the existing routes;
 - a stop following an element that is not pasted becomes a rectangle stop if the fragment holds its rectangle;
@@ -324,7 +325,7 @@ In the `Y.Doc`, a writer's counter is the length of a shared array that only tha
 
 **What work is.** Three things are work on a record:
 
-1. A change of its content: of any of its keys other than `rev` and `deleted`, or of anything nested inside it (data, ext, notes, visibility, route entries). Writing a value into a map that equals the value already there is not a change.
+1. A change of its content: of any of its keys other than `rev` and `deleted`, or of anything nested inside it (data, ext, notes, visibility, builds, route entries). Writing a value into a map that equals the value already there is not a change.
 2. Taking back a delete that applied to it: a restore, or the undo of a delete (decided with the users: restoring is work).
 3. For a stop: a new visit to it, however it comes about. That is a new entry in a route, an entry pointed at this stop instead of another, and every entry of a route that is restored or pasted. Reordering or removing visits is work on the route only.
 
@@ -411,7 +412,7 @@ Removed records stay in the document so that offline copies, however old, can st
 **Tidy up** (`tidyUp` in `ydoc/document-ops.ts`) permanently removes what the user no longer sees, changes nothing the user sees, and rewrites no value that it keeps (positions, parents, order keys, sizes, content), so it conflicts with no edit made elsewhere:
 
 - Removed elements are deleted from the `Y.Doc`, except frames and groups: those are emptied (name, data, ext, references and lock cleared) and become _place markers_ (`purged`), with their position, size and slot (decided with the users). Work that an offline copy did inside a container that was meanwhile deleted and tidied therefore still lands where its author put it: an element added to the frame offline appears at the same place on the canvas, and a frame stop still shows where the frame was. A place marker is gone for good: nothing brings it back, neither an undo of "remove frame, keep contents" nor a restore made by a copy that did not know of the tidy up, so an emptied frame never reappears.
-- Removed stops and routes are deleted, with the route entries and visibility entries that point at deleted records.
+- Removed stops and routes are deleted, with the route entries, visibility entries and builds that point at deleted records.
 - Asset descriptions nothing refers to are deleted. A user who at the same time duplicates or adds something that uses such an asset keeps the description, because every use of an asset writes its description again (`addAsset`), and a concurrent write beats a delete of the same key.
 - Everything this version of the format does not define (section 2.1) is deleted: records and keys, and the content of unknown root types (the root types themselves cannot be removed from a `Y.Doc`; emptied, they are no longer reported).
 - Delete marks stay, without their entries for the records deleted here. A mark that hides nothing at the moment may be waiting for work that it lists and that has not arrived yet (section 5.5), so tidy up cannot know that it is dead.
@@ -434,6 +435,7 @@ A stop is what one press of "next" shows:
 | `view`           | JSON   | The region to show (section 6.2).                                                               |
 | `notes`          | Y.Text | Speaker notes.                                                                                  |
 | `visibility`     | Y.Map  | Element id -> `{action: "show" \| "hide", ext?}`, applied on arrival (section 6.4).             |
+| `builds`         | Y.Map  | Element id -> `{order, ext?}`: the elements shown one at a time at the stop (section 6.4).      |
 | `transition`     | JSON   | Transition into this stop, defined by the transition extension; null means the route's default. |
 | `rev`, `deleted` |        | Section 5.5.                                                                                    |
 | `ext`            | map    | Open slots (section 9.4).                                                                       |
@@ -468,9 +470,19 @@ Each stop may show or hide elements on arrival. Along a route, the changes add u
 2. Arriving at each step applies that stop's changes.
 3. Hiding a container hides what the user sees inside it (`isHiddenBy`); a gone container hides nothing, so a change set on a group that was later ungrouped no longer affects its former members.
 
-So "show at stop 3, hide at stop 5" means hidden at stops 1 and 2, visible at 3 and 4, hidden from 5 on. In a route that skips stop 3, the element is visible from the start until stop 5 (decided with the users). Jumping to a stop computes the state from the start of the route. When the presenter roams freely, the state of the last stop stays. In the editor, everything is visible. Several builds at one view are consecutive stops with the same view.
+So "show at stop 3, hide at stop 5" means hidden at stops 1 and 2, visible at 3 and 4, hidden from 5 on. In a route that skips stop 3, the element is visible from the start until stop 5 (decided with the users). Jumping to a stop computes the state from the start of the route. When the presenter roams freely, the state of the last stop stays. In the editor, everything is visible.
 
 A visibility change is `{action, ext?}`. The two actions are the whole vocabulary of this version; how an element appears (a fade, a direction) is an additive hint and goes into `ext`, which readers keep. A new action would be an incompatible change.
+
+**Builds: elements shown one at a time.** A stop's `builds` are the elements it shows by itself, one for each press of "next" after the camera has arrived, before the route goes on. The map is keyed by element id, and each entry is `{order, ext?}` with an order key (section 4.1); the builds are played sorted by order key and id (`stopBuilds`). They are a map with order keys rather than a `Y.Array` for the reason the visits of a route are (section 6.3): two users who add builds both keep theirs, and two who move the same one get it once.
+
+A build is an entrance. Along a route it counts as a change "show" that comes after the stop's changes on arrival:
+
+1. An element whose first mention in the route is a build starts hidden, as one whose first change is "show" does.
+2. A stop plays the builds whose elements are still hidden when the route arrives there (`buildsAt`), so an element is shown once: not again at a later visit of the stop, and not where an earlier stop has shown it already. `hiddenAt(doc, route, position, built)` gives what is hidden with the first `built` of them shown; without `built`, all of them, which is the state the route leaves the stop in and what a jump to the stop shows.
+3. A build whose element is gone is not played, and is not lost: the entry stays until tidy up deletes the element for good (section 5.8), so an element that is restored is shown one at a time again. A copy of a stop keeps the builds whose elements are copied with it (section 3.5).
+
+How a build appears (the player fades it in) is not stored; a hint for it would go into `ext`.
 
 ### 6.5 Outcomes of concurrent stop and route edits
 
@@ -479,6 +491,9 @@ A visibility change is `{action, ext?}`. The two actions are the whole vocabular
 | edits shared stop S's name (via route 1) | edits S's notes (via route 2)                                | Both kept; both routes show both.                                      |
 | sets S to show X                         | sets S to hide Y                                             | Both kept.                                                             |
 | sets S to show X                         | sets S to hide X                                             | One wins, the same on both replicas.                                   |
+| makes X a build of S                     | makes Y a build of S                                         | Both kept, in a deterministic order.                                   |
+| moves build X of S                       | moves build X of S elsewhere                                 | X ends at one place; no duplicate.                                     |
+| takes build X out of S                   | moves build X of S                                           | X stays a build (a concurrent write beats a delete of the same key).   |
 | changes S's view                         | changes S's view                                             | One wins whole.                                                        |
 | removes S                                | edits S, or types into its notes                             | The edit wins: S stays.                                                |
 | removes S                                | adds S to a route                                            | S stays (it was used).                                                 |
@@ -615,7 +630,7 @@ Both sides of the comparison in step 4 go through the same grammar, so an odd va
 **Additive changes** need no new reader. They go into open slots that every reader keeps and writes back:
 
 - the `ext` maps of elements, stops and routes (`"<owner>.<name>"` -> any value of section 3.4), and `settings`;
-- the `ext` objects of the plain JSON values with fixed keys: an asset description, a route entry, a stop view, a visibility change (`"<owner>.<name>"` -> JSON);
+- the `ext` objects of the plain JSON values with fixed keys: an asset description, a route entry, a stop view, a visibility change, a build (`"<owner>.<name>"` -> JSON);
 - in every value position (data, ext maps and everything nested in them): a tagged value of a kind an older reader does not know is kept verbatim as an unsupported value and restored by a reader that knows it (section 3.4).
 
 Examples: alt text, opacity, links, how an element fades in at a stop, a licence note on an asset, a pause at one visit of a stop. A writer that adds such content may raise `schemaVersion` but leaves `minReaderVersion`. A reader whose version is at least `minReaderVersion` opens the file, keeps what it does not understand, and writes the file back with the same versions (tested: a version 1 reader keeps version 3 additions).
