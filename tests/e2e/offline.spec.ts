@@ -276,11 +276,11 @@ function overlap(a: Box, b: Box): boolean {
   );
 }
 
-/** The open presentation's stored slot. */
-async function openSlot(page: Page): Promise<string> {
+/** The open presentation's stored slot, or null while none is open. */
+async function openSlot(page: Page): Promise<string | null> {
   return page.evaluate(async () => {
     const app = await (window as unknown as DevApp).galatsaDev.ready;
-    return app.state.document!.session.slot;
+    return app.state.document?.session.slot ?? null;
   });
 }
 
@@ -447,8 +447,13 @@ test.describe("the web edition without a network", () => {
         await page.evaluate(() => (window as unknown as Dev).galatsaPicks?.saves),
       ).toBe(0);
 
-    // Nothing reached the server while the browser was offline.
-    expect(site.requests.slice(served)).toEqual([]);
+    // Nothing the page asked for reached the server while the browser was
+    // offline. (Playwright's offline switch in Firefox lets through the
+    // browser's own check for a new worker, sw.js, which the browser makes
+    // past every worker; it is not the program's.)
+    expect(
+      site.requests.slice(served).filter((path) => path !== "/galatsa/sw.js"),
+    ).toEqual([]);
 
     // The file has both: start again, now with the server gone too, and open it.
     await site.stop();
