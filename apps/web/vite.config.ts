@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, type Plugin } from "vite";
 import { workspaceConfig } from "../../vite.shared.ts";
+import { offline } from "./offline/plugin.ts";
 
 /** The font packages whose files the page ships (packages/renderer/src/fonts.css). */
 const FONT_PACKAGES = ["noto-sans", "noto-serif", "noto-sans-mono"];
@@ -33,7 +34,14 @@ function fontLicenses(): Plugin {
 export default defineConfig(
   workspaceConfig({
     // The editor's interface is Svelte components, compiled from source.
-    plugins: [svelte(), fontLicenses()],
+    // offline(): the manifests, the icons and the service worker (docs/adr/0027).
+    // The sample scene, which only tests and measurements open, is not kept
+    // for use without a network.
+    plugins: [
+      svelte(),
+      fontLicenses(),
+      offline({ leaveOut: (id) => id.endsWith("/src/sample-scene.ts") }),
+    ],
     // The checkpoint worker is an ES module (it imports the file format).
     worker: { format: "es" },
     // Relative paths, so that the built page works from any folder (GitHub

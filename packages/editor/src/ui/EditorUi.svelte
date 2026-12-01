@@ -142,8 +142,8 @@
   });
   const searchOpen = $derived(commandSearch?.current ?? false);
 
-  // Mod+S (docs/adr/0026): the open presentation is saved as a file, as the
-  // toolbar's button saves it.
+  // Mod+S (docs/adr/0026): the open presentation is saved, as the toolbar's
+  // save button saves it.
   const saveRequest = $derived.by(() => {
     const editor = shellEditor;
     if (editor === null) return null;
@@ -157,7 +157,8 @@
     if (!(saveRequest?.current ?? false) || editor === null) return;
     editor.services.panels.close(SAVE_REQUEST);
     if (doc === null || doc.state.phase !== "open" || doc.state.savingFile) return;
-    void doc.saveAsFile().then(() => editor.focusCanvas());
+    // Save: to the presentation's file when it has one, else asking where.
+    void doc.saveFile().then(() => editor.focusCanvas());
   });
   /** The start column: its panels, a narrow edge to unfold them, or nothing. */
   const startState = $derived(

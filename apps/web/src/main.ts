@@ -10,12 +10,16 @@
 // sample scene instead of the stored one), `mode=advanced`.
 //
 // `window.galatsaDev` gives tests and the browser console the running program.
+//
+// The built page works without a network after the first visit, and can be
+// installed as a program (offline.ts, docs/adr/0027).
 
 import { EditorApp, renderEditorUi, type Editor } from "@galatsa/editor";
 import "@galatsa/renderer/fonts.css";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
 import { PROGRAM_EXTENSIONS } from "./extensions.ts";
 import { webMessages } from "./messages/index.ts";
+import { linkManifest, reopenNoted, startOffline } from "./offline.ts";
 
 declare global {
   interface Window {
@@ -40,6 +44,7 @@ const i18n = createI18n({
 const showLanguage = (): void => {
   document.documentElement.lang = i18n.locale;
   document.title = i18n.t("web:page.title");
+  linkManifest(i18n.locale);
 };
 showLanguage();
 i18n.subscribe(showLanguage);
@@ -63,6 +68,9 @@ const ready = EditorApp.start({
     editor.invalidate();
   },
   async openDefault(storage) {
+    // After an update, the presentation that was open opens again.
+    const reopened = await reopenNoted(storage);
+    if (reopened !== null) return reopened;
     if (params.get("scene") !== "bench") {
       const session = await storage.create();
       return { ok: true, session, notices: [] };
@@ -77,6 +85,8 @@ const ready = EditorApp.start({
   app = started;
   return started;
 });
+
+startOffline({ i18n, app: ready });
 
 window.galatsaDev = {
   ready,

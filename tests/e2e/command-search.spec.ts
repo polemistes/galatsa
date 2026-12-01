@@ -312,6 +312,83 @@ test("Ctrl+S saves the presentation as a file, not the web page", async ({ page 
     .toBe(true);
 });
 
+/** Saving is asked for, and the user cancels the picker; whether it was asked. */
+async function stubSavePicker(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      showSaveFilePicker: () => Promise<never>;
+      saveAsked?: number;
+    };
+    w.saveAsked = 0;
+    w.showSaveFilePicker = () => {
+      w.saveAsked = (w.saveAsked ?? 0) + 1;
+      return Promise.reject(new DOMException("Cancelled", "AbortError"));
+    };
+  });
+  return () => page.evaluate(() => (window as { saveAsked?: number }).saveAsked ?? 0);
+}
+
+test("Ctrl+S and Ctrl+K work from a field of the panel and from a text being edited", async ({
+  page,
+}) => {
+  await open(page);
+  const a = await rect(page, 100, 100, 80, 60);
+  await select(page, [a]);
+  const asked = await stubSavePicker(page);
+  // From a field of the properties panel.
+  await field(page, "x").focus();
+  await page.keyboard.press("Control+s");
+  await expect.poll(asked).toBe(1);
+  await field(page, "x").focus();
+  await page.keyboard.press("Control+k");
+  await expect(search(page)).toBeVisible();
+  // From the search box itself.
+  await page.keyboard.press("Control+s");
+  await expect.poll(asked).toBe(2);
+  await page.keyboard.press("Escape");
+  await expect(search(page)).toBeHidden();
+
+  // From a text being edited.
+  const text = await run(page, "galatsa.text/insert", {
+    x: 300,
+    y: 300,
+    w: 400,
+    fontSize: 32,
+    text: "hello",
+  });
+  await page.evaluate((id) => {
+    (
+      (window as unknown as Dev).galatsaDev.editor() as unknown as {
+        editText(id: string): boolean;
+      }
+    ).editText(id);
+  }, text);
+  const editing = page.locator(".galatsa-text-edit");
+  await expect(editing).toBeFocused();
+  await page.keyboard.press("Control+s");
+  await expect.poll(asked).toBe(3);
+  await page.keyboard.press("Control+k");
+  await expect(search(page)).toBeVisible();
+  // Only what runs while the text is edited: no tools, no Group.
+  await page.keyboard.type("rectangle");
+  await expect(search(page)).toContainText("No command has a name like that.");
+  await search(page).locator("input").fill("bold");
+  await page.keyboard.press("Enter");
+  await expect(search(page)).toBeHidden();
+  // The text has the keyboard back: typing goes into it.
+  await expect(editing).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await expect(editing).toContainText("hello!");
+
+  // Shift+F10 in the text: its element's menu.
+  await page.keyboard.press("Shift+F10");
+  const menu = page.locator(".galatsa-context-menu");
+  await expect(menu).toBeVisible();
+  await expect(menu).toContainText("Delete");
+  await expect(editing).toHaveCount(0);
+});
+
 test("the colour in the toolbar over the selection can be set to none", async ({
   page,
 }) => {

@@ -5,8 +5,9 @@
 //
 // - Search for a command (Mod+K, and a button in the toolbar): opens the
 //   command search, where a command is found by typing part of its name.
-// - Save as a file (Mod+S): what the toolbar's save button does, from the
-//   keyboard, instead of the browser saving the web page.
+// - Save (Mod+S): what the toolbar's save button does (to the presentation's
+//   file, or asking where), from the keyboard, instead of the browser saving
+//   the web page.
 // - Unlock everything: every locked element of the presentation is unlocked,
 //   as one undo step. A locked element cannot be selected with a click, so
 //   this is how the keyboard reaches what the padlock and the context menu
@@ -355,10 +356,15 @@ const search = defineCommand<unknown, void>({
   },
 });
 
-/** Saves the presentation as a file, as the toolbar's button does (not an undo step). */
+/**
+ * Saves the presentation, as the toolbar's save button does: to its file
+ * when it has one the browser can write again, else asking where (not an
+ * undo step).
+ */
 const save = defineCommand<unknown, void>({
   name: "save",
-  label: label("action.saveAsFile"),
+  label: label("shell.save"),
+  description: label("shell.save.description"),
   shortcuts: ["Mod+S"],
   quick: true,
   undoable: false,

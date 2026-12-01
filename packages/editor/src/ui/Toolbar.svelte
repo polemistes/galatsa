@@ -146,10 +146,33 @@
     picker.click();
   }
 
+  /** Saves to the presentation's file if it has one the browser can write again, else asks where. */
   async function save(): Promise<void> {
+    await doc.saveFile();
+    editor.focusCanvas();
+  }
+
+  async function saveAs(): Promise<void> {
     await doc.saveAsFile();
     editor.focusCanvas();
   }
+
+  const saveLabel = $derived(
+    info.file !== null
+      ? t("editor:toolbar.saveTo", { name: info.file })
+      : t("editor:toolbar.save"),
+  );
+
+  /** The save button's tooltip, with Mod+S, which saves as it does (docs/adr/0026). */
+  const saveTooltip = $derived.by(() => {
+    const shortcut = toolbar.saveShortcut;
+    return shortcut === null
+      ? saveLabel
+      : t("editor:toolbar.tooltip", {
+          label: saveLabel,
+          shortcut: shortcutText(shortcut, editor.platform, (key) => t(key)),
+        });
+  });
 
   function open(): void {
     if (doc.state.status.unsavedToFile) asking = true;
@@ -237,13 +260,25 @@
     <button
       type="button"
       data-id="editor/save-file"
-      title={t("editor:toolbar.save")}
-      aria-label={t("editor:toolbar.save")}
+      title={saveTooltip}
+      aria-label={saveLabel}
       disabled={busy}
       onclick={() => void save()}
     >
       <Icon path={ICONS["save"]!} />
     </button>
+    {#if info.file !== null}
+      <button
+        type="button"
+        data-id="editor/save-file-as"
+        title={t("editor:toolbar.saveAs")}
+        aria-label={t("editor:toolbar.saveAs")}
+        disabled={busy}
+        onclick={() => void saveAs()}
+      >
+        <Icon path={ICONS["save-as"]!} />
+      </button>
+    {/if}
   </div>
   <div class="group">
     <button
@@ -328,7 +363,7 @@
     {t}
     {info}
     {busy}
-    onsave={() => void doc.saveAsFile()}
+    onsave={() => void doc.saveFile()}
     onopen={() => void chooseAndOpen()}
     onclose={() => (asking = false)}
   />

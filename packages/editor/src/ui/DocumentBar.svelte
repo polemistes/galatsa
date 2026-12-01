@@ -43,7 +43,22 @@
   <span role="status" class="galatsa-save-status">{statusLine}</span>
 </div>
 
-{#if state.phase === "offer-save"}
+{#if state.fileConflict && state.file !== null}
+  <Dialog heading={t("editor:conflict.heading")}>
+    <p>{t("editor:conflict.detail", { name: state.file })}</p>
+    <div class="buttons">
+      <button type="button" onclick={() => void doc.resolveConflict("save-as")}>
+        {t("editor:toolbar.saveAs")}
+      </button>
+      <button type="button" onclick={() => void doc.resolveConflict("overwrite")}>
+        {t("editor:conflict.overwrite")}
+      </button>
+      <button type="button" onclick={() => void doc.resolveConflict("cancel")}>
+        {t("editor:conflict.cancel")}
+      </button>
+    </div>
+  </Dialog>
+{:else if state.phase === "offer-save"}
   <Dialog heading={t("editor:close.heading")}>
     <p>{t("editor:close.detail")}</p>
     {#each state.notices as notice, index (index)}
@@ -57,8 +72,20 @@
         disabled={state.savingFile}
         onclick={() => void doc.saveThenClose()}
       >
-        {t("editor:action.saveAsFile")}
+        {state.file !== null
+          ? t("editor:toolbar.saveTo", { name: state.file })
+          : t("editor:action.saveAsFile")}
       </button>
+      {#if state.file !== null}
+        <!-- A way out when saving to that file fails (moved, refused). -->
+        <button
+          type="button"
+          disabled={state.savingFile}
+          onclick={() => void doc.saveThenClose({ asNew: true })}
+        >
+          {t("editor:toolbar.saveAs")}
+        </button>
+      {/if}
       <button
         type="button"
         disabled={state.savingFile}
