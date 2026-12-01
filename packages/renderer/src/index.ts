@@ -58,6 +58,14 @@ export {
 } from "./text.ts";
 export { DomTextEngine } from "./text-dom.ts";
 export {
+  type StoredLayout,
+  LAYOUT_VERSION,
+  StoredLayouts,
+  layoutKey,
+  readStoredLayout,
+  storeLayout,
+} from "./stored-layout.ts";
+export {
   type FontWaiter,
   BUNDLED_FAMILIES,
   NO_WAIT,

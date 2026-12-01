@@ -69,3 +69,7 @@ jobs:
           name: text-layout-${{ matrix.os }}
           path: text-layout/
           retention-days: 14
+
+      # A file made in Chromium has the same lines in Firefox and WebKit.
+      - name: Check that a file gives the same lines in every engine
+        run: pnpm --filter @galatsa/e2e exec playwright test /text-engines.spec.ts --project=chromium

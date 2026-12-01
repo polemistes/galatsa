@@ -202,7 +202,9 @@ export class CanvasRenderer {
     this.#host = options.host;
     this.#options = options;
     this.#measurer = options.measurer ?? estimateMeasurer;
-    this.#stored = new StoredLayouts(options.families ?? DEFAULT_FAMILIES);
+    this.#stored = new StoredLayouts(options.families ?? DEFAULT_FAMILIES, () =>
+      this.#options.textLayout === "simple" ? null : this.#fontWaiter(),
+    );
     this.#background = options.background === undefined ? "#ffffff" : options.background;
     this.#images = options.images
       ? new ImageCache(options.images, {

@@ -20,7 +20,7 @@
 // are not stored.
 
 import type { TextContent, TextStyle } from "@galatsa/extension-api";
-import { cssFamily, type FontFamilies } from "./fonts.ts";
+import { cssFamily, type FontFamilies, type FontWaiter } from "./fonts.ts";
 import {
   fontPrefix,
   fragmentRanges,
@@ -259,9 +259,32 @@ export class StoredLayouts {
     }
   >();
   readonly #families: FontFamilies;
+  readonly #fonts: () => FontWaiter | null;
 
-  constructor(families: FontFamilies) {
+  /**
+   * `fonts` is asked once for each stored layout read: drawing by stored
+   * lines lays nothing out, so nothing else would load the fonts their
+   * characters need (a script other than Latin); the renderer draws again
+   * when they have come.
+   */
+  constructor(families: FontFamilies, fonts: () => FontWaiter | null = () => null) {
     this.#families = families;
+    this.#fonts = fonts;
+  }
+
+  /** Starts loading the fonts a layout's fragments are drawn in, for their characters. */
+  #load(layout: RichTextLayout, style: TextStyle): void {
+    const waiter = this.#fonts();
+    if (waiter === null) return;
+    const family = cssFamily(this.#families, style.fontFamily);
+    const fonts = new Set<string>([`${fontPrefix(style)}${REFERENCE_SIZE}px ${family}`]);
+    let text = "";
+    for (const line of layout.lines) {
+      if (text.length < 4096) text += line.text;
+      for (const f of line.fragments)
+        fonts.add(`${f.prefix}${REFERENCE_SIZE}px ${f.family}`);
+    }
+    waiter.ready([...fonts], text.slice(0, 4096) || " ");
   }
 
   /** The layout `stored` gives, or null where it is not for this text, style and width. */
@@ -286,6 +309,7 @@ export class StoredLayouts {
     else {
       layout = readStoredLayout(stored, content, style, width, this.#families);
       this.#read.set(stored, { content, style: styleKey, width, layout });
+      if (layout !== null) this.#load(layout, style);
     }
     return layout === null ? null : layout.withColor(style.color);
   }

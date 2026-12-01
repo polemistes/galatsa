@@ -45,6 +45,59 @@ export const NO_WAIT: FontWaiter = { ready: () => true };
 interface FontSet {
   check(font: string, text?: string): boolean;
   load(font: string, text?: string): Promise<unknown>;
+  /** The faces of the set (a document's FontFaceSet is iterable). */
+  [Symbol.iterator]?(): Iterator<FaceStatus>;
+}
+
+/** What of a FontFace is read here. */
+interface FaceStatus {
+  readonly family: string;
+  readonly style: string;
+  readonly weight: string;
+  readonly unicodeRange: string;
+  readonly status: string;
+}
+
+/** The code point ranges of a face's unicode-range ("U+0370-03FF, U+1F00-1FFF, U+20AC"). */
+function ranges(unicodeRange: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const part of unicodeRange.split(",")) {
+    const m = /^\s*U\+([0-9a-f?]+)(?:-([0-9a-f]+))?\s*$/i.exec(part);
+    if (!m) continue;
+    const from = parseInt(m[1]!.replace(/\?/g, "0"), 16);
+    const to =
+      m[2] !== undefined ? parseInt(m[2], 16) : parseInt(m[1]!.replace(/\?/g, "f"), 16);
+    out.push([from, to]);
+  }
+  return out;
+}
+
+/**
+ * Whether a face of `fonts` that `font` would use for `text` is still to be
+ * loaded: one of the font's first family, weight and style whose
+ * unicode-range covers a character of the text. `check` is not enough:
+ * Chromium 158 says true for text in a script whose face has not loaded
+ * yet (seen with Greek and Noto Sans, docs/adr/NNNN-same-text-everywhere.md),
+ * and the text would then be laid out, and its lines stored, with a
+ * fallback font.
+ */
+function faceUnloaded(fonts: FontSet, font: string, text: string): boolean {
+  if (typeof fonts[Symbol.iterator] !== "function") return false;
+  const m = /^(italic )?(\d+) [\d.]+px\s*("?)([^",]+)\3/.exec(font);
+  if (!m) return false;
+  const italic = m[1] !== undefined;
+  const weight = m[2]!;
+  const family = m[4]!.trim();
+  const points = new Set<number>();
+  for (const ch of text) points.add(ch.codePointAt(0)!);
+  for (const face of fonts as Iterable<FaceStatus>) {
+    if (face.status === "loaded" || face.status === "error") continue;
+    if (face.family.replace(/^"|"$/g, "") !== family) continue;
+    if ((face.style === "italic") !== italic || face.weight !== weight) continue;
+    const covered = ranges(face.unicodeRange || "U+0-10FFFF");
+    for (const p of points) if (covered.some(([a, b]) => p >= a && p <= b)) return true;
+  }
+  return false;
 }
 
 /**
@@ -62,7 +115,7 @@ export function documentFontWaiter(fonts: FontSet, loaded: () => void): FontWait
         if (failed.has(key)) continue;
         let ok: boolean;
         try {
-          ok = fonts.check(font, text);
+          ok = fonts.check(font, text) && !faceUnloaded(fonts, font, text);
         } catch {
           ok = true;
         }
@@ -76,7 +129,8 @@ export function documentFontWaiter(fonts: FontSet, loaded: () => void): FontWait
             // A font that loaded nothing for this text (no face covers it)
             // would never pass check(); the fallback is final then.
             try {
-              if (!fonts.check(font, text)) failed.add(key);
+              if (!fonts.check(font, text) || faceUnloaded(fonts, font, text))
+                failed.add(key);
             } catch {
               failed.add(key);
             }
