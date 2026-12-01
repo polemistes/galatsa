@@ -147,6 +147,12 @@ const STATUS_MS = 2500;
 /** A stop's number typed on the keyboard is forgotten after this long. */
 const DIGITS_MS = 3000;
 const KEY_ZOOM = 1.5;
+/**
+ * A wheel with Ctrl this soon after a gesture event of Safari's is the same
+ * pinch again (see the wheel below). Claude's choice: gesture events come at
+ * the screen's rate, so half a second without one means the pinch is over.
+ */
+const PINCH_QUIET_MS = 500;
 
 /** Whether the browser runs on a Mac (or an iPhone or iPad), where keys have other names. */
 function onMac(): boolean {
@@ -1101,8 +1107,16 @@ function start(
     "wheel",
     (e) => {
       e.preventDefault();
-      // A pinch that Safari sends as gesture events is not taken twice.
-      if (pinchScale !== null && e.ctrlKey) return;
+      // A pinch that Safari sends as gesture events is not taken twice:
+      // WebKit also makes a wheel event with Ctrl of it (since 2021, WebKit
+      // bug 225788). Only while gesture events come, so that a pinch whose
+      // end never came (the window lost focus) blocks no wheel for long.
+      if (
+        e.ctrlKey &&
+        pinchScale !== null &&
+        win.performance.now() - pinchAt < PINCH_QUIET_MS
+      )
+        return;
       clicks.flush();
       const { width, height } = stage.screen;
       const action = wheelAction(e, options.navigation ?? "mouse", width, height);
@@ -1121,8 +1135,11 @@ function start(
   // zooming.
   /** The scale of the pinch at the last gesture event; null when none goes on. */
   let pinchScale: number | null = null;
+  /** When the last gesture event came. */
+  let pinchAt = -Infinity;
   const onGesture = (event: Event): void => {
     event.preventDefault();
+    pinchAt = win.performance.now();
     const gesture = event as Event & {
       readonly scale?: number;
       readonly clientX?: number;
