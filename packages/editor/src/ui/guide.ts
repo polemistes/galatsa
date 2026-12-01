@@ -30,7 +30,7 @@ import type { Platform } from "../keymap.ts";
 /** One line of the guide: a message, and the keys its placeholders name. */
 export interface GuideLine {
   /** The message key, in the editor's namespace ("editor:guide.…"). */
-  readonly message: string;
+  readonly messageKey: string;
   /** Placeholders that name keys: one or more keys each, as they are marked. */
   readonly keys: { readonly [name: string]: readonly string[] };
   /** Placeholders that name something else of the interface (a button, a setting). */
@@ -166,7 +166,7 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
       if (value === undefined) return null;
       out[name] = value;
     }
-    return { message: `editor:${message}`, keys: out, names: lineNames };
+    return { messageKey: `editor:${message}`, keys: out, names: lineNames };
   };
   const lines = (...list: (GuideLine | null)[]): GuideLine[] =>
     list.filter((l): l is GuideLine => l !== null);
@@ -272,7 +272,7 @@ export function guideParts(
     values[name] = `${OPEN}${keyLists.length}${CLOSE}`;
     keyLists.push(keys);
   }
-  const text = t(line.message, values);
+  const text = t(line.messageKey, values);
   const parts: GuidePart[] = [];
   const marker = new RegExp(`${OPEN}(\\d+)${CLOSE}`, "g");
   let at = 0;

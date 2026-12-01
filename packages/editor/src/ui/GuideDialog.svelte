@@ -44,8 +44,8 @@
     <section data-section={section.id} aria-labelledby="galatsa-guide-{section.id}">
       <h3 id="galatsa-guide-{section.id}">{t(section.heading)}</h3>
       <ul>
-        {#each section.lines as line (line.message)}
-          <li data-line={line.message}>
+        {#each section.lines as line (line.messageKey)}
+          <li data-line={line.messageKey}>
             {#each guideParts(line, t) as part, i (i)}
               {#if "key" in part}<kbd>{part.key}</kbd>{:else}{part.text}{/if}
             {/each}
@@ -71,6 +71,8 @@
     background: #fff;
     color: #1e293b;
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.2);
+    /* The editor's layer passes pointers through to the canvas; the dialog takes them. */
+    pointer-events: auto;
     font:
       14px/1.5 system-ui,
       sans-serif;

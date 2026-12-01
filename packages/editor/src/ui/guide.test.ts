@@ -74,7 +74,7 @@ function read(
 function lineOf(model: ReturnType<typeof guideModel>, message: string) {
   for (const section of model.sections)
     for (const line of section.lines)
-      if (line.message === `editor:${message}`) return line;
+      if (line.messageKey === `editor:${message}`) return line;
   return undefined;
 }
 
@@ -156,7 +156,7 @@ describe("the quick guide", () => {
     const { t } = setup({ locale: "en" });
     const parts = guideParts(
       {
-        message: "editor:guide.canvas.zoomKeys",
+        messageKey: "editor:guide.canvas.zoomKeys",
         keys: { zoomIn: ["A"], zoomOut: ["B", "C"], viewAll: ["D"] },
         names: {},
       },
