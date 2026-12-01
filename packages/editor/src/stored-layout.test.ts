@@ -12,12 +12,20 @@ import { dataMap, initDocument, roots } from "@galatsa/core/ydoc";
 import { readData } from "@galatsa/extension-api/editing";
 import { BASICS } from "@galatsa/extension-basics";
 import { TEXT_COMMANDS, readText, styleOf, textExtension } from "@galatsa/extension-text";
-import { DEFAULT_FAMILIES, readStoredLayout } from "@galatsa/renderer";
+import { ViewHost } from "@galatsa/extension-api";
+import { textViewExtension } from "@galatsa/extension-text/view";
+import {
+  CanvasRenderer,
+  DEFAULT_FAMILIES,
+  readStoredLayout,
+  sceneFromSnapshot,
+} from "@galatsa/renderer";
+import { toSnapshot } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { Editor } from "./editor.ts";
 import { loadExtensions } from "./extensions.ts";
-import { testEditor, testI18n } from "./test-support.ts";
+import { nullContext, testEditor, testI18n } from "./test-support.ts";
 
 function fresh(): Y.Doc {
   const doc = new Y.Doc();
@@ -169,5 +177,24 @@ describe("line breaking stored with the text", () => {
     Y.applyUpdate(docB, Y.encodeStateAsUpdate(docA), "from-a");
     expect(lines(a, id)).not.toBeNull();
     expect(lines(b, id)).not.toBeNull();
+  });
+
+  it("draws a saved text by its stored lines with the viewing part alone, as the player does", () => {
+    const editor = editorOn();
+    const id = text(editor);
+    // A snapshot, the text extension's viewing part and a renderer of its
+    // own: what the standalone player draws with (packages/player).
+    const host = new ViewHost();
+    expect(host.load([textViewExtension])).toEqual([]);
+    const renderer = new CanvasRenderer({ host });
+    renderer.attach(nullContext(), { width: 800, height: 600, devicePixelRatio: 1 });
+    renderer.setScene(sceneFromSnapshot(toSnapshot(editor.doc)));
+    renderer.setCamera({ space: null, cx: 100, cy: 50, zoom: 1 });
+    renderer.render();
+    const drawn = renderer.drawnText(id);
+    expect(drawn?.stored).toBe(true);
+    expect(drawn!.lines.map((l) => l.start)).toEqual(
+      lines(editor, id)!.lines.map((l) => l.start),
+    );
   });
 });

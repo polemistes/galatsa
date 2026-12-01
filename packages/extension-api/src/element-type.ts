@@ -149,6 +149,14 @@ export interface ElementTypeView<M> {
    * for asset ids, so nothing is lost if this is incomplete.
    */
   assets?(model: M): readonly AssetId[];
+
+  /**
+   * The text the element shows, as plain text, for those who cannot see the
+   * canvas: a player keeps the text of the slide shown in the page for
+   * screen readers (docs/adr/0004, "Accessibility"). Paragraphs are separated
+   * by "\n". Default: the element shows no text. Since 1.18.
+   */
+  text?(model: M): string;
 }
 
 /** An element type view of any model, as the host stores it. */

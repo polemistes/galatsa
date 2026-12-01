@@ -28,6 +28,7 @@ import {
   type SceneSource,
 } from "@galatsa/renderer";
 import { Clicks } from "./clicks.ts";
+import { slideTexts } from "./mirror.ts";
 import { isReloadKey, keyAction, type KeyAction } from "./keys.ts";
 import { playerMessages } from "./messages/index.ts";
 import type { PresentationSource } from "./model.ts";
@@ -79,6 +80,12 @@ export interface PlayerOptions {
   readonly background?: Fill | null | (() => Fill | null);
   /** Called once, when the presentation has ended. */
   readonly onExit?: () => void;
+  /**
+   * Called when the presenter switches reduced motion on or off (the key M,
+   * the button), with the choice, so that a player can remember it for the
+   * next presentation.
+   */
+  readonly onMotionChoice?: (reduced: boolean) => void;
   /** Whether keys are named as on a Mac; default from the browser. */
   readonly mac?: boolean;
 }
@@ -95,7 +102,9 @@ export interface MountedPlayer {
 const STYLE = `
 .galatsa-player{position:fixed;inset:0;z-index:2147483000;background:#000;color:#f9fafb;
 font:14px/1.4 system-ui,sans-serif;outline:none;overflow:hidden;touch-action:none;
-user-select:none;-webkit-user-select:none}
+user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.gp-mirror{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+white-space:pre-wrap;pointer-events:none}
 .galatsa-player.gp-idle,.galatsa-player.gp-pointing .gp-stage{cursor:none}
 .gp-stage,.gp-blank{position:absolute;inset:0}
 .gp-fade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -138,6 +147,12 @@ const STATUS_MS = 2500;
 /** A stop's number typed on the keyboard is forgotten after this long. */
 const DIGITS_MS = 3000;
 const KEY_ZOOM = 1.5;
+/**
+ * A wheel with Ctrl this soon after a gesture event of Safari's is the same
+ * pinch again (see the wheel below). Claude's choice: gesture events come at
+ * the screen's rate, so half a second without one means the pinch is over.
+ */
+const PINCH_QUIET_MS = 500;
 
 /** Whether the browser runs on a Mac (or an iPhone or iPad), where keys have other names. */
 function onMac(): boolean {
@@ -311,6 +326,49 @@ function start(
   const status = el("div", "gp-status", root);
   status.setAttribute("role", "status");
   status.hidden = true;
+  // The text of the slide shown, for screen readers (mirror.ts): read out
+  // when the slide changes, out of sight.
+  const mirror = el("div", "gp-mirror", root);
+  mirror.setAttribute("aria-live", "polite");
+  mirror.setAttribute("aria-atomic", "true");
+  /** What the mirror shows: the route, the step, its builds and the document's version. */
+  let mirrored = "";
+  let documentVersion = 0;
+  const renderMirror = (): void => {
+    const { route, position, built, steps } = presentation.state;
+    const key = `${route ?? ""}|${position}|${built}|${documentVersion}`;
+    if (key === mirrored) return;
+    mirrored = key;
+    const step = steps[position];
+    const shown = step === undefined ? null : presentation.shown(position, built);
+    const parts: HTMLElement[] = [];
+    if (step !== undefined) {
+      const heading = doc.createElement("h2");
+      heading.textContent = t("mirror.heading", {
+        position: positionText(t, position, steps.length),
+        name: stepName(t, step, position),
+      });
+      parts.push(heading);
+    }
+    if (shown !== null) {
+      const texts = slideTexts(
+        {
+          resolver: options.source.resolver,
+          element: (id) => options.scene.element(id),
+          settings: (key) => options.scene.setting?.(key),
+        },
+        options.host,
+        shown.region,
+        shown.hidden,
+      );
+      for (const text of texts) {
+        const paragraph = doc.createElement("p");
+        paragraph.textContent = text;
+        parts.push(paragraph);
+      }
+    }
+    mirror.replaceChildren(...parts);
+  };
   const notesPanel = el("div", "gp-notes", root);
   notesPanel.hidden = true;
   const list = el("div", "gp-list", root);
@@ -401,6 +459,10 @@ function start(
     "fullscreen",
   );
   button("gp-exit", t("exit"), withKey(t("exit"), t("key.escape")), "exit");
+  // Where the page cannot have full screen (an iPhone, a frame that does not
+  // allow it), the button would do nothing: the presentation fills the page.
+  fullButton.hidden =
+    doc.fullscreenEnabled !== true || typeof root.requestFullscreen !== "function";
 
   // Shown when the browser left full screen without the presenter asking the
   // presentation to (a cable, a change of screens, Escape): the presentation
@@ -532,6 +594,7 @@ function start(
       say(t("status.paused", { key: backKey }));
     wasRoaming = roaming;
     if (!list.hidden) renderList();
+    renderMirror();
     notes?.update();
   };
 
@@ -793,6 +856,7 @@ function start(
         const on = !presentation.state.reducedMotion;
         presentation.setReducedMotion(on);
         say(t(on ? "status.motion.on" : "status.motion.off"));
+        options.onMotionChoice?.(on);
         break;
       }
       case "notes":
@@ -938,6 +1002,10 @@ function start(
     return { x: e.clientX - box.left, y: e.clientY - box.top };
   };
   const pointers = new Map<number, { x: number; y: number }>();
+  /** The fingers on the screen, which zoom by themselves (two fingers below). */
+  const touches = new Set<number>();
+  /** Where the mouse was last over the stage, for a pinch that says no place. */
+  let hover: { x: number; y: number } | null = null;
   /** The press that may still be a tap: where it began, and whether it moved or became a pinch. */
   let press: { x: number; y: number; moved: boolean } | null = null;
   /**
@@ -972,13 +1040,17 @@ function start(
     }
     const at = point(e);
     pointers.set(e.pointerId, at);
+    if (e.pointerType === "touch") touches.add(e.pointerId);
     // A press outside the open list only closes it.
     press = pointers.size === 1 && list.hidden ? { ...at, moved: false } : null;
     list.hidden = true;
     showDot(e);
   });
   surface.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse") wake();
+    if (e.pointerType === "mouse") {
+      wake();
+      hover = point(e);
+    }
     showDot(e);
     const last = pointers.get(e.pointerId);
     if (last === undefined) return;
@@ -1011,6 +1083,7 @@ function start(
     kick();
   });
   const lift = (e: PointerEvent, tap: boolean): void => {
+    touches.delete(e.pointerId);
     if (!pointers.delete(e.pointerId)) return;
     if (e.pointerType !== "mouse") dot.hidden = true;
     const pressed = press;
@@ -1034,6 +1107,16 @@ function start(
     "wheel",
     (e) => {
       e.preventDefault();
+      // A pinch that Safari sends as gesture events is not taken twice:
+      // WebKit also makes a wheel event with Ctrl of it (since 2021, WebKit
+      // bug 225788). Only while gesture events come, so that a pinch whose
+      // end never came (the window lost focus) blocks no wheel for long.
+      if (
+        e.ctrlKey &&
+        pinchScale !== null &&
+        win.performance.now() - pinchAt < PINCH_QUIET_MS
+      )
+        return;
       clicks.flush();
       const { width, height } = stage.screen;
       const action = wheelAction(e, options.navigation ?? "mouse", width, height);
@@ -1043,6 +1126,51 @@ function start(
     },
     { passive: false },
   );
+  // Safari on a Mac sends a pinch on the trackpad as gesture events of its
+  // own (gesturestart, gesturechange, gestureend, with the scale since the
+  // start), where the other browsers send the wheel with Ctrl. The camera
+  // zooms by what the scale changed, about the place of the pinch. On a touch
+  // screen Safari sends them too, beside the fingers' pointer events, which
+  // zoom already (two fingers above): there they only keep the page from
+  // zooming.
+  /** The scale of the pinch at the last gesture event; null when none goes on. */
+  let pinchScale: number | null = null;
+  /** When the last gesture event came. */
+  let pinchAt = -Infinity;
+  const onGesture = (event: Event): void => {
+    event.preventDefault();
+    pinchAt = win.performance.now();
+    const gesture = event as Event & {
+      readonly scale?: number;
+      readonly clientX?: number;
+      readonly clientY?: number;
+    };
+    const scale = gesture.scale;
+    if (event.type === "gestureend" || touches.size > 0) {
+      pinchScale = null;
+      return;
+    }
+    if (typeof scale !== "number" || !(scale > 0) || !Number.isFinite(scale)) return;
+    if (event.type === "gesturestart" || pinchScale === null) {
+      clicks.flush();
+      pinchScale = scale;
+      return;
+    }
+    const factor = scale / pinchScale;
+    pinchScale = scale;
+    const { width, height } = stage.screen;
+    const at =
+      typeof gesture.clientX === "number" &&
+      typeof gesture.clientY === "number" &&
+      Number.isFinite(gesture.clientX) &&
+      Number.isFinite(gesture.clientY)
+        ? point({ clientX: gesture.clientX, clientY: gesture.clientY })
+        : (hover ?? { x: width / 2, y: height / 2 });
+    presentation.zoomAt(at, factor);
+    kick();
+  };
+  for (const type of ["gesturestart", "gesturechange", "gestureend"])
+    listen(root, type, onGesture);
   bar.addEventListener("pointermove", wake);
   bar.addEventListener("focusin", wake);
 
@@ -1059,6 +1187,7 @@ function start(
   const stopWatching = options.watch?.((ids) => {
     if (disposed) return;
     const changed = [...ids];
+    documentVersion += 1;
     stage.setBackground(backgroundNow());
     stage.changed(changed);
     presentation.documentChanged();

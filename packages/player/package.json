@@ -17,6 +17,11 @@
       "@galatsa/source": "./src/core.ts",
       "types": "./dist/core.d.ts",
       "default": "./dist/core.js"
+    },
+    "./embed": {
+      "@galatsa/source": "./src/standalone/embed.ts",
+      "types": "./dist/standalone/embed.d.ts",
+      "default": "./dist/standalone/embed.js"
     }
   },
   "sideEffects": false,
@@ -24,17 +29,26 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.build.json && vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "sample-pages": "node --conditions=@galatsa/source scripts/sample-pages.ts"
   },
   "dependencies": {
     "@galatsa/core": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-image": "workspace:*",
+    "@galatsa/extension-shape": "workspace:*",
+    "@galatsa/extension-text": "workspace:*",
     "@galatsa/extension-transitions": "workspace:*",
     "@galatsa/i18n": "workspace:*",
     "@galatsa/renderer": "workspace:*"
   },
   "devDependencies": {
+    "@fontsource/noto-sans": "5.3.0",
+    "@fontsource/noto-sans-mono": "5.3.0",
+    "@fontsource/noto-serif": "5.3.0",
+    "@types/node": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

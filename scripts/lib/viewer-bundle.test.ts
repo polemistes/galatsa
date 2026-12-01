@@ -6,9 +6,20 @@
 // placeholder, the built-in transitions with their comfort settings, the
 // shape and routes extensions' viewing parts, and the viewing parts of the example
 // extensions) contains no Yjs and none of the
-// document's operations, and stays small. A bundle of the
+// document's operations. A bundle of the
 // editing entry is built the same way as a control. See section 10 of
-// docs/adr/0005-extension-interface.md.
+// docs/adr/0005-extension-interface.md. The standalone player, the one
+// script a page carries with its presentation, is built as it is shipped
+// and checked the same way (docs/adr/0030-the-standalone-player.md).
+//
+// What guards the quality is the marks: a bundle that carries editing code,
+// Yjs, Svelte or the editor fails. The sizes are tripwires, not budgets: each
+// is measured minified, as a player is shipped, and the ceiling is what was
+// measured plus 15 % (the rule of F2-02, after E29: a number without a reason
+// is no limit), so that growth nobody noticed fails the test and is looked at.
+// The marks are looked for in the bundle before it is minified, where the
+// names of classes (Yjs's UndoManager, the editor's CommandRegistry) are
+// still there to be found.
 
 import { join } from "node:path";
 import { build, type Rolldown } from "vite";
@@ -25,8 +36,19 @@ const PLAYER = join(root, "packages/player/src");
 const RENDERER = join(root, "packages/renderer/src");
 const I18N = join(root, "packages/i18n/src");
 
+/** The code of a build that was not written. */
+function codeOf(result: Awaited<ReturnType<typeof build>>): string {
+  const outputs = (
+    Array.isArray(result) ? result : [result]
+  ) as Rolldown.RolldownOutput[];
+  return outputs
+    .flatMap((o) => o.output)
+    .map((chunk) => ("code" in chunk ? chunk.code : ""))
+    .join("\n");
+}
+
 /** Builds a virtual entry with the workspace settings and returns the code. */
-async function bundle(entry: string): Promise<string> {
+async function bundle(entry: string, minify = false): Promise<string> {
   const id = "\0viewer-entry";
   const result = await build({
     configFile: false,
@@ -43,19 +65,28 @@ async function bundle(entry: string): Promise<string> {
       ],
       build: {
         write: false,
-        minify: false,
+        minify,
+        target: "es2023",
         lib: { entry: "viewer-entry", formats: ["es"], fileName: "viewer" },
         rollupOptions: { treeshake: true },
       },
     }),
   });
+  return codeOf(result);
+}
+
+/** The standalone player as packages/player/vite.config.ts builds it, minified or not. */
+async function standalone(minify: boolean): Promise<{ code: string; chunks: number }> {
+  const result = await build({
+    configFile: join(root, "packages/player/vite.config.ts"),
+    root: join(root, "packages/player"),
+    logLevel: "silent",
+    build: { write: false, minify },
+  });
   const outputs = (
     Array.isArray(result) ? result : [result]
   ) as Rolldown.RolldownOutput[];
-  return outputs
-    .flatMap((o) => o.output)
-    .map((chunk) => ("code" in chunk ? chunk.code : ""))
-    .join("\n");
+  return { code: codeOf(result), chunks: outputs.flatMap((o) => o.output).length };
 }
 
 /** Marks of code that only editing needs. */
@@ -72,55 +103,24 @@ const EDITING_MARKS = [
 const EDITOR_MARKS = ["svelte", "galatsa-canvas", "EditorHost", "RoutesPanel", "Y.Doc"];
 
 /**
- * The limit of the viewer bundle, for now: 100 kB unminified (the player's
- * real budget is decided in F2-02).
+ * The ceilings, minified, measured 2026-12-01 (F2-02) plus 15 %, rounded
+ * up to the kB. Measured: the viewing host and the extensions' viewing parts
+ * (the example extensions' included) 53 512 bytes; with the player's core
+ * 101 107; with the whole player, the renderer and the translations
+ * 238 048; the standalone player, with the program's element types (shapes,
+ * text, images) instead of the examples', its start screen and reading the
+ * page, 205 467. Before, the first was held to 100 kB unminified (a
+ * number without a reason, E29) and the others to ceilings a little above
+ * what was measured unminified (185 kB and 400 kB, see docs/adr/0015).
  */
-const LIMIT = 100_000;
-
-/**
- * The bundles that include packages/player are over that limit (see
- * docs/adr/0015-presentation.md): measured 2026-11-27 at 156 kB with the
- * player's core, and 304 kB with the whole player, which brings the renderer
- * (95 kB alone, and never part of the measured bundle before) and the
- * translation runtime. The limit is not raised here: these two ceilings are
- * not budgets, only tripwires a little above what was measured, so that
- * growth nobody noticed fails the test until the budget is decided.
- *
- * Raised once since, for growth that was noticed: the renderer's text layout
- * (F1-08, which a player needs to draw text) and the fixes after the review
- * of F1-14 (steering a transition onto a goal that moved, the keyboard, full
- * screen) took the whole player to 338 kB and its core to 162 kB; the
- * renderer's in-place editing, which came with F1-08, was taken out of it.
- * The speed per stop (E12) and the motion sickness guard (E13) then took the
- * core to 167 kB (the whole player 343 kB, the bundle without it 94 kB), and
- * its ceiling was raised to 175 kB. Fills with gradients and the canvas's
- * background (docs/adr/0021) took the whole player to 352 kB, and slides
- * that follow any element and the overview slide (docs/adr/0020) with
- * them to 363 kB; frame styles (docs/adr/0022) and text styles
- * (docs/adr/0023: the document's settings for element types, the styles,
- * layouts kept without their colour) took the core to 175.7 kB and the
- * whole player to 371.7 kB (measured 2026-12-01), and the ceilings were
- * raised to 180 kB and 380 kB. Elements shown one at a time, the overview
- * and the zoom as detours, and pictures in the notes (docs/adr/0024) took
- * the core to 178.8 kB and the whole player to 393.8 kB (measured
- * 2026-12-01: 178 828 and 393 803 bytes; the bundle without the player
- * 88 623): the presentation's and the camera's new states are about 13 kB
- * of the core, and the renderer's thumbnails, which draw the notes'
- * pictures, about 12 kB of the whole player. The routes extension's texts
- * (12 kB, the path panel's and its commands') left the viewing part then,
- * since a viewer shows none of them, which took all three bundles down by
- * as much. The ceilings are 185 kB and 400 kB until the budget is decided.
- * The line breaking stored with texts (docs/adr/NNNN-same-text-everywhere.md:
- * reading and writing it, and fragments derived from the text) took the whole
- * player to 406.3 kB (406 302 bytes, measured 2026-12-01; minified, 6.3 kB
- * of 235 kB), and its ceiling was raised to 415 kB.
- */
-const PLAYER_CORE_CEILING = 185_000;
-const PLAYER_CEILING = 415_000;
+const VIEWER_CEILING = 62_000;
+const PLAYER_CORE_CEILING = 117_000;
+const PLAYER_CEILING = 274_000;
+const STANDALONE_CEILING = 237_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {
-    const code = await bundle(`
+    const entry = `
       import { ViewHost, guardComfort, drawPlaceholder } from ${JSON.stringify(join(API, "index.ts"))};
       import { exampleViewExtensions } from ${JSON.stringify(join(EXAMPLES, "view.ts"))};
       import { transitionsExtension, resolveComfort, readComfortPreferences, watchSystemReducedMotion } from ${JSON.stringify(join(TRANSITIONS, "index.ts"))};
@@ -129,7 +129,8 @@ describe("viewer bundle", () => {
       const host = new ViewHost();
       host.load([transitionsExtension, shapeViewExtension, routesViewExtension, ...exampleViewExtensions]);
       globalThis.viewer = [host, guardComfort, drawPlaceholder, resolveComfort, readComfortPreferences, watchSystemReducedMotion];
-    `);
+    `;
+    const code = await bundle(entry);
     for (const mark of EDITING_MARKS) expect(code, mark).not.toContain(mark);
     // The examples' and the shapes' drawing code and the flight path are there.
     expect(code).toContain("roundRect");
@@ -140,12 +141,13 @@ describe("viewer bundle", () => {
     expect(code).toContain("galatsa.routes");
     expect(code).not.toContain("RoutesPanel");
     expect(code).not.toContain("svelte");
-    console.info(`viewer bundle without the player: ${code.length} bytes`);
-    expect(code.length).toBeLessThan(LIMIT);
+    const size = (await bundle(entry, true)).length;
+    console.info(`viewer bundle without the player: ${size} bytes minified`);
+    expect(size).toBeLessThan(VIEWER_CEILING);
   }, 60_000);
 
   it("covers the player's core: the presentation and its camera, without editing code", async () => {
-    const code = await bundle(`
+    const entry = `
       import { ViewHost, drawPlaceholder } from ${JSON.stringify(join(API, "index.ts"))};
       import { exampleViewExtensions } from ${JSON.stringify(join(EXAMPLES, "view.ts"))};
       import { transitionsExtension, readComfortPreferences } from ${JSON.stringify(join(TRANSITIONS, "index.ts"))};
@@ -159,7 +161,8 @@ describe("viewer bundle", () => {
         screen,
         transitions: (id) => host.transition(id),
       })];
-    `);
+    `;
+    const code = await bundle(entry);
     for (const mark of [...EDITING_MARKS, ...EDITOR_MARKS])
       expect(code, mark).not.toContain(mark);
     // The presentation, breaking off a transition, and the comfort guard are there.
@@ -170,12 +173,13 @@ describe("viewer bundle", () => {
     // No stage and no renderer: the core draws nothing.
     expect(code).not.toContain("CanvasRenderer");
     expect(code).not.toContain("requestFullscreen");
-    console.info(`viewer bundle with the player's core: ${code.length} bytes`);
-    expect(code.length).toBeLessThan(PLAYER_CORE_CEILING);
+    const size = (await bundle(entry, true)).length;
+    console.info(`viewer bundle with the player's core: ${size} bytes minified`);
+    expect(size).toBeLessThan(PLAYER_CORE_CEILING);
   }, 60_000);
 
   it("covers the whole player: stage, input and notes, with the renderer and no editing code", async () => {
-    const code = await bundle(`
+    const entry = `
       import { ViewHost } from ${JSON.stringify(join(API, "index.ts"))};
       import { exampleViewExtensions } from ${JSON.stringify(join(EXAMPLES, "view.ts"))};
       import { transitionsExtension, readComfortPreferences } from ${JSON.stringify(join(TRANSITIONS, "index.ts"))};
@@ -195,7 +199,8 @@ describe("viewer bundle", () => {
         assets: assetsFromSnapshot(snapshot),
         preferences: readComfortPreferences(stored),
       });
-    `);
+    `;
+    const code = await bundle(entry);
     for (const mark of [...EDITING_MARKS, ...EDITOR_MARKS])
       expect(code, mark).not.toContain(mark);
     // The player in a page: the stage with the renderer, full screen, the
@@ -207,8 +212,42 @@ describe("viewer bundle", () => {
     expect(code).toContain("gp-laser");
     expect(code).toContain("Notater for presentasjonen");
     expect(code).toContain("Presenter notes");
-    console.info(`viewer bundle with the whole player: ${code.length} bytes`);
-    expect(code.length).toBeLessThan(PLAYER_CEILING);
+    const size = (await bundle(entry, true)).length;
+    console.info(`viewer bundle with the whole player: ${size} bytes minified`);
+    expect(size).toBeLessThan(PLAYER_CEILING);
+  }, 60_000);
+
+  it("is the standalone player: one script, with no editing code, nothing it loads, nothing that ends its element", async () => {
+    const plain = await standalone(false);
+    for (const mark of [...EDITING_MARKS, ...EDITOR_MARKS])
+      expect(plain.code, mark).not.toContain(mark);
+    // The player in a page, with what it reads from the page and the element
+    // types of the program (shapes, text, images), in both languages.
+    expect(plain.code).toContain("CanvasRenderer");
+    expect(plain.code).toContain("galatsa-presentation");
+    expect(plain.code).toContain("galatsa.shape");
+    expect(plain.code).toContain("galatsa.text");
+    expect(plain.code).toContain("galatsa.image");
+    expect(plain.code).toContain("Start med notatvindu");
+    expect(plain.code).toContain("Start with the notes window");
+    const { code, chunks } = await standalone(true);
+    // One file, which loads nothing: no chunks, no imports, no requests.
+    expect(chunks).toBe(1);
+    expect(code.startsWith("(function(){")).toBe(true);
+    for (const loads of [
+      /\bimport\s*\(/,
+      /\bimport\s*[{*"']/,
+      /\bfetch\s*\(/,
+      "XMLHttpRequest",
+      "serviceWorker",
+      "importScripts",
+    ])
+      expect(code, String(loads)).not.toMatch(loads);
+    // Nothing in it ends the script element it is put in (embed.ts).
+    expect(code).not.toMatch(/<\/script/i);
+    expect(code).not.toContain("<!--");
+    console.info(`standalone player: ${code.length} bytes minified`);
+    expect(code.length).toBeLessThan(STANDALONE_CEILING);
   }, 60_000);
 
   it("is much smaller than the editing entry with the same extensions", async () => {

@@ -49,4 +49,19 @@ export default {
   "notes.reset": "Reset the time",
   "notes.blocked":
     "The browser did not open a separate window, so the notes are shown here. Allow pop-up windows to get them in a window of their own.",
+  "mirror.heading": "{position}: {name}",
+  "start.label": "Presentation: {title}",
+  "start.untitled": "Untitled presentation",
+  "start.start": "Start",
+  "start.notes": "Start with the notes window",
+  "start.routes": "Choose a path",
+  "start.route": "{name} ({count, plural, one {# slide} other {# slides}})",
+  "start.motion.hint": "The slides fade into each other instead of the camera flying.",
+  "start.free": "The presentation has no path. You can look around the canvas freely.",
+  "start.keys": "Next: right arrow, space or a click. Previous: left arrow. End: Esc.",
+  "start.touch": "Tap for next, tap on the left for previous. Two fingers zoom.",
+  "start.failed": "The presentation in this file cannot be read.",
+  "start.newer":
+    "The presentation was made with a newer version of Galatsa than the one in this file.",
+  "start.missing": "This file holds no presentation.",
 };
