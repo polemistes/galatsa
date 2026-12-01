@@ -84,23 +84,36 @@ describe("an undo held back from taking an element out of another user's delete"
     });
 
     it(`after a held-back undo and the other user's restore, the next undo takes back the older step (clients ${clients.join("/")})`, () => {
-      const { a, b, f, place } = movedTwice(clients);
+      const { a, b, f, g, place } = movedTwice(clients);
       a.must(BASICS.undo);
       expect(place()).toEqual([true, f]);
       b.must(BASICS.undo);
       expect(place()).toEqual([false, f]);
       // The move into G is the next older step: undoing it puts X where it
-      // was before that step, on the canvas (docs/adr/0001 section 13, item
-      // 25).
+      // was before that step, on the canvas. The held-back step counts as
+      // undone with it (docs/adr/0001 section 10): the history is as if both
+      // had been undone in turn.
       a.must(BASICS.undo);
       expect(place()).toEqual([false, null]);
       a.must(BASICS.redo);
+      expect(place()).toEqual([false, g]);
+      a.must(BASICS.redo);
       expect(place()).toEqual([false, f]);
+      expect(a.host.commands.isEnabled(BASICS.redo, a.env())).toBe(false);
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, g]);
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, null]);
+      // The next press takes back making X, and no more.
+      const steps = a.undo.undoStack.length;
+      a.must(BASICS.undo);
+      expect(place()).toEqual([true, null]);
+      expect(a.undo.undoStack.length).toBe(steps - 1);
     });
 
     // X is older than frame N, and in it only because the undo of moving it
-    // in was held back. Undoing the creation of N removes N with what the
-    // user sees in it, and by the user's history X is not in it.
+    // in was held back. Undoing the creation of N removes N, and nothing
+    // that was not made with it.
     for (const more of [false, true])
       it(`an element held back in a frame is not removed with the frame when the frame's creation is undone${more ? ", also when the first user has gone on working" : ""} (clients ${clients.join("/")})`, () => {
         const { a, b, sync } = pair(clients);
