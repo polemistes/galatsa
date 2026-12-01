@@ -70,63 +70,54 @@ describe("review: an undo held back from another user's delete", () => {
   }
 
   for (const clients of BOTH) {
-    it(
-      `the other user's undo of the delete brings back what an undone frame was around (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync, c, x, y } = framedInDeleted(clients);
-        // B takes the delete back: C returns, and what B deleted with it
-        // should. X and Y were there before A's frame, and neither user has a
-        // delete of them standing.
-        b.must(BASICS.undo);
-        sync();
-        for (const user of [a, b]) {
-          const r = user.resolver();
-          expect([r.isGone(c), r.isGone(x), r.isGone(y)]).toEqual([false, false, false]);
-        }
-      },
-    );
+    it(`the other user's undo of the delete brings back what an undone frame was around (clients ${clients.join("/")})`, () => {
+      const { a, b, sync, c, x, y } = framedInDeleted(clients);
+      // B takes the delete back: C returns, and what B deleted with it
+      // should. X and Y were there before A's frame, and neither user has a
+      // delete of them standing.
+      b.must(BASICS.undo);
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(c), r.isGone(x), r.isGone(y)]).toEqual([false, false, false]);
+      }
+    });
 
-    it(
-      `and still does after the first user has gone on working (no redo left) (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync, c, x, y } = framedInDeleted(clients);
-        // Any new step empties A's redo history, the only thing that could
-        // bring X and Y back.
-        a.shape(300, 300);
-        expect(a.host.commands.isEnabled(BASICS.redo, a.env())).toBe(false);
-        b.must(BASICS.undo);
-        sync();
-        for (const user of [a, b]) {
-          const r = user.resolver();
-          expect([r.isGone(c), r.isGone(x), r.isGone(y)]).toEqual([false, false, false]);
-        }
-      },
-    );
+    it(`and still does after the first user has gone on working (no redo left) (clients ${clients.join("/")})`, () => {
+      const { a, b, sync, c, x, y } = framedInDeleted(clients);
+      // Any new step empties A's redo history, the only thing that could
+      // bring X and Y back.
+      a.shape(300, 300);
+      expect(a.host.commands.isEnabled(BASICS.redo, a.env())).toBe(false);
+      b.must(BASICS.undo);
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(c), r.isGone(x), r.isGone(y)]).toEqual([false, false, false]);
+      }
+    });
   }
 
   // A tidy up deletes what is removed from the document for good, on every
   // replica: after it, not even the first user's redo brings X and Y back.
-  it(
-    "a tidy up by the other user, after both undos, leaves the elements in the document",
-    () => {
-      const { a, b, sync, c, x, y } = framedInDeleted([1, 2]);
-      b.must(BASICS.undo);
-      sync();
-      tidyUp(b.doc);
-      sync();
-      a.run(BASICS.redo);
-      sync();
-      for (const user of [a, b]) {
-        const r = user.resolver();
-        expect([r.isGone(c), r.get(x) !== undefined, r.get(y) !== undefined]).toEqual([
-          false,
-          true,
-          true,
-        ]);
-        expect([r.isGone(x), r.isGone(y)]).toEqual([false, false]);
-      }
-    },
-  );
+  it("a tidy up by the other user, after both undos, leaves the elements in the document", () => {
+    const { a, b, sync, c, x, y } = framedInDeleted([1, 2]);
+    b.must(BASICS.undo);
+    sync();
+    tidyUp(b.doc);
+    sync();
+    a.run(BASICS.redo);
+    sync();
+    for (const user of [a, b]) {
+      const r = user.resolver();
+      expect([r.isGone(c), r.get(x) !== undefined, r.get(y) !== undefined]).toEqual([
+        false,
+        true,
+        true,
+      ]);
+      expect([r.isGone(x), r.isGone(y)]).toEqual([false, false]);
+    }
+  });
 
   /**
    * X is in frame C. A makes a frame N in C and moves X into it. B deletes C,
@@ -159,39 +150,33 @@ describe("review: an undo held back from another user's delete", () => {
   }
 
   for (const clients of BOTH) {
-    it(
-      `undoing the creation of a frame keeps an element that was there before, also after a held-back undo of moving it in (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
-        // B takes the delete back. Nobody's delete stands now.
-        b.must(BASICS.undo);
-        sync();
-        expect(a.resolver().isGone(c)).toBe(false);
-        // A's next undo takes back creating N. X is older than N, and B's.
-        a.must(BASICS.undo);
-        sync();
-        for (const user of [a, b]) {
-          const r = user.resolver();
-          expect([r.isGone(n), r.isGone(x)]).toEqual([true, false]);
-        }
-      },
-    );
+    it(`undoing the creation of a frame keeps an element that was there before, also after a held-back undo of moving it in (clients ${clients.join("/")})`, () => {
+      const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
+      // B takes the delete back. Nobody's delete stands now.
+      b.must(BASICS.undo);
+      sync();
+      expect(a.resolver().isGone(c)).toBe(false);
+      // A's next undo takes back creating N. X is older than N, and B's.
+      a.must(BASICS.undo);
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(n), r.isGone(x)]).toEqual([true, false]);
+      }
+    });
 
-    it(
-      `the other user's undo of the delete brings back an element held back in a frame whose creation was then undone (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
-        a.must(BASICS.undo); // creating N
-        sync();
-        expect(a.resolver().isGone(n)).toBe(true);
-        b.must(BASICS.undo); // the delete of C
-        sync();
-        for (const user of [a, b]) {
-          const r = user.resolver();
-          expect([r.isGone(c), r.isGone(x)]).toEqual([false, false]);
-        }
-      },
-    );
+    it(`the other user's undo of the delete brings back an element held back in a frame whose creation was then undone (clients ${clients.join("/")})`, () => {
+      const { a, b, sync, c, n, x } = movedIntoNewFrame(clients);
+      a.must(BASICS.undo); // creating N
+      sync();
+      expect(a.resolver().isGone(n)).toBe(true);
+      b.must(BASICS.undo); // the delete of C
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(c), r.isGone(x)]).toEqual([false, false]);
+      }
+    });
   }
 
   /**
@@ -226,57 +211,48 @@ describe("review: an undo held back from another user's delete", () => {
     // The value the held-back undo wrote becomes "the value before" of the
     // redo, so the undo after it puts that back and not the container from
     // before the step. The step can never be undone again.
-    it(
-      `a held-back undo can be done once the delete is taken back: redo, then undo (clients ${clients.join("/")})`,
-      () => {
-        const { a, sync, c, x } = heldBackThenRestored(clients, false);
-        a.must(BASICS.redo);
-        a.must(BASICS.undo);
-        sync();
-        expect(a.resolver().parentOf(x)).toBe(c);
-      },
-    );
+    it(`a held-back undo can be done once the delete is taken back: redo, then undo (clients ${clients.join("/")})`, () => {
+      const { a, sync, c, x } = heldBackThenRestored(clients, false);
+      a.must(BASICS.redo);
+      a.must(BASICS.undo);
+      sync();
+      expect(a.resolver().parentOf(x)).toBe(c);
+    });
 
     // docs/adr/0001 section 13, item 25, reached through this rule: the undo
     // of the older step is skipped as empty, and the press goes on to the
     // step before it, here the creation of X.
-    it(
-      `after a held-back undo, the next undo takes back the next older step and no other (clients ${clients.join("/")})`,
-      () => {
-        const { a, sync, x } = heldBackThenRestored(clients, true);
-        // The next older step moved X from the canvas into C.
-        a.must(BASICS.undo);
-        sync();
-        const r = a.resolver();
-        expect([r.isGone(x), r.parentOf(x)]).toEqual([false, null]);
-      },
-    );
+    it(`after a held-back undo, the next undo takes back the next older step and no other (clients ${clients.join("/")})`, () => {
+      const { a, sync, x } = heldBackThenRestored(clients, true);
+      // The next older step moved X from the canvas into C.
+      a.must(BASICS.undo);
+      sync();
+      const r = a.resolver();
+      expect([r.isGone(x), r.parentOf(x)]).toEqual([false, null]);
+    });
   }
 
   // The same for the older rule, "out of a delete: held back" (not part of
   // what docs/adr/0014 added, but the same mechanism).
-  it(
-    "a held-back undo of a move into a deleted frame can be done once the delete is taken back: redo, then undo",
-    () => {
-      const { a, b, sync } = pair([1, 2]);
-      const f = a.frame(100, 0);
-      const x = a.shape(0, 0);
-      sync();
-      b.must(BASICS.reparent, { ids: [x], target: f });
-      sync();
-      a.must(BASICS.delete, { ids: [f] });
-      sync();
-      b.must(BASICS.undo); // held back: X stays in F, deleted
-      sync();
-      a.must(BASICS.undo); // the delete taken back
-      sync();
-      expect([b.resolver().isGone(x), b.resolver().parentOf(x)]).toEqual([false, f]);
-      b.must(BASICS.redo);
-      b.must(BASICS.undo);
-      sync();
-      expect(b.resolver().parentOf(x)).toBe(null);
-    },
-  );
+  it("a held-back undo of a move into a deleted frame can be done once the delete is taken back: redo, then undo", () => {
+    const { a, b, sync } = pair([1, 2]);
+    const f = a.frame(100, 0);
+    const x = a.shape(0, 0);
+    sync();
+    b.must(BASICS.reparent, { ids: [x], target: f });
+    sync();
+    a.must(BASICS.delete, { ids: [f] });
+    sync();
+    b.must(BASICS.undo); // held back: X stays in F, deleted
+    sync();
+    a.must(BASICS.undo); // the delete taken back
+    sync();
+    expect([b.resolver().isGone(x), b.resolver().parentOf(x)]).toEqual([false, f]);
+    b.must(BASICS.redo);
+    b.must(BASICS.undo);
+    sync();
+    expect(b.resolver().parentOf(x)).toBe(null);
+  });
 
   // What holds today, and should go on holding: the first user's redo puts
   // the frame back around the elements, seen. (Today it is the only way to

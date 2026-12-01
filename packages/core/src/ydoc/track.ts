@@ -459,7 +459,8 @@ function fillHoles(doc: Y.Doc, deletions: DeleteSet, origin: SettleOrigin): void
       // A shared type cannot be brought back this way; plain values can.
       if (struct.content instanceof Y.ContentType) return;
       const values = struct.content.getContent() as unknown[];
-      if (values.length === 1) (parent as Y.Map<unknown>).set(struct.parentSub, values[0]);
+      if (values.length === 1)
+        (parent as Y.Map<unknown>).set(struct.parentSub, values[0]);
     });
   });
 }
@@ -636,6 +637,29 @@ function settleStep(
     now = new Resolver(lookup);
     return true;
   };
+  /**
+   * The moved elements to hold back for what was found. Of those the findings
+   * may be due to (`blame`), the ones whose change of container alone, with
+   * everything else placed as before, takes something in them out of a delete
+   * (`deleted` true) or puts it into one. If none does alone, it takes
+   * several of them together: all of them.
+   */
+  const guilty = (
+    found: readonly string[],
+    chain: (id: string) => readonly string[],
+    deleted: boolean,
+  ): ReadonlySet<string> => {
+    const suspects = blame(found, moved, chain);
+    const alone = [...suspects].filter((id) => {
+      const rest = new Map(before);
+      rest.delete(id);
+      const only = new Resolver(placedAsBefore(lookup, rest));
+      return [id, ...then.descendants(id)].some(
+        (at) => then.isDeleted(at) === deleted && only.isDeleted(at) !== deleted,
+      );
+    });
+    return alone.length > 0 ? new Set(alone) : suspects;
+  };
   // Each round holds back at least one more of the moved elements, or is the last.
   for (;;) {
     const view = now;
@@ -644,7 +668,7 @@ function settleStep(
       (at) => then.isDeleted(at) && !view.isDeleted(at),
     );
     if (revived.length > 0) {
-      if (hold(blame(revived, moved, (at) => [at, ...ancestorsOf(then, at)]))) continue;
+      if (hold(guilty(revived, (at) => [at, ...ancestorsOf(then, at)], true))) continue;
       break;
     }
     // 2b. Nothing the user sees goes into a delete.
@@ -666,7 +690,7 @@ function settleStep(
       now = worked;
       break;
     }
-    if (!hold(blame(hidden, moved, (at) => [at, ...ancestorsOf(view, at)]))) break;
+    if (!hold(guilty(hidden, (at) => [at, ...ancestorsOf(view, at)], false))) break;
   }
 
   // 3. Nothing visible moves on the canvas unless the step writes the position
@@ -941,7 +965,10 @@ export function createUndoManager(
         settle.carried = [];
         if (carried.length > 0) {
           const all = (of: (held: Held) => Range[]) => deleteSetOf(carried.flatMap(of));
-          item.insertions = Y.mergeDeleteSets([item.insertions, all((h) => h.insertions)]);
+          item.insertions = Y.mergeDeleteSets([
+            item.insertions,
+            all((h) => h.insertions),
+          ]);
           item.deletions = Y.mergeDeleteSets([item.deletions, all((h) => h.deletions)]);
         }
         if (settle.held.length > 0) heldOf.set(item, settle.held);

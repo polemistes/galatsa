@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// An undo that is held back, and the undo history after it (docs/adr/0001
+// section 10, "out of a delete: held back"; holdBack in
+// packages/core/src/ydoc/track.ts). A change of container that would take an
+// element out of another user's delete is not made. The keys it would have
+// changed are then not undone, and stay to be undone: the step can be redone
+// and undone again, older steps are not skipped, and the step keeps its name.
+
+import type { ElementId } from "@galatsa/core";
+import { forkDoc, syncDocs } from "@galatsa/core/ydoc";
+import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
+import { BASICS } from "./index.ts";
+import { setupBasics } from "./testing.ts";
+
+function pair(clients: readonly [number, number]) {
+  const docA = new Y.Doc();
+  docA.clientID = clients[0];
+  const a = setupBasics({ doc: docA });
+  const b = setupBasics({ doc: forkDoc(docA, clients[1]) });
+  return { a, b, sync: () => syncDocs(a.doc, b.doc) };
+}
+
+const BOTH = [
+  [1, 2],
+  [2, 1],
+] as const;
+
+describe("an undo held back from taking an element out of another user's delete", () => {
+  /**
+   * A moves X from the canvas into frame G, and then into frame F. B deletes
+   * F, having seen that: X is deleted with it.
+   */
+  function movedTwice(clients: readonly [number, number]) {
+    const { a, b, sync } = pair(clients);
+    const g = a.frame(0, 200, 100, 100);
+    const f = a.frame(200, 0, 100, 100);
+    const x = a.shape(0, 0);
+    a.must(BASICS.reparent, { ids: [x], target: g });
+    a.must(BASICS.reparent, { ids: [x], target: f });
+    sync();
+    b.must(BASICS.delete, { ids: [f] });
+    sync();
+    const place = () => {
+      sync();
+      const r = a.resolver();
+      expect(b.resolver().parentOf(x)).toBe(r.parentOf(x));
+      return [r.isGone(x), r.parentOf(x)];
+    };
+    expect(place()).toEqual([true, f]);
+    return { a, b, sync, f, g, x, place };
+  }
+
+  for (const clients of BOTH) {
+    it(`both moves are held back while the delete stands, and can be undone in turn once it is taken back (clients ${clients.join("/")})`, () => {
+      const { a, b, f, g, x, place } = movedTwice(clients);
+      // Neither undo may bring X back: it stays in F, deleted.
+      a.must(BASICS.undo);
+      expect(place()).toEqual([true, f]);
+      a.must(BASICS.undo);
+      expect(place()).toEqual([true, f]);
+      b.must(BASICS.undo);
+      expect(place()).toEqual([false, f]);
+      // Both steps are there to redo; redoing them changes nothing, as
+      // neither was undone.
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+      expect(a.host.commands.isEnabled(BASICS.redo, a.env())).toBe(false);
+      // And now they are undone, one press each.
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, g]);
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, null]);
+      // The next press takes back making X, and no more.
+      a.must(BASICS.undo);
+      expect(place()).toEqual([true, null]);
+      const r = a.resolver();
+      expect([r.isGone(f), r.isGone(g)]).toEqual([false, false]);
+      for (let i = 0; i < 3; i++) a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+    });
+
+    it(`after a held-back undo and the other user's restore, the next undo takes back the older step (clients ${clients.join("/")})`, () => {
+      const { a, b, f, place } = movedTwice(clients);
+      a.must(BASICS.undo);
+      expect(place()).toEqual([true, f]);
+      b.must(BASICS.undo);
+      expect(place()).toEqual([false, f]);
+      // The move into G is the next older step: undoing it puts X where it
+      // was before that step, on the canvas (docs/adr/0001 section 13, item
+      // 25).
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, null]);
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, f]);
+    });
+
+    it(`a held-back redo can be done once the delete is taken back (clients ${clients.join("/")})`, () => {
+      const { a, b, sync } = pair(clients);
+      const f = a.frame(0, 0, 200, 200);
+      const x = a.shape(10, 10, 10, 10, f);
+      sync();
+      a.must(BASICS.reparent, { ids: [x], target: null });
+      a.must(BASICS.undo);
+      sync();
+      b.must(BASICS.delete, { ids: [f] });
+      sync();
+      const place = () => {
+        sync();
+        const r = b.resolver();
+        return [r.isGone(x), r.parentOf(x)];
+      };
+      // Redoing the move out of F would bring X back: held back.
+      a.must(BASICS.redo);
+      expect(place()).toEqual([true, f]);
+      b.must(BASICS.undo);
+      expect(place()).toEqual([false, f]);
+      // The step counts as not redone: undoing it changes nothing, and then
+      // it is redone.
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, f]);
+      a.must(BASICS.redo);
+      expect(place()).toEqual([false, null]);
+      a.must(BASICS.undo);
+      expect(place()).toEqual([false, f]);
+    });
+  }
+
+  it("a step that is partly held back keeps its name, and the rest of it is undone and redone", () => {
+    const { a, b, sync } = pair([1, 2]);
+    const x = a.shape(0, 0);
+    const y = a.shape(50, 0);
+    const g = a.must<ElementId>(BASICS.group, { ids: [x, y] });
+    const name = () => {
+      const top = a.undo.undoStack[a.undo.undoStack.length - 1];
+      return top === undefined ? undefined : JSON.stringify([...top.meta]);
+    };
+    const named = name();
+    const steps = a.undo.undoStack.length;
+    sync();
+    b.must(BASICS.delete, { ids: [g] });
+    const state = () => {
+      sync();
+      const r = b.resolver();
+      return [r.isGone(x), r.isGone(y), r.parentOf(x), r.isDissolved(g)];
+    };
+    expect(state()).toEqual([true, true, g, false]);
+    // The grouping is taken back, but the members stay in the group, deleted.
+    a.must(BASICS.undo);
+    expect(state()).toEqual([true, true, g, true]);
+    expect(a.undo.undoStack.length).toBe(steps - 1);
+    a.must(BASICS.redo);
+    expect(state()).toEqual([true, true, g, false]);
+    expect(a.undo.undoStack.length).toBe(steps);
+    expect(name()).toBe(named);
+    b.must(BASICS.undo);
+    expect(state()).toEqual([false, false, g, false]);
+    a.must(BASICS.undo);
+    expect(state()).toEqual([false, false, null, true]);
+    a.must(BASICS.redo);
+    expect(state()).toEqual([false, false, g, false]);
+    expect(name()).toBe(named);
+  });
+
+  it("a step of which everything is held back still changes stacks, with its name", () => {
+    const { a, b, sync } = pair([1, 2]);
+    const f = a.frame(200, 0, 100, 100);
+    const x = a.shape(0, 0);
+    a.must(BASICS.reparent, { ids: [x], target: f });
+    const top = () => a.undo.undoStack[a.undo.undoStack.length - 1];
+    const named = JSON.stringify([...top()!.meta]);
+    const steps = a.undo.undoStack.length;
+    sync();
+    b.must(BASICS.delete, { ids: [f] });
+    sync();
+    a.must(BASICS.undo);
+    expect(a.undo.undoStack.length).toBe(steps - 1);
+    expect(a.undo.redoStack.length).toBe(1);
+    // The redo changes nothing in the document.
+    const before = Y.encodeStateVector(a.doc);
+    a.must(BASICS.redo);
+    expect(Y.encodeStateVector(a.doc)).toEqual(before);
+    expect(a.undo.undoStack.length).toBe(steps);
+    expect(a.undo.redoStack.length).toBe(0);
+    expect(JSON.stringify([...top()!.meta])).toBe(named);
+    sync();
+    b.must(BASICS.undo);
+    sync();
+    a.must(BASICS.undo);
+    sync();
+    expect([b.resolver().isGone(x), b.resolver().parentOf(x)]).toEqual([false, null]);
+  });
+});
+
+describe("an undo that would put what the user sees under another user's delete", () => {
+  // The undo is done, and its work is recorded on what it would hide.
+  it("keeps a group and its members, in the deleted container's place, and the other user's undo gives the container back with them", () => {
+    for (const clients of BOTH) {
+      const { a, b, sync } = pair(clients);
+      const c = a.frame(0, 0, 500, 500);
+      const n = a.frame(100, 100, 200, 200, c);
+      const x = a.shape(10, 10, 10, 10, c);
+      const y = a.shape(40, 10, 10, 10, c);
+      const g = a.must<ElementId>(BASICS.group, { ids: [x, y] });
+      a.must(BASICS.reparent, { ids: [g], target: n });
+      sync();
+      b.must(BASICS.delete, { ids: [c] });
+      a.must(BASICS.rename, { id: n, name: "N" });
+      sync();
+      const at = a.resolver().worldOrigin(x);
+      a.must(BASICS.undo); // the name
+      a.must(BASICS.undo); // the group into N
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(c), r.isGone(g), r.isGone(x), r.isGone(y)]).toEqual([
+          true,
+          false,
+          false,
+          false,
+        ]);
+        expect([r.parentOf(g), r.parentOf(x), r.logicalParentOf(g)]).toEqual([
+          c,
+          g,
+          null,
+        ]);
+        expect(r.worldOrigin(x)).toEqual(at);
+      }
+      b.must(BASICS.undo);
+      sync();
+      for (const user of [a, b]) {
+        const r = user.resolver();
+        expect([r.isGone(c), r.isGone(g), r.isGone(x)]).toEqual([false, false, false]);
+        expect(r.logicalParentOf(g)).toBe(c);
+      }
+    }
+  });
+});

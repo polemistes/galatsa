@@ -39,32 +39,29 @@ describe("review: an undo or redo leaves revisions alone", () => {
   // of the grouping, which is the ninth and gets a new revision entry. The
   // undo is finished with a rebase (B moved the group), so its redo covers
   // that entry.
-  it(
-    "a redo after receiving the other user's delete leaves the element deleted",
-    () => {
-      const { a, b, sync } = pair([1, 2]);
-      const x = a.shape(0, 0);
-      const y = a.shape(50, 0);
-      for (let i = 0; i < 6; i++) a.must(BASICS.move, { ids: [x], dx: 1, dy: 0 });
-      const g = a.must<ElementId>(BASICS.group, { ids: [x, y] });
-      sync();
-      b.must(BASICS.move, { ids: [g], dx: 100, dy: 0 });
-      sync();
-      a.must(BASICS.undo);
-      sync();
-      // B deletes X, having seen all of that.
-      b.must(BASICS.delete, { ids: [x] });
-      sync();
-      expect(a.resolver().isGone(x)).toBe(true);
-      const before = a.element(x).rev;
-      // A redoes the grouping: work done knowingly on a deleted element, which
-      // does not bring it back (section 5.5), and changes no revision.
-      a.must(BASICS.redo);
-      sync();
-      expect(a.element(x).rev).toEqual(before);
-      for (const user of [a, b]) expect(user.resolver().isGone(x)).toBe(true);
-    },
-  );
+  it("a redo after receiving the other user's delete leaves the element deleted", () => {
+    const { a, b, sync } = pair([1, 2]);
+    const x = a.shape(0, 0);
+    const y = a.shape(50, 0);
+    for (let i = 0; i < 6; i++) a.must(BASICS.move, { ids: [x], dx: 1, dy: 0 });
+    const g = a.must<ElementId>(BASICS.group, { ids: [x, y] });
+    sync();
+    b.must(BASICS.move, { ids: [g], dx: 100, dy: 0 });
+    sync();
+    a.must(BASICS.undo);
+    sync();
+    // B deletes X, having seen all of that.
+    b.must(BASICS.delete, { ids: [x] });
+    sync();
+    expect(a.resolver().isGone(x)).toBe(true);
+    const before = a.element(x).rev;
+    // A redoes the grouping: work done knowingly on a deleted element, which
+    // does not bring it back (section 5.5), and changes no revision.
+    a.must(BASICS.redo);
+    sync();
+    expect(a.element(x).rev).toEqual(before);
+    for (const user of [a, b]) expect(user.resolver().isGone(x)).toBe(true);
+  });
 
   // B makes frame C with R in it, and deletes C. A, not yet aware, works on R
   // eight times, so R survives the delete. A's undo of the last of them is the

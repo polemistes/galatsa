@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Scenarios that reach "into a delete: held back" (settleStep in
-// packages/core/src/ydoc/track.ts; docs/adr/0001 section 10), written for a
-// review of that rule. The two-user test with random commands
-// (concurrent.test.ts) reaches it about once in 45 000 undos and redos
-// (seeds 1 to 132, 600 steps, counted in the review); these reach it about
-// twice in every three scenarios.
+// Scenarios that reach "into a delete" (settleStep in
+// packages/core/src/ydoc/track.ts; docs/adr/0001 section 10): an undo or redo
+// that would put what the user sees under another user's delete. The two-user
+// test with random commands (concurrent.test.ts) reaches it about once in
+// 45 000 undos and redos (seeds 1 to 132, 600 steps, counted in a review);
+// these reach it about twice in every three scenarios.
 //
 // Each scenario is scripted, with random variation: a frame C with a few
 // things in it; user A wraps some of them (a frame or a group around them,
@@ -14,18 +14,19 @@
 // Then both undo and redo, with syncs and a little other work in between.
 //
 // Checked at every undo and redo, against the document of the user who makes
-// it (as in concurrent.test.ts, rules 2 and 3, the latter more strictly):
+// it (as in concurrent.test.ts, rules 2, 3 and 5):
 //
 // - nothing the other user's delete hides comes back;
 // - an element that the user saw and that is gone afterwards is gone by this
 //   user's own marks or dissolve only, with no delete of the other user's
-//   hiding it as well.
+//   hiding it as well;
+// - no revision entry that still counts is taken away.
 //
 // And after every sync the two replicas hold the same document.
 //
-// INTO_DELETE_SEEDS ("1-400" or "1,5,9") changes the run. Of the seeds 1 to
-// 9500, seed 5910 fails today (something deleted by the other comes back at a
-// redo): see undo-revisions-review.test.ts.
+// INTO_DELETE_SEEDS ("1-400" or "1,5,9") changes the run. (Seeds 1 to 9500
+// passed when the undo manager last changed; seed 5910 is the one that found
+// what undo-revisions-review.test.ts is about.)
 
 import {
   Resolver,
@@ -40,6 +41,7 @@ import * as Y from "yjs";
 import { BASICS } from "./index.ts";
 import {
   envList,
+  lostRevisions,
   randomCommands,
   runRandom,
   setupBasics,
@@ -74,7 +76,8 @@ function removers(t: BasicsSetup, id: ElementId): Set<number> {
 function checkedHistory(me: BasicsSetup, other: BasicsSetup, command: string): void {
   const mine = me.doc.clientID;
   const theirs = other.doc.clientID;
-  const before = new Resolver(lookupFromRecord(toSnapshot(me.doc).elements));
+  const snapshot = toSnapshot(me.doc);
+  const before = new Resolver(lookupFromRecord(snapshot.elements));
   const seen = before.drawOrder();
   const hiddenByOther = [...before.ids()].filter(
     (id) => before.isDeleted(id) && removers(me, id).has(theirs),
@@ -88,6 +91,10 @@ function checkedHistory(me: BasicsSetup, other: BasicsSetup, command: string): v
     if (!r.isGone(id)) continue;
     expect([...removers(me, id)], `${id} gone by`).toEqual([mine]);
   }
+  expect(
+    lostRevisions(snapshot, toSnapshot(me.doc)),
+    "revision entries taken away",
+  ).toEqual([]);
 }
 
 function scenario(seed: number): void {

@@ -16,6 +16,7 @@ import {
   type ExtensionElement,
   type Json,
   type RandomSource,
+  type Revision,
 } from "@galatsa/core";
 import { seededRandom } from "@galatsa/core/testing";
 import {
@@ -563,6 +564,35 @@ export function envList(name: string, fallback: readonly number[]): number[] {
 export function envNumber(name: string, fallback: number): number {
   const raw = env(name);
   return raw ? Number(raw) : fallback;
+}
+
+/**
+ * The revision entries that a change took away or set back, as "record
+ * writer": those that counted more than one unit before it, and are gone
+ * after it or count more. The work tracker only counts an entry down, and
+ * replaces it when it is down to one; no undo or redo may touch one
+ * (docs/adr/0001, section 10). Empty when all is well.
+ */
+export function lostRevisions(
+  before: DocumentSnapshot,
+  after: DocumentSnapshot,
+): string[] {
+  const lost: string[] = [];
+  for (const kind of ["elements", "stops", "routes"] as const) {
+    const now = after[kind] as { readonly [id: string]: { readonly rev: Revision } };
+    for (const [id, record] of Object.entries(
+      before[kind] as { readonly [id: string]: { readonly rev: Revision } },
+    )) {
+      const rev = Object.hasOwn(now, id) ? now[id]!.rev : undefined;
+      if (rev === undefined) continue;
+      for (const [writer, count] of Object.entries(record.rev)) {
+        if (count <= 1) continue;
+        if (!Object.hasOwn(rev, writer) || rev[writer]! > count)
+          lost.push(`${id} ${writer}`);
+      }
+    }
+  }
+  return lost;
 }
 
 /** How often the undo manager had to finish an undo or redo (docs/adr/0001, section 10). */
