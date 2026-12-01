@@ -132,7 +132,7 @@ test("a path of four slides made with clicks, one put in between, one pointed el
       ),
       `what is on top at (${x}, ${y}) on the canvas`,
     ).toBe("the canvas");
-  let before = 0;
+  let before: number;
   const rect = (x: number, y: number) =>
     run(page, "galatsa.shape/insert", { kind: "rect", x, y, w: 100, h: 80 });
   // Two rows of three, 100 x 80: the first row's centres at y = 100, the second's at 340.
