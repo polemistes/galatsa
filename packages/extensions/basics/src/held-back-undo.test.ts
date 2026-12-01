@@ -8,7 +8,7 @@
 // and undone again, older steps are not skipped, and the step keeps its name.
 
 import type { ElementId } from "@galatsa/core";
-import { forkDoc, syncDocs } from "@galatsa/core/ydoc";
+import { forkDoc, syncDocs, tidyUp } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { BASICS } from "./index.ts";
@@ -491,5 +491,35 @@ describe("undoing the making of a frame removes the frame, and nothing that was 
     expect(seen()).toBe(2);
     a.must(BASICS.redo);
     expect(seen()).toBe(4);
+  });
+
+  // The one thing that changed for a user alone. A copy of a group is
+  // ungrouped, and a tidy up makes the dissolved group a place marker, which
+  // no undo brings back. Undoing the duplication then removes the members of
+  // the copy, which were made with it. Before, the mark of the undone
+  // duplication listed what the user saw in the group, which for a removed
+  // group is nothing, and the members were left on the canvas.
+  it("the members of a duplicated group go with it, also after the copy was ungrouped and a tidy up ran", () => {
+    const t = setupBasics();
+    const x = t.shape(10, 10);
+    const y = t.shape(40, 10);
+    const g = t.must<ElementId>(BASICS.group, { ids: [x, y] });
+    const before = t.resolver().drawOrder();
+    expect(before).toHaveLength(3);
+    t.must(BASICS.duplicate, { ids: [g] });
+    const copy = t
+      .resolver()
+      .drawOrder()
+      .filter((id) => !before.includes(id));
+    expect(copy).toHaveLength(3);
+    const group = copy.find((id) => t.resolver().parentOf(id) === null)!;
+    t.must(BASICS.ungroup, { ids: [group] });
+    tidyUp(t.doc);
+    t.must(BASICS.undo); // the ungrouping: nothing to see, the group stays removed
+    expect(t.resolver().drawOrder()).toHaveLength(5);
+    t.must(BASICS.undo); // the duplication
+    expect(t.resolver().drawOrder()).toEqual(before);
+    t.must(BASICS.redo);
+    expect(t.resolver().drawOrder()).toHaveLength(5);
   });
 });

@@ -34,7 +34,9 @@
 //
 // CONCURRENT_SEEDS ("1-40" or "1,5,9") and CONCURRENT_STEPS change the run.
 // With either set, the run ends by printing how often rule 1 left an element
-// out (Vitest shows what a passing run prints with --silent=false).
+// out, and how many presses rule 4 did not judge because they passed over
+// more steps than it follows (Vitest shows what a passing run prints with
+// --silent=false).
 
 import {
   Resolver,
@@ -377,6 +379,8 @@ let exempted = 0;
 let checked = 0;
 /** Steps that a press passed over, having nothing left to undo or redo. */
 let passed = 0;
+/** Presses that passed over more steps than rule 4 follows, and so were not judged by it. */
+let unjudged = 0;
 
 /** The keys that place an element, in a container and on the canvas. */
 const PLACE_KEYS = new Set(["pos", "parent", "rebase", "order"]);
@@ -432,6 +436,7 @@ function checkedHistory(me: BasicsSetup, other: BasicsSetup, command: string): b
   checked += 1;
   const taken = size - stack.length;
   if (taken > 1) passed += taken - 1;
+  if (taken > wrote.length) unjudged += 1;
   const own = taken >= 1 && taken <= wrote.length ? wrote[wrote.length - taken]! : [];
   const leftOut = exemptions.cycle + exemptions.converted;
   const r = me.resolver();
@@ -596,7 +601,7 @@ describe("two users undoing concurrently", () => {
     const { cycle, converted } = exemptions;
     if (REPORT)
       (globalThis as { console?: { info(text: string): void } }).console?.info(
-        `two users undoing: ${checked} undos and redos checked; rule 1 left elements out in ${exempted} of them (${cycle} for a cycle, ${converted} for a converted position); ${passed} steps passed over`,
+        `two users undoing: ${checked} undos and redos checked; rule 1 left elements out in ${exempted} of them (${cycle} for a cycle, ${converted} for a converted position); ${passed} steps passed over, and ${unjudged} presses passed over more than rule 4 follows (${DEPTH - 1})`,
       );
     expect(exempted).toBeLessThanOrEqual(8 + checked / 1000);
   });
