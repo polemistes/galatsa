@@ -2,7 +2,7 @@
 
 // Compares what browser engines made of the test set of texts (the JSON that
 // text-layout.ts reports, one file per engine), for
-// docs/adr/NNNN-same-text-everywhere.md. The first file is the reference;
+// docs/adr/0032-same-text-everywhere.md. The first file is the reference;
 // every other is compared with it:
 //
 //     node --conditions=@galatsa/source bench/src/text-compare.ts \

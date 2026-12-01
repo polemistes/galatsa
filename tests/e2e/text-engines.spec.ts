@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The same file gives the same lines in every browser engine
-// (docs/adr/NNNN-same-text-everywhere.md):
+// (docs/adr/0032-same-text-everywhere.md):
 //
 // - the test set of texts (bench/src/text-samples.ts: Norwegian, English and
 //   Greek, long words, lists, mixed styles, three families, regular, bold

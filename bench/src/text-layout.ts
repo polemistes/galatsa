@@ -3,7 +3,7 @@
 // A page that lays out the test set of texts (text-samples.ts) with the
 // renderer's browser layout (DomTextEngine, docs/adr/0011-text.md) and
 // reports the lines, so that what different browser engines make of the
-// same text can be compared (text-compare.ts, docs/adr/NNNN-same-text-everywhere.md).
+// same text can be compared (text-compare.ts, docs/adr/0032-same-text-everywhere.md).
 // Used by tests/e2e/text-layout-measure.spec.ts and
 // tests/e2e/webkitgtk/text_layout_measure.py; not part of the benchmark.
 //

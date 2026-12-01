@@ -562,7 +562,7 @@ export class Editor {
         ended: (id) => this.services.selection.set([id]),
         invalidate: () => this.invalidate(),
         // The height and the stored line breaking follow each edit
-        // (docs/adr/NNNN-same-text-everywhere.md).
+        // (docs/adr/0032-same-text-everywhere.md).
         fit: (id, origin) =>
           fitElementSize({ ...this.environment(), extensions: this.host }, id, {
             origin,

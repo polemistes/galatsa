@@ -104,11 +104,11 @@ export interface TextLayout {
 /** Text content to lay out: plain text, or rich text in its JSON form. */
 export type TextContent = string | YTextValue;
 
-/** Since 1.next. How `DrawContext.layoutText` lays text out. */
+/** Since 1.20. How `DrawContext.layoutText` lays text out. */
 export interface TextLayoutOptions {
   /**
    * The line breaking stored with the text, as `TextEditingService.layout`
-   * gave it (docs/adr/NNNN-same-text-everywhere.md). Where it is for this
+   * gave it (docs/adr/0032-same-text-everywhere.md). Where it is for this
    * content, style and width, the text is drawn by it, the same in every
    * browser engine; otherwise (another text, a malformed value, null) the
    * renderer lays the text out itself. Any JSON value may be given.
@@ -154,7 +154,7 @@ export interface DrawContext {
   /**
    * Lays text out at `width` with the renderer's text engine, or by the
    * stored line breaking in `options` where that is for this text (since
-   * 1.next).
+   * 1.20).
    */
   layoutText(
     content: TextContent,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Measures what the player's bundle would save if it did not carry the
-// browser's text layout (docs/adr/NNNN-same-text-everywhere.md, point 6 of
+// browser's text layout (docs/adr/0032-same-text-everywhere.md, point 6 of
 // its package): the whole player with the text extension's viewing part,
 // built minified as a page would ship it, once as it is and once with the
 // renderer's browser text layout (text-dom.ts) replaced by nothing, so that

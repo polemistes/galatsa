@@ -77,7 +77,7 @@ function ranges(unicodeRange: string): [number, number][] {
  * loaded: one of the font's first family, weight and style whose
  * unicode-range covers a character of the text. `check` is not enough:
  * Chromium 158 says true for text in a script whose face has not loaded
- * yet (seen with Greek and Noto Sans, docs/adr/NNNN-same-text-everywhere.md),
+ * yet (seen with Greek and Noto Sans, docs/adr/0032-same-text-everywhere.md),
  * and the text would then be laid out, and its lines stored, with a
  * fallback font.
  */

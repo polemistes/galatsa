@@ -199,7 +199,7 @@ describe("changing a style", () => {
     must(TEXT_COMMANDS.setStyle, { ids: [id], key: "color", value: "#00ff00" });
     expect(measured).toBe(0);
     // The alignment moves the lines, whose places are stored with the text
-    // (docs/adr/NNNN-same-text-everywhere.md).
+    // (docs/adr/0032-same-text-everywhere.md).
     must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.align", value: "center" });
     expect(measured).toBe(1);
     must(TEXT_COMMANDS.changeStyle, { ids: [], key: "title.italic", value: true });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Save and open give the same document with the line breaking stored with a
-// text (docs/adr/NNNN-same-text-everywhere.md): a text box's `layout` is
+// text (docs/adr/0032-same-text-everywhere.md): a text box's `layout` is
 // plain JSON in its data (a key, a height, and lines of numbers), read back
 // as it was written, also in a file for sharing; the format needs nothing new
 // for it (docs/adr/0001).

@@ -275,7 +275,7 @@ export interface TextEditHost {
   /**
    * Fits the element to its text with its type's `fitSize`
    * (`fitElementSize`): the height, and the line breaking stored with the
-   * text (docs/adr/NNNN-same-text-everywhere.md). False where the type has
+   * text (docs/adr/0032-same-text-everywhere.md). False where the type has
    * none or nothing changed. Without it, the height follows the editing
    * element.
    */

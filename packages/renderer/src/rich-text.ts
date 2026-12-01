@@ -187,7 +187,7 @@ const VISIBLE = /\S/;
  * on the line, from its first to its last visible character. The browser's
  * layout, the simple one and a stored layout all derive fragments by this
  * rule, so a stored layout need only keep where each one stands
- * (docs/adr/NNNN-same-text-everywhere.md).
+ * (docs/adr/0032-same-text-everywhere.md).
  */
 export function fragmentRanges(
   paragraph: Paragraph,

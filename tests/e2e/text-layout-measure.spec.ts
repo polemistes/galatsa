@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The measurement of docs/adr/NNNN-same-text-everywhere.md: the test set of
+// The measurement of docs/adr/0032-same-text-everywhere.md: the test set of
 // texts (bench/src/text-samples.ts) laid out with the browser's layout in
 // this browser, written as JSON to TEXT_LAYOUT_OUT (a folder), or to the
 // test's output folder. bench/src/text-compare.ts compares the files of

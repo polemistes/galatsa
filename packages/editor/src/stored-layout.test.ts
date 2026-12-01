@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Line breaking stored with the text, in the editor
-// (docs/adr/NNNN-same-text-everywhere.md): what changes a text, its style or
+// (docs/adr/0032-same-text-everywhere.md): what changes a text, its style or
 // its width stores its lines in the same undo step, and an undo gives back
 // lines for the text it gives back; a colour keeps them; a resize and a
 // scale fit the height and store the lines anew; two users who change the

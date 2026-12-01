@@ -199,7 +199,7 @@ function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
  * Whether a key of a look changes how the text is laid out: everything but
  * the colour. The alignment does not break the lines anew, but moves them,
  * and where they stand is stored with the text
- * (docs/adr/NNNN-same-text-everywhere.md).
+ * (docs/adr/0032-same-text-everywhere.md).
  */
 function changesLines(key: string): boolean {
   return key !== "color";
@@ -287,7 +287,7 @@ export const textEditing = defineElementEditing(textView, {
   ],
   // The height follows the lines, as they are laid out now (docs/adr/0023),
   // and the lines are stored with the text, so that every browser engine
-  // draws them where this one broke them (docs/adr/NNNN-same-text-everywhere.md).
+  // draws them where this one broke them (docs/adr/0032-same-text-everywhere.md).
   fitSize(model, box, services) {
     const { height, stored } = services.text.layout(
       model.text,

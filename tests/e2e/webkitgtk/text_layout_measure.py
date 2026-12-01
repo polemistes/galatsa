@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Lays the test set of texts out in the system's WebKitGTK and writes the JSON.
 
-The measurement of docs/adr/NNNN-same-text-everywhere.md in the engine of the
+The measurement of docs/adr/0032-same-text-everywhere.md in the engine of the
 Linux desktop app: bench/text-layout.html lays every text of
 bench/src/text-samples.ts out with the renderer's browser layout, and this
 writes what it reports to the file given as the first argument (default

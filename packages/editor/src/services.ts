@@ -263,7 +263,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
         if (measured.provisional && id !== undefined) host.measureAgain?.(id);
         return measured.height;
       },
-      // The line breaking to store with the text (docs/adr/NNNN-same-text-everywhere.md).
+      // The line breaking to store with the text (docs/adr/0032-same-text-everywhere.md).
       layout: (content, style, width, id) => {
         const measured = renderer.textLayout(content, style, width, id);
         if (measured.provisional && id !== undefined) host.measureAgain?.(id);

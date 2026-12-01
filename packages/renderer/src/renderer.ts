@@ -837,7 +837,7 @@ export class CanvasRenderer {
 
   /**
    * Lays text out as `textHeight` does, and gives the line breaking to store
-   * with it (stored-layout.ts, docs/adr/NNNN-same-text-everywhere.md): what
+   * with it (stored-layout.ts, docs/adr/0032-same-text-everywhere.md): what
    * the machine that changes a text writes, so that every engine draws the
    * lines where this one broke them. Null where the layout is provisional.
    * Always laid out here, never read from what is stored: this is the
@@ -881,7 +881,7 @@ export class CanvasRenderer {
   /**
    * The lines an element's text was last drawn with: where each starts, its
    * characters, the height, and whether they came from the line breaking
-   * stored with the text (docs/adr/NNNN-same-text-everywhere.md). For tests
+   * stored with the text (docs/adr/0032-same-text-everywhere.md). For tests
    * and checks; null for an element that has drawn no text.
    */
   drawnText(id: ElementId): {

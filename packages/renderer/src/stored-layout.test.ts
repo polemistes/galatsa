@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Line breaking stored with the text (docs/adr/NNNN-same-text-everywhere.md):
+// Line breaking stored with the text (docs/adr/0032-same-text-everywhere.md):
 // stored and read back it gives the same lines; it is for one text, style
 // and width, and anything else is not used; a colour, or a text scaled as a
 // whole, keeps it.

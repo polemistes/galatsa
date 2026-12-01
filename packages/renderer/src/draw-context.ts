@@ -267,7 +267,7 @@ export class CanvasDrawContext implements DrawContext {
     }
     // Drawn by the line breaking stored with the text where it is for this
     // text, the same in every engine, and without laying anything out
-    // (docs/adr/NNNN-same-text-everywhere.md).
+    // (docs/adr/0032-same-text-everywhere.md).
     const stored = env.stored.get(options?.stored, content, style, width);
     if (stored !== null) {
       if (owner !== undefined) env.layouts.drawn(owner, stored);

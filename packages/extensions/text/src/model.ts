@@ -37,7 +37,7 @@
 // New text ends with "\n", so every paragraph has one; text without it is read
 // the same (its last paragraph has no list).
 //
-// `layout` is derived (docs/adr/NNNN-same-text-everywhere.md): where the
+// `layout` is derived (docs/adr/0032-same-text-everywhere.md): where the
 // text, its style or its width last changed, the machine that changed it
 // laid it out and stored the lines with a key of what they are for (the
 // renderer's stored-layout.ts, which alone reads and writes its inside).

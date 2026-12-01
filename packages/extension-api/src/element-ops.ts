@@ -144,9 +144,9 @@ export function documentSettings(ctx: Pick<CommandContext, "doc">): DocumentSett
 /**
  * Fits an element to how it looks now, with its type's `fitSize`
  * (docs/adr/0023): after a paste into a document whose settings it reads, or
- * a change of those settings; since 1.next also after a resize, and with the
+ * a change of those settings; since 1.20 also after a resize, and with the
  * data keys the fit derives (a text's stored line breaking,
- * docs/adr/NNNN-same-text-everywhere.md). True if its size or data changed.
+ * docs/adr/0032-same-text-everywhere.md). True if its size or data changed.
  * Elements of types without `fitSize`, groups and placeholders keep their
  * size.
  */
@@ -390,7 +390,7 @@ export function planScale(
 
 /**
  * Applies a scaling plan in one transaction. Each resized element is fitted
- * to its new size (`fitElementSize`, since 1.next): a text's height follows
+ * to its new size (`fitElementSize`, since 1.20): a text's height follows
  * its lines at the new width.
  */
 export function applyScale(ctx: CommandContext, steps: readonly ScaleStep[]): void {

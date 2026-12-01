@@ -142,8 +142,8 @@ export interface TextEditingService {
    */
   height(content: TextContent, style: TextStyle, width: number, id?: ElementId): number;
   /**
-   * Since 1.next. Lays text out as `height` does, and gives the line
-   * breaking to store with the text (docs/adr/NNNN-same-text-everywhere.md):
+   * Since 1.20. Lays text out as `height` does, and gives the line
+   * breaking to store with the text (docs/adr/0032-same-text-everywhere.md):
    * a JSON value an element keeps in its data and hands back to
    * `DrawContext.layoutText` (`options.stored`), so that every browser
    * engine draws the lines where this one broke them. `stored` is null
@@ -158,7 +158,7 @@ export interface TextEditingService {
   ): TextLayoutResult;
 }
 
-/** What `TextEditingService.layout` gives. Since 1.next. */
+/** What `TextEditingService.layout` gives. Since 1.20. */
 export interface TextLayoutResult {
   readonly height: number;
   readonly stored: Json | null;

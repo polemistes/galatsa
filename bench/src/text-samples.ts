@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The test set of texts for measuring and checking line breaks across browser
-// engines (docs/adr/NNNN-same-text-everywhere.md): Norwegian, English and
+// engines (docs/adr/0032-same-text-everywhere.md): Norwegian, English and
 // Greek, long words, lists, mixed styles, numbers and punctuation, laid out in
 // all three bundled families, regular, bold and italic, at several widths.
 // Pure data: used by the measuring page (text-layout.ts), the end-to-end

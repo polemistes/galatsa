@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Line breaking stored with the text (docs/adr/NNNN-same-text-everywhere.md).
+// Line breaking stored with the text (docs/adr/0032-same-text-everywhere.md).
 // Browser engines break the same text at the same width in different places,
 // so the machine that changes a text keeps where its lines start and where
 // each fragment stands, with a key of what that is for; every engine draws a

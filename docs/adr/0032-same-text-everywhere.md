@@ -1,4 +1,4 @@
-# NNNN The same text on every machine: line breaking stored with the text
+# 0032 The same text on every machine: line breaking stored with the text
 
 - Status: proposed
 - Date: 2026-12-01
@@ -57,7 +57,7 @@ Each stores lines for its own version; after the merge neither key is for the me
 
 Chromium 158 answers `document.fonts.check()` with true for Greek text before the Greek face of Noto Sans has loaded (seen here; Firefox answers false), so the text was laid out, and would have been stored, with a fallback font. The font waiter now also waits for the faces whose `unicode-range` covers the text (`fonts.ts`).
 
-### Extension interface (since 1.next)
+### Extension interface (since 1.20)
 
 `DrawContext.layoutText(…, options?)` with `stored`; `TextEditingService.layout` (`{ height, stored }`); `fitSize` may return `FittedSize` with `data`, written by `fitElementSize` with the size, which is also called after resize, scale and each edit in place.
 

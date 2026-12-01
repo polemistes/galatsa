@@ -2,7 +2,7 @@
 
 // Waiting for fonts (fonts.ts): a face of the text's script that has not
 // loaded makes the text wait, also where the font set's `check` says it is
-// ready (Chromium 158 with Greek, docs/adr/NNNN-same-text-everywhere.md).
+// ready (Chromium 158 with Greek, docs/adr/0032-same-text-everywhere.md).
 
 import { describe, expect, it } from "vitest";
 import { documentFontWaiter } from "./fonts.ts";

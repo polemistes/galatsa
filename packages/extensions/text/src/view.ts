@@ -62,7 +62,7 @@ export const textView = defineElementView<TextModel>({
       return;
     }
     // By the line breaking stored with the text, where it is for it: the
-    // same lines in every browser engine (docs/adr/NNNN-same-text-everywhere.md).
+    // same lines in every browser engine (docs/adr/0032-same-text-everywhere.md).
     ctx.drawText(
       ctx.layoutText(model.text, styleOf(model), box.w, { stored: model.layout }),
       0,
