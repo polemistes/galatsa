@@ -51,6 +51,12 @@ export interface DocumentState {
   readonly savingFile: boolean;
   /** The store is in memory only: nothing survives a reload (`DocumentOptions.volatile`). */
   readonly volatile: boolean;
+  /**
+   * The name of the file a save writes to without asking (the file the
+   * document was opened from or last saved to, where the browser can write
+   * it in place), or null: a save asks where.
+   */
+  readonly file: string | null;
 }
 
 /** The save status in words: a message key of the editor or the storage layer, and its values. */
@@ -99,6 +105,13 @@ export interface DocumentOptions {
    * changes not saved to a file are lost when the page goes.
    */
   readonly volatile?: boolean;
+  /** The file the document was opened from, if it can be saved to in place. */
+  readonly file?: FileTarget;
+}
+
+/** A file a save can write again without asking: one that can be read back (not a download). */
+function inPlace(file: FileTarget | undefined | null): FileTarget | null {
+  return file !== undefined && file !== null && file.canRead ? file : null;
 }
 
 export class EditorDocument {
@@ -108,6 +121,8 @@ export class EditorDocument {
   #state: DocumentState;
   readonly #listeners = new Set<(state: DocumentState) => void>();
   readonly #cleanup: Array<() => void> = [];
+  /** Where `saveFile` writes without asking (DocumentState.file). */
+  #file: FileTarget | null;
 
   constructor(
     session: StorageSession,
@@ -117,12 +132,14 @@ export class EditorDocument {
     this.session = session;
     this.#i18n = options.i18n;
     this.#options = options;
+    this.#file = inPlace(options.file);
     this.#state = {
       phase: session.closed ? "closed" : "open",
       status: session.status,
       notices: [...notices],
       savingFile: false,
       volatile: options.volatile === true,
+      file: this.#file?.name ?? null,
     };
     this.#cleanup.push(
       session.subscribe((status) => {
@@ -207,8 +224,18 @@ export class EditorDocument {
   }
 
   /**
+   * Saves the document to its file (`state.file`) without asking, or, when
+   * it has none, as `saveAsFile` does. Resolves to null if the user cancelled
+   * the choice. Its notices are shown.
+   */
+  async saveFile(): Promise<SaveResult | null> {
+    return this.#file !== null ? this.#saveTo(this.#file) : this.saveAsFile();
+  }
+
+  /**
    * Lets the user choose a file and saves the document to it. Resolves to
-   * null if the user cancelled the choice. Its notices are shown.
+   * null if the user cancelled the choice. Its notices are shown. A file the
+   * browser can write in place is where `saveFile` saves from then on.
    */
   async saveAsFile(): Promise<SaveResult | null> {
     const pick =
@@ -216,10 +243,18 @@ export class EditorDocument {
       ((name: string) => pickFileToSave(name, this.#i18n.t("editor:file.type")));
     const target = await pick(this.suggestedName());
     if (target === null) return null;
+    return this.#saveTo(target);
+  }
+
+  async #saveTo(target: FileTarget): Promise<SaveResult> {
     this.#set({ savingFile: true });
     try {
       const result = await this.session.saveToFile(target);
       this.addNotices(result.ok ? result.notices : [result.problem]);
+      if (result.ok && inPlace(target) !== null) {
+        this.#file = target;
+        this.#set({ file: target.name });
+      }
       return result;
     } finally {
       this.#set({ savingFile: false });
@@ -282,7 +317,7 @@ export class EditorDocument {
   async saveThenClose(): Promise<DocumentPhase> {
     if (this.#state.phase !== "offer-save" || this.#state.savingFile)
       return this.#state.phase;
-    const result = await this.saveAsFile();
+    const result = await this.saveFile();
     const confirmed =
       result?.ok === true && !result.notices.some((n) => n.code === "save-downloaded");
     if (confirmed && this.#state.phase === "offer-save") await this.closeAnyway();

@@ -63,6 +63,8 @@ export default {
   "toolbar.insertFile": "Sett inn bildefil …",
   "toolbar.open": "Åpne en presentasjonsfil …",
   "toolbar.save": "Lagre som fil …",
+  "toolbar.saveTo": "Lagre i «{name}»",
+  "toolbar.saveAs": "Lagre som ny fil …",
   "toolbar.language": "Språk",
   "language.nb": "Norsk",
   "language.en": "English",

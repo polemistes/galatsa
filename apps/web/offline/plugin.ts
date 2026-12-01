@@ -116,7 +116,9 @@ export async function workerCode(precache: {
   // nothing is imported, and the exports are only for the unit tests.
   const plain = code.replace(/^export (?=(?:async )?function |const |let |class )/gm, "");
   if (/^\s*(?:import|export)\b/m.test(plain))
-    throw new Error("src/service-worker.ts must not import, and export only declarations");
+    throw new Error(
+      "src/service-worker.ts must not import, and export only declarations",
+    );
   return `${plain}
 installServiceWorker(
   {
@@ -152,7 +154,10 @@ export function offline(options: { leaveOut: (moduleId: string) => boolean }): P
         }
         const file = ICON_FILES.find((f) => path === `/icons/${f}`);
         if (file !== undefined) {
-          res.setHeader("Content-Type", file.endsWith(".svg") ? "image/svg+xml" : "image/png");
+          res.setHeader(
+            "Content-Type",
+            file.endsWith(".svg") ? "image/svg+xml" : "image/png",
+          );
           res.end(icon(file));
           return;
         }
@@ -173,7 +178,10 @@ export function offline(options: { leaveOut: (moduleId: string) => boolean }): P
         // Emitted files may or may not show in `bundle` before this hook
         // ends, so the list is made of both.
         const all = { ...(bundle as unknown as Record<string, BundleItem>), ...added };
-        const files = precacheFiles(all, { leaveOut: options.leaveOut, skip: [WORKER_FILE] });
+        const files = precacheFiles(all, {
+          leaveOut: options.leaveOut,
+          skip: [WORKER_FILE],
+        });
         const version = precacheVersion(all, files);
         this.emitFile({
           type: "asset",

@@ -66,6 +66,8 @@ export default {
   "toolbar.insertFile": "Insert an image…",
   "toolbar.open": "Open a presentation file…",
   "toolbar.save": "Save as a file…",
+  "toolbar.saveTo": "Save to “{name}”",
+  "toolbar.saveAs": "Save as a new file…",
   "toolbar.language": "Language",
   "language.nb": "Norsk",
   "language.en": "English",

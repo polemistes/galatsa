@@ -57,7 +57,9 @@
         disabled={state.savingFile}
         onclick={() => void doc.saveThenClose()}
       >
-        {t("editor:action.saveAsFile")}
+        {state.file !== null
+          ? t("editor:toolbar.saveTo", { name: state.file })
+          : t("editor:action.saveAsFile")}
       </button>
       <button
         type="button"

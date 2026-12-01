@@ -60,7 +60,9 @@
   {/if}
   <div class="buttons">
     <button type="button" disabled={busy} onclick={onsave}>
-      {t("editor:toolbar.save")}
+      {info.file !== null
+        ? t("editor:toolbar.saveTo", { name: info.file })
+        : t("editor:toolbar.save")}
     </button>
     <button type="button" disabled={busy} onclick={onopen}>
       {info.status.unsavedToFile

@@ -60,7 +60,8 @@ export function precacheFiles(
     reached.add(fileName);
     for (const next of [...item.imports, ...item.dynamicImports]) visit(next);
   };
-  for (const item of items) if (item.type === "chunk" && item.isEntry) visit(item.fileName);
+  for (const item of items)
+    if (item.type === "chunk" && item.isEntry) visit(item.fileName);
   const files = items
     .filter((item) =>
       item.type === "chunk" ? reached.has(item.fileName) : !unwanted(item.fileName),

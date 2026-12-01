@@ -22,6 +22,7 @@ import {
   workerEncoder,
   type DiscardResult,
   type FileSource,
+  type FileTarget,
   type Notice,
   type OpenResult,
   type RecoveryOffer,
@@ -232,6 +233,8 @@ export class EditorApp {
   async openFile(source: FileSource): Promise<OpenResult> {
     const result = await this.storage.openFile(source);
     if (!result.ok) return result;
+    // A file the browser can write in place is saved to again without asking.
+    const file = "write" in source ? (source as FileTarget) : undefined;
     const previous = this.#state.document;
     this.#closeEditor();
     this.#set({ phase: "opening", editor: null, document: null });
@@ -243,12 +246,13 @@ export class EditorApp {
       await previous.session.close({ evenIfUnstored: true }).catch(() => undefined);
       previous.dispose();
     }
-    await this.#show(result);
+    await this.#show(result, file);
     return result;
   }
 
   async #show(
     result: OpenResult | { ok: true; session: StorageSession; notices: Notice[] },
+    file?: FileTarget,
   ): Promise<void> {
     if (!result.ok) {
       this.#set({ phase: "failed", problem: result.problem });
@@ -258,7 +262,7 @@ export class EditorApp {
     const session = result.session;
     const doc = new EditorDocument(
       session,
-      { i18n: this.i18n, volatile: this.#state.noStorage },
+      { i18n: this.i18n, volatile: this.#state.noStorage, ...(file ? { file } : {}) },
       result.notices,
     );
     let editor: Editor | null = null;
