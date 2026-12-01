@@ -201,7 +201,9 @@ test("a slide is exported as a PNG from the export menu", async ({ page }, testI
   const box = dialog(page);
   await expect(box).toBeVisible();
   await expect(box.getByRole("radio", { name: "One slide" })).toBeChecked();
-  await expect(box.locator('[data-id="export-slide"]')).toHaveValue("0");
+  await expect(box.locator('[data-id="export-slide"] option:checked')).toHaveText(
+    "1. Intro",
+  );
   await expect(box.locator('[data-id="export-file-name"]')).toHaveValue(
     "Untitled presentation – 1 Intro.png",
   );
@@ -357,6 +359,36 @@ test("a picture drawn in bands of tiles is the one drawn in one piece", async ({
   // tiles are drawn on a canvas of at least MIN_TILE_PIXELS for that,
   // docs/adr/NNNN-export.md.)
   expect(differing).toBe(0);
+});
+
+test("nothing deleted shows in the dialog or the file name", async ({ page }) => {
+  await open(page);
+  const ok = await withEditor(
+    page,
+    (editor, fragment) => {
+      const secret = JSON.parse(JSON.stringify(fragment)) as typeof fragment;
+      secret.elements.frameIntro.name = "Hemmelig plan";
+      const pasted = editor.run("galatsa.basics/paste", { fragment: secret });
+      if (!pasted.ok) return false;
+      const ids = (pasted.value as { ids: string[] }).ids;
+      const made = editor.run("galatsa.routes/add-stops-from-elements", { ids });
+      // The frame deleted; its slide stays, showing where it was.
+      const deleted = editor.run("galatsa.basics/delete", { ids });
+      return made.ok && deleted.ok;
+    },
+    FRAME_FRAGMENT,
+  );
+  expect(ok).toBe(true);
+  await page.locator('[data-id="editor/export-menu"]').click();
+  await page.getByRole("menuitem", { name: "The slide as PNG" }).click();
+  const box = dialog(page);
+  await expect(box).toBeVisible();
+  await expect(box.locator('[data-id="export-slide"] option:checked')).toHaveText("1");
+  await expect(box.locator('[data-id="export-file-name"]')).toHaveValue(
+    "Untitled presentation – slide 1.png",
+  );
+  // The dialog's text, the lists' options included (their text content).
+  await expect(box).not.toContainText("Hemmelig");
 });
 
 test("the export dialog in Norwegian", async ({ page }) => {

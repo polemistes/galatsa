@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { FRAME_TYPE } from "@galatsa/core";
+import { FRAME_TYPE, routeSteps } from "@galatsa/core";
 import {
   addElement,
   addRoute,
   addStop,
   deleteElements,
   insertRouteEntry,
+  stopsAndRoutesOf,
 } from "@galatsa/core/ydoc";
 import {
   EXTENSION_API_VERSION,
@@ -157,13 +158,14 @@ function setup(pick: ExportTargetPicker = picker().pick) {
 }
 
 /** A frame with a slide that follows it, in a path; returns the ids. */
-function slide(editor: Editor, x = 0) {
+function slide(editor: Editor, x = 0, name = "") {
   const frame = addElement(editor.doc, {
     type: FRAME_TYPE,
     parent: null,
     x,
     y: 0,
     size: { w: 160, h: 90 },
+    name,
     data: {},
   });
   const stop = addStop(editor.doc, {
@@ -228,7 +230,7 @@ describe("the export host", () => {
       exporter: "test.export/dump",
       scope: "stop",
       route,
-      position: 1,
+      entry: editor.exports.routes()[0]!.slides[1]!.entry,
       options: { width: 50 },
     });
     expect(choice.fileName).toBe("Untitled presentation – slide 2.txt");
@@ -371,6 +373,68 @@ describe("the export host", () => {
     expect(editor.exports.state.problem).toBeNull();
   });
 
+  it("shows nothing deleted: no name of a deleted element in the list or the file name", () => {
+    const editor = setup();
+    const secret = slide(editor, 0, "Hemmelig plan");
+    const kept = slide(editor, 1000, "Intro");
+    routeWith(editor, [secret.stop, kept.stop]);
+    // While the frame is there, its slide is named after it.
+    editor.services.camera.fit({ x: 0, y: 0, w: 160, h: 90 }, null);
+    editor.exports.open();
+    expect(editor.exports.initialChoice()!.fileName).toBe(
+      "Untitled presentation – 1 Hemmelig plan.txt",
+    );
+    editor.exports.close();
+    deleteElements(editor.doc, [secret.frame]);
+    editor.exports.open();
+    const choice = editor.exports.initialChoice()!;
+    const shown = JSON.stringify({ routes: editor.exports.routes(), choice });
+    expect(shown).not.toContain("Hemmelig");
+    expect(shown).toContain("Intro");
+    expect(
+      editor.exports.suggestedName({ ...choice, entry: choice.entry }),
+    ).not.toContain("Hemmelig");
+    for (const route of editor.exports.routes())
+      for (const s of route.slides)
+        expect(
+          editor.exports.suggestedName({ ...choice, route: route.id, entry: s.entry }),
+        ).not.toContain("Hemmelig");
+  });
+
+  it("exports the slide chosen by its visit, also where purging moved the places", async () => {
+    const { pick } = picker();
+    const editor = setup(pick);
+    // The first slide follows an element that is not there at all (made by
+    // a newer version, or lost): purging leaves the slide out.
+    const missing = {
+      stop: addStop(editor.doc, {
+        view: { kind: "element", element: "nowhere", padding: 0 },
+        name: "",
+      }),
+    };
+    const a = slide(editor, 1000);
+    const b = slide(editor, 2000);
+    const route = routeWith(editor, [missing.stop, a.stop, b.stop]);
+    const live = stopsAndRoutesOf(editor.doc);
+    const entryOf = (stop: string) =>
+      Object.entries(live.routes[route]!.entries).find(([, e]) => e.stop === stop)![0];
+    editor.exports.open({ exporter: "test.export/dump" });
+    const choice = editor.exports.initialChoice()!;
+    const listed = editor.exports.routes()[0]!.slides;
+    // Three in the live path, two in the purged one: the places differ.
+    expect(routeSteps(stopsAndRoutesOf(editor.doc), route)).toHaveLength(3);
+    expect(listed).toHaveLength(2);
+    const b2 = listed.find((s) => s.entry === entryOf(b.stop))!;
+    expect(
+      await editor.exports.start({ ...choice, scope: "stop", entry: b2.entry }),
+    ).toBe(true);
+    const scope = inputs.at(-1)!.scope;
+    expect(scope).toMatchObject({ kind: "stop", stop: b.stop, entry: entryOf(b.stop) });
+    // Its place is the one in the purged document's path.
+    const steps = routeSteps(inputs.at(-1)!.snapshot, route);
+    expect(scope.kind === "stop" && steps[scope.position]!.stop).toBe(b.stop);
+  });
+
   it("refuses a slide that is gone since the dialog was opened", async () => {
     const { pick, asked } = picker();
     const editor = setup(pick);
@@ -378,7 +442,7 @@ describe("the export host", () => {
     routeWith(editor, [a.stop]);
     editor.exports.open();
     const choice = editor.exports.initialChoice()!;
-    expect(await editor.exports.start({ ...choice, position: 3 })).toBe(false);
+    expect(await editor.exports.start({ ...choice, entry: "gone" })).toBe(false);
     expect(editor.exports.state.problem).toEqual({ message: EXPORT_MESSAGES.gone });
     expect(asked).toEqual([]);
   });

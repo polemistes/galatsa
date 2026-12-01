@@ -91,7 +91,9 @@
   }
 
   function chooseRoute(id: string): void {
-    change({ route: id, position: 0 });
+    const first =
+      offered.current.routes.find((r) => r.id === id)?.slides[0]?.entry ?? null;
+    change({ route: id, entry: first });
   }
 
   function setOption(key: string, value: Json): void {
@@ -213,12 +215,11 @@
               <span class="name">{t("editor:export.slide")}</span>
               <select
                 data-id="export-slide"
-                value={String(choice.position)}
-                onchange={(event) =>
-                  change({ position: Number(event.currentTarget.value) })}
+                value={choice.entry ?? ""}
+                onchange={(event) => change({ entry: event.currentTarget.value })}
               >
-                {#each route.slides as slide (slide.position)}
-                  <option value={String(slide.position)}>{slideName(slide)}</option>
+                {#each route.slides as slide (slide.entry)}
+                  <option value={slide.entry}>{slideName(slide)}</option>
                 {/each}
               </select>
             </label>

@@ -12,6 +12,7 @@ import type {
   Json,
   Point,
   Rect,
+  RouteEntryId,
   RouteId,
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
@@ -302,6 +303,8 @@ export interface ExportRequest {
   readonly exporter?: ContributionId;
   readonly scope?: ExportScopeKind;
   readonly route?: RouteId;
+  /** The slide's visit in the route (a route entry); wins over `position`. */
+  readonly entry?: RouteEntryId;
   /** The step of the route (0 is the first), for a slide. */
   readonly position?: number;
 }

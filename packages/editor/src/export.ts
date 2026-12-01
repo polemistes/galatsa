@@ -23,10 +23,9 @@
 //   for a click on Save.
 
 import {
-  Problems,
-  envelopeField,
   fitToAspect,
   liveRoutes,
+  purgeSnapshot,
   regionToWorld,
   routeSteps,
   stopRegion,
@@ -35,7 +34,9 @@ import {
   type Json,
   type LiveResolver,
   type Rect,
+  type RouteEntryId,
   type RouteId,
+  type StopId,
 } from "@galatsa/core";
 import { roots, stopsAndRoutesOf, toSnapshot } from "@galatsa/core/ydoc";
 import type { ContributionId, Label, Mode } from "@galatsa/extension-api";
@@ -103,8 +104,12 @@ export interface ExportChoice {
   readonly scope: ExportScopeKind;
   /** The path, for a slide or a path. */
   readonly route: RouteId | null;
-  /** The slide's step in the path (0 is the first), for a slide. */
-  readonly position: number;
+  /**
+   * The slide, for a slide: its visit in the path (a route entry). Looked up
+   * by id, not by place, so that the slide chosen is the one exported even
+   * where purging the document changed the places.
+   */
+  readonly entry: RouteEntryId | null;
   /** The options' values, by key; missing ones are their defaults. */
   readonly options: { readonly [key: string]: Json };
   /** Without a folder; the file type's extension is added when it lacks one. */
@@ -113,6 +118,9 @@ export interface ExportChoice {
 
 /** A slide of a path, as the dialog lists it. */
 export interface ExportSlide {
+  /** Its visit in the path (a route entry). */
+  readonly entry: RouteEntryId;
+  /** Its place in the path as exported (0 is the first). */
   readonly position: number;
   /** Its name, or the name of the element it follows; "" for none. */
   readonly name: string;
@@ -268,6 +276,25 @@ export function withExtension(name: string, extensions: readonly string[]): stri
   return first === undefined ? name : `${name}.${first}`;
 }
 
+/**
+ * A slide's name in a document purged for sharing: its own, else the name of
+ * the element it follows while that is there; "" for none.
+ */
+function slideName(
+  sr: Pick<DocumentSnapshot, "stops" | "elements">,
+  stop: StopId,
+): string {
+  const record = Object.hasOwn(sr.stops, stop) ? sr.stops[stop] : undefined;
+  if (record === undefined) return "";
+  if (record.name.trim() !== "") return record.name.trim();
+  if (record.view.kind === "element") {
+    const id = record.view.element;
+    const element = Object.hasOwn(sr.elements, id) ? sr.elements[id] : undefined;
+    return element?.name.trim() ?? "";
+  }
+  return "";
+}
+
 /** The overlap of two rectangles over their union (0 when apart, 1 when the same). */
 function overlap(a: Rect, b: Rect): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
@@ -295,10 +322,28 @@ export class ExportController {
     null;
   #lastProgress = -1;
   #renderOptions: ExportHost["renderOptions"];
+  /**
+   * The document purged for sharing, as the dialog shows it, until the next
+   * change: everything the dialog shows of the document (the paths, the
+   * slides, their names) comes from it, never from the live document, so
+   * nothing deleted appears in the dialog or in a file name.
+   */
+  #purged: DocumentSnapshot | null = null;
+  readonly #forget = (): void => {
+    this.#purged = null;
+  };
 
   constructor(host: ExportHost) {
     this.#host = host;
     this.#renderOptions = host.renderOptions;
+    host.doc.on("update", this.#forget);
+  }
+
+  /** The document purged for sharing, as it is now. */
+  #shared(): DocumentSnapshot {
+    const purged = this.#purged ?? purgeSnapshot(toSnapshot(this.#host.doc));
+    this.#purged = purged;
+    return purged;
   }
 
   /**
@@ -375,9 +420,12 @@ export class ExportController {
       : undefined;
   }
 
-  /** The paths that have slides, in list order, with their slides. */
+  /**
+   * The paths that have slides, in list order, with their slides, as the
+   * document purged for sharing has them.
+   */
   routes(): ExportRoute[] {
-    const sr = stopsAndRoutesOf(this.#host.doc);
+    const sr = this.#shared();
     const out: ExportRoute[] = [];
     liveRoutes(sr).forEach((id, index) => {
       const steps = routeSteps(sr, id);
@@ -387,24 +435,13 @@ export class ExportController {
         name: sr.routes[id]?.name ?? "",
         number: index + 1,
         slides: steps.map((step, position) => ({
+          entry: step.entry,
           position,
-          name: this.#slideName(sr, step.stop),
+          name: slideName(sr, step.stop),
         })),
       });
     });
     return out;
-  }
-
-  #slideName(sr: Pick<DocumentSnapshot, "stops">, stop: string): string {
-    const record = Object.hasOwn(sr.stops, stop) ? sr.stops[stop] : undefined;
-    if (record === undefined) return "";
-    if (record.name.trim() !== "") return record.name.trim();
-    if (record.view.kind === "element") {
-      const element = roots(this.#host.doc).elements.get(record.view.element);
-      if (element === undefined || typeof element.get !== "function") return "";
-      return envelopeField.name(element.get("name"), new Problems(0)).trim();
-    }
-    return "";
   }
 
   /** The scopes an exporter offers that the document has now, in the dialog's order. */
@@ -441,23 +478,23 @@ export class ExportController {
    * The slide the user is at: the one the view shows most of, if it shares
    * more than `AT_SLIDE_OVERLAP` with the view; null when none does.
    */
-  slideInView(): { route: RouteId; position: number } | null {
+  slideInView(): { route: RouteId; entry: RouteEntryId } | null {
     const sr = stopsAndRoutesOf(this.#host.doc);
     const view = this.#host.viewport();
     const resolver = this.#host.live;
-    let best: { route: RouteId; position: number; score: number } | null = null;
+    let best: { route: RouteId; entry: RouteEntryId; score: number } | null = null;
     for (const route of liveRoutes(sr))
-      routeSteps(sr, route).forEach((step, position) => {
+      for (const step of routeSteps(sr, route)) {
         const region = stopRegion(sr, resolver, step.stop);
-        if (region === null) return;
+        if (region === null) continue;
         // As a screen of the view's shape shows it.
         const world = fitToAspect(regionToWorld(resolver, region), view.w / view.h);
         const score = overlap(world, view);
         if (score > AT_SLIDE_OVERLAP && (best === null || score > best.score))
-          best = { route, position, score };
-      });
-    const found = best as { route: RouteId; position: number } | null;
-    return found === null ? null : { route: found.route, position: found.position };
+          best = { route, entry: step.entry, score };
+      }
+    const found = best as { route: RouteId; entry: RouteEntryId } | null;
+    return found === null ? null : { route: found.route, entry: found.entry };
   }
 
   /**
@@ -486,16 +523,16 @@ export class ExportController {
     const inView = asked === undefined ? this.slideInView() : null;
     const route =
       asked ?? routes.find((r) => r.id === inView?.route) ?? routes[0] ?? null;
-    let position = 0;
+    let entry: RouteEntryId | null = route?.slides[0]?.entry ?? null;
     if (route !== null) {
       const wanted =
         asked !== undefined
-          ? request.position
+          ? (route.slides.find((s) => s.entry === request.entry) ??
+            route.slides.find((s) => s.position === request.position))
           : inView?.route === route.id
-            ? inView.position
-            : 0;
-      if (wanted !== undefined && route.slides.some((s) => s.position === wanted))
-        position = wanted;
+            ? route.slides.find((s) => s.entry === inView.entry)
+            : undefined;
+      if (wanted !== undefined) entry = wanted.entry;
     }
     const options: { [key: string]: Json } = {};
     for (const option of exporter.definition.options ?? [])
@@ -504,7 +541,7 @@ export class ExportController {
       exporter: exporter.id,
       scope,
       route: route?.id ?? null,
-      position,
+      entry,
       options,
       fileName: "",
     };
@@ -530,8 +567,8 @@ export class ExportController {
     const route = this.routes().find((r) => r.id === choice.route);
     let base = title;
     if (choice.scope === "stop" && route !== undefined) {
-      const slide = route.slides.find((s) => s.position === choice.position);
-      const number = choice.position + 1;
+      const slide = route.slides.find((s) => s.entry === choice.entry);
+      const number = (slide?.position ?? 0) + 1;
       base =
         slide === undefined || slide.name === ""
           ? t("editor:export.name.slide", { title, number })
@@ -565,14 +602,17 @@ export class ExportController {
           ? { kind: "route", route: choice.route }
           : null;
       case "stop": {
-        if (choice.route === null) return null;
-        const step = routeSteps(snapshot, choice.route)[choice.position];
+        if (choice.route === null || choice.entry === null) return null;
+        // By the visit's id: its place is the one in the purged document.
+        const steps = routeSteps(snapshot, choice.route);
+        const position = steps.findIndex((step) => step.entry === choice.entry);
+        const step = steps[position];
         return step === undefined
           ? null
           : {
               kind: "stop",
               route: choice.route,
-              position: choice.position,
+              position,
               entry: step.entry,
               stop: step.stop,
             };
@@ -761,6 +801,7 @@ export class ExportController {
 
   dispose(): void {
     this.close();
+    this.#host.doc.off("update", this.#forget);
     this.#listeners.clear();
   }
 }
