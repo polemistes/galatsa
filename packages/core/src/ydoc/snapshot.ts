@@ -128,7 +128,10 @@ export function marksOf(record: Y.Map<unknown>): DeleteMarks {
     if (!isPlainObject(stored)) continue;
     let seen = SEEN.get(stored);
     if (!seen) SEEN.set(stored, (seen = readSeen(jsonFromY(stored) as Raw, QUIET)));
-    out[action] = { seen };
+    out[action] =
+      (mark as Y.Map<unknown>).get("creation") === true
+        ? { seen, creation: true }
+        : { seen };
   }
   return out;
 }
@@ -144,15 +147,19 @@ function revisionToY(rev: Revision): Y.Map<unknown> {
 }
 
 /** A delete mark as it is stored: a map, so that undo keeps it while it is refreshed. */
-export function markToY(seen: DeleteMark["seen"]): Y.Map<unknown> {
+export function markToY(seen: DeleteMark["seen"], creation = false): Y.Map<unknown> {
   const mark = new Y.Map<unknown>();
   mark.set("seen", cloneJson(seen));
+  if (creation) mark.set("creation", true);
   return mark;
 }
 
 function marksToY(marks: DeleteMarks): Y.Map<unknown> {
   const map = new Y.Map<unknown>();
-  for (const action of Object.keys(marks)) map.set(action, markToY(marks[action]!.seen));
+  for (const action of Object.keys(marks)) {
+    const mark = marks[action]!;
+    map.set(action, markToY(mark.seen, mark.creation === true));
+  }
   return map;
 }
 

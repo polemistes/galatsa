@@ -52,83 +52,74 @@ describe("review: an older step undone while a newer one is held back, then all 
     // inside the first. B deletes the inner frame. A undoes (held back for
     // X), B takes the delete back, A undoes the outer frame (X is on the
     // canvas again). So far all is well. Then A redoes both and undoes both.
-    it.fails(
-      `X, older than both frames put around it, is still there when both are undone again (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync } = pair(clients);
-        const x: ElementId = b.shape(10, 10);
-        sync();
-        const outer = a.must<ElementId>(BASICS.frame, { ids: [x] });
-        const inner = a.must<ElementId>(BASICS.frame, { ids: [x] });
-        sync();
-        expect(a.resolver().parentOf(inner)).toBe(outer);
-        b.must(BASICS.delete, { ids: [inner] });
-        sync();
-        a.must(BASICS.undo); // the inner frame: held back for X
-        sync();
-        b.must(BASICS.undo); // the delete
-        sync();
-        a.must(BASICS.undo); // the outer frame
-        sync();
-        const r = a.resolver();
-        expect([r.isGone(x), r.parentOf(x)]).toEqual([false, null]);
-        a.must(BASICS.redo);
-        a.must(BASICS.redo);
-        sync();
-        expect([a.resolver().isGone(x), a.resolver().parentOf(x)]).toEqual([
-          false,
-          inner,
-        ]);
-        a.must(BASICS.undo);
-        a.must(BASICS.undo);
-        sync();
-        // Today: X is in the outer frame, and removed with it.
-        for (const user of [a, b]) {
-          const now = user.resolver();
-          expect([now.isGone(x), now.parentOf(x)]).toEqual([false, null]);
-        }
-      },
-    );
+    it(`X, older than both frames put around it, is still there when both are undone again (clients ${clients.join("/")})`, () => {
+      const { a, b, sync } = pair(clients);
+      const x: ElementId = b.shape(10, 10);
+      sync();
+      const outer = a.must<ElementId>(BASICS.frame, { ids: [x] });
+      const inner = a.must<ElementId>(BASICS.frame, { ids: [x] });
+      sync();
+      expect(a.resolver().parentOf(inner)).toBe(outer);
+      b.must(BASICS.delete, { ids: [inner] });
+      sync();
+      a.must(BASICS.undo); // the inner frame: held back for X
+      sync();
+      b.must(BASICS.undo); // the delete
+      sync();
+      a.must(BASICS.undo); // the outer frame
+      sync();
+      const r = a.resolver();
+      expect([r.isGone(x), r.parentOf(x)]).toEqual([false, null]);
+      a.must(BASICS.redo);
+      a.must(BASICS.redo);
+      sync();
+      expect([a.resolver().isGone(x), a.resolver().parentOf(x)]).toEqual([false, inner]);
+      a.must(BASICS.undo);
+      a.must(BASICS.undo);
+      sync();
+      // Today: X is in the outer frame, and removed with it.
+      for (const user of [a, b]) {
+        const now = user.resolver();
+        expect([now.isGone(x), now.parentOf(x)]).toEqual([false, null]);
+      }
+    });
 
     // The same with the steps apart: make F, move X into F, make W, move X
     // into W. The third undo at the end skips "move X into F" and undoes
     // "make F" instead, in one press.
-    it.fails(
-      `each press undoes one step, and X ends on the canvas (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync } = pair(clients);
-        const x: ElementId = b.shape(10, 10);
-        sync();
-        const f = a.frame(0, 200, 100, 100);
-        a.must(BASICS.reparent, { ids: [x], target: f });
-        const w = a.frame(200, 0, 100, 100);
-        a.must(BASICS.reparent, { ids: [x], target: w });
-        sync();
-        b.must(BASICS.delete, { ids: [w] });
-        sync();
-        a.must(BASICS.undo); // into W: held back
-        sync();
-        b.must(BASICS.undo); // the delete
-        sync();
-        a.must(BASICS.undo); // making W
-        a.must(BASICS.undo); // into F: X goes from W to the canvas
-        expect([a.resolver().isGone(x), a.resolver().parentOf(x)]).toEqual([false, null]);
-        for (let i = 0; i < 3; i++) a.must(BASICS.redo);
-        expect(a.resolver().parentOf(x)).toBe(w);
-        a.must(BASICS.undo); // into W
-        a.must(BASICS.undo); // making W
-        expect(a.resolver().parentOf(x)).toBe(f);
-        a.must(BASICS.undo); // into F
-        // Today: this press also undoes making F, with X in it.
-        const r = a.resolver();
-        expect([
-          a.undo.undoStack.length,
-          r.isGone(f),
-          r.isGone(x),
-          r.parentOf(x),
-        ]).toEqual([1, false, false, null]);
-      },
-    );
+    it(`each press undoes one step, and X ends on the canvas (clients ${clients.join("/")})`, () => {
+      const { a, b, sync } = pair(clients);
+      const x: ElementId = b.shape(10, 10);
+      sync();
+      const f = a.frame(0, 200, 100, 100);
+      a.must(BASICS.reparent, { ids: [x], target: f });
+      const w = a.frame(200, 0, 100, 100);
+      a.must(BASICS.reparent, { ids: [x], target: w });
+      sync();
+      b.must(BASICS.delete, { ids: [w] });
+      sync();
+      a.must(BASICS.undo); // into W: held back
+      sync();
+      b.must(BASICS.undo); // the delete
+      sync();
+      a.must(BASICS.undo); // making W
+      a.must(BASICS.undo); // into F: X goes from W to the canvas
+      expect([a.resolver().isGone(x), a.resolver().parentOf(x)]).toEqual([false, null]);
+      for (let i = 0; i < 3; i++) a.must(BASICS.redo);
+      expect(a.resolver().parentOf(x)).toBe(w);
+      a.must(BASICS.undo); // into W
+      a.must(BASICS.undo); // making W
+      expect(a.resolver().parentOf(x)).toBe(f);
+      a.must(BASICS.undo); // into F
+      // Today: this press also undoes making F, with X in it.
+      const r = a.resolver();
+      expect([a.undo.undoStack.length, r.isGone(f), r.isGone(x), r.parentOf(x)]).toEqual([
+        1,
+        false,
+        false,
+        null,
+      ]);
+    });
   }
 });
 
@@ -163,22 +154,19 @@ describe("review: a held-back undo that leaves the undo history", () => {
 
     // The same, but A does something else in between (and undoes it, to get
     // at the creation of W). W and X are gone on A's screen all the time.
-    it.fails(
-      `after other work in between, the other user's undo of the delete still brings X back (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync, x } = heldInFrame(clients);
-        a.shape(300, 300);
-        a.must(BASICS.undo); // that shape
-        a.must(BASICS.undo); // making W
-        sync();
-        b.must(BASICS.undo); // the delete
-        sync();
-        for (const user of [a, b]) expect(user.resolver().isGone(x)).toBe(false);
-      },
-    );
+    it(`after other work in between, the other user's undo of the delete still brings X back (clients ${clients.join("/")})`, () => {
+      const { a, b, sync, x } = heldInFrame(clients);
+      a.shape(300, 300);
+      a.must(BASICS.undo); // that shape
+      a.must(BASICS.undo); // making W
+      sync();
+      b.must(BASICS.undo); // the delete
+      sync();
+      for (const user of [a, b]) expect(user.resolver().isGone(x)).toBe(false);
+    });
   }
 
-  it.fails("and a tidy up after that leaves X in the document", () => {
+  it("and a tidy up after that leaves X in the document", () => {
     const { a, b, sync, x } = heldInFrame([1, 2]);
     a.shape(300, 300);
     a.must(BASICS.undo);
@@ -197,32 +185,29 @@ describe("review: a held-back undo that leaves the undo history", () => {
 
 describe("review: a held-back redo that stays in the undo history", () => {
   for (const clients of BOTH)
-    it.fails(
-      `redoing the user's own delete of a frame deletes what the delete deleted (clients ${clients.join("/")})`,
-      () => {
-        const { a, b, sync } = pair(clients);
-        const f = a.frame(0, 0, 200, 200);
-        const x = a.shape(10, 10, 10, 10, f);
-        sync();
-        a.must(BASICS.reparent, { ids: [x], target: null });
-        a.must(BASICS.undo);
-        sync();
-        b.must(BASICS.delete, { ids: [f] });
-        sync();
-        a.must(BASICS.redo); // would bring X back: held back
-        b.must(BASICS.undo); // B takes the delete back
-        sync();
-        expect([a.resolver().isGone(x), a.resolver().parentOf(x)]).toEqual([false, f]);
-        // A goes on working, and later deletes F, with X in it.
-        a.shape(300, 300);
-        a.must(BASICS.delete, { ids: [f] });
-        const gone = () => [a.resolver().isGone(f), a.resolver().isGone(x)];
-        expect(gone()).toEqual([true, true]);
-        a.must(BASICS.undo);
-        expect(gone()).toEqual([false, false]);
-        a.must(BASICS.redo);
-        // Today: F is gone and X is not.
-        expect(gone()).toEqual([true, true]);
-      },
-    );
+    it(`redoing the user's own delete of a frame deletes what the delete deleted (clients ${clients.join("/")})`, () => {
+      const { a, b, sync } = pair(clients);
+      const f = a.frame(0, 0, 200, 200);
+      const x = a.shape(10, 10, 10, 10, f);
+      sync();
+      a.must(BASICS.reparent, { ids: [x], target: null });
+      a.must(BASICS.undo);
+      sync();
+      b.must(BASICS.delete, { ids: [f] });
+      sync();
+      a.must(BASICS.redo); // would bring X back: held back
+      b.must(BASICS.undo); // B takes the delete back
+      sync();
+      expect([a.resolver().isGone(x), a.resolver().parentOf(x)]).toEqual([false, f]);
+      // A goes on working, and later deletes F, with X in it.
+      a.shape(300, 300);
+      a.must(BASICS.delete, { ids: [f] });
+      const gone = () => [a.resolver().isGone(f), a.resolver().isGone(x)];
+      expect(gone()).toEqual([true, true]);
+      a.must(BASICS.undo);
+      expect(gone()).toEqual([false, false]);
+      a.must(BASICS.redo);
+      // Today: F is gone and X is not.
+      expect(gone()).toEqual([true, true]);
+    });
 });

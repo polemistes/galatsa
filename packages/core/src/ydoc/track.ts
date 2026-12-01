@@ -280,24 +280,32 @@ function afterTransaction(doc: Y.Doc, tracker: Tracker, tr: Y.Transaction): void
       }
     }
     if (written.size === 0) return;
-    // Each mark written is refreshed to what its user sees now.
+    // Each mark written is refreshed to what its user sees now. The mark a
+    // record was created with (an undo of the creation puts it back) goes on
+    // listing the records created with it, and no others: undoing "make a
+    // frame" removes the frame, not what is in it by then (section 10).
     const fresh = new Resolver(withoutMarks(yLookup(doc), ignoredElements));
-    // An undo or redo does not remove, with a container, what is in it only
-    // because another undo or redo was held back (section 10): such an
-    // element would have left the container, had it been free to.
-    const kept =
-      tr.origin instanceof DocumentUndoManager ? heldElements(tr.origin) : null;
     for (const [mark, { located }] of written) {
-      if (located.kind !== "elements") {
-        const seen = { [located.id]: revisionDigest(revisionOf(located.record)) };
-        if (!jsonEquals(mark.get("seen"), seen)) mark.set("seen", seen);
-        continue;
-      }
-      const seen = fresh.coverage(located.id);
-      for (const id of kept ?? []) {
-        if (id === located.id || !Object.hasOwn(seen, id)) continue;
-        delete seen[id];
-        for (const inside of fresh.descendants(id)) delete seen[inside];
+      let seen: { [id: string]: string };
+      if (located.kind !== "elements")
+        seen = { [located.id]: revisionDigest(revisionOf(located.record)) };
+      else if (mark.get("creation") !== true) seen = fresh.coverage(located.id);
+      else {
+        seen = {};
+        const listed = mark.get("seen");
+        const ids = new Set([
+          located.id,
+          ...(typeof listed === "object" && listed !== null ? Object.keys(listed) : []),
+        ]);
+        for (const id of ids) {
+          if (fresh.get(id) === undefined) continue;
+          Object.defineProperty(seen, id, {
+            value: fresh.digestOf(id),
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+        }
       }
       if (!jsonEquals(mark.get("seen"), seen)) mark.set("seen", seen);
     }
@@ -403,30 +411,12 @@ function deleteSetOf(ranges: readonly Range[]): DeleteSet {
  * again.
  */
 interface Held {
-  /** The elements that were kept where they were. */
-  readonly ids: readonly string[];
   readonly insertions: Range[];
   readonly deletions: Range[];
 }
 
 /** The held-back parts a stack item carries, for the item that its redo or undo makes. */
 const heldOf = new WeakMap<StackItem, Held[]>();
-
-/**
- * The elements that are where they are only because an undo or redo of this
- * manager was held back, and is still to be done: by the user's history, they
- * are somewhere else.
- */
-function heldElements(manager: DocumentUndoManager): Set<string> {
-  const out = new Set<string>();
-  const add = (parts: readonly Held[] | undefined) => {
-    for (const part of parts ?? []) for (const id of part.ids) out.add(id);
-  };
-  add(manager.settleOrigin.held);
-  for (const item of manager.undoStack) add(heldOf.get(item));
-  for (const item of manager.redoStack) add(heldOf.get(item));
-  return out;
-}
 
 /**
  * The origin of the writes that finish an undo or redo (settleStep). The undo
@@ -807,10 +797,6 @@ function settleStep(
  *   without joining), so redoing the step leaves the key alone.
  * - What the step's stack item has for these keys goes along with the step
  *   (see Held), so the next undo of it tries again.
- *
- * And while the step is in the undo history, the element is not removed with
- * the container it was kept in by an undo or redo of the same user (see
- * heldElements): by the user's history, it is not in there.
  */
 function holdBack(
   doc: Y.Doc,
@@ -848,7 +834,7 @@ function holdBack(
           }
         }
       }
-      const held: Held = { ids: [...ids], insertions: [], deletions: [] };
+      const held: Held = { insertions: [], deletions: [] };
       const ofKept = (struct: Y.Item | Y.GC): struct is Y.Item =>
         struct instanceof Y.Item &&
         struct.parentSub !== null &&

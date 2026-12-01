@@ -78,12 +78,9 @@ describe("review: an undo keeps nested places also when one of them is in place 
 
     // B moved G and Q in one move, so by the same amount. With that, E is
     // where it was before any place is kept, and is then moved with Q.
-    it.fails(
-      `the other user moved G and Q together (clients ${clients.join("/")})`,
-      () => {
-        const { before, after } = undone(clients, true);
-        expect(after).toEqual(before);
-      },
-    );
+    it(`the other user moved G and Q together (clients ${clients.join("/")})`, () => {
+      const { before, after } = undone(clients, true);
+      expect(after).toEqual(before);
+    });
   }
 });
