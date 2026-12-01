@@ -738,8 +738,13 @@ export function readDeleteMarks(raw: unknown, p: Problems): DeleteMarks {
         p.add("not a delete mark, left out");
         return;
       }
-      unknownKeys(mark, ["seen"], p);
-      setOwn(out, action, { seen: readSeen(seen, p) });
+      unknownKeys(mark, ["seen", "creation"], p);
+      const read: DeleteMark = { seen: readSeen(seen, p) };
+      const creation = own(mark, "creation");
+      if (creation === true) read.creation = true;
+      else if (creation !== undefined)
+        p.at("creation", () => p.add("must be true, left out"));
+      setOwn(out, action, read);
     });
   }
   return out;

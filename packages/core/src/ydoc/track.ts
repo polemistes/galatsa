@@ -13,11 +13,15 @@
 //
 // 1. changes the revision of every record that was worked on, unless the record
 //    is deleted as the local user sees it (work done knowingly on a deleted
-//    thing, such as undoing an old edit, does not bring it back);
+//    thing, such as undoing an old edit, does not bring it back; but an undo
+//    that would itself put what the user sees under a delete is recorded on
+//    that, see settleStep);
 // 2. removes, from each record whose revision it changed, the delete marks that
 //    did not apply: they never can again; and
 // 3. rewrites every delete mark the transaction wrote, so that it lists what
 //    the user sees now. This matters when undo or redo puts an old mark back.
+//    (The mark a record was created with, put back by an undo of the
+//    creation, lists the records created with it, and no others.)
 //
 // Work is: a change of a record's content; taking a delete mark off a record
 // (restoring it); and, for a stop, a new visit to it in a route, however the
@@ -34,6 +38,7 @@ import { defaultRandomBytes, newId, type RandomBytes } from "../model/ids.ts";
 import {
   Resolver,
   withoutMarks,
+  type ElementEnvelope,
   type ElementLookup,
   type Point,
 } from "../model/resolve.ts";
@@ -277,13 +282,33 @@ function afterTransaction(doc: Y.Doc, tracker: Tracker, tr: Y.Transaction): void
       }
     }
     if (written.size === 0) return;
-    // Each mark written is refreshed to what its user sees now.
+    // Each mark written is refreshed to what its user sees now. The mark a
+    // record was created with (an undo of the creation puts it back) goes on
+    // listing the records created with it, and no others: undoing "make a
+    // frame" removes the frame, not what is in it by then (section 10).
     const fresh = new Resolver(withoutMarks(yLookup(doc), ignoredElements));
     for (const [mark, { located }] of written) {
-      const seen =
-        located.kind === "elements"
-          ? fresh.coverage(located.id)
-          : { [located.id]: revisionDigest(revisionOf(located.record)) };
+      let seen: { [id: string]: string };
+      if (located.kind !== "elements")
+        seen = { [located.id]: revisionDigest(revisionOf(located.record)) };
+      else if (mark.get("creation") !== true) seen = fresh.coverage(located.id);
+      else {
+        seen = {};
+        const listed = mark.get("seen");
+        const ids = new Set([
+          located.id,
+          ...(typeof listed === "object" && listed !== null ? Object.keys(listed) : []),
+        ]);
+        for (const id of ids) {
+          if (fresh.get(id) === undefined) continue;
+          Object.defineProperty(seen, id, {
+            value: fresh.digestOf(id),
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+        }
+      }
       if (!jsonEquals(mark.get("seen"), seen)) mark.set("seen", seen);
     }
   }, ORIGIN.track);
@@ -354,6 +379,80 @@ export function noteWork(
   tracker.noted.set(record, evenIfDeleted || tracker.noted.get(record) === true);
 }
 
+type StackItem = DocumentUndoManager["undoStack"][number];
+type DeleteSet = StackItem["insertions"];
+
+/** A run of items that one client wrote, as Yjs's delete sets hold them. */
+interface Range {
+  readonly client: number;
+  readonly clock: number;
+  readonly len: number;
+}
+
+function rangeOf(item: Y.Item): Range {
+  return { client: item.id.client, clock: item.id.clock, len: item.length };
+}
+
+function deleteSetOf(ranges: readonly Range[]): DeleteSet {
+  const set = Y.createDeleteSet();
+  for (const { client, clock, len } of ranges) {
+    let list = set.clients.get(client);
+    if (!list) set.clients.set(client, (list = []));
+    // Yjs changes these in place when it merges sets: each use gets its own.
+    list.push({ clock, len });
+  }
+  return set;
+}
+
+/** Items of a stack item: what it wrote, and what it replaced. */
+interface Part {
+  readonly insertions: Range[];
+  readonly deletions: Range[];
+}
+
+/**
+ * One key that an undo or redo held back (see holdBack), and what the step
+ * does to it: the items its stack item has for the key (the values the step
+ * wrote, and the ones it replaced). A held-back key is not undone, so this
+ * part of the step is still to be undone. It travels with the step to the
+ * other stack, and joins the stack item that the step becomes when it is
+ * redone (or undone) again.
+ */
+interface Held extends Part {
+  /** The value that was there, which the value that holds the key back continues. */
+  readonly was: Y.Item | null;
+  /** The value the undo put there for a moment. */
+  readonly put: Y.Item | null;
+  /** The values that `put` was brought back from; while the key is held, they are not linked to it. */
+  readonly from: Y.Item[];
+  /** The stack item that carries this part, while it does. */
+  carrier: StackItem | null;
+}
+
+/** The held-back parts a stack item carries, for the item that its redo or undo makes. */
+const heldOf = new WeakMap<StackItem, Held[]>();
+
+/**
+ * The keys that a value holds back: for the value written by a hold-back, the
+ * parts held back at it, the first hold first. An older step whose undo is
+ * held back at the same key adds its part to those of the newer steps.
+ */
+const heldAt = new WeakMap<Y.Item, Held[]>();
+
+/** The parts held back at a value that are still in the undo history. */
+function stillHeldAt(manager: DocumentUndoManager, value: Y.Item): Held[] {
+  return (heldAt.get(value) ?? []).filter(
+    ({ carrier }) =>
+      carrier !== null &&
+      (manager.redoStack.includes(carrier) || manager.undoStack.includes(carrier)),
+  );
+}
+
+function withItems(set: DeleteSet, items: readonly (Y.Item | null)[]): DeleteSet {
+  const ranges = items.filter((item) => item !== null).map(rangeOf);
+  return ranges.length === 0 ? set : Y.mergeDeleteSets([set, deleteSetOf(ranges)]);
+}
+
 /**
  * The origin of the writes that finish an undo or redo (settleStep). The undo
  * manager tracks it, and joins what it writes to the step being undone or
@@ -361,10 +460,42 @@ export function noteWork(
  */
 class SettleOrigin {
   readonly manager: DocumentUndoManager;
+  /** The stack item of the step that was finished last (settleStep). */
+  settled: StackItem | null = null;
+  /**
+   * What the finishing transactions of the step at hand wrote, for its stack
+   * item. Yjs itself would take everything written until such a transaction
+   * is cleaned up, and by then the work tracker has written the step's
+   * revisions, which no undo may ever take back.
+   */
+  written: Range[] = [];
+  /** Parts held back earlier, and other items, which the stack item of the step at hand takes over. */
+  carried: Part[] = [];
+  /** The parts held back in the step at hand, for its stack item to carry. */
+  held: Held[] = [];
 
   constructor(manager: DocumentUndoManager) {
     this.manager = manager;
   }
+}
+
+/**
+ * Runs a transaction that finishes an undo or redo. What it writes joins the
+ * step, unless `joins` is false (the value that holds a key back is not for a
+ * redo to take back: the key was not undone).
+ */
+function finish(
+  doc: Y.Doc,
+  origin: SettleOrigin,
+  write: (tr: Y.Transaction) => void,
+  joins = true,
+): void {
+  doc.transact((tr) => {
+    const from = Y.getState(doc.store, doc.clientID);
+    write(tr);
+    const len = Y.getState(doc.store, doc.clientID) - from;
+    if (joins && len > 0) origin.written.push({ client: doc.clientID, clock: from, len });
+  }, origin);
 }
 
 /**
@@ -376,24 +507,20 @@ class SettleOrigin {
  * This puts the value back, but only where the key has no value, so nothing
  * anyone wrote is overwritten.
  */
-function fillHoles(doc: Y.Doc, deletions: unknown, origin: unknown): void {
-  doc.transact((tr) => {
-    Y.iterateDeletedStructs(
-      tr,
-      deletions as Parameters<typeof Y.iterateDeletedStructs>[1],
-      (struct) => {
-        if (!(struct instanceof Y.Item) || struct.parentSub === null) return;
-        const parent = struct.parent;
-        if (!(parent instanceof Y.Map) || parent.has(struct.parentSub)) return;
-        if (parent._item !== null && parent._item.deleted) return;
-        // A shared type cannot be brought back this way; plain values can.
-        if (struct.content instanceof Y.ContentType) return;
-        const values = struct.content.getContent() as unknown[];
-        if (values.length === 1)
-          (parent as Y.Map<unknown>).set(struct.parentSub, values[0]);
-      },
-    );
-  }, origin);
+function fillHoles(doc: Y.Doc, deletions: DeleteSet, origin: SettleOrigin): void {
+  finish(doc, origin, (tr) => {
+    Y.iterateDeletedStructs(tr, deletions, (struct) => {
+      if (!(struct instanceof Y.Item) || struct.parentSub === null) return;
+      const parent = struct.parent;
+      if (!(parent instanceof Y.Map) || parent.has(struct.parentSub)) return;
+      if (parent._item !== null && parent._item.deleted) return;
+      // A shared type cannot be brought back this way; plain values can.
+      if (struct.content instanceof Y.ContentType) return;
+      const values = struct.content.getContent() as unknown[];
+      if (values.length === 1)
+        (parent as Y.Map<unknown>).set(struct.parentSub, values[0]);
+    });
+  });
 }
 
 /** Envelope keys that place an element: its container, stacking slot and position. */
@@ -404,18 +531,20 @@ type OldPlace = Partial<Record<PlaceKey, unknown>>;
 
 const QUIET = new Problems(0);
 
-type StackItem = DocumentUndoManager["undoStack"][number];
-
-/** A lookup that sees some elements placed as they were before a transaction. */
+/**
+ * A lookup that sees some elements placed as they were before a transaction;
+ * all those the transaction placed, or all but one (`except`).
+ */
 function placedAsBefore(
   lookup: ElementLookup,
   before: ReadonlyMap<string, OldPlace>,
+  except?: string,
 ): ElementLookup {
   return {
     ids: () => lookup.ids(),
     get(id) {
       const element = lookup.get(id);
-      const old = before.get(id);
+      const old = id === except ? undefined : before.get(id);
       if (!element || !old) return element;
       const raw = (key: PlaceKey, now: unknown) =>
         Object.hasOwn(old, key) ? jsonFromY(old[key]) : now;
@@ -448,6 +577,62 @@ function samePoint(a: Point, b: Point): boolean {
 }
 
 /**
+ * An envelope with some keys replaced. Copied key by key: an envelope may
+ * compute its keys when asked.
+ */
+function envelopeWith(
+  element: ElementEnvelope,
+  changes: Partial<ElementEnvelope>,
+): ElementEnvelope {
+  return {
+    type: element.type,
+    parent: element.parent,
+    order: element.order,
+    pos: element.pos,
+    rebase: element.rebase ?? null,
+    locked: element.locked,
+    rev: element.rev ?? {},
+    deleted: element.deleted ?? {},
+    dissolved: element.dissolved === true,
+    purged: element.purged === true,
+    size: element.size,
+    rot: element.rot,
+    ...changes,
+  };
+}
+
+/**
+ * A lookup in which the given elements have been worked on: each has a
+ * revision that no delete mark lists.
+ */
+function workedOn(lookup: ElementLookup, worked: ReadonlySet<string>): ElementLookup {
+  return {
+    ids: () => lookup.ids(),
+    get(id) {
+      const element = lookup.get(id);
+      if (!element || !worked.has(id)) return element;
+      // No writer has this key: a writer's key has a session and a number.
+      return envelopeWith(element, { rev: { ...element.rev, "+": 1 } });
+    },
+  };
+}
+
+/** A lookup in which the given elements have other rebases. */
+function withRebases(
+  lookup: ElementLookup,
+  rebases: ReadonlyMap<string, Rebase>,
+): ElementLookup {
+  return {
+    ids: () => lookup.ids(),
+    get(id) {
+      const element = lookup.get(id);
+      const rebase = rebases.get(id);
+      return element && rebase ? envelopeWith(element, { rebase }) : element;
+    },
+  };
+}
+
+/**
  * Finishes an undo or redo transaction before the tracker judges its work
  * (section 10). What it writes joins the step, so a redo, or a later undo,
  * takes it back together with the rest.
@@ -455,15 +640,31 @@ function samePoint(a: Point, b: Point): boolean {
  * 1. Holes are filled (see fillHoles). Judging first would see an element whose
  *    parent has no value at the root, outside a delete that hides it, and its
  *    new revision would bring it back for good.
- * 2. A change of container that would take an element (or something in it) out
- *    of a delete that hides it is kept back: the element keeps the place it had
- *    before the undo. An undo or redo made after receiving a delete leaves what
- *    the delete hides deleted, as an undo of a move of the element itself does.
- *    And the other way: a change of container that would put a visible
- *    element (or something in it) under another user's delete is kept back,
- *    so an undo does not hide what the user sees by somebody else's delete
- *    (docs/adr/0014: undoing a frame put around elements whose container was
- *    deleted meanwhile).
+ * 2. Out of a delete: held back. A change of container that would take an
+ *    element (or something in it) out of a delete that hides it is not made:
+ *    the element keeps the place it had before the undo (see holdBack). An
+ *    undo or redo made after receiving a delete leaves what the delete hides
+ *    deleted, as an undo of a move of the element itself does. The other
+ *    changes of container in the same step are made.
+ * 2b. Into a delete: done, and recorded as work. A change of container that
+ *    would put an element the user sees (or something in it) under another
+ *    user's delete that hides it is made, and the work is recorded on what it
+ *    would hide, although that is hidden when the tracker judges the step: the
+ *    topmost elements that would be hidden get a new revision, which the
+ *    delete did not see. They stay, shown where the deleted container is, as
+ *    an element does that is moved into a container without knowing of its
+ *    delete (section 5.7). So an undo does not hide what the user sees by
+ *    somebody else's delete (docs/adr/0014: undoing a frame put around
+ *    elements whose container was deleted meanwhile), and taking that delete
+ *    back gives the container back with them in it. The user's own removals
+ *    written by this undo (a frame's creation taken back) are not counted
+ *    (`withoutMarks`): what those hide goes by the user's own undo. Should
+ *    the new revisions not leave every element as it was, shown or deleted
+ *    (no case of that is known), the change is held back as in 2 instead.
+ *
+ *    After the two: where the step replaced a value that held a key back for
+ *    newer steps, and was not held back itself, that hold is let go (see
+ *    release).
  * 3. A change of container that would move something visible on the canvas,
  *    although the step writes no position that its place depends on, is done,
  *    but with a rebase that keeps the element where it was on the canvas. An
@@ -479,7 +680,14 @@ function settleStep(
   ignoredElements: ReadonlySet<string>,
 ): void {
   const origin = manager.settleOrigin;
-  fillHoles(doc, manager.currStackItem!.deletions, origin);
+  const step = manager.currStackItem!;
+  origin.settled = step;
+  origin.written = [];
+  const passengers = heldOf.get(step) ?? [];
+  for (const part of passengers) part.carrier = null;
+  origin.carried = [...passengers];
+  origin.held = [];
+  fillHoles(doc, step.deletions, origin);
   const elements = roots(doc).elements;
   const before = new Map<string, OldPlace>();
   for (const [type, keys] of tr.changed) {
@@ -500,99 +708,297 @@ function settleStep(
       .filter(([, old]) => Object.hasOwn(old, "parent") || Object.hasOwn(old, "rebase"))
       .map(([id]) => id),
   );
-  if (moved.size === 0) return;
+  if (moved.size === 0) {
+    release(manager, tr, origin, before, moved);
+    return;
+  }
   const lookup = withoutMarks(yLookup(doc), ignoredElements);
   const then = new Resolver(placedAsBefore(lookup, before));
   const ids = [...then.ids()];
   const writesPos = (id: string) => Object.hasOwn(before.get(id) ?? {}, "pos");
 
-  // 2. Nothing comes out of a delete. Only what changed its effective parent
-  // (the moved elements, and what a cycle made or broke moves with them), and
-  // what is inside it, can.
-  let now = new Resolver(lookup);
+  // Only what changed its effective parent (the moved elements, and what a
+  // cycle made or broke moves with them), and what is inside it, can come out
+  // of a delete or go into one.
+  let seen = lookup;
+  let now = new Resolver(seen);
   const candidates = new Set<string>();
   for (const id of ids) {
     if (now.get(id) === undefined || then.parentOf(id) === now.parentOf(id)) continue;
     candidates.add(id);
     for (const inside of then.descendants(id)) candidates.add(inside);
   }
-  const revived = [...candidates].filter(
-    (at) => then.isDeleted(at) && now.get(at) !== undefined && !now.isDeleted(at),
-  );
-  if (revived.length > 0) {
-    const keep = blame(revived, moved, (at) => [at, ...ancestorsOf(then, at)]);
-    doc.transact(() => {
-      for (const id of keep) {
-        moved.delete(id);
-        const map = elements.get(id) as Y.Map<unknown>;
-        const old = before.get(id)!;
-        for (const key of PLACE_KEYS) {
-          if (!Object.hasOwn(old, key)) continue;
-          const value = old[key];
-          if (value === undefined) map.delete(key);
-          else map.set(key, value);
-        }
-      }
-    }, origin);
+  const held = new Set<string>();
+  /** Keeps moved elements where they were. False if there are none to keep. */
+  const hold = (keep: ReadonlySet<string>): boolean => {
+    if (keep.size === 0) return false;
+    for (const id of keep) {
+      moved.delete(id);
+      held.add(id);
+    }
+    holdBack(doc, tr, manager, step, keep, before);
     now = new Resolver(lookup);
+    return true;
+  };
+  /**
+   * The moved elements to hold back for what was found. Of those the findings
+   * may be due to (`blame`), the ones whose change of container alone, with
+   * everything else placed as before, takes something in them out of a delete
+   * (`deleted` true) or puts it into one. If none does alone, it takes
+   * several of them together: all of them.
+   */
+  const guilty = (
+    found: readonly string[],
+    chain: (id: string) => readonly string[],
+    deleted: boolean,
+  ): ReadonlySet<string> => {
+    const suspects = blame(found, moved, chain);
+    const alone = [...suspects].filter((id) => {
+      const only = new Resolver(placedAsBefore(lookup, before, id));
+      return [id, ...then.descendants(id)].some(
+        (at) => then.isDeleted(at) === deleted && only.isDeleted(at) !== deleted,
+      );
+    });
+    return alone.length > 0 ? new Set(alone) : suspects;
+  };
+  // Each round holds back at least one more of the moved elements, or is the last.
+  for (;;) {
+    const view = now;
+    // 2. Nothing comes out of a delete.
+    const revived = [...candidates].filter(
+      (at) => then.isDeleted(at) && !view.isDeleted(at),
+    );
+    if (revived.length > 0) {
+      if (hold(guilty(revived, (at) => [at, ...ancestorsOf(then, at)], true))) continue;
+      break;
+    }
+    // 2b. Nothing the user sees goes into a delete.
+    const hidden = [...candidates].filter(
+      (at) => !then.isDeleted(at) && view.isDeleted(at),
+    );
+    if (hidden.length === 0) break;
+    const among = new Set(hidden);
+    const topmost = new Set(
+      hidden.filter((at) => {
+        const parent = view.parentOf(at);
+        return parent === null || !among.has(parent);
+      }),
+    );
+    const recorded = workedOn(lookup, topmost);
+    const worked = new Resolver(recorded);
+    if ([...candidates].every((at) => then.isDeleted(at) === worked.isDeleted(at))) {
+      const noted = trackers.get(doc)!.noted;
+      for (const id of topmost) noted.set(elements.get(id) as RecordMap, true);
+      seen = recorded;
+      now = worked;
+      break;
+    }
+    if (!hold(guilty(hidden, (at) => [at, ...ancestorsOf(view, at)], false))) break;
   }
 
-  // 2b. Nothing visible goes into a delete: a change of container that would
-  // put an element (or something in it) under another user's delete that
-  // hides it is kept back too. Undoing a grouping or a frame put around
-  // elements, after another user deleted the container they were in (and
-  // they survived in the group or frame, which was worked on), would
-  // otherwise hide them for good: the undo's work on them is not recorded,
-  // since they are hidden when it is judged. The user's own removals written
-  // by this undo (the frame's creation taken back) are not counted
-  // (`withoutMarks`): what that hides goes by the user's own undo.
-  const hidden = [...candidates].filter(
-    (at) =>
-      now.get(at) !== undefined &&
-      then.get(at) !== undefined &&
-      !then.isDeleted(at) &&
-      now.isDeleted(at),
-  );
-  if (hidden.length > 0) {
-    const keep = blame(hidden, moved, (at) => [at, ...ancestorsOf(now, at)]);
-    doc.transact(() => {
-      for (const id of keep) {
-        moved.delete(id);
-        const map = elements.get(id) as Y.Map<unknown>;
-        const old = before.get(id)!;
-        for (const key of PLACE_KEYS) {
-          if (!Object.hasOwn(old, key)) continue;
-          const value = old[key];
-          if (value === undefined) map.delete(key);
-          else map.set(key, value);
-        }
-      }
-    }, origin);
-    now = new Resolver(lookup);
-  }
+  release(manager, tr, origin, before, held);
 
   // 3. Nothing visible moves on the canvas unless the step writes the position
   // of something its place depends on.
   const still = new Set([...moved].filter((id) => !writesPos(id)));
   if (still.size === 0) return;
-  const depends = (at: string) => [...placedBy(then, at), ...placedBy(now, at)];
-  const shifted = ids.filter(
-    (id) =>
-      now.get(id) !== undefined &&
-      !samePoint(then.worldOrigin(id), now.worldOrigin(id)) &&
-      !now.isGone(id) &&
-      !depends(id).some(writesPos),
-  );
-  if (shifted.length === 0) return;
-  // A rebase for each moved element the shift depends on. One that did not move
-  // itself gets one too: its position may be what others are converted from.
-  const rebases = [...blame(shifted, still, depends)]
-    .filter((id) => now.get(id) !== undefined)
-    .map((id) => [id, placeKeeping(then, now, id)] as const);
-  doc.transact(() => {
+  // A rebase for each moved element that a shift depends on. One that did not
+  // move itself gets one too: its position may be what others are converted
+  // from. In rounds, from the top down: where a container is kept is what the
+  // places of the elements in it are kept against, and an element that is in
+  // its place only until the containers above it are kept needs keeping too.
+  const rebases = new Map<string, Rebase>();
+  for (let view = now; ;) {
+    const current = view;
+    const depends = (at: string) => [...placedBy(then, at), ...placedBy(current, at)];
+    const shifted = ids.filter(
+      (id) =>
+        current.get(id) !== undefined &&
+        !samePoint(then.worldOrigin(id), current.worldOrigin(id)) &&
+        !current.isGone(id) &&
+        !depends(id).some(writesPos),
+    );
+    if (shifted.length === 0) break;
+    const keepers = [...blame(shifted, still, depends)].filter(
+      (id) => !rebases.has(id) && current.get(id) !== undefined,
+    );
+    if (keepers.length === 0) break;
+    const among = new Set(keepers);
+    const topmost = keepers.filter(
+      (id) => !depends(id).some((at) => at !== id && among.has(at)),
+    );
+    for (const id of topmost.length > 0 ? topmost : keepers)
+      rebases.set(id, placeKeeping(then, current, id));
+    view = new Resolver(withRebases(seen, rebases));
+  }
+  if (rebases.size === 0) return;
+  finish(doc, origin, () => {
     for (const [id, rebase] of rebases)
       (elements.get(id) as Y.Map<unknown>).set("rebase", rebase);
-  }, origin);
+  });
+}
+
+/** True for what was written since a transaction began. */
+function since(tr: Y.Transaction): (id: Y.ID) => boolean {
+  return (id) => id.clock >= (tr.beforeState.get(id.client) ?? 0);
+}
+
+/**
+ * The value a transaction took away from a key (deleted, or replaced): the
+ * newest one that is older than the transaction, if the transaction deleted it.
+ */
+function taken(tr: Y.Transaction, map: Y.Map<unknown>, key: string): Y.Item | null {
+  const fresh = since(tr);
+  let was = map._map.get(key) ?? null;
+  while (was !== null && fresh(was.id)) was = was.left;
+  return was !== null && Y.isDeleted(tr.deleteSet, was.id) ? was : null;
+}
+
+/**
+ * Keeps elements where they were before an undo or redo that changed their
+ * container: every place key the step changed gets the value it had.
+ *
+ * Such a key is not undone (or redone), and the undo history has to say so
+ * too, or the step could never be undone later, and an older step of the same
+ * key would find a value in its way:
+ *
+ * - The value written here continues the one that was there, as a redo of it
+ *   would: every stack item that holds the old one finds this one.
+ * - The value the step put there for a moment is forgotten: it is no longer
+ *   what the value from before the step was brought back as, so that value
+ *   can be brought back again.
+ * - The write stays out of the stack item that the step becomes (`finish`
+ *   without joining), so redoing the step leaves the key alone.
+ * - What the step's stack item has for these keys goes along with the step
+ *   (see Held), so the next undo of it tries again.
+ *
+ * If the value that was there was itself holding the key back, for newer
+ * steps (this is an older step, undone over it), the key is now held back for
+ * those and for this one.
+ */
+function holdBack(
+  doc: Y.Doc,
+  tr: Y.Transaction,
+  manager: DocumentUndoManager,
+  step: StackItem,
+  ids: ReadonlySet<string>,
+  before: ReadonlyMap<string, OldPlace>,
+): void {
+  const origin = manager.settleOrigin;
+  const elements = roots(doc).elements;
+  const fresh = since(tr);
+  const parts = new Map<unknown, Map<string, Held>>();
+  finish(
+    doc,
+    origin,
+    (own) => {
+      for (const id of ids) {
+        const map = elements.get(id) as Y.Map<unknown>;
+        const old = before.get(id)!;
+        const keys = new Map<string, Held>();
+        parts.set(map, keys);
+        for (const key of PLACE_KEYS) {
+          if (!Object.hasOwn(old, key)) continue;
+          const was = taken(tr, map, key);
+          const now = map._map.get(key);
+          const put = now !== undefined && !now.deleted && fresh(now.id) ? now : null;
+          const part: Held = {
+            insertions: [],
+            deletions: [],
+            was,
+            put,
+            from: [],
+            carrier: null,
+          };
+          keys.set(key, part);
+          origin.held.push(part);
+          const value = old[key];
+          if (value === undefined) {
+            map.delete(key);
+            continue;
+          }
+          map.set(key, value);
+          const write = map._map.get(key)!;
+          if (was !== null) was.redone = write.id;
+          heldAt.set(write, [...(was === null ? [] : stillHeldAt(manager, was)), part]);
+        }
+      }
+      const partOf = (struct: Y.Item | Y.GC): Held | undefined =>
+        struct instanceof Y.Item && struct.parentSub !== null
+          ? parts.get(struct.parent)?.get(struct.parentSub)
+          : undefined;
+      Y.iterateDeletedStructs(own, step.insertions, (struct) => {
+        partOf(struct)?.insertions.push(rangeOf(struct as Y.Item));
+      });
+      Y.iterateDeletedStructs(own, step.deletions, (struct) => {
+        const part = partOf(struct);
+        if (part === undefined) return;
+        const item = struct as Y.Item;
+        if (item.redone !== null && fresh(item.redone)) {
+          item.redone = null;
+          part.from.push(item);
+        }
+        part.deletions.push(rangeOf(item));
+      });
+    },
+    false,
+  );
+}
+
+/**
+ * Lets go of the keys that were held back at a value which this undo or redo
+ * has now replaced without being held back itself: an older step, undone
+ * over the value that held the key back for newer ones (those are still to be
+ * redone, so their stack items are on the other stack). The key then is as
+ * if those steps had been undone, one after the other, and this one after
+ * them, and the undo history is given the form it would have had: the links
+ * of holdBack are put back as Yjs left them, the parts no longer travel with
+ * their steps, and each stack item brings back, when redone, what the step
+ * after it took away. Redoing all of them and undoing them again then does
+ * what it says, each press one step.
+ */
+function release(
+  manager: DocumentUndoManager,
+  tr: Y.Transaction,
+  origin: SettleOrigin,
+  before: ReadonlyMap<string, OldPlace>,
+  held: ReadonlySet<string>,
+): void {
+  const elements = roots(manager.doc).elements;
+  for (const [id, old] of before) {
+    if (held.has(id)) continue;
+    const map = elements.get(id);
+    if (!(map instanceof Y.Map)) continue;
+    for (const key of Object.keys(old)) {
+      const value = taken(tr, map as Y.Map<unknown>, key);
+      if (value === null) continue;
+      const parts = stillHeldAt(manager, value);
+      if (parts.length === 0) continue;
+      let after: Held | null = null;
+      for (const part of parts) {
+        if (part.was !== null) part.was.redone = null;
+        for (const item of part.from) item.redone = part.put?.id ?? null;
+        const carrier = part.carrier!;
+        heldOf.set(
+          carrier,
+          (heldOf.get(carrier) ?? []).filter((other) => other !== part),
+        );
+        part.carrier = null;
+        // The stack item of an older step that was held back at the value of
+        // a newer one: what it took away is what the newer one's undo put.
+        if (after !== null) {
+          carrier.insertions = withItems(carrier.insertions, [part.was]);
+          carrier.deletions = withItems(carrier.deletions, [after.put]);
+        }
+        after = part;
+      }
+      // And the same for the stack item that this undo or redo makes.
+      origin.carried.push({
+        insertions: [rangeOf(value)],
+        deletions: after?.put ? [rangeOf(after.put)] : [],
+      });
+    }
+  }
 }
 
 /**
@@ -639,8 +1045,11 @@ function ancestorsOf(r: Resolver, id: string): string[] {
 
 /**
  * The elements whose positions an element's place on the canvas depends on: it,
- * the containers it is in, and the containers its position is written in (rule
- * 3 of section 5.3 converts from there), and so on up.
+ * the containers it is in, and, where a position is converted from the space
+ * it was written in (rule 3 of section 5.3), the containers that space is in,
+ * and so on up. A position in its container's own space, or in a space that a
+ * rebase in effect has a shift for (rules 1 and 2), does not depend on where
+ * that space is: the shift is a fixed one.
  */
 function placedBy(r: Resolver, id: string): string[] {
   const out = new Set<string>();
@@ -651,8 +1060,11 @@ function placedBy(r: Resolver, id: string): string[] {
     out.add(at);
     const parent = r.parentOf(at);
     if (parent !== null) queue.push(parent);
-    const space = r.get(at)!.pos.space;
-    if (space !== null) queue.push(space);
+    const { pos, rebase } = r.get(at)!;
+    const space = pos.space;
+    if (space === null || space === parent) continue;
+    if (rebase?.to === parent && rebase.shifts.some((s) => s.from === space)) continue;
+    queue.push(space);
   }
   return [...out];
 }
@@ -751,23 +1163,81 @@ export function createUndoManager(
   );
   const settle = manager.settleOrigin;
   manager.trackedOrigins.add(settle);
-  // What finishes an undo or redo joins its step (on the other stack): Yjs
-  // makes a stack item of its own for every tracked transaction while undoing.
   manager.on(
     "stack-item-added",
     (event: { stackItem: StackItem; origin: unknown; type: "undo" | "redo" }) => {
+      const item = event.stackItem;
+      if (event.origin === manager) {
+        // The item that an undo or redo makes of the step, on the other
+        // stack. It takes over what was held back of the step before (those
+        // keys are still to be undone), and carries what was held back now.
+        const carried = settle.carried;
+        settle.carried = [];
+        const held = settle.held;
+        settle.held = [];
+        const join = (insertions: Range[], deletions: Range[]) => {
+          if (insertions.length > 0)
+            item.insertions = Y.mergeDeleteSets([
+              item.insertions,
+              deleteSetOf(insertions),
+            ]);
+          if (deletions.length > 0)
+            item.deletions = Y.mergeDeleteSets([item.deletions, deleteSetOf(deletions)]);
+        };
+        join(
+          carried.flatMap((part) => part.insertions),
+          carried.flatMap((part) => part.deletions),
+        );
+        if (held.length > 0) {
+          heldOf.set(item, held);
+          for (const part of held) part.carrier = item;
+          // What the held-back keys' values replaced is known to this stack
+          // item too (as made and taken away, so that it does nothing with
+          // them): an older step that is undone meanwhile then passes them.
+          const replaced = held.flatMap((part) => part.deletions);
+          join(replaced, replaced);
+        }
+        return;
+      }
       if (event.origin !== settle) return;
+      // What finishes an undo or redo joins its step (on the other stack): Yjs
+      // makes a stack item of its own for every tracked transaction while
+      // undoing. Of what was written, only what the finishing transactions
+      // wrote themselves.
+      item.insertions = deleteSetOf(settle.written);
+      settle.written = [];
       const stack = event.type === "redo" ? manager.redoStack : manager.undoStack;
-      const item = stack[stack.length - 1];
       const step = stack[stack.length - 2];
-      if (item !== event.stackItem || step === undefined) return;
+      if (stack[stack.length - 1] !== item || step === undefined) return;
       step.insertions = Y.mergeDeleteSets([step.insertions, item.insertions]);
       step.deletions = Y.mergeDeleteSets([step.deletions, item.deletions]);
       stack.pop();
     },
   );
-  manager.on("stack-item-popped", (event: { stackItem: StackItem }) =>
-    fillHoles(doc, event.stackItem.deletions, settle),
+  manager.on(
+    "stack-item-popped",
+    (event: { stackItem: StackItem; type: "undo" | "redo" }) => {
+      // For an undo made inside another transaction, which is not finished
+      // before it is judged.
+      if (settle.settled !== event.stackItem)
+        fillHoles(doc, event.stackItem.deletions, settle);
+      settle.settled = null;
+      if (settle.carried.length === 0) return;
+      // Everything the step does was held back before, so redoing (or undoing)
+      // it changed nothing, and Yjs made no stack item of it. The step is on
+      // the other stack all the same, with what is still to be undone.
+      const Item = event.stackItem.constructor as new (
+        deletions: DeleteSet,
+        insertions: DeleteSet,
+      ) => StackItem;
+      const item = new Item(Y.createDeleteSet(), Y.createDeleteSet());
+      const type = event.type === "undo" ? "redo" : "undo";
+      (type === "redo" ? manager.redoStack : manager.undoStack).push(item);
+      manager.emit("stack-item-added", [
+        { stackItem: item, origin: manager, type, changedParentTypes: new Map() },
+        manager,
+      ]);
+    },
   );
   return manager;
 }

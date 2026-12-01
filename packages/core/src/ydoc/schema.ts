@@ -21,7 +21,8 @@
 //   route Y.Map:   name, order (JSON); entries (Y.Map: EntryId -> {stop, order});
 //                  ext (Y.Map); rev, deleted
 //   rev:           Y.Map: writer key -> Y.Array whose length is the counter
-//   deleted:       Y.Map: action id -> Y.Map { seen: JSON, id -> revision digest }
+//   deleted:       Y.Map: action id -> Y.Map { seen: JSON, id -> revision digest;
+//                  creation: true on the mark a record is created with }
 //   refs:          Y.Map: id -> true (a set)
 //
 //   meta also holds "schemaVersion:<n>" and "minReaderVersion:<n>" keys (value

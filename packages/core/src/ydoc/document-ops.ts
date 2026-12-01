@@ -451,14 +451,14 @@ export function pasteFragment(
         setOwn(seen, ids.get(member)!, NEW);
       const action = newId(options?.randomBytes);
       actions.set(`elements ${id}`, action);
-      next.deleted = { [action]: { seen } };
+      next.deleted = { [action]: { seen, creation: true } };
     }
     elements.push([id, next]);
   }
   const selfMark = (kind: string, id: string) => {
     const action = newId(options?.randomBytes);
     actions.set(`${kind} ${id}`, action);
-    return { [action]: { seen: { [id]: NEW } } };
+    return { [action]: { seen: { [id]: NEW }, creation: true as const } };
   };
   const stops: [StopId, Stop][] = [];
   for (const [oldId, stop] of Object.entries(fragment.stops)) {

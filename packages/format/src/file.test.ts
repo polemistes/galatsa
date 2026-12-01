@@ -18,6 +18,7 @@ import {
   addAsset,
   addElement,
   addStop,
+  createUndoManager,
   dataMap,
   deleteElements,
   edit,
@@ -189,6 +190,21 @@ describe("file round trip", () => {
     const first = readZip(bytes);
     expect(again.get("document.json")).toEqual(first.get("document.json"));
     expect(again.get("ydoc.bin")).toEqual(first.get("ydoc.bin"));
+  });
+
+  it("keeps the mark of an undone creation, with what it says", async () => {
+    const { doc, assets } = await sampleWithAssets();
+    const undo = createUndoManager(doc, { captureTimeout: 0 });
+    const id = addElement(doc, { type: "x.y/z", x: 0, y: 0, size: { w: 1, h: 1 } });
+    undo.undo();
+    const marks = toSnapshot(doc).elements[id]!.deleted;
+    expect(Object.values(marks).map((mark) => mark.creation)).toEqual([true]);
+    for (const includeYdoc of [true, false]) {
+      const bytes = writeGalatsaFile(doc, (asset) => assets.get(asset), { includeYdoc });
+      expect((await readGalatsaFile(bytes)).snapshot.elements[id]!.deleted).toEqual(
+        marks,
+      );
+    }
   });
 
   it("lays out the archive as specified", async () => {

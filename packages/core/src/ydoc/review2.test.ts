@@ -415,6 +415,25 @@ describe("review 2: undo and delete", () => {
     expect(toSnapshot(d).elements.N!.name).toBe("n");
   });
 
+  it("the mark of an undone creation says that it is one, in the document and in its JSON form", () => {
+    const d = base();
+    const undo = createUndoManager(d, { captureTimeout: 0 });
+    addElement(d, { id: "N", type: SHAPE, x: 1, y: 1, size: { w: 1, h: 1 } });
+    expect(toSnapshot(d).elements.N!.deleted).toEqual({});
+    undo.undo();
+    const marks = Object.values(toSnapshot(d).elements.N!.deleted);
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.creation).toBe(true);
+    expect(Object.keys(marks[0]!.seen)).toEqual(["N"]);
+    // A copy made from the JSON form has it too, and a delete has none.
+    const copy = toSnapshot(fromSnapshot(toSnapshot(d)));
+    expect(copy.elements.N!.deleted).toEqual(toSnapshot(d).elements.N!.deleted);
+    deleteElements(d, ["X"]);
+    const deletes = Object.values(toSnapshot(d).elements.X!.deleted);
+    expect(deletes).toHaveLength(1);
+    expect(Object.hasOwn(deletes[0]!, "creation")).toBe(false);
+  });
+
   it("a move and a delete undone and redone as one step", () => {
     const d = base();
     // A long capture time merges the two operations into one undo step.

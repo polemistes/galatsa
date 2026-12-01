@@ -404,4 +404,47 @@ describe("an undone change of container is done, keeping the element's place", (
     undoB.redo();
     same();
   });
+
+  // One step takes a frame out of a frame, and an element out of the first.
+  // Meanwhile another user moves the outer frame. Undoing the step puts each
+  // back where it was taken from, and both stay where they are on the canvas:
+  // the inner frame's place is kept first, and the element's is kept
+  // against that (not against where the frame would be without it).
+  for (const clients of [
+    [1, 2, 3],
+    [2, 1, 3],
+  ] as const)
+    it(`keeps the place of an element and of the container it goes back into, in one step (clients ${clients.slice(0, 2).join("/")})`, () => {
+      const { a, b, undoA, r, sync } = trio(clients);
+      const f = ops.addElement(a, frameAt(100, 0, null, 400));
+      const g = ops.addElement(a, frameAt(20, 20, f, 200));
+      const x = ops.addElement(a, box(30, 30, g));
+      sync();
+      undoA.clear();
+      undoA.group(() => {
+        ops.reparent(a, g, null);
+        ops.reparent(a, x, null);
+      });
+      sync();
+      ops.moveElement(b, f, 100, 300);
+      sync();
+      const at = (doc: Y.Doc) => [r(doc).worldOrigin(g), r(doc).worldOrigin(x)];
+      const before = at(a);
+      expect(before).toEqual([
+        { x: 120, y: 20 },
+        { x: 150, y: 50 },
+      ]);
+      undoA.undo();
+      sync();
+      for (const doc of [a, b]) {
+        expect([r(doc).parentOf(g), r(doc).parentOf(x)]).toEqual([f, g]);
+        expect(at(doc)).toEqual(before);
+      }
+      undoA.redo();
+      sync();
+      for (const doc of [a, b]) {
+        expect([r(doc).parentOf(g), r(doc).parentOf(x)]).toEqual([null, null]);
+        expect(at(doc)).toEqual(before);
+      }
+    });
 });

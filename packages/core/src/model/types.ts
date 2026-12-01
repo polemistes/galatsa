@@ -250,9 +250,14 @@ export type RevisionDigest = string;
  * inside it, each with the digest of its revision at that moment. The delete
  * hides a record only while the record, and every container between it and the
  * deleted element, still has exactly the revision listed.
+ *
+ * `creation` is true on the mark a record is created with (section 10): the
+ * one that an undo of its creation puts back. Such a mark lists the records
+ * that were created with it and no others, whatever is in them by then.
  */
 export interface DeleteMark {
   seen: { [id: string]: RevisionDigest };
+  creation?: true;
 }
 
 /** The deletes of one record, keyed by a random action id. Empty: not deleted. */

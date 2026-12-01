@@ -698,6 +698,25 @@ describe("validation", () => {
     );
   });
 
+  it("reads the mark of a creation, and nothing else in its place", () => {
+    const marked = JSON.parse(JSON.stringify(valid)) as Record<string, unknown> &
+      DocumentSnapshot;
+    const a = marked.elements.a as unknown as Record<string, unknown>;
+    a.deleted = {
+      k: { seen: { a: W1 }, creation: true },
+      j: { seen: { a: W1 }, creation: "yes" },
+      i: { seen: { a: W1 }, creation: false },
+    };
+    const read = readSnapshot(marked);
+    expect(read.snapshot!.elements.a!.deleted).toEqual({
+      k: { seen: { a: W1 }, creation: true },
+      j: { seen: { a: W1 } },
+      i: { seen: { a: W1 } },
+    });
+    expect(read.problems.filter((p) => p.includes("creation"))).toHaveLength(2);
+    expect(readSnapshot(read.snapshot).problems).toEqual([]);
+  });
+
   it("reads anything as a valid document, and reading the result changes nothing", () => {
     const junk = JSON.parse(JSON.stringify(valid)) as Record<string, unknown> &
       DocumentSnapshot;
