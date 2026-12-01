@@ -17,6 +17,8 @@ import type { TextContent, TextStyle } from "@galatsa/extension-api";
 import { cssFamily, type FontFamilies, type FontWaiter } from "./fonts.ts";
 import {
   fontPrefix,
+  fragmentRanges,
+  lineText,
   LIST_GAP_EM,
   LIST_INDENT_EM,
   paragraphText,
@@ -166,6 +168,8 @@ interface Cluster {
   readonly end: number;
   readonly run: number;
   readonly text: string;
+  /** Index of its first character in the content. */
+  readonly index: number;
 }
 
 /** The clusters of a paragraph block, run by run (a cluster never spans runs). */
@@ -175,8 +179,11 @@ function clustersOf(block: HTMLElement, paragraph: Paragraph): Cluster[] {
     (el): el is HTMLElement =>
       el.tagName === "SPAN" && (el as HTMLElement).dataset["probe"] === undefined,
   );
+  let offset = paragraph.start;
   paragraph.runs.forEach((run, r) => {
     const node = spans[r]?.firstChild;
+    const at = offset;
+    offset += run.text.length;
     if (!(node instanceof Text)) return;
     for (const { segment, index } of graphemes.segment(run.text))
       out.push({
@@ -185,6 +192,7 @@ function clustersOf(block: HTMLElement, paragraph: Paragraph): Cluster[] {
         end: index + segment.length,
         run: r,
         text: segment,
+        index: at + index,
       });
   });
   return out;
@@ -277,59 +285,53 @@ export class DomTextEngine {
       // (a fallback font made a line taller) follow the clusters' tops.
       const uniform = Math.abs(box.height - starts.length * lh) < 0.5;
       const indent = paragraph.list !== null ? LIST_INDENT_EM * REFERENCE_SIZE : 0;
+      // The cluster that holds a character, for measuring a fragment's ends.
+      const clusterAt = (index: number): Cluster => {
+        let lo = 0;
+        let hi = clusters.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (clusters[mid]!.index <= index) lo = mid;
+          else hi = mid - 1;
+        }
+        return clusters[lo]!;
+      };
+      const end = paragraph.start + paragraph.length;
       starts.forEach((first, k) => {
-        const last = (starts[k + 1] ?? clusters.length) - 1;
+        const start = clusters[first]?.index ?? paragraph.start;
+        const next = starts[k + 1];
+        const stop = next === undefined ? end : clusters[next]!.index;
         const offset = uniform ? k * lh : tops[k]! - tops[0]!;
         const top = box.top - origin.top + offset;
         const fragments: LayoutFragment[] = [];
         let left = Infinity;
         let right = -Infinity;
-        let text = "";
-        let i = first;
-        while (i <= last) {
-          const run = clusters[i]!.run;
-          let j = i;
-          let chars = "";
-          let shown = "";
-          let visibleStart = -1;
-          let visibleEnd = -1;
-          while (j <= last && clusters[j]!.run === run) {
-            chars += clusters[j]!.text;
-            if (!/^\s+$/.test(clusters[j]!.text)) {
-              if (visibleStart < 0) visibleStart = j;
-              visibleEnd = j;
-            }
-            if (visibleStart >= 0) shown += clusters[j]!.text;
-            j++;
-          }
-          text += chars;
-          if (visibleEnd >= 0) {
-            // Drawn from its first visible character to its last: spaces
-            // around it are not drawn, and are not measured, so the first
-            // glyph stands exactly where the browser put it.
-            shown = shown.replace(/\s+$/, "");
-            const x0 = rectOf(clusters[visibleStart]!).left - origin.left;
-            const x1 = rectOf(clusters[visibleEnd]!).right - origin.left;
-            const runStyle = paragraph.runs[run]!;
-            fragments.push({
-              text: shown,
-              x: x0 * scale,
-              width: (x1 - x0) * scale,
-              prefix: fontPrefix(style, runStyle),
-              family,
-              color: runStyle.color,
-            });
-            left = Math.min(left, x0);
-            right = Math.max(right, x1);
-          }
-          i = j;
+        // Drawn from its first visible character to its last: spaces around
+        // it are not drawn, and are not measured, so the first glyph stands
+        // exactly where the browser put it.
+        for (const range of fragmentRanges(paragraph, start, stop)) {
+          const x0 = rectOf(clusterAt(range.from)).left - origin.left;
+          const x1 = rectOf(clusterAt(range.to - 1)).right - origin.left;
+          const runStyle = paragraph.runs[range.run]!;
+          fragments.push({
+            text: range.text,
+            x: x0 * scale,
+            width: (x1 - x0) * scale,
+            prefix: fontPrefix(style, runStyle),
+            family,
+            color: runStyle.color,
+          });
+          left = Math.min(left, x0);
+          right = Math.max(right, x1);
         }
+        const text = lineText(paragraph, start, stop);
         if (!(right > left)) left = right = indent;
         const marker =
           k === 0 && paragraph.marker !== null
             ? this.#marker(paragraph.marker, style, family, scale)
             : null;
         lines.push({
+          start,
           top: top * scale,
           height: lh * scale,
           baseline: (baseline0 + offset) * scale,

@@ -13,6 +13,7 @@ import {
 } from "@galatsa/core/ydoc";
 import {
   applyScale,
+  fitElementSize,
   capabilitiesOf,
   defineCommand,
   planScale,
@@ -176,6 +177,9 @@ export const resize = defineCommand<ResizeArgs, void>({
     edit(ctx.doc, () => {
       if (a.at !== undefined) moveElement(ctx.doc, a.id, a.at.x, a.at.y);
       resizeElement(ctx.doc, a.id, a.w, a.h);
+      // A text's height follows its lines at the new width, in this step
+      // (docs/adr/NNNN-same-text-everywhere.md).
+      fitElementSize(ctx, a.id);
       for (const child of kept) moveElement(ctx.doc, child.id, child.x, child.y);
     });
   },

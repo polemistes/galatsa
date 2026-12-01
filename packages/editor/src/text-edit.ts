@@ -272,6 +272,14 @@ export interface TextEditHost {
   /** Editing of an element ended and the element is still there. */
   ended?(id: ElementId): void;
   invalidate(): void;
+  /**
+   * Fits the element to its text with its type's `fitSize`
+   * (`fitElementSize`): the height, and the line breaking stored with the
+   * text (docs/adr/NNNN-same-text-everywhere.md). False where the type has
+   * none or nothing changed. Without it, the height follows the editing
+   * element.
+   */
+  fit?(id: ElementId, origin: unknown): boolean;
 }
 
 /** Where a fresh text box's creation can be taken back: the undo steps around it. */
@@ -474,9 +482,20 @@ export class TextEditController {
     if (change.step) this.#host.undo.stopCapturing();
   }
 
-  /** With autoHeight, the box's height follows the text, in the typing's undo step. */
+  /**
+   * With autoHeight, the box's height follows the text, in the typing's undo
+   * step; where the type fits itself, with the line breaking it stores.
+   */
   #fitHeight(active: Active): void {
     if (!active.target.autoHeight || this.#active !== active) return;
+    const fits =
+      this.#host.fit !== undefined &&
+      this.#host.host.elementType(this.#host.live.get(active.id)?.type ?? "")?.editing
+        ?.fitSize !== undefined;
+    if (fits) {
+      this.#host.fit!(active.id, TEXT_ORIGIN);
+      return;
+    }
     const record = this.#host.scene.element(active.id);
     const size = record?.size;
     if (!size) return;

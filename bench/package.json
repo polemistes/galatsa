@@ -11,6 +11,16 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./text-samples": {
+      "@galatsa/source": "./src/text-samples.ts",
+      "types": "./src/text-samples.ts",
+      "default": "./src/text-samples.ts"
+    },
+    "./text-layout": {
+      "@galatsa/source": "./src/text-layout.ts",
+      "types": "./dist/text-layout.d.ts",
+      "default": "./dist/text-layout.js"
+    },
     "./harness": {
       "@galatsa/source": "./src/harness/harness.ts",
       "types": "./dist/harness/harness.d.ts",

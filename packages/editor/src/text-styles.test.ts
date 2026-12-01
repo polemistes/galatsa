@@ -152,11 +152,13 @@ describe("text styles in the editor", () => {
   it("a text measured before its fonts had loaded is fitted again when they have, not as a step", () => {
     const editor = editorOn(fresh());
     const id = title(editor);
-    const real = editor.renderer.textHeight.bind(editor.renderer);
-    // The fonts are not loaded yet: the height is a guess.
-    editor.renderer.textHeight = (content, style, width) => ({
+    const real = editor.renderer.textLayout.bind(editor.renderer);
+    // The fonts are not loaded yet: the height is a guess, and there are no
+    // lines to store.
+    editor.renderer.textLayout = (content, style, width) => ({
       height: real(content, style, width).height / 2,
       provisional: true,
+      stored: null,
     });
     must(editor, TEXT_COMMANDS.changeStyle, {
       ids: [],
@@ -165,12 +167,12 @@ describe("text styles in the editor", () => {
     });
     expect(height(editor, id)).toBeCloseTo((100 * LINE) / 2);
     const steps = editor.undo.undoStack.length;
-    editor.renderer.textHeight = real;
+    editor.renderer.textLayout = real;
     editor.fontsLoaded();
     expect(height(editor, id)).toBeCloseTo(100 * LINE);
     expect(editor.undo.undoStack.length).toBe(steps);
     // Nothing is left to fit again.
-    editor.renderer.textHeight = () => ({ height: 1, provisional: false });
+    editor.renderer.textLayout = () => ({ height: 1, provisional: false, stored: null });
     editor.fontsLoaded();
     expect(height(editor, id)).toBeCloseTo(100 * LINE);
   });

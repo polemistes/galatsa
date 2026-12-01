@@ -11,6 +11,7 @@ import {
   Problems,
   Resolver,
   envelopeField,
+  type DataValue,
   type ElementData,
   type ElementId,
   type Point,
@@ -39,7 +40,11 @@ import {
   type AnyElementView,
   type DocumentSettings,
 } from "./element-type.ts";
-import type { ElementCapabilities, RegisteredElementType } from "./element-editing.ts";
+import type {
+  ElementCapabilities,
+  FittedSize,
+  RegisteredElementType,
+} from "./element-editing.ts";
 import { BACKGROUND_SLOT } from "./fill.ts";
 import type { ElementFacts } from "./host.ts";
 
@@ -139,8 +144,11 @@ export function documentSettings(ctx: Pick<CommandContext, "doc">): DocumentSett
 /**
  * Fits an element to how it looks now, with its type's `fitSize`
  * (docs/adr/0023): after a paste into a document whose settings it reads, or
- * a change of those settings. True if its size changed. Elements of types
- * without `fitSize`, groups and placeholders keep their size.
+ * a change of those settings; since 1.next also after a resize, and with the
+ * data keys the fit derives (a text's stored line breaking,
+ * docs/adr/NNNN-same-text-everywhere.md). True if its size or data changed.
+ * Elements of types without `fitSize`, groups and placeholders keep their
+ * size.
  */
 export function fitElementSize(
   env: Pick<CommandContext, "doc" | "extensions" | "services">,
@@ -160,7 +168,7 @@ export function fitElementSize(
   const size = roots(env.doc).elements.get(id)?.get("size") as
     { w: number; h: number } | undefined;
   if (size === undefined || !(size.w >= 0) || !(size.h >= 0)) return false;
-  let next: { w: number; h: number } | undefined;
+  let next: FittedSize | undefined;
   try {
     const model = type.view.read(
       readData(env, id),
@@ -176,8 +184,25 @@ export function fitElementSize(
   if (!Number.isFinite(next.w) || !Number.isFinite(next.h)) return false;
   const close = (a: number, b: number): boolean =>
     Math.abs(a - b) <= Math.max(Math.abs(a), Math.abs(b)) * 1e-9;
-  if (close(next.w, size.w) && close(next.h, size.h)) return false;
-  resizeElement(env.doc, id, next.w, next.h, options);
+  const resize = !close(next.w, size.w) || !close(next.h, size.h);
+  // Derived keys that differ from what is stored (compared as JSON).
+  const data = roots(env.doc).elements.get(id)?.get("data");
+  const writes: [string, DataValue][] = [];
+  if (next.data !== undefined && data instanceof Y.Map)
+    for (const [key, value] of Object.entries(next.data)) {
+      const now = data.get(key);
+      const was = now instanceof Y.AbstractType ? undefined : JSON.stringify(now ?? null);
+      if (was !== JSON.stringify(value)) writes.push([key, value]);
+    }
+  if (!resize && writes.length === 0) return false;
+  edit(
+    env.doc,
+    () => {
+      if (resize) resizeElement(env.doc, id, next.w, next.h);
+      for (const [key, value] of writes) setData(env.doc, id, key, value);
+    },
+    options,
+  );
   return true;
 }
 
@@ -363,13 +388,19 @@ export function planScale(
   return steps;
 }
 
-/** Applies a scaling plan in one transaction. */
+/**
+ * Applies a scaling plan in one transaction. Each resized element is fitted
+ * to its new size (`fitElementSize`, since 1.next): a text's height follows
+ * its lines at the new width.
+ */
 export function applyScale(ctx: CommandContext, steps: readonly ScaleStep[]): void {
   edit(ctx.doc, () => {
     for (const step of steps) {
       moveElement(ctx.doc, step.id, step.x, step.y);
-      if (step.w !== undefined && step.h !== undefined)
+      if (step.w !== undefined && step.h !== undefined) {
         resizeElement(ctx.doc, step.id, step.w, step.h);
+        fitElementSize(ctx, step.id);
+      }
     }
   });
 }

@@ -89,9 +89,22 @@ export interface ElementTypeEditing<M> {
    * without its data being edited (docs/adr/0023): it was pasted into a
    * document whose settings it reads, or those settings changed. A text's
    * height follows its lines. Undefined keeps the size. `services` measures
-   * text (`services.text.height`, with the element's id).
+   * text (`services.text.height` or `services.text.layout`, with the
+   * element's id). Since 1.next, it is also called after the element is
+   * resized (the resize and scale commands) and after each edit of text in
+   * place, and the result may carry `data`: keys derived from how the
+   * element is laid out (a text's stored line breaking,
+   * docs/adr/NNNN-same-text-everywhere.md), written with the size.
    */
-  fitSize?(model: M, box: ElementBox, services: EditorServices): Size | undefined;
+  fitSize?(model: M, box: ElementBox, services: EditorServices): FittedSize | undefined;
+}
+
+/**
+ * The size an element takes, and data keys that go with it (since 1.next):
+ * written by `fitElementSize` in the same transaction, where they differ.
+ */
+export interface FittedSize extends Size {
+  readonly data?: ElementData;
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;
