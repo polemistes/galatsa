@@ -16,7 +16,7 @@ The users' fixed frames that matter here: the program works fully without a netw
 
 `packages/player/src/standalone/main.ts` is the entry. It reads the presentation the page carries and shows the start screen (`runStandalone` in `app.ts`); the presentation itself is `mountPlayer`, the same code the editor presents with. The element types are the program's own viewing parts (`@galatsa/extension-shape/view`, `-text/view`, `-image/view`) and the built-in transitions; nothing else is loaded.
 
-`packages/player/vite.config.ts` builds it into one minified script, `dist/standalone/galatsa-player.js`: an IIFE with no imports and no chunks (a page from disk can load nothing beside it), target ES2023 as the web app. `pnpm --filter @galatsa/player build` makes it after the library build (tsc).
+`packages/player/vite.config.ts` builds it into one minified script, `dist/player/galatsa-player.js` (a folder of its own, since Vite empties it and tsc writes `dist/standalone/embed.*`): an IIFE with no imports and no chunks (a page from disk can load nothing beside it), target ES2023 as the web app. `pnpm --filter @galatsa/player build` makes it after the library build (tsc).
 
 ### Data in the page
 
