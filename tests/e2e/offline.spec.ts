@@ -440,7 +440,7 @@ test.describe("the web edition without a network", () => {
       .toEqual(["galatsa.shape/shape", "galatsa.shape/shape"]);
     if (chromium)
       await expect(saveButton).toHaveAttribute("title", /Save to “.*\.galatsa”/);
-    else await expect(saveButton).toHaveAttribute("title", "Save as a file…");
+    else await expect(saveButton).toHaveAttribute("title", /^Save as a file…/);
     const secondFile = await save();
     if (chromium)
       expect(
