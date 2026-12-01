@@ -91,6 +91,7 @@ export default defineConfig({
         "path-editing.spec.ts",
         "colors.spec.ts",
         "colors-visual.spec.ts",
+        "drawn-text-visual.spec.ts",
         "frame-styles.spec.ts",
         "frame-styles-visual.spec.ts",
         "guides.spec.ts",
