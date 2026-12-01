@@ -38,6 +38,7 @@ export const ICONS: { readonly [name: string]: string } = {
   "zoom-out": "M4 10a6 6 0 1 0 12 0a6 6 0 1 0-12 0M14.5 14.5L20 20M7 10h6",
   "view-all": "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   // A list with a magnifying glass: the command search.
+  help: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17v1",
   search: "M3 6h14M3 11h6M3 16h5M11 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0M18 18l3 3",
   mouse: "M7 9a5 5 0 0 1 10 0v6a5 5 0 0 1-10 0ZM12 4v5",
   trackpad: "M3 5h18v14H3ZM3 15h18M12 15v4",

@@ -2,12 +2,12 @@
 
 export default {
   "placeholder.missing": "Utvidelsen mangler: {type}",
-  "placeholder.newer": "Krever en nyere utgave av utvidelsen: {type}",
+  "placeholder.newer": "Krever en nyere versjon av utvidelsen: {type}",
   "placeholder.failed": "Kunne ikke tegnes: {type}",
   "problem.invalid": "Utvidelsen {extension} er ugyldig og ble ikke startet.",
   "problem.duplicate": "Utvidelsen {extension} er lastet allerede.",
   "problem.api-version":
-    "Utvidelsen {extension} er laget for en annen utgave av Galatsa og ble ikke startet.",
+    "Utvidelsen {extension} er laget for en annen versjon av Galatsa og ble ikke startet.",
   "problem.missing-dependency":
     "Utvidelsen {extension} trenger {dependency}, som mangler.",
   "problem.dependency-failed":

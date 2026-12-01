@@ -183,10 +183,10 @@ test("a path of four slides made with clicks, one put in between, one pointed el
   await panel.getByRole("button", { name: "Add the visible area" }).click();
   await expect.poll(() => steps(page)).toBe(before + 1);
   expect(await follows(page)).toEqual([a, e, f, d, "rect"]);
-  // "Add overview", among the choices behind "More for the path": after the
+  // "Add overview", among the choices behind "More path options": after the
   // chosen slide, the one just added.
   before = await steps(page);
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "More path options" }).click();
   await panel.getByRole("button", { name: "Add overview" }).click();
   await expect.poll(() => steps(page)).toBe(before + 1);
   expect(await follows(page)).toEqual([a, e, f, d, "rect", "overview"]);
@@ -228,7 +228,7 @@ test("New frames become slides, turned on in the path panel: a frame drawn is pu
   await panel.getByRole("button", { name: "Slide from the visible area" }).click();
   await expect.poll(() => follows(page)).toEqual(["rect"]);
   // Off at first.
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "More path options" }).click();
   const check = panel.getByRole("checkbox", { name: "New frames become slides" });
   await expect(check).not.toBeChecked();
   await check.check();
@@ -272,7 +272,7 @@ test("New frames become slides, turned on in the path panel: a frame drawn is pu
   );
   await page
     .getByRole("region", { name: "Paths" })
-    .getByRole("button", { name: "More for the path" })
+    .getByRole("button", { name: "More path options" })
     .click();
   await expect(
     page

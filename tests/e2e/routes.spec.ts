@@ -287,10 +287,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // A slide from the selected frame, named after the frame.
   await withEditor(page, (editor, id) => editor.services.selection.set([id]), frame);
-  // Behind "More for the path", with the other choices used less often.
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  // Behind "More path options", with the other choices used less often.
+  await panel.getByRole("button", { name: "More path options" }).click();
   await panel.getByRole("button", { name: "Slides from selected elements" }).click();
-  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
+  await expect(panel.getByRole("group", { name: "More path options" })).toHaveCount(0);
   await expect(steps.getByRole("listitem")).toHaveCount(2);
   await expect(steps.getByRole("listitem").nth(1)).toContainText("Intro");
   now = await routes(page);
@@ -574,10 +574,10 @@ test("paths and slides through the path panel, each action one undo step", async
 
   // The screen format: 4:3 makes the thumbnails 4:3, as one undo step.
   const formatSteps = (await routes(page)).undoSteps;
-  await panel.getByRole("button", { name: "More for the path" }).click();
+  await panel.getByRole("button", { name: "More path options" }).click();
   await panel.getByLabel("Screen format").selectOption("4:3");
   await page.keyboard.press("Escape");
-  await expect(panel.getByRole("group", { name: "More for the path" })).toHaveCount(0);
+  await expect(panel.getByRole("group", { name: "More path options" })).toHaveCount(0);
   await expect
     .poll(async () => {
       const b = (await steps.locator(".thumbnail").first().boundingBox())!;

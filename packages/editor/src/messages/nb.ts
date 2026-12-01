@@ -22,10 +22,10 @@ export default {
     "Noen endringer er ikke lagret i nettleseren ennå. Lagre presentasjonen som fil før du lukker, så mister du ingenting.",
   "close.anyway": "Lukk uten å lagre",
   "close.keepOpen": "La den være åpen",
-  "conflict.heading": "Fila er endret et annet sted",
+  "conflict.heading": "Filen er endret et annet sted",
   "conflict.detail":
     "«{name}» er endret siden den ble åpnet eller sist lagret her, kanskje i et annet vindu eller et annet program. Lagrer du til den nå, forsvinner de endringene.",
-  "conflict.overwrite": "Overskriv fila",
+  "conflict.overwrite": "Overskriv filen",
   "conflict.cancel": "Ikke lagre nå",
   "unload.warning": "Noen endringer er ikke lagret ennå.",
   "recovery.deleteConfirm": "Ja, slett presentasjonen",
@@ -43,7 +43,7 @@ export default {
   "paste.damaged":
     "Innholdet på utklippstavlen kunne ikke limes inn fordi det er skadet eller ufullstendig.",
   "import.clipboardName": "Innlimt bildefil {number}",
-  "import.choose": "Sett inn en fil …",
+  "import.choose": "Sett inn bildefil …",
   "import.unsupported":
     "«{name}» kan ikke settes inn: ingen del av programmet leser filer av den typen.",
   "present.failed": "Presentasjonen kunne ikke starte.",
@@ -90,7 +90,7 @@ export default {
   "open.detail":
     "Denne presentasjonen har endringer som ikke er lagret til en fil. Lagre den som fil først hvis du vil kunne åpne den igjen senere.",
   "open.downloaded":
-    "Presentasjonen ble lastet ned {when, time, short}. Har du tatt vare på den nedlastede fila, er arbeidet ditt i den.",
+    "Presentasjonen ble lastet ned {when, time, short}. Har du tatt vare på den nedlastede filen, er arbeidet ditt i den.",
   "open.withoutSaving": "Åpne uten å lagre",
   "open.choose": "Velg fil …",
   "open.cancel": "Avbryt",
@@ -116,7 +116,7 @@ export default {
     "Hjulet zoomer. Dra i lerretet for å flytte det, eller hold Skift og vri på hjulet for å flytte det sidelengs.",
   "settings.navigation.trackpad": "Styreflate",
   "settings.navigation.trackpad.detail":
-    "To fingre flytter lerretet, og knip zoomer. Med mus ruller hjulet, og Ctrl + hjul zoomer.",
+    "To fingre flytter lerretet, og knip zoomer. Med mus flytter hjulet lerretet, og Ctrl + hjul zoomer.",
   "settings.motion": "Bevegelse",
   "settings.motion.system": "Følg systemet",
   "settings.motion.reduce": "Alltid bevegelsesfri",
@@ -131,7 +131,7 @@ export default {
   "present.label": "Presenter",
   "present.menu": "Flere måter å presentere på",
   "open.pickFailed": "Filvelgeren kunne ikke åpnes.",
-  "open.readFailed": "Fila kunne ikke leses.",
+  "open.readFailed": "Filen kunne ikke leses.",
   "properties.tooMany":
     "Over {limit} elementer er valgt: velg færre for å se og endre egenskapene.",
   "properties.noFields": "Det som er valgt, har ingen egenskaper å endre her.",
@@ -147,7 +147,7 @@ export default {
   "colors.paletteColor": "Palettfarge {number}",
   "colors.editPalette": "Endre paletten",
   "colors.editPalette.hint":
-    "Velg en farge i paletten, og endre den med fargefeltet under. Det som alt er farget, endres ikke.",
+    "Velg en farge i paletten, og endre den med fargefeltet under. Det som alt har fått en farge, endres ikke.",
   "colors.editPalette.done": "Ferdig",
   "colors.shade": "Metning og lyshet",
   "colors.shade.value": "metning {saturation} %, lyshet {value} %",
@@ -156,8 +156,8 @@ export default {
   "colors.none": "Ingen",
   "colors.kind": "Fyll",
   "colors.kind.solid": "Én farge",
-  "colors.kind.linear": "Rett overgang",
-  "colors.kind.radial": "Rund overgang",
+  "colors.kind.linear": "Rett fargeovergang",
+  "colors.kind.radial": "Rund fargeovergang",
   "colors.from": "Fra",
   "colors.to": "Til",
   "colors.from.radial": "Midten",
@@ -165,8 +165,8 @@ export default {
   "colors.angle": "Vinkel",
   "colors.angle.unit": "grader",
   "colors.mixed": "Ulike farger",
-  "colors.linear": "rett overgang fra {from} til {to}, {angle} grader",
-  "colors.radial": "rund overgang fra {from} i midten til {to} i kanten",
+  "colors.linear": "rett fargeovergang fra {from} til {to}, {angle} grader",
+  "colors.radial": "rund fargeovergang fra {from} i midten til {to} i kanten",
   "colors.close": "Lukk",
   "palette.set": "Endre en farge i paletten",
   "palette.set.step": "endring av paletten",
@@ -180,7 +180,7 @@ export default {
   "background.heading": "Bakgrunn",
   "background.fill": "Lerretets bakgrunn",
   "background.fill.detail":
-    "Fyller hele skjermen bak alt annet, uansett hvor langt inn eller ut du zoomer, også i presentasjonen. Ingen gir hvitt.",
+    "Fyller hele skjermen bak alt annet, uansett hvor langt inn eller ut du zoomer, også i presentasjonen. Velger du Ingen, blir bakgrunnen hvit.",
   "background.images": "Bakgrunnsbilder",
   "background.images.detail":
     "Bildefiler brukt som bakgrunn zoomer og flyttes med lerretet, men kan ikke velges der. Høyreklikk på en bildefil og velg «Bruk som bakgrunn» for å legge den til.",
@@ -189,7 +189,7 @@ export default {
   "background.image.inFrame": "I rammen «{name}»",
   "background.image.unnamed": "Bildefil {number}",
   "background.detach": "Løs fra bakgrunnen",
-  "background.detach.step": "løsning fra bakgrunnen",
+  "background.detach.step": "løsning av bildefilen fra bakgrunnen",
   "background.delete": "Slett",
   "background.choose": "Velg bildefil …",
   "background.add": "Legg til bakgrunnsbilde",
@@ -229,4 +229,83 @@ export default {
   "placement.rotation": "Rotasjon",
   "placement.degrees": "°",
   "placement.locked": "Låst: lås opp for å endre plassering eller størrelse.",
+
+  // Names of more keys, for the quick guide.
+  "key.pageUp": "Page Up",
+  "key.pageDown": "Page Down",
+  "key.home": "Home",
+  "key.end": "End",
+
+  // The quick guide (docs/adr/0029). Placeholders in {} are keys, which the
+  // program fills in from its keyboard map, or names of buttons and settings.
+  "guide.open": "Kort veiledning",
+  "guide.open.description": "Les om lerretet, stier og presentasjon på noen minutter",
+  "guide.heading": "Kort veiledning",
+  "guide.intro":
+    "Galatsa er et lerret uten kanter. Du legger innholdet der du vil, og lager en sti av bilder. Når du presenterer, flyr kameraet fra bilde til bilde langs stien.",
+  "guide.close": "Lukk",
+  "guide.canvas": "Lerretet",
+  "guide.canvas.navigation.mouse":
+    "Navigering er satt til «{choice}». Bruker du styreflate, velg «{other}» under {settings} eller med knappen nede til høyre på lerretet.",
+  "guide.canvas.navigation.trackpad":
+    "Navigering er satt til «{choice}». Bruker du mus, velg «{other}» under {settings} eller med knappen nede til høyre på lerretet.",
+  "guide.canvas.pan.mouse":
+    "Flytt lerretet: dra på et tomt sted, eller hold {space} og dra.",
+  "guide.canvas.zoom.mouse":
+    "Zoom: rull med hjulet. Hold {shift} og rull for å flytte lerretet sidelengs.",
+  "guide.canvas.pan.trackpad":
+    "Flytt lerretet: dra med to fingre på styreflaten, eller dra på et tomt sted.",
+  "guide.canvas.zoom.trackpad":
+    "Zoom: knip med to fingre, eller hold {mod} og dra med to fingre.",
+  "guide.canvas.zoomKeys":
+    "Med tastene: {zoomIn} zoomer inn, {zoomOut} zoomer ut, og {viewAll} viser alt.",
+  "guide.canvas.select":
+    "Klikk på noe for å velge det. Hold {shift} og dra over flere elementer for å velge alle sammen.",
+  "guide.canvas.text":
+    "Tekst: velg Tekst ({tool}) og klikk der teksten skal stå, eller dobbeltklikk på et tomt sted. Skriv, og klikk utenfor når du er ferdig.",
+  "guide.canvas.shapes":
+    "Former: velg en form i verktøylinjen, og dra på lerretet for å tegne den.",
+  "guide.canvas.images":
+    "Bildefiler: trykk «Sett inn bildefil» i verktøylinjen, dra filen inn på lerretet, eller lim inn med {paste}.",
+  "guide.canvas.frames":
+    "Rammer holder innhold sammen. Velg Ramme ({tool}) og dra rundt det som skal være med. Du kan også høyreklikke på noe du har valgt, og velge «Lag ramme rundt».",
+  "guide.canvas.undo": "Angre med {undo}, og gjør om med {redo}.",
+  "guide.canvas.search": "Finn en kommando med {search}: skriv en del av navnet.",
+  "guide.paths": "Stier",
+  "guide.paths.what":
+    "En sti er bildene i den rekkefølgen de vises når du presenterer. Et bilde viser en del av lerretet: en ramme, et element eller et utsnitt.",
+  "guide.paths.fromView":
+    "Lag et bilde av det du ser: trykk «Bilde fra utsnittet» nederst i stipanelet, eller høyreklikk på et tomt sted og velg «Legg utsnittet til i stien».",
+  "guide.paths.fromSelection":
+    "Lag bilder av rammer og elementer: velg dem, og trykk «Legg til i stien» på verktøylinjen over det du har valgt.",
+  "guide.paths.editPath":
+    "Eller velg Rediger sti ({tool}), og klikk på rammer og elementer i den rekkefølgen de skal vises. Trykk «Ferdig» til slutt.",
+  "guide.paths.panel":
+    "Stipanelet til venstre viser bildene i stien. {toggle} viser og skjuler det.",
+  "guide.paths.order":
+    "Endre rekkefølgen: dra et bilde opp eller ned i stipanelet. Med tastaturet: gå til bildet med Tab og piltastene, og trykk {up} eller {down}.",
+  "guide.paths.slide":
+    "Velg et bilde i stipanelet for å endre navnet, notatene og farten inn til bildet. De står i egenskapspanelet til høyre.",
+  "guide.present": "Presentasjon",
+  "guide.present.start":
+    "Start med «{present}» øverst til høyre, eller {start}. {fromHere} starter fra bildet som er valgt i stipanelet.",
+  "guide.present.notes":
+    "Vil du se notatene dine mens du presenterer, velg «Presenter med notatvindu» i menyen ved siden av «{present}».",
+  "guide.present.next": "Neste: {next}, eller klikk med musen. Forrige: {previous}.",
+  "guide.present.roam":
+    "Du kan gå utenfor stien når som helst: dra, zoom eller rull for å vise noe annet. Stien venter der du var.",
+  "guide.present.back":
+    "{back} går tilbake til bildet du var på. «Neste» går videre derfra.",
+  "guide.present.overview":
+    "{overview} viser alt innholdet. Trykk en gang til for å komme tilbake.",
+  "guide.present.exit":
+    "Avslutt med {exit}. I fullskjerm går det første trykket ut av fullskjerm, og det neste avslutter.",
+  // Between keys that do the same thing: "A, B or C".
+  "guide.and": ", ",
+  "guide.or": " eller ",
+  "guide.offer.label": "Tips",
+  "guide.offer":
+    "Ny i Galatsa? Les en kort veiledning om lerretet, stier og presentasjon.",
+  "guide.offer.open": "Les veiledningen",
+  "guide.offer.dismiss": "Ikke vis igjen",
 };

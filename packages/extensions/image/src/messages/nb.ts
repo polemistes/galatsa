@@ -26,6 +26,6 @@ export default {
   "file-type.webp": "WebP-bildefil",
   "file-type.svg": "SVG-bildefil",
   "notice.size-unknown":
-    "{name} kunne ikke leses som en bildefil, så den ble ikke satt inn.",
-  "notice.not-image": "{name} er ikke en bildefil programmet kan lese.",
+    "«{name}» kunne ikke leses som en bildefil, så den ble ikke satt inn.",
+  "notice.not-image": "«{name}» er ikke en bildefil programmet kan lese.",
 };

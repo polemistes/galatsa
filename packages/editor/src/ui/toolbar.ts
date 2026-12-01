@@ -155,6 +155,21 @@ const KEY_NAMES: { readonly [key: string]: string } = {
   ArrowRight: "editor:key.right",
   ArrowUp: "editor:key.up",
   ArrowDown: "editor:key.down",
+  PageUp: "editor:key.pageUp",
+  PageDown: "editor:key.pageDown",
+  Home: "editor:key.home",
+  End: "editor:key.end",
+};
+
+/** Keys macOS marks with a symbol, as its menus do (the delete key is Backspace). */
+const MAC_KEYS: { readonly [key: string]: string } = {
+  Backspace: "⌫",
+  Delete: "⌦",
+  Enter: "↩",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
 };
 
 const MAC_MODIFIERS: { readonly [mod: string]: string } = {
@@ -175,7 +190,8 @@ const MODIFIER_NAMES: { readonly [mod: string]: string } = {
 
 /**
  * A shortcut as the keys are marked: "Ctrl+Shift+Z" on Windows and Linux,
- * "⇧⌘Z" on macOS. `t` looks up the names of keys.
+ * "⇧⌘Z" on macOS, where the arrows, the delete keys and Return are symbols
+ * too ("⌥↑"). `t` looks up the names of keys.
  */
 export function shortcutText(
   shortcut: Shortcut,
@@ -188,10 +204,11 @@ export function shortcutText(
   const named = KEY_NAMES[key];
   const keyText = named !== undefined ? t(named) : key.toUpperCase();
   if (platform.mac) {
+    const symbol = MAC_KEYS[key];
     // macOS writes its modifiers in the order ⌃⌥⇧⌘.
     const order = ["Ctrl", "Alt", "Shift", "Mod", "Meta"];
     const sorted = [...parts].sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    return sorted.map((m) => MAC_MODIFIERS[m] ?? m).join("") + keyText;
+    return sorted.map((m) => MAC_MODIFIERS[m] ?? m).join("") + (symbol ?? keyText);
   }
   return [...parts.map((m) => t(MODIFIER_NAMES[m] ?? m)), keyText].join("+");
 }

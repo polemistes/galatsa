@@ -179,7 +179,7 @@ test("a frame's style, fill, outline and clipping from the properties panel, wit
   expect(await steps(page)).toBe(start + 3);
 
   // Clipping, with the space bar.
-  const clip = panel.getByLabel("Clip the contents");
+  const clip = panel.getByLabel("Hide what is outside the frame");
   await clip.focus();
   await page.keyboard.press("Space");
   await expect.poll(async () => (await data(page, frame))["clip"]).toBe(true);

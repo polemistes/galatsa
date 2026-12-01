@@ -24,7 +24,7 @@ export default {
   exit: "Avslutt",
   close: "Lukk",
   "with-key": "{label} ({key})",
-  "key.backspace": "Tilbake",
+  "key.backspace": "Tilbaketast",
   "key.backspace.mac": "slett",
   "key.escape": "Esc",
   "status.paused": "Stien er på pause. {key} går tilbake til bildet.",
@@ -44,9 +44,9 @@ export default {
     "{count, plural, one {Vises nå: {number} av # element} other {Vises nå: {number} av # elementer}}",
   "notes.last": "Dette er det siste bildet.",
   "notes.paused": "På pause, utenfor stien",
-  "notes.clock": "Klokka er",
+  "notes.clock": "Klokken er",
   "notes.elapsed": "Tid brukt",
   "notes.reset": "Nullstill tiden",
   "notes.blocked":
-    "Nettleseren åpnet ikke et eget vindu, så notatene vises her. Tillat sprettoppvinduer for å få dem i et eget vindu.",
+    "Nettleseren åpnet ikke et eget vindu, så notatene vises her. Tillat popup-vinduer for å få dem i et eget vindu.",
 };

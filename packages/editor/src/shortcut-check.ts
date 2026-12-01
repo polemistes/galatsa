@@ -315,6 +315,10 @@ export const OVERRIDES: readonly Override[] = [
     shortcut,
     why: "the stacking order, as in drawing programs",
   })),
+  {
+    shortcut: "F1",
+    why: "opens the program's quick guide, as help does in most programs",
+  },
   { shortcut: "F5", why: "presents, as in presentation programs" },
   {
     shortcut: "Shift+F5",

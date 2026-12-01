@@ -5,9 +5,9 @@ export default {
   "fade.name": "Cross-fade",
   "cut.name": "Cut",
   "comfort.motion": "Camera motion",
-  "comfort.motion.system": "Follow the system setting",
-  "comfort.motion.reduce": "Reduced motion",
+  "comfort.motion.system": "Follow the system",
+  "comfort.motion.reduce": "Always without motion",
   "comfort.motion.allow": "Allow motion",
   "comfort.presenter-toggle": "Reduced motion",
-  "comfort.duration-scale": "Transition duration, times normal",
+  "comfort.duration-scale": "How long transitions last (1 is normal)",
 };
