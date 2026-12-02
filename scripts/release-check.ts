@@ -35,7 +35,8 @@ const KINDS: readonly { name: string; match: RegExp }[] = [
   { name: "web edition", match: /-web\.zip$/ },
   { name: "Debian package", match: /\.deb$/ },
   { name: "Fedora package", match: /\.rpm$/ },
-  { name: "Arch package", match: /\.pkg\.tar\.zst$/ },
+  // makepkg also makes a galatsa-debug package (the debugging symbols): not released.
+  { name: "Arch package", match: /^galatsa-(?!debug-).*\.pkg\.tar\.zst$/ },
   { name: "portable edition for Linux", match: /portable-linux-.*\.tar\.gz$/ },
   { name: "installer for Windows", match: /windows-.*-setup\.exe$/ },
   { name: "portable edition for Windows", match: /portable-windows-.*\.zip$/ },
