@@ -28,12 +28,15 @@ on:
       - "scripts/files-outside.ts"
       - ".github/workflows/desktop-packages.yml"
   workflow_dispatch:
+  # The release (release.yml) builds the packages with this.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A fixed name: called from release.yml, github.workflow is the caller's.
+  group: desktop-packages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
