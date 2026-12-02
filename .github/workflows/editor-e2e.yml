@@ -53,6 +53,11 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # The PDF export's tests read its files with qpdf and pdftotext.
+      - name: Install qpdf and poppler (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -70,7 +75,7 @@ jobs:
           /text-edit.spec.ts /text-styles.spec.ts /text-visual.spec.ts /colors.spec.ts
           /guides.spec.ts /recovery.spec.ts /language.spec.ts /shell.spec.ts
           /path-editing.spec.ts /routes.spec.ts /presentation.spec.ts /frame-styles.spec.ts
-          /text-edit-more.spec.ts /guide.spec.ts /text-engines.spec.ts /standalone-player.spec.ts /export.spec.ts /library.spec.ts /export-images.spec.ts /export-html.spec.ts /file-size.spec.ts
+          /text-edit-more.spec.ts /guide.spec.ts /text-engines.spec.ts /standalone-player.spec.ts /export.spec.ts /library.spec.ts /export-images.spec.ts /export-html.spec.ts /export-pdf.spec.ts /file-size.spec.ts
           --project=chromium --project=editor-firefox --project=editor-webkit
 
       # The production build without a network, its manifest and a new
@@ -97,6 +102,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+
+      # The PDF export's tests read its files with qpdf and pdftotext.
+      - name: Install qpdf and poppler (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

@@ -47,6 +47,11 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      # The PDF export's tests read its files with qpdf and pdftotext.
+      - name: Install qpdf and poppler (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y qpdf poppler-utils
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
