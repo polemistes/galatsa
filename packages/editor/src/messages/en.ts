@@ -303,6 +303,32 @@ export default {
   "guide.present.exit":
     "End with {exit}. In full screen, the first press leaves full screen, and the next one ends the presentation.",
   // Between keys that do the same thing: "A, B or C".
+  "guide.share": "Taking it along and sharing it",
+  "guide.share.html":
+    "{export} gives the presentation as one HTML file. It plays in any browser, without Galatsa and without a network.",
+  "guide.share.formats":
+    "There are also PDF, pictures (PNG and JPG) and SVG drawings of one slide, a whole path, what is selected, or the whole canvas.",
+  "guide.share.copy":
+    "A copy to share makes the image files smaller, so the file is easier to send.",
+  "guide.share.file":
+    "{save} saves the presentation as a .galatsa file, which can be opened again here or on another machine.",
+  "guide.library": "My presentations",
+  "guide.library.start":
+    "{library} shows every presentation stored here, with a search, folders and tags.",
+  "guide.library.templates":
+    "{templateSave} makes a template of a presentation. Under {templates} you make a new presentation from it.",
+  "guide.library.versions":
+    "Galatsa keeps earlier versions while you work. In {versions} you can look at one, open it as a copy, or restore it.",
+  "guide.library.reusables":
+    "In {reusables} you keep elements and frames you use often, and drag them into any presentation. There you can also take from another presentation.",
+  "guide.app": "The app",
+  "guide.app.what":
+    "The desktop app for Linux, Windows and macOS keeps presentations as files and in a library folder, and opens a .galatsa file with a double click.",
+  "guide.app.screens":
+    "With two screens, the presentation goes to the other screen by itself when you press {present}, and the notes open on the screen you sit at. Under {screen} in the notes you change screens.",
+  "guide.app.screenName": "The audience's screen",
+  "guide.app.portable":
+    "The portable edition can be on a memory stick. It keeps the presentations in the folder beside the program, and leaves nothing behind on the machine.",
   "guide.and": ", ",
   "guide.or": " or ",
   "guide.offer.label": "Tip",

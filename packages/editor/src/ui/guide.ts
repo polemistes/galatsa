@@ -38,7 +38,7 @@ export interface GuideLine {
 }
 
 export interface GuideSection {
-  readonly id: "canvas" | "paths" | "present";
+  readonly id: "canvas" | "paths" | "present" | "share" | "library" | "app";
   readonly heading: string;
   readonly lines: readonly GuideLine[];
 }
@@ -150,6 +150,15 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     mouse: t("editor:settings.navigation.mouse"),
     trackpad: t("editor:settings.navigation.trackpad"),
     present: t("editor:present.label"),
+    export: t("editor:export.menu"),
+    save: t("editor:toolbar.save"),
+    library: t("editor:library.open"),
+    templates: t("editor:library.templates"),
+    templateSave: t("editor:library.templateSave"),
+    versions: t("editor:versions.title"),
+    reusables: t("editor:reusables.title"),
+    // As the notes' window names it (the player's "notes.screen").
+    screen: t("editor:guide.app.screenName"),
   };
 
   /**
@@ -243,12 +252,41 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     line("guide.present.exit", { exit: player("exit") }),
   );
 
+  // Taking it along and sharing it, the library, and the desktop app
+  // (F2-19): names of the interface, no keys.
+  const share = lines(
+    line("guide.share.html", {}, { export: names.export }),
+    line("guide.share.formats"),
+    line("guide.share.copy"),
+    line("guide.share.file", {}, { save: names.save }),
+  );
+
+  const library = lines(
+    line("guide.library.start", {}, { library: names.library }),
+    line(
+      "guide.library.templates",
+      {},
+      { templateSave: names.templateSave, templates: names.templates },
+    ),
+    line("guide.library.versions", {}, { versions: names.versions }),
+    line("guide.library.reusables", {}, { reusables: names.reusables }),
+  );
+
+  const app = lines(
+    line("guide.app.what"),
+    line("guide.app.screens", {}, { present: names.present, screen: names.screen }),
+    line("guide.app.portable"),
+  );
+
   return {
     navigation,
     sections: [
       { id: "canvas", heading: "editor:guide.canvas", lines: canvas },
       { id: "paths", heading: "editor:guide.paths", lines: paths },
       { id: "present", heading: "editor:guide.present", lines: present },
+      { id: "share", heading: "editor:guide.share", lines: share },
+      { id: "library", heading: "editor:guide.library", lines: library },
+      { id: "app", heading: "editor:guide.app", lines: app },
     ],
   };
 }

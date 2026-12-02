@@ -59,7 +59,14 @@ test("the quick guide in English: offered on an empty canvas, its parts and keys
     "The canvas",
     "Paths",
     "Presenting",
+    "Taking it along and sharing it",
+    "My presentations",
+    "The app",
   ]);
+  // The new parts name the interface as it is.
+  await expect(
+    dialog.locator('[data-line="editor:guide.library.versions"]'),
+  ).toContainText("In Version history you can look at one");
   // The default navigation is the mouse, and the guide says what that does.
   await expect(dialog).toHaveAttribute("data-navigation", "mouse");
   await expect(dialog.locator('[data-line="editor:guide.canvas.pan.mouse"]')).toHaveText(
@@ -129,6 +136,9 @@ test("the quick guide in Norwegian: from the toolbar and the command search, fol
     "Lerretet",
     "Stier",
     "Presentasjon",
+    "Ta med og del",
+    "Mine presentasjoner",
+    "Appen",
   ]);
   await expect(
     dialog.locator('[data-line="editor:guide.canvas.navigation.mouse"]'),

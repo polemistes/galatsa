@@ -301,6 +301,32 @@ export default {
   "guide.present.exit":
     "Avslutt med {exit}. I fullskjerm går det første trykket ut av fullskjerm, og det neste avslutter.",
   // Between keys that do the same thing: "A, B or C".
+  "guide.share": "Ta med og del",
+  "guide.share.html":
+    "{export} gir presentasjonen som én HTML-fil. Den spilles av i en hvilken som helst nettleser, uten Galatsa og uten nett.",
+  "guide.share.formats":
+    "Der finnes også PDF, bildefiler (PNG og JPG) og SVG-tegninger av ett bilde, en hel sti, det som er valgt, eller hele lerretet.",
+  "guide.share.copy":
+    "En kopi til deling gjør bildefilene mindre, så fila blir lettere å sende.",
+  "guide.share.file":
+    "{save} lagrer presentasjonen som en .galatsa-fil, som kan åpnes igjen her eller på en annen maskin.",
+  "guide.library": "Mine presentasjoner",
+  "guide.library.start":
+    "{library} viser alle presentasjonene som er lagret her, med søk, mapper og merkelapper.",
+  "guide.library.templates":
+    "{templateSave} gjør en presentasjon til en mal. Under {templates} lager du en ny presentasjon fra den.",
+  "guide.library.versions":
+    "Galatsa tar vare på tidligere utgaver mens du arbeider. I {versions} kan du se på en, åpne den som kopi eller gjenopprette den.",
+  "guide.library.reusables":
+    "I {reusables} tar du vare på elementer og rammer du bruker ofte, og drar dem inn i hvilken som helst presentasjon. Der kan du også hente fra en annen presentasjon.",
+  "guide.app": "Appen",
+  "guide.app.what":
+    "Skrivebordsappen for Linux, Windows og macOS lagrer presentasjonene som filer og i en bibliotekmappe, og åpner en .galatsa-fil med dobbeltklikk.",
+  "guide.app.screens":
+    "Med to skjermer går presentasjonen til den andre skjermen av seg selv når du trykker {present}, og notatene åpnes på skjermen du sitter ved. Under {screen} i notatene bytter du skjerm.",
+  "guide.app.screenName": "Publikums skjerm",
+  "guide.app.portable":
+    "Den bærbare utgaven kan ligge på en minnepinne. Den har presentasjonene i mappa ved siden av programmet, og lar ingenting ligge igjen på maskina.",
   "guide.and": ", ",
   "guide.or": " eller ",
   "guide.offer.label": "Tips",
