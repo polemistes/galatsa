@@ -14,6 +14,8 @@
 // - given: started with a file on the command line, that file is open.
 // - work: a presentation made and stored, then the script kills the app.
 // - recover: the next start offers that work.
+// - keep: a value (GALATSA_CHECK_VALUE) put in localStorage, where the page
+//   keeps its settings; kept: the next start reads it there.
 
 import { invoke } from "@tauri-apps/api/core";
 import type { EditorApp } from "@galatsa/editor";
@@ -135,6 +137,19 @@ async function recover(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
+const KEPT_KEY = "galatsa.check.kept";
+
+async function keep(): Promise<Record<string, unknown>> {
+  const value = await invoke<string | null>("check_value");
+  if (value === null) throw new Error("GALATSA_CHECK_VALUE is not set");
+  localStorage.setItem(KEPT_KEY, value);
+  // Where the app keeps the settings itself (the portable edition on macOS),
+  // the write is on its way; wait for it.
+  await (globalThis as { __galatsaSettingsSaved?: Promise<unknown> })
+    .__galatsaSettingsSaved;
+  return { ok: localStorage.getItem(KEPT_KEY) === value, value };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   try {
     switch (check) {
@@ -172,6 +187,12 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       }
       case "recover":
         await report(await recover(app));
+        return;
+      case "keep":
+        await report(await keep());
+        return;
+      case "kept":
+        await report({ ok: true, value: localStorage.getItem(KEPT_KEY) });
         return;
       default:
         await report({ ok: false, error: `unknown check ${check}` });
