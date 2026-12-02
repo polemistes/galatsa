@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Installation and the portable edition on Windows and macOS
+# (docs/adr/0041-windows-macos.md), on GitHub's clean machines:
+#
+# - Windows: the installer (NSIS, for the current user, no administrator)
+#   installed silently; the installed app runs its checks
+#   (scripts/desktop-check.ts); the file type and the Start menu entry are
+#   there; the uninstaller removes it. Then the portable edition, on a
+#   machine without Galatsa: without WebView2 it says so; with it, and with
+#   the network blocked for the program, it runs its checks, and what it
+#   wrote outside its folder is listed and must be nothing of its own.
+# - macOS: the disk image mounted and Galatsa.app copied to Applications;
+#   the file type in the app; the installed app runs its checks. Then the
+#   portable edition, the same way as on Windows.
+#
+# The builds are kept as the run's artifacts. Nothing is published here.
+
+name: desktop-packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "scripts/desktop-check.ts"
+      - "scripts/files-outside.ts"
+      - ".github/workflows/desktop-packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows (installer, portable edition)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the app and the installer
+        working-directory: apps/desktop
+        run: pnpm exec tauri build --ci --bundles nsis
+      - name: Make the portable edition
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe out/galatsa-windows-x86_64-setup.exe
+          ./apps/desktop/packaging/portable-windows/make-portable.ps1 apps/desktop/src-tauri/target/release/galatsa.exe out
+          Get-ChildItem out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: galatsa-windows-packages
+          path: out/
+          retention-days: 30
+
+      - name: Install it
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath out/galatsa-windows-x86_64-setup.exe -ArgumentList "/S"
+          $exe = Get-ChildItem -Recurse -Filter galatsa.exe "$env:LOCALAPPDATA" -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+          if (-not $exe) { throw "galatsa.exe is not installed" }
+          "Installed: $($exe.FullName)"
+          "GALATSA_INSTALLED=$($exe.FullName)" >> $env:GITHUB_ENV
+          "File type:"
+          reg query "HKCU\Software\Classes\.galatsa" /s
+          if ($LASTEXITCODE -ne 0) { throw "no file type for .galatsa" }
+          $menu = Get-ChildItem -Recurse -Filter "Galatsa.lnk" "$env:APPDATA\Microsoft\Windows\Start Menu" -ErrorAction SilentlyContinue
+          if (-not $menu) { throw "no Start menu entry" }
+          "Start menu: $($menu.FullName)"
+      - name: Start the installed app and run its checks
+        run: node scripts/desktop-check.ts "$env:GALATSA_INSTALLED"
+        shell: pwsh
+      - name: Uninstall it
+        shell: pwsh
+        run: |
+          $folder = Split-Path $env:GALATSA_INSTALLED
+          Start-Process -Wait -FilePath (Join-Path $folder "uninstall.exe") -ArgumentList "/S"
+          # The uninstaller copies itself away and returns at once.
+          for ($i = 0; $i -lt 60 -and (Test-Path $env:GALATSA_INSTALLED); $i++) { Start-Sleep 1 }
+          if (Test-Path $env:GALATSA_INSTALLED) { throw "still installed" }
+          "Uninstalled."
+
+      - name: Portable, without WebView2, says so
+        shell: pwsh
+        run: |
+          Expand-Archive out/galatsa-portable-windows-x86_64.zip D:\portable
+          New-Item -ItemType Directory -Force D:\no-webview2 | Out-Null
+          # An empty folder as the runtime: what a machine without WebView2 sees.
+          $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = "D:\no-webview2"
+          $env:GALATSA_CHECK = "contract"
+          $p = Start-Process -PassThru -FilePath D:\portable\Galatsa\galatsa.exe `
+            -RedirectStandardError said.txt -NoNewWindow
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "did not see that WebView2 is missing" }
+          Get-Content said.txt
+          if ($p.ExitCode -eq 0) { throw "started without WebView2" }
+          if (-not (Select-String -Quiet -Path said.txt -Pattern "WebView2")) { throw "did not say why" }
+      - name: Portable, without network, nothing written outside its folder
+        shell: pwsh
+        run: |
+          # The program may not reach the network, nor its web view's processes.
+          $programs = @("D:\portable\Galatsa\galatsa.exe") + (Get-ChildItem -Recurse -Filter msedgewebview2.exe `
+            "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView" -ErrorAction SilentlyContinue).FullName
+          foreach ($program in $programs) {
+            "Offline: $program"
+            New-NetFirewallRule -DisplayName "galatsa offline" -Direction Outbound -Action Block -Program $program | Out-Null
+          }
+          node scripts/files-outside.ts snapshot before.json "$env:USERPROFILE" "$env:ProgramData"
+          node scripts/desktop-check.ts D:\portable\Galatsa\galatsa.exe --portable
+          if ($LASTEXITCODE -ne 0) { throw "the checks failed" }
+          node scripts/files-outside.ts snapshot after.json "$env:USERPROFILE" "$env:ProgramData"
+          node scripts/files-outside.ts compare before.json after.json
+          if ($LASTEXITCODE -ne 0) { throw "written outside its folder" }
+          Get-ChildItem -Recurse D:\portable\Galatsa\galatsa-data | Select-Object -First 40 FullName
+
+  macos:
+    name: macOS (disk image, portable edition)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Add Rust targets
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: pnpm install --frozen-lockfile
+      - name: Build the app and the disk image
+        working-directory: apps/desktop
+        run: pnpm exec tauri build --ci --target universal-apple-darwin --bundles app,dmg
+      - name: Make the portable edition
+        run: |
+          bundle=apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+          mkdir -p out
+          cp "$bundle"/dmg/*.dmg out/galatsa-macos-universal.dmg
+          sh apps/desktop/packaging/portable-macos/make-portable.sh "$bundle/macos/Galatsa.app" out
+          ls -l out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: galatsa-macos-packages
+          path: out/
+          retention-days: 30
+
+      - name: Install it
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /Volumes/galatsa out/galatsa-macos-universal.dmg
+          ls -la /Volumes/galatsa
+          ditto /Volumes/galatsa/Galatsa.app /Applications/Galatsa.app
+          hdiutil detach /Volumes/galatsa
+          ls /Applications/Galatsa.app/Contents/MacOS
+          echo "File type:"
+          plutil -extract CFBundleDocumentTypes json -o - /Applications/Galatsa.app/Contents/Info.plist | tee types.json
+          grep -q galatsa types.json
+          codesign --verify --verbose /Applications/Galatsa.app
+      - name: Start the installed app and run its checks
+        run: |
+          program=$(ls /Applications/Galatsa.app/Contents/MacOS/* | head -1)
+          node scripts/desktop-check.ts "$program"
+      - name: Remove it
+        run: rm -rf /Applications/Galatsa.app
+
+      - name: Portable, nothing written outside its folder
+        run: |
+          mkdir -p /tmp/portable
+          ditto -x -k out/galatsa-portable-macos-universal.zip /tmp/portable
+          program=$(ls /tmp/portable/Galatsa/Galatsa.app/Contents/MacOS/* | head -1)
+          node scripts/files-outside.ts snapshot before.json "$HOME" --skip "$HOME/work"
+          node scripts/desktop-check.ts "$program" --portable
+          node scripts/files-outside.ts snapshot after.json "$HOME" --skip "$HOME/work"
+          node scripts/files-outside.ts compare before.json after.json
+          find /tmp/portable/Galatsa/galatsa-data | head -40
+      # Gatekeeper may run a downloaded app from a random place (App
+      # Translocation); the program must still find galatsa-data. Whether
+      # GitHub's machines let an unsigned quarantined app start at all is
+      # not known, so this step only reports.
+      - name: Portable, translocated (report only)
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          mkdir -p /tmp/quarantined
+          ditto -x -k out/galatsa-portable-macos-universal.zip /tmp/quarantined
+          xattr -w -r com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" /tmp/quarantined/Galatsa
+          spctl --status || true
+          open -n --env GALATSA_CHECK=contract --env GALATSA_CHECK_OUT=/tmp/translocated.json \
+            /tmp/quarantined/Galatsa/Galatsa.app
+          for i in $(seq 1 120); do test -f /tmp/translocated.json && break; sleep 1; done
+          ps ax | grep -i "[g]alatsa" || true
+          cat /tmp/translocated.json
+          find /tmp/quarantined/Galatsa/galatsa-data
+          test -d /tmp/quarantined/Galatsa/galatsa-data/library

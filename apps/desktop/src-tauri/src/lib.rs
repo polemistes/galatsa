@@ -12,14 +12,18 @@
 //!
 //! The data folder, in order: `GALATSA_DATA_DIR` (the library is its `library` folder); a folder
 //! `galatsa-data` next to the program (the portable edition: the program
-//! and its library move together); the system's folder for app data.
+//! and its library move together; on macOS next to `Galatsa.app`, see
+//! `place.rs`); the system's folder for app data.
 //!
 //! The app makes no network requests: the page is in the program, and its
 //! content security policy allows no other origin.
 
 mod memory;
+mod place;
 mod remembered;
 mod store;
+#[cfg(windows)]
+mod webview_check;
 
 use serde::Serialize;
 use std::collections::HashSet;
@@ -64,9 +68,8 @@ fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     if std::env::args().any(|a| a == "--measure") {
         return Ok(std::env::temp_dir().join(format!("galatsa-measure-{}", std::process::id())));
     }
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|d| d.join(PORTABLE_DIR)))
+    if let Some(dir) = place::program_folder()
+        .map(|d| d.join(PORTABLE_DIR))
         .filter(|d| d.is_dir())
     {
         return Ok(dir);
@@ -517,6 +520,11 @@ fn check_report(app: AppHandle, result: String, exit: bool) -> Result<(), String
 }
 
 pub fn run() {
+    #[cfg(windows)]
+    if !webview_check::webview_present() {
+        webview_check::tell_missing();
+        std::process::exit(1);
+    }
     tauri::Builder::default()
         // First: a second start hands its files to this one and ends.
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
