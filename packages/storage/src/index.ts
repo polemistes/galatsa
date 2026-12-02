@@ -101,3 +101,10 @@ export {
   type StorageOptions,
   type StoredDocument,
 } from "./storage.ts";
+export {
+  LIBRARY_NAME_MAX,
+  libraryName,
+  libraryTags,
+  type LibraryInfo,
+} from "./layout.ts";
+export type { Reusable, ReusableContent } from "./reusables.ts";

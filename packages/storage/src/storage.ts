@@ -42,12 +42,16 @@ import { FRAME_KIND, decodeFrame } from "./frame.ts";
 import {
   DOC_PREFIX,
   decodeInfo,
+  decodeLibraryInfo,
   decodeSession,
   encodeJson,
   groupKeys,
   keys,
+  libraryName,
+  libraryTags,
   randomId,
   sha256,
+  type LibraryInfo,
   type SessionRecord,
   type SlotInfo,
   type SlotKeys,
@@ -71,6 +75,17 @@ import {
   type SessionContext,
   type SessionStart,
 } from "./session.ts";
+import {
+  addReusable,
+  deleteReusable,
+  findReusableAsset,
+  listReusables,
+  readReusable,
+  renameReusable,
+  reusablePicture,
+  type Reusable,
+  type ReusableContent,
+} from "./reusables.ts";
 
 export interface StorageOptions {
   backend: StorageBackend;
@@ -118,6 +133,12 @@ export interface StoredDocument {
   unsavedToFile: boolean;
   /** A picture of it is stored (`thumbnail`). */
   thumbnail: boolean;
+  /** Its folder in the library; "" for none. */
+  folder: string;
+  /** Its tags in the library. */
+  tags: string[];
+  /** A template (docs/adr/0044-library-part-2.md). */
+  template: boolean;
 }
 
 /**
@@ -146,6 +167,12 @@ export interface PresentationLibrary {
    * file, no content, not open). Returns their slots.
    */
   tidy(): Promise<string[]>;
+  /** Puts a presentation in a folder ("" for none), gives it tags, or makes it a template or not. */
+  setLibraryInfo(slot: string, change: Partial<LibraryInfo>): Promise<boolean>;
+  /** A template made of a presentation: a copy, marked as a template. Its slot, or null. */
+  saveAsTemplate(slot: string, init?: { title?: string }): Promise<string | null>;
+  /** A new presentation from a template: an independent copy, not a template. Its slot, or null. */
+  newFromTemplate(slot: string, init?: { title?: string }): Promise<string | null>;
 }
 
 /** Work a session left behind when its program stopped without closing it. */
@@ -518,6 +545,42 @@ export class DocumentStorage implements PresentationLibrary {
     }
   }
 
+  async setLibraryInfo(slot: string, change: Partial<LibraryInfo>): Promise<boolean> {
+    try {
+      if ((await this.backend.list(keys.checkpoints(slot))).length === 0) return false;
+      const now = decodeLibraryInfo(
+        await this.backend.read(keys.library(slot)).catch(() => undefined),
+      );
+      const next: LibraryInfo = {
+        folder: change.folder !== undefined ? libraryName(change.folder) : now.folder,
+        tags: change.tags !== undefined ? libraryTags(change.tags) : now.tags,
+        template: change.template ?? now.template,
+      };
+      await this.backend.write(keys.library(slot), encodeJson(next));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async saveAsTemplate(
+    slot: string,
+    init: { title?: string } = {},
+  ): Promise<string | null> {
+    const to = await this.duplicate(slot, init);
+    if (to === null) return null;
+    if (await this.setLibraryInfo(to, { template: true })) return to;
+    await this.#removeSlot(to).catch(() => false);
+    return null;
+  }
+
+  async newFromTemplate(
+    slot: string,
+    init: { title?: string } = {},
+  ): Promise<string | null> {
+    return this.duplicate(slot, init);
+  }
+
   /**
    * Removes the stored documents nothing was ever added to: no title, no
    * file (opened, saved or downloaded), no records of any kind (elements,
@@ -532,6 +595,9 @@ export class DocumentStorage implements PresentationLibrary {
       const { info, document } = entry;
       if (
         entry.sessions.length > 0 ||
+        entry.document.template ||
+        entry.document.folder !== "" ||
+        entry.document.tags.length > 0 ||
         info.title.trim() !== "" ||
         info.fileName !== null ||
         info.downloadedAt !== null ||
@@ -600,7 +666,71 @@ export class DocumentStorage implements PresentationLibrary {
       const previews = await readPreviews(this.backend, slot, id).catch(() => []);
       return { bytes, previews };
     }
-    return null;
+    // A reusable's images (docs/adr/0044-library-part-2.md).
+    const bytes = await findReusableAsset(this.backend, id).catch(() => undefined);
+    return bytes !== undefined ? { bytes, previews: [] } : null;
+  }
+
+  /**
+   * A stored document's content (its JSON form), read without opening it:
+   * no session, nothing written. Null if it cannot be read. For taking
+   * frames and elements from another presentation (docs/adr/0044).
+   */
+  async readDocument(slot: string): Promise<DocumentSnapshot | null> {
+    const loaded = await this.#load(slot);
+    if (!("doc" in loaded)) return null;
+    try {
+      return toSnapshot(loaded.doc);
+    } catch {
+      return null;
+    } finally {
+      loaded.doc.destroy();
+    }
+  }
+
+  // --- Reusables (docs/adr/0044-library-part-2.md) -------------------------
+
+  /** The reusables, the newest first. */
+  reusables(): Promise<Reusable[]> {
+    return listReusables(this.backend);
+  }
+
+  /** Keeps elements and frames as a reusable, with the bytes of their images. */
+  async addReusable(input: {
+    name: string;
+    fragment: unknown;
+    assets: ReadonlyMap<AssetId, Uint8Array>;
+    picture: Uint8Array | null;
+  }): Promise<Reusable | null> {
+    try {
+      return await addReusable(this.backend, {
+        ...input,
+        now: this.#ctx.scheduler.now(),
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  readReusable(id: string): Promise<ReusableContent | null> {
+    return readReusable(this.backend, id);
+  }
+
+  reusablePicture(id: string): Promise<Uint8Array | null> {
+    return reusablePicture(this.backend, id);
+  }
+
+  renameReusable(id: string, name: string): Promise<boolean> {
+    return renameReusable(this.backend, id, name).catch(() => false);
+  }
+
+  async deleteReusable(id: string): Promise<boolean> {
+    try {
+      await deleteReusable(this.backend, id);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // --- Internals ------------------------------------------------------------
@@ -824,10 +954,19 @@ export class DocumentStorage implements PresentationLibrary {
     );
     // Every description and session record at once, and the locks asked once
     // for every session: listing reads nothing else.
-    const [infos, records] = await Promise.all([
+    const [infos, libraries, records] = await Promise.all([
       Promise.all(
         slots.map(async (entry) =>
           decodeInfo(await this.backend.read(keys.info(entry.slot))),
+        ),
+      ),
+      Promise.all(
+        slots.map(async (entry) =>
+          entry.library
+            ? decodeLibraryInfo(
+                await this.backend.read(keys.library(entry.slot)).catch(() => undefined),
+              )
+            : decodeLibraryInfo(undefined),
         ),
       ),
       Promise.all(
@@ -873,6 +1012,9 @@ export class DocumentStorage implements PresentationLibrary {
             info.fileName !== null &&
             (unsaved || info.unsavedToFile || info.savedToFileAt === null),
           thumbnail: entry.thumbnail,
+          folder: libraries[i]!.folder,
+          tags: libraries[i]!.tags,
+          template: libraries[i]!.template,
         },
         info,
         keys: entry,
