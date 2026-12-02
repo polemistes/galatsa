@@ -224,13 +224,66 @@ export interface ExportInput {
    * its default.
    */
   readonly options: ExportOptionValues;
-  readonly assets: { get(id: AssetId): Promise<Uint8Array | undefined> };
+  readonly assets: ExportAssets;
   /**
    * The name the user chose for the export, without the file type's
    * extension (since 1.21), for an exporter of several files to name them
    * after. The host gives it; absent in an older host.
    */
   readonly name?: string;
+}
+
+/**
+ * A stored reduced version of an image asset (since 1.22; docs/adr/0012):
+ * its size in pixels and its encoding.
+ */
+export interface AssetVersion {
+  readonly width: number;
+  readonly height: number;
+  readonly mediaType: string;
+}
+
+/**
+ * The asset bytes an exporter may read: only those of assets the purged
+ * document refers to.
+ */
+export interface ExportAssets {
+  /** The asset's own bytes (the original). */
+  get(id: AssetId): Promise<Uint8Array | undefined>;
+  /**
+   * The stored reduced versions of an image, smallest first, without the
+   * original (since 1.22). Absent where the host keeps none; empty for an
+   * asset without them.
+   */
+  versions?(id: AssetId): Promise<readonly AssetVersion[]>;
+  /** The bytes of one of `versions` (since 1.22). */
+  version?(id: AssetId, version: AssetVersion): Promise<Uint8Array | undefined>;
+}
+
+/**
+ * One file of the fonts the program ships (since 1.22), as a page's
+ * `@font-face` rule describes it: an exporter that puts fonts in what it
+ * writes takes the files it needs.
+ */
+export interface FontFile {
+  /** The family, as the renderer names it ("Noto Sans"). */
+  readonly family: string;
+  /** As CSS's font-weight ("400", "700"). */
+  readonly weight: string;
+  /** "normal" or "italic". */
+  readonly style: string;
+  /** The characters the file has, as CSS's unicode-range; absent for all. */
+  readonly unicodeRange?: string;
+  /** The file's media type ("font/woff2"). */
+  readonly mediaType: string;
+  /** Reads the file. */
+  bytes(): Promise<Uint8Array>;
+}
+
+/** The fonts the program ships (since 1.22). */
+export interface ProgramFonts {
+  /** Every file of the bundled fonts. */
+  files(): Promise<readonly FontFile[]>;
 }
 
 /**
@@ -351,6 +404,8 @@ export interface ExportContext extends TransferContext {
   readonly renderBands?: BandRenderer;
   /** Present with `render` (since 1.19). */
   readonly limits?: RenderLimits;
+  /** The program's font files, where the host can read them (since 1.22). */
+  readonly fonts?: ProgramFonts;
 }
 
 export interface ExporterDefinition {
@@ -377,6 +432,12 @@ export interface ExporterDefinition {
    * through `ExportOutput.write`. `fileType` is then the type of each file.
    */
   readonly output?: "file" | "files";
+  /**
+   * The finished file's size is shown before it is saved (since 1.22): the
+   * host waits for the user to choose Save instead of saving at once. For
+   * files whose size the user cannot guess (a presentation with its images).
+   */
+  readonly sizeBeforeSave?: boolean;
   /**
    * Writes the export. Rejects with CancelledError when cancelled. Nothing it
    * wrote reaches a file unless it resolves.

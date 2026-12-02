@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Speech bubble: the box, with rounded corners when asked for, and a tail to a
 // tip that is usually outside the box. The tail comes out of the edge the tip

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Message catalogs and bundles. A catalog is the messages of one namespace in one
 // language: a flat object from key to message text. A bundle holds the catalogs of

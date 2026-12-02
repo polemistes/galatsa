@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The text of the slide shown, for those who cannot see the canvas: a canvas
 // is invisible to screen readers, so the player keeps the text of the slide

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Text of the shape extension (namespace "galatsa.shape"). "kind.<kind>" names
 // a shape kind (and its drawing tool); "param.<key>" names a property only

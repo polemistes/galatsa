@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Text layout: rich text broken into lines once per text box, at a reference
 // size, and drawn with fillText at its size on screen. See docs/adr/0004 and

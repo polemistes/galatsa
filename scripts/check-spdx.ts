@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Checks that every source file in the repository carries the SPDX license header:
-// AGPL-3.0-or-later under packages/server, GPL-3.0-or-later everywhere else. The files are listed with git, so ignored files (node_modules, dist, and
-// agent worktrees under .claude/) are skipped, and no list of exclusions is needed.
+// AGPL-3.0-or-later under packages/server, GPL-3.0-or-later everywhere else. The files of
+// the player that an exported presentation carries name the program's license with the
+// player exception, "GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0"
+// (LICENSES/), which is accepted wherever GPL-3.0-or-later is; which files must carry it
+// is checked against the built player (scripts/lib/viewer-bundle.test.ts). The files are
+// listed with git, so ignored files (node_modules, dist, and agent worktrees under
+// .claude/) are skipped, and no list of exclusions is needed.
 // Rules for each file type are in scripts/lib/spdx.ts.
 //
 // Usage: node scripts/check-spdx.ts   (or `pnpm check:spdx`)
@@ -11,7 +16,12 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expectedHeader, hasSpdxHeader, needsHeader } from "./lib/spdx.ts";
+import {
+  expectedHeader,
+  hasPlayerException,
+  hasSpdxHeader,
+  needsHeader,
+} from "./lib/spdx.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -36,6 +46,7 @@ function main(): void {
   const candidates = listFiles().filter(needsHeader);
   const missing: string[] = [];
   let checked = 0;
+  let withException = 0;
 
   for (const file of candidates) {
     let content: string;
@@ -46,6 +57,7 @@ function main(): void {
     }
     checked += 1;
     if (!hasSpdxHeader(file, content)) missing.push(file);
+    else if (hasPlayerException(file, content)) withException += 1;
   }
 
   if (checked === 0) {
@@ -64,7 +76,10 @@ function main(): void {
     process.exit(1);
   }
 
-  console.log(`SPDX check passed: ${checked} source files have the license header.`);
+  console.log(
+    `SPDX check passed: ${checked} source files have the license header ` +
+      `(${withException} with the player exception).`,
+  );
 }
 
 main();

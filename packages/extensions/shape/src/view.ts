@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // @galatsa/extension-shape/view: the viewing part of the shape extension, what
 // the renderer and the player need to draw shapes. Nothing reachable from here

@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The HTML export without a browser: what goes into the page (the document,
+// the image versions by quality, the fonts the text uses), that nothing in
+// the document can end its element, the notice and the fonts' licence,
+// cancellation, and what cannot be read. Opening the file in browsers is
+// tests/e2e/export-html.spec.ts.
+
+import ofl from "@fontsource/noto-sans-mono/LICENSE?raw";
+import type { AssetId, DocumentSnapshot, Element } from "@galatsa/core";
+import {
+  CancelledError,
+  type AssetVersion,
+  type Cancellation,
+  type ExportAssets,
+  type ExportContext,
+  type FontFile,
+} from "@galatsa/extension-api/editing";
+import { htmlComment, partBytes, readPlayerData } from "@galatsa/player/embed";
+import { describe, expect, it } from "vitest";
+import { covers, fontFilesFor, unicodeRanges, writePresentation } from "./html.ts";
+import { PRESENTATION_HTML, chosenQuality, presentationExporter } from "./index.ts";
+import { FONT_COPYRIGHT, FONT_LICENCE, SOURCE_URL, notice } from "./notice.ts";
+
+const PICTURE = `sha256-${"ab".repeat(32)}` as AssetId;
+const SMALL = `sha256-${"cd".repeat(32)}` as AssetId;
+const HOSTILE =
+  '</script><script>window.__pwned = 1</script><!-- <img src=x onerror="window.__pwned = 2">  ';
+
+function base(type: string, data: Record<string, unknown>, size = { w: 400, h: 300 }) {
+  return {
+    type,
+    typeVersion: 1,
+    parent: null,
+    order: "a0",
+    pos: { x: 0, y: 0, space: null },
+    rebase: null,
+    name: "",
+    locked: false,
+    rev: { s: 1 },
+    deleted: {},
+    dissolved: false,
+    purged: false,
+    refs: [],
+    ext: {},
+    data,
+    size,
+    rot: 0,
+  } as unknown as Element;
+}
+
+function presentation(title = "Prøve"): DocumentSnapshot {
+  return {
+    schemaVersion: 1,
+    minReaderVersion: 1,
+    id: "d",
+    title,
+    settings: {},
+    elements: {
+      t: base("galatsa.text/text", {
+        text: {
+          $y: "text",
+          delta: [
+            { insert: "Hei " },
+            { insert: "αβ", attributes: { bold: true } },
+            { insert: `${HOSTILE}\n` },
+          ],
+        },
+        style: "body",
+      }),
+      i: base("galatsa.image/image", { asset: PICTURE, crop: null, opacity: 1 }),
+      s: base("galatsa.image/image", { asset: SMALL, crop: null, opacity: 1 }),
+    },
+    stops: {},
+    routes: {},
+    assets: {
+      [PICTURE]: { mediaType: "image/jpeg", byteLength: 9, width: 3000, height: 2000 },
+      [SMALL]: { mediaType: "image/png", byteLength: 3, width: 100, height: 50 },
+    },
+  } as DocumentSnapshot;
+}
+
+const VERSIONS: AssetVersion[] = [
+  { width: 512, height: 341, mediaType: "image/webp" },
+  { width: 256, height: 171, mediaType: "image/webp" },
+];
+
+function assets(fail = false): ExportAssets {
+  return {
+    get: (id) =>
+      Promise.resolve(
+        id === PICTURE
+          ? new Uint8Array(9).fill(7)
+          : id === SMALL
+            ? new Uint8Array([1, 2, 3])
+            : undefined,
+      ),
+    versions: (id) => Promise.resolve(id === PICTURE ? VERSIONS : []),
+    version: (_id, v) =>
+      fail && v.width === 512
+        ? Promise.resolve(undefined)
+        : Promise.resolve(new Uint8Array(v.width / 64)),
+  };
+}
+
+function font(
+  family: string,
+  weight: string,
+  style: string,
+  unicodeRange: string,
+  fill: number,
+): FontFile {
+  return {
+    family,
+    weight,
+    style,
+    unicodeRange,
+    mediaType: "font/woff2",
+    bytes: () => Promise.resolve(new Uint8Array(10).fill(fill)),
+  };
+}
+
+const LATIN = "U+0000-00FF, U+0131, U+2028-2029";
+const GREEK = "U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF";
+const FONTS: FontFile[] = [
+  font("Noto Sans", "400", "normal", LATIN, 1),
+  font("Noto Sans", "400", "normal", GREEK, 2),
+  font("Noto Sans", "700", "normal", LATIN, 3),
+  font("Noto Sans", "700", "normal", GREEK, 4),
+  font("Noto Sans", "400", "italic", LATIN, 5),
+  font("Noto Serif", "400", "normal", LATIN, 6),
+];
+
+const NOT_CANCELLED: Cancellation = { cancelled: false, onCancel: () => () => {} };
+
+async function write(
+  snapshot: DocumentSnapshot,
+  more: Partial<Parameters<typeof writePresentation>[0]> = {},
+) {
+  const chunks: Uint8Array[] = [];
+  const progress: (number | undefined)[] = [];
+  const result = await writePresentation({
+    snapshot,
+    quality: "reduced",
+    assets: assets(),
+    fonts: { files: () => Promise.resolve(FONTS) },
+    script: "window.player=1",
+    write: (chunk) => {
+      chunks.push(chunk);
+      return Promise.resolve();
+    },
+    cancellation: NOT_CANCELLED,
+    progress: (f) => progress.push(f),
+    ...more,
+  });
+  const page = new TextDecoder().decode(
+    chunks.reduce((all, c) => {
+      const out = new Uint8Array(all.length + c.length);
+      out.set(all);
+      out.set(c, all.length);
+      return out;
+    }, new Uint8Array()),
+  );
+  return { page, result, progress, chunks };
+}
+
+/** The page read as the player reads it: the JSON and the parts by number. */
+function read(page: string) {
+  const json =
+    /<script type="application\/json" id="galatsa-presentation">([^<]*)<\/script>/.exec(
+      page,
+    )?.[1];
+  const data = readPlayerData(json ?? null);
+  const part = (n: number) => {
+    const m = new RegExp(
+      `<script type="application/octet-stream" id="galatsa-part-${n}">([^<]*)</script>`,
+    ).exec(page);
+    return m === null ? null : partBytes(m[1]!);
+  };
+  return { data, part };
+}
+
+describe("the fonts' licence and the notice", () => {
+  it("carries the fonts' licence word for word", () => {
+    const [first, ...rest] = ofl.split("\n");
+    expect(FONT_COPYRIGHT).toBe(first);
+    expect(FONT_LICENCE).toBe(rest.join("\n").replace(/^\n+/, ""));
+    expect(FONT_LICENCE).toContain("SIL OPEN FONT LICENSE Version 1.1");
+  });
+
+  it("names the player's licence, the exception and its source, and fits in a comment", () => {
+    const text = notice(["Noto Sans"]);
+    expect(text).toContain("GNU General Public");
+    expect(text).toContain("Galatsa Player Exception");
+    expect(text).toContain(SOURCE_URL);
+    expect(text).toContain(FONT_COPYRIGHT);
+    expect(() => htmlComment(text)).not.toThrow();
+    // Without fonts, no font licence.
+    expect(notice([])).not.toContain("SIL Open Font License");
+  });
+});
+
+describe("fonts", () => {
+  it("reads unicode ranges, with wildcards", () => {
+    expect(unicodeRanges("U+0-FF, U+131, U+4??")).toEqual([
+      [0, 255],
+      [0x131, 0x131],
+      [0x400, 0x4ff],
+    ]);
+    expect(covers({ unicodeRange: GREEK }, "abc")).toBe(false);
+    expect(covers({ unicodeRange: GREEK }, "aβ")).toBe(true);
+    expect(covers({}, "x")).toBe(true);
+  });
+
+  it("takes of each face the files whose characters the text uses", () => {
+    const files = fontFilesFor(
+      [
+        { family: "Noto Sans", weight: "400", style: "normal", text: "Hei" },
+        { family: "Noto Sans", weight: "700", style: "normal", text: "αβ" },
+      ],
+      FONTS,
+    );
+    expect(files.map((f) => f.bytes)).toEqual([FONTS[0]!.bytes, FONTS[3]!.bytes]);
+  });
+});
+
+describe("the page", () => {
+  it("holds the document, the reduced versions and the fonts the text uses, and reads back", async () => {
+    const { page, result, progress } = await write(presentation());
+    const { data, part } = read(page);
+    expect(data.document.title).toBe("Prøve");
+    expect(Object.keys(data.document.elements).sort()).toEqual(["i", "s", "t"]);
+    // The picture: its reduced versions, smallest first, no original. The
+    // small image has none, so its original.
+    const picture = data.images.get(PICTURE)!;
+    expect(picture.map((l) => l.width)).toEqual([256, 512]);
+    expect(part(picture[0]!.part)).toEqual(new Uint8Array(4));
+    expect(part(picture[1]!.part)).toEqual(new Uint8Array(8));
+    const small = data.images.get(SMALL)!;
+    expect(small).toEqual([
+      { part: small[0]!.part, mediaType: "image/png", width: 100, height: 50 },
+    ]);
+    expect(part(small[0]!.part)).toEqual(new Uint8Array([1, 2, 3]));
+    // Regular: only Latin (the hostile text included). Bold: only "αβ", so
+    // only Greek. Italic and serif are not used.
+    expect(
+      data.fonts.map((f) => `${f.family} ${f.weight} ${f.style} ${part(f.part)![0]}`),
+    ).toEqual(["Noto Sans 400 normal 1", "Noto Sans 700 normal 4"]);
+    expect(result).toMatchObject({
+      missing: 0,
+      fonts: true,
+      fontFiles: 2,
+      imageParts: 3,
+    });
+    expect(progress.at(-1)).toBe(1);
+  });
+
+  it("keeps the originals too with full quality", async () => {
+    const { page } = await write(presentation(), { quality: "full" });
+    const { data, part } = read(page);
+    const picture = data.images.get(PICTURE)!;
+    expect(picture.map((l) => l.width)).toEqual([256, 512, 3000]);
+    expect(picture[2]!.mediaType).toBe("image/jpeg");
+    expect(part(picture[2]!.part)).toEqual(new Uint8Array(9).fill(7));
+    expect(chosenQuality({ images: "full" })).toBe("full");
+    expect(chosenQuality({ images: "other" })).toBe("reduced");
+  });
+
+  it("lets nothing in the document end its element or become markup", async () => {
+    const { page } = await write(presentation(HOSTILE));
+    // Script elements: the data, five parts and the player.
+    expect(page.match(/<script/g)).toHaveLength(7);
+    expect(page.match(/<\/script>/g)).toHaveLength(7);
+    expect(page).not.toContain("window.__pwned = 1</script>");
+    expect(page).not.toContain("<img");
+    expect(page.match(/<!--/g)).toHaveLength(1);
+    // The title as text, and the document read back as it was.
+    expect(page).toContain("<title>&lt;/script&gt;&lt;script&gt;");
+    expect(read(page).data.document.title).toBe(HOSTILE);
+    // The policy forbids every request.
+    expect(page).toContain("default-src &#39;none&#39;");
+  });
+
+  it("writes large parts in slices, and holds no part whole twice", async () => {
+    const big = new Uint8Array(1_000_000).map((_, i) => i % 251);
+    const { page, chunks } = await write(presentation(), {
+      quality: "full",
+      assets: {
+        ...assets(),
+        get: (id) => Promise.resolve(id === PICTURE ? big : new Uint8Array([1])),
+      },
+    });
+    const { data, part } = read(page);
+    expect(part(data.images.get(PICTURE)!.at(-1)!.part)).toEqual(big);
+    expect(Math.max(...chunks.map((c) => c.length))).toBeLessThan(300_000);
+  });
+
+  it("counts versions that cannot be read, and goes on", async () => {
+    const { page, result } = await write(presentation(), { assets: assets(true) });
+    expect(result.missing).toBe(1);
+    const { data, part } = read(page);
+    expect(part(data.images.get(PICTURE)![1]!.part)).toEqual(new Uint8Array());
+  });
+
+  it("says when the text has no fonts in the page", async () => {
+    const { result, page } = await write(presentation(), { fonts: undefined });
+    expect(result.fonts).toBe(false);
+    expect(read(page).data.fonts).toEqual([]);
+    expect(page).not.toContain("SIL Open Font License");
+  });
+
+  it("stops when cancelled", async () => {
+    let cancelled = false;
+    const cancellation: Cancellation = {
+      get cancelled() {
+        return cancelled;
+      },
+      onCancel: () => () => {},
+    };
+    let writes = 0;
+    await expect(
+      writePresentation({
+        snapshot: presentation(),
+        quality: "reduced",
+        assets: assets(),
+        fonts: undefined,
+        script: "1",
+        write: () => {
+          if (++writes === 3) cancelled = true;
+          return Promise.resolve();
+        },
+        cancellation,
+        progress: () => {},
+      }),
+    ).rejects.toBeInstanceOf(CancelledError);
+  });
+});
+
+describe("the exporter", () => {
+  it("exports the canvas with the player it is given, its size shown before saving", async () => {
+    const exporter = presentationExporter(() => Promise.resolve("window.player=2"));
+    expect(PRESENTATION_HTML).toBe("galatsa.export-html/presentation");
+    expect(exporter.scopes).toEqual(["canvas"]);
+    expect(exporter.sizeBeforeSave).toBe(true);
+    const chunks: Uint8Array[] = [];
+    const context: ExportContext = {
+      cancellation: NOT_CANCELLED,
+      progress: () => {},
+      fonts: { files: () => Promise.resolve(FONTS) },
+    };
+    const result = await exporter.write(
+      {
+        snapshot: presentation(),
+        scope: { kind: "canvas" },
+        options: { images: "reduced" },
+        assets: assets(true),
+      },
+      {
+        write: (c) => {
+          chunks.push(c);
+          return Promise.resolve();
+        },
+      },
+      context,
+    );
+    const page = chunks.map((c) => new TextDecoder().decode(c)).join("");
+    expect(page).toContain("<script>window.player=2</script>");
+    expect(result.notices).toEqual([
+      { message: "galatsa.export-html:notice.missing", values: { count: 1 } },
+    ]);
+  });
+});

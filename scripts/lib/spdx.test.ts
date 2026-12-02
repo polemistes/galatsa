@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { expectedHeader, hasSpdxHeader, needsHeader, SPDX_IDENTIFIER } from "./spdx.ts";
+import {
+  expectedHeader,
+  hasPlayerException,
+  hasSpdxHeader,
+  needsHeader,
+  playerHeader,
+  PLAYER_LICENSE,
+  SPDX_IDENTIFIER,
+  spdxIdentifier,
+} from "./spdx.ts";
 
 const line = `// ${SPDX_IDENTIFIER}`;
 const BOM = String.fromCharCode(0xfeff);
@@ -99,5 +108,29 @@ describe("hasSpdxHeader", () => {
     expect(expectedHeader("packages/server/public/index.html")).toBe(
       "<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->",
     );
+  });
+});
+
+describe("the player exception", () => {
+  const withException = `// ${spdxIdentifier(PLAYER_LICENSE)}`;
+
+  it("names the program's license with the exception, as an SPDX 3 addition", () => {
+    expect(PLAYER_LICENSE).toBe(
+      "GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0",
+    );
+    expect(playerHeader("packages/player/src/a.ts")).toBe(withException);
+    expect(playerHeader("a.css")).toBe(`/* ${spdxIdentifier(PLAYER_LICENSE)} */`);
+  });
+
+  it("is accepted wherever GPL-3.0-or-later is, and not in the AGPL server", () => {
+    expect(hasSpdxHeader("packages/renderer/src/a.ts", `${withException}\n`)).toBe(true);
+    expect(hasSpdxHeader("packages/server/src/a.ts", `${withException}\n`)).toBe(false);
+  });
+
+  it("is told apart from the plain header", () => {
+    expect(hasPlayerException("a.ts", `${withException}\nx`)).toBe(true);
+    expect(hasPlayerException("a.ts", `${BOM}${withException}\r\nx`)).toBe(true);
+    expect(hasPlayerException("a.ts", `${line}\nx`)).toBe(false);
+    expect(hasPlayerException("a.ts", `// x\n${withException}\n`)).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The renderer's copy of what it needs from the document: one node per element,
 // grouped by container, with the bounds of what each draws in its container's

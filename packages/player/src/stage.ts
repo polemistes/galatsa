@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The stage: what the audience sees. One renderer (docs/adr/0004) draws the
 // document through the camera, with the viewing parts of the extensions only.

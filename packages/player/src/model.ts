@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // What the player reads of a document: its routes, the steps of a route with
 // their names and notes, and the camera that shows a stop. The document model

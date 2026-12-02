@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Shared messages in English (namespace "common"). Keys must match nb.ts;
 // `pnpm check` compares them. Syntax: see ../message-format.ts.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Triangle: from a top point on the box's upper edge to the two lower corners.
 // The top point is in the middle by default (an isosceles triangle); at either

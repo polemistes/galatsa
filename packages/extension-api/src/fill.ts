@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Fills: one colour, or a gradient between two colours, straight (at an angle)
 // or round. One value for every field that fills an area (a shape's fill, a

@@ -63,7 +63,7 @@ The numbers the host uses, and why:
 
 ### What the next packages find here
 
-- **F2-03 (HTML)**: the scopes `"canvas"` or `"route"`, progress and cancellation as they are, and a stream of chunks that is held once. It needs, and the interface can take later without breaking anything: the stored reduced versions of an image (an optional `assets.versions?`), the program's font files to take subsets of (an optional `fonts` in the context), and the player's bundle (the exporter's own).
+- **F2-03 (HTML)**: the scopes `"canvas"` or `"route"`, progress and cancellation as they are, and a stream of chunks that is held once. It needs, and the interface can take later without breaking anything: the stored reduced versions of an image (an optional `assets.versions?`), the program's font files to take subsets of (an optional `fonts` in the context), and the player's bundle (the exporter's own). Built so in [0035](0035-html-export.md).
 - **F2-05 (pictures)**: `renderBands` and `PngWriter` for posters; a series of files needs more than one output. The intended shape is an optional `output: "files"` on the definition and an output with `file(name)`, which the host saves as a folder where the browser can (`showDirectoryPicker`, Chromium) or as one ZIP file elsewhere; additive, so it is F2-05's to build. "One per step" of a slide shown one at a time fits `hiddenAt(…, built)`.
 - **F2-04 (PDF)**: pictures through `render`; the library is the exporter's, loaded when it is used.
 - **F2-06 (quality)**: the dialog has the place for the choice and the size, under the format's options (the comment at the top of `ExportDialog.svelte`); the size of the finished file is already shown before it is saved when the save waits for a click.

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Camera arithmetic in float64. A container's space is a pure translation of its
 // parent's (frames and groups do not rotate or scale), so every space maps to

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // A small parser and formatter for a subset of ICU MessageFormat, the syntax that
 // translation tools understand. Supported:

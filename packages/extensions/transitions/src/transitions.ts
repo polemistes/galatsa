@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The built-in transitions: a flight along the path of van Wijk and Nuij with
 // a smooth start and stop, a cross-fade and a cut. The flight honours the

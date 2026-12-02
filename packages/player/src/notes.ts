@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Notes for the one who presents: a picture of what the audience sees at the
 // stop and of what the next press shows, the notes of the stop, the time and

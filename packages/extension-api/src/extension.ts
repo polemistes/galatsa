@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The viewing part of an extension manifest: who the extension is, what it
 // needs, its texts, and what a viewer needs from it (element types and

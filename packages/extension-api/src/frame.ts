@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // How a frame looks (docs/adr/0022-frame-styles.md): its style (none, a
 // rectangle, an ellipse or corner brackets), its fill, its outline and

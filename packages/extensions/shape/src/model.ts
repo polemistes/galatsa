@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The data of a shape element and how it is read. The keys and value ranges
 // here are part of the file format (docs/adr/0010-shapes.md, "Data"): change

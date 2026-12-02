@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The image files and fonts a page carries (data.ts), handed to the renderer:
 // the images as an `ImageSource` whose files are read from the page when the

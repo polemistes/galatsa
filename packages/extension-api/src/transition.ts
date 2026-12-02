@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Transitions: how the camera gets from one stop to the next, and the comfort
 // settings that keep camera motion from making viewers unwell. See

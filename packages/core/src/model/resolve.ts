@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Resolution: the pure function from the raw, merged document state to what is
 // shown. Concurrent edits can leave states that no single editor wrote: parent

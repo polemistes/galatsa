@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Fractional order keys for z-order, route entries and the list of routes.
 // Section 4 of docs/adr/0001-document-model-and-file-format.md.

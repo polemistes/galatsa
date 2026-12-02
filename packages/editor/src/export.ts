@@ -46,7 +46,7 @@ import {
   exportOptionValues,
   optionOffered,
   prepareSnapshotExport,
-  type AssetStore,
+  type ExportAssets,
   type Cancellation,
   type EditorHost,
   type ExporterDefinition,
@@ -55,6 +55,7 @@ import {
   type ExportScope,
   type ExportScopeKind,
   type Notice,
+  type ProgramFonts,
   type Registered,
 } from "@galatsa/extension-api/editing";
 import type { I18n, MessageValues } from "@galatsa/i18n";
@@ -70,6 +71,7 @@ import {
   type CollectedFile,
   type FolderPicker,
 } from "./export-files.ts";
+import { pageFonts } from "./export-fonts.ts";
 import { exportRender, type ExportRenderOptions } from "./export-render.ts";
 
 /** Where the dialog is. */
@@ -177,7 +179,7 @@ export interface ExportHost {
   readonly live: LiveResolver;
   readonly images?: ImageSource;
   /** Where the document's asset bytes are; null without a store (nothing to read). */
-  assets(): Pick<AssetStore, "get"> | null;
+  assets(): ExportAssets | null;
   mode(): Mode;
   selection(): readonly ElementId[];
   /** The part of the canvas the user sees, in root space. */
@@ -192,6 +194,8 @@ export interface ExportHost {
    * that a set is saved as one ZIP file through `pickTarget`.
    */
   readonly pickFolder?: FolderPicker | null;
+  /** The program's font files; default the page's (`pageFonts`), none without a page. */
+  readonly fonts?: ProgramFonts;
   /** For tests: the export renderer's options. */
   readonly renderOptions?: Partial<
     Pick<ExportRenderOptions, "tilePixels" | "tileSide" | "minTilePixels" | "limits">
@@ -716,6 +720,9 @@ export class ExportController {
           cancellation,
           ...this.#renderOptions,
         });
+    const fonts =
+      this.#host.fonts ??
+      (typeof document !== "undefined" ? pageFonts(document) : undefined);
     this.#lastProgress = -1;
     this.#set({ phase: "running", progress: undefined, problem: null, notices: [] });
     let notices: readonly Notice[];
@@ -757,6 +764,7 @@ export class ExportController {
         {
           cancellation,
           progress: (fraction) => this.#progress(fraction),
+          ...(fonts !== undefined ? { fonts } : {}),
           ...(render !== null
             ? {
                 render: render.render,
@@ -840,6 +848,8 @@ export class ExportController {
       count: 1,
       notices,
     });
+    // Its size first, where the format asks for that: the file waits for Save.
+    if (definition.sizeBeforeSave === true) return false;
     return this.save();
   }
 

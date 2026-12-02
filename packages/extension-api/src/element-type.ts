@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Element types, viewing part: what the renderer and the player need to draw an
 // element and find it under the pointer. The editing part (upgrades, references,

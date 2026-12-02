@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 // i18n-ignore-file: styles and element structure for laying text out; no text users read.
 
 // The browser's text layout (docs/adr/0011-text.md): rich text is laid out in

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The entry of the standalone player's script (vite.config.ts builds it into
 // one file): it shows the presentation the page carries. See app.ts and

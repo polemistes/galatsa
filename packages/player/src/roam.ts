@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Free roaming: the presenter moves the camera away from the route. Panning
 // and zooming are changes on screen (a nudge), so they can be laid over a

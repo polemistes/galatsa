@@ -6,6 +6,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, type Plugin } from "vite";
 import { workspaceConfig } from "../../vite.shared.ts";
 import { offline } from "./offline/plugin.ts";
+import { playerScript } from "./player-script/plugin.ts";
 
 /** The font packages whose files the page ships (packages/renderer/src/fonts.css). */
 const FONT_PACKAGES = ["noto-sans", "noto-serif", "noto-sans-mono"];
@@ -37,9 +38,11 @@ export default defineConfig(
     // offline(): the manifests, the icons and the service worker (docs/adr/0027).
     // The sample scene, which only tests and measurements open, is not kept
     // for use without a network.
+    // playerScript(): the standalone player for the HTML export.
     plugins: [
       svelte(),
       fontLicenses(),
+      playerScript(),
       offline({ leaveOut: (id) => id.endsWith("/src/sample-scene.ts") }),
     ],
     // The checkpoint worker is an ES module (it imports the file format).

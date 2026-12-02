@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The text box's data, the presentation's text styles, and how both are read
 // (docs/adr/0011-text.md, docs/adr/0023-text-styles.md). This is part of the

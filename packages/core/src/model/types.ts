@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Plain (JSON) form of a Galatsa document. This is what `document.json` in a file
 // holds, what viewers receive as a snapshot, and what the Yjs binding

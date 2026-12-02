@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The renderer: draws the resolved document through the camera on a Canvas 2D,
 // and answers where things are on screen. See docs/adr/0004 for the requirements

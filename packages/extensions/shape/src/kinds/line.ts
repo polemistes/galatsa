@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Line: a straight line along the middle of the box, from its left edge to its
 // right edge. The drawing tool makes the box as long as the drag and 0 high,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The standalone player: a page that carries a presentation (data.ts) and
 // this script shows it, with no editor, no storage of documents, no service
@@ -12,13 +12,9 @@
 // docs/adr/0030-the-standalone-player.md.
 
 import { OVERVIEW_PADDING, viewRegion, type RouteId } from "@galatsa/core";
-import { ViewHost, backgroundOf } from "@galatsa/extension-api";
-import { imageViewExtension } from "@galatsa/extension-image/view";
-import { shapeViewExtension } from "@galatsa/extension-shape/view";
-import { textViewExtension } from "@galatsa/extension-text/view";
+import { backgroundOf, type ViewHost } from "@galatsa/extension-api";
 import {
   DEFAULT_COMFORT_PREFERENCES,
-  transitionsExtension,
   type MotionPreference,
 } from "@galatsa/extension-transitions";
 import { createI18n, type I18n } from "@galatsa/i18n";
@@ -41,6 +37,7 @@ import {
   type PlayerData,
 } from "./data.ts";
 import { addEmbeddedFonts, embeddedImages } from "./resources.ts";
+import { standaloneViews } from "./views.ts";
 
 /** Where the presenter's choice of reduced motion is kept, under this key. */
 export const MOTION_CHOICE_KEY = "galatsa.player.motion";
@@ -126,17 +123,12 @@ interface Show {
   readonly parts: Parts;
 }
 
-/** The view extensions the player draws with: the program's element types and transitions. */
-function viewHost(i18n: I18n): ViewHost {
-  const host = new ViewHost({ i18n });
-  host.load([
-    transitionsExtension,
-    shapeViewExtension,
-    textViewExtension,
-    imageViewExtension,
-  ]);
-  return host;
-}
+/**
+ * How long a presentation waits for the page's fonts before it starts
+ * anyway: they are in the page and load in a moment, but a face the browser
+ * never settles must not keep the presentation from starting.
+ */
+export const FONT_WAIT_MS = 5000;
 
 /**
  * Starts the standalone player in a page: reads the presentation the page
@@ -200,11 +192,18 @@ export function runStandalone(
   }
 
   const parts = documentParts(doc);
-  const host = viewHost(i18n);
+  const host = standaloneViews(i18n);
   const show: Show = { data, host, source: sourceFromSnapshot(data.document), parts };
-  // The fonts load while the start screen is up; text drawn before they have
-  // come is drawn again when they are there (the renderer's font waiter).
-  void addEmbeddedFonts(data.fonts, parts, doc.fonts).then(() => {
+  // The fonts load while the start screen is up, and the presentation is
+  // drawn only once they have: a text drawn by its stored lines with a
+  // fallback font would show other letters stretched to the writer's widths
+  // until the fonts came (docs/adr/0032-same-text-everywhere.md).
+  let fontsLoaded = false;
+  const fontsReady = Promise.race([
+    addEmbeddedFonts(data.fonts, parts, doc.fonts).catch(() => 0),
+    new Promise((resolve) => win.setTimeout(resolve, FONT_WAIT_MS)),
+  ]).then(() => {
+    fontsLoaded = true;
     screen.dataset["fonts"] = "loaded";
   });
 
@@ -271,8 +270,18 @@ export function runStandalone(
   add("p", "gs-hint gs-keys", screen, t("start.keys"));
   add("p", "gs-hint gs-touch", screen, t("start.touch"));
 
+  let waiting = false;
   const start = (notes: boolean): void => {
-    if (state.player !== null) return;
+    if (state.player !== null || waiting) return;
+    if (!fontsLoaded) {
+      // Started before the fonts are there (a moment after the page opened).
+      waiting = true;
+      void fontsReady.then(() => {
+        waiting = false;
+        start(notes);
+      });
+      return;
+    }
     const { document: snapshot } = data;
     const choice = choices.get();
     // A presentation without a path starts with all the content in sight.

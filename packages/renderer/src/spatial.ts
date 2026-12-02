@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // A spatial index for the children of one container, in that container's local
 // coordinates: a hierarchy of uniform grids. An entry goes into the level whose

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // @galatsa/extension-image/view: the viewing part of the image extension, what
 // the renderer and the player need to draw images. An image element refers to

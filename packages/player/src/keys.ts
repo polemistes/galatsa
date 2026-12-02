@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // What a key does in a presentation. Presentation clickers are keyboards:
 // most send PageDown and PageUp, some the arrow keys, and their "blank

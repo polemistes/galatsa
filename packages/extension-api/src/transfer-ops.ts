@@ -28,6 +28,8 @@ import type { AnyElementView } from "./element-type.ts";
 import { availableIn, type Mode } from "./ids.ts";
 import {
   EXPORT_SCOPE_KINDS,
+  type AssetVersion,
+  type ExportAssets,
   type ExporterDefinition,
   type ExportInput,
   type ExportOption,
@@ -123,7 +125,7 @@ export function pasteImport(
  */
 export function prepareExport(
   doc: Y.Doc,
-  assets: { get(id: AssetId): Promise<Uint8Array | undefined> },
+  assets: ExportAssets,
   options: {
     readonly scope?: ExportScope;
     readonly options?: ExportOptionValues;
@@ -135,7 +137,7 @@ export function prepareExport(
 /** `prepareExport` of a snapshot of the document (since 1.19). */
 export function prepareSnapshotExport(
   live: DocumentSnapshot,
-  assets: { get(id: AssetId): Promise<Uint8Array | undefined> },
+  assets: ExportAssets,
   options: {
     readonly scope?: ExportScope;
     readonly options?: ExportOptionValues;
@@ -149,6 +151,19 @@ export function prepareSnapshotExport(
     options: options.options ?? {},
     assets: {
       get: (id) => (allowed.has(id) ? assets.get(id) : Promise.resolve(undefined)),
+      // Called as methods: a host's reader may use its own object.
+      ...(assets.versions !== undefined
+        ? {
+            versions: (id: AssetId) =>
+              allowed.has(id) ? assets.versions!(id) : Promise.resolve([]),
+          }
+        : {}),
+      ...(assets.version !== undefined
+        ? {
+            version: (id: AssetId, version: AssetVersion) =>
+              allowed.has(id) ? assets.version!(id, version) : Promise.resolve(undefined),
+          }
+        : {}),
     },
   };
 }

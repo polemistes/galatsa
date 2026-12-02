@@ -40,6 +40,7 @@ import {
 } from "@galatsa/extension-api";
 import type {
   AssetStore,
+  ExportAssets,
   CanvasPlace,
   CommandEnvironment,
   CommandOutcome,
@@ -155,7 +156,7 @@ export interface EditorOptions {
    * Where importers put the bytes of files that are dropped, pasted or picked
    * (`importFiles`); without it, files are not imported.
    */
-  readonly assetStore?: AssetStore;
+  readonly assetStore?: AssetStore & Pick<ExportAssets, "versions" | "version">;
   /**
    * Brings the bytes of assets a paste refers to into this document's store
    * (from another document of the program, which has them), and resolves to
@@ -187,7 +188,7 @@ export interface EditorOptions {
    */
   readonly exportOptions?: Pick<
     ExportHost,
-    "pickTarget" | "pickFolder" | "renderOptions" | "noRenderer"
+    "pickTarget" | "pickFolder" | "renderOptions" | "noRenderer" | "fonts"
   >;
 }
 
@@ -319,7 +320,7 @@ export class Editor {
   #focusCanvas: (() => void) | null = null;
   #presenter: Presenter | null = null;
   #presenting: { exit(): void } | null = null;
-  readonly #assetStore: AssetStore | null;
+  readonly #assetStore: (AssetStore & Pick<ExportAssets, "versions" | "version">) | null;
   readonly #adoptAssets: ((ids: readonly AssetId[]) => Promise<AssetId[]>) | null;
   /** Imports still running (`importFiles`). */
   #importing = 0;

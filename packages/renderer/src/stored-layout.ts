@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Line breaking stored with the text (docs/adr/0032-same-text-everywhere.md).
 // Browser engines break the same text at the same width in different places,

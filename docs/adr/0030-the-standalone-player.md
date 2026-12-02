@@ -94,7 +94,7 @@ To be put to the users:
 
 - **Not tried in Safari.** The gesture events are tested with events made by hand in Chromium, Firefox and (in GitHub) Playwright's WebKit, and the WebKit check runs the system's WebKitGTK; Safari on a Mac, an iPad and an iPhone is tried by the users after F2-03. Whether Safari also sends the wheel with Ctrl when the gesture events are prevented is not known here; the player handles both.
 - **What is remembered from a file** depends on the browser (see "Reduced motion remembered"); Safari not measured.
-- **The fonts are whole subsets** in the test pages (Latin, Latin Extended, Greek of every face, about a megabyte); only the characters the text uses is F2-03's.
+- **The fonts are whole subsets** in the test pages (Latin, Latin Extended, Greek of every face, about a megabyte). An exported file has only the faces and scripts its text uses, not only its characters: see [0035](0035-html-export.md).
 - **One version of an image per size**, as the page holds it; a picture zoomed in past the largest version is drawn from it.
 - **The text for screen readers** is plain text: no lists, no emphasis, nothing of shapes or images (they have no text, and an image has no description in the document yet). The editor's canvas has no mirror.
 - **Reading order** is a rule of thumb (top to bottom, a line left to right); a layout in columns is read across.

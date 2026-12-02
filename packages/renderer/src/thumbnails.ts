@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Thumbnails: small pictures of regions of the document, kept up to date as
 // the document changes, drawn with `renderRegion` (docs/adr/0018). The path
