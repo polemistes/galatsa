@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Writing a presentation as one HTML page with the standalone player
+// (docs/adr/0030-the-standalone-player.md, "Data in the page"): the document
+// for sharing as JSON, then each image version and font file as a part,
+// then the player. Written piece by piece as it is read: one part at a
+// time is held, in slices, so that a presentation with many large images is
+// never held whole in memory more than once (by the host, which keeps what
+// is written). See docs/adr/XXXX-html-export.md.
+
+import { referencedAssets, type AssetId, type DocumentSnapshot } from "@galatsa/core";
+import {
+  throwIfCancelled,
+  type AssetVersion,
+  type Cancellation,
+  type ExportAssets,
+  type FontFile,
+  type ProgramFonts,
+} from "@galatsa/extension-api/editing";
+import {
+  IMAGE_MEDIA_TYPES,
+  PART_ELEMENT_PREFIX,
+  base64,
+  dataElement,
+  fontsUsed,
+  htmlComment,
+  pageFrame,
+  type EmbeddedFont,
+  type EmbeddedImageLevel,
+  type FontUse,
+} from "@galatsa/player/embed";
+import { notice } from "./notice.ts";
+
+/** Which image versions the file carries. */
+export type ImageQuality = "reduced" | "full";
+
+/**
+ * The bytes of a part are written in slices of this many (a multiple of
+ * three, so that the slices' base64 joins without padding in between).
+ */
+export const SLICE_BYTES = 3 * 64 * 1024;
+
+/** The code point ranges of a CSS unicode-range ("U+0-FF, U+131, U+4??"). */
+export function unicodeRanges(range: string): [number, number][] {
+  const out: [number, number][] = [];
+  for (const part of range.split(",")) {
+    const m = /^\s*U\+([0-9a-f?]+)(?:-([0-9a-f]+))?\s*$/i.exec(part);
+    if (!m) continue;
+    const from = parseInt(m[1]!.replace(/\?/g, "0"), 16);
+    const to =
+      m[2] !== undefined ? parseInt(m[2], 16) : parseInt(m[1]!.replace(/\?/g, "f"), 16);
+    out.push([from, to]);
+  }
+  return out;
+}
+
+/** Whether a font file has any of the characters of `text`. */
+export function covers(file: Pick<FontFile, "unicodeRange">, text: string): boolean {
+  if (file.unicodeRange === undefined || file.unicodeRange.trim() === "") return true;
+  const ranges = unicodeRanges(file.unicodeRange);
+  for (const c of text) {
+    const code = c.codePointAt(0)!;
+    if (ranges.some(([from, to]) => code >= from && code <= to)) return true;
+  }
+  return false;
+}
+
+/** CSS's font-weight as the player reads it. */
+function weightOf(weight: string): string {
+  return weight === "normal" ? "400" : weight === "bold" ? "700" : weight;
+}
+
+/**
+ * The font files a presentation needs: of each face its text is drawn in,
+ * the files whose characters the text uses (the program's fonts come in
+ * parts by script, as the page loads them: Latin, Latin Extended, Greek and
+ * so on).
+ */
+export function fontFilesFor(
+  uses: readonly FontUse[],
+  files: readonly FontFile[],
+): FontFile[] {
+  return files.filter((file) =>
+    uses.some(
+      (use) =>
+        use.family === file.family &&
+        use.weight === weightOf(file.weight) &&
+        use.style === file.style &&
+        covers(file, use.text),
+    ),
+  );
+}
+
+/** One image version in the page, before its bytes are read. */
+interface ImagePart {
+  readonly asset: AssetId;
+  /** A stored reduced version, or null for the original. */
+  readonly version: AssetVersion | null;
+  readonly level: Omit<EmbeddedImageLevel, "part">;
+}
+
+/**
+ * The image versions of a presentation in the page, smallest first per
+ * image: the stored reduced versions, and the original with "full", for an
+ * image without reduced versions (too small to need them), and for SVG
+ * (drawn sharp at any size).
+ */
+export async function imagePartsFor(
+  snapshot: DocumentSnapshot,
+  assets: ExportAssets,
+  quality: ImageQuality,
+): Promise<ImagePart[]> {
+  const out: ImagePart[] = [];
+  for (const asset of [...referencedAssets(snapshot)].sort()) {
+    const info = Object.hasOwn(snapshot.assets, asset)
+      ? snapshot.assets[asset]
+      : undefined;
+    if (info === undefined || info.external !== undefined) continue;
+    if (!IMAGE_MEDIA_TYPES.includes(info.mediaType)) continue;
+    let versions: readonly AssetVersion[];
+    try {
+      versions = (await assets.versions?.(asset)) ?? [];
+    } catch {
+      versions = [];
+    }
+    const kept = versions
+      .filter(
+        (v) => IMAGE_MEDIA_TYPES.includes(v.mediaType) && v.width >= 1 && v.height >= 1,
+      )
+      .sort((a, b) => a.width - b.width);
+    for (const version of kept)
+      out.push({
+        asset,
+        version,
+        level: {
+          mediaType: version.mediaType,
+          width: version.width,
+          height: version.height,
+        },
+      });
+    const original =
+      quality === "full" || kept.length === 0 || info.mediaType === "image/svg+xml";
+    const { width, height } = info;
+    if (
+      original &&
+      typeof width === "number" &&
+      typeof height === "number" &&
+      width >= 1 &&
+      height >= 1
+    )
+      out.push({
+        asset,
+        version: null,
+        level: { mediaType: info.mediaType, width, height },
+      });
+  }
+  return out;
+}
+
+/** What `writePresentation` needs. */
+export interface PresentationInput {
+  readonly snapshot: DocumentSnapshot;
+  readonly quality: ImageQuality;
+  readonly assets: ExportAssets;
+  /** The program's fonts; without them the text is drawn in the viewer's. */
+  readonly fonts: ProgramFonts | undefined;
+  /** The standalone player's built script. */
+  readonly script: string;
+  write(chunk: Uint8Array): Promise<void>;
+  readonly cancellation: Cancellation;
+  progress(fraction: number | undefined): void;
+}
+
+/** What went into the page. */
+export interface PresentationResult {
+  /** Image versions that could not be read (written empty; the player draws other versions). */
+  readonly missing: number;
+  /** Whether the text has its fonts in the page (false when it needs some that could not be read). */
+  readonly fonts: boolean;
+  readonly fontFiles: number;
+  readonly imageParts: number;
+}
+
+/** Writes the page of a presentation, piece by piece. */
+export async function writePresentation(
+  input: PresentationInput,
+): Promise<PresentationResult> {
+  const { snapshot, cancellation } = input;
+  const encoder = new TextEncoder();
+  const text = (value: string): Promise<void> => input.write(encoder.encode(value));
+
+  // The fonts the text needs, and the image versions, numbered as parts.
+  const uses = fontsUsed(snapshot);
+  let files: readonly FontFile[] = [];
+  let fontsRead = true;
+  if (uses.length > 0) {
+    try {
+      files = input.fonts === undefined ? [] : await input.fonts.files();
+    } catch {
+      files = [];
+    }
+    fontsRead = files.length > 0;
+  }
+  const fontFiles = fontFilesFor(uses, files);
+  throwIfCancelled(cancellation);
+  const images = await imagePartsFor(snapshot, input.assets, input.quality);
+  throwIfCancelled(cancellation);
+
+  let part = 0;
+  const fonts: EmbeddedFont[] = fontFiles.map((file) => ({
+    part: part++,
+    family: file.family,
+    weight: weightOf(file.weight),
+    style: file.style,
+    ...(file.unicodeRange !== undefined ? { unicodeRange: file.unicodeRange } : {}),
+  }));
+  const levels: Record<string, EmbeddedImageLevel[]> = {};
+  for (const image of images)
+    (levels[image.asset] ??= []).push({ part: part++, ...image.level });
+
+  const families = [...new Set(fontFiles.map((f) => f.family))].sort();
+  const frame = await pageFrame({
+    title: snapshot.title,
+    script: input.script,
+    head: htmlComment(notice(families)),
+  });
+  const total = part + 1;
+  let done = 0;
+  const step = (): void => input.progress(++done / total);
+
+  await text(frame.start);
+  await text(`${dataElement({ document: snapshot, images: levels, fonts })}\n`);
+  let missing = 0;
+  let fontsMissing = 0;
+  const writePart = async (
+    number: number,
+    bytes: Uint8Array | undefined,
+    image: boolean,
+  ): Promise<void> => {
+    throwIfCancelled(cancellation);
+    if (bytes === undefined) {
+      if (image) missing += 1;
+      else fontsMissing += 1;
+    }
+    await text(
+      `<script type="application/octet-stream" id="${PART_ELEMENT_PREFIX}${number}">`,
+    );
+    const all = bytes ?? new Uint8Array();
+    for (let at = 0; at < all.length; at += SLICE_BYTES) {
+      await text(base64(all.subarray(at, at + SLICE_BYTES)));
+      throwIfCancelled(cancellation);
+    }
+    await text("</script>\n");
+    step();
+  };
+  const read = async (load: () => Promise<Uint8Array | undefined>) => {
+    try {
+      return await load();
+    } catch {
+      return undefined;
+    }
+  };
+  for (let i = 0; i < fontFiles.length; i++)
+    await writePart(i, await read(() => fontFiles[i]!.bytes()), false);
+  for (let i = 0; i < images.length; i++) {
+    const image = images[i]!;
+    const version = image.version;
+    const bytes = await read(() =>
+      version === null
+        ? input.assets.get(image.asset)
+        : (input.assets.version?.(image.asset, version) ?? Promise.resolve(undefined)),
+    );
+    await writePart(fontFiles.length + i, bytes, true);
+  }
+  throwIfCancelled(cancellation);
+  await text(frame.end);
+  step();
+  return {
+    missing,
+    fonts: fontsRead && fontsMissing === 0,
+    fontFiles: fontFiles.length,
+    imageParts: images.length,
+  };
+}

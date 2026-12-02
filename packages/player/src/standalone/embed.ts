@@ -163,3 +163,9 @@ export async function playerPage(parts: PageParts): Promise<string> {
 
 export { fontsUsed, type FontUse } from "./fonts-used.ts";
 export type { EmbeddedFont, EmbeddedImageLevel, PlayerDataJson } from "./data.ts";
+export {
+  IMAGE_MEDIA_TYPES,
+  PART_ELEMENT_PREFIX,
+  partBytes,
+  readPlayerData,
+} from "./data.ts";

@@ -22,7 +22,8 @@
       "@galatsa/source": "./src/standalone/embed.ts",
       "types": "./dist/standalone/embed.d.ts",
       "default": "./dist/standalone/embed.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "sideEffects": false,
   "files": [
