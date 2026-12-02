@@ -3,8 +3,9 @@
 // The PDF writer: a file qpdf finds sound (--check, strict), whose invisible
 // text pdftotext reads back, Norwegian and Greek letters included, with more
 // characters than one Type 3 font holds, and whose links lead to pages.
-// qpdf and pdftotext (poppler) must be installed in CI (GITHUB_ACTIONS);
-// elsewhere the tests that need them are skipped when they are missing.
+// qpdf and pdftotext (poppler) must be installed in CI on Linux
+// (GITHUB_ACTIONS); elsewhere the tests that need them are skipped when
+// they are missing.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +17,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { asciiString, buildPdf, num, type PdfPage } from "./pdf.ts";
 
 const has = (tool: string, arg: string) => spawnSync(tool, [arg]).status === 0;
-const inCi = process.env["GITHUB_ACTIONS"] === "true";
+const inCi = process.env["GITHUB_ACTIONS"] === "true" && process.platform === "linux";
 const QPDF = has("qpdf", "--version");
 const PDFTOTEXT = has("pdftotext", "-v");
 if (inCi && (!QPDF || !PDFTOTEXT))

@@ -107,37 +107,39 @@ async function withNotes(
   quality: number,
 ): Promise<{
   jpeg: Uint8Array;
-  lines: { text: string; y: number; size: number }[];
+  lines: { text: string; y: number; size: number; width: number }[];
   band: number;
 }> {
   const bitmap = await createImageBitmap(
     new Blob([jpeg as Uint8Array<ArrayBuffer>], { type: "image/jpeg" }),
   );
-  const band = Math.round(bitmap.height * NOTES_BAND);
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height + band);
+  // Read before close(): a closed bitmap's size is 0.
+  const { width, height } = bitmap;
+  const band = Math.round(height * NOTES_BAND);
+  const canvas = new OffscreenCanvas(width, height + band);
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
-  const size = Math.round(bitmap.width / 60);
+  const size = Math.round(width / 60);
   const margin = size * 1.5;
   ctx.fillStyle = "#1e293b";
   ctx.font = `${size}px "Noto Sans", sans-serif`;
   ctx.textBaseline = "alphabetic";
-  const lines: { text: string; y: number; size: number }[] = [];
-  let y = bitmap.height + margin + size;
+  const lines: { text: string; y: number; size: number; width: number }[] = [];
+  let y = height + margin + size;
   for (const paragraph of notes.split("\n")) {
     let line = "";
     for (const word of paragraph.split(/\s+/)) {
       const next = line === "" ? word : `${line} ${word}`;
       if (ctx.measureText(next).width > canvas.width - 2 * margin && line !== "") {
-        lines.push({ text: line, y, size });
+        lines.push({ text: line, y, size, width: ctx.measureText(line).width });
         y += size * 1.35;
         line = word;
       } else line = next;
     }
-    lines.push({ text: line, y, size });
+    lines.push({ text: line, y, size, width: ctx.measureText(line).width });
     y += size * 1.35;
   }
   for (const l of lines)
@@ -262,7 +264,7 @@ export const pdfExporter: ExporterDefinition = {
             x: l.size * 1.5 * s,
             y: pageHeight - l.y * s,
             size: l.size * s,
-            width: PAGE_WIDTH - 3 * l.size * s,
+            width: l.width * s,
           }));
       }
       const size = jpegSize(jpeg);

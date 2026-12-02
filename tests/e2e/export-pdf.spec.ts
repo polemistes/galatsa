@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The path as PDF (docs/adr/XXXX-pdf-export.md): three slides, the second
+// far from the first, a text in Norwegian and Greek, notes on the first;
+// exported from the export menu with the notes, saved, and read with qpdf
+// (strict check, the pages, the links) and pdftotext. The page count is the
+// slides plus the overview plus one page between; the text can be found;
+// the overview's numbers link to the slides' pages. Runs in "chromium" and
+// "editor-firefox"; needs qpdf and pdftotext (installed in CI).
+
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { WEB_PORT } from "./playwright.config.ts";
+
+const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
+
+interface DevEditor {
+  run(command: string, args?: unknown): { ok: boolean; value?: unknown };
+  services: { selection: { set(ids: string[]): void } };
+}
+
+async function run(page: Page, command: string, args: unknown): Promise<unknown> {
+  const result = await page.evaluate(
+    ([c, a]) => {
+      const editor = (
+        window as unknown as { galatsaDev: { editor(): DevEditor } }
+      ).galatsaDev.editor();
+      const r = editor.run(c as string, a);
+      return { ok: r.ok, value: r.value, text: JSON.stringify(r) };
+    },
+    [command, args] as const,
+  );
+  expect(result.ok, `${command}: ${result.text}`).toBe(true);
+  return result.value;
+}
+
+function saveOverPrivateFiles(): void {
+  const w = window as unknown as { showSaveFilePicker?: unknown };
+  if (typeof w.showSaveFilePicker !== "function") return;
+  w.showSaveFilePicker = async (options: { suggestedName: string }) => {
+    const root = await navigator.storage.getDirectory();
+    return root.getFileHandle(options.suggestedName, { create: true });
+  };
+}
+
+/** Exports the path as PDF with the notes; the saved file. */
+async function exportPdf(page: Page, testInfo: TestInfo): Promise<string> {
+  await page.locator('[data-id="editor/export-menu"]').click();
+  await page.getByRole("menuitem", { name: "The path as PDF" }).click();
+  const box = page.getByRole("dialog", { name: "Export" });
+  await expect(box).toBeVisible();
+  await box.getByRole("checkbox", { name: "The notes under each slide" }).check();
+  await box.locator('[data-id="export-file-name"]').fill("Talk");
+  await box.getByRole("button", { name: "Export" }).click();
+  await expect(box.locator('[data-id="export-ready"]')).toHaveText(
+    /“Talk\.pdf” is ready/,
+    {
+      timeout: 120_000,
+    },
+  );
+  const path = testInfo.outputPath("Talk.pdf");
+  const inPlace = await page.evaluate(
+    () =>
+      typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker ===
+      "function",
+  );
+  if (inPlace) {
+    await box.getByRole("button", { name: "Save …" }).click();
+    await expect(page.locator(".galatsa-ui")).toContainText("Exported to “Talk.pdf”.", {
+      timeout: 30_000,
+    });
+    const base64 = await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const f = await (await root.getFileHandle("Talk.pdf")).getFile();
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      let s = "";
+      for (let i = 0; i < bytes.length; i += 0x8000)
+        s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(s);
+    });
+    writeFileSync(path, Buffer.from(base64, "base64"));
+  } else {
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 30_000 }),
+      box.getByRole("button", { name: "Save …" }).click(),
+    ]);
+    await download.saveAs(path);
+  }
+  return path;
+}
+
+test("the path as PDF: overview, slides, a page between, notes, text to search, links", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.addInitScript(saveOverPrivateFiles);
+  await page.goto(URL);
+  await page.waitForFunction(
+    () =>
+      Boolean(
+        (
+          window as unknown as { galatsaDev?: { editor(): unknown } }
+        ).galatsaDev?.editor(),
+      ),
+    null,
+    { timeout: 90_000 },
+  );
+  // Slide 2 is far from slide 1 (a page between); slide 3 is near slide 2.
+  const frames: string[] = [];
+  for (const [x, fill] of [
+    [0, "#dc2626"],
+    [6000, "#16a34a"],
+    [7700, "#2563eb"],
+  ] as const) {
+    const id = (await run(page, "galatsa.basics/frame", {
+      rect: { x, y: 0, w: 1600, h: 900 },
+      style: "rect",
+    })) as string;
+    await run(page, "galatsa.basics/set-frame", { ids: [id], key: "fill", value: fill });
+    frames.push(id);
+  }
+  await run(page, "galatsa.text/insert", {
+    x: 100,
+    y: 100,
+    w: 1400,
+    scale: 1,
+    fontSize: 64,
+    parent: frames[0],
+    text: "Blåbærsyltetøy og καλημέρα",
+  });
+  const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
+    ids: frames,
+  })) as {
+    stop: string;
+  }[];
+  await run(page, "galatsa.routes/set-stop-notes", {
+    stop: added[0]!.stop,
+    text: "Husk å si hei på gresk: γειά σου",
+  });
+  await page.evaluate(() =>
+    (window as unknown as { galatsaDev: { editor(): DevEditor } }).galatsaDev
+      .editor()
+      .services.selection.set([]),
+  );
+
+  const path = await exportPdf(page, testInfo);
+  expect(readFileSync(path).subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  // A strict check of the structure (the criterion: qpdf --check).
+  expect(execFileSync("qpdf", ["--check", path], { encoding: "utf8" })).toContain(
+    "No syntax or stream encoding errors found",
+  );
+  // Overview, slide 1, the page between, slides 2 and 3.
+  const pages = [
+    ...execFileSync("qpdf", ["--show-pages", path], { encoding: "utf8" }).matchAll(
+      /^page (\d+): (\d+) 0 R/gm,
+    ),
+  ].map((m) => Number(m[2]));
+  expect(pages).toHaveLength(5);
+  // The page's text, with each run of white space as one space.
+  const text = (n: number) =>
+    execFileSync("pdftotext", ["-f", String(n), "-l", String(n), path, "-"], {
+      encoding: "utf8",
+    })
+      .replace(/\s+/g, " ")
+      .trim();
+  expect(text(2)).toContain("Blåbærsyltetøy og καλημέρα");
+  expect(text(2)).toContain("Husk å si hei på gresk: γειά σου");
+  expect(text(1)).toMatch(/1[\s\S]*2[\s\S]*3/);
+  // The overview's three numbers link to the slides' pages (2, 4 and 5).
+  const raw = readFileSync(path).toString("latin1");
+  const dests = [...raw.matchAll(/\/Dest \[(\d+) 0 R/g)]
+    .map((m) => Number(m[1]))
+    .sort((a, b) => a - b);
+  expect(dests).toEqual([pages[1]!, pages[3]!, pages[4]!].sort((a, b) => a - b));
+  expect(errors).toEqual([]);
+});
