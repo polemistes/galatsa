@@ -63,4 +63,16 @@ describe("waiting for fonts", () => {
     );
     expect(waiter.ready(['400 1000px "Noto Serif", serif'], "Γεια")).toBe(true);
   });
+
+  it("says when the loads it started have settled", async () => {
+    const { set } = faces({ latin: "loaded", greek: "unloaded" });
+    const waiter = documentFontWaiter(set, () => {});
+    expect(waiter.settled?.()).toBeNull();
+    expect(waiter.ready([FONT], "Γεια")).toBe(false);
+    const settled = waiter.settled?.();
+    expect(settled).toBeInstanceOf(Promise);
+    await settled;
+    expect(waiter.settled?.()).toBeNull();
+    expect(waiter.ready([FONT], "Γεια")).toBe(true);
+  });
 });

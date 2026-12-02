@@ -225,6 +225,12 @@ export interface ExportInput {
    */
   readonly options: ExportOptionValues;
   readonly assets: { get(id: AssetId): Promise<Uint8Array | undefined> };
+  /**
+   * The name the user chose for the export, without the file type's
+   * extension (since 1.21), for an exporter of several files to name them
+   * after. The host gives it; absent in an older host.
+   */
+  readonly name?: string;
 }
 
 /**
@@ -236,6 +242,16 @@ export interface ExportInput {
  */
 export interface ExportOutput {
   write(chunk: Uint8Array): Promise<void>;
+  /**
+   * Starts the next file of an export that may be several files (since
+   * 1.21): there only for an exporter whose `output` is "files", and then
+   * the only way to write (`write` itself refuses). `name` is the file's
+   * name with its extension, without a folder, unique within the export.
+   * The host saves one file as that file, and several in a folder where the
+   * browser can make one, else in one ZIP file; as for one file, nothing
+   * reaches a file unless the exporter resolves.
+   */
+  file?(name: string): ExportOutput;
 }
 
 /** A region of the document to draw (`hidden` since 1.19). */
@@ -271,6 +287,12 @@ export type RegionRenderer = (
   region: RegionRequest,
   image: RegionPicture & {
     readonly mediaType: "image/png" | "image/jpeg" | "image/webp";
+    /**
+     * For JPEG and WebP: from 0 to 1, as the browser's encoder takes it
+     * (since 1.21); the browser's default where it is missing. A JPEG is
+     * drawn over white, since it has no transparency.
+     */
+    readonly quality?: number;
   },
 ) => Promise<Uint8Array>;
 
@@ -349,6 +371,12 @@ export interface ExporterDefinition {
   readonly scopes: readonly ExportScopeKind[];
   /** Choices of its own that the dialog shows, in this order (since 1.19). */
   readonly options?: readonly ExportOption[];
+  /**
+   * "files": an export may be several files, each written through
+   * `ExportOutput.file` (since 1.21). Default "file": one file, written
+   * through `ExportOutput.write`. `fileType` is then the type of each file.
+   */
+  readonly output?: "file" | "files";
   /**
    * Writes the export. Rejects with CancelledError when cancelled. Nothing it
    * wrote reaches a file unless it resolves.

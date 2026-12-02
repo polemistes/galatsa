@@ -323,6 +323,7 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
       height: image.height,
       mediaType: image.mediaType,
       ...(image.transparent === true ? { transparent: true } : {}),
+      ...(image.quality !== undefined ? { quality: image.quality } : {}),
     });
     throwIfCancelled(options.cancellation);
     return bytes;

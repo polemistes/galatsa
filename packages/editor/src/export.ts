@@ -714,7 +714,15 @@ export class ExportController {
     if (this.#abort === abort) this.#abort = null;
     if (!this.isOpen) return false;
     if (collector.size === 0) {
-      this.#set({ phase: "choosing", problem: { message: EXPORT_MESSAGES.empty } });
+      // The exporter's own word on why, where it gave one.
+      const why = notices[0];
+      this.#set({
+        phase: "choosing",
+        problem:
+          why !== undefined
+            ? { message: why.message, ...(why.values ? { values: why.values } : {}) }
+            : { message: EXPORT_MESSAGES.empty },
+      });
       return false;
     }
     const name = withExtension(
