@@ -12,7 +12,7 @@
 // session (else the window shows on the user's screen).
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -31,10 +31,16 @@ interface Run {
   readonly log: string[];
 }
 
-function start(check: string, data: string, extra: Record<string, string> = {}): Run {
+function start(
+  check: string,
+  data: string,
+  extra: Record<string, string> = {},
+  args: string[] = [],
+): Run {
+  mkdirSync(data, { recursive: true });
   const out = join(data, `${check}.json`);
   const log: string[] = [];
-  const child = spawn(program!, [], {
+  const child = spawn(program!, args, {
     env: {
       ...process.env,
       GALATSA_DATA_DIR: join(data, "app"),
@@ -97,8 +103,13 @@ async function check(
   rmSync(data, { recursive: true, force: true, maxRetries: 5 });
 }
 
-async function plain(check: string, data: string, extra?: Record<string, string>) {
-  const run = start(check, data, extra);
+async function plain(
+  check: string,
+  data: string,
+  extra?: Record<string, string>,
+  args?: string[],
+) {
+  const run = start(check, data, extra, args);
   const outcome = await result(run);
   if (run.child.exitCode === null) run.child.kill();
   await ended(run.child);
@@ -110,6 +121,17 @@ await check("contract", (data) => plain("contract", data));
 await check("flow", (data) =>
   plain("flow", data, { GALATSA_CHECK_FILE: join(data, "Blåbær talk.galatsa") }),
 );
+await check("given", async (data) => {
+  // A file made by the flow, then given on the command line of a new start.
+  const file = join(data, "Given talk.galatsa");
+  const made = await plain("flow", data, { GALATSA_CHECK_FILE: file });
+  if (made["ok"] !== true) return made;
+  const opened = await plain("given", join(data, "second"), {}, [file]);
+  return {
+    ...opened,
+    ok: opened["ok"] === true && opened["file"] === "Given talk.galatsa",
+  };
+});
 await check("killed", async (data) => {
   const work = start("work", data);
   const made = await result(work);

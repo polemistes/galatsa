@@ -11,6 +11,7 @@
 //   the program's own save, changed, saved there again (in place, after the
 //   check that the file did not change elsewhere), then opened from the
 //   file: everything is there.
+// - given: started with a file on the command line, that file is open.
 // - work: a presentation made and stored, then the script kills the app.
 // - recover: the next start offers that work.
 
@@ -93,6 +94,12 @@ async function flow(app: EditorApp): Promise<Record<string, unknown>> {
   return { ok: JSON.stringify(saved) === JSON.stringify(reopened), saved, reopened };
 }
 
+/** Started with a file on the command line: that file is the open document. */
+async function given(app: EditorApp): Promise<Record<string, unknown>> {
+  const file = await until(() => app.state.document?.state.file);
+  return { ok: true, file, elements: elementTypes(app) };
+}
+
 async function work(app: EditorApp): Promise<Record<string, unknown>> {
   await makePresentation(app, "Work that was never saved as a file");
   const doc = await until(() => app.state.document);
@@ -118,6 +125,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "flow":
         await report(await flow(app));
+        return;
+      case "given":
+        await report(await given(app));
         return;
       case "work":
         await report(await work(app), false);
