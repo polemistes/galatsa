@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Runs the desktop app's checks (apps/desktop/src/check.ts) against a built
+// app, each in a fresh data folder: the store's contract, the main flow
+// (make, save as a file, change, save in place, open again), and a program
+// killed in the middle of its work whose next start offers that work.
+//
+// Usage: node scripts/desktop-check.ts <path to the built app's program>
+//
+// On Linux it needs a display: run it under xvfb-run, with
+// `env -u WAYLAND_DISPLAY GDK_BACKEND=x11` on a machine with a Wayland
+// session (else the window shows on the user's screen).
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const program = process.argv[2];
+if (program === undefined || !existsSync(program)) {
+  console.error("Usage: node scripts/desktop-check.ts <path to the built app>");
+  process.exit(2);
+}
+
+/** How long one check may take: a cold start of the web view in CI is slow. */
+const CHECK_MS = 180_000;
+
+interface Run {
+  readonly child: ChildProcess;
+  readonly out: string;
+  readonly log: string[];
+}
+
+function start(check: string, data: string, extra: Record<string, string> = {}): Run {
+  const out = join(data, `${check}.json`);
+  const log: string[] = [];
+  const child = spawn(program!, [], {
+    env: {
+      ...process.env,
+      GALATSA_DATA_DIR: join(data, "app"),
+      GALATSA_CHECK: check,
+      GALATSA_CHECK_OUT: out,
+      ...extra,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  child.stdout?.on("data", (b: Buffer) => log.push(b.toString()));
+  child.stderr?.on("data", (b: Buffer) => log.push(b.toString()));
+  return { child, out, log };
+}
+
+/** Waits for the check's result file; the result, or a failure with the app's output. */
+async function result(run: Run): Promise<Record<string, unknown>> {
+  const end = Date.now() + CHECK_MS;
+  while (Date.now() < end) {
+    if (existsSync(run.out)) {
+      try {
+        return JSON.parse(readFileSync(run.out, "utf8")) as Record<string, unknown>;
+      } catch {
+        // Written atomically, so a parse error is not a half file; try again.
+      }
+    }
+    if (run.child.exitCode !== null && !existsSync(run.out))
+      return { ok: false, error: `the app ended (${run.child.exitCode}) without a result` };
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  return { ok: false, error: "no result in time" };
+}
+
+async function ended(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  await new Promise<void>((done) => child.once("exit", () => done()));
+}
+
+const failures: string[] = [];
+
+async function check(name: string, body: (data: string) => Promise<Record<string, unknown>>) {
+  const data = mkdtempSync(join(tmpdir(), `galatsa-desktop-${name}-`));
+  const began = Date.now();
+  let outcome: Record<string, unknown>;
+  try {
+    outcome = await body(data);
+  } catch (error) {
+    outcome = { ok: false, error: String(error) };
+  }
+  const seconds = ((Date.now() - began) / 1000).toFixed(1);
+  console.log(`${outcome["ok"] === true ? "ok  " : "FAIL"} ${name} (${seconds} s) ${JSON.stringify(outcome)}`);
+  if (outcome["ok"] !== true) failures.push(name);
+  rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+}
+
+async function plain(check: string, data: string, extra?: Record<string, string>) {
+  const run = start(check, data, extra);
+  const outcome = await result(run);
+  if (run.child.exitCode === null) run.child.kill();
+  await ended(run.child);
+  if (outcome["ok"] !== true) outcome["log"] = run.log.join("").slice(-2000);
+  return outcome;
+}
+
+await check("contract", (data) => plain("contract", data));
+await check("flow", (data) =>
+  plain("flow", data, { GALATSA_CHECK_FILE: join(data, "Blåbær talk.galatsa") }),
+);
+await check("killed", async (data) => {
+  const work = start("work", data);
+  const made = await result(work);
+  // Killed, not closed: no chance to tidy up (SIGKILL; TerminateProcess on Windows).
+  work.child.kill("SIGKILL");
+  await ended(work.child);
+  if (made["ok"] !== true) return { ...made, log: work.log.join("").slice(-2000) };
+  const recovered = await plain("recover", data);
+  const offers = (recovered["offers"] as { slot: string }[] | undefined) ?? [];
+  return {
+    ok: recovered["ok"] === true && offers.some((o) => o.slot === made["slot"]),
+    made,
+    recovered,
+  };
+});
+
+if (failures.length > 0) {
+  console.error(`Failed: ${failures.join(", ")}`);
+  process.exit(1);
+}
+console.log("All desktop checks passed.");

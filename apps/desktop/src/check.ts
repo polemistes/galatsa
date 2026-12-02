@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Checks run inside the desktop app, for scripts/desktop-check.ts and the
+// desktop workflow in GitHub (docs/adr/XXXX-desktop-shell.md). The app is
+// started with GALATSA_CHECK=<check> and GALATSA_CHECK_OUT=<file>; the result
+// is written there as JSON ({ ok, ... }), and the app ends, except after
+// "work", where the script kills it.
+//
+// - contract: `checkBackendContract` against the store on the file system.
+// - flow: a presentation made, saved as the file GALATSA_CHECK_FILE through
+//   the program's own save, changed, saved there again (in place, after the
+//   check that the file did not change elsewhere), then opened from the
+//   file: everything is there.
+// - work: a presentation made and stored, then the script kills the app.
+// - recover: the next start offers that work.
+
+import { invoke } from "@tauri-apps/api/core";
+import type { EditorApp } from "@galatsa/editor";
+import { useFilePickers } from "@galatsa/storage";
+import { checkBackendContract } from "@galatsa/storage/testing";
+import { desktopBackend, pathTarget } from "./platform.ts";
+
+async function report(result: Record<string, unknown>, exit = true): Promise<void> {
+  await invoke("check_report", { result: JSON.stringify(result), exit });
+}
+
+async function until<T>(get: () => T | null | undefined, ms = 30_000): Promise<T> {
+  const end = performance.now() + ms;
+  for (;;) {
+    const value = get();
+    if (value !== null && value !== undefined) return value;
+    if (performance.now() > end) throw new Error("timed out");
+    await new Promise((done) => setTimeout(done, 50));
+  }
+}
+
+/** Live elements of the open document, by type. */
+function elementTypes(app: EditorApp): string[] {
+  const editor = app.state.editor;
+  if (editor === null) return [];
+  return [...editor.live.ids()]
+    .filter((id) => !editor.live.isGone(id))
+    .map((id) => editor.scene.element(id)?.type ?? "?")
+    .sort();
+}
+
+/** A new presentation with a frame, a text and a slide. */
+async function makePresentation(app: EditorApp, words: string): Promise<void> {
+  if (app.state.editor === null) await app.newPresentation();
+  const editor = await until(() => app.state.editor);
+  const run = (command: string, args: unknown) => {
+    const result = editor.run(command, args);
+    if (!result.ok) throw new Error(`${command}: ${JSON.stringify(result)}`);
+    return result.value;
+  };
+  const frame = run("galatsa.basics/frame", {
+    rect: { x: 0, y: 0, w: 1600, h: 900 },
+    style: "rect",
+  }) as string;
+  run("galatsa.text/insert", { x: 100, y: 100, w: 1200, scale: 1, parent: frame, text: words });
+  run("galatsa.routes/add-stops-from-elements", { ids: [frame] });
+}
+
+async function flow(app: EditorApp): Promise<Record<string, unknown>> {
+  const file = await invoke<string | null>("check_file");
+  if (file === null) throw new Error("GALATSA_CHECK_FILE is not set");
+  await makePresentation(app, "Blåbær og καλημέρα");
+  const doc = await until(() => app.state.document);
+  // The program's own save, to the check's file instead of a dialog.
+  useFilePickers({
+    open: async () => pathTarget(file),
+    save: async () => pathTarget(file),
+  });
+  const first = await doc.saveAsFile();
+  if (first === null || !first.ok) throw new Error(`save as: ${JSON.stringify(first)}`);
+  const editor = await until(() => app.state.editor);
+  editor.run("galatsa.text/insert", { x: 100, y: 500, text: "Second" });
+  const second = await doc.saveFile();
+  if (second === null || !second.ok)
+    throw new Error(`save in place: ${JSON.stringify(second ?? doc.state)}`);
+  const saved = elementTypes(app);
+  const opened = await app.openFile(pathTarget(file));
+  if (!opened.ok) throw new Error(`open: ${opened.problem.code}`);
+  await until(() => (app.state.editor !== editor ? app.state.editor : null));
+  const reopened = elementTypes(app);
+  return { ok: JSON.stringify(saved) === JSON.stringify(reopened), saved, reopened };
+}
+
+async function work(app: EditorApp): Promise<Record<string, unknown>> {
+  await makePresentation(app, "Work that was never saved as a file");
+  const doc = await until(() => app.state.document);
+  await doc.session.flush();
+  return { ok: true, slot: doc.session.slot, elements: elementTypes(app) };
+}
+
+async function recover(app: EditorApp): Promise<Record<string, unknown>> {
+  const offers = app.state.phase === "recovery" ? app.state.offers : [];
+  return {
+    ok: offers.length > 0,
+    phase: app.state.phase,
+    offers: offers.map((o) => ({ slot: o.slot, title: o.title })),
+  };
+}
+
+export async function runCheck(app: EditorApp, check: string): Promise<void> {
+  try {
+    switch (check) {
+      case "contract":
+        await checkBackendContract(desktopBackend(), "contract/");
+        await report({ ok: true });
+        return;
+      case "flow":
+        await report(await flow(app));
+        return;
+      case "work":
+        await report(await work(app), false);
+        return;
+      case "recover":
+        await report(await recover(app));
+        return;
+      default:
+        await report({ ok: false, error: `unknown check ${check}` });
+    }
+  } catch (error) {
+    await report({ ok: false, error: String(error) });
+  }
+}

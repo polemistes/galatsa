@@ -299,6 +299,15 @@ fn check_mode() -> Option<String> {
     env("GALATSA_CHECK")
 }
 
+/// The file a check saves to (GALATSA_CHECK_FILE), granted as if the user
+/// had chosen it.
+#[tauri::command]
+fn check_file(shared: State<'_, Shared>) -> Option<String> {
+    let file = env("GALATSA_CHECK").and(env("GALATSA_CHECK_FILE"))?;
+    shared.grant(Path::new(&file));
+    Some(file)
+}
+
 /// Writes a check's result to GALATSA_CHECK_OUT and, when asked, ends the app.
 #[tauri::command]
 fn check_report(app: AppHandle, result: String, exit: bool) -> Result<(), String> {
@@ -363,6 +372,7 @@ pub fn run() {
             set_fullscreen,
             is_fullscreen,
             check_mode,
+            check_file,
             check_report,
         ])
         .run(tauri::generate_context!())
