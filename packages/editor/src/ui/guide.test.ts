@@ -83,7 +83,14 @@ describe("the quick guide", () => {
     const { editor, t } = setup();
     const model = guideModel(editor, t);
     expect(model.navigation).toBe("mouse");
-    expect(model.sections.map((s) => s.id)).toEqual(["canvas", "paths", "present"]);
+    expect(model.sections.map((s) => s.id)).toEqual([
+      "canvas",
+      "paths",
+      "present",
+      "share",
+      "library",
+      "app",
+    ]);
     expect(read(lineOf(model, "guide.canvas.undo")!, t)).toBe(
       "Angre med [Ctrl+Z], og gjør om med [Ctrl+Skift+Z].",
     );

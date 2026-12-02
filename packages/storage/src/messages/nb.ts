@@ -47,7 +47,7 @@ export default {
   "notice.save-verify-failed":
     "«{name}» ble lagret, men da den ble lest tilbake, var innholdet et annet. Lagre igjen, eller velg et annet sted.",
   "notice.save-downloaded":
-    "«{name}» er gitt til nettleseren som en nedlasting. Galatsa kan ikke kontrollere at den kom fram, så presentasjonen regnes fortsatt som ikke lagret i fil. Se etter i mappen for nedlastinger.",
+    "«{name}» er gitt til nettleseren som en nedlasting. Galatsa kan ikke kontrollere at den kom fram, så presentasjonen regnes fortsatt som ikke lagret i fil. Se etter i mappa for nedlastinger.",
   "notice.save-download-failed":
     "Nedlastingen av «{name}» kunne ikke startes. Arbeidet ditt er fortsatt tatt vare på i Galatsa.",
   "notice.save-too-large":
