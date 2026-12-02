@@ -33,6 +33,8 @@ export const ICONS: { readonly [name: string]: string } = {
   remove: "M6 6l12 12M18 6L6 18",
   save: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
   export: "M12 15V3M7 8l5-5 5 5M4 13v8h16v-8",
+  // A clock with an arrow going back: the version history (docs/adr/0043).
+  history: "M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M12 8v4l3 2",
   "save-as": "M10 3v10M5 8l5 5 5-5M4 17v4h16v-4M18 3v6M15 6h6",
   dot: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   // The settings and the zoom controls on the canvas.

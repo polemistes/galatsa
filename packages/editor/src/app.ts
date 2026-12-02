@@ -354,6 +354,20 @@ export class EditorApp {
     return result;
   }
 
+  /**
+   * Opens an earlier version of the open document as a new presentation of
+   * its own (docs/adr/0043-version-history.md), in place of the open one,
+   * which is stored and closed as when another is opened. False if the copy
+   * could not be made or opened; the open document then stays.
+   */
+  async openVersionCopy(version: string, title: string): Promise<boolean> {
+    const document = this.#state.document;
+    if (document === null) return false;
+    const slot = await this.storage.copyVersion(document.session.slot, version, { title });
+    if (slot === null) return false;
+    return (await this.openStored(slot)).ok;
+  }
+
   /** Stores and closes the open document (if any), then shows the opened one. */
   async #replaceWith(
     result: Extract<OpenResult, { ok: true }>,

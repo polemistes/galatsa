@@ -8,12 +8,19 @@
 // edits made while it runs (someone else's, later). See
 // docs/adr/0015-presentation.md.
 
-import { Problems, envelopeField, type ElementId } from "@galatsa/core";
+import {
+  Problems,
+  envelopeField,
+  type DocumentSnapshot,
+  type ElementId,
+} from "@galatsa/core";
+import { backgroundOf } from "@galatsa/extension-api";
+import { assetsFromSnapshot, sceneFromSnapshot } from "@galatsa/renderer";
 import { roots, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import type { PresentationRequest } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
 import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
-import { mountPlayer, type MountedPlayer } from "@galatsa/player";
+import { mountPlayer, sourceFromSnapshot, type MountedPlayer } from "@galatsa/player";
 import type * as Y from "yjs";
 import { documentBackground } from "./background.ts";
 import type { Editor, Presenter } from "./editor.ts";
@@ -38,7 +45,10 @@ export function presentEditor(
   request: PresentationRequest,
   ended: () => void,
   settings: UserSettings,
+  version?: DocumentSnapshot,
 ): MountedPlayer {
+  if (version !== undefined)
+    return presentVersion(editor, parent, i18n, request, ended, settings, version);
   const doc = editor.doc;
   return mountPlayer(parent, {
     host: editor.host,
@@ -116,6 +126,40 @@ export function presentationWatch(
   };
 }
 
+/**
+ * Shows an earlier version of the document (docs/adr/0043-version-history.md)
+ * in the player, read only: over its snapshot, as a file is shown, with the
+ * images from the document's store (versions share them). Nothing it does
+ * reaches the document.
+ */
+function presentVersion(
+  editor: Editor,
+  parent: HTMLElement,
+  i18n: I18n,
+  request: PresentationRequest,
+  ended: () => void,
+  settings: UserSettings,
+  version: DocumentSnapshot,
+): MountedPlayer {
+  const images = editor.viewing.images;
+  return mountPlayer(parent, {
+    host: editor.host,
+    i18n,
+    source: sourceFromSnapshot(version),
+    scene: sceneFromSnapshot(version),
+    assets: assetsFromSnapshot(version),
+    ...(images !== undefined ? { images } : {}),
+    background: backgroundOf(version.settings),
+    ...(request.route !== undefined ? { route: request.route } : {}),
+    view: editor.camera,
+    navigation: settings.get(NAVIGATION_SETTING),
+    preferences: { ...DEFAULT_COMFORT_PREFERENCES, motion: settings.get(MOTION_SETTING) },
+    fullscreen: true,
+    mac: editor.platform.mac,
+    onExit: ended,
+  });
+}
+
 /** A presenter for `Editor.setPresenter`: presents in `parent`. */
 export function editorPresenter(
   editor: Editor,
@@ -123,6 +167,6 @@ export function editorPresenter(
   i18n: I18n,
   settings: UserSettings,
 ): Presenter {
-  return (request, ended) =>
-    presentEditor(editor, parent, i18n, request, ended, settings);
+  return (request, ended, version) =>
+    presentEditor(editor, parent, i18n, request, ended, settings, version);
 }

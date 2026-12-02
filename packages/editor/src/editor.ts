@@ -14,6 +14,7 @@ import {
   FRAME_TYPE,
   type AssetId,
   type CameraView,
+  type DocumentSnapshot,
   type ElementId,
   type Fragment,
   type LiveResolver,
@@ -225,6 +226,8 @@ export type EditorChange =
 export type Presenter = (
   request: PresentationRequest,
   ended: () => void,
+  /** An earlier version of the document to show instead (docs/adr/0043-version-history.md). */
+  version?: DocumentSnapshot,
 ) => { exit(): void } | null;
 
 /**
@@ -1662,8 +1665,11 @@ export class Editor {
     return this.#presenting;
   }
 
-  /** Starts presenting the document; false if it did not start. */
-  present(request: PresentationRequest = {}): boolean {
+  /**
+   * Starts presenting the document, or an earlier version of it (read only);
+   * false if it did not start.
+   */
+  present(request: PresentationRequest = {}, version?: DocumentSnapshot): boolean {
     if (this.#disposed || this.#presenter === null || this.#presenting !== null)
       return false;
     // A gesture left open would be drawn in the presentation and committed
@@ -1675,13 +1681,17 @@ export class Editor {
     let over = false;
     let running: { exit(): void } | null;
     try {
-      running = this.#presenter(request, () => {
-        if (over) return;
-        over = true;
-        this.#presenting = null;
-        this.focusCanvas();
-        this.#emit("presenting");
-      });
+      running = this.#presenter(
+        request,
+        () => {
+          if (over) return;
+          over = true;
+          this.#presenting = null;
+          this.focusCanvas();
+          this.#emit("presenting");
+        },
+        version,
+      );
     } catch (error) {
       // The player could not start (it leaves nothing in the page): say so.
       console.error(error);
