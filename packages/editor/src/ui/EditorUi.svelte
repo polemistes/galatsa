@@ -26,8 +26,10 @@
     START_PANEL_WIDTH_SETTING,
   } from "../user-settings.ts";
   import { BACKGROUND_DIALOG } from "../background.ts";
+  import AssetsDialog from "./AssetsDialog.svelte";
   import BackgroundDialog from "./BackgroundDialog.svelte";
   import CommandSearch from "./CommandSearch.svelte";
+  import { ASSETS_DIALOG } from "../assets-panel.ts";
   import { COMMAND_SEARCH, GUIDE, SAVE_REQUEST } from "../shell-commands.ts";
   import ExportDialog from "./ExportDialog.svelte";
   import GuideDialog from "./GuideDialog.svelte";
@@ -137,6 +139,17 @@
     );
   });
   const backgroundOpen = $derived(backgroundDialog?.current ?? false);
+
+  // The presentation's image files (docs/adr/XXXX-file-size.md), through the
+  // panel service.
+  const assetsDialog = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () =>
+      editor.services.panels.isOpen(ASSETS_DIALOG),
+    );
+  });
+  const assetsOpen = $derived(assetsDialog?.current ?? false);
 
   // The command search, opened by "Search for a command" (Mod+K, and its
   // button) through the panel service (docs/adr/0026).
@@ -410,6 +423,16 @@
       {editor}
       onclose={() => {
         editor.services.panels.close(BACKGROUND_DIALOG);
+        editor.focusCanvas();
+      }}
+    />
+  {/if}
+  {#if assetsOpen && shellEditor !== null}
+    {@const editor = shellEditor}
+    <AssetsDialog
+      {editor}
+      onclose={() => {
+        editor.services.panels.close(ASSETS_DIALOG);
         editor.focusCanvas();
       }}
     />

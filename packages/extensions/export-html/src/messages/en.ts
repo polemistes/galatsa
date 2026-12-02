@@ -9,8 +9,9 @@ export default {
     "Save the whole presentation as one HTML file that opens in a web browser, without Galatsa and without a network",
   "file-type": "HTML file",
   images: "Image files",
-  "images.reduced": "Reduced (smaller file)",
-  "images.full": "Full quality (the originals too)",
+  "images.full": "Full quality (the originals)",
+  "images.optimized": "Optimised (sharp on large screens)",
+  "images.small": "Small (sharp on a laptop)",
   "notice.missing":
     "{count, plural, one {# version of an image file could not be read and is missing from the file.} other {# versions of image files could not be read and are missing from the file.}}",
   "notice.no-fonts":

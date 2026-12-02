@@ -33,7 +33,9 @@ export {
 export {
   type MadePreview,
   type PreviewOptions,
+  type ReduceOptions,
   makeImagePreviews,
+  reduceImage,
   measureImage,
   previewSizes,
   PREVIEW_LARGEST,

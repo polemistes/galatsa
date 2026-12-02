@@ -407,4 +407,24 @@ export default {
     "Nettleseren lovet ikke å beholde dem. Lagre de viktige presentasjonene som filer.",
   "library.persist.granted":
     "Nettleseren har lovet å beholde presentasjonene som er lagret her.",
+  "assets.open": "Bildefiler i presentasjonen …",
+  "assets.open.description":
+    "Se hva som tar plass i fila, og rydd bort det som ikke brukes",
+  "assets.title": "Bildefiler i presentasjonen",
+  "assets.empty": "Presentasjonen har ingen bildefiler.",
+  "assets.total": "{count, plural, one {# fil} other {# filer}}, {size} til sammen.",
+  "assets.column.name": "Fil",
+  "assets.column.size": "Størrelse",
+  "assets.column.pixels": "Punkter",
+  "assets.column.used": "Vises av",
+  "assets.used": "{count, plural, =0 {brukes ikke} one {# element} other {# elementer}}",
+  "assets.unnamed": "Uten navn",
+  "assets.tidy": "Rydd …",
+  "assets.tidy.explain":
+    "Rydding fjerner slettet innhold og bildefiler som ingenting bruker, for godt. Det kan ikke angres, og angring glemmer det som kom før.",
+  "assets.tidy.confirm": "Rydd",
+  "assets.tidy.cancel": "Avbryt",
+  "assets.tidy.done":
+    "{assets, plural, =0 {Ingen bildefiler} one {# bildefil} other {# bildefiler}} og {elements, plural, =0 {ingen slettede elementer} one {# slettet element} other {# slettede elementer}} ble fjernet.",
+  "assets.close": "Lukk",
 };

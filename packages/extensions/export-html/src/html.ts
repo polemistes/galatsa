@@ -10,12 +10,15 @@
 
 import { referencedAssets, type AssetId, type DocumentSnapshot } from "@galatsa/core";
 import {
+  IMAGE_QUALITY_LEVELS,
   throwIfCancelled,
   type AssetVersion,
   type Cancellation,
   type ExportAssets,
   type FontFile,
+  type ImageQuality,
   type ProgramFonts,
+  type ReducedImage,
 } from "@galatsa/extension-api/editing";
 import {
   IMAGE_MEDIA_TYPES,
@@ -31,8 +34,8 @@ import {
 } from "@galatsa/player/embed";
 import { notice } from "./notice.ts";
 
-/** Which image versions the file carries. */
-export type ImageQuality = "reduced" | "full";
+/** Which image versions the file carries (docs/adr/XXXX-file-size.md). */
+export type { ImageQuality };
 
 /**
  * The bytes of a part are written in slices of this many (a multiple of
@@ -94,16 +97,28 @@ export function fontFilesFor(
 /** One image version in the page, before its bytes are read. */
 interface ImagePart {
   readonly asset: AssetId;
-  /** A stored reduced version, or null for the original. */
-  readonly version: AssetVersion | null;
+  /**
+   * Where its bytes come from: a stored reduced version, the original, or a
+   * smaller copy made for this export (kept as a blob until it is written).
+   */
+  readonly source:
+    | { readonly kind: "version"; readonly version: AssetVersion }
+    | { readonly kind: "original" }
+    | { readonly kind: "reduced"; readonly blob: Blob };
   readonly level: Omit<EmbeddedImageLevel, "part">;
 }
 
 /**
  * The image versions of a presentation in the page, smallest first per
- * image: the stored reduced versions, and the original with "full", for an
- * image without reduced versions (too small to need them), and for SVG
- * (drawn sharp at any size).
+ * image (docs/adr/XXXX-file-size.md):
+ *
+ * - "full": the stored reduced versions and the original;
+ * - "optimized", "small": the stored versions smaller than the level's
+ *   longest side, then a copy made at that side (`assets.reduced`), or the
+ *   original where the copy would not be smaller. Where the host cannot make
+ *   copies, the original if it is within the side, else the stored versions.
+ *
+ * SVG goes as it is (drawn sharp at any size).
  */
 export async function imagePartsFor(
   snapshot: DocumentSnapshot,
@@ -117,41 +132,80 @@ export async function imagePartsFor(
       : undefined;
     if (info === undefined || info.external !== undefined) continue;
     if (!IMAGE_MEDIA_TYPES.includes(info.mediaType)) continue;
+    const { width, height } = info;
+    if (
+      typeof width !== "number" ||
+      typeof height !== "number" ||
+      width < 1 ||
+      height < 1
+    )
+      continue;
+    const original = (): void => {
+      out.push({
+        asset,
+        source: { kind: "original" },
+        level: { mediaType: info.mediaType, width, height },
+      });
+    };
+    if (info.mediaType === "image/svg+xml") {
+      original();
+      continue;
+    }
     let versions: readonly AssetVersion[];
     try {
       versions = (await assets.versions?.(asset)) ?? [];
     } catch {
       versions = [];
     }
+    const cap = quality === "full" ? Infinity : IMAGE_QUALITY_LEVELS[quality].longSide;
     const kept = versions
       .filter(
-        (v) => IMAGE_MEDIA_TYPES.includes(v.mediaType) && v.width >= 1 && v.height >= 1,
+        (v) =>
+          IMAGE_MEDIA_TYPES.includes(v.mediaType) &&
+          v.width >= 1 &&
+          v.height >= 1 &&
+          Math.max(v.width, v.height) < cap,
       )
       .sort((a, b) => a.width - b.width);
     for (const version of kept)
       out.push({
         asset,
-        version,
+        source: { kind: "version", version },
         level: {
           mediaType: version.mediaType,
           width: version.width,
           height: version.height,
         },
       });
-    const original =
-      quality === "full" || kept.length === 0 || info.mediaType === "image/svg+xml";
-    const { width, height } = info;
-    if (
-      original &&
-      typeof width === "number" &&
-      typeof height === "number" &&
-      width >= 1 &&
-      height >= 1
-    )
+    if (quality === "full") {
+      original();
+      continue;
+    }
+    if (assets.reduced === undefined) {
+      if (Math.max(width, height) <= cap || kept.length === 0) original();
+      continue;
+    }
+    let made: ReducedImage | undefined;
+    try {
+      made = await assets.reduced(
+        asset,
+        { mediaType: info.mediaType, width, height },
+        quality,
+      );
+    } catch {
+      made = undefined;
+    }
+    if (made === undefined) original();
+    else
       out.push({
         asset,
-        version: null,
-        level: { mediaType: info.mediaType, width, height },
+        source: {
+          kind: "reduced",
+          blob: new Blob([made.bytes as Uint8Array<ArrayBuffer>], {
+            type: made.mediaType,
+          }),
+        },
+        level: { mediaType: made.mediaType, width: made.width, height: made.height },
       });
   }
   return out;
@@ -264,11 +318,13 @@ export async function writePresentation(
     await writePart(i, await read(() => fontFiles[i]!.bytes()), false);
   for (let i = 0; i < images.length; i++) {
     const image = images[i]!;
-    const version = image.version;
-    const bytes = await read(() =>
-      version === null
+    const source = image.source;
+    const bytes = await read(async () =>
+      source.kind === "original"
         ? input.assets.get(image.asset)
-        : (input.assets.version?.(image.asset, version) ?? Promise.resolve(undefined)),
+        : source.kind === "reduced"
+          ? new Uint8Array(await source.blob.arrayBuffer())
+          : (input.assets.version?.(image.asset, source.version) ?? undefined),
     );
     await writePart(fontFiles.length + i, bytes, true);
   }
