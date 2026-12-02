@@ -66,4 +66,6 @@ export default {
   "start.newer":
     "Presentasjonen er laget med en nyere utgave av Galatsa enn den som er i denne fila.",
   "start.missing": "Denne fila har ingen presentasjon.",
+  "notes.screen": "Publikums skjerm",
+  "notes.screen.show": "Vis presentasjonen der",
 };

@@ -151,6 +151,33 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       case "work":
         await report(await work(app), false);
         return;
+      case "notes": {
+        // The presentation's notes open as a window of the system's when the
+        // presenter presses S (docs/adr/XXXX-presenter-screen.md). A window
+        // opens only from a real key press: the script sends one (xdotool)
+        // once this says it is waiting.
+        await makePresentation(app, "Notes window");
+        const editor = await until(() => app.state.editor);
+        editor.run("galatsa.routes/present");
+        await new Promise((done) => setTimeout(done, 1500));
+        await report({ ok: false, waiting: true }, false);
+        let labels: string[] = [];
+        for (let i = 0; i < 200; i++) {
+          labels = await invoke<string[]>("window_labels");
+          if (labels.some((l) => l.startsWith("notes-"))) break;
+          await new Promise((done) => setTimeout(done, 100));
+        }
+        const screens = await invoke<unknown[]>("screens");
+        await report({
+          ok: labels.some((l) => l.startsWith("notes-")),
+          labels,
+          screens: screens.length,
+          // The notes over the presentation: the window was refused.
+          fallback: document.querySelector(".gn-blocked") !== null,
+          presenting: document.querySelector(".galatsa-player") !== null,
+        });
+        return;
+      }
       case "measure": {
         // The users' measurement, quietly and with ten images.
         const { measure } = await import("./measure.ts");

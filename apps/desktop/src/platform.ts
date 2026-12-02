@@ -178,6 +178,14 @@ async function openGiven(app: EditorApp, paths: readonly string[]): Promise<void
 }
 
 /** Installs what the page needs before the program starts. */
+/** The screens, for the presentation's notes (`ScreenChoice` in the player). */
+function installScreens(): void {
+  (globalThis as { galatsaScreens?: unknown }).galatsaScreens = {
+    list: () => invoke("screens"),
+    show: (id: number) => invoke("present_on", { id }),
+  };
+}
+
 export function installDesktop(): {
   backend: () => Promise<StorageBackend>;
   recentFiles: () => Promise<RecentFiles>;
@@ -185,6 +193,7 @@ export function installDesktop(): {
 } {
   installPickers();
   installFullscreen();
+  installScreens();
   return {
     backend: async () => desktopBackend(),
     recentFiles: async () => desktopRecentFiles(),

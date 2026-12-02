@@ -139,6 +139,15 @@ export interface NotesOptions {
   };
 }
 
+/** The screens a host can move the presentation to (the desktop app). */
+export interface ScreenChoice {
+  list(): Promise<
+    { id: number; name: string; width: number; height: number; current: boolean }[]
+  >;
+  /** Moves the presentation to the screen, in full screen there. */
+  show(id: number): Promise<void>;
+}
+
 export interface NotesView {
   /** The window, or null when the notes are shown over the presentation. */
   readonly window: Window | null;
@@ -281,7 +290,11 @@ function build(
     mapFrame.style.aspectRatio = `${canvas.w} / ${canvas.h}`;
     mapLayer.setAttribute("viewBox", `${canvas.x} ${canvas.y} ${canvas.w} ${canvas.h}`);
     const stroke = canvas.w / 250;
-    const rect = (r: { x: number; y: number; w: number; h: number }, colour: string, width: number) => {
+    const rect = (
+      r: { x: number; y: number; w: number; h: number },
+      colour: string,
+      width: number,
+    ) => {
       const node = doc.createElementNS(SVG, "rect");
       for (const [k, v] of Object.entries({ x: r.x, y: r.y, width: r.w, height: r.h }))
         node.setAttribute(k, String(v));
@@ -290,11 +303,15 @@ function build(
       node.setAttribute("stroke-width", String(width));
       return node;
     };
-    const shapes = map.steps.flatMap((r) => (r === null ? [] : [rect(r, "#60a5fa", stroke)]));
+    const shapes = map.steps.flatMap((r) =>
+      r === null ? [] : [rect(r, "#60a5fa", stroke)],
+    );
     if (map.view !== null) shapes.push(rect(map.view, "#f87171", stroke * 2));
     mapLayer.replaceChildren(...shapes);
     const ratio = doc.defaultView?.devicePixelRatio ?? 1;
-    const width = Math.round(Math.min(1280, Math.max(160, (mapFrame.clientWidth || 320) * ratio)));
+    const width = Math.round(
+      Math.min(1280, Math.max(160, (mapFrame.clientWidth || 320) * ratio)),
+    );
     const height = Math.max(1, Math.round((width * canvas.h) / canvas.w));
     const key = `${canvas.x}/${canvas.y}/${canvas.w}/${canvas.h}/${width}`;
     if (key !== mapKey) {
@@ -304,6 +321,31 @@ function build(
     }
   };
   if (options.pictures === undefined) mapImage.hidden = true;
+  // The audience's screen, where the program can move the presentation
+  // (the desktop app gives `galatsaScreens`; docs/adr/XXXX-presenter-screen.md).
+  const screens = (globalThis as { galatsaScreens?: ScreenChoice }).galatsaScreens;
+  if (screens !== undefined) {
+    const row = el("div", "gn-row gn-screens", root);
+    const label = el("label", "gn-dim", row);
+    label.textContent = t("notes.screen");
+    const select = el("select", "", label);
+    void screens.list().then((list) => {
+      for (const screen of list) {
+        const option = el(
+          "option",
+          "",
+          select as unknown as HTMLElement,
+        ) as HTMLOptionElement;
+        option.value = String(screen.id);
+        option.textContent = `${screen.name} (${screen.width} × ${screen.height})`;
+        // The presentation goes to another screen than this one by default.
+        option.selected = !screen.current;
+      }
+    });
+    button(t("notes.screen.show"), "gn-screen-show", row, () => {
+      void screens.show(Number(select.value));
+    });
+  }
   const text = el("div", "gn-text", root);
   const row = el("div", "gn-row", root);
   const previousButton = button(t("previous"), "gn-previous", row, () =>

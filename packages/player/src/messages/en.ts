@@ -65,4 +65,6 @@ export default {
   "start.newer":
     "The presentation was made with a newer version of Galatsa than the one in this file.",
   "start.missing": "This file holds no presentation.",
+  "notes.screen": "The audience's screen",
+  "notes.screen.show": "Show the presentation there",
 };

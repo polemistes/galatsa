@@ -32,6 +32,9 @@ use tauri::RunEvent;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
 
+/// Counts the notes windows, for their labels.
+static NOTES_WINDOWS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// The folder next to the program that makes it portable.
 const PORTABLE_DIR: &str = "galatsa-data";
 
@@ -488,6 +491,52 @@ async fn tell(app: AppHandle, title: String, message: String) {
     app.dialog().message(message).title(title).blocking_show();
 }
 
+// --- The audience's screen (docs/adr/XXXX-presenter-screen.md) -----------------
+
+#[derive(Serialize)]
+struct Screen {
+    id: usize,
+    name: String,
+    width: u32,
+    height: u32,
+    /// The screen the main window is on now.
+    current: bool,
+}
+
+/// The machine's screens.
+#[tauri::command]
+fn screens(app: AppHandle) -> Result<Vec<Screen>, String> {
+    let window = app.get_webview_window("main").ok_or("no main window")?;
+    let current = window.current_monitor().map_err(|e| e.to_string())?;
+    let list = window.available_monitors().map_err(|e| e.to_string())?;
+    Ok(list
+        .iter()
+        .enumerate()
+        .map(|(id, m)| Screen {
+            id,
+            name: m.name().cloned().unwrap_or_else(|| format!("{}", id + 1)),
+            width: m.size().width,
+            height: m.size().height,
+            current: current
+                .as_ref()
+                .is_some_and(|c| c.name() == m.name() && c.position() == m.position()),
+        })
+        .collect())
+}
+
+/// Moves the presentation (the main window) to a screen, in full screen there.
+#[tauri::command]
+fn present_on(app: AppHandle, id: usize) -> Result<(), String> {
+    let window = app.get_webview_window("main").ok_or("no main window")?;
+    let list = window.available_monitors().map_err(|e| e.to_string())?;
+    let monitor = list.get(id).ok_or("no such screen")?;
+    let _ = window.set_fullscreen(false);
+    window
+        .set_position(*monitor.position())
+        .map_err(|e| e.to_string())?;
+    window.set_fullscreen(true).map_err(|e| e.to_string())
+}
+
 // --- Checks run in the app (scripts/desktop-check.ts) ----------------------------
 
 /// The check to run, from GALATSA_CHECK, or None in normal use.
@@ -503,6 +552,12 @@ fn check_file(shared: State<'_, Shared>) -> Option<String> {
     let file = env("GALATSA_CHECK").and(env("GALATSA_CHECK_FILE"))?;
     shared.grant(Path::new(&file));
     Some(file)
+}
+
+/// The labels of the app's windows (a check that the notes opened as a window).
+#[tauri::command]
+fn window_labels(app: AppHandle) -> Vec<String> {
+    app.webview_windows().keys().cloned().collect()
 }
 
 /// Writes a check's result to GALATSA_CHECK_OUT and, when asked, ends the app.
@@ -555,6 +610,26 @@ pub fn run() {
                     .title("Galatsa")
                     .min_inner_size(800.0, 500.0)
                     .data_directory(data.join("webview"));
+            // The presentation's notes (window.open from the page, which
+            // draws into it): a window of the system's, related to the
+            // page's web view, so the page can draw into it. Nothing else may
+            // open a window.
+            let app_handle = app.handle().clone();
+            builder = builder.on_new_window(move |url, features| {
+                if url.as_str() != "about:blank" {
+                    return tauri::webview::NewWindowResponse::Deny;
+                }
+                let label = format!("notes-{}", NOTES_WINDOWS.fetch_add(1, Ordering::Relaxed));
+                match WebviewWindowBuilder::new(&app_handle, label, WebviewUrl::External(url))
+                    .window_features(features)
+                    .title("Galatsa")
+                    .inner_size(560.0, 680.0)
+                    .build()
+                {
+                    Ok(window) => tauri::webview::NewWindowResponse::Create { window },
+                    Err(_) => tauri::webview::NewWindowResponse::Deny,
+                }
+            });
             builder = match place {
                 Some(p) => builder
                     .inner_size(p.width, p.height)
@@ -612,6 +687,9 @@ pub fn run() {
             memory_sample,
             measure_report,
             tell,
+            screens,
+            present_on,
+            window_labels,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Galatsa app")

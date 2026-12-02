@@ -496,7 +496,9 @@ export class Presentation {
       region === null ? null : regionToWorld(resolver, region);
     let canvas: Rect | null;
     try {
-      canvas = world(viewRegion(resolver, { kind: "overview", padding: OVERVIEW_PADDING }));
+      canvas = world(
+        viewRegion(resolver, { kind: "overview", padding: OVERVIEW_PADDING }),
+      );
     } catch {
       canvas = null;
     }
