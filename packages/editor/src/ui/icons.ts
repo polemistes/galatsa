@@ -29,6 +29,8 @@ export const ICONS: { readonly [name: string]: string } = {
   present: "M3 4h18v12H3ZM12 16v4M8 20h8M10 7.5v5l4.5-2.5Z",
   open: "M3 6h6l2 2h10v11H3Z",
   // The start page, "My presentations" (docs/adr/0033-library.md).
+  // A folder (the start page's folders, docs/adr/0044).
+  folder: "M3 6h6l2 2h10v11H3Z",
   library: "M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z",
   remove: "M6 6l12 12M18 6L6 18",
   save: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",

@@ -21,7 +21,16 @@
   import { onDestroy, tick } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import type { EditorApp } from "../app.ts";
-  import { displayName, fileState, matchesSearch } from "../library.ts";
+  import {
+    displayName,
+    fileState,
+    foldersOf,
+    matchesFilter,
+    matchesSearch,
+    parseTags,
+    tagsOf,
+    type FolderFilter,
+  } from "../library.ts";
   import Dialog from "./Dialog.svelte";
   import Icon from "./Icon.svelte";
   import { ICONS } from "./icons.ts";
@@ -46,14 +55,28 @@
   /** The presentation being renamed, and the name typed so far. */
   let renaming = $state<{ slot: string; value: string } | null>(null);
   let confirming = $state<StoredDocument | null>(null);
+  /** The folder and the tag shown (docs/adr/0044-library-part-2.md): null for all. */
+  let folderFilter = $state<FolderFilter>(null);
+  let tagFilter = $state<string | null>(null);
+  /** The presentation whose folder and tags are being changed, and what is typed. */
+  let filing = $state<{ slot: string; folder: string; tags: string } | null>(null);
   let busy = $state(false);
 
   /** Object URLs of the pictures, by slot and the time the presentation changed. */
   const pictures = new SvelteMap<string, { at: number; url: string | null }>();
 
   const named = $derived((docs ?? []).map((doc) => ({ doc, name: displayName(doc, t) })));
+  const presentations = $derived(named.filter(({ doc }) => !doc.template));
+  const templates = $derived(
+    named.filter(({ doc, name }) => doc.template && matchesSearch(doc, name, query)),
+  );
+  const folders = $derived(foldersOf(presentations.map(({ doc }) => doc)));
+  const tags = $derived(tagsOf(presentations.map(({ doc }) => doc)));
   const shown = $derived(
-    named.filter(({ doc, name }) => matchesSearch(doc, name, query)),
+    presentations.filter(
+      ({ doc, name }) =>
+        matchesSearch(doc, name, query) && matchesFilter(doc, folderFilter, tagFilter),
+    ),
   );
 
   async function refresh(): Promise<void> {
@@ -200,6 +223,45 @@
     });
   }
 
+  function startFiling(doc: StoredDocument): void {
+    filing = { slot: doc.slot, folder: doc.folder, tags: doc.tags.join(", ") };
+  }
+
+  function saveFiling(doc: StoredDocument, name: string): void {
+    const change = filing;
+    filing = null;
+    if (change === null) return;
+    void act(async () => {
+      if (
+        !(await library.setLibraryInfo(doc.slot, {
+          folder: change.folder,
+          tags: parseTags(change.tags),
+        }))
+      )
+        message = t("editor:library.fileFailed", { name });
+      await refresh();
+    });
+  }
+
+  function saveAsTemplate(doc: StoredDocument, name: string): void {
+    void act(async () => {
+      const made = await library.saveAsTemplate(doc.slot, { title: name });
+      message =
+        made === null
+          ? t("editor:library.templateFailed", { name })
+          : t("editor:library.templateSaved", { name });
+      await refresh();
+    });
+  }
+
+  function fromTemplate(doc: StoredDocument, name: string): void {
+    void act(async () => {
+      const result = await app.newFromTemplate(doc.slot, name);
+      if (result === null || !result.ok)
+        message = t("editor:library.templateNewFailed", { name });
+    });
+  }
+
   function remove(doc: StoredDocument, name: string): void {
     confirming = null;
     void act(async () => {
@@ -311,11 +373,99 @@
     </section>
   {/if}
 
+  {#if templates.length > 0}
+    <section aria-labelledby="galatsa-library-templates" class="templates">
+      <h2 id="galatsa-library-templates">{t("editor:library.templates")}</h2>
+      <ul class="grid">
+        {#each templates as { doc, name } (doc.slot)}
+          {@const picture = pictureOf(doc.slot)}
+          <li class="card template" data-slot={doc.slot} data-template="true">
+            <div class="open still">
+              {#if picture !== null}
+                <img src={picture} alt="" width="200" height="125" />
+              {:else}
+                <span class="placeholder">{t("editor:library.noThumbnail")}</span>
+              {/if}
+            </div>
+            <h3 class="name">{name}</h3>
+            <div class="row" role="group" aria-label={name}>
+              <button
+                type="button"
+                class="small primary"
+                data-action="from-template"
+                disabled={busy}
+                onclick={() => fromTemplate(doc, name)}
+              >
+                {t("editor:library.templateNew")}
+              </button>
+              <button
+                type="button"
+                class="small"
+                disabled={busy}
+                aria-label={t("editor:library.templateEdit", { name })}
+                onclick={() => open(doc, name)}
+              >
+                {t("editor:library.templateEditShort")}
+              </button>
+              <button
+                type="button"
+                class="small"
+                disabled={busy || doc.open}
+                onclick={() => (confirming = doc)}
+              >
+                {t("editor:library.delete")}
+              </button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
+
+  {#if folders.length > 0 || tags.length > 0}
+    <div class="filters" role="group" aria-label={t("editor:library.filters")}>
+      {#if folders.length > 0}
+        <label>
+          <span>{t("editor:library.folder")}</span>
+          <select
+            data-id="library-folder"
+            value={folderFilter === null ? "*" : `f:${folderFilter}`}
+            onchange={(event) => {
+              const value = (event.currentTarget as HTMLSelectElement).value;
+              folderFilter = value === "*" ? null : value.slice(2);
+            }}
+          >
+            <option value="*">{t("editor:library.folderAll")}</option>
+            <option value="f:">{t("editor:library.folderNone")}</option>
+            {#each folders as folder (folder)}
+              <option value={`f:${folder}`}>{folder}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      {#if tags.length > 0}
+        <div class="tags" role="group" aria-label={t("editor:library.tags")}>
+          {#each tags as tag (tag)}
+            <button
+              type="button"
+              class="tag"
+              data-tag={tag}
+              aria-pressed={tagFilter === tag}
+              onclick={() => (tagFilter = tagFilter === tag ? null : tag)}
+            >
+              {tag}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+
   {#if docs === null}
     <p role="status">{t("editor:library.loading")}</p>
   {:else if listFailed}
     <p role="alert">{t("editor:library.listFailed")}</p>
-  {:else if docs.length === 0}
+  {:else if presentations.length === 0}
     <p>{t("editor:library.empty")}</p>
   {:else if shown.length === 0}
     <p role="status">{t("editor:library.searchNone", { query: query.trim() })}</p>
@@ -364,6 +514,42 @@
         {#if doc.open}
           <p class="badge">{t("editor:library.openElsewhere")}</p>
         {/if}
+        {#if filing?.slot === doc.slot}
+          <form
+            class="filing"
+            onsubmit={(event) => {
+              event.preventDefault();
+              saveFiling(doc, name);
+            }}
+          >
+            <label>
+              <span>{t("editor:library.folder")}</span>
+              <input
+                type="text"
+                data-id="filing-folder"
+                list="galatsa-library-folders"
+                bind:value={filing.folder}
+              />
+            </label>
+            <label>
+              <span>{t("editor:library.tagsLabel")}</span>
+              <input type="text" data-id="filing-tags" bind:value={filing.tags} />
+            </label>
+            <div class="row">
+              <button type="submit">{t("editor:library.renameSave")}</button>
+              <button type="button" onclick={() => (filing = null)}>
+                {t("editor:library.renameCancel")}
+              </button>
+            </div>
+          </form>
+        {:else if doc.folder !== "" || doc.tags.length > 0}
+          <p class="muted filed">
+            {#if doc.folder !== ""}<span class="folder"
+                ><Icon path={ICONS["folder"]!} />{doc.folder}</span
+              >{/if}
+            {#each doc.tags as tag (tag)}<span class="tag">{tag}</span>{/each}
+          </p>
+        {/if}
         <div class="row" role="group" aria-label={name}>
           <button
             type="button"
@@ -384,6 +570,24 @@
           <button
             type="button"
             class="small"
+            data-action="filing"
+            disabled={busy}
+            onclick={() => startFiling(doc)}
+          >
+            {t("editor:library.file")}
+          </button>
+          <button
+            type="button"
+            class="small"
+            data-action="save-template"
+            disabled={busy}
+            onclick={() => saveAsTemplate(doc, name)}
+          >
+            {t("editor:library.templateSave")}
+          </button>
+          <button
+            type="button"
+            class="small"
             disabled={busy || doc.open}
             title={doc.open ? t("editor:library.deleteOpen", { name }) : undefined}
             onclick={() => (confirming = doc)}
@@ -394,6 +598,11 @@
       </li>
     {/each}
   </ul>
+  <datalist id="galatsa-library-folders">
+    {#each folders as folder (folder)}
+      <option value={folder}></option>
+    {/each}
+  </datalist>
 </main>
 
 {#if confirming !== null}
@@ -417,6 +626,55 @@
 {/if}
 
 <style>
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin: 8px 0 12px;
+  }
+  .filters label,
+  .filing label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .filing {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .filing input {
+    flex: 1;
+    min-width: 0;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .tag,
+  .folder {
+    display: inline-block;
+    padding: 1px 8px;
+    margin: 0 4px 2px 0;
+    border-radius: 999px;
+    font-size: 12px;
+    background: var(--galatsa-subtle, #f1f5f9);
+    border: 1px solid var(--galatsa-border, #e2e8f0);
+  }
+  button.tag[aria-pressed="true"] {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+  }
+  .templates h2 {
+    font-size: 16px;
+  }
+  .still {
+    cursor: default;
+  }
   .galatsa-library {
     position: absolute;
     inset: 0;

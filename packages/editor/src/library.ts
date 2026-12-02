@@ -23,14 +23,17 @@ function folded(text: string): string {
 
 /**
  * True if a presentation matches the search: every word of the query is part
- * of its name or of its file's name, ignoring case. An empty query matches all.
+ * of its name, its file's name, its folder or one of its tags, ignoring case.
+ * An empty query matches all.
  */
 export function matchesSearch(doc: StoredDocument, name: string, query: string): boolean {
   const words = folded(query)
     .split(/\s+/)
     .filter((w) => w !== "");
   if (words.length === 0) return true;
-  const haystack = `${folded(name)}\n${folded(doc.fileName ?? "")}`;
+  const haystack = [name, doc.fileName ?? "", doc.folder, ...doc.tags]
+    .map(folded)
+    .join("\n");
   return words.every((word) => haystack.includes(word));
 }
 
@@ -51,4 +54,45 @@ export function fileState(doc: StoredDocument): {
   return doc.unsavedToFile
     ? { key: "editor:library.file.unsaved", values: { name: doc.fileName } }
     : { key: "editor:library.file.saved", values: { name: doc.fileName } };
+}
+
+/** The folders the presentations are in, sorted by name. */
+export function foldersOf(docs: readonly StoredDocument[]): string[] {
+  return [...new Set(docs.map((d) => d.folder).filter((f) => f !== ""))].sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
+/** The tags the presentations have, sorted by name, each once (ignoring case). */
+export function tagsOf(docs: readonly StoredDocument[]): string[] {
+  const seen = new Map<string, string>();
+  for (const doc of docs)
+    for (const tag of doc.tags)
+      if (!seen.has(tag.toLocaleLowerCase())) seen.set(tag.toLocaleLowerCase(), tag);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * Which folder the start page shows: every presentation (null), those
+ * without a folder (""), or one folder's.
+ */
+export type FolderFilter = string | null;
+
+/** True if a presentation is in the folder chosen and has the tag chosen (none: any). */
+export function matchesFilter(
+  doc: StoredDocument,
+  folder: FolderFilter,
+  tag: string | null,
+): boolean {
+  if (folder !== null && doc.folder !== folder) return false;
+  if (tag !== null && !doc.tags.some((t) => folded(t) === folded(tag))) return false;
+  return true;
+}
+
+/** Tags typed as text: separated by commas. */
+export function parseTags(text: string): string[] {
+  return text
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t !== "");
 }
