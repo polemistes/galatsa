@@ -46,6 +46,7 @@ export default {
   "notes.paused": "Paused, away from the path",
   "notes.clock": "The time is",
   "notes.elapsed": "Time used",
+  "notes.map": "A map of the canvas. Click to go there.",
   "notes.reset": "Reset the time",
   "notes.blocked":
     "The browser did not open a separate window, so the notes are shown here. Allow pop-up windows to get them in a window of their own.",
@@ -64,4 +65,6 @@ export default {
   "start.newer":
     "The presentation was made with a newer version of Galatsa than the one in this file.",
   "start.missing": "This file holds no presentation.",
+  "notes.screen": "The audience's screen",
+  "notes.screen.show": "Show the presentation there",
 };

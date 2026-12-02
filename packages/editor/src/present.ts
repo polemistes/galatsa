@@ -20,7 +20,12 @@ import { roots, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import type { PresentationRequest } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
 import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
-import { mountPlayer, sourceFromSnapshot, type MountedPlayer } from "@galatsa/player";
+import {
+  mountPlayer,
+  screenChoice,
+  sourceFromSnapshot,
+  type MountedPlayer,
+} from "@galatsa/player";
 import type * as Y from "yjs";
 import { documentBackground } from "./background.ts";
 import type { Editor, Presenter } from "./editor.ts";
@@ -47,8 +52,34 @@ export function presentEditor(
   settings: UserSettings,
   version?: DocumentSnapshot,
 ): MountedPlayer {
+  // An earlier version is shown on this screen, as it is (docs/adr/0043).
   if (version !== undefined)
     return presentVersion(editor, parent, i18n, request, ended, settings, version);
+  // With more than one screen (the desktop app knows), the presentation goes
+  // to the other screen in full screen, and the notes open on this one (T22,
+  // docs/adr/0042-presenter-screen.md). The screen is asked for first, so the
+  // window is there before it fills it.
+  const screens = screenChoice();
+  const elsewhere = screens?.several === true;
+  if (elsewhere) void screens.show().catch(() => undefined);
+  try {
+    return start(editor, parent, i18n, request, ended, settings, elsewhere);
+  } catch (error) {
+    // It did not start: the window goes back.
+    if (elsewhere) void screens.back().catch(() => undefined);
+    throw error;
+  }
+}
+
+function start(
+  editor: Editor,
+  parent: HTMLElement,
+  i18n: I18n,
+  request: PresentationRequest,
+  ended: () => void,
+  settings: UserSettings,
+  elsewhere: boolean,
+): MountedPlayer {
   const doc = editor.doc;
   return mountPlayer(parent, {
     host: editor.host,
@@ -74,7 +105,7 @@ export function presentEditor(
     navigation: settings.get(NAVIGATION_SETTING),
     preferences: { ...DEFAULT_COMFORT_PREFERENCES, motion: settings.get(MOTION_SETTING) },
     fullscreen: true,
-    ...(request.notes ? { notes: true } : {}),
+    ...(request.notes === true || elsewhere ? { notes: true } : {}),
     mac: editor.platform.mac,
     onExit: ended,
   });
