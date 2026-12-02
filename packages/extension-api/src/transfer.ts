@@ -260,7 +260,7 @@ export interface ExportAssets {
   version?(id: AssetId, version: AssetVersion): Promise<Uint8Array | undefined>;
   /**
    * A smaller copy of an image for sharing, at a level of
-   * `IMAGE_QUALITY_LEVELS` (since XXX): scaled down to the level's longest
+   * `IMAGE_QUALITY_LEVELS` (since 1.23): scaled down to the level's longest
    * side and encoded again. Undefined where the original is as small (an SVG,
    * a GIF, an image already smaller), and where the host cannot make one:
    * the exporter then uses the original. `info` is the asset's description
@@ -273,14 +273,14 @@ export interface ExportAssets {
   ): Promise<ReducedImage | undefined>;
 }
 
-/** How much of the images' detail an export for sharing keeps (since XXX). */
+/** How much of the images' detail an export for sharing keeps (since 1.23). */
 export type ImageQuality = "full" | "optimized" | "small";
 
 /** The levels that make images smaller. */
 export type ReducedQuality = Exclude<ImageQuality, "full">;
 
 /**
- * What each level keeps (docs/adr/XXXX-file-size.md): the longest side of an
+ * What each level keeps (docs/adr/0037-file-size.md): the longest side of an
  * image, and the encoder's quality. "optimized": 2560 pixels, enough for a
  * 2560 x 1440 screen with the image filling it; "small": 1280, enough for an
  * image filling a laptop's screen, sharp at half of a full-HD one.

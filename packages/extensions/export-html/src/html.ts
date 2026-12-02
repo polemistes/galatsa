@@ -34,7 +34,7 @@ import {
 } from "@galatsa/player/embed";
 import { notice } from "./notice.ts";
 
-/** Which image versions the file carries (docs/adr/XXXX-file-size.md). */
+/** Which image versions the file carries (docs/adr/0037-file-size.md). */
 export type { ImageQuality };
 
 /**
@@ -110,7 +110,7 @@ interface ImagePart {
 
 /**
  * The image versions of a presentation in the page, smallest first per
- * image (docs/adr/XXXX-file-size.md):
+ * image (docs/adr/0037-file-size.md):
  *
  * - "full": the stored reduced versions and the original;
  * - "optimized", "small": the stored versions smaller than the level's

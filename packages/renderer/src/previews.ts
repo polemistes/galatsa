@@ -222,7 +222,7 @@ export async function measureImage(
   }
 }
 
-/** What a smaller copy of an image for sharing may be (docs/adr/XXXX-file-size.md). */
+/** What a smaller copy of an image for sharing may be (docs/adr/0037-file-size.md). */
 export interface ReduceOptions {
   /** The longest side, in pixels; larger images are scaled down to it. */
   readonly longSide: number;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A copy to share (docs/adr/XXXX-file-size.md): the presentation as a
+// A copy to share (docs/adr/0037-file-size.md): the presentation as a
 // .galatsa file for others, from the document for sharing (T15: nothing
 // deleted travels with it, and no merge history), with its images at the
 // level the user chooses: the originals, or smaller copies made for it.

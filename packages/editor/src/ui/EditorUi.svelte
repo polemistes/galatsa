@@ -140,7 +140,7 @@
   });
   const backgroundOpen = $derived(backgroundDialog?.current ?? false);
 
-  // The presentation's image files (docs/adr/XXXX-file-size.md), through the
+  // The presentation's image files (docs/adr/0037-file-size.md), through the
   // panel service.
   const assetsDialog = $derived.by(() => {
     const editor = shellEditor;

@@ -52,7 +52,7 @@ function label(key: BundleKey<typeof exportHtmlMessages>) {
   return messageKey(exportHtmlMessages, key);
 }
 
-/** The chosen image quality (docs/adr/XXXX-file-size.md); "optimized" by default. */
+/** The chosen image quality (docs/adr/0037-file-size.md); "optimized" by default. */
 export function chosenQuality(options: ExportOptionValues): ImageQuality {
   const value = options["images"];
   return value === "full" || value === "small" ? value : "optimized";

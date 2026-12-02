@@ -400,7 +400,7 @@ const guide = defineCommand<unknown, void>({
   },
 });
 
-/** Opens the list of the presentation's image files (docs/adr/XXXX-file-size.md). */
+/** Opens the list of the presentation's image files (docs/adr/0037-file-size.md). */
 const assetsCommand = defineCommand<unknown, void>({
   name: "assets",
   label: label("assets.open"),

@@ -1,4 +1,4 @@
-# XXXX File size: image quality for sharing, and the image files
+# 0037 File size: image quality for sharing, and the image files
 
 - Status: proposed
 - Date: 2026-12-02
@@ -42,7 +42,7 @@ Both exports build the file first and show its size (`sizeBeforeSave`, 0035); th
 
 ### Interface
 
-Additive, in `@galatsa/extension-api/editing`: `ImageQuality`, `ReducedQuality`, `IMAGE_QUALITY_LEVELS`, `ReducedImage`, `ExportAssets.reduced`. The version is set when this is merged.
+Additive, in `@galatsa/extension-api/editing`: `ImageQuality`, `ReducedQuality`, `IMAGE_QUALITY_LEVELS`, `ReducedImage`, `ExportAssets.reduced`. Version 1.23.
 
 ## User behaviour (Claude's choices)
 

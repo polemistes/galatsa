@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// File size (docs/adr/XXXX-file-size.md): a presentation with 50 large,
+// File size (docs/adr/0037-file-size.md): a presentation with 50 large,
 // photo-like image files exported as a copy to share. The size the dialog
 // shows before Save is the saved file's, within 5 %; "Small" is a fraction
 // of the originals, opens again with every image, and draws them; the
@@ -205,7 +205,7 @@ test("a copy to share: the size shown is the file's, small opens again, the pres
   const before = await assetList(page);
 
   // How long the page's thread is held at a time while a copy is built
-  // (a measurement for docs/adr/XXXX-file-size.md; long tasks: Chromium).
+  // (a measurement for docs/adr/0037-file-size.md; long tasks: Chromium).
   await page.evaluate(() => {
     const w = window as unknown as { longest: number };
     w.longest = 0;

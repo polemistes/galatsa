@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The presentation's image files (docs/adr/XXXX-file-size.md): what takes
+// The presentation's image files (docs/adr/0037-file-size.md): what takes
 // room in the file, per file its size and how many elements show it, and
 // "Tidy up" (D2): deleted content and the files nothing uses any more are
 // removed for good (`tidyUp`, docs/adr/0001 section 5.8). It cannot be

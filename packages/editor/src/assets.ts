@@ -150,7 +150,7 @@ export function sessionAssetStore(
       const facts = await access.previewFacts(id);
       return [...facts].sort((a, b) => a.width * a.height - b.width * b.height);
     },
-    // Smaller copies for sharing (docs/adr/XXXX-file-size.md): made from the
+    // Smaller copies for sharing (docs/adr/0037-file-size.md): made from the
     // original each time an export asks; nothing is stored.
     async reduced(id, info, level) {
       const bytes = await access.getAsset(id);

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The presentation's image files (docs/adr/XXXX-file-size.md): each file's
+  The presentation's image files (docs/adr/0037-file-size.md): each file's
   name, size, pixels and how many elements show it, largest first, with the
   total; "Tidy up …" asks first, since it removes deleted content and the
   files nothing uses for good (D2), and then says what it removed. A modal
