@@ -540,6 +540,28 @@ importers:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
 
+  packages/extensions/export-pdf:
+    dependencies:
+      '@galatsa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@galatsa/extension-api':
+        specifier: workspace:*
+        version: link:../../extension-api
+      '@galatsa/i18n':
+        specifier: workspace:*
+        version: link:../../i18n
+    devDependencies:
+      '@galatsa/extension-export-image':
+        specifier: workspace:*
+        version: link:../export-image
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
+
   packages/extensions/image:
     dependencies:
       '@galatsa/core':

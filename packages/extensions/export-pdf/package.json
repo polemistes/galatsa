@@ -1,0 +1,35 @@
+{
+  "name": "@galatsa/extension-export-pdf",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in PDF export: one page per slide of a path, as pictures, with an overview, a map on each page, pages between distant slides, notes, and a text layer to search and copy",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@galatsa/core": "workspace:*",
+    "@galatsa/extension-api": "workspace:*",
+    "@galatsa/i18n": "workspace:*"
+  },
+  "devDependencies": {
+    "@galatsa/extension-export-image": "workspace:*",
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  }
+}
