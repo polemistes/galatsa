@@ -44,6 +44,7 @@ import {
   encodeJson,
   generationOf,
   keys,
+  sha256,
   type SessionRecord,
   type SlotInfo,
 } from "./layout.ts";
@@ -524,6 +525,21 @@ export class StorageSession {
     }
   }
 
+  /**
+   * Stores a small picture of the document for the library (an encoded
+   * image; the caller draws it). Replaces the one before. A picture that
+   * cannot be stored is left out: it is a convenience, the document is not.
+   */
+  async putThumbnail(bytes: Uint8Array): Promise<boolean> {
+    if (this.#closed) return false;
+    try {
+      await this.#ctx.backend.write(keys.thumbnail(this.slot), bytes);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** Every preview of an asset with its bytes, smallest first (for saving a file). */
   async getPreviews(id: AssetId): Promise<AssetPreview[]> {
     try {
@@ -629,8 +645,12 @@ export class StorageSession {
         };
       }
       const now = this.#ctx.scheduler.now();
-      this.#info = { ...this.#info, fileName: target.name, savedToFileAt: now };
-      if (this.#changes === changes) this.#record = { ...this.#record, unsaved: false };
+      const whole = this.#changes === changes;
+      // The file's hash only while the stored document is the same as the
+      // file: an identical file opened again then opens this copy.
+      const fileHash = whole ? await sha256(bytes) : null;
+      this.#info = { ...this.#info, fileName: target.name, savedToFileAt: now, fileHash };
+      if (whole) this.#record = { ...this.#record, unsaved: false };
       await this.#within(
         this.#onJournal(async () => {
           await this.#writeInfo(false);
@@ -957,11 +977,20 @@ export class StorageSession {
     const meta = roots(this.doc).meta;
     const title = meta.get("title");
     const documentId = meta.get("id");
+    const unsavedToFile = this.#record.unsaved;
     this.#info = {
       ...this.#info,
       title: typeof title === "string" ? title : this.#info.title,
       documentId: typeof documentId === "string" ? documentId : this.#info.documentId,
       changedAt: changed ? this.#ctx.scheduler.now() : this.#info.changedAt,
+      unsavedToFile,
+      fileHash: unsavedToFile ? null : this.#info.fileHash,
+      empty:
+        roots(this.doc).elements.size +
+          roots(this.doc).stops.size +
+          roots(this.doc).routes.size +
+          roots(this.doc).assets.size ===
+        0,
     };
     try {
       await this.#ctx.backend.write(keys.info(this.slot), encodeJson(this.#info));

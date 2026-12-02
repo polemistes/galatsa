@@ -82,9 +82,18 @@ export {
   type WorkerLike,
 } from "./worker.ts";
 export {
+  indexedDbRecentFiles,
+  memoryRecentFiles,
+  RECENT_FILES_KEPT,
+  type RecentFile,
+  type RecentFiles,
+} from "./recent.ts";
+export {
   DocumentStorage,
+  isEmptyDoc,
   type DiscardResult,
   type OpenResult,
+  type PresentationLibrary,
   type RecoveryOffer,
   type StorageOptions,
   type StoredDocument,

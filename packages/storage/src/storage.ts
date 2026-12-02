@@ -3,8 +3,15 @@
 // The storage layer's entry point: creating, opening and recovering documents.
 // See docs/adr/0006-storage.md.
 
-import type { AssetId } from "@galatsa/core";
-import { initDocument, roots, toSnapshot, trackWork } from "@galatsa/core/ydoc";
+import type { AssetId, DocumentSnapshot } from "@galatsa/core";
+import {
+  independentCopy,
+  initDocument,
+  roots,
+  setTitle,
+  toSnapshot,
+  trackWork,
+} from "@galatsa/core/ydoc";
 import {
   assetsToWrite,
   readGalatsaFile,
@@ -40,8 +47,10 @@ import {
   groupKeys,
   keys,
   randomId,
+  sha256,
   type SessionRecord,
   type SlotInfo,
+  type SlotKeys,
 } from "./layout.ts";
 import {
   autosaveProblem,
@@ -101,6 +110,42 @@ export interface StoredDocument {
   open: boolean;
   /** A session stored changes that are not saved to its file. */
   unsaved: boolean;
+  /**
+   * It has changes not saved to its file (`fileName`): `unsaved`, or a
+   * session that closed with such changes. False for a document without a
+   * file.
+   */
+  unsavedToFile: boolean;
+  /** A picture of it is stored (`thumbnail`). */
+  thumbnail: boolean;
+}
+
+/**
+ * The stored presentations as the library (the start page) sees them: listed
+ * without opening them, and renamed, duplicated and deleted. `DocumentStorage`
+ * is one, over any backend (the browser's store, a folder on the desktop);
+ * a library kept in step with a server can be another.
+ */
+export interface PresentationLibrary {
+  /** Every stored presentation, most recently changed first. Reads only descriptions. */
+  list(): Promise<StoredDocument[]>;
+  /** The stored picture of a presentation, or null. */
+  thumbnail(slot: string): Promise<Uint8Array | null>;
+  /** Gives a presentation a new title. False if it could not be done. */
+  rename(slot: string, title: string): Promise<boolean>;
+  /**
+   * A new presentation with the same content, independent of the original
+   * also for merging (a new document id and a new merge identity), with its
+   * own copy of the assets and the picture. Its slot, or null if it failed.
+   */
+  duplicate(slot: string, init?: { title?: string }): Promise<string | null>;
+  /** Deletes a presentation; false (nothing deleted) while it is open anywhere. */
+  deleteDocument(slot: string): Promise<boolean>;
+  /**
+   * Removes stored presentations nothing was ever added to (no title, no
+   * file, no content, not open). Returns their slots.
+   */
+  tidy(): Promise<string[]>;
 }
 
 /** Work a session left behind when its program stopped without closing it. */
@@ -143,6 +188,8 @@ interface Loaded {
 
 interface Survey {
   document: StoredDocument;
+  info: SlotInfo;
+  keys: SlotKeys;
   sessions: { id: string; record: SessionRecord | null; alive: boolean }[];
 }
 
@@ -161,7 +208,7 @@ interface Survey {
  * Nothing here fails because the store is full or gone: documents open with a
  * notice saying so, and saving to a file still works.
  */
-export class DocumentStorage {
+export class DocumentStorage implements PresentationLibrary {
   readonly backend: StorageBackend;
   #ctx: SessionContext;
 
@@ -209,7 +256,27 @@ export class DocumentStorage {
         lastGood: await this.#lastGood(name),
       };
     }
-    const slot = await this.#newSlot(read.doc, name, read.assets, read.previews);
+    // The same file opened again, and its stored copy not changed since: that
+    // copy opens, rather than a second one of the same presentation. Only for
+    // a file that read without a word, so nothing it says is lost.
+    const fileHash = name === null ? null : await sha256(bytes);
+    if (name !== null && fileHash !== null && read.warnings.length === 0) {
+      const same = await this.#identicalCopy(name, fileHash).catch(() => null);
+      if (same !== null) {
+        const reopened = await this.open(same);
+        if (reopened.ok) {
+          read.doc.destroy();
+          return reopened;
+        }
+      }
+    }
+    const slot = await this.#newSlot(
+      read.doc,
+      name,
+      read.assets,
+      read.previews,
+      fileHash,
+    );
     const session = await this.#start(slot.start);
     const notices = fileNotices(read.warnings);
     if (session.status.problem) notices.push(session.status.problem);
@@ -259,8 +326,7 @@ export class DocumentStorage {
     const info = loaded.info;
     const unsavedToFile =
       stopped.some((s) => s.record?.unsaved) ||
-      (info.fileName !== null &&
-        (info.savedToFileAt === null || info.changedAt > info.savedToFileAt));
+      (info.fileName !== null && (info.savedToFileAt === null || info.unsavedToFile));
     const session = await this.#start({
       slot,
       doc: loaded.doc,
@@ -325,9 +391,18 @@ export class DocumentStorage {
       0,
       ...stopped.map((s) => (s.record?.unsaved ? (s.record.changedAt ?? 0) : 0)),
     );
+    const unsaved = stopped.some((s) => s.record?.unsaved);
     const info = decodeInfo(await this.backend.read(keys.info(slot)));
-    if (changedAt > info.changedAt) {
-      await this.backend.write(keys.info(slot), encodeJson({ ...info, changedAt }));
+    if (changedAt > info.changedAt || (unsaved && !info.unsavedToFile)) {
+      await this.backend.write(
+        keys.info(slot),
+        encodeJson({
+          ...info,
+          changedAt: Math.max(changedAt, info.changedAt),
+          unsavedToFile: info.unsavedToFile || unsaved,
+          fileHash: unsaved ? null : info.fileHash,
+        }),
+      );
     }
     await this.backend.remove(stopped.map((s) => keys.session(slot, s.id)));
   }
@@ -364,6 +439,117 @@ export class DocumentStorage {
    */
   async deleteDocument(slot: string): Promise<boolean> {
     return this.#removeSlot(slot);
+  }
+
+  /** The stored picture of a document (`StorageSession.putThumbnail`), or null. */
+  async thumbnail(slot: string): Promise<Uint8Array | null> {
+    const bytes = await this.backend.read(keys.thumbnail(slot));
+    return bytes !== undefined && bytes.length > 0 ? bytes : null;
+  }
+
+  /**
+   * Gives a stored document a new title: opens it, changes the title as an
+   * edit (so it is stored, and reaches a tab that has it open, as any edit
+   * does), and closes it. False if it could not be opened, or the change
+   * could not be stored.
+   */
+  async rename(slot: string, title: string): Promise<boolean> {
+    const opened = await this.open(slot);
+    if (!opened.ok) return false;
+    const session = opened.session;
+    try {
+      setTitle(session.doc, title);
+    } catch {
+      await session.close({ evenIfUnstored: true }).catch(() => undefined);
+      return false;
+    }
+    const closed = await session.close().catch(() => null);
+    if (closed?.ok === true) return true;
+    // The store did not take it; the session record stays, and the change is
+    // offered at the next start, as after a crash.
+    await session.close({ evenIfUnstored: true }).catch(() => undefined);
+    return false;
+  }
+
+  /**
+   * A new stored document with the content of another, independent of it:
+   * a new document id and a new merge identity (ADR 0001, section 9.3), so
+   * the two never merge; its own copy of every asset and reduced version,
+   * and of the picture. Not opened. Its slot, or null if the original cannot
+   * be read or the copy could not be stored.
+   */
+  async duplicate(slot: string, init: { title?: string } = {}): Promise<string | null> {
+    const loaded = await this.#load(slot);
+    if (!("doc" in loaded)) return null;
+    let copy: Y.Doc;
+    let snapshot: DocumentSnapshot;
+    try {
+      snapshot = toSnapshot(loaded.doc);
+      copy = independentCopy(
+        init.title === undefined ? snapshot : { ...snapshot, title: init.title },
+      );
+    } catch {
+      return null;
+    } finally {
+      loaded.doc.destroy();
+    }
+    try {
+      const assets = new Map<AssetId, Uint8Array>();
+      const previews = new Map<AssetId, AssetPreview[]>();
+      for (const id of Object.keys(snapshot.assets) as AssetId[]) {
+        const bytes = await readAsset(this.backend, slot, id).catch(() => undefined);
+        if (bytes) assets.set(id, bytes);
+        const list = await readPreviews(this.backend, slot, id).catch(() => []);
+        if (list.length > 0) previews.set(id, list);
+      }
+      const made = await this.#newSlot(copy, null, assets, previews, null);
+      const to = made.start.slot;
+      if (made.start.generation === 0 || (made.start.unstoredAssets?.size ?? 0) > 0) {
+        await this.backend
+          .remove(await this.backend.list(keys.slot(to)))
+          .catch(() => {});
+        return null;
+      }
+      const picture = await this.backend
+        .read(keys.thumbnail(slot))
+        .catch(() => undefined);
+      if (picture) await this.backend.write(keys.thumbnail(to), picture).catch(() => {});
+      return to;
+    } finally {
+      copy.destroy();
+    }
+  }
+
+  /**
+   * Removes the stored documents nothing was ever added to: no title, no
+   * file (opened, saved or downloaded), no records of any kind (elements,
+   * slides, paths, assets; also none removed since), and no session with it
+   * open or left behind. Such a document is what the program makes when it
+   * starts or when the user asks for a new one, and leaves unused. Returns
+   * the slots removed.
+   */
+  async tidy(): Promise<string[]> {
+    const removed: string[] = [];
+    for (const entry of await this.#survey()) {
+      const { info, document } = entry;
+      if (
+        entry.sessions.length > 0 ||
+        info.title.trim() !== "" ||
+        info.fileName !== null ||
+        info.downloadedAt !== null ||
+        info.empty === false
+      )
+        continue;
+      if (info.empty === null) {
+        // Described before the program noted emptiness: only one never
+        // changed is looked into, and that is small.
+        if (info.changedAt !== info.createdAt || entry.keys.journal.length > 0) continue;
+        if (!(await this.#isEmpty(document.slot).catch(() => false))) continue;
+      }
+      if (await this.#removeSlot(document.slot).catch(() => false))
+        removed.push(document.slot);
+    }
+    return removed;
   }
 
   /**
@@ -427,6 +613,7 @@ export class DocumentStorage {
     fileName: string | null,
     assets: ReadonlyMap<AssetId, Uint8Array>,
     previews: ReadonlyMap<AssetId, readonly AssetPreview[]>,
+    fileHash: string | null = null,
   ): Promise<{ start: SessionStart }> {
     trackWork(doc);
     const slot = randomId();
@@ -440,6 +627,9 @@ export class DocumentStorage {
       fileName,
       savedToFileAt: fileName === null ? null : now,
       downloadedAt: null,
+      unsavedToFile: false,
+      fileHash,
+      empty: isEmptyDoc(doc),
     };
     let problem: Notice | null = null;
     const unstored = new Set<AssetId>();
@@ -627,19 +817,45 @@ export class DocumentStorage {
   }
 
   async #survey(): Promise<Survey[]> {
-    const grouped = groupKeys(await this.backend.list(DOC_PREFIX));
-    const out: Survey[] = [];
-    for (const entry of grouped.values()) {
-      if (entry.checkpoints.length === 0) continue;
-      const info = decodeInfo(await this.backend.read(keys.info(entry.slot)));
-      const sessions = await this.#sessionsOf(entry.slot, entry.sessions);
+    const slots = [...groupKeys(await this.backend.list(DOC_PREFIX)).values()].filter(
+      (entry) => entry.checkpoints.length > 0,
+    );
+    // Every description and session record at once, and the locks asked once
+    // for every session: listing reads nothing else.
+    const [infos, records] = await Promise.all([
+      Promise.all(
+        slots.map(async (entry) =>
+          decodeInfo(await this.backend.read(keys.info(entry.slot))),
+        ),
+      ),
+      Promise.all(
+        slots.map((entry) =>
+          Promise.all(
+            entry.sessions.map(async (id) =>
+              decodeSession(await this.backend.read(keys.session(entry.slot, id))),
+            ),
+          ),
+        ),
+      ),
+    ]);
+    const ids = slots.flatMap((entry) => entry.sessions);
+    const alive =
+      ids.length === 0 ? new Set<string>() : await this.#alive(ids, records.flat());
+    const out: Survey[] = slots.map((entry, i) => {
+      const info = infos[i]!;
+      const sessions = entry.sessions.map((id, j) => ({
+        id,
+        record: records[i]![j] ?? null,
+        alive: alive.has(id),
+      }));
       let changedAt = info.changedAt;
       for (const s of sessions) {
         if (s.record?.changedAt !== null && s.record?.changedAt !== undefined) {
           changedAt = Math.max(changedAt, s.record.changedAt);
         }
       }
-      out.push({
+      const unsaved = sessions.some((s) => s.record?.unsaved === true);
+      return {
         document: {
           slot: entry.slot,
           title: info.title,
@@ -650,12 +866,48 @@ export class DocumentStorage {
           savedToFileAt: info.savedToFileAt,
           downloadedAt: info.downloadedAt,
           open: sessions.some((s) => s.alive),
-          unsaved: sessions.some((s) => s.record?.unsaved === true),
+          unsaved,
+          unsavedToFile:
+            info.fileName !== null &&
+            (unsaved || info.unsavedToFile || info.savedToFileAt === null),
+          thumbnail: entry.thumbnail,
         },
+        info,
+        keys: entry,
         sessions,
-      });
-    }
+      };
+    });
     return out.sort((a, b) => b.document.changedAt - a.document.changedAt);
+  }
+
+  /**
+   * A stored copy of the file `name` with these bytes (`fileHash`) that has
+   * not changed since, and that no session has open or left behind.
+   */
+  async #identicalCopy(name: string, fileHash: string): Promise<string | null> {
+    for (const entry of await this.#survey()) {
+      const { info } = entry;
+      if (
+        info.fileName === name &&
+        info.fileHash === fileHash &&
+        !info.unsavedToFile &&
+        info.savedToFileAt !== null &&
+        entry.sessions.length === 0
+      )
+        return entry.document.slot;
+    }
+    return null;
+  }
+
+  /** True if the stored document has no records of any kind. */
+  async #isEmpty(slot: string): Promise<boolean> {
+    const loaded = await this.#load(slot);
+    if (!("doc" in loaded)) return false;
+    try {
+      return isEmptyDoc(loaded.doc);
+    } finally {
+      loaded.doc.destroy();
+    }
   }
 
   async #stoppedSessions(
@@ -689,4 +941,10 @@ export class DocumentStorage {
       return [];
     }
   }
+}
+
+/** True if a document has no records of any kind (removed ones count). */
+export function isEmptyDoc(doc: Y.Doc): boolean {
+  const r = roots(doc);
+  return r.elements.size + r.stops.size + r.routes.size + r.assets.size === 0;
 }

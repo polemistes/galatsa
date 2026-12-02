@@ -11,6 +11,11 @@ export interface FileSource {
   /** The file name, for messages and to find the copy the layer kept of it. */
   readonly name: string;
   read(): Promise<Uint8Array>;
+  /**
+   * A way back to the file another time, for the list of recent files (a
+   * FileSystemFileHandle in a browser); missing where there is none.
+   */
+  readonly handle?: unknown;
 }
 
 /** A file the user chose to save to (and usually to open from). */
@@ -80,6 +85,7 @@ export function fileHandleTarget(handle: FileSystemFileHandle): FileTarget {
   return {
     name: handle.name,
     canRead: true,
+    handle,
     async read() {
       await ensurePermission(handle, "read");
       const file = await handle.getFile();
