@@ -17,6 +17,7 @@
 //! The app makes no network requests: the page is in the program, and its
 //! content security policy allows no other origin.
 
+mod memory;
 mod remembered;
 mod store;
 
@@ -46,6 +47,8 @@ struct Shared {
     close_asked: AtomicBool,
     /// The page said the window may close.
     may_close: AtomicBool,
+    /// The memory of the whole program, for the users' measurement.
+    sampler: Mutex<memory::Sampler>,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -56,6 +59,10 @@ fn env(key: &str) -> Option<String> {
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     if let Some(dir) = env("GALATSA_DATA_DIR") {
         return Ok(PathBuf::from(dir));
+    }
+    // The memory measurement works in a library of its own.
+    if std::env::args().any(|a| a == "--measure") {
+        return Ok(std::env::temp_dir().join(format!("galatsa-measure-{}", std::process::id())));
     }
     if let Some(dir) = std::env::current_exe()
         .ok()
@@ -425,6 +432,62 @@ fn remember_window(window: &tauri::Window, shared: &Shared) {
     shared.remembered.set_window(place);
 }
 
+// --- The users' memory measurement (`galatsa --measure`) ---------------------------
+
+/// True when the app was started with --measure.
+#[tauri::command]
+fn measure_mode() -> bool {
+    std::env::args().any(|a| a == "--measure")
+}
+
+/// What the memory figure is, on this system.
+#[tauri::command]
+fn memory_source() -> &'static str {
+    memory::SOURCE
+}
+
+/// One sample of the whole program's memory (this process and the web view's).
+#[tauri::command]
+async fn memory_sample(app: AppHandle) -> Result<memory::MemorySample, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let shared = app.state::<Shared>();
+        let mut sampler = shared.sampler.lock().map_err(|e| e.to_string())?;
+        Ok(sampler.sample())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Saves a measurement as <Documents>/Galatsa-maaling/<name>; returns where.
+#[tauri::command]
+fn measure_report(app: AppHandle, name: String, json: String) -> Result<String, String> {
+    let safe = !name.is_empty()
+        && name.len() <= 120
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
+    if !safe {
+        return Err(format!("invalid name: {name:?}"));
+    }
+    let base = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().home_dir())
+        .map_err(|e| e.to_string())?;
+    let path = base.join("Galatsa-maaling").join(&name);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    store::replace_file(&path, json.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(path_text(&path))
+}
+
+/// A message in the system's dialog, with one button.
+#[tauri::command]
+async fn tell(app: AppHandle, title: String, message: String) {
+    app.dialog().message(message).title(title).blocking_show();
+}
+
 // --- Checks run in the app (scripts/desktop-check.ts) ----------------------------
 
 /// The check to run, from GALATSA_CHECK, or None in normal use.
@@ -478,6 +541,7 @@ pub fn run() {
                 remembered: remembered::Remembered::new(data.clone()),
                 close_asked: AtomicBool::new(false),
                 may_close: AtomicBool::new(false),
+                sampler: Mutex::new(memory::Sampler::new()),
             };
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -543,6 +607,11 @@ pub fn run() {
             ask_close,
             close_window,
             keep_window,
+            measure_mode,
+            memory_source,
+            memory_sample,
+            measure_report,
+            tell,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the Galatsa app")

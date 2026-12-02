@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Galatsa's program icon: a camera's viewfinder over a path of three slides on the canvas. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e40af"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#ground)"/>
+  <!-- The path through the slides -->
+  <path d="M250 700 C 330 520, 470 760, 560 560 S 760 380, 780 300" fill="none" stroke="#93c5fd"
+        stroke-width="34" stroke-linecap="round" stroke-dasharray="2 64"/>
+  <!-- Three slides, larger as the camera comes closer -->
+  <rect x="190" y="640" width="130" height="90" rx="16" fill="#ef4444"/>
+  <rect x="470" y="500" width="180" height="120" rx="20" fill="#facc15"/>
+  <rect x="660" y="230" width="210" height="140" rx="22" fill="#22c55e"/>
+  <!-- The viewfinder around the last slide -->
+  <g fill="none" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M620 250 V 195 H 680"/>
+    <path d="M850 195 H 910 V 250"/>
+    <path d="M910 350 V 405 H 850"/>
+    <path d="M680 405 H 620 V 350"/>
+  </g>
+</svg>

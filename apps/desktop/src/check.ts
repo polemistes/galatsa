@@ -151,6 +151,18 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       case "work":
         await report(await work(app), false);
         return;
+      case "measure": {
+        // The users' measurement, quietly and with ten images.
+        const { measure } = await import("./measure.ts");
+        const made = (await measure(app, { quiet: true, images: 10 }))!;
+        const peak = made["peakBytes"];
+        await report({
+          ok: typeof peak === "number" && peak > 0,
+          peakMiB: Math.round((peak as number) / 2 ** 20),
+          samples: (made["samples"] as unknown[]).length,
+        });
+        return;
+      }
       case "recover":
         await report(await recover(app));
         return;

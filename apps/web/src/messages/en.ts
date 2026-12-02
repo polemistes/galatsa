@@ -35,4 +35,9 @@ export default {
   "desktop.close.save": "Save",
   "desktop.close.discard": "Don't save",
   "desktop.close.cancel": "Cancel",
+  "desktop.measure.title": "Memory measurement",
+  "desktop.measure.start":
+    "Galatsa will now make a presentation of 40 large image files in a library of its own, show each of them twice, and measure how much memory the program uses. It takes a few minutes. Leave the window open and use the machine as little as you can until it says it is done.",
+  "desktop.measure.done":
+    "Done. The most memory used was {peak}. The figures are saved in {path}.",
 };

@@ -204,6 +204,11 @@ export async function afterStart(app: EditorApp): Promise<void> {
   });
   const given = await invoke<string[]>("take_files");
   await openGiven(app, given);
+  if (await invoke<boolean>("measure_mode")) {
+    const { measure } = await import("./measure.ts");
+    await measure(app);
+    return;
+  }
   const check = await invoke<string | null>("check_mode");
   if (check !== null) {
     const { runCheck } = await import("./check.ts");
