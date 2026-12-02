@@ -197,7 +197,7 @@ test("a slide is exported as a PNG from the export menu", async ({ page }, testI
   await open(page);
   await frameWithSlide(page);
   await page.locator('[data-id="editor/export-menu"]').click();
-  await page.getByRole("menuitem", { name: "The slide as PNG" }).click();
+  await page.getByRole("menuitem", { name: "PNG image" }).click();
   const box = dialog(page);
   await expect(box).toBeVisible();
   await expect(box.getByRole("radio", { name: "One slide" })).toBeChecked();
@@ -233,14 +233,14 @@ test("the command search finds the export, and Escape closes the dialog", async 
   const search = page.locator("dialog.galatsa-command-search");
   await expect(search).toBeVisible();
   await page.keyboard.type("png");
-  const entry = search.getByRole("option", { name: /The slide as PNG/ });
+  const entry = search.getByRole("option", { name: /PNG image/ });
   await expect(entry).toBeVisible();
   await expect(entry).toContainText("Export");
   await page.keyboard.press("Enter");
   const box = dialog(page);
   await expect(box).toBeVisible();
   await expect(box.locator('[data-id="export-format"]')).toHaveValue(
-    "galatsa.export-png/slide",
+    "galatsa.export-image/png",
   );
   await page.keyboard.press("Escape");
   await expect(box).toBeHidden();
@@ -252,7 +252,7 @@ test("a cancelled export writes no file", async ({ page }) => {
   let downloads = 0;
   page.on("download", () => downloads++);
   await page.locator('[data-id="editor/export-menu"]').click();
-  await page.getByRole("menuitem", { name: "The slide as PNG" }).click();
+  await page.getByRole("menuitem", { name: "PNG image" }).click();
   const box = dialog(page);
   // Large enough to be drawn in many bands, which takes a while.
   const width = box.locator('[data-option="width"] input');
@@ -305,7 +305,7 @@ test("a picture drawn in bands of tiles is the one drawn in one piece", async ({
   expect(ok).toBe(true);
   const exportOnce = async (name: string): Promise<number[]> => {
     await page.locator('[data-id="editor/export-menu"]').click();
-    await page.getByRole("menuitem", { name: "The slide as PNG" }).click();
+    await page.getByRole("menuitem", { name: "PNG image" }).click();
     const box = dialog(page);
     const width = box.locator('[data-option="width"] input');
     await width.fill("600");
@@ -380,7 +380,7 @@ test("nothing deleted shows in the dialog or the file name", async ({ page }) =>
   );
   expect(ok).toBe(true);
   await page.locator('[data-id="editor/export-menu"]').click();
-  await page.getByRole("menuitem", { name: "The slide as PNG" }).click();
+  await page.getByRole("menuitem", { name: "PNG image" }).click();
   const box = dialog(page);
   await expect(box).toBeVisible();
   await expect(box.locator('[data-id="export-slide"] option:checked')).toHaveText("1");
@@ -395,7 +395,7 @@ test("the export dialog in Norwegian", async ({ page }) => {
   await open(page, URL.replace("lang=en", "lang=nb"));
   await frameWithSlide(page);
   await page.locator('[data-id="editor/export-menu"]').click();
-  await page.getByRole("menuitem", { name: "Bildet som PNG" }).click();
+  await page.getByRole("menuitem", { name: "PNG-bildefil" }).click();
   const box = page.getByRole("dialog", { name: "Eksporter" });
   await expect(box).toBeVisible();
   await expect(box.getByRole("radio", { name: "Ett bilde" })).toBeChecked();

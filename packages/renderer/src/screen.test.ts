@@ -147,6 +147,33 @@ describe("renderRegion", () => {
     expect(renderer.stats).toEqual(before);
   });
 
+  it("draws again once the fonts that text asked for have loaded", async () => {
+    fakeOffscreen();
+    const { host, drawn } = testHost();
+    let loading: Promise<void> | null = Promise.resolve();
+    const renderer = new CanvasRenderer({
+      host,
+      background: "#fff",
+      fonts: {
+        ready: () => true,
+        settled() {
+          const now = loading;
+          loading = null;
+          return now;
+        },
+      },
+    });
+    renderer.setScene(
+      sceneFromSnapshot({ elements: record([["a", box(RECT, 0, 0, 10, 10)]]) }),
+    );
+    await renderer.renderRegion(
+      { space: null, rect: { x: 0, y: 0, w: 10, h: 10 } },
+      { width: 100, height: 100, mediaType: "image/png" },
+    );
+    // Once before the fonts had come, once after.
+    expect(drawn).toEqual(["a", "a"]);
+  });
+
   it("refuses an empty region or image", async () => {
     fakeOffscreen();
     const { renderer } = setup(record([["a", box(RECT, 0, 0, 10, 10)]]));

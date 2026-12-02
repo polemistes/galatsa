@@ -89,7 +89,9 @@ describe("saving to a file with a store that does not answer", () => {
     let finished: boolean | null = null;
     void session.saveToFile(file).then((r) => (finished = r.ok));
     await p.scheduler.advance(60_000);
-    expect(finished).toBe(true);
+    // The file's hash (SHA-256 through Web Crypto) takes real time, not the
+    // scheduler's: wait for it.
+    await vi.waitFor(() => expect(finished).toBe(true));
     expect(late in (await readGalatsaFile(file.bytes!)).snapshot.elements).toBe(true);
   });
 });

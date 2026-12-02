@@ -244,6 +244,9 @@ export function exporterProblem(exporter: ExporterDefinition): string | undefine
     if (seen.has(scope)) return `it lists the scope ${String(scope)} twice`;
     seen.add(scope);
   }
+  const output = exporter.output as unknown;
+  if (output !== undefined && output !== "file" && output !== "files")
+    return `its output ${String(output)} is neither "file" nor "files"`;
   const keys = new Set<string>();
   for (const option of exporter.options ?? []) {
     if (keys.has(option.key)) return `two options have key ${option.key}`;

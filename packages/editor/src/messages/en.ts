@@ -353,6 +353,12 @@ export default {
   "export.size.bytes": "{size} bytes",
   "export.size.kb": "{size} kB",
   "export.size.mb": "{size} MB",
+  "export.ready.files": "The {count} files of “{name}” are ready ({size}).",
+  "export.ready.saveFiles": "Choose where to save them.",
+  "export.savedFolder": "Exported {count} files to the folder “{name}”.",
+  "export.fileType.zip": "ZIP file",
+  "export.zipTooLarge":
+    "The files are too large together for a ZIP file (4 GB at most). Export fewer or smaller pictures.",
   "search.exporter": "Export",
   "library.open": "My presentations",
   "library.heading": "My presentations",

@@ -61,6 +61,15 @@ import type { I18n, MessageValues } from "@galatsa/i18n";
 import type { ImageSource } from "@galatsa/renderer";
 import { pickFileToSave, type FileTarget, type SaveFileType } from "@galatsa/storage";
 import type * as Y from "yjs";
+import {
+  FileSet,
+  ZipTooLargeError,
+  browserFolderPicker,
+  writeToFolder,
+  zipFiles,
+  type CollectedFile,
+  type FolderPicker,
+} from "./export-files.ts";
 import { exportRender, type ExportRenderOptions } from "./export-render.ts";
 
 /** Where the dialog is. */
@@ -92,6 +101,12 @@ export interface ExportState {
   readonly size: number | null;
   /** The finished file's name, while it waits to be saved. */
   readonly fileName: string | null;
+  /**
+   * How many files the finished export is, while it waits to be saved:
+   * more than one for a set saved in a folder or a ZIP file, under the name
+   * `fileName`.
+   */
+  readonly count: number;
   /** What the exporter told of the finished export. */
   readonly notices: readonly Notice[];
   /** Why the last export or save did not finish; null when it did, or was cancelled. */
@@ -143,6 +158,8 @@ export const EXPORT_MESSAGES = {
   gone: "editor:export.gone",
   saveFailed: "editor:export.saveFailed",
   empty: "editor:export.empty",
+  savedFolder: "editor:export.savedFolder",
+  zipTooLarge: "editor:export.zipTooLarge",
 } as const satisfies Record<string, Label>;
 
 /** Where an export is saved: default the storage layer's save dialog, or a download. */
@@ -169,6 +186,12 @@ export interface ExportHost {
   notify(message: string, values?: MessageValues): void;
   /** Default `pickFileToSave`. */
   readonly pickTarget?: ExportTargetPicker;
+  /**
+   * Where a set of several files is saved: default the browser's folder
+   * dialog where there is one (`browserFolderPicker`); null for none, so
+   * that a set is saved as one ZIP file through `pickTarget`.
+   */
+  readonly pickFolder?: FolderPicker | null;
   /** For tests: the export renderer's options. */
   readonly renderOptions?: Partial<
     Pick<ExportRenderOptions, "tilePixels" | "tileSide" | "minTilePixels" | "limits">
@@ -185,6 +208,7 @@ const CLOSED: ExportState = {
   fileName: null,
   notices: [],
   problem: null,
+  count: 1,
 };
 
 /**
@@ -276,6 +300,24 @@ export function withExtension(name: string, extensions: readonly string[]): stri
   return first === undefined ? name : `${name}.${first}`;
 }
 
+/** The name without one of the file type's extensions at its end. */
+export function withoutExtension(name: string, extensions: readonly string[]): string {
+  const lower = name.toLowerCase();
+  const found = extensions.find((e) => lower.endsWith(`.${e}`));
+  return found === undefined ? name : name.slice(0, name.length - found.length - 1);
+}
+
+/** A finished export waiting to be saved. */
+interface FinishedExport {
+  /** The one file; null for a set. */
+  readonly blob: Blob | null;
+  /** The files of a set of several, saved together under `name`. */
+  readonly set?: readonly CollectedFile[];
+  /** The file's name, or the set's, without an extension. */
+  readonly name: string;
+  readonly exporter: Registered<ExporterDefinition>;
+}
+
 /**
  * A slide's name in a document purged for sharing: its own, else the name of
  * the element it follows while that is there; "" for none.
@@ -317,9 +359,12 @@ export class ExportController {
   #state: ExportState = CLOSED;
   readonly #listeners = new Set<(state: ExportState) => void>();
   #abort: AbortController | null = null;
-  /** The finished file and its type, while it waits to be saved. */
-  #file: { blob: Blob; name: string; exporter: Registered<ExporterDefinition> } | null =
-    null;
+  /**
+   * The finished file and its type, while it waits to be saved; for a set
+   * of several files, the files (`set`) and the name of the set, without
+   * an extension, in place of the one file.
+   */
+  #file: FinishedExport | null = null;
   #lastProgress = -1;
   #renderOptions: ExportHost["renderOptions"];
   /**
@@ -401,7 +446,7 @@ export class ExportController {
   back(): void {
     if (this.#state.phase !== "ready") return;
     this.#file = null;
-    this.#set({ phase: "choosing", size: null, fileName: null });
+    this.#set({ phase: "choosing", size: null, fileName: null, count: 1 });
   }
 
   // -------------------------------------------------------------------------
@@ -648,6 +693,19 @@ export class ExportController {
     const cancellation = signalCancellation(abort.signal);
     const mediaType = definition.fileType.mediaTypes[0] ?? "application/octet-stream";
     const collector = new BlobCollector(mediaType);
+    // An exporter of several files writes each through `file`.
+    const files =
+      definition.output === "files"
+        ? new FileSet(
+            () => mediaType,
+            (type) => new BlobCollector(type),
+          )
+        : null;
+    const extensions = definition.fileType.extensions;
+    const setName = withoutExtension(
+      fileNameOf(choice.fileName, this.suggestedName(choice)),
+      extensions,
+    );
     const render = this.#host.noRenderer
       ? null
       : exportRender({
@@ -672,12 +730,29 @@ export class ExportController {
             this.#host.mode(),
             choice.scope,
           ),
+          name: setName,
         },
         {
           write: async (chunk) => {
             if (abort.signal.aborted) throw new CancelledError();
+            if (files !== null)
+              throw new Error("An export of several files writes each through file()");
             collector.add(chunk);
           },
+          ...(files !== null
+            ? {
+                file: (name: string) => {
+                  if (abort.signal.aborted) throw new CancelledError();
+                  const file = files.add(name);
+                  return {
+                    write: async (chunk: Uint8Array) => {
+                      if (abort.signal.aborted) throw new CancelledError();
+                      file.write(chunk);
+                    },
+                  };
+                },
+              }
+            : {}),
         },
         {
           cancellation,
@@ -713,8 +788,43 @@ export class ExportController {
     render?.dispose();
     if (this.#abort === abort) this.#abort = null;
     if (!this.isOpen) return false;
+    const set = files?.files().filter((file) => file.size > 0) ?? [];
+    if (set.length > 1) {
+      this.#file = { blob: null, set, name: setName, exporter };
+      this.#set({
+        phase: "ready",
+        progress: 1,
+        size: set.reduce((sum, file) => sum + file.size, 0),
+        fileName: setName,
+        count: set.length,
+        notices,
+      });
+      return this.save();
+    }
+    const only = set[0];
+    if (only !== undefined) {
+      // One file of a set: saved as that file, under its own name.
+      this.#file = { blob: only.blob, name: only.name, exporter };
+      this.#set({
+        phase: "ready",
+        progress: 1,
+        size: only.size,
+        fileName: only.name,
+        count: 1,
+        notices,
+      });
+      return this.save();
+    }
     if (collector.size === 0) {
-      this.#set({ phase: "choosing", problem: { message: EXPORT_MESSAGES.empty } });
+      // The exporter's own word on why, where it gave one.
+      const why = notices[0];
+      this.#set({
+        phase: "choosing",
+        problem:
+          why !== undefined
+            ? { message: why.message, ...(why.values ? { values: why.values } : {}) }
+            : { message: EXPORT_MESSAGES.empty },
+      });
       return false;
     }
     const name = withExtension(
@@ -727,6 +837,7 @@ export class ExportController {
       progress: 1,
       size: collector.size,
       fileName: name,
+      count: 1,
       notices,
     });
     return this.save();
@@ -756,13 +867,44 @@ export class ExportController {
     if (file === null || this.#state.phase !== "ready") return false;
     const definition = file.exporter.definition;
     const pick: ExportTargetPicker = this.#host.pickTarget ?? pickFileToSave;
+    // A set of several files: into a new folder where the browser has a
+    // folder dialog, else as one ZIP file.
+    let blob = file.blob;
+    let saveAs = file.name;
+    let typeLabel = this.#host.i18n.t(definition.fileType.label);
+    let type: SaveFileType = {
+      mediaType: definition.fileType.mediaTypes[0] ?? "application/octet-stream",
+      extensions: definition.fileType.extensions,
+    };
+    if (file.set !== undefined) {
+      const folders =
+        this.#host.pickFolder === undefined
+          ? browserFolderPicker()
+          : (this.#host.pickFolder ?? undefined);
+      if (folders !== undefined) return this.#saveToFolder(file, file.set, folders);
+      try {
+        blob = zipFiles(file.set);
+      } catch (error) {
+        if (!(error instanceof ZipTooLargeError)) console.error(error);
+        this.#set({
+          problem: {
+            message:
+              error instanceof ZipTooLargeError
+                ? EXPORT_MESSAGES.zipTooLarge
+                : EXPORT_MESSAGES.failed,
+          },
+        });
+        return false;
+      }
+      saveAs = `${file.name}.zip`;
+      typeLabel = this.#host.i18n.t("editor:export.fileType.zip");
+      type = { mediaType: "application/zip", extensions: ["zip"] };
+    }
+    if (blob === null) return false;
     this.#set({ phase: "saving", problem: null });
     let target: FileTarget | null;
     try {
-      target = await pick(file.name, this.#host.i18n.t(definition.fileType.label), {
-        mediaType: definition.fileType.mediaTypes[0] ?? "application/octet-stream",
-        extensions: definition.fileType.extensions,
-      });
+      target = await pick(saveAs, typeLabel, type);
     } catch (error) {
       // Most often: the browser allows its save dialog only right after a
       // click, and the export took longer. The click on Save asks again.
@@ -779,8 +921,8 @@ export class ExportController {
     try {
       if (target.requestWrite !== undefined && !(await target.requestWrite()))
         throw new Error("Permission to write the file was refused");
-      if (target.writeBlob !== undefined) await target.writeBlob(file.blob);
-      else await target.write(new Uint8Array(await file.blob.arrayBuffer()));
+      if (target.writeBlob !== undefined) await target.writeBlob(blob);
+      else await target.write(new Uint8Array(await blob.arrayBuffer()));
     } catch (error) {
       console.error(error);
       if (this.#file === file)
@@ -796,6 +938,50 @@ export class ExportController {
     const first = notices[0];
     if (first !== undefined) this.#host.notify(first.message, first.values);
     else this.#host.notify(EXPORT_MESSAGES.saved, { name: target.name });
+    return true;
+  }
+
+  /** Saves a set of files into a new folder in the one the user chooses. */
+  async #saveToFolder(
+    file: FinishedExport,
+    set: readonly CollectedFile[],
+    pick: FolderPicker,
+  ): Promise<boolean> {
+    this.#set({ phase: "saving", problem: null });
+    let folder;
+    try {
+      folder = await pick();
+    } catch (error) {
+      // As for the save dialog: the click on Save asks again.
+      const name = (error as { name?: unknown } | null)?.name;
+      if (name !== "NotAllowedError" && name !== "SecurityError") console.error(error);
+      if (this.#file === file) this.#set({ phase: "ready" });
+      return false;
+    }
+    if (this.#file !== file) return false;
+    if (folder === null) {
+      this.#set({ phase: "ready" });
+      return false;
+    }
+    let made: string;
+    try {
+      made = await writeToFolder(folder, file.name, set);
+    } catch (error) {
+      console.error(error);
+      if (this.#file === file)
+        this.#set({
+          phase: "ready",
+          problem: { message: EXPORT_MESSAGES.saveFailed, values: { name: file.name } },
+        });
+      return false;
+    }
+    const notices = this.#state.notices;
+    this.#file = null;
+    this.#set(CLOSED);
+    const first = notices[0];
+    if (first !== undefined) this.#host.notify(first.message, first.values);
+    else
+      this.#host.notify(EXPORT_MESSAGES.savedFolder, { count: set.length, name: made });
     return true;
   }
 

@@ -37,6 +37,12 @@ export interface FontWaiter {
    * has come (or failed: then the fallback is all there is).
    */
   ready(fonts: readonly string[], text: string): boolean;
+  /**
+   * Settles when every load `ready` has started so far has settled; null
+   * when none is under way. A picture drawn for an export waits for it and
+   * draws again, so that no text is drawn in a fallback font.
+   */
+  settled?(): Promise<void> | null;
 }
 
 /** Fonts are always ready (no document fonts: tests, workers). */
@@ -105,9 +111,13 @@ function faceUnloaded(fonts: FontSet, font: string, text: string): boolean {
  * once per batch of loads that settled.
  */
 export function documentFontWaiter(fonts: FontSet, loaded: () => void): FontWaiter {
-  const pending = new Set<string>();
+  const pending = new Map<string, Promise<void>>();
   const failed = new Set<string>();
   return {
+    settled() {
+      if (pending.size === 0) return null;
+      return Promise.all(pending.values()).then(() => {});
+    },
     ready(list, text) {
       let ready = true;
       for (const font of list) {
@@ -122,8 +132,7 @@ export function documentFontWaiter(fonts: FontSet, loaded: () => void): FontWait
         if (ok) continue;
         ready = false;
         if (pending.has(key)) continue;
-        pending.add(key);
-        fonts.load(font, text).then(
+        const loading = fonts.load(font, text).then(
           () => {
             pending.delete(key);
             // A font that loaded nothing for this text (no face covers it)
@@ -142,6 +151,7 @@ export function documentFontWaiter(fonts: FontSet, loaded: () => void): FontWait
             loaded();
           },
         );
+        pending.set(key, loading);
       }
       return ready;
     },

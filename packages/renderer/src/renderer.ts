@@ -91,6 +91,11 @@ export interface RegionImage {
   readonly mediaType: "image/png" | "image/jpeg" | "image/webp";
   /** Leave out the background: what nothing covers stays transparent. */
   readonly transparent?: boolean;
+  /**
+   * For JPEG and WebP, from 0 to 1, as the browser's encoder takes it; the
+   * browser's default where it is missing.
+   */
+  readonly quality?: number;
 }
 
 export interface RendererOptions {
@@ -177,6 +182,11 @@ interface Target {
   };
   /** Draw no background (renderRegion and renderTile only). */
   readonly transparent?: boolean;
+  /**
+   * A colour painted first, under the background: what a format without
+   * transparency (JPEG) shows where the picture is not opaque.
+   */
+  readonly matte?: string;
 }
 
 const DEFAULT_CAMERA: CameraView = { space: null, cx: 0, cy: 0, zoom: 1 };
@@ -435,8 +445,13 @@ export class CanvasRenderer {
     state.reset();
     const ctx = state.ctx;
     const background = target.transparent === true ? null : this.#background;
-    if (background === null) ctx.clearRect(0, 0, widthPx, heightPx);
-    else if (typeof background === "string") {
+    if (target.matte !== undefined) {
+      state.fill(target.matte);
+      ctx.fillRect(0, 0, widthPx, heightPx);
+    }
+    if (background === null) {
+      if (target.matte === undefined) ctx.clearRect(0, 0, widthPx, heightPx);
+    } else if (typeof background === "string") {
       state.fill(background);
       ctx.fillRect(0, 0, widthPx, heightPx);
     } else paintScreen(state, background, widthPx, heightPx, target.backdrop);
@@ -774,6 +789,11 @@ export class CanvasRenderer {
     return this.#fonts;
   }
 
+  /** Settles when the fonts text has asked for have loaded; null when none are loading. */
+  #fontsSettled(): Promise<void> | null {
+    return this.#fontWaiter().settled?.() ?? null;
+  }
+
   /** The browser's text layout, where there is a document and it is wanted. */
   #engine(): DomTextEngine | null {
     if (this.#textEngine !== undefined) return this.#textEngine;
@@ -946,13 +966,16 @@ export class CanvasRenderer {
    * image and centred. Shape of RegionRenderer in docs/adr/0005.
    */
   async renderRegion(region: Region, image: RegionImage): Promise<Uint8Array> {
+    // JPEG has no transparency: what is not opaque is shown over white,
+    // where the browser's encoder would show it over black.
     const canvas = await this.#drawRegion(
       region,
       image,
       { x: 0, y: 0, width: image.width, height: image.height },
       image.transparent === true,
+      image.mediaType === "image/jpeg" ? "#ffffff" : undefined,
     );
-    const blob = await encode(canvas, image.mediaType);
+    const blob = await encode(canvas, image.mediaType, image.quality);
     return new Uint8Array(await blob.arrayBuffer());
   }
 
@@ -998,6 +1021,7 @@ export class CanvasRenderer {
       readonly height: number;
     },
     transparent: boolean,
+    matte?: string,
   ): Promise<AnyCanvas> {
     const { rect } = region;
     const sizes = [
@@ -1041,16 +1065,23 @@ export class CanvasRenderer {
       viewport: { width: tile.width, height: tile.height, devicePixelRatio: 1 },
       camera,
       transparent,
+      ...(matte !== undefined ? { matte } : {}),
       ...(whole
         ? {}
         : { backdrop: { x: -tile.x, y: -tile.y, w: picture.width, h: picture.height } }),
     };
     // Counters of its own, so the frames on screen keep theirs.
     const stats: RenderStats = { ...this.stats };
+    // Drawn again until the images and the fonts it asked for have come:
+    // text laid out or drawn before its font is there would be in a
+    // fallback font in the picture.
     for (let round = 0; round < 20; round++) {
       this.#draw(target, stats);
-      if (!stats.imagesIncomplete || !this.#images?.busy) break;
-      await this.#images.settle();
+      const images =
+        stats.imagesIncomplete && this.#images?.busy ? this.#images.settle() : null;
+      const fonts = this.#options.textLayout === "simple" ? null : this.#fontsSettled();
+      if (images === null && fonts === null) break;
+      await Promise.all([images, fonts]);
     }
     this.#regionComplete = !stats.imagesIncomplete;
     return canvas;
@@ -1120,12 +1151,14 @@ function makeCanvas(width: number, height: number): { canvas: AnyCanvas; ctx: Ca
   return { canvas, ctx };
 }
 
-function encode(canvas: AnyCanvas, type: string): Promise<Blob> {
-  if ("convertToBlob" in canvas) return canvas.convertToBlob({ type });
+function encode(canvas: AnyCanvas, type: string, quality?: number): Promise<Blob> {
+  if ("convertToBlob" in canvas)
+    return canvas.convertToBlob(quality === undefined ? { type } : { type, quality });
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Encoding failed"))),
       type,
+      quality,
     ),
   );
 }

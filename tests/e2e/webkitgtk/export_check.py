@@ -3,7 +3,7 @@
 
 On the development page, in the system's WebKitGTK (the engine of the Linux
 desktop app): a frame with a slide that follows it; the toolbar's export
-menu, "The slide as PNG", a width of 640 typed into the dialog, Export: the
+menu, "PNG image", a width of 640 typed into the dialog, Export: the
 PNG is downloaded (WebKitGTK has no save dialog of the File System Access
 API), 640 by 360 with the frame's blue in the middle. Then an export 30000
 pixels wide, drawn in bands, cancelled while it runs: no file is
@@ -263,7 +263,7 @@ def scenario(files: dict):
 
     def menu():
         yield from click('[data-id="editor/export-menu"]')
-        yield from click('[role="menuitem"][data-id="galatsa.export-png/slide"]')
+        yield from click('[role="menuitem"][data-id="galatsa.export-image/png"]')
         return (yield from until(lambda s: s["dialog"], "the export dialog"))
 
     def width(value: str):
@@ -275,7 +275,7 @@ def scenario(files: dict):
         s = yield from state()
         assert s["width"] == value, s
 
-    # The slide as PNG, 640 pixels wide: downloaded, 640 by 360, blue in the middle.
+    # A slide as PNG, 640 pixels wide: downloaded, 640 by 360, blue in the middle.
     s = yield from menu()
     assert s["name"] == "Untitled presentation – 1 Intro.png", s
     yield from width("640")

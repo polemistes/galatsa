@@ -17,7 +17,7 @@
     "@galatsa/editor": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
     "@galatsa/extension-examples": "workspace:*",
-    "@galatsa/extension-export-png": "workspace:*",
+    "@galatsa/extension-export-image": "workspace:*",
     "@galatsa/extension-image": "workspace:*",
     "@galatsa/extension-routes": "workspace:*",
     "@galatsa/extension-shape": "workspace:*",
