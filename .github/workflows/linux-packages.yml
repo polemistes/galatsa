@@ -103,6 +103,11 @@ jobs:
           sh apps/desktop/packaging/deb/build-deb.sh out/galatsa "$VERSION" deb
       - name: lintian
         run: lintian --fail-on error --info deb/*.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-deb
+          path: deb/*.deb
+          retention-days: 30
       - name: Install it
         run: apt-get install -y ./deb/*.deb
       - name: Start the app and run its checks
@@ -133,6 +138,11 @@ jobs:
             --define "_rpmdir $PWD/rpm" apps/desktop/packaging/rpm/galatsa.spec
       - name: rpmlint
         run: rpmlint apps/desktop/packaging/rpm/galatsa.spec rpm/*/*.rpm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-rpm
+          path: rpm/*/*.rpm
+          retention-days: 30
       - name: Install it
         run: dnf install -y ./rpm/*/*.rpm
       - name: Start the app and run its checks
@@ -168,6 +178,11 @@ jobs:
           ! grep -E '^galatsa E:' namcap.txt
       - name: Install it
         run: pacman -U --noconfirm /tmp/pkg/galatsa-*.pkg.tar.zst
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-arch
+          path: /tmp/pkg/galatsa-*.pkg.tar.zst
+          retention-days: 30
       - name: Start the app and run its checks
         run: dbus-run-session -- xvfb-run -a node scripts/desktop-check.ts /usr/bin/galatsa
 
