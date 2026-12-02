@@ -437,6 +437,23 @@ export function fitsInOnePiece(
   );
 }
 
+/**
+ * Draws a region as an SVG file (since 1.24): the region's elements as
+ * vectors, text as text with the program's fonts it uses embedded, image
+ * files embedded as PNG, fitted into a picture of `width` × `height` as
+ * `render` fits it. Returns the file's text. Rejects with CancelledError
+ * when the export is cancelled.
+ */
+export type SvgRenderer = (
+  region: RegionRequest,
+  picture: {
+    readonly width: number;
+    readonly height: number;
+    /** No background: what has none is transparent. */
+    readonly transparent?: boolean;
+  },
+) => Promise<string>;
+
 export interface ExportContext extends TransferContext {
   /** Present where a renderer is available (not in a headless build). */
   readonly render?: RegionRenderer;
@@ -446,6 +463,8 @@ export interface ExportContext extends TransferContext {
   readonly limits?: RenderLimits;
   /** The program's font files, where the host can read them (since 1.22). */
   readonly fonts?: ProgramFonts;
+  /** Present with `render` where the host can draw vectors (since 1.24). */
+  readonly renderSvg?: SvgRenderer;
 }
 
 export interface ExporterDefinition {
