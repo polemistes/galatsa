@@ -91,7 +91,26 @@ async function flow(app: EditorApp): Promise<Record<string, unknown>> {
   if (!opened.ok) throw new Error(`open: ${opened.problem.code}`);
   await until(() => (app.state.editor !== editor ? app.state.editor : null));
   const reopened = elementTypes(app);
-  return { ok: JSON.stringify(saved) === JSON.stringify(reopened), saved, reopened };
+  // The window's title names the file; the file is among the recent files.
+  const name = file
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/\.galatsa$/, "");
+  await until(() => (document.title.includes(name) ? true : null), 5000).catch(
+    () => null,
+  );
+  const title = document.title;
+  const recent = (await invoke<{ path: string }[]>("recent_list")).map((f) => f.path);
+  return {
+    ok:
+      JSON.stringify(saved) === JSON.stringify(reopened) &&
+      title.includes(name) &&
+      recent[0] === file,
+    saved,
+    reopened,
+    title,
+    recent,
+  };
 }
 
 /** Started with a file on the command line: that file is the open document. */
@@ -132,6 +151,25 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       case "work":
         await report(await work(app), false);
         return;
+      case "measure": {
+        // The users' measurement, quietly and with ten images.
+        const { measure } = await import("./measure.ts");
+        const made = (await measure(app, { quiet: true, images: 10 }))!;
+        const peak = made["peakBytes"];
+        const samples = (made["samples"] as unknown[]).length;
+        const problem = made["problem"] ?? null;
+        // A figure, or (where the web view's processes cannot be found, as
+        // on a CI Mac) the reason there is none.
+        await report({
+          ok:
+            samples > 0 &&
+            ((typeof peak === "number" && peak > 0) || typeof problem === "string"),
+          peakMiB: typeof peak === "number" ? Math.round(peak / 2 ** 20) : null,
+          samples,
+          problem,
+        });
+        return;
+      }
       case "recover":
         await report(await recover(app));
         return;

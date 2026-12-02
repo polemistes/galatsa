@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=Galatsa
+GenericName=Presentation program
+GenericName[nb]=Presentasjonsprogram
+Comment=Presentations on an infinite canvas
+Comment[nb]=Presentasjoner på et uendelig lerret
+Exec=galatsa %f
+Icon=galatsa
+Terminal=false
+Categories=Office;Presentation;
+MimeType=application/vnd.galatsa.presentation+zip;
+Keywords=presentation;slides;canvas;zoom;
+Keywords[nb]=presentasjon;lysbilder;lerret;zoom;
+StartupNotify=true
+StartupWMClass=galatsa

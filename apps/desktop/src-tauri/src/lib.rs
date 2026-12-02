@@ -17,15 +17,20 @@
 //! The app makes no network requests: the page is in the program, and its
 //! content security policy allows no other origin.
 
+mod memory;
+mod remembered;
 mod store;
 
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
-use tauri_plugin_dialog::DialogExt;
+#[cfg(target_os = "macos")]
+use tauri::RunEvent;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
 
 /// The folder next to the program that makes it portable.
 const PORTABLE_DIR: &str = "galatsa-data";
@@ -36,6 +41,14 @@ struct Shared {
     granted: Mutex<HashSet<PathBuf>>,
     /// Files given at the start or by a second start, not yet taken.
     pending: Mutex<Vec<String>>,
+    /// Recent files and the window's place (`remembered.rs`).
+    remembered: remembered::Remembered,
+    /// Closing has been asked for, and the page asked about it.
+    close_asked: AtomicBool,
+    /// The page said the window may close.
+    may_close: AtomicBool,
+    /// The memory of the whole program, for the users' measurement.
+    sampler: Mutex<memory::Sampler>,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -46,6 +59,10 @@ fn env(key: &str) -> Option<String> {
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     if let Some(dir) = env("GALATSA_DATA_DIR") {
         return Ok(PathBuf::from(dir));
+    }
+    // The memory measurement works in a library of its own.
+    if std::env::args().any(|a| a == "--measure") {
+        return Ok(std::env::temp_dir().join(format!("galatsa-measure-{}", std::process::id())));
     }
     if let Some(dir) = std::env::current_exe()
         .ok()
@@ -307,6 +324,170 @@ fn is_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     window.is_fullscreen().map_err(|e| e.to_string())
 }
 
+// --- Recent files, the title, closing (docs/adr/XXXX-desktop-integration.md) -------
+
+fn now_ms() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs_f64() * 1000.0)
+        .unwrap_or(0.0)
+}
+
+/// The recent files, newest first; each may be opened again without a new choice.
+#[tauri::command]
+fn recent_list(shared: State<'_, Shared>) -> Vec<remembered::RecentFile> {
+    let list = shared.remembered.recent();
+    for file in &list {
+        shared.grant(Path::new(&file.path));
+    }
+    list
+}
+
+/// Notes a file the user chose as opened or saved now.
+#[tauri::command]
+fn recent_add(path: String, shared: State<'_, Shared>) -> Result<(), String> {
+    let path = shared.granted(&path)?;
+    shared.remembered.add_recent(&path, now_ms());
+    Ok(())
+}
+
+#[tauri::command]
+fn recent_remove(path: String, shared: State<'_, Shared>) {
+    shared.remembered.remove_recent(&path);
+}
+
+#[tauri::command]
+fn set_title(title: String, window: tauri::WebviewWindow) -> Result<(), String> {
+    window.set_title(&title).map_err(|e| e.to_string())
+}
+
+/// The system's question before closing with unsaved work: "save", "discard" or "cancel".
+#[tauri::command]
+async fn ask_close(
+    app: AppHandle,
+    title: String,
+    message: String,
+    save: String,
+    discard: String,
+    cancel: String,
+) -> String {
+    let answer = app
+        .dialog()
+        .message(message)
+        .title(title)
+        .buttons(MessageDialogButtons::YesNoCancelCustom(
+            save.clone(),
+            discard.clone(),
+            cancel.clone(),
+        ))
+        .blocking_show_with_result();
+    match answer {
+        MessageDialogResult::Custom(text) if text == save => "save",
+        MessageDialogResult::Yes => "save",
+        MessageDialogResult::Custom(text) if text == discard => "discard",
+        MessageDialogResult::No => "discard",
+        _ => "cancel",
+    }
+    .to_string()
+}
+
+/// The page is done with closing: the window closes.
+#[tauri::command]
+fn close_window(window: tauri::WebviewWindow, shared: State<'_, Shared>) -> Result<(), String> {
+    shared.may_close.store(true, Ordering::SeqCst);
+    window.close().map_err(|e| e.to_string())
+}
+
+/// The page kept the window open (the user cancelled).
+#[tauri::command]
+fn keep_window(shared: State<'_, Shared>) {
+    shared.close_asked.store(false, Ordering::SeqCst);
+}
+
+/// Notes the window's size and place, for the next start.
+fn remember_window(window: &tauri::Window, shared: &Shared) {
+    let (Ok(size), Ok(place), Ok(scale)) = (
+        window.inner_size(),
+        window.outer_position(),
+        window.scale_factor(),
+    ) else {
+        return;
+    };
+    let maximized = window.is_maximized().unwrap_or(false);
+    let previous = shared.remembered.window();
+    // A maximised window keeps the size it had before.
+    let place = match (maximized, previous) {
+        (true, Some(before)) => remembered::WindowPlace {
+            maximized: true,
+            ..before
+        },
+        _ => remembered::WindowPlace {
+            width: size.width as f64 / scale,
+            height: size.height as f64 / scale,
+            x: place.x as f64 / scale,
+            y: place.y as f64 / scale,
+            maximized,
+        },
+    };
+    shared.remembered.set_window(place);
+}
+
+// --- The users' memory measurement (`galatsa --measure`) ---------------------------
+
+/// True when the app was started with --measure.
+#[tauri::command]
+fn measure_mode() -> bool {
+    std::env::args().any(|a| a == "--measure")
+}
+
+/// What the memory figure is, on this system.
+#[tauri::command]
+fn memory_source() -> &'static str {
+    memory::SOURCE
+}
+
+/// One sample of the whole program's memory (this process and the web view's).
+#[tauri::command]
+async fn memory_sample(app: AppHandle) -> Result<memory::MemorySample, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let shared = app.state::<Shared>();
+        let mut sampler = shared.sampler.lock().map_err(|e| e.to_string())?;
+        Ok(sampler.sample())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Saves a measurement as <Documents>/Galatsa-maaling/<name>; returns where.
+#[tauri::command]
+fn measure_report(app: AppHandle, name: String, json: String) -> Result<String, String> {
+    let safe = !name.is_empty()
+        && name.len() <= 120
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
+    if !safe {
+        return Err(format!("invalid name: {name:?}"));
+    }
+    let base = app
+        .path()
+        .document_dir()
+        .or_else(|_| app.path().home_dir())
+        .map_err(|e| e.to_string())?;
+    let path = base.join("Galatsa-maaling").join(&name);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    store::replace_file(&path, json.as_bytes()).map_err(|e| e.to_string())?;
+    Ok(path_text(&path))
+}
+
+/// A message in the system's dialog, with one button.
+#[tauri::command]
+async fn tell(app: AppHandle, title: String, message: String) {
+    app.dialog().message(message).title(title).blocking_show();
+}
+
 // --- Checks run in the app (scripts/desktop-check.ts) ----------------------------
 
 /// The check to run, from GALATSA_CHECK, or None in normal use.
@@ -357,6 +538,10 @@ pub fn run() {
                 store,
                 granted: Mutex::new(HashSet::new()),
                 pending: Mutex::new(Vec::new()),
+                remembered: remembered::Remembered::new(data.clone()),
+                close_asked: AtomicBool::new(false),
+                may_close: AtomicBool::new(false),
+                sampler: Mutex::new(memory::Sampler::new()),
             };
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -364,13 +549,38 @@ pub fn run() {
             app.manage(shared);
             // The web view keeps its own data (settings) with the library, so
             // a portable copy takes them along.
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("Galatsa")
-                .inner_size(1280.0, 800.0)
-                .min_inner_size(800.0, 500.0)
-                .data_directory(data.join("webview"))
-                .build()?;
+            let place = app.state::<Shared>().remembered.window();
+            let mut builder =
+                WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                    .title("Galatsa")
+                    .min_inner_size(800.0, 500.0)
+                    .data_directory(data.join("webview"));
+            builder = match place {
+                Some(p) => builder
+                    .inner_size(p.width, p.height)
+                    .position(p.x, p.y)
+                    .maximized(p.maximized),
+                None => builder.inner_size(1280.0, 800.0).center(),
+            };
+            builder.build()?;
             Ok(())
+        })
+        // Closing goes through the page: it stores the last changes and asks
+        // about unsaved work. A second request while it asks closes anyway
+        // (a page that does not answer must not keep the window open).
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let shared = window.state::<Shared>();
+                remember_window(window, &shared);
+                if shared.may_close.load(Ordering::SeqCst) {
+                    return;
+                }
+                if shared.close_asked.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+                api.prevent_close();
+                let _ = window.emit("galatsa://close-requested", ());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             store_read,
@@ -390,9 +600,35 @@ pub fn run() {
             check_mode,
             check_file,
             check_report,
+            recent_list,
+            recent_add,
+            recent_remove,
+            set_title,
+            ask_close,
+            close_window,
+            keep_window,
+            measure_mode,
+            memory_source,
+            memory_sample,
+            measure_report,
+            tell,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the Galatsa app");
+        .build(tauri::generate_context!())
+        .expect("error while building the Galatsa app")
+        .run(|app, event| {
+            // macOS gives files opened from the Finder (a double click) as events.
+            #[cfg(target_os = "macos")]
+            if let RunEvent::Opened { urls } = &event {
+                let files: Vec<PathBuf> =
+                    urls.iter().filter_map(|u| u.to_file_path().ok()).collect();
+                let shared = app.state::<Shared>();
+                let given = shared.give(files);
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.emit("galatsa://files", given);
+                }
+            }
+            let _ = (app, event);
+        });
 }
 
 #[cfg(test)]

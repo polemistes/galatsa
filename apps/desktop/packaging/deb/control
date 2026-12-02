@@ -1,0 +1,14 @@
+Package: galatsa
+Version: @VERSION@-1
+Architecture: amd64
+Maintainer: Robert Emil Berge <post@robertemilberge.no>
+Installed-Size: @SIZE@
+Depends: @DEPENDS@, hicolor-icon-theme
+Section: graphics
+Priority: optional
+Homepage: https://github.com/polemistes/galatsa
+Description: presentations on an infinite canvas
+ Galatsa makes presentations on an infinite canvas, with a camera and saved
+ paths of slides that can be left and taken up again. It works without a
+ network and without an account, and shares a presentation as one HTML file,
+ as PDF or as pictures.

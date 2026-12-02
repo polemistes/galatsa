@@ -17,7 +17,8 @@
 // - otherwise createImageBitmap on the main thread.
 //
 // Decoded versions beyond a byte budget are closed, least recently drawn first;
-// the smallest version of each image is kept.
+// the smallest version of each image is kept. The budget follows the screen
+// (`imageBudgetFor`, docs/adr/XXXX-desktop-integration.md).
 
 /** Pixel size of a stored version of an image. */
 export interface ImageLevel {
@@ -504,6 +505,36 @@ export type Pick =
   | { readonly state: "drawn"; readonly decoded: Decoded; readonly exact: boolean }
   | { readonly state: "loading" | "missing" };
 
+/**
+ * The rule for the decoded pixels kept (E29: a limit follows what the machine
+ * has, here its screen): sixteen screens' worth of pixels at four bytes each,
+ * at least 256 MiB and at most 1 GiB. A full-HD screen gets the floor; a 4K
+ * screen 530 MB. The numbers are a starting point, to be checked against the
+ * users' measurements in the desktop app (docs/adr/XXXX-desktop-integration.md);
+ * not measured.
+ */
+export const IMAGE_BUDGET = {
+  screens: 16,
+  min: 256 * 2 ** 20,
+  max: 2 ** 30,
+  /** Without a screen to go by (tests, workers): the budget before the rule. */
+  fallback: 384 * 2 ** 20,
+} as const;
+
+/** The image budget for a screen of `width` by `height` CSS pixels at `pixelRatio`. */
+export function imageBudgetFor(
+  screen: { readonly width: number; readonly height: number } | undefined,
+  pixelRatio = 1,
+): number {
+  if (screen === undefined || !(screen.width > 0) || !(screen.height > 0))
+    return IMAGE_BUDGET.fallback;
+  const pixels = screen.width * screen.height * Math.max(1, pixelRatio) ** 2;
+  return Math.min(
+    IMAGE_BUDGET.max,
+    Math.max(IMAGE_BUDGET.min, pixels * 4 * IMAGE_BUDGET.screens),
+  );
+}
+
 export interface ImageCacheOptions {
   readonly decoder?: DecoderKind;
   /** A decode function of one's own (tests); overrides `decoder`. */
@@ -569,7 +600,11 @@ export class ImageCache {
 
   constructor(source: ImageSource, options: ImageCacheOptions = {}) {
     this.#source = source;
-    this.#budget = options.budgetBytes ?? 384 * 2 ** 20;
+    const g = globalThis as {
+      screen?: { width: number; height: number };
+      devicePixelRatio?: number;
+    };
+    this.#budget = options.budgetBytes ?? imageBudgetFor(g.screen, g.devicePixelRatio);
     this.#maxInFlight = options.maxInFlight ?? 3;
     this.#onChange = options.onChange;
     this.#now = options.now ?? (() => performance.now());

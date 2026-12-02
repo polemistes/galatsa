@@ -11,6 +11,8 @@ import {
   versionsOf,
   type Decoded,
   type ImageSource,
+  IMAGE_BUDGET,
+  imageBudgetFor,
 } from "./images.ts";
 import { CanvasRenderer } from "./renderer.ts";
 import { sceneFromSnapshot } from "./scene.ts";
@@ -194,5 +196,17 @@ describe("drawing images", () => {
       expect(Math.abs(t[4]!)).toBeLessThan(200);
       expect(Math.abs(t[5]!)).toBeLessThan(200);
     }
+  });
+});
+
+describe("the image budget", () => {
+  it("follows the screen, within its floor and ceiling", () => {
+    expect(imageBudgetFor(undefined)).toBe(IMAGE_BUDGET.fallback);
+    expect(imageBudgetFor({ width: 1920, height: 1080 })).toBe(IMAGE_BUDGET.min);
+    expect(imageBudgetFor({ width: 3840, height: 2160 })).toBe(3840 * 2160 * 4 * 16);
+    expect(imageBudgetFor({ width: 2560, height: 1440 }, 2)).toBe(
+      2560 * 1440 * 4 * 4 * 16,
+    );
+    expect(imageBudgetFor({ width: 3840, height: 2160 }, 2)).toBe(IMAGE_BUDGET.max);
   });
 });

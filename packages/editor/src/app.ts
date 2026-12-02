@@ -93,6 +93,11 @@ export interface EditorAppOptions {
   readonly openDefault: (storage: DocumentStorage) => Promise<OpenResult | "library">;
   /** The list of recent files; default the browser's, where it can keep file handles. */
   readonly recentFiles?: () => Promise<RecentFiles | null>;
+  /**
+   * The file a recent file's way back leads to; default a browser's file
+   * handle (`fileHandleTarget`). The desktop app keeps paths.
+   */
+  readonly recentSource?: (file: RecentFile) => FileSource;
   readonly defaultTool?: ContributionId;
   readonly mode?: Mode;
   /** Draws the interface (the editor's `renderEditorUi`); left out in tests. */
@@ -299,7 +304,10 @@ export class EditorApp {
    * to read it.
    */
   async openRecent(file: RecentFile): Promise<OpenResult> {
-    return this.openFile(fileHandleTarget(file.handle as FileSystemFileHandle));
+    return this.openFile(
+      this.#options.recentSource?.(file) ??
+        fileHandleTarget(file.handle as FileSystemFileHandle),
+    );
   }
 
   /** Notes a file opened or saved in the list of recent files, where there is one. */

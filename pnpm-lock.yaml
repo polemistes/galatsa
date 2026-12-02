@@ -247,6 +247,9 @@ importers:
       '@galatsa/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@galatsa/renderer':
+        specifier: workspace:*
+        version: link:../../packages/renderer
       '@galatsa/storage':
         specifier: workspace:*
         version: link:../../packages/storage

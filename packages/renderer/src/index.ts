@@ -29,6 +29,8 @@ export {
   svgAtSize,
   MAX_SCALABLE_SIDE,
   SVG_TYPE,
+  IMAGE_BUDGET,
+  imageBudgetFor,
 } from "./images.ts";
 export {
   type MadePreview,

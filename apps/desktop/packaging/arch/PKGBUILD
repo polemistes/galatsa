@@ -1,0 +1,48 @@
+# Maintainer: Robert Emil Berge <post@robertemilberge.no>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Galatsa for Arch Linux, built from the source (docs/adr/XXXX-linux-packages.md).
+# The system's WebKitGTK and the other system libraries are dependencies,
+# not built in. GALATSA_GIT may point the source at another copy of the
+# repository (the package's test in GitHub uses the checkout).
+
+pkgname=galatsa
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Presentations on an infinite canvas"
+arch=('x86_64' 'aarch64')
+url="https://github.com/polemistes/galatsa"
+license=('GPL-3.0-or-later' 'OFL-1.1')
+depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'gdk-pixbuf2' 'libsoup3' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
+makedepends=('git' 'rust' 'nodejs' 'pnpm')
+options=('!lto')
+_commit=0000000000000000000000000000000000000000
+source=("galatsa::git+${GALATSA_GIT:-https://github.com/polemistes/galatsa.git}#commit=${_commit}")
+sha256sums=('SKIP')
+
+prepare() {
+  cd galatsa
+  export CARGO_HOME="$srcdir/cargo-home"
+  # The two-week rule is for the project's own development; a distribution
+  # builds what it builds (L8).
+  export GALATSA_DISTRIBUTION_BUILD=1
+  export pnpm_config_minimum_release_age=0
+  pnpm install --frozen-lockfile
+  cargo fetch --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd galatsa
+  export CARGO_HOME="$srcdir/cargo-home"
+  export GALATSA_DISTRIBUTION_BUILD=1
+  export pnpm_config_minimum_release_age=0
+  # Keep the build's paths (with the builder's name) out of the program.
+  export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$srcdir=/build --remap-path-prefix=$CARGO_HOME=/cargo"
+  pnpm --filter @galatsa/desktop exec tauri build --no-bundle
+}
+
+package() {
+  cd galatsa
+  sh apps/desktop/packaging/linux/install-files.sh \
+    apps/desktop/src-tauri/target/release/galatsa "$pkgdir" "licenses/$pkgname"
+}

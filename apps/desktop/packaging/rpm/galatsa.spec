@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Galatsa for Fedora and other RPM distributions (docs/adr/XXXX-linux-packages.md),
+# from a built program and its files as install-files.sh lays them out
+# (Source0, a tar of that tree). The dependencies on the system's libraries,
+# WebKitGTK among them, are found by RPM from the program.
+
+Name:           galatsa
+Version:        %{galatsa_version}
+Release:        1%{?dist}
+Summary:        Presentations on an infinite canvas
+License:        GPL-3.0-or-later AND OFL-1.1
+URL:            https://github.com/polemistes/galatsa
+Source0:        galatsa-%{version}-files.tar.gz
+ExclusiveArch:  x86_64
+Requires:       hicolor-icon-theme
+
+%global debug_package %{nil}
+%global __brp_strip /usr/lib/rpm/brp-strip /usr/bin/strip
+
+%description
+Galatsa makes presentations on an infinite canvas, with a camera and saved
+paths of slides that can be left and taken up again. It works without a
+network and without an account, and shares a presentation as one HTML file,
+as PDF or as pictures.
+
+%prep
+%setup -q -c -n galatsa-%{version}
+
+%build
+# Built already: the program is the one the other packages carry.
+
+%install
+cp -a usr %{buildroot}/
+
+%files
+%license %{_datadir}/licenses/galatsa/LICENSE
+%license %{_datadir}/licenses/galatsa/fonts/
+%{_bindir}/galatsa
+%{_datadir}/applications/galatsa.desktop
+%{_datadir}/mime/packages/galatsa.xml
+%{_datadir}/icons/hicolor/*/apps/galatsa.png
+%{_datadir}/icons/hicolor/scalable/apps/galatsa.svg
+
+%changelog
+* Wed Dec 02 2026 Robert Emil Berge <post@robertemilberge.no> - 0.1.0-1
+- A test build of the desktop app.

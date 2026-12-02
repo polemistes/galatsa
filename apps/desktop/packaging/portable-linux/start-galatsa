@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Starts the portable Galatsa (docs/adr/XXXX-linux-packages.md): the program
+# and its library live in this folder, which can be on a USB stick. Nothing
+# is written elsewhere on the machine: the library is galatsa-data/library,
+# and the places programs keep caches and settings (XDG_CACHE_HOME and the
+# rest) are folders in galatsa-data/system for as long as Galatsa runs.
+#
+# It uses the machine's WebKitGTK 4.1, and says so plainly if it is missing.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+
+has_webkit() {
+  for dir in /usr/lib /usr/lib64 /usr/lib/x86_64-linux-gnu /usr/lib/aarch64-linux-gnu /lib/x86_64-linux-gnu; do
+    [ -e "$dir/libwebkit2gtk-4.1.so.0" ] && return 0
+  done
+  { ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null; } | grep -q 'libwebkit2gtk-4\.1\.so\.0'
+}
+
+if ! has_webkit; then
+  case "${LANG:-}${LC_ALL:-}${LC_MESSAGES:-}" in
+    nb*|no*|nn*)
+      message="Galatsa trenger WebKitGTK 4.1, som ikke er installert på denne maskina. Installer den med pakkesystemet (på Debian og Ubuntu: libwebkit2gtk-4.1-0, på Fedora: webkit2gtk4.1, på Arch: webkit2gtk-4.1), og start Galatsa igjen." ;;
+    *)
+      message="Galatsa needs WebKitGTK 4.1, which is not installed on this machine. Install it with the package manager (on Debian and Ubuntu: libwebkit2gtk-4.1-0, on Fedora: webkit2gtk4.1, on Arch: webkit2gtk-4.1), and start Galatsa again." ;;
+  esac
+  printf '%s\n' "$message" >&2
+  if command -v zenity >/dev/null 2>&1; then
+    zenity --error --title=Galatsa --text="$message" 2>/dev/null || true
+  elif command -v kdialog >/dev/null 2>&1; then
+    kdialog --title Galatsa --error "$message" 2>/dev/null || true
+  fi
+  exit 1
+fi
+
+data=$here/galatsa-data
+mkdir -p "$data/system/cache" "$data/system/config" "$data/system/share" "$data/system/state"
+export XDG_CACHE_HOME="$data/system/cache"
+export XDG_CONFIG_HOME="$data/system/config"
+export XDG_DATA_HOME="$data/system/share"
+export XDG_STATE_HOME="$data/system/state"
+exec "$here/galatsa" "$@"

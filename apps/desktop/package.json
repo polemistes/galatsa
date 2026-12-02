@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@galatsa/editor": "workspace:*",
+    "@galatsa/renderer": "workspace:*",
     "@galatsa/storage": "workspace:*",
     "@tauri-apps/api": "2.12.4"
   },
