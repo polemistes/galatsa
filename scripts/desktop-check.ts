@@ -105,7 +105,14 @@ async function check(
     `${outcome["ok"] === true ? "ok  " : "FAIL"} ${name} (${seconds} s) ${JSON.stringify(outcome)}`,
   );
   if (outcome["ok"] !== true) failures.push(name);
-  rmSync(data, { recursive: true, force: true, maxRetries: 5 });
+  // On Windows the web view's processes can hold the folder for a moment
+  // after the app has ended: try for a while, and leave it to the system's
+  // temporary folder if it is still held (the check's result stands).
+  try {
+    rmSync(data, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (error) {
+    console.warn(`Could not remove ${data}: ${String(error)}`);
+  }
 }
 
 async function plain(
