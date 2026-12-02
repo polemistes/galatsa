@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A small PDF writer for the PDF export (docs/adr/XXXX-pdf-export.md),
+// A small PDF writer for the PDF export (docs/adr/0038-pdf-export.md),
 // written from ISO 32000-1 (PDF 1.7): pages that are each one JPEG image
 // (put in as it is, DCTDecode), with
 //

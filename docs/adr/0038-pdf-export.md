@@ -1,4 +1,4 @@
-# XXXX The path as PDF
+# 0038 The path as PDF
 
 - Status: proposed
 - Date: 2026-12-02

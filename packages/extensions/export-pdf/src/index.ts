@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The PDF export (docs/adr/XXXX-pdf-export.md): a path as pages, in the
+// The PDF export (docs/adr/0038-pdf-export.md): a path as pages, in the
 // presentation's screen format. First an overview with the path drawn and
 // numbered, each number a link to its slide; then one page per slide (or
 // per step of a slide shown one at a time, where chosen), each with a small
 // map of where it is; pages between slides far apart (a rule that can be
 // turned off); the notes under the picture, where chosen. The pages are
-// pictures at the chosen quality (docs/adr/XXXX-file-size.md levels), with
+// pictures at the chosen quality (docs/adr/0037-file-size.md levels), with
 // an invisible text layer to search and copy. The PDF writer is our own
 // (pdf.ts): no library is loaded.
 

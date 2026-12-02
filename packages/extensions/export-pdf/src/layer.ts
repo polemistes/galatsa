@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What goes over a page's picture (docs/adr/XXXX-pdf-export.md): the text
+// What goes over a page's picture (docs/adr/0038-pdf-export.md): the text
 // layer (the texts the page shows, line by line where their line breaking
 // is stored, in reading order), the overview's path with numbered slides
 // that link to their pages, and the small "you are here" map.

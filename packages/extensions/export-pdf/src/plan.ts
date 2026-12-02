@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What pages a PDF of a path has (docs/adr/XXXX-pdf-export.md): an overview
+// What pages a PDF of a path has (docs/adr/0038-pdf-export.md): an overview
 // first, one page per slide (or per step of a slide shown one at a time),
 // and pages between slides far apart; and where each is on the canvas, for
 // the overview's path and the small map on each page.

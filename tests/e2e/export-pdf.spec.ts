@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The path as PDF (docs/adr/XXXX-pdf-export.md): three slides, the second
+// The path as PDF (docs/adr/0038-pdf-export.md): three slides, the second
 // far from the first, a text in Norwegian and Greek, notes on the first;
 // exported from the export menu with the notes, saved, and read with qpdf
 // (strict check, the pages, the links) and pdftotext. The page count is the
