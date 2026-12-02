@@ -363,7 +363,9 @@ export class EditorApp {
   async openVersionCopy(version: string, title: string): Promise<boolean> {
     const document = this.#state.document;
     if (document === null) return false;
-    const slot = await this.storage.copyVersion(document.session.slot, version, { title });
+    const slot = await this.storage.copyVersion(document.session.slot, version, {
+      title,
+    });
     if (slot === null) return false;
     return (await this.openStored(slot)).ok;
   }
