@@ -5,7 +5,14 @@
 // file on request. Sections 4 and 5 of docs/adr/0006-storage.md.
 
 import type { AssetId } from "@galatsa/core";
-import { lineageOf, roots, toSnapshot } from "@galatsa/core/ydoc";
+import {
+  lineageOf,
+  restoreVersion as restoreDocumentVersion,
+  roots,
+  toBase64,
+  toSnapshot,
+  type RestoreSummary,
+} from "@galatsa/core/ydoc";
 import {
   FileFormatError,
   assetIdOf,
@@ -55,6 +62,34 @@ import {
   saveProblem,
   type Notice,
 } from "./notices.ts";
+import {
+  AUTO_VERSION_MS,
+  listVersions,
+  readVersion,
+  removeVersions,
+  versionPicture,
+  versionsToRemove,
+  writeVersion,
+  type VersionInfo,
+  type VersionKind,
+} from "./versions.ts";
+import type { DocumentSnapshot } from "@galatsa/core";
+
+/** What became of a version the user asked for. */
+export type VersionResult =
+  { ok: true; version: VersionInfo } | { ok: false; problem: Notice };
+
+/** What became of a restore. */
+export type RestoreResult =
+  | { ok: true; summary: RestoreSummary; before: VersionInfo }
+  | { ok: false; problem: Notice };
+
+/** The last checkpoint this session wrote, for the version taken when it closes. */
+interface Checkpointed {
+  encoded: EncodedCheckpoint;
+  state: Uint8Array;
+  stateVector: string;
+}
 
 /**
  * Origin of the transactions in which the layer brings stored changes into a
@@ -320,6 +355,10 @@ export class StorageSession {
   #previews = new Map<AssetId, readonly AssetPreview[]>();
   #unstoredPreviews = new Set<AssetId>();
   #detach: (() => void)[] = [];
+  #checkpointed: Checkpointed | null = null;
+  /** When the newest version the program took is from, once known. */
+  #newestAuto: number | null = null;
+  #versions: Promise<unknown> = Promise.resolve();
 
   /** Use DocumentStorage to open sessions. */
   constructor(ctx: SessionContext, start: SessionStart, id: string) {
@@ -689,7 +728,10 @@ export class StorageSession {
           } catch {
             // What matters is that every change is in the journal.
           }
-          return this.flush();
+          const flushed = await this.flush();
+          // The end of the session is kept as a version (T23).
+          await this.#autoVersion(true);
+          return flushed;
         })(),
         this.#ctx.timing.closeWait,
       );
@@ -721,6 +763,144 @@ export class StorageSession {
     }
     this.#release();
     return problem ? { ok: false, closed: true, problem } : { ok: true, closed: true };
+  }
+
+  // --- Versions (docs/adr/0043-version-history.md) ---------------------------
+
+  /** The document's earlier versions, the newest first. */
+  versions(): Promise<VersionInfo[]> {
+    return listVersions(this.#ctx.backend, this.slot, this.#ctx.scheduler.now());
+  }
+
+  /** The document's picture when a version was taken, or null. */
+  versionPicture(id: string): Promise<Uint8Array | null> {
+    return versionPicture(this.#ctx.backend, this.slot, id);
+  }
+
+  /** A version's document in its JSON form; null if it is gone or damaged. */
+  readVersion(id: string): Promise<DocumentSnapshot | null> {
+    return readVersion(this.#ctx.backend, this.slot, id);
+  }
+
+  /** Keeps the document as it is now, as a version with the user's name. */
+  async saveVersion(name: string): Promise<VersionResult> {
+    try {
+      return { ok: true, version: await this.#takeVersion("named", name.trim()) };
+    } catch (error) {
+      return { ok: false, problem: versionProblem(error) };
+    }
+  }
+
+  /**
+   * Restores a version: first keeps the document as it is now (a version of
+   * the kind "restore"), then makes the document show what the version shows,
+   * by ordinary changes (`restoreVersion` of @galatsa/core). `run` runs the
+   * change: the editor gives its undo manager's group(), so that one undo
+   * takes it back. Nothing is changed if the version cannot be read or the
+   * document as it is now cannot be kept.
+   */
+  async restoreVersion(
+    id: string,
+    run: (change: () => RestoreSummary) => RestoreSummary = (change) => change(),
+  ): Promise<RestoreResult> {
+    const snapshot = await this.readVersion(id);
+    if (!snapshot) return { ok: false, problem: notice("version-unreadable") };
+    let before: VersionInfo;
+    try {
+      before = await this.#takeVersion("restore", "", id);
+    } catch (error) {
+      return { ok: false, problem: versionProblem(error) };
+    }
+    try {
+      const summary = run(() => restoreDocumentVersion(this.doc, snapshot));
+      return { ok: true, summary, before };
+    } catch (error) {
+      return { ok: false, problem: notice("version-unreadable", undefined, error) };
+    }
+  }
+
+  /** Takes a version of the document as it is now. */
+  #takeVersion(
+    kind: VersionKind,
+    name: string,
+    restored: string | null = null,
+  ): Promise<VersionInfo> {
+    const state = Y.encodeStateAsUpdate(this.doc);
+    const stateVector = toBase64(Y.encodeStateVector(this.doc));
+    const title = roots(this.doc).meta.get("title");
+    return this.#inVersions(async () => {
+      const encoded = await this.#encode(state);
+      const info = await writeVersion(this.#ctx.backend, this.slot, {
+        at: this.#ctx.scheduler.now(),
+        kind,
+        name,
+        title: typeof title === "string" ? title : "",
+        restored,
+        stateVector,
+        encoded,
+        state,
+        session: this.id,
+      });
+      await this.#thin().catch(() => undefined);
+      return info;
+    });
+  }
+
+  /** Runs version work one piece at a time. */
+  #inVersions<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.#versions.then(work, work);
+    this.#versions = next.catch(() => undefined);
+    return next;
+  }
+
+  /**
+   * Takes a version the program keeps (T23), from the last checkpoint: at
+   * most one each AUTO_VERSION_MS while the user works, and one when the
+   * session closes, in place of the newest the program took if that is
+   * younger (so the end of every session is kept, and still no more than
+   * one per period). Never when nothing changed since the newest version.
+   * A version that cannot be taken costs nothing else: the work is stored.
+   */
+  async #autoVersion(closing: boolean): Promise<void> {
+    const at = this.#ctx.scheduler.now();
+    const checkpointed = this.#checkpointed;
+    if (checkpointed === null) return;
+    if (!closing && this.#newestAuto !== null && at - this.#newestAuto < AUTO_VERSION_MS)
+      return;
+    // At closing, only the state the last checkpoint holds (the journal has
+    // everything after it, and the document changed since only if that failed).
+    if (closing && checkpointed.stateVector !== toBase64(Y.encodeStateVector(this.doc)))
+      return;
+    const title = roots(this.doc).meta.get("title");
+    await this.#inVersions(async () => {
+      const list = await listVersions(this.#ctx.backend, this.slot, at);
+      const newestAuto = list.find((v) => v.kind !== "named") ?? null;
+      this.#newestAuto = newestAuto?.at ?? null;
+      if (list[0]?.stateVector === checkpointed.stateVector) return;
+      const young = newestAuto !== null && at - newestAuto.at < AUTO_VERSION_MS;
+      if (young && (!closing || newestAuto.kind !== "auto")) return;
+      const info = await writeVersion(this.#ctx.backend, this.slot, {
+        at,
+        kind: "auto",
+        name: "",
+        title: typeof title === "string" ? title : "",
+        stateVector: checkpointed.stateVector,
+        encoded: checkpointed.encoded,
+        state: checkpointed.state,
+        session: this.id,
+      });
+      this.#newestAuto = at;
+      if (young) await removeVersions(this.#ctx.backend, this.slot, [newestAuto.id]);
+      await this.#thin(info);
+    }).catch(() => undefined);
+  }
+
+  /** Removes the versions the program took that are no longer kept (T23). */
+  async #thin(added?: VersionInfo): Promise<void> {
+    const at = this.#ctx.scheduler.now();
+    const list = await listVersions(this.#ctx.backend, this.slot, at);
+    if (added && !list.some((v) => v.id === added.id)) list.push(added);
+    await removeVersions(this.#ctx.backend, this.slot, versionsToRemove(list, at));
   }
 
   /** The work's result, or TIMED_OUT after `ms` (by the session's clock). */
@@ -1127,6 +1307,7 @@ export class StorageSession {
         }
         // The state and the list of what it holds, taken together.
         const state = Y.encodeStateAsUpdate(this.doc);
+        const stateVector = toBase64(Y.encodeStateVector(this.doc));
         const includes = [...this.#absorbed].sort();
         const changes = this.#changes;
         const encoded = await this.#encode(state);
@@ -1169,6 +1350,8 @@ export class StorageSession {
         for (const entry of merged.baseIncludes) this.#absorbed.delete(entry);
         for (const entry of damaged) this.#skipped.delete(entry);
         await this.#writeInfo();
+        this.#checkpointed = { encoded, state, stateVector };
+        await this.#autoVersion(false);
         break;
       }
       this.#setStatus({ saving: false, problem: null });
@@ -1189,4 +1372,12 @@ export async function readAsset(
   const bytes = await backend.read(keys.asset(slot, id));
   if (!bytes) return undefined;
   return (await assetIdOf(bytes)) === id ? bytes : undefined;
+}
+
+/** The notice for a version that could not be kept. */
+function versionProblem(error: unknown): Notice {
+  const problem = autosaveProblem(error);
+  return problem.code === "storage-full" || problem.code === "autosave-newer-version"
+    ? problem
+    : notice("version-not-saved", undefined, error);
 }
