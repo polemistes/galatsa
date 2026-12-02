@@ -150,6 +150,48 @@ async function keep(): Promise<Record<string, unknown>> {
   return { ok: localStorage.getItem(KEPT_KEY) === value, value };
 }
 
+/**
+ * The library in the app's folder (docs/adr/0044-library-part-2.md): a
+ * template made of a presentation and a new one from it, a folder and tags,
+ * and a reusable kept and read back.
+ */
+async function library(app: EditorApp): Promise<Record<string, unknown>> {
+  await makePresentation(app, "A template's words");
+  const document = await until(() => app.state.document);
+  const slot = document.session.slot;
+  const made = await app.saveAsTemplate("Lesson");
+  const listed = await app.library.list();
+  const template = listed.find((d) => d.template);
+  const fresh = template
+    ? await app.library.newFromTemplate(template.slot, { title: "Lesson 1" })
+    : null;
+  const filed = await app.library.setLibraryInfo(slot, {
+    folder: "Teaching",
+    tags: ["greek"],
+  });
+  const after = await app.library.list();
+  const kept = await app.storage.addReusable({
+    name: "Pair",
+    fragment: { roots: [] },
+    assets: new Map(),
+    picture: null,
+  });
+  const reusables = await app.storage.reusables();
+  return {
+    ok:
+      made &&
+      template !== undefined &&
+      fresh !== null &&
+      after.find((d) => d.slot === fresh)?.template === false &&
+      filed &&
+      after.find((d) => d.slot === slot)?.folder === "Teaching" &&
+      kept !== null &&
+      reusables.some((r) => r.name === "Pair"),
+    templates: after.filter((d) => d.template).length,
+    reusables: reusables.length,
+  };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   try {
     switch (check) {
@@ -226,6 +268,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       }
       case "recover":
         await report(await recover(app));
+        return;
+      case "library":
+        await report(await library(app));
         return;
       case "keep":
         await report(await keep());
