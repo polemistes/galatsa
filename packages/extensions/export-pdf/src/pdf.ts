@@ -69,14 +69,16 @@ export function asciiString(text: string): string {
 /** A PDF text string (document information): UTF-16BE with its mark, as hex. */
 function textString(text: string): string {
   let hex = "FEFF";
-  for (let i = 0; i < text.length; i++) hex += text.charCodeAt(i).toString(16).padStart(4, "0");
+  for (let i = 0; i < text.length; i++)
+    hex += text.charCodeAt(i).toString(16).padStart(4, "0");
   return `<${hex.toUpperCase()}>`;
 }
 
 /** UTF-16BE hex of one character (a code point), for a ToUnicode map. */
 function utf16Hex(char: string): string {
   let hex = "";
-  for (let i = 0; i < char.length; i++) hex += char.charCodeAt(i).toString(16).padStart(4, "0");
+  for (let i = 0; i < char.length; i++)
+    hex += char.charCodeAt(i).toString(16).padStart(4, "0");
   return hex.toUpperCase();
 }
 
@@ -181,7 +183,10 @@ export function buildPdf(pages: readonly PdfPage[], info: PdfInfo = {}): Uint8Ar
     2,
     `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageObj(i)} 0 R`).join(" ")}] /Count ${pages.length} >>`,
   );
-  object(3, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`);
+  object(
+    3,
+    `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`,
+  );
   stream(4, "", encoder.encode(`${GLYPH_WIDTH} 0 d0`));
   object(5, `<< /Type /ExtGState /ca 0.85 /CA 0.85 >>`);
   const fontRefs = glyphs.fonts.map((_, f) => `/T${f} ${fontObj(f)} 0 R`).join(" ");
@@ -216,7 +221,10 @@ export function buildPdf(pages: readonly PdfPage[], info: PdfInfo = {}): Uint8Ar
         `/Resources << >> /ToUnicode ${fontObj(f) + 1} 0 R >>`,
     );
     const map = chars
-      .map((char, c) => `<${c.toString(16).padStart(2, "0").toUpperCase()}> <${utf16Hex(char)}>`)
+      .map(
+        (char, c) =>
+          `<${c.toString(16).padStart(2, "0").toUpperCase()}> <${utf16Hex(char)}>`,
+      )
       .join("\n");
     stream(
       fontObj(f) + 1,
@@ -229,7 +237,9 @@ export function buildPdf(pages: readonly PdfPage[], info: PdfInfo = {}): Uint8Ar
           // At most 100 entries per block (section 9.10.3 refers to the CMap
           // specification's limit).
           chunked(map.split("\n"), 100)
-            .map((block) => `${block.length} beginbfchar\n${block.join("\n")}\nendbfchar\n`)
+            .map(
+              (block) => `${block.length} beginbfchar\n${block.join("\n")}\nendbfchar\n`,
+            )
             .join("") +
           "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend",
       ),
@@ -241,9 +251,12 @@ export function buildPdf(pages: readonly PdfPage[], info: PdfInfo = {}): Uint8Ar
   );
   const xref = offset;
   let table = `xref\n0 ${total}\n0000000000 65535 f \n`;
-  for (let n = 1; n < total; n++) table += `${String(offsets[n] ?? 0).padStart(10, "0")} 00000 n \n`;
+  for (let n = 1; n < total; n++)
+    table += `${String(offsets[n] ?? 0).padStart(10, "0")} 00000 n \n`;
   push(table);
-  push(`trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoObj} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  push(
+    `trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoObj} 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+  );
 
   const out = new Uint8Array(offset);
   let at = 0;

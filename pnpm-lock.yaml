@@ -284,6 +284,9 @@ importers:
       '@galatsa/extension-export-image':
         specifier: workspace:*
         version: link:../../packages/extensions/export-image
+      '@galatsa/extension-export-pdf':
+        specifier: workspace:*
+        version: link:../../packages/extensions/export-pdf
       '@galatsa/extension-image':
         specifier: workspace:*
         version: link:../../packages/extensions/image

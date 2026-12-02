@@ -19,13 +19,18 @@ const has = (tool: string, arg: string) => spawnSync(tool, [arg]).status === 0;
 const inCi = process.env["GITHUB_ACTIONS"] === "true";
 const QPDF = has("qpdf", "--version");
 const PDFTOTEXT = has("pdftotext", "-v");
-if (inCi && (!QPDF || !PDFTOTEXT)) throw new Error("qpdf and pdftotext must be installed in CI");
+if (inCi && (!QPDF || !PDFTOTEXT))
+  throw new Error("qpdf and pdftotext must be installed in CI");
 
 const folder = mkdtempSync(join(tmpdir(), "galatsa-pdf-"));
 afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
 /** A JPEG of one colour, made with the export's own encoder. */
-async function jpeg(width: number, height: number, rgb: [number, number, number]): Promise<Uint8Array> {
+async function jpeg(
+  width: number,
+  height: number,
+  rgb: [number, number, number],
+): Promise<Uint8Array> {
   const parts: Uint8Array[] = [];
   const output = {
     write: async (chunk: Uint8Array) => void parts.push(chunk.slice()),
@@ -54,7 +59,9 @@ async function threePages(): Promise<PdfPage[]> {
   const red = await jpeg(32, 18, [220, 38, 38]);
   const green = await jpeg(32, 18, [22, 163, 74]);
   // More than 256 different characters: the text layer needs two fonts.
-  const many = Array.from({ length: 300 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join("");
+  const many = Array.from({ length: 300 }, (_, i) =>
+    String.fromCodePoint(0x4e00 + i),
+  ).join("");
   return [
     {
       width: 960,
@@ -104,25 +111,34 @@ describe("the PDF writer", () => {
     const out = execFileSync("qpdf", ["--check", path], { encoding: "utf8" });
     expect(out).toContain("No syntax or stream encoding errors found");
     // Three pages, links on the first.
-    const json = JSON.parse(execFileSync("qpdf", ["--json", path], { encoding: "utf8" })) as {
+    const json = JSON.parse(
+      execFileSync("qpdf", ["--json", path], { encoding: "utf8" }),
+    ) as {
       pages: { object: string }[];
     };
     expect(json.pages).toHaveLength(3);
   });
 
-  it.skipIf(!PDFTOTEXT)("has a text layer that can be searched and copied, æøå and Greek too", async () => {
-    const path = save("text.pdf", buildPdf(await threePages()));
-    const page = (n: number) =>
-      execFileSync("pdftotext", ["-f", String(n), "-l", String(n), "-layout", path, "-"], {
-        encoding: "utf8",
-      });
-    expect(page(1)).toContain("Oversikt");
-    expect(page(2)).toContain("Blåbærsyltetøy på Ærøskøbing");
-    expect(page(2)).toContain("Καλημέρα κόσμε");
-    expect(page(3).replace(/\s/g, "")).toContain(
-      Array.from({ length: 300 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join(""),
-    );
-  });
+  it.skipIf(!PDFTOTEXT)(
+    "has a text layer that can be searched and copied, æøå and Greek too",
+    async () => {
+      const path = save("text.pdf", buildPdf(await threePages()));
+      const page = (n: number) =>
+        execFileSync(
+          "pdftotext",
+          ["-f", String(n), "-l", String(n), "-layout", path, "-"],
+          {
+            encoding: "utf8",
+          },
+        );
+      expect(page(1)).toContain("Oversikt");
+      expect(page(2)).toContain("Blåbærsyltetøy på Ærøskøbing");
+      expect(page(2)).toContain("Καλημέρα κόσμε");
+      expect(page(3).replace(/\s/g, "")).toContain(
+        Array.from({ length: 300 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join(""),
+      );
+    },
+  );
 
   it.skipIf(!QPDF)("links lead to the pages they name", async () => {
     const bytes = buildPdf(await threePages());
@@ -134,7 +150,9 @@ describe("the PDF writer", () => {
       ),
     ].map((m) => Number(m[2]));
     expect(pages).toHaveLength(3);
-    const dests = [...new TextDecoder("latin1").decode(bytes).matchAll(/\/Dest \[(\d+) 0 R/g)]
+    const dests = [
+      ...new TextDecoder("latin1").decode(bytes).matchAll(/\/Dest \[(\d+) 0 R/g),
+    ]
       .map((m) => Number(m[1]))
       .sort((a, b) => a - b);
     expect(dests).toEqual([pages[1]!, pages[2]!].sort((a, b) => a - b));
