@@ -41,7 +41,10 @@ export type NoticeCode =
   | "save-too-large"
   | "save-newer-version"
   | "save-no-merge-state"
-  | "save-without-previews";
+  | "save-without-previews"
+  // Versions.
+  | "version-unreadable"
+  | "version-not-saved";
 
 export type Severity = "info" | "warning" | "error";
 
@@ -84,6 +87,8 @@ const SEVERITY: Record<NoticeCode, Severity> = {
   "save-newer-version": "error",
   "save-no-merge-state": "warning",
   "save-without-previews": "info",
+  "version-unreadable": "error",
+  "version-not-saved": "error",
 };
 
 export function notice(

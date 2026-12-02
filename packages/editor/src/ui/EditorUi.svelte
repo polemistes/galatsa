@@ -27,6 +27,8 @@
   } from "../user-settings.ts";
   import { BACKGROUND_DIALOG } from "../background.ts";
   import AssetsDialog from "./AssetsDialog.svelte";
+  import VersionsDialog from "./VersionsDialog.svelte";
+  import { VERSIONS_DIALOG } from "../versions.ts";
   import BackgroundDialog from "./BackgroundDialog.svelte";
   import CommandSearch from "./CommandSearch.svelte";
   import { ASSETS_DIALOG } from "../assets-panel.ts";
@@ -150,6 +152,16 @@
     );
   });
   const assetsOpen = $derived(assetsDialog?.current ?? false);
+
+  // The version history (docs/adr/0043-version-history.md), through the panel service.
+  const versionsDialog = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () =>
+      editor.services.panels.isOpen(VERSIONS_DIALOG),
+    );
+  });
+  const versionsOpen = $derived(versionsDialog?.current ?? false);
 
   // The command search, opened by "Search for a command" (Mod+K, and its
   // button) through the panel service (docs/adr/0026).
@@ -433,6 +445,18 @@
       {editor}
       onclose={() => {
         editor.services.panels.close(ASSETS_DIALOG);
+        editor.focusCanvas();
+      }}
+    />
+  {/if}
+  {#if versionsOpen && shellEditor !== null && appState.document !== null}
+    {@const editor = shellEditor}
+    <VersionsDialog
+      {app}
+      {editor}
+      document={appState.document}
+      onclose={() => {
+        editor.services.panels.close(VERSIONS_DIALOG);
         editor.focusCanvas();
       }}
     />

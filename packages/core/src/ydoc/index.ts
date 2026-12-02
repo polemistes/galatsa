@@ -11,3 +11,4 @@ export * from "./ops.ts";
 export * from "./sync.ts";
 export * from "./document-ops.ts";
 export * from "./live.ts";
+export * from "./restore.ts";

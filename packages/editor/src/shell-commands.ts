@@ -27,6 +27,7 @@
 // element needs (docs/adr/0009).
 
 import { ASSETS_DIALOG } from "./assets-panel.ts";
+import { VERSIONS_DIALOG } from "./versions.ts";
 import {
   FRAME_TYPE,
   GROUP_TYPE,
@@ -69,6 +70,7 @@ export const SHELL = {
   guide: `${SHELL_EXTENSION}/guide`,
   export: `${SHELL_EXTENSION}/export`,
   assets: `${SHELL_EXTENSION}/assets`,
+  versions: `${SHELL_EXTENSION}/versions`,
 } as const;
 
 /**
@@ -413,6 +415,21 @@ const assetsCommand = defineCommand<unknown, void>({
   },
 });
 
+/** Opens the version history (docs/adr/0043-version-history.md). */
+const versionsCommand = defineCommand<unknown, void>({
+  name: "versions",
+  label: label("versions.open"),
+  description: label("versions.open.description"),
+  quick: true,
+  undoable: false,
+  search: true,
+  icon: "history",
+  enabled: (ctx) => !ctx.services.presentation.active(),
+  execute(ctx) {
+    ctx.services.panels.open(VERSIONS_DIALOG);
+  },
+});
+
 /**
  * Opens the export dialog (docs/adr/0031-export.md), with what an
  * `ExportRequest` asks for (an exporter, a slide); not an undo step. The
@@ -446,6 +463,7 @@ export const shellExtension: EditExtension = defineEditExtension({
       save,
       exportCommand,
       assetsCommand,
+      versionsCommand,
       guide,
       unlockAll,
       setPlacement,

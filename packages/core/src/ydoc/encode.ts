@@ -448,6 +448,22 @@ export function valueToY(input: DataValue): unknown {
   }
 }
 
+/**
+ * Makes a Y.Text hold a JSON-form text, in place: it keeps its identity, so
+ * whatever is bound to it (an editor of the text) follows.
+ */
+export function replaceText(
+  text: Y.Text,
+  value: { delta: readonly TextRun[]; attributes?: NodeAttributes },
+): void {
+  if (text.length > 0) text.delete(0, text.length);
+  text.applyDelta(deltaToY(value.delta));
+  for (const key of Object.keys(text.getAttributes()))
+    if (!value.attributes || !Object.hasOwn(value.attributes, key))
+      text.removeAttribute(key);
+  setAttributes(text, value.attributes);
+}
+
 /** Converts a JSON-form shared text to a Y.Text (not yet attached to a document). */
 export function textToY(value: {
   delta: readonly TextRun[];
