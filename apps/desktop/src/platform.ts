@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The web page's side of the desktop app (docs/adr/XXXX-desktop-shell.md).
+// The page is the web edition's; when it runs in the app (Tauri), it loads
+// this module, which gives it:
+//
+// - the store on the file system (`desktopBackend`), through the app's
+//   commands, with keys in a header and bytes as the raw body;
+// - the system's dialogs for the user's files (`useFilePickers`), and file
+//   targets that write atomically and can tell whether a file changed;
+// - full screen through the window: the page's Fullscreen API is answered by
+//   the window, since WebKitGTK leaves its own full screen by itself (0015);
+// - the files given on the command line or to a second start.
+
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { EditorApp } from "@galatsa/editor";
+import {
+  useFilePickers,
+  type FileStamp,
+  type FileTarget,
+  type SaveFileType,
+  type StorageBackend,
+} from "@galatsa/storage";
+
+/** True when the page runs in the desktop app. */
+export function inDesktopApp(): boolean {
+  return typeof globalThis === "object" && "__TAURI_INTERNALS__" in globalThis;
+}
+
+const bytesOf = (value: unknown): Uint8Array =>
+  value instanceof Uint8Array
+    ? value
+    : value instanceof ArrayBuffer
+      ? new Uint8Array(value)
+      : new Uint8Array(value as number[]);
+
+/** The store in the app's library folder (docs/adr/0006, section 3). */
+export function desktopBackend(): StorageBackend {
+  const keyed = (key: string) => ({ headers: { "x-key": encodeURIComponent(key) } });
+  return {
+    name: "file system",
+    async read(key) {
+      try {
+        return bytesOf(await invoke("store_read", undefined, keyed(key)));
+      } catch (error) {
+        if (error === "absent") return undefined;
+        throw new Error(String(error), { cause: error });
+      }
+    },
+    async list(prefix) {
+      return invoke<string[]>("store_list", { prefix });
+    },
+    async write(key, bytes) {
+      await invoke("store_write", bytes, keyed(key));
+    },
+    async create(key, bytes) {
+      return invoke<boolean>("store_create", bytes, keyed(key));
+    },
+    async remove(keys) {
+      if (keys.length > 0) await invoke("store_remove", { keys: [...keys] });
+    },
+  };
+}
+
+/** The file's name, the last part of its path. */
+export function baseName(path: string): string {
+  return path.split(/[\\/]/).pop() ?? path;
+}
+
+/** A file on the disk the user chose: read, written atomically, stamped. */
+export function pathTarget(path: string): FileTarget {
+  return {
+    name: baseName(path),
+    canRead: true,
+    async read() {
+      return bytesOf(await invoke("file_read", { path }));
+    },
+    async write(bytes: Uint8Array) {
+      await invoke("file_write", bytes, {
+        headers: { "x-path": encodeURIComponent(path) },
+      });
+    },
+    async writeBlob(blob: Blob) {
+      await invoke("file_write", new Uint8Array(await blob.arrayBuffer()), {
+        headers: { "x-path": encodeURIComponent(path) },
+      });
+    },
+    async stat(): Promise<FileStamp> {
+      const s = await invoke<{ modified: number; size: number }>("file_stat", { path });
+      return { lastModified: s.modified, size: s.size };
+    },
+  };
+}
+
+/** The system's dialogs, for every place the program opens or saves a file. */
+function installPickers(): void {
+  useFilePickers({
+    async open(typeLabel) {
+      const path = await invoke<string | null>("pick_open", {
+        label: typeLabel,
+        extensions: ["galatsa"],
+      });
+      return path === null ? null : pathTarget(path);
+    },
+    async save(suggestedName: string, typeLabel: string, type?: SaveFileType) {
+      const path = await invoke<string | null>("pick_save", {
+        name: suggestedName,
+        label: typeLabel,
+        extensions: type === undefined ? ["galatsa"] : [...type.extensions],
+      });
+      return path === null ? null : pathTarget(path);
+    },
+  });
+}
+
+/**
+ * The Fullscreen API answered by the window: an element asking for full
+ * screen gets the window's, `document.fullscreenElement` is that element,
+ * and "fullscreenchange" fires as in a browser, also when the window leaves
+ * full screen by itself (the window manager, a change of screens).
+ */
+function installFullscreen(): void {
+  let element: Element | null = null;
+  const changed = (): void => {
+    document.dispatchEvent(new Event("fullscreenchange"));
+  };
+  Object.defineProperty(Document.prototype, "fullscreenElement", {
+    configurable: true,
+    get: () => element,
+  });
+  Object.defineProperty(Document.prototype, "fullscreenEnabled", {
+    configurable: true,
+    get: () => true,
+  });
+  const enter = async (asking: Element): Promise<void> => {
+    await invoke("set_fullscreen", { on: true });
+    element = asking;
+    changed();
+  };
+  Element.prototype.requestFullscreen = function (this: Element) {
+    return enter(this);
+  };
+  Document.prototype.exitFullscreen = async function () {
+    if (element === null) return;
+    element = null;
+    await invoke("set_fullscreen", { on: false });
+    changed();
+  };
+  // The window can leave full screen without the page asking.
+  window.addEventListener("resize", () => {
+    if (element === null) return;
+    void invoke<boolean>("is_fullscreen").then((full) => {
+      if (!full && element !== null) {
+        element = null;
+        changed();
+      }
+    });
+  });
+}
+
+/** Opens files given to the app, one after the other, in place of the open document. */
+async function openGiven(app: EditorApp, paths: readonly string[]): Promise<void> {
+  for (const path of paths) {
+    try {
+      const result = await app.openFile(pathTarget(path));
+      if (!result.ok) app.state.document?.addNotices([result.problem]);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+}
+
+/** Installs what the page needs before the program starts. */
+export function installDesktop(): { backend: () => Promise<StorageBackend> } {
+  installPickers();
+  installFullscreen();
+  return { backend: async () => desktopBackend() };
+}
+
+/**
+ * After the program has started: opens the files given at the start, and
+ * those a second start gives; runs a check when one was asked for
+ * (scripts/desktop-check.ts).
+ */
+export async function afterStart(app: EditorApp): Promise<void> {
+  await listen<string[]>("galatsa://files", (event) => {
+    void openGiven(app, event.payload);
+  });
+  const given = await invoke<string[]>("take_files");
+  await openGiven(app, given);
+  const check = await invoke<string | null>("check_mode");
+  if (check !== null) {
+    const { runCheck } = await import("./check.ts");
+    await runCheck(app, check);
+  }
+}

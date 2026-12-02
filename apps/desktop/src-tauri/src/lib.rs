@@ -1,0 +1,434 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Galatsa's desktop app (docs/adr/XXXX-desktop-shell.md): the web edition's
+//! page in the system's web view, and what a page cannot do itself:
+//!
+//! - the store on the file system (`store.rs`), in the library folder;
+//! - the user's files, through the system's dialogs, written atomically, and
+//!   readable and writable only once the user chose them (a dialog, the
+//!   command line, or a file given to the running program);
+//! - one running program: a second start gives its files to the first;
+//! - full screen through the window (WebKitGTK leaves its own, 0015).
+//!
+//! The data folder, in order: `GALATSA_DATA_DIR` (the library is its `library` folder); a folder
+//! `galatsa-data` next to the program (the portable edition: the program
+//! and its library move together); the system's folder for app data.
+//!
+//! The app makes no network requests: the page is in the program, and its
+//! content security policy allows no other origin.
+
+mod store;
+
+use serde::Serialize;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use tauri::ipc::{InvokeBody, Request, Response};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri_plugin_dialog::DialogExt;
+
+/// The folder next to the program that makes it portable.
+const PORTABLE_DIR: &str = "galatsa-data";
+
+struct Shared {
+    store: store::Store,
+    /// The user's files the page may read and write: those the user chose.
+    granted: Mutex<HashSet<PathBuf>>,
+    /// Files given at the start or by a second start, not yet taken.
+    pending: Mutex<Vec<String>>,
+}
+
+fn env(key: &str) -> Option<String> {
+    std::env::var(key).ok().filter(|v| !v.trim().is_empty())
+}
+
+/// The folder for the library and the web view's own data.
+fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    if let Some(dir) = env("GALATSA_DATA_DIR") {
+        return Ok(PathBuf::from(dir));
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|d| d.join(PORTABLE_DIR)))
+        .filter(|d| d.is_dir())
+    {
+        return Ok(dir);
+    }
+    app.path().app_data_dir().map_err(|e| e.to_string())
+}
+
+/// The files named on a command line: every argument after the program that
+/// is not an option, made absolute against `cwd`.
+fn files_in(args: &[String], cwd: &Path) -> Vec<PathBuf> {
+    args.iter()
+        .skip(1)
+        .filter(|a| !a.starts_with('-'))
+        .map(|a| {
+            let p = PathBuf::from(a);
+            if p.is_absolute() {
+                p
+            } else {
+                cwd.join(p)
+            }
+        })
+        .collect()
+}
+
+fn path_text(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+impl Shared {
+    fn grant(&self, path: &Path) {
+        if let Ok(mut granted) = self.granted.lock() {
+            granted.insert(path.to_path_buf());
+        }
+    }
+
+    fn granted(&self, path: &str) -> Result<PathBuf, String> {
+        let path = PathBuf::from(path);
+        let ok = self
+            .granted
+            .lock()
+            .map_err(|e| e.to_string())?
+            .contains(&path);
+        if ok {
+            Ok(path)
+        } else {
+            Err(format!("not chosen by the user: {}", path_text(&path)))
+        }
+    }
+
+    /// Notes files from a command line for the page to open.
+    fn give(&self, files: Vec<PathBuf>) -> Vec<String> {
+        let texts: Vec<String> = files.iter().map(|p| path_text(p)).collect();
+        for file in &files {
+            self.grant(file);
+        }
+        if let Ok(mut pending) = self.pending.lock() {
+            pending.extend(texts.iter().cloned());
+        }
+        texts
+    }
+}
+
+// --- The store ----------------------------------------------------------------
+
+/// A header's value, percent-decoded (the page encodes keys and paths with
+/// encodeURIComponent, since header values are ASCII).
+fn header(request: &Request<'_>, name: &str) -> Result<String, String> {
+    let raw = request
+        .headers()
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .ok_or_else(|| format!("missing header {name}"))?;
+    percent_decode(raw)
+}
+
+fn percent_decode(text: &str) -> Result<String, String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            let hex = text.get(i + 1..i + 3).ok_or("bad escape")?;
+            out.push(u8::from_str_radix(hex, 16).map_err(|e| e.to_string())?);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|e| e.to_string())
+}
+
+/// The bytes a call carries: the raw body over Tauri's own protocol, or, when
+/// Tauri has fallen back to postMessage for the rest of the session (after a
+/// call over the protocol failed), the same bytes as a JSON array of numbers.
+fn body(request: &Request<'_>) -> Result<Vec<u8>, String> {
+    match request.body() {
+        InvokeBody::Raw(bytes) => Ok(bytes.clone()),
+        InvokeBody::Json(value) => bytes_of_json(value),
+    }
+}
+
+fn bytes_of_json(value: &serde_json::Value) -> Result<Vec<u8>, String> {
+    let list = value.as_array().ok_or("expected bytes")?;
+    list.iter()
+        .map(|v| {
+            v.as_u64()
+                .filter(|n| *n <= 255)
+                .map(|n| n as u8)
+                .ok_or_else(|| "expected bytes".to_string())
+        })
+        .collect()
+}
+
+/// The key's bytes; an error "absent" if there are none.
+#[tauri::command]
+async fn store_read(request: Request<'_>, shared: State<'_, Shared>) -> Result<Response, String> {
+    let key = header(&request, "x-key")?;
+    match shared.store.read(&key)? {
+        Some(bytes) => Ok(Response::new(bytes)),
+        None => Err("absent".into()),
+    }
+}
+
+#[tauri::command]
+async fn store_list(prefix: String, shared: State<'_, Shared>) -> Result<Vec<String>, String> {
+    shared.store.list(&prefix)
+}
+
+#[tauri::command]
+async fn store_write(request: Request<'_>, shared: State<'_, Shared>) -> Result<(), String> {
+    let key = header(&request, "x-key")?;
+    shared.store.write(&key, &body(&request)?)
+}
+
+#[tauri::command]
+async fn store_create(request: Request<'_>, shared: State<'_, Shared>) -> Result<bool, String> {
+    let key = header(&request, "x-key")?;
+    shared.store.create(&key, &body(&request)?)
+}
+
+#[tauri::command]
+async fn store_remove(keys: Vec<String>, shared: State<'_, Shared>) -> Result<(), String> {
+    shared.store.remove(&keys)
+}
+
+#[tauri::command]
+fn library_folder(shared: State<'_, Shared>) -> String {
+    path_text(shared.store.root())
+}
+
+// --- The user's files ---------------------------------------------------------
+
+/// The system's dialog to open a file; the path, or None if cancelled.
+#[tauri::command]
+async fn pick_open(
+    app: AppHandle,
+    label: String,
+    extensions: Vec<String>,
+    shared: State<'_, Shared>,
+) -> Result<Option<String>, String> {
+    let exts: Vec<&str> = extensions.iter().map(String::as_str).collect();
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter(label, &exts)
+        .blocking_pick_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    shared.grant(&path);
+    Ok(Some(path_text(&path)))
+}
+
+/// The system's dialog to save a file; the path, or None if cancelled.
+#[tauri::command]
+async fn pick_save(
+    app: AppHandle,
+    name: String,
+    label: String,
+    extensions: Vec<String>,
+    shared: State<'_, Shared>,
+) -> Result<Option<String>, String> {
+    let exts: Vec<&str> = extensions.iter().map(String::as_str).collect();
+    let mut dialog = app.dialog().file().set_file_name(&name);
+    if !exts.is_empty() {
+        dialog = dialog.add_filter(label, &exts);
+    }
+    let Some(path) = dialog.blocking_save_file().and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    shared.grant(&path);
+    Ok(Some(path_text(&path)))
+}
+
+#[tauri::command]
+async fn file_read(path: String, shared: State<'_, Shared>) -> Result<Response, String> {
+    let path = shared.granted(&path)?;
+    std::fs::read(&path)
+        .map(Response::new)
+        .map_err(|e| format!("{}: {e}", path_text(&path)))
+}
+
+/// Replaces the file atomically: a temporary file next to it, flushed, then
+/// renamed over it.
+#[tauri::command]
+async fn file_write(request: Request<'_>, shared: State<'_, Shared>) -> Result<(), String> {
+    let path = shared.granted(&header(&request, "x-path")?)?;
+    store::replace_user_file(&path, &body(&request)?)
+        .map_err(|e| format!("{}: {e}", path_text(&path)))
+}
+
+#[derive(Serialize)]
+struct Stamp {
+    /// Milliseconds since 1970.
+    modified: f64,
+    size: u64,
+}
+
+#[tauri::command]
+async fn file_stat(path: String, shared: State<'_, Shared>) -> Result<Stamp, String> {
+    let path = shared.granted(&path)?;
+    let meta = std::fs::metadata(&path).map_err(|e| format!("{}: {e}", path_text(&path)))?;
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs_f64() * 1000.0)
+        .unwrap_or(0.0);
+    Ok(Stamp {
+        modified,
+        size: meta.len(),
+    })
+}
+
+/// The files given at the start or by later starts, once each.
+#[tauri::command]
+fn take_files(shared: State<'_, Shared>) -> Vec<String> {
+    shared
+        .pending
+        .lock()
+        .map(|mut p| std::mem::take(&mut *p))
+        .unwrap_or_default()
+}
+
+// --- The window ---------------------------------------------------------------
+
+#[tauri::command]
+fn set_fullscreen(on: bool, window: tauri::WebviewWindow) -> Result<(), String> {
+    window.set_fullscreen(on).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn is_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
+    window.is_fullscreen().map_err(|e| e.to_string())
+}
+
+// --- Checks run in the app (scripts/desktop-check.ts) ----------------------------
+
+/// The check to run, from GALATSA_CHECK, or None in normal use.
+#[tauri::command]
+fn check_mode() -> Option<String> {
+    env("GALATSA_CHECK")
+}
+
+/// The file a check saves to (GALATSA_CHECK_FILE), granted as if the user
+/// had chosen it.
+#[tauri::command]
+fn check_file(shared: State<'_, Shared>) -> Option<String> {
+    let file = env("GALATSA_CHECK").and(env("GALATSA_CHECK_FILE"))?;
+    shared.grant(Path::new(&file));
+    Some(file)
+}
+
+/// Writes a check's result to GALATSA_CHECK_OUT and, when asked, ends the app.
+#[tauri::command]
+fn check_report(app: AppHandle, result: String, exit: bool) -> Result<(), String> {
+    let out = env("GALATSA_CHECK_OUT").ok_or("GALATSA_CHECK_OUT is not set")?;
+    store::replace_file(Path::new(&out), result.as_bytes()).map_err(|e| e.to_string())?;
+    if exit {
+        app.exit(0);
+    }
+    Ok(())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        // First: a second start hands its files to this one and ends.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            let shared = app.state::<Shared>();
+            let files = shared.give(files_in(&args, Path::new(&cwd)));
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+                if !files.is_empty() {
+                    let _ = window.emit("galatsa://files", files);
+                }
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let data = data_dir(app.handle())?;
+            let store = store::Store::open(data.join("library"))?;
+            let shared = Shared {
+                store,
+                granted: Mutex::new(HashSet::new()),
+                pending: Mutex::new(Vec::new()),
+            };
+            let args: Vec<String> = std::env::args().collect();
+            let cwd = std::env::current_dir().unwrap_or_default();
+            shared.give(files_in(&args, &cwd));
+            app.manage(shared);
+            // The web view keeps its own data (settings) with the library, so
+            // a portable copy takes them along.
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("Galatsa")
+                .inner_size(1280.0, 800.0)
+                .min_inner_size(800.0, 500.0)
+                .data_directory(data.join("webview"))
+                .build()?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            store_read,
+            store_list,
+            store_write,
+            store_create,
+            store_remove,
+            library_folder,
+            pick_open,
+            pick_save,
+            file_read,
+            file_write,
+            file_stat,
+            take_files,
+            set_fullscreen,
+            is_fullscreen,
+            check_mode,
+            check_file,
+            check_report,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running the Galatsa app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_on_a_command_line() {
+        let args: Vec<String> = ["galatsa", "--flag", "talk.galatsa", "/abs/b.galatsa"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let files = files_in(&args, Path::new("/home/u"));
+        assert_eq!(
+            files,
+            vec![
+                PathBuf::from("/home/u/talk.galatsa"),
+                PathBuf::from("/abs/b.galatsa")
+            ]
+        );
+    }
+
+    #[test]
+    fn bytes_over_either_channel() {
+        assert_eq!(
+            bytes_of_json(&serde_json::json!([0, 7, 255])).unwrap(),
+            vec![0, 7, 255]
+        );
+        assert!(bytes_of_json(&serde_json::json!([256])).is_err());
+        assert!(bytes_of_json(&serde_json::json!({"a": 1})).is_err());
+    }
+
+    #[test]
+    fn percent_decoding() {
+        assert_eq!(percent_decode("doc%2Fa").unwrap(), "doc/a");
+        assert_eq!(percent_decode("%C3%A6%20x").unwrap(), "æ x");
+        assert!(percent_decode("%G1").is_err());
+    }
+}

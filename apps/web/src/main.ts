@@ -15,7 +15,10 @@
 // `window.galatsaDev` gives tests and the browser console the running program.
 //
 // The built page works without a network after the first visit, and can be
-// installed as a program (offline.ts, docs/adr/0027).
+// installed as a program (offline.ts, docs/adr/0027). In the desktop app
+// (Tauri), the same page stores on the file system and uses the system's
+// dialogs instead (@galatsa/desktop, docs/adr/XXXX-desktop-shell.md), and
+// has no service worker.
 
 import { EditorApp, renderEditorUi, type Editor } from "@galatsa/editor";
 import "@galatsa/renderer/fonts.css";
@@ -54,6 +57,10 @@ const showLanguage = (): void => {
 showLanguage();
 i18n.subscribe(showLanguage);
 
+// The desktop app's side, only where the page runs in it.
+const desktop = "__TAURI_INTERNALS__" in window ? await import("@galatsa/desktop") : null;
+const desktopStart = desktop?.installDesktop() ?? null;
+
 const root = document.getElementById("app");
 if (root === null) throw new Error("The page has no #app element");
 
@@ -63,6 +70,9 @@ const ready = EditorApp.start({
   i18n,
   // The program's extensions (extensions.ts).
   extensions: PROGRAM_EXTENSIONS,
+  ...(desktopStart !== null
+    ? { backend: desktopStart.backend, recentFiles: async () => null }
+    : {}),
   createWorker: () =>
     new Worker(new URL("./checkpoint-worker.ts", import.meta.url), { type: "module" }),
   mode: params.get("mode") === "advanced" ? "advanced" : "quick",
@@ -96,10 +106,11 @@ const ready = EditorApp.start({
   },
 }).then((started) => {
   app = started;
+  if (desktop !== null) void desktop.afterStart(started);
   return started;
 });
 
-startOffline({ i18n, app: ready });
+if (desktop === null) startOffline({ i18n, app: ready });
 
 window.galatsaDev = {
   ready,

@@ -199,8 +199,30 @@ function pickerTypes(description: string, type?: SaveFileType) {
 /** How long a file chooser's "cancel" waits for a "change" that may follow it. */
 const CANCEL_GRACE_MS = 1000;
 
+/**
+ * Dialogs a program other than a browser gives (the desktop app, with the
+ * system's dialogs): when set, `pickFileToOpen` and `pickFileToSave` use
+ * them instead of the browser's.
+ */
+export interface FilePickers {
+  open(typeLabel: string): Promise<FileSource | FileTarget | null>;
+  save(
+    suggestedName: string,
+    typeLabel: string,
+    type?: SaveFileType,
+  ): Promise<FileTarget | null>;
+}
+
+let platformPickers: FilePickers | null = null;
+
+/** Sets the program's own file dialogs (null: the browser's again). */
+export function useFilePickers(pickers: FilePickers | null): void {
+  platformPickers = pickers;
+}
+
 /** True where the browser can open and save files in place (File System Access API). */
 export function canSaveInPlace(): boolean {
+  if (platformPickers !== null) return true;
   return typeof (globalThis as PickerWindow).showSaveFilePicker === "function";
 }
 
@@ -213,6 +235,7 @@ export function canSaveInPlace(): boolean {
 export async function pickFileToOpen(
   typeLabel: string,
 ): Promise<FileSource | FileTarget | null> {
+  if (platformPickers !== null) return platformPickers.open(typeLabel);
   const w = globalThis as PickerWindow;
   if (typeof w.showOpenFilePicker === "function") {
     try {
@@ -259,6 +282,8 @@ export async function pickFileToSave(
   typeLabel: string,
   type?: SaveFileType,
 ): Promise<FileTarget | null> {
+  if (platformPickers !== null)
+    return platformPickers.save(suggestedName, typeLabel, type);
   const w = globalThis as PickerWindow;
   if (typeof w.showSaveFilePicker === "function") {
     try {

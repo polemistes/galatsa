@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Builds the desktop app for trying out (P13, P14): release builds on Linux,
+# Windows and macOS, left as the run's artifacts. Nothing is published here;
+# the pre-release on GitHub is made from these by hand (gh release create
+# --prerelease). Installers are F2-12's.
+#
+# - Linux: the program alone; it uses the system's WebKitGTK 4.1 (a system
+#   library is a dependency, not built in).
+# - Windows: the program; it uses the system's WebView2 (Windows 10 and 11).
+# - macOS: Galatsa.app, for Apple silicon and Intel, not signed (B7).
+
+name: desktop-prerelease
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-latest
+            args: --no-bundle
+          - name: windows
+            os: windows-latest
+            args: --no-bundle
+          - name: macos
+            os: macos-latest
+            args: --target universal-apple-darwin --bundles app
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install system packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Add Rust targets (macOS)
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the app
+        working-directory: apps/desktop
+        run: pnpm exec tauri build --ci ${{ matrix.args }}
+
+      - name: Pack (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p out/galatsa
+          cp apps/desktop/src-tauri/target/release/galatsa out/galatsa/
+          cp LICENSE out/galatsa/
+          cp -r apps/web/dist/licenses out/galatsa/licenses
+          tar -C out -czf galatsa-linux-x86_64.tar.gz galatsa
+
+      - name: Pack (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out/galatsa | Out-Null
+          Copy-Item apps/desktop/src-tauri/target/release/galatsa.exe out/galatsa/
+          Copy-Item LICENSE out/galatsa/
+          Copy-Item -Recurse apps/web/dist/licenses out/galatsa/licenses
+          Compress-Archive -Path out/galatsa -DestinationPath galatsa-windows-x86_64.zip
+
+      - name: Pack (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cd apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos
+          ditto -c -k --keepParent Galatsa.app "$GITHUB_WORKSPACE/galatsa-macos-universal.zip"
+
+      - name: Keep the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: galatsa-${{ matrix.name }}
+          path: galatsa-*.*
+          if-no-files-found: error
+          retention-days: 30

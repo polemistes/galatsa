@@ -1,0 +1,27 @@
+{
+  "name": "@galatsa/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Galatsa's desktop app (Tauri 2): the web edition's page with the store and the user's files on the file system",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/platform.ts",
+      "default": "./src/platform.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@galatsa/editor": "workspace:*",
+    "@galatsa/storage": "workspace:*",
+    "@tauri-apps/api": "2.12.4"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The desktop app (docs/adr/XXXX-desktop-shell.md): its Rust crates' licences
+# and ages, and on Linux, Windows and macOS: the Rust tests (the store on the
+# file system, a writer killed mid-write), a build of the app, and the checks
+# run inside it (scripts/desktop-check.ts: the store's contract, the main
+# flow, work offered after the program is killed).
+
+name: desktop
+
+on:
+  push:
+    # f2-07a-desktop: until the workflow is on main (removed at the merge).
+    branches: [main, f2-07a-desktop]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crates:
+    name: Rust crates (licences, two weeks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Publish times never change: kept between runs, so crates.io is asked
+      # only about new crates.
+      - name: Keep the crates' publish times
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/galatsa-rust-release-age.json
+          key: rust-release-age-${{ hashFiles('apps/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: rust-release-age-
+
+      - name: Check the two-week rule for the crates
+        run: node scripts/check-rust-release-age.ts
+
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --version 0.20.2 --locked
+
+      - name: Check the crates' licences
+        working-directory: apps/desktop/src-tauri
+        run: cargo deny --locked check licenses
+
+  app:
+    name: app (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            program: apps/desktop/src-tauri/target/debug/galatsa
+          - os: windows-latest
+            program: apps/desktop/src-tauri/target/debug/galatsa.exe
+          - os: macos-latest
+            program: apps/desktop/src-tauri/target/debug/galatsa
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install system packages (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb dbus-x11
+
+      - name: Show tool versions
+        run: |
+          rustc --version
+          cargo --version
+          node --version
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test the Rust code
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked
+
+      - name: Build the app
+        working-directory: apps/desktop
+        run: pnpm exec tauri build --ci --debug --no-bundle
+
+      # Linux: a display (Xvfb) and a session bus (the single-instance check
+      # talks over D-Bus).
+      - name: Run the checks in the app (Linux)
+        if: runner.os == 'Linux'
+        run: dbus-run-session -- xvfb-run -a node scripts/desktop-check.ts ${{ matrix.program }}
+
+      - name: Run the checks in the app
+        if: runner.os != 'Linux'
+        run: node scripts/desktop-check.ts ${{ matrix.program }}

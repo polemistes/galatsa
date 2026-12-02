@@ -39,6 +39,8 @@ export {
   pickFileToSave,
   sameStamp,
   uploadedFile,
+  useFilePickers,
+  type FilePickers,
   type FileSource,
   type FileStamp,
   type FileTarget,
