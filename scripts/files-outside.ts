@@ -10,9 +10,11 @@
 //
 // Usage:
 //   node scripts/files-outside.ts snapshot <list.json> <folder>... [--skip <folder>]...
-//   node scripts/files-outside.ts compare <before.json> <after.json> --own <regex>... [--all]
+//   node scripts/files-outside.ts compare <before.json> <after.json> --own <regex>...
+//       [--allow <regex>]... [--all]
 //
-// compare fails if a new or changed file matches an --own pattern (matched,
+// compare fails if a new or changed file matches an --own pattern and no
+// --allow pattern (what the system itself keeps under the program's name) (matched,
 // ignoring case, against the path below the listed folder, with / as the
 // separator). Folders it
 // cannot read are passed over.
@@ -86,16 +88,23 @@ if (command === "snapshot") {
   // Only the part below the listed folder: the folders' own names may
   // contain the program's.
   const below = (p: string) => p.slice(p.indexOf(" | ") + 3);
-  const mine = written.filter((p) => own.some((o) => o.test(below(p))));
+  const allow = flags(rest, "--allow").map((p) => new RegExp(p));
+  const named = written.filter((p) => own.some((o) => o.test(below(p))));
+  const allowed = named.filter((p) => allow.some((a) => a.test(below(p))));
+  const mine = named.filter((p) => !allowed.includes(p));
   for (const path of written) {
-    const isOwn = mine.includes(path);
-    if (isOwn || all)
+    const kind = mine.includes(path)
+      ? "OWN    "
+      : allowed.includes(path)
+        ? "allowed"
+        : "system ";
+    if (kind !== "system " || all)
       console.log(
-        `${isOwn ? "OWN   " : "system"} ${before[path] === undefined ? "new    " : "changed"} ${path}`,
+        `${kind} ${before[path] === undefined ? "new    " : "changed"} ${path}`,
       );
   }
   console.log(
-    `${written.length} files new or changed: ${mine.length} the program's own, ${written.length - mine.length} by the system`,
+    `${written.length} files new or changed: ${mine.length} the program's own, ${allowed.length} allowed, ${written.length - named.length} by the system`,
   );
   if (mine.length > 0) process.exit(1);
 } else {

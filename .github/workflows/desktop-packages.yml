@@ -171,7 +171,11 @@ jobs:
           node scripts/files-outside.ts snapshot before.json "$HOME" "$user" --skip "$HOME/work"
           node scripts/desktop-check.ts "$program" --portable
           node scripts/files-outside.ts snapshot after.json "$HOME" "$user" --skip "$HOME/work"
-          node scripts/files-outside.ts compare before.json after.json --own galatsa
+          # Allowed: the GPU shaders that WebKit's own system processes compile
+          # and cache under the app's name in the user's cache folder, which
+          # macOS manages (docs/adr/0041-windows-macos.md).
+          node scripts/files-outside.ts compare before.json after.json --own galatsa \
+            --allow '^C/com\.apple\.WebKit\.[A-Za-z]+\+org\.galatsa\.app/com\.apple\.WebKit\.[A-Za-z]+/com\.apple\.metal/'
           cat /tmp/portable/Galatsa/galatsa-data/settings.json
           find /tmp/portable/Galatsa/galatsa-data | head -40
       # Gatekeeper may run a downloaded app from a random place (App
