@@ -221,9 +221,14 @@ describe("tidying", () => {
     await old.close();
     const backend = m.store.backend();
     const strip = async (slot: string) => {
-      const info = JSON.parse(new TextDecoder().decode(await backend.read(keys.info(slot))));
+      const info = JSON.parse(
+        new TextDecoder().decode(await backend.read(keys.info(slot))),
+      );
       delete info.empty;
-      await backend.write(keys.info(slot), new TextEncoder().encode(JSON.stringify(info)));
+      await backend.write(
+        keys.info(slot),
+        new TextEncoder().encode(JSON.stringify(info)),
+      );
     };
     await strip(old.slot);
     const worked = await p.storage.create();

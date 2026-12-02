@@ -505,9 +505,7 @@ export class DocumentStorage implements PresentationLibrary {
       const made = await this.#newSlot(copy, null, assets, previews, null);
       const to = made.start.slot;
       if (made.start.generation === 0 || (made.start.unstoredAssets?.size ?? 0) > 0) {
-        await this.backend
-          .remove(await this.backend.list(keys.slot(to)))
-          .catch(() => {});
+        await this.backend.remove(await this.backend.list(keys.slot(to))).catch(() => {});
         return null;
       }
       const picture = await this.backend

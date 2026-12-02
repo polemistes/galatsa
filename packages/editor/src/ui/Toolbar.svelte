@@ -2,7 +2,8 @@
 <!--
   The toolbar (docs/adr/0016): the tools, inserting a picture from a file,
   undo and redo, the commands that ask for a button (`toolbar`), opening and
-  saving a presentation file, and the settings. Built from the extension host
+  saving a presentation file, the start page with the stored presentations
+  (docs/adr/XXXX-library.md), and the settings. Built from the extension host
   and the command registry (toolbar.ts), so what other extensions add appears
   here without a change. Every button has a tooltip with its shortcut.
 -->
@@ -224,6 +225,18 @@
 {/snippet}
 
 <div class="galatsa-toolbar" role="toolbar" aria-label={t("editor:toolbar.label")}>
+  <div class="group">
+    <button
+      type="button"
+      data-id="editor/library"
+      title={t("editor:library.open")}
+      aria-label={t("editor:library.open")}
+      disabled={busy}
+      onclick={() => void app.showLibrary()}
+    >
+      <Icon path={ICONS["library"]!} />
+    </button>
+  </div>
   {#each toolbar.tools as group (group.key)}
     <div class="group">{@render buttons(group.buttons)}</div>
   {/each}

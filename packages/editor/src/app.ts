@@ -3,7 +3,8 @@
 // The editor program around the editor core: the storage layer (IndexedDB,
 // with checkpoints built in a worker), the recovery offers at start
 // (docs/adr/0006, section 7.1), opening a document, the editor over it, and
-// the Svelte interface for panels and the storage dialogs.
+// the Svelte interface for panels and the storage dialogs; the start page
+// with the stored presentations (docs/adr/XXXX-library.md).
 
 import type { AssetId } from "@galatsa/core";
 import type { ContributionId, Mode } from "@galatsa/extension-api";
@@ -16,7 +17,9 @@ import type {
 import type { I18n } from "@galatsa/i18n";
 import {
   DocumentStorage,
+  fileHandleTarget,
   indexedDbBackend,
+  indexedDbRecentFiles,
   memoryBackend,
   pickFileToOpen,
   workerEncoder,
@@ -27,6 +30,9 @@ import {
   type Notice,
   type NoticeCode,
   type OpenResult,
+  type PresentationLibrary,
+  type RecentFile,
+  type RecentFiles,
   type RecoveryOffer,
   type StorageBackend,
   type StorageSession,
@@ -38,6 +44,7 @@ import { Editor } from "./editor.ts";
 import { loadExtensions } from "./extensions.ts";
 import { sessionAssetStore } from "./assets.ts";
 import { assetImages } from "./images.ts";
+import { keepThumbnail, type ThumbnailKeeper } from "./library-thumbnail.ts";
 import { checkDiscardFile, type DiscardFileCheck } from "./recovery.ts";
 import { browserSettingsStorage, MOTION_SETTING, UserSettings } from "./user-settings.ts";
 
@@ -49,6 +56,8 @@ export type AppPhase =
   | "editing"
   /** The document was closed. */
   | "closed"
+  /** The start page: the stored presentations ("My presentations"). */
+  | "library"
   /** Nothing could be opened (`problem`). */
   | "failed";
 
@@ -77,8 +86,13 @@ export interface EditorAppOptions {
   readonly createWorker?: () => WorkerLike;
   /** Default IndexedDB; the memory store if that cannot be opened. */
   readonly backend?: () => Promise<StorageBackend>;
-  /** What to open when no recovered work is restored. */
-  readonly openDefault: (storage: DocumentStorage) => Promise<OpenResult>;
+  /**
+   * What to open when no recovered work is restored: a document, or the
+   * start page ("library").
+   */
+  readonly openDefault: (storage: DocumentStorage) => Promise<OpenResult | "library">;
+  /** The list of recent files; default the browser's, where it can keep file handles. */
+  readonly recentFiles?: () => Promise<RecentFiles | null>;
   readonly defaultTool?: ContributionId;
   readonly mode?: Mode;
   /** Draws the interface (the editor's `renderEditorUi`); left out in tests. */
@@ -118,6 +132,10 @@ function encoderFor(createWorker: (() => WorkerLike) | undefined) {
 export class EditorApp {
   readonly i18n: I18n;
   readonly storage: DocumentStorage;
+  /** The stored presentations, for the start page: the store itself. */
+  readonly library: PresentationLibrary;
+  /** Files opened or saved lately, where the browser can keep a way back to them. */
+  readonly recentFiles: Promise<RecentFiles | null>;
   /** The user's settings (user-settings.ts), for every document. */
   readonly settings: UserSettings;
   /** Reads of original image files by the renderer, for the open document (tests, diagnosis). */
@@ -134,6 +152,10 @@ export class EditorApp {
   #unmountUi: (() => void) | null = null;
   #stopDocument: (() => void) | null = null;
   #stopEditor: (() => void) | null = null;
+  /** The open document's picture for the start page. */
+  #thumbnail: ThumbnailKeeper | null = null;
+  /** The open document is being closed to go to the start page. */
+  #toLibrary = false;
 
   private constructor(
     options: EditorAppOptions,
@@ -143,6 +165,10 @@ export class EditorApp {
     this.#options = options;
     this.i18n = options.i18n;
     this.storage = storage;
+    this.library = storage;
+    this.recentFiles = (options.recentFiles ?? (() => indexedDbRecentFiles()))().catch(
+      () => null,
+    );
     this.#ownSettings = options.settings === undefined;
     this.settings = options.settings ?? new UserSettings(browserSettingsStorage());
     this.#loaded = loadExtensions(options.i18n, options.extensions);
@@ -234,7 +260,53 @@ export class EditorApp {
   /** Opens what the program opens when no recovered work is restored. */
   async openDefault(): Promise<void> {
     this.#set({ phase: "opening", offers: [] });
-    await this.#show(await this.#options.openDefault(this.storage));
+    const result = await this.#options.openDefault(this.storage);
+    if (result === "library")
+      this.#set({ phase: "library", editor: null, document: null });
+    else await this.#show(result);
+  }
+
+  /**
+   * Goes to the start page. The open document is closed first, as closing
+   * it does anywhere (docs/adr/0006, section 7.1): its picture is brought up
+   * to date, and if not everything is stored, the offer to save as a file
+   * comes first and the start page only once the document is closed (false
+   * then; true once the start page shows).
+   */
+  async showLibrary(): Promise<boolean> {
+    const doc = this.#state.document;
+    if (doc === null || this.#state.phase !== "editing") {
+      if (this.#state.phase !== "starting" && this.#state.phase !== "opening")
+        this.#set({ phase: "library", editor: null, document: null });
+      return this.#state.phase === "library";
+    }
+    if (doc.state.phase !== "open") return false;
+    await this.#thumbnail?.now();
+    this.#toLibrary = true;
+    const phase = await doc.close();
+    return phase === "closed";
+  }
+
+  /** A new, empty presentation in place of the open document (or the start page). */
+  async newPresentation(): Promise<void> {
+    const session = await this.storage.create();
+    await this.#replaceWith({ ok: true, session, notices: [] });
+  }
+
+  /**
+   * Opens a file from the list of recent files, as `openFile` does: from the
+   * disk, so it is the file as it is now. The browser may ask for permission
+   * to read it.
+   */
+  async openRecent(file: RecentFile): Promise<OpenResult> {
+    return this.openFile(fileHandleTarget(file.handle as FileSystemFileHandle));
+  }
+
+  /** Notes a file opened or saved in the list of recent files, where there is one. */
+  #noteRecent(source: FileSource): void {
+    const handle = source.handle;
+    if (handle === undefined) return;
+    void this.recentFiles.then((recent) => recent?.add(handle, source.name));
   }
 
   /**
@@ -252,6 +324,7 @@ export class EditorApp {
     const fileStamp = (await target?.stat?.().catch(() => null)) ?? null;
     const result = await this.storage.openFile(source);
     if (!result.ok) return result;
+    this.#noteRecent(source);
     // A file the browser can write in place is saved to again without
     // asking; not one that opened damaged, which the first save must not
     // overwrite with what could be read of it.
@@ -279,6 +352,7 @@ export class EditorApp {
     file?: { target: FileTarget; fileStamp: FileStamp | null },
   ): Promise<void> {
     const previous = this.#state.document;
+    await this.#thumbnail?.now();
     this.#closeEditor();
     this.#set({ phase: "opening", editor: null, document: null });
     if (previous !== null) {
@@ -307,6 +381,7 @@ export class EditorApp {
       {
         i18n: this.i18n,
         volatile: this.#state.noStorage,
+        onSavedTo: (target) => this.#noteRecent(target),
         ...(file ? { file: file.target, fileStamp: file.fileStamp } : {}),
       },
       result.notices,
@@ -339,11 +414,17 @@ export class EditorApp {
       if (change === "mode")
         this.#set({ conflicts: this.#loaded.conflicts[created.mode] });
     });
+    this.#thumbnail = keepThumbnail(editor, session);
     this.#stopDocument = doc.subscribe((state) => {
       created.setInputEnabled(acceptsInput(state.phase));
+      // The user kept it open after all: not on the way to the start page.
+      if (state.phase === "open") this.#toLibrary = false;
       if (state.phase === "closed" && this.#state.document === doc) {
         this.#closeEditor();
-        this.#set({ phase: "closed", editor: null });
+        if (this.#toLibrary) {
+          this.#toLibrary = false;
+          this.#set({ phase: "library", editor: null, document: null });
+        } else this.#set({ phase: "closed", editor: null });
       }
     });
     this.#set({ phase: "editing", editor, document: doc, problem: null });
@@ -375,6 +456,8 @@ export class EditorApp {
   }
 
   #closeEditor(): void {
+    this.#thumbnail?.dispose();
+    this.#thumbnail = null;
     this.#stopDocument?.();
     this.#stopDocument = null;
     this.#stopEditor?.();

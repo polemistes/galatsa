@@ -47,6 +47,7 @@ export {
 } from "./files.ts";
 export {
   indexedDbBackend,
+  isStoragePersisted,
   requestPersistentStorage,
   type IndexedDbOptions,
 } from "./indexeddb.ts";
