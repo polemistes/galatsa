@@ -20,7 +20,8 @@ name: desktop-packages
 
 on:
   push:
-    branches: [main]
+    # TEMPORARY: the work branch, until the workflow is on main.
+    branches: [main, f2-12b-win-mac]
     paths:
       - "apps/desktop/**"
       - "scripts/desktop-check.ts"
