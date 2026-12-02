@@ -354,6 +354,43 @@ export class EditorApp {
     return result;
   }
 
+  /**
+   * A new presentation from a template (docs/adr/0044-library-part-2.md):
+   * an independent copy, opened in place of the open one. Null if it could
+   * not be made; otherwise what opening it gave.
+   */
+  async newFromTemplate(slot: string, title: string): Promise<OpenResult | null> {
+    const made = await this.library.newFromTemplate(slot, { title });
+    return made === null ? null : this.openStored(made);
+  }
+
+  /**
+   * Keeps the open presentation as a template: a copy of it, as it is now,
+   * listed with the templates on the start page. False if it could not be made.
+   */
+  async saveAsTemplate(title: string): Promise<boolean> {
+    const document = this.#state.document;
+    if (document === null) return false;
+    await document.session.flush().catch(() => false);
+    return (await this.library.saveAsTemplate(document.session.slot, { title })) !== null;
+  }
+
+  /**
+   * Opens an earlier version of the open document as a new presentation of
+   * its own (docs/adr/0043-version-history.md), in place of the open one,
+   * which is stored and closed as when another is opened. False if the copy
+   * could not be made or opened; the open document then stays.
+   */
+  async openVersionCopy(version: string, title: string): Promise<boolean> {
+    const document = this.#state.document;
+    if (document === null) return false;
+    const slot = await this.storage.copyVersion(document.session.slot, version, {
+      title,
+    });
+    if (slot === null) return false;
+    return (await this.openStored(slot)).ok;
+  }
+
   /** Stores and closes the open document (if any), then shows the opened one. */
   async #replaceWith(
     result: Extract<OpenResult, { ok: true }>,

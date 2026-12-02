@@ -29,10 +29,16 @@ export const ICONS: { readonly [name: string]: string } = {
   present: "M3 4h18v12H3ZM12 16v4M8 20h8M10 7.5v5l4.5-2.5Z",
   open: "M3 6h6l2 2h10v11H3Z",
   // The start page, "My presentations" (docs/adr/0033-library.md).
+  // Stacked cards: the reusables (docs/adr/0044).
+  reusables: "M7 4h12v12H7ZM4 8v12h12",
+  // A folder (the start page's folders, docs/adr/0044).
+  folder: "M3 6h6l2 2h10v11H3Z",
   library: "M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z",
   remove: "M6 6l12 12M18 6L6 18",
   save: "M12 3v12M7 10l5 5 5-5M4 17v4h16v-4",
   export: "M12 15V3M7 8l5-5 5 5M4 13v8h16v-8",
+  // A clock with an arrow going back: the version history (docs/adr/0043).
+  history: "M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4M12 8v4l3 2",
   "save-as": "M10 3v10M5 8l5 5 5-5M4 17v4h16v-4M18 3v6M15 6h6",
   dot: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   // The settings and the zoom controls on the canvas.

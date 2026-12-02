@@ -58,6 +58,10 @@ export default {
     "The file was saved, but without the history that lets it be merged with other copies.",
   "notice.save-without-previews":
     "The file was saved without the smaller copies of its images, because it would have been too large with them. It opens more slowly; nothing of the presentation is missing.",
+  "notice.version-unreadable":
+    "This version of the presentation could not be read. It may be damaged. The presentation has not been changed.",
+  "notice.version-not-saved":
+    "Galatsa could not keep the version. The presentation has not been changed.",
   "recovery.heading": "Unsaved work",
   "recovery.offer":
     "“{title}” was not closed properly. The last change was made {when, date, medium} at {when, time, short}. Do you want to continue where you left off?",

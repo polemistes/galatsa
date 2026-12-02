@@ -75,9 +75,18 @@ export {
   StorageSession,
   type AutosaveTiming,
   type CloseResult,
+  type RestoreResult,
   type SaveResult,
   type SessionStatus,
+  type VersionResult,
 } from "./session.ts";
+export {
+  AUTO_VERSION_MS,
+  AUTO_VERSIONS_BYTES,
+  versionsToRemove,
+  type VersionInfo,
+  type VersionKind,
+} from "./versions.ts";
 export {
   serveCheckpoints,
   workerEncoder,
@@ -101,3 +110,10 @@ export {
   type StorageOptions,
   type StoredDocument,
 } from "./storage.ts";
+export {
+  LIBRARY_NAME_MAX,
+  libraryName,
+  libraryTags,
+  type LibraryInfo,
+} from "./layout.ts";
+export type { Reusable, ReusableContent } from "./reusables.ts";

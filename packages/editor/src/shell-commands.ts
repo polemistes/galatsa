@@ -27,6 +27,8 @@
 // element needs (docs/adr/0009).
 
 import { ASSETS_DIALOG } from "./assets-panel.ts";
+import { REUSABLES_PANEL, TAKE_FROM_DIALOG } from "./reusables.ts";
+import { VERSIONS_DIALOG } from "./versions.ts";
 import {
   FRAME_TYPE,
   GROUP_TYPE,
@@ -69,6 +71,9 @@ export const SHELL = {
   guide: `${SHELL_EXTENSION}/guide`,
   export: `${SHELL_EXTENSION}/export`,
   assets: `${SHELL_EXTENSION}/assets`,
+  reusables: `${SHELL_EXTENSION}/reusables`,
+  takeFrom: `${SHELL_EXTENSION}/take-from`,
+  versions: `${SHELL_EXTENSION}/versions`,
 } as const;
 
 /**
@@ -413,6 +418,50 @@ const assetsCommand = defineCommand<unknown, void>({
   },
 });
 
+/** Opens the reusables' panel (docs/adr/0044-library-part-2.md). */
+const reusablesCommand = defineCommand<unknown, void>({
+  name: "reusables",
+  label: label("reusables.open"),
+  description: label("reusables.open.description"),
+  quick: true,
+  undoable: false,
+  search: true,
+  icon: "reusables",
+  enabled: (ctx) => !ctx.services.presentation.active(),
+  execute(ctx) {
+    ctx.services.panels.open(REUSABLES_PANEL);
+  },
+});
+
+/** Opens the dialog that takes frames and elements from another presentation (docs/adr/0044). */
+const takeFromCommand = defineCommand<unknown, void>({
+  name: "take-from",
+  label: label("takeFrom.open"),
+  description: label("takeFrom.open.description"),
+  quick: true,
+  undoable: false,
+  search: true,
+  enabled: (ctx) => !ctx.services.presentation.active(),
+  execute(ctx) {
+    ctx.services.panels.open(TAKE_FROM_DIALOG);
+  },
+});
+
+/** Opens the version history (docs/adr/0043-version-history.md). */
+const versionsCommand = defineCommand<unknown, void>({
+  name: "versions",
+  label: label("versions.open"),
+  description: label("versions.open.description"),
+  quick: true,
+  undoable: false,
+  search: true,
+  icon: "history",
+  enabled: (ctx) => !ctx.services.presentation.active(),
+  execute(ctx) {
+    ctx.services.panels.open(VERSIONS_DIALOG);
+  },
+});
+
 /**
  * Opens the export dialog (docs/adr/0031-export.md), with what an
  * `ExportRequest` asks for (an exporter, a slide); not an undo step. The
@@ -446,6 +495,9 @@ export const shellExtension: EditExtension = defineEditExtension({
       save,
       exportCommand,
       assetsCommand,
+      reusablesCommand,
+      takeFromCommand,
+      versionsCommand,
       guide,
       unlockAll,
       setPlacement,

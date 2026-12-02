@@ -170,6 +170,7 @@ if (xdotool)
     return outcome;
   });
 await check("measure", (data) => plain("measure", data));
+await check("library", (data) => plain("library", data));
 await check("killed", async (data) => {
   const work = start("work", data);
   const made = await result(work);
