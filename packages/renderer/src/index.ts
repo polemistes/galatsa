@@ -109,3 +109,4 @@ export {
   Thumbnails,
   browserThumbnailScheduler,
 } from "./thumbnails.ts";
+export { SvgCanvas, canvasTextWidth, parseFont, type TextWidth } from "./svg-canvas.ts";
