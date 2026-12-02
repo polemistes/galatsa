@@ -345,7 +345,10 @@ test("an exported slide is the picture the presentation shows", async ({
   const errors = await open(page);
   await scene(page);
   // Exported first, before anything has drawn the text.
-  await choose(page, "PNG image", { width: 1280, name: "Slide" });
+  // The stage has the window's size in device pixels (2560 x 1440 in the
+  // WebKit project, whose device scale is 2).
+  const width = 1280 * (await page.evaluate(() => devicePixelRatio));
+  await choose(page, "PNG image", { width, name: "Slide" });
   const png = await exportOne(page, testInfo, "Slide.png");
   const stage = await stagePicture(page);
   expect(pngSize(png)).toEqual({ width: stage.width, height: stage.height });
@@ -364,7 +367,7 @@ test("an exported slide is the picture the presentation shows", async ({
   // program's), each that picture within what JPEG loses at quality 0.92:
   // more than 35 dB (measured 38–40 dB here; a wrong row or colour
   // conversion gives less than 20).
-  await choose(page, "JPG image", { width: 1280, name: "Slide" });
+  await choose(page, "JPG image", { width, name: "Slide" });
   const jpg = await exportOne(page, testInfo, "Slide.jpg");
   expect(jpegSize(jpg)).toEqual({ width: stage.width, height: stage.height });
   const whole = await decode(page, jpg, "image/jpeg");
@@ -378,7 +381,7 @@ test("an exported slide is the picture the presentation shows", async ({
       }),
     null,
   );
-  await choose(page, "JPG image", { width: 1280, name: "Banded" });
+  await choose(page, "JPG image", { width, name: "Banded" });
   const banded = await decode(
     page,
     await exportOne(page, testInfo, "Banded.jpg"),
