@@ -710,19 +710,20 @@ export class ExportController {
       fileNameOf(choice.fileName, this.suggestedName(choice)),
       extensions,
     );
+    const fonts =
+      this.#host.fonts ??
+      (typeof document !== "undefined" ? pageFonts(document) : undefined);
     const render = this.#host.noRenderer
       ? null
       : exportRender({
           snapshot: input.snapshot,
           host: this.#host.host,
           ...(this.#host.images ? { images: this.#host.images } : {}),
+          ...(fonts !== undefined ? { fonts } : {}),
           t: (label, values) => this.#host.i18n.t(label, values),
           cancellation,
           ...this.#renderOptions,
         });
-    const fonts =
-      this.#host.fonts ??
-      (typeof document !== "undefined" ? pageFonts(document) : undefined);
     this.#lastProgress = -1;
     this.#set({ phase: "running", progress: undefined, problem: null, notices: [] });
     let notices: readonly Notice[];
@@ -770,6 +771,7 @@ export class ExportController {
                 render: render.render,
                 renderBands: render.renderBands,
                 limits: render.limits,
+                renderSvg: render.renderSvg,
               }
             : {}),
         },

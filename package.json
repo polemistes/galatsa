@@ -1,6 +1,6 @@
 {
   "name": "galatsa",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Infinite-canvas presentation program built around a camera and saved routes of camera stops",
   "license": "GPL-3.0-or-later",
@@ -21,8 +21,10 @@
     "check:i18n": "node --conditions=@galatsa/source scripts/check-i18n.ts",
     "test": "vitest run",
     "e2e": "pnpm --filter @galatsa/e2e run e2e",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:spdx && pnpm run check:workspace && pnpm run check:i18n && pnpm run test && pnpm run check:licenses",
-    "check:workspace": "node scripts/check-workspace.ts"
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:spdx && pnpm run check:workspace && pnpm run check:version && pnpm run check:i18n && pnpm run test && pnpm run check:licenses",
+    "check:workspace": "node scripts/check-workspace.ts",
+    "check:version": "node scripts/version.ts --check",
+    "release": "node scripts/release.ts"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",

@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
+// element type and frame style (frames of the three styles, one clipping
+// with a radial fill, every kind of shape, a text in serif italic and Greek,
+// an image file) and the canvas's gradient background, exported as PNG and
+// as SVG at the same width. The SVG drawn by the browser is the PNG within
+// a threshold, and its text is text. Runs in the "chromium",
+// "editor-firefox" and "editor-webkit" projects.
+
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { WEB_PORT } from "./playwright.config.ts";
+
+const PAGE = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
+const WIDTH = 960;
+/**
+ * The share of pixels that may differ (perceptually, threshold 0.1): the
+ * vectors are smoothed at their edges by another drawing path than the
+ * canvas's, and text is set by the SVG renderer at the canvas's widths.
+ * Measured when this was written: 0.69 % in Chromium, 0.07 % in Firefox
+ * (docs/adr/0045). Three times the most measured, rounded: a tripwire for a
+ * part drawn wrong or missing (an element, a clip, a gradient, the text),
+ * not a limit of what is good enough.
+ */
+const MOST_DIFFERING = 0.02;
+
+interface DevEditor {
+  run(command: string, args?: unknown): { ok: boolean; value?: unknown };
+  importFiles(files: File[], at?: { x: number; y: number }): Promise<boolean>;
+  live: { ids(): Iterable<string> };
+  services: {
+    selection: { set(ids: string[]): void };
+    camera: { set(view: unknown): void };
+  };
+}
+
+async function run(page: Page, command: string, args?: unknown): Promise<unknown> {
+  const result = await page.evaluate(
+    ([command, args]) => {
+      const editor = (
+        window as unknown as { galatsaDev: { editor(): DevEditor } }
+      ).galatsaDev.editor();
+      return editor.run(command as string, args);
+    },
+    [command, args] as const,
+  );
+  if (!result.ok) throw new Error(`${command} was refused`);
+  return result.value;
+}
+
+function saveOverPrivateFiles(): void {
+  const w = window as unknown as { showSaveFilePicker?: unknown };
+  if (typeof w.showSaveFilePicker !== "function") return;
+  w.showSaveFilePicker = async (options: { suggestedName: string }) => {
+    const root = await navigator.storage.getDirectory();
+    return root.getFileHandle(options.suggestedName, { create: true });
+  };
+}
+
+const dialog = (page: Page) => page.getByRole("dialog", { name: "Export" });
+
+async function exportSlide(
+  page: Page,
+  testInfo: TestInfo,
+  format: "PNG image" | "SVG drawing",
+  name: string,
+): Promise<Buffer> {
+  await page.locator('[data-id="editor/export-menu"]').click();
+  await page.getByRole("menuitem", { name: format }).click();
+  const box = dialog(page);
+  await expect(box).toBeVisible();
+  const width = box.locator('[data-option="width"] input');
+  await width.fill(String(WIDTH));
+  await width.press("Tab");
+  await box.locator('[data-id="export-file-name"]').fill(name.replace(/\.\w+$/, ""));
+  const click = () => box.getByRole("button", { name: "Export" }).click();
+  const inPlace = await page.evaluate(
+    () =>
+      typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker ===
+      "function",
+  );
+  if (inPlace) {
+    await click();
+    await expect(page.locator(".galatsa-ui")).toContainText(`Exported to “${name}”.`, {
+      timeout: 60_000,
+    });
+    const bytes = await page.evaluate(async (file) => {
+      const root = await navigator.storage.getDirectory();
+      const handle = await root.getFileHandle(file);
+      return [...new Uint8Array(await (await handle.getFile()).arrayBuffer())];
+    }, name);
+    return Buffer.from(bytes);
+  }
+  const [download] = await Promise.all([page.waitForEvent("download"), click()]);
+  const path = testInfo.outputPath(name);
+  await download.saveAs(path);
+  return readFileSync(path);
+}
+
+/** The pixels of a picture as the browser draws it, RGBA, at `width` × `height`. */
+async function pixels(
+  page: Page,
+  bytes: Buffer,
+  type: string,
+  size: { width: number; height: number },
+): Promise<number[]> {
+  return page.evaluate(
+    async ([data, mediaType, width, height]) => {
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(data as number[])], { type: mediaType as string }),
+      );
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      // Fonts in the SVG load with it; one frame more for them to be drawn.
+      await new Promise((done) => requestAnimationFrame(() => done(null)));
+      const canvas = document.createElement("canvas");
+      canvas.width = width as number;
+      canvas.height = height as number;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0, width as number, height as number);
+      URL.revokeObjectURL(url);
+      return [...ctx.getImageData(0, 0, width as number, height as number).data];
+    },
+    [[...bytes], type, size.width, size.height] as const,
+  );
+}
+
+/** Pixels differing by more than `threshold` in pixelmatch's YIQ distance (as export-images.spec.ts). */
+function differing(
+  a: readonly number[],
+  b: readonly number[],
+  threshold: number,
+): number {
+  const most = 35215 * threshold * threshold;
+  const yiq = (r: number, g: number, bl: number) => [
+    r * 0.29889531 + g * 0.58662247 + bl * 0.11448223,
+    r * 0.59597799 - g * 0.2741761 - bl * 0.32180189,
+    r * 0.21147017 - g * 0.52261711 + bl * 0.31114694,
+  ];
+  let count = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const [y1, i1, q1] = yiq(a[i]!, a[i + 1]!, a[i + 2]!);
+    const [y2, i2, q2] = yiq(b[i]!, b[i + 1]!, b[i + 2]!);
+    const delta =
+      0.5053 * (y1! - y2!) ** 2 + 0.299 * (i1! - i2!) ** 2 + 0.1957 * (q1! - q2!) ** 2;
+    if (delta > most) count++;
+  }
+  return count;
+}
+
+async function scene(page: Page): Promise<void> {
+  await run(page, "editor.canvas/set-background", {
+    fill: { kind: "linear", from: "#fde68a", to: "#1e3a8a", angle: 30 },
+  });
+  const frame = (await run(page, "galatsa.basics/frame", {
+    rect: { x: 0, y: 0, w: 1600, h: 900 },
+    style: "rect",
+  })) as string;
+  const set = (id: string, key: string, value: unknown) =>
+    run(page, "galatsa.basics/set-frame", { ids: [id], key, value });
+  await set(frame, "fill", "#ffffffcc");
+  await set(frame, "stroke", "#1e3a8a");
+  await set(frame, "strokeWidth", 12);
+  const oval = (await run(page, "galatsa.basics/frame", {
+    rect: { x: 1100, y: 80, w: 420, h: 320 },
+    style: "ellipse",
+    parent: frame,
+  })) as string;
+  await set(oval, "fill", { kind: "radial", from: "#fef9c3", to: "#38bdf8" });
+  await set(oval, "clip", true);
+  await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: -60,
+    y: -60,
+    w: 260,
+    h: 200,
+    parent: oval,
+    style: { fill: "#dc2626", stroke: null },
+  });
+  const brackets = (await run(page, "galatsa.basics/frame", {
+    rect: { x: 1100, y: 460, w: 420, h: 360 },
+    style: "brackets",
+    parent: frame,
+  })) as string;
+  await set(brackets, "stroke", "#7c3aed");
+  await set(brackets, "strokeWidth", 10);
+  const kinds = [
+    "rect",
+    "ellipse",
+    "triangle",
+    "line",
+    "arrow",
+    "bracket",
+    "speech-bubble",
+  ];
+  for (const [i, kind] of kinds.entries()) {
+    await run(page, "galatsa.shape/insert", {
+      kind,
+      x: 80 + (i % 4) * 240,
+      y: 380 + Math.floor(i / 4) * 230,
+      w: 180,
+      h: 150,
+      parent: frame,
+      style: { fill: "#22c55e", stroke: "#14532d" },
+    });
+  }
+  await run(page, "galatsa.text/insert", {
+    x: 80,
+    y: 80,
+    w: 900,
+    scale: 1,
+    fontSize: 64,
+    fontFamily: "serif",
+    italic: true,
+    parent: frame,
+    text: "Καλημέρα, Galatsa",
+  });
+  // An image file: a small picture of four colours, inside the bracket frame.
+  await page.evaluate(async (parentFrame) => {
+    const canvas = new OffscreenCanvas(64, 48);
+    const ctx = canvas.getContext("2d")!;
+    const colours = ["#ef4444", "#3b82f6", "#eab308", "#10b981"];
+    colours.forEach((c, i) => {
+      ctx.fillStyle = c;
+      ctx.fillRect((i % 2) * 32, Math.floor(i / 2) * 24, 32, 24);
+    });
+    const blob = await canvas.convertToBlob({ type: "image/png" });
+    const editor = (
+      window as unknown as { galatsaDev: { editor(): DevEditor } }
+    ).galatsaDev.editor();
+    await editor.importFiles([new File([blob], "four.png", { type: "image/png" })]);
+    void parentFrame;
+  }, brackets);
+  await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
+}
+
+test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(saveOverPrivateFiles);
+  await page.goto(PAGE);
+  await page.waitForFunction(
+    () =>
+      Boolean(
+        (
+          window as unknown as { galatsaDev?: { editor(): unknown } }
+        ).galatsaDev?.editor(),
+      ),
+    null,
+    { timeout: 90_000 },
+  );
+  await scene(page);
+  await page.evaluate(() =>
+    (window as unknown as { galatsaDev: { editor(): DevEditor } }).galatsaDev
+      .editor()
+      .services.selection.set([]),
+  );
+
+  const png = await exportSlide(page, testInfo, "PNG image", "slide.png");
+  const svg = await exportSlide(page, testInfo, "SVG drawing", "slide.svg");
+  const size = { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+  expect(size.width).toBe(WIDTH);
+  const text = svg.toString("utf8");
+  expect(text).toMatch(new RegExp(`<svg [^>]*width="${WIDTH}" height="${size.height}"`));
+  // Text is text, with its font embedded; the image file is embedded.
+  expect(text).toContain("Καλημέρα");
+  expect(text).toContain("@font-face");
+  expect(text).toContain("data:image/png;base64,");
+
+  const a = await pixels(page, png, "image/png", size);
+  const b = await pixels(page, svg, "image/svg+xml", size);
+  const share = differing(a, b, 0.1) / (size.width * size.height);
+  testInfo.annotations.push({ type: "differing share", description: share.toFixed(4) });
+  expect(share).toBeLessThan(MOST_DIFFERING);
+});

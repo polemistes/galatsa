@@ -23,9 +23,11 @@ import {
   type BandRenderer,
   type Cancellation,
   type PixelBand,
+  type ProgramFonts,
   type RegionRenderer,
   type RegionRequest,
   type RenderLimits,
+  type SvgRenderer,
 } from "@galatsa/extension-api/editing";
 import type { MessageValues } from "@galatsa/i18n";
 import {
@@ -242,6 +244,8 @@ export interface ExportRenderOptions {
   readonly images?: ImageSource;
   readonly t: (label: Label, values?: MessageValues) => string;
   readonly cancellation: Cancellation;
+  /** The program's fonts, embedded in an SVG for the text it has (docs/adr/0045). */
+  readonly fonts?: ProgramFonts;
   /** For tests: smaller tiles. */
   readonly tilePixels?: number;
   readonly tileSide?: number;
@@ -255,7 +259,35 @@ export interface ExportRender {
   readonly render: RegionRenderer;
   readonly renderBands: BandRenderer;
   readonly limits: RenderLimits;
+  readonly renderSvg: SvgRenderer;
   dispose(): void;
+}
+
+/**
+ * The `@font-face` rules for the program's fonts that text in an SVG is in
+ * (docs/adr/0045-export-to-svg.md): every file of each family named, as a
+ * data URL, so the SVG shows the same letters wherever it is opened.
+ */
+export async function svgFontFaces(
+  families: Iterable<string>,
+  fonts: ProgramFonts | undefined,
+): Promise<string> {
+  if (fonts === undefined) return "";
+  const named = [...families].join(",");
+  const rules: string[] = [];
+  for (const file of await fonts.files()) {
+    if (!named.includes(file.family)) continue;
+    const bytes = await file.bytes();
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const range =
+      file.unicodeRange !== undefined ? `unicode-range:${file.unicodeRange};` : "";
+    rules.push(
+      `@font-face{font-family:"${file.family}";font-weight:${file.weight};font-style:${file.style};${range}src:url(data:${file.mediaType};base64,${btoa(binary)});}`,
+    );
+  }
+  return rules.join("");
 }
 
 function checkSize(width: number, height: number, limits: RenderLimits): void {
@@ -378,10 +410,23 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
     }
   };
 
+  const renderSvg: SvgRenderer = async (request, picture) => {
+    throwIfCancelled(options.cancellation);
+    checkSize(picture.width, picture.height, limits);
+    const svg = await prepared(request.hidden).renderRegionSvg(region(request), picture, {
+      transparent: picture.transparent === true,
+    });
+    throwIfCancelled(options.cancellation);
+    const fontFaces = await svgFontFaces(svg.families, options.fonts);
+    throwIfCancelled(options.cancellation);
+    return svg.finish({ fontFaces });
+  };
+
   return {
     render,
     renderBands,
     limits,
+    renderSvg,
     dispose() {
       disposed = true;
       renderer?.dispose();

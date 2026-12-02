@@ -21,6 +21,7 @@ import {
 } from "@galatsa/extension-api";
 import type { MessageValues } from "@galatsa/i18n";
 import { CanvasState, type Canvas2D } from "./canvas.ts";
+import { SvgCanvas } from "./svg-canvas.ts";
 import { CanvasDrawContext, detailFor, type FrameCounters } from "./draw-context.ts";
 import { ImageCache, type ImageCacheOptions, type ImageSource } from "./images.ts";
 import { paintScreen } from "./paint.ts";
@@ -1048,7 +1049,72 @@ export class CanvasRenderer {
         "renderRegion needs a region and an image of positive, finite size",
       );
     const { canvas, ctx } = makeCanvas(tile.width, tile.height);
-    const state = new CanvasState(ctx);
+    const target = this.#regionTarget(
+      new CanvasState(ctx),
+      region,
+      picture,
+      tile,
+      transparent,
+      matte,
+    );
+    // Counters of its own, so the frames on screen keep theirs.
+    const stats: RenderStats = { ...this.stats };
+    // Drawn again until the images and the fonts it asked for have come:
+    // text laid out or drawn before its font is there would be in a
+    // fallback font in the picture.
+    for (let round = 0; round < 20; round++) {
+      this.#draw(target, stats);
+      const images =
+        stats.imagesIncomplete && this.#images?.busy ? this.#images.settle() : null;
+      const fonts = this.#options.textLayout === "simple" ? null : this.#fontsSettled();
+      if (images === null && fonts === null) break;
+      await Promise.all([images, fonts]);
+    }
+    this.#regionComplete = !stats.imagesIncomplete;
+    return canvas;
+  }
+
+  /**
+   * Draws a region of the document as SVG (docs/adr/0045-export-to-svg.md):
+   * as `renderRegion` would draw it at `picture`'s size, into an `SvgCanvas`.
+   * It is drawn on a canvas first, until the images and fonts it needs have
+   * come, then once as SVG. Returns the SVG canvas, for its `finish`.
+   */
+  async renderRegionSvg(
+    region: Region,
+    picture: { readonly width: number; readonly height: number },
+    options: { readonly transparent?: boolean } = {},
+  ): Promise<SvgCanvas> {
+    const whole = { x: 0, y: 0, width: picture.width, height: picture.height };
+    const transparent = options.transparent === true;
+    await this.#drawRegion(region, picture, whole, transparent);
+    const svg = new SvgCanvas(picture.width, picture.height);
+    const target = this.#regionTarget(
+      new CanvasState(svg),
+      region,
+      picture,
+      whole,
+      transparent,
+    );
+    this.#draw(target, { ...this.stats });
+    return svg;
+  }
+
+  /** Where `#draw` draws a tile of the picture of a region. */
+  #regionTarget(
+    state: CanvasState,
+    region: Region,
+    picture: { readonly width: number; readonly height: number },
+    tile: {
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+    },
+    transparent: boolean,
+    matte?: string,
+  ): Target {
+    const { rect } = region;
     const zoom = Math.min(picture.width / rect.w, picture.height / rect.h);
     // The tile's middle, as an offset in pixels from the picture's middle.
     const dx = tile.x + tile.width / 2 - picture.width / 2;
@@ -1070,21 +1136,7 @@ export class CanvasRenderer {
         ? {}
         : { backdrop: { x: -tile.x, y: -tile.y, w: picture.width, h: picture.height } }),
     };
-    // Counters of its own, so the frames on screen keep theirs.
-    const stats: RenderStats = { ...this.stats };
-    // Drawn again until the images and the fonts it asked for have come:
-    // text laid out or drawn before its font is there would be in a
-    // fallback font in the picture.
-    for (let round = 0; round < 20; round++) {
-      this.#draw(target, stats);
-      const images =
-        stats.imagesIncomplete && this.#images?.busy ? this.#images.settle() : null;
-      const fonts = this.#options.textLayout === "simple" ? null : this.#fontsSettled();
-      if (images === null && fonts === null) break;
-      await Promise.all([images, fonts]);
-    }
-    this.#regionComplete = !stats.imagesIncomplete;
-    return canvas;
+    return target;
   }
 
   /**

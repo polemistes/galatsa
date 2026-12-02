@@ -21,16 +21,19 @@ on:
       - "apps/desktop/**"
       - ".github/workflows/linux-packages.yml"
   workflow_dispatch:
+  # The release (release.yml) builds the packages with this.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Called from release.yml, github.workflow is the caller's: the release
+  # gets a group of its own, so a push to main does not cancel its packages.
+  group: linux-packages-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  VERSION: 0.1.0
   WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
   WEBKIT_DISABLE_DMABUF_RENDERER: "1"
 
@@ -43,6 +46,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the version (package.json, the one place it is written)
+        run: |
+          echo "VERSION=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -89,6 +95,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the version (package.json, the one place it is written)
+        run: |
+          echo "VERSION=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -125,6 +134,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the version (package.json, the one place it is written)
+        run: |
+          echo "VERSION=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -162,13 +174,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Read the version (package.json, the one place it is written)
+        run: |
+          echo "VERSION=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)" >> "$GITHUB_ENV"
       - name: Build the package from this commit
         run: |
           useradd -m builder
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           mkdir /tmp/pkg
           cp apps/desktop/packaging/arch/PKGBUILD /tmp/pkg/
-          sed -i "s/^_commit=.*/_commit=$GITHUB_SHA/" /tmp/pkg/PKGBUILD
+          sed -i "s/^_commit=.*/_commit=$GITHUB_SHA/; s/^pkgver=.*/pkgver=$VERSION/" /tmp/pkg/PKGBUILD
           chown -R builder /tmp/pkg
           su builder -c "git config --global --add safe.directory '*' && cd /tmp/pkg && GALATSA_GIT=file://$GITHUB_WORKSPACE makepkg --noconfirm"
       - name: namcap
@@ -203,6 +218,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the version (package.json, the one place it is written)
+        run: |
+          echo "VERSION=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
