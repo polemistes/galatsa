@@ -106,33 +106,60 @@ export interface PageParts {
   readonly head?: string;
 }
 
+/** The page around the data and the parts, as an exporter writes it piece by piece. */
+export interface PageFrame {
+  /** From the doctype to the opening of the body, before the data. */
+  readonly start: string;
+  /** The player and the end of the page, after the parts. */
+  readonly end: string;
+}
+
 /**
- * A whole page: the data first, then the player, which reads it when it
- * runs. The player's script may not contain "</script" (a built script does
- * not; it is checked).
+ * The page around a presentation: the data and the parts go between `start`
+ * and `end`, the data first, then the player, which reads them when it runs.
+ * The player's script may not contain "</script" or "<!--" (a built script
+ * does not; it is checked), and `head` may not contain a comment's end.
  */
-export async function playerPage(parts: PageParts): Promise<string> {
+export async function pageFrame(
+  parts: Omit<PageParts, "data" | "parts">,
+): Promise<PageFrame> {
   if (/<\/script|<!--/i.test(parts.script))
     throw new Error('The player script contains "</script" or "<!--".');
   const hash = await scriptHash(parts.script);
-  return [
-    "<!doctype html>",
-    `<html lang="${htmlText(parts.lang ?? "en")}">`,
-    "<head>",
-    '<meta charset="utf-8">',
-    `<meta http-equiv="Content-Security-Policy" content="${htmlText(pagePolicy(hash))}">`,
-    '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
-    `<title>${htmlText(parts.title)}</title>`,
-    parts.head ?? "",
-    "</head>",
-    "<body>",
-    parts.data,
-    ...parts.parts,
-    `<script>${parts.script}</script>`,
-    "</body>",
-    "</html>",
-    "",
-  ].join("\n");
+  return {
+    start: [
+      "<!doctype html>",
+      `<html lang="${htmlText(parts.lang ?? "en")}">`,
+      "<head>",
+      '<meta charset="utf-8">',
+      `<meta http-equiv="Content-Security-Policy" content="${htmlText(pagePolicy(hash))}">`,
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+      `<title>${htmlText(parts.title)}</title>`,
+      parts.head ?? "",
+      "</head>",
+      "<body>",
+      "",
+    ].join("\n"),
+    end: ["", `<script>${parts.script}</script>`, "</body>", "</html>", ""].join("\n"),
+  };
 }
 
+/**
+ * An HTML comment with `text` in it (a licence notice). Refused if the text
+ * could end the comment or open another ("-->", "--!>", "<!--"), or start
+ * with ">" or "->", which the HTML standard does not allow in a comment.
+ */
+export function htmlComment(text: string): string {
+  if (/-->|--!>|<!--|<!-$/.test(text) || /^-?>/.test(text))
+    throw new Error("The text cannot stand in an HTML comment.");
+  return `<!--${text}-->`;
+}
+
+/** A whole page: the data first, then the player (`pageFrame`). */
+export async function playerPage(parts: PageParts): Promise<string> {
+  const frame = await pageFrame(parts);
+  return frame.start + [parts.data, ...parts.parts].join("\n") + frame.end;
+}
+
+export { fontsUsed, type FontUse } from "./fonts-used.ts";
 export type { EmbeddedFont, EmbeddedImageLevel, PlayerDataJson } from "./data.ts";
