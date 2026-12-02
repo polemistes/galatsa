@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // A 2D "canvas" that writes SVG instead of painting (docs/adr/0045-export-to-svg.md).
 // The renderer draws through the part of the Canvas 2D API it uses
