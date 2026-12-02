@@ -15,7 +15,7 @@
 // `env -u WAYLAND_DISPLAY GDK_BACKEND=x11` on a machine with a Wayland
 // session (else the window shows on the user's screen).
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -137,6 +137,38 @@ await check("given", async (data) => {
     ok: opened["ok"] === true && opened["file"] === "Given talk.galatsa",
   };
 });
+// The notes window: a real key press (S) opens it; xdotool sends one, so
+// this runs where xdotool is (Linux, under Xvfb).
+const xdotool = spawnSync("xdotool", ["--version"]).status === 0;
+if (xdotool)
+  await check("notes", async (data) => {
+    const run = start("notes", data);
+    const end = Date.now() + CHECK_MS;
+    while (Date.now() < end) {
+      const now = existsSync(run.out) ? readFileSync(run.out, "utf8") : "";
+      if (now.includes('"waiting":true')) break;
+      await new Promise((done) => setTimeout(done, 200));
+    }
+    // Without a window manager the key reaches the page only after a
+    // click in it (which is "next" in the presentation; it shows nothing,
+    // since the presentation has one slide).
+    spawnSync("sh", [
+      "-c",
+      'w=$(xdotool search --sync --name Galatsa | tail -1); xdotool windowfocus --sync "$w" mousemove --window "$w" 200 200 click 1 sleep 0.3 key s',
+    ]);
+    // The result follows the waiting one in the same file.
+    while (
+      Date.now() < end &&
+      existsSync(run.out) &&
+      readFileSync(run.out, "utf8").includes('"waiting":true')
+    )
+      await new Promise((done) => setTimeout(done, 200));
+    const outcome = await result(run);
+    if (run.child.exitCode === null) run.child.kill();
+    await ended(run.child);
+    if (outcome["ok"] !== true) outcome["log"] = run.log.join("").slice(-1500);
+    return outcome;
+  });
 await check("measure", (data) => plain("measure", data));
 await check("killed", async (data) => {
   const work = start("work", data);

@@ -28,11 +28,13 @@ import {
   defaultElementPadding,
   hiddenAt,
   OVERVIEW_PADDING,
+  regionToWorld,
   stopRegion,
   viewRegion,
   type CameraView,
   type ElementId,
   type Json,
+  type Rect,
   type Region,
   type RouteId,
   type StopView,
@@ -74,7 +76,7 @@ import { Anchor } from "./roam.ts";
 export type Phase = "stop" | "moving" | "roaming";
 
 /** Where a detour takes the camera: to all the content, or to one element. */
-export type Detour = "overview" | "element";
+export type Detour = "overview" | "element" | "place";
 
 export interface PresentationState {
   /** The routes that can be played, in list order. */
@@ -479,6 +481,58 @@ export class Presentation {
       kind: "element",
       element,
       padding: defaultElementPadding(record.type),
+    });
+  }
+
+  /**
+   * Where things are on the canvas, in world coordinates, for a map of it
+   * (the notes' map, docs/adr/0042-presenter-screen.md): the canvas as the
+   * overview shows it, each step's region (null where it shows nothing),
+   * and what the screen shows now.
+   */
+  map(): { canvas: Rect | null; steps: (Rect | null)[]; view: Rect | null } {
+    const resolver = this.#source.resolver;
+    const world = (region: Region | null): Rect | null =>
+      region === null ? null : regionToWorld(resolver, region);
+    let canvas: Rect | null;
+    try {
+      canvas = world(
+        viewRegion(resolver, { kind: "overview", padding: OVERVIEW_PADDING }),
+      );
+    } catch {
+      canvas = null;
+    }
+    const steps = this.state.steps.map((_, i) => world(this.shown(i, 0)?.region ?? null));
+    return { canvas, steps, view: this.#viewNow() };
+  }
+
+  /** What the screen shows now, in world coordinates. */
+  #viewNow(): Rect | null {
+    const picture = this.#playback.picture(this.#now());
+    const view = picture.kind === "view" ? picture.view : picture.to.view;
+    const screen = this.#playback.screen;
+    if (!(view.zoom > 0) || !(screen.width > 0) || !(screen.height > 0)) return null;
+    const origin = this.#source.resolver.spaceOrigin(view.space);
+    const w = screen.width / view.zoom;
+    const h = screen.height / view.zoom;
+    return { x: origin.x + view.cx - w / 2, y: origin.y + view.cy - h / 2, w, h };
+  }
+
+  /**
+   * Flies to a point of the canvas (world coordinates) as a detour from the
+   * route, at the zoom the screen has now: a click on the notes' map.
+   */
+  lookAt(point: { readonly x: number; readonly y: number }): boolean {
+    this.#settle();
+    const now = this.#viewNow();
+    if (now === null) return false;
+    return this.#fly("place", {
+      kind: "rect",
+      space: null,
+      x: point.x - now.w / 2,
+      y: point.y - now.h / 2,
+      w: now.w,
+      h: now.h,
     });
   }
 
