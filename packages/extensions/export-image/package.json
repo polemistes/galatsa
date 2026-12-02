@@ -1,8 +1,8 @@
 {
-  "name": "@galatsa/extension-export-png",
+  "name": "@galatsa/extension-export-image",
   "version": "0.0.0",
   "private": true,
-  "description": "Built-in PNG export: one slide of a path as a PNG file, in any size up to what the program draws, with a PNG encoder that writes a picture as it is drawn in bands",
+  "description": "Built-in picture export: slides, a path, the selection or the whole canvas as PNG or JPG files, in any size up to what the program draws, with PNG and JPEG encoders that write a picture as it is drawn in bands",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "main": "./dist/index.js",
