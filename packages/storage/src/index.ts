@@ -75,9 +75,18 @@ export {
   StorageSession,
   type AutosaveTiming,
   type CloseResult,
+  type RestoreResult,
   type SaveResult,
   type SessionStatus,
+  type VersionResult,
 } from "./session.ts";
+export {
+  AUTO_VERSION_MS,
+  AUTO_VERSIONS_BYTES,
+  versionsToRemove,
+  type VersionInfo,
+  type VersionKind,
+} from "./versions.ts";
 export {
   serveCheckpoints,
   workerEncoder,

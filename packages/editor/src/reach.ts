@@ -68,6 +68,8 @@ const EDITOR_PLACES: readonly {
   // The toolbar's export menu runs it for the exporter chosen there, and
   // opens the list of image files.
   { place: "toolbar (export menu)", commands: [SHELL.export, SHELL.assets] },
+  // The toolbar's clock opens the version history (docs/adr/0043).
+  { place: "toolbar (version history)", commands: [SHELL.versions] },
   {
     place: "zoom buttons",
     commands: [NAVIGATION.zoomIn, NAVIGATION.zoomOut, NAVIGATION.viewAll],
