@@ -3,7 +3,8 @@
 // Runs the desktop app's checks (apps/desktop/src/check.ts) against a built
 // app, each in a fresh data folder: the store's contract, the main flow
 // (make, save as a file, change, save in place, open again), and a program
-// killed in the middle of its work whose next start offers that work.
+// killed in the middle of its work whose next start offers that work, and
+// the page's settings kept from one start to the next.
 //
 // Usage: node scripts/desktop-check.ts <path to the built app's program> [--portable]
 //
@@ -151,6 +152,16 @@ await check("killed", async (data) => {
     made,
     recovered,
   };
+});
+
+await check("kept", async (data) => {
+  // The page's settings outlast the program (the web view's storage, or the
+  // app's own in the portable edition on macOS).
+  const value = `kept ${Date.now()}`;
+  const kept = await plain("keep", data, { GALATSA_CHECK_VALUE: value });
+  if (kept["ok"] !== true) return kept;
+  const read = await plain("kept", data);
+  return { ...read, ok: read["ok"] === true && read["value"] === value };
 });
 
 if (failures.length > 0) {

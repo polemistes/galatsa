@@ -12,14 +12,19 @@
 //!
 //! The data folder, in order: `GALATSA_DATA_DIR` (the library is its `library` folder); a folder
 //! `galatsa-data` next to the program (the portable edition: the program
-//! and its library move together); the system's folder for app data.
+//! and its library move together; on macOS next to `Galatsa.app`, see
+//! `place.rs`); the system's folder for app data.
 //!
 //! The app makes no network requests: the page is in the program, and its
 //! content security policy allows no other origin.
 
 mod memory;
+mod place;
 mod remembered;
+mod settings;
 mod store;
+#[cfg(windows)]
+mod webview_check;
 
 use serde::Serialize;
 use std::collections::HashSet;
@@ -49,29 +54,34 @@ struct Shared {
     may_close: AtomicBool,
     /// The memory of the whole program, for the users' measurement.
     sampler: Mutex<memory::Sampler>,
+    /// The page's settings in the data folder, in place of the web view's
+    /// storage (the portable edition on macOS, `settings.rs`).
+    settings: Option<settings::Settings>,
 }
 
 fn env(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|v| !v.trim().is_empty())
 }
 
-/// The folder for the library and the web view's own data.
-fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+/// The folder for the library and the web view's own data, and whether it
+/// is a portable copy's.
+fn data_dir(app: &AppHandle) -> Result<(PathBuf, bool), String> {
     if let Some(dir) = env("GALATSA_DATA_DIR") {
-        return Ok(PathBuf::from(dir));
+        return Ok((PathBuf::from(dir), false));
     }
     // The memory measurement works in a library of its own.
     if std::env::args().any(|a| a == "--measure") {
-        return Ok(std::env::temp_dir().join(format!("galatsa-measure-{}", std::process::id())));
+        let dir = std::env::temp_dir().join(format!("galatsa-measure-{}", std::process::id()));
+        return Ok((dir, false));
     }
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|d| d.join(PORTABLE_DIR)))
+    if let Some(dir) = place::program_folder()
+        .map(|d| d.join(PORTABLE_DIR))
         .filter(|d| d.is_dir())
     {
-        return Ok(dir);
+        return Ok((dir, true));
     }
-    app.path().app_data_dir().map_err(|e| e.to_string())
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok((dir, false))
 }
 
 /// The files named on a command line: every argument after the program that
@@ -505,6 +515,21 @@ fn check_file(shared: State<'_, Shared>) -> Option<String> {
     Some(file)
 }
 
+/// The value the "keep" check puts in the page's settings (GALATSA_CHECK_VALUE).
+#[tauri::command]
+fn check_value() -> Option<String> {
+    env("GALATSA_CHECK").and(env("GALATSA_CHECK_VALUE"))
+}
+
+/// Writes the page's settings (only where the app keeps them, `settings.rs`).
+#[tauri::command]
+fn settings_save(shared: State<'_, Shared>, seq: u64, text: String) -> Result<(), String> {
+    match &shared.settings {
+        Some(settings) => settings.write(seq, &text),
+        None => Err("settings are kept by the web view".into()),
+    }
+}
+
 /// Writes a check's result to GALATSA_CHECK_OUT and, when asked, ends the app.
 #[tauri::command]
 fn check_report(app: AppHandle, result: String, exit: bool) -> Result<(), String> {
@@ -517,6 +542,11 @@ fn check_report(app: AppHandle, result: String, exit: bool) -> Result<(), String
 }
 
 pub fn run() {
+    #[cfg(windows)]
+    if !webview_check::webview_present() {
+        webview_check::tell_missing();
+        std::process::exit(1);
+    }
     tauri::Builder::default()
         // First: a second start hands its files to this one and ends.
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
@@ -532,7 +562,10 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let data = data_dir(app.handle())?;
+            let (data, portable) = data_dir(app.handle())?;
+            // macOS's WebKit keeps its data in ~/Library whatever it is told,
+            // so a portable copy there keeps nothing in it (settings.rs).
+            let own_settings = cfg!(target_os = "macos") && portable;
             let store = store::Store::open(data.join("library"))?;
             let shared = Shared {
                 store,
@@ -542,6 +575,7 @@ pub fn run() {
                 close_asked: AtomicBool::new(false),
                 may_close: AtomicBool::new(false),
                 sampler: Mutex::new(memory::Sampler::new()),
+                settings: own_settings.then(|| settings::Settings::new(&data)),
             };
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -555,6 +589,11 @@ pub fn run() {
                     .title("Galatsa")
                     .min_inner_size(800.0, 500.0)
                     .data_directory(data.join("webview"));
+            if let Some(settings) = &app.state::<Shared>().settings {
+                builder = builder
+                    .incognito(true)
+                    .initialization_script(settings.script());
+            }
             builder = match place {
                 Some(p) => builder
                     .inner_size(p.width, p.height)
@@ -600,6 +639,8 @@ pub fn run() {
             check_mode,
             check_file,
             check_report,
+            settings_save,
+            check_value,
             recent_list,
             recent_add,
             recent_remove,
