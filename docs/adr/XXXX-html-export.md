@@ -40,10 +40,18 @@ Additive, in `@galatsa/extension-api/editing`: `ExportAssets.versions(id)` and `
 - A placeholder for an element type the player does not know is written in the exporter's language, not the viewer's.
 - Characters no font of the program has (emoji, for one) are drawn with the viewer's fonts.
 - The fonts are subset per script, not per character (above).
+- **"Reduced" can be soft on a large screen.** It carries the stored versions only, and for a photo of 3000 pixels the largest is 1024 pixels wide: an image filling a full-HD screen is enlarged almost twice. F2-06's levels are to add a version made for the screen; until then "Full quality" is the choice for full-screen photos.
 
 ## Measurement: 200 image files
 
-MEASURE
+`tests/e2e/export-html-measure.spec.ts`, run by hand in Chromium (headless, this machine, 2026-12-02): 200 photo-like JPEGs of 3000 × 2000 (noise over shapes; 394 MB in all) imported into one presentation, then exported both ways. Memory is the PSS of every browser process below the test worker, sampled every 200 ms (`process-memory.ts`); "before" is after import, with the editor holding the presentation.
+
+| Image files  | File   | Built     | Memory before | Highest during export |
+| ------------ | ------ | --------- | ------------- | --------------------- |
+| Reduced      | 6 MB   | under 1 s | 1 329 MB      | 1 385 MB              |
+| Full quality | 531 MB | 12 s      | 1 329 MB      | 2 527 MB              |
+
+The tab did not run out of memory either way. With full quality the memory rose by about 2.2 times the file's size while the file was collected and saved; the parts are read one at a time, but the collected `Blob` and the write to the disk are the browser's. The reduced file is small because a 3000-pixel original's largest stored version is 1024 pixels on its long side ([0012](0012-images-and-assets.md): versions from 256 up to the largest that is at most two thirds of the original).
 
 ## Tests
 

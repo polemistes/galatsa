@@ -112,9 +112,12 @@ test("200 image files of 3000 x 2000 exported as one HTML file: memory, size, ti
     });
     const built = Date.now() - began;
     await box.getByRole("button", { name: "Save …" }).click();
-    await expect(page.locator(".galatsa-ui")).toContainText(`Exported to “${name}.html”.`, {
-      timeout: 10 * 60_000,
-    });
+    await expect(page.locator(".galatsa-ui")).toContainText(
+      `Exported to “${name}.html”.`,
+      {
+        timeout: 10 * 60_000,
+      },
+    );
     const total = Date.now() - began;
     clearInterval(sampler);
     const size = await page.evaluate(async (file) => {

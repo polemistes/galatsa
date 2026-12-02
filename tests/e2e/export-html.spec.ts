@@ -84,7 +84,9 @@ async function openEditor(page: Page): Promise<string[]> {
   await page.waitForFunction(
     () =>
       Boolean(
-        (window as unknown as { galatsaDev?: { editor(): unknown } }).galatsaDev?.editor(),
+        (
+          window as unknown as { galatsaDev?: { editor(): unknown } }
+        ).galatsaDev?.editor(),
       ),
     null,
     { timeout: 90_000 },
@@ -153,12 +155,17 @@ async function exportHtml(page: Page, testInfo: TestInfo): Promise<string> {
   await box.getByRole("button", { name: "Export" }).click();
   // The size before saving; the file waits for Save.
   const ready = box.locator('[data-id="export-ready"]');
-  await expect(ready).toHaveText(/^The file “Talk\.html” is ready \(\d[\d.,]* (kB|MB)\)\.$/, {
-    timeout: 60_000,
-  });
+  await expect(ready).toHaveText(
+    /^The file “Talk\.html” is ready \(\d[\d.,]* (kB|MB)\)\.$/,
+    {
+      timeout: 60_000,
+    },
+  );
   const path = testInfo.outputPath("Talk.html");
   const inPlace = await page.evaluate(
-    () => typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker === "function",
+    () =>
+      typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker ===
+      "function",
   );
   if (inPlace) {
     await box.getByRole("button", { name: "Save …" }).click();
@@ -306,7 +313,9 @@ test("a presentation exported as one HTML file plays from disk without a network
 
   // Nothing ran that the document wrote, nothing left, nothing failed.
   expect(
-    await shown.evaluate(() => (window as unknown as { __galatsaPwned?: number }).__galatsaPwned),
+    await shown.evaluate(
+      () => (window as unknown as { __galatsaPwned?: number }).__galatsaPwned,
+    ),
   ).toBeUndefined();
   expect(await shown.locator("img").count()).toBe(0);
   const violations = await shown.evaluate(
