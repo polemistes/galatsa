@@ -463,6 +463,35 @@ export default {
   "takeFrom.insert":
     "{count, plural, =0 {Insert} one {Insert # part} other {Insert # parts}}",
   "takeFrom.cancel": "Cancel",
+  "versions.open": "Version history …",
+  "versions.open.description":
+    "Earlier versions of the presentation: look at one, open it as a copy, or restore it",
+  "versions.title": "Version history",
+  "versions.explain":
+    "Galatsa keeps a version of the presentation about every ten minutes while you work, and when you close it. Older versions are thinned out. Versions you give a name always stay. The versions are kept beside the presentation here, not in the file you share.",
+  "versions.name.label": "Keep the presentation as it is now, with a name",
+  "versions.name.placeholder": "For example “Before the meeting”",
+  "versions.save": "Keep this version",
+  "versions.saved": "The version “{name}” has been kept.",
+  "versions.loading": "Getting the versions …",
+  "versions.empty": "There are no earlier versions yet.",
+  "versions.kind.auto": "Kept automatically",
+  "versions.kind.restore": "As it was before the version of {when} was restored",
+  "versions.kind.restoreUnknown": "As it was before a restore",
+  "versions.show": "Show",
+  "versions.copy": "Open as a copy",
+  "versions.copy.title": "{title} (version of {when})",
+  "versions.copy.failed": "The copy could not be made.",
+  "versions.unreadable": "This version could not be read. It may be damaged.",
+  "versions.restore": "Restore …",
+  "versions.restore.explain":
+    "The presentation becomes what it was {when}. Galatsa keeps the presentation as it is now first, and you can undo.",
+  "versions.restore.confirm": "Restore",
+  "versions.restore.cancel": "Cancel",
+  "versions.restored":
+    "The presentation is what it was {when}. The version from just before is at the top of the list.",
+  "versions.failed": "That did not work. The presentation has not been changed.",
+  "versions.close": "Close",
   "assets.open": "Image files in the presentation …",
   "assets.open.description":
     "See what takes room in the file, and tidy away what is not used",

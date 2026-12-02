@@ -461,6 +461,35 @@ export default {
   "takeFrom.insert":
     "{count, plural, =0 {Sett inn} one {Sett inn # del} other {Sett inn # deler}}",
   "takeFrom.cancel": "Avbryt",
+  "versions.open": "Versjonshistorikk …",
+  "versions.open.description":
+    "Tidligere utgaver av presentasjonen: se på en, åpne den som kopi, eller gjenopprett den",
+  "versions.title": "Versjonshistorikk",
+  "versions.explain":
+    "Galatsa tar vare på en utgave av presentasjonen omtrent hvert tiende minutt mens du arbeider, og når du lukker den. Eldre utgaver tynnes ut. Utgaver du gir navn, blir alltid liggende. Utgavene ligger ved siden av presentasjonen her, ikke i fila du deler.",
+  "versions.name.label": "Ta vare på presentasjonen slik den er nå, med et navn",
+  "versions.name.placeholder": "For eksempel «Før møtet»",
+  "versions.save": "Ta vare på utgaven",
+  "versions.saved": "Utgaven «{name}» er tatt vare på.",
+  "versions.loading": "Henter utgavene …",
+  "versions.empty": "Det finnes ingen tidligere utgaver ennå.",
+  "versions.kind.auto": "Tatt vare på automatisk",
+  "versions.kind.restore": "Slik den var før utgaven fra {when} ble gjenopprettet",
+  "versions.kind.restoreUnknown": "Slik den var før en gjenoppretting",
+  "versions.show": "Vis",
+  "versions.copy": "Åpne som kopi",
+  "versions.copy.title": "{title} (utgaven fra {when})",
+  "versions.copy.failed": "Kopien kunne ikke lages.",
+  "versions.unreadable": "Denne utgaven kunne ikke leses. Den kan være skadet.",
+  "versions.restore": "Gjenopprett …",
+  "versions.restore.explain":
+    "Presentasjonen blir slik den var {when}. Galatsa tar vare på presentasjonen slik den er nå først, og du kan angre.",
+  "versions.restore.confirm": "Gjenopprett",
+  "versions.restore.cancel": "Avbryt",
+  "versions.restored":
+    "Presentasjonen er slik den var {when}. Utgaven fra like før ligger øverst i lista.",
+  "versions.failed": "Det gikk ikke. Presentasjonen er ikke endret.",
+  "versions.close": "Lukk",
   "assets.open": "Bildefiler i presentasjonen …",
   "assets.open.description":
     "Se hva som tar plass i fila, og rydd bort det som ikke brukes",

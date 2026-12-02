@@ -72,6 +72,8 @@ const EDITOR_PLACES: readonly {
   // button that takes from another presentation (docs/adr/0044).
   { place: "toolbar (reusables)", commands: [SHELL.reusables] },
   { place: "reusables panel", commands: [SHELL.takeFrom] },
+  // The toolbar's clock opens the version history (docs/adr/0043).
+  { place: "toolbar (version history)", commands: [SHELL.versions] },
   {
     place: "zoom buttons",
     commands: [NAVIGATION.zoomIn, NAVIGATION.zoomOut, NAVIGATION.viewAll],

@@ -995,6 +995,21 @@ test("the Present menu and Shift+F5, the laser pointer, touch, and the notes in 
   await notes.getByRole("button", { name: "Back to the slide" }).click();
   await atStop(page, 2);
   await expect(notes.locator(".gn-paused")).toBeHidden();
+  // The map: a picture of the canvas, each slide's area and what the screen
+  // shows; a click there flies there, off the path, and Back returns.
+  const map = notes.locator(".gn-map-frame");
+  await expect(map).toBeVisible();
+  await expect(map.locator("rect")).toHaveCount(5);
+  await expect(map.locator("img")).toHaveAttribute("src", /^(blob|data):/);
+  const mapBox = (await map.boundingBox())!;
+  await map.click({ position: { x: 4, y: mapBox.height - 4 } });
+  await expect(notes.locator(".gn-paused")).toHaveText("Paused, away from the path");
+  await notes.getByRole("button", { name: "Back to the slide" }).click();
+  await atStop(page, 2);
+  // The pictures follow the window's size.
+  const smaller = await notes.locator(".gn-now img").getAttribute("src");
+  await notes.setViewportSize({ width: 1100, height: 800 });
+  await expect(notes.locator(".gn-now img")).not.toHaveAttribute("src", smaller ?? "");
   // The time used runs, and can be set back.
   await expect(notes.locator(".gn-elapsed")).not.toHaveText("00:00", { timeout: 10_000 });
   await notes.getByRole("button", { name: "Reset the time" }).click();

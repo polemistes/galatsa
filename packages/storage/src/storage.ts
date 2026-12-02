@@ -86,6 +86,7 @@ import {
   type Reusable,
   type ReusableContent,
 } from "./reusables.ts";
+import { readVersion, versionKeys } from "./versions.ts";
 
 export interface StorageOptions {
   backend: StorageBackend;
@@ -508,17 +509,46 @@ export class DocumentStorage implements PresentationLibrary {
   async duplicate(slot: string, init: { title?: string } = {}): Promise<string | null> {
     const loaded = await this.#load(slot);
     if (!("doc" in loaded)) return null;
-    let copy: Y.Doc;
     let snapshot: DocumentSnapshot;
     try {
       snapshot = toSnapshot(loaded.doc);
+    } catch {
+      return null;
+    } finally {
+      loaded.doc.destroy();
+    }
+    return this.#copyOf(slot, snapshot, init, keys.thumbnail(slot));
+  }
+
+  /**
+   * A new stored document with the content of an earlier version of another
+   * (docs/adr/0043-version-history.md), independent of both, as `duplicate`
+   * makes; its picture is the version's. Not opened. Its slot, or null.
+   */
+  async copyVersion(
+    slot: string,
+    version: string,
+    init: { title?: string } = {},
+  ): Promise<string | null> {
+    const snapshot = await readVersion(this.backend, slot, version);
+    if (!snapshot) return null;
+    return this.#copyOf(slot, snapshot, init, versionKeys.picture(slot, version));
+  }
+
+  /** Stores a copy of `snapshot` with the assets of `slot`, as a new document. */
+  async #copyOf(
+    slot: string,
+    snapshot: DocumentSnapshot,
+    init: { title?: string },
+    pictureKey: string,
+  ): Promise<string | null> {
+    let copy: Y.Doc;
+    try {
       copy = independentCopy(
         init.title === undefined ? snapshot : { ...snapshot, title: init.title },
       );
     } catch {
       return null;
-    } finally {
-      loaded.doc.destroy();
     }
     try {
       const assets = new Map<AssetId, Uint8Array>();
@@ -535,9 +565,7 @@ export class DocumentStorage implements PresentationLibrary {
         await this.backend.remove(await this.backend.list(keys.slot(to))).catch(() => {});
         return null;
       }
-      const picture = await this.backend
-        .read(keys.thumbnail(slot))
-        .catch(() => undefined);
+      const picture = await this.backend.read(pictureKey).catch(() => undefined);
       if (picture) await this.backend.write(keys.thumbnail(to), picture).catch(() => {});
       return to;
     } finally {

@@ -28,6 +28,7 @@
 
 import { ASSETS_DIALOG } from "./assets-panel.ts";
 import { REUSABLES_PANEL, TAKE_FROM_DIALOG } from "./reusables.ts";
+import { VERSIONS_DIALOG } from "./versions.ts";
 import {
   FRAME_TYPE,
   GROUP_TYPE,
@@ -72,6 +73,7 @@ export const SHELL = {
   assets: `${SHELL_EXTENSION}/assets`,
   reusables: `${SHELL_EXTENSION}/reusables`,
   takeFrom: `${SHELL_EXTENSION}/take-from`,
+  versions: `${SHELL_EXTENSION}/versions`,
 } as const;
 
 /**
@@ -445,6 +447,21 @@ const takeFromCommand = defineCommand<unknown, void>({
   },
 });
 
+/** Opens the version history (docs/adr/0043-version-history.md). */
+const versionsCommand = defineCommand<unknown, void>({
+  name: "versions",
+  label: label("versions.open"),
+  description: label("versions.open.description"),
+  quick: true,
+  undoable: false,
+  search: true,
+  icon: "history",
+  enabled: (ctx) => !ctx.services.presentation.active(),
+  execute(ctx) {
+    ctx.services.panels.open(VERSIONS_DIALOG);
+  },
+});
+
 /**
  * Opens the export dialog (docs/adr/0031-export.md), with what an
  * `ExportRequest` asks for (an exporter, a slide); not an undo step. The
@@ -480,6 +497,7 @@ export const shellExtension: EditExtension = defineEditExtension({
       assetsCommand,
       reusablesCommand,
       takeFromCommand,
+      versionsCommand,
       guide,
       unlockAll,
       setPlacement,
