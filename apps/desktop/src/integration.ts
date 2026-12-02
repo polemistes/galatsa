@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The desktop app as an ordinary program (docs/adr/XXXX-desktop-integration.md):
+// The desktop app as an ordinary program (docs/adr/0039-desktop-integration.md):
 // the window's title with the file's name and a mark for unsaved work, the
 // question before closing with unsaved work (and the last changes stored
 // before the window closes), the recent files the app remembers, and the

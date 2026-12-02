@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The users' memory measurement (docs/adr/XXXX-desktop-integration.md):
+// The users' memory measurement (docs/adr/0039-desktop-integration.md):
 // `galatsa --measure` makes a presentation of 40 photo-like images of
 // 3000 x 2000 pixels in a library of its own (it never touches the user's),
 // visits each image with the camera twice, as a presentation does, and

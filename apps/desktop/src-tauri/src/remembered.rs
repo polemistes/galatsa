@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the app remembers between runs (docs/adr/XXXX-desktop-integration.md),
+//! What the app remembers between runs (docs/adr/0039-desktop-integration.md),
 //! as JSON in the data folder, written atomically:
 //!
 //! - `recent.json`: the files opened or saved lately, newest first, at most

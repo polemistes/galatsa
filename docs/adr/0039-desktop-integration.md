@@ -1,4 +1,4 @@
-# XXXX The desktop app as an ordinary program
+# 0039 The desktop app as an ordinary program
 
 - Status: proposed
 - Date: 2026-12-02

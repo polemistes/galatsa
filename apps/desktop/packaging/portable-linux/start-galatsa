@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Starts the portable Galatsa (docs/adr/XXXX-linux-packages.md): the program
+# Starts the portable Galatsa (docs/adr/0040-linux-packages.md): the program
 # and its library live in this folder, which can be on a USB stick. Nothing
 # is written elsewhere on the machine: the library is galatsa-data/library,
 # and the places programs keep caches and settings (XDG_CACHE_HOME and the

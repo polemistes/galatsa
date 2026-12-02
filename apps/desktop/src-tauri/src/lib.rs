@@ -324,7 +324,7 @@ fn is_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     window.is_fullscreen().map_err(|e| e.to_string())
 }
 
-// --- Recent files, the title, closing (docs/adr/XXXX-desktop-integration.md) -------
+// --- Recent files, the title, closing (docs/adr/0039-desktop-integration.md) -------
 
 fn now_ms() -> f64 {
     std::time::SystemTime::now()

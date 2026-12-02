@@ -1,4 +1,4 @@
-# XXXX Linux packages and the portable edition for Linux
+# 0040 Linux packages and the portable edition for Linux
 
 - Status: proposed
 - Date: 2026-12-02

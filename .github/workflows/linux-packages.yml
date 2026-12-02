@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The Linux packages and the portable edition (docs/adr/XXXX-linux-packages.md):
+# The Linux packages and the portable edition (docs/adr/0040-linux-packages.md):
 # built and installed in clean containers (Arch, Debian, Fedora), checked
 # with each distribution's own tool (namcap, lintian, rpmlint), and the app
 # started there without a screen to run its checks (scripts/desktop-check.ts:
@@ -16,8 +16,7 @@ name: linux-packages
 
 on:
   push:
-    # f2-12a-linux: until the workflow is on main (removed at the merge).
-    branches: [main, f2-12a-linux]
+    branches: [main]
     paths:
       - "apps/desktop/**"
       - ".github/workflows/linux-packages.yml"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Makes Galatsa's .deb from a built program, on Debian (docs/adr/XXXX-linux-packages.md):
+# Makes Galatsa's .deb from a built program, on Debian (docs/adr/0040-linux-packages.md):
 # the files where install-files.sh puts them, the program stripped, the
 # dependencies on the system's libraries found by dpkg-shlibdeps, a
 # machine-readable copyright file and a changelog, as Debian wants them.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Memory of the whole program as the operating system sees it (from the phase 0
-//! measurement shell; docs/adr/XXXX-desktop-integration.md): this process plus
+//! measurement shell; docs/adr/0039-desktop-integration.md): this process plus
 //! the web view's helper processes, summed.
 //!
 //! What is measured differs per operating system, because each offers a different

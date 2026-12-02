@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Galatsa for Fedora and other RPM distributions (docs/adr/XXXX-linux-packages.md),
+# Galatsa for Fedora and other RPM distributions (docs/adr/0040-linux-packages.md),
 # from a built program and its files as install-files.sh lays them out
 # (Source0, a tar of that tree). The dependencies on the system's libraries,
 # WebKitGTK among them, are found by RPM from the program.

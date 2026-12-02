@@ -18,7 +18,7 @@
 //
 // Decoded versions beyond a byte budget are closed, least recently drawn first;
 // the smallest version of each image is kept. The budget follows the screen
-// (`imageBudgetFor`, docs/adr/XXXX-desktop-integration.md).
+// (`imageBudgetFor`, docs/adr/0039-desktop-integration.md).
 
 /** Pixel size of a stored version of an image. */
 export interface ImageLevel {
@@ -510,7 +510,7 @@ export type Pick =
  * has, here its screen): sixteen screens' worth of pixels at four bytes each,
  * at least 256 MiB and at most 1 GiB. A full-HD screen gets the floor; a 4K
  * screen 530 MB. The numbers are a starting point, to be checked against the
- * users' measurements in the desktop app (docs/adr/XXXX-desktop-integration.md);
+ * users' measurements in the desktop app (docs/adr/0039-desktop-integration.md);
  * not measured.
  */
 export const IMAGE_BUDGET = {
