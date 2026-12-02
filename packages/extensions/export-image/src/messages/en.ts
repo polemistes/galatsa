@@ -12,6 +12,10 @@ export default {
   "jpg.description":
     "Save slides, a whole path, what is selected or the whole canvas as JPG files",
   "jpg.file-type": "JPG file",
+  "svg.label": "SVG drawing",
+  "svg.description":
+    "Save slides, a whole path, what is selected or the whole canvas as SVG files: sharp at any size, with the text as text",
+  "svg.file-type": "SVG file",
   width: "Width",
   "unit.px": "pixels",
   steps: "Slides shown one at a time",

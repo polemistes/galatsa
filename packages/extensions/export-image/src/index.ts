@@ -79,6 +79,8 @@ export const EXPORT_IMAGE_EXTENSION = "galatsa.export-image";
 /** The exporters' ids. */
 export const PNG_EXPORTER = `${EXPORT_IMAGE_EXTENSION}/png`;
 export const JPG_EXPORTER = `${EXPORT_IMAGE_EXTENSION}/jpg`;
+/** Vectors (docs/adr/0045-export-to-svg.md). */
+export const SVG_EXPORTER = `${EXPORT_IMAGE_EXTENSION}/svg`;
 
 /**
  * The width a picture is exported at unless the user chooses another: 1920
@@ -106,7 +108,7 @@ export const JPEG_QUALITY = 0.92;
 export const STEPS_ALL = "all";
 export const STEPS_EACH = "each";
 
-type Format = "png" | "jpg";
+type Format = "png" | "jpg" | "svg";
 
 function label(key: BundleKey<typeof exportImageMessages>) {
   return messageKey(exportImageMessages, key);
@@ -319,6 +321,12 @@ async function drawPicture(
   const bands = context.renderBands!;
   const limits = context.limits!;
   const { width, height, request } = picture;
+  if (format === "svg") {
+    const text = await context.renderSvg!(request, { width, height, transparent });
+    await out.write(new TextEncoder().encode(text));
+    progress(1);
+    return;
+  }
   if (fitsInOnePiece(limits, picture)) {
     const bytes = await render(request, {
       width,
@@ -362,8 +370,15 @@ function pictureExporter(format: Format): ExporterDefinition {
     quick: true,
     fileType: {
       label: label(`${format}.file-type`),
-      mediaTypes: [format === "png" ? "image/png" : "image/jpeg"],
-      extensions: format === "png" ? ["png"] : ["jpg", "jpeg"],
+      mediaTypes: [
+        format === "png"
+          ? "image/png"
+          : format === "svg"
+            ? "image/svg+xml"
+            : "image/jpeg",
+      ],
+      extensions:
+        format === "png" ? ["png"] : format === "svg" ? ["svg"] : ["jpg", "jpeg"],
     },
     scopes: ["stop", "route", "selection", "canvas"],
     output: "files",
@@ -395,7 +410,7 @@ function pictureExporter(format: Format): ExporterDefinition {
         default: STEPS_ALL,
         applies: slidesOnly,
       },
-      ...(format === "png"
+      ...(format === "png" || format === "svg"
         ? [
             {
               key: "transparent",
@@ -416,6 +431,8 @@ function pictureExporter(format: Format): ExporterDefinition {
         throw new Error("The picture export needs the editor's renderer");
       if (output.file === undefined)
         throw new Error("The picture export needs a host that saves several files");
+      if (format === "svg" && context.renderSvg === undefined)
+        throw new Error("The SVG export needs a renderer that draws vectors");
       const name = input.name?.trim() || "export";
       const plan = planPictures(input, name, extension, limits.maxSide);
       const notices: Notice[] = [];
@@ -426,7 +443,7 @@ function pictureExporter(format: Format): ExporterDefinition {
           message: label("notice.skipped"),
           values: { count: plan.skipped },
         });
-      const transparent = format === "png" && input.options["transparent"] === true;
+      const transparent = format !== "jpg" && input.options["transparent"] === true;
       const alpha = transparent || !backgroundIsOpaque(input.snapshot.settings);
       const count = plan.pictures.length;
       context.progress(undefined);
@@ -450,12 +467,14 @@ function pictureExporter(format: Format): ExporterDefinition {
 
 export const exportImageViewExtension = defineViewExtension({
   id: EXPORT_IMAGE_EXTENSION,
-  version: "0.2.0",
+  version: "0.3.0",
   api: EXTENSION_API_VERSION,
   messages: [exportImageMessages],
 });
 
 export const exportImageExtension: EditExtension = defineEditExtension({
   view: exportImageViewExtension,
-  contributes: { exporters: [pictureExporter("png"), pictureExporter("jpg")] },
+  contributes: {
+    exporters: [pictureExporter("png"), pictureExporter("jpg"), pictureExporter("svg")],
+  },
 });
