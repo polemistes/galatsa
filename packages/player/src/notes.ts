@@ -105,6 +105,10 @@ background:#111827;color:#f9fafb;font:16px/1.45 system-ui,sans-serif;user-select
 .gn-text{flex:1;min-height:60px;overflow:auto;white-space:pre-wrap;font-size:20px;
 padding:12px;border-radius:8px;background:#1f2937}
 .gn-row{display:flex;flex-wrap:wrap;gap:8px}
+.gn-map{margin:0;display:flex;flex-direction:column;gap:4px}
+.gn-map-frame{position:relative;background:#000;border:1px solid #4b5563;border-radius:4px;overflow:hidden;cursor:crosshair}
+.gn-map-frame img{display:block;width:100%;height:100%;object-fit:fill}
+.gn-map-frame svg{position:absolute;inset:0;width:100%;height:100%}
 .gn button{font:inherit;color:inherit;background:#374151;border:1px solid #4b5563;border-radius:6px;
 padding:8px 14px;cursor:pointer}
 .gn button:disabled{opacity:.45;cursor:default}
@@ -210,8 +214,19 @@ function build(
   const nextPicture = figure("gn-upcoming");
   const next = nextPicture.caption;
   next.classList.add("gn-next");
+  /**
+   * The pictures' width in pixels: half of what the window gives them, at
+   * its pixel density (the 0024 limitation: they followed no window), from
+   * 160 to 1280 pixels; NOTES_PICTURE_WIDTH before the window has a size.
+   */
+  const pictureWidth = (): number => {
+    const room = pictures.clientWidth;
+    if (!(room > 0)) return NOTES_PICTURE_WIDTH;
+    const ratio = doc.defaultView?.devicePixelRatio ?? 1;
+    return Math.round(Math.min(1280, Math.max(160, ((room - 12) / 2) * ratio)));
+  };
   /** The pictures asked for now; read by the watches when they draw. */
-  let asked = notesPictures(presentation);
+  let asked = notesPictures(presentation, pictureWidth());
   let askedKey = "";
   const watches = [nowPicture, nextPicture].map((part, i) =>
     options.pictures?.watch(
@@ -224,6 +239,71 @@ function build(
     ),
   );
   if (options.pictures === undefined) pictures.hidden = true;
+  // The map: the canvas as the overview shows it, each slide's region and
+  // what the screen shows now; a click flies there, off the path
+  // (docs/adr/XXXX-presenter-screen.md).
+  const mapBox = el("figure", "gn-map", root);
+  const mapFrame = el("div", "gn-map-frame", mapBox);
+  const mapImage = el("img", "", mapFrame);
+  mapImage.alt = "";
+  mapImage.hidden = true;
+  const SVG = "http://www.w3.org/2000/svg";
+  const mapLayer = doc.createElementNS(SVG, "svg");
+  mapLayer.setAttribute("preserveAspectRatio", "none");
+  mapFrame.append(mapLayer);
+  el("figcaption", "gn-dim", mapBox).textContent = t("notes.map");
+  let map = presentation.map();
+  let mapAsk: ThumbnailRequest | null = null;
+  const mapWatch = options.pictures?.watch(
+    () => mapAsk,
+    (url) => {
+      mapImage.hidden = url === null;
+      if (url !== null) mapImage.src = url;
+      else mapImage.removeAttribute("src");
+    },
+  );
+  let mapKey = "";
+  mapFrame.addEventListener("click", (event) => {
+    const canvas = map.canvas;
+    if (canvas === null) return;
+    const box = mapFrame.getBoundingClientRect();
+    if (!(box.width > 0) || !(box.height > 0)) return;
+    presentation.lookAt({
+      x: canvas.x + ((event.clientX - box.left) / box.width) * canvas.w,
+      y: canvas.y + ((event.clientY - box.top) / box.height) * canvas.h,
+    });
+  });
+  const drawMap = (): void => {
+    map = presentation.map();
+    const canvas = map.canvas;
+    mapBox.hidden = canvas === null;
+    if (canvas === null) return;
+    mapFrame.style.aspectRatio = `${canvas.w} / ${canvas.h}`;
+    mapLayer.setAttribute("viewBox", `${canvas.x} ${canvas.y} ${canvas.w} ${canvas.h}`);
+    const stroke = canvas.w / 250;
+    const rect = (r: { x: number; y: number; w: number; h: number }, colour: string, width: number) => {
+      const node = doc.createElementNS(SVG, "rect");
+      for (const [k, v] of Object.entries({ x: r.x, y: r.y, width: r.w, height: r.h }))
+        node.setAttribute(k, String(v));
+      node.setAttribute("fill", "none");
+      node.setAttribute("stroke", colour);
+      node.setAttribute("stroke-width", String(width));
+      return node;
+    };
+    const shapes = map.steps.flatMap((r) => (r === null ? [] : [rect(r, "#60a5fa", stroke)]));
+    if (map.view !== null) shapes.push(rect(map.view, "#f87171", stroke * 2));
+    mapLayer.replaceChildren(...shapes);
+    const ratio = doc.defaultView?.devicePixelRatio ?? 1;
+    const width = Math.round(Math.min(1280, Math.max(160, (mapFrame.clientWidth || 320) * ratio)));
+    const height = Math.max(1, Math.round((width * canvas.h) / canvas.w));
+    const key = `${canvas.x}/${canvas.y}/${canvas.w}/${canvas.h}/${width}`;
+    if (key !== mapKey) {
+      mapKey = key;
+      mapAsk = { region: { space: null, rect: canvas }, width, height };
+      mapWatch?.refresh();
+    }
+  };
+  if (options.pictures === undefined) mapImage.hidden = true;
   const text = el("div", "gn-text", root);
   const row = el("div", "gn-row", root);
   const previousButton = button(t("previous"), "gn-previous", row, () =>
@@ -266,9 +346,10 @@ function build(
       screen.width,
       screen.height,
     ].join("/");
-    asked = notesPictures(presentation);
-    if (key !== askedKey) {
-      askedKey = key;
+    const width = pictureWidth();
+    asked = notesPictures(presentation, width);
+    if (`${key}/${width}` !== askedKey) {
+      askedKey = `${key}/${width}`;
       for (const watch of watches) watch?.refresh();
     }
     paused.hidden = state.phase !== "roaming" || step === undefined;
@@ -280,12 +361,18 @@ function build(
     previousButton.disabled = !roaming && position <= 0 && built <= 0;
     nextButton.disabled = roaming ? position < 0 : upcoming === null;
     backButton.disabled = !roaming || position < 0;
+    drawMap();
   };
   update();
+  // The pictures and the map follow the window's size.
+  const view = doc.defaultView;
+  view?.addEventListener("resize", update);
   return {
     update,
     dispose: () => {
+      view?.removeEventListener("resize", update);
       for (const watch of watches) watch?.dispose();
+      mapWatch?.dispose();
     },
   };
 }

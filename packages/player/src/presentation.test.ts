@@ -2024,3 +2024,29 @@ describe("input at any time", () => {
     }
   }, 120_000);
 });
+
+describe("the notes' map", () => {
+  it("gives the canvas, each step's region and the view, and flies to a point off the path", () => {
+    const { p, run } = setup(withBuilds());
+    p.goTo(1);
+    run(LONG);
+    const map = p.map();
+    expect(map.canvas).not.toBeNull();
+    expect(map.steps.length).toBe(p.state.steps.length);
+    const view = map.view!;
+    expect(view.w).toBeGreaterThan(0);
+    // A point to the right of the view: the camera goes there, at the same zoom.
+    const point = { x: view.x + view.w * 2, y: view.y + view.h / 2 };
+    expect(p.lookAt(point)).toBe(true);
+    expect(p.state.phase).toBe("roaming");
+    expect(p.state.detour).toBe("place");
+    run(LONG);
+    const there = p.map().view!;
+    expect(there.x + there.w / 2).toBeCloseTo(point.x, 3);
+    expect(there.y + there.h / 2).toBeCloseTo(point.y, 3);
+    expect(there.w).toBeCloseTo(view.w, 3);
+    p.back();
+    run(LONG);
+    expect(p.state.phase).toBe("stop");
+  });
+});
