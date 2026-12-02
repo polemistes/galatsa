@@ -334,10 +334,13 @@ test("an exported slide is the picture the presentation shows", async ({
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
-  // The stage fills the window, a 16:9 one of 1280 x 720 here, the picture
-  // exported. Full screen is refused: headless Firefox makes it the size of
-  // its own screen (1366 x 768) whatever the window.
-  await page.setViewportSize({ width: 1280, height: 720 });
+  // The stage fills the window: a 16:9 one of 1280 x 720 device pixels, the
+  // picture exported (640 x 360 in the WebKit project, whose device scale is
+  // 2; larger pictures made the test run out of time there). Full screen is
+  // refused: headless Firefox makes it the size of its own screen (1366 x
+  // 768) whatever the window.
+  const scale = await page.evaluate(() => devicePixelRatio);
+  await page.setViewportSize({ width: 1280 / scale, height: 720 / scale });
   await page.addInitScript(() => {
     Element.prototype.requestFullscreen = () =>
       Promise.reject(new DOMException("Refused in this test", "NotAllowedError"));
@@ -345,9 +348,7 @@ test("an exported slide is the picture the presentation shows", async ({
   const errors = await open(page);
   await scene(page);
   // Exported first, before anything has drawn the text.
-  // The stage has the window's size in device pixels (2560 x 1440 in the
-  // WebKit project, whose device scale is 2).
-  const width = 1280 * (await page.evaluate(() => devicePixelRatio));
+  const width = 1280;
   await choose(page, "PNG image", { width, name: "Slide" });
   const png = await exportOne(page, testInfo, "Slide.png");
   const stage = await stagePicture(page);
