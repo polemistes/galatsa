@@ -7,9 +7,13 @@
 // original until it is that large on screen.
 
 import type { AssetId, AssetInfo } from "@galatsa/core";
-import type { AssetStore, ExportAssets } from "@galatsa/extension-api/editing";
+import {
+  IMAGE_QUALITY_LEVELS,
+  type AssetStore,
+  type ExportAssets,
+} from "@galatsa/extension-api/editing";
 import type { AssetPreview, PreviewFacts, PreviewMediaType } from "@galatsa/format";
-import { makeImagePreviews, measureImage, previewSizes } from "@galatsa/renderer";
+import { makeImagePreviews, measureImage, previewSizes, reduceImage } from "@galatsa/renderer";
 
 /** What the editor needs of the storage session for assets. */
 export interface AssetAccess {
@@ -112,7 +116,7 @@ export function sessionAssetStore(
   access: AssetAccess,
   make?: PreviewMaker,
   measure: ImageMeasurer = measureImage,
-): AssetStore & Required<Pick<ExportAssets, "versions" | "version">> {
+): AssetStore & Required<Pick<ExportAssets, "versions" | "version" | "reduced">> {
   return {
     async put(bytes, given) {
       const id = await access.putAsset(bytes);
@@ -140,6 +144,23 @@ export function sessionAssetStore(
     async versions(id) {
       const facts = await access.previewFacts(id);
       return [...facts].sort((a, b) => a.width * a.height - b.width * b.height);
+    },
+    // Smaller copies for sharing (docs/adr/XXXX-file-size.md): made from the
+    // original each time an export asks; nothing is stored.
+    async reduced(id, info, level) {
+      const bytes = await access.getAsset(id);
+      if (bytes === undefined) return undefined;
+      try {
+        const made = await reduceImage(
+          new Blob([bytes as Uint8Array<ArrayBuffer>], { type: info.mediaType }),
+          info,
+          IMAGE_QUALITY_LEVELS[level],
+        );
+        return made ?? undefined;
+      } catch {
+        // Not an image the browser can decode: the original goes as it is.
+        return undefined;
+      }
     },
     version(id, version) {
       const type = version.mediaType;

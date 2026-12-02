@@ -52,9 +52,10 @@ function label(key: BundleKey<typeof exportHtmlMessages>) {
   return messageKey(exportHtmlMessages, key);
 }
 
-/** The chosen image quality: the reduced versions unless "full" is chosen. */
+/** The chosen image quality (docs/adr/XXXX-file-size.md); "optimized" by default. */
 export function chosenQuality(options: ExportOptionValues): ImageQuality {
-  return options["images"] === "full" ? "full" : "reduced";
+  const value = options["images"];
+  return value === "full" || value === "small" ? value : "optimized";
 }
 
 /** Where the exporter gets the standalone player's built script. */
@@ -79,7 +80,6 @@ export function presentationExporter(
       extensions: ["html"],
     },
     scopes: ["canvas"],
-    // A choice for F2-06 to widen (Full, Optimised, Small).
     options: [
       {
         key: "images",
@@ -88,11 +88,12 @@ export function presentationExporter(
         control: {
           kind: "select",
           options: [
-            { value: "reduced", label: label("images.reduced") },
             { value: "full", label: label("images.full") },
+            { value: "optimized", label: label("images.optimized") },
+            { value: "small", label: label("images.small") },
           ],
         },
-        default: "reduced",
+        default: "optimized",
       },
     ],
     sizeBeforeSave: true,

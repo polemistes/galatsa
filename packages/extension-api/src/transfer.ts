@@ -258,6 +258,46 @@ export interface ExportAssets {
   versions?(id: AssetId): Promise<readonly AssetVersion[]>;
   /** The bytes of one of `versions` (since 1.22). */
   version?(id: AssetId, version: AssetVersion): Promise<Uint8Array | undefined>;
+  /**
+   * A smaller copy of an image for sharing, at a level of
+   * `IMAGE_QUALITY_LEVELS` (since XXX): scaled down to the level's longest
+   * side and encoded again. Undefined where the original is as small (an SVG,
+   * a GIF, an image already smaller), and where the host cannot make one:
+   * the exporter then uses the original. `info` is the asset's description
+   * in the snapshot (its media type and natural size).
+   */
+  reduced?(
+    id: AssetId,
+    info: { readonly mediaType: string; readonly width: number; readonly height: number },
+    level: ReducedQuality,
+  ): Promise<ReducedImage | undefined>;
+}
+
+/** How much of the images' detail an export for sharing keeps (since XXX). */
+export type ImageQuality = "full" | "optimized" | "small";
+
+/** The levels that make images smaller. */
+export type ReducedQuality = Exclude<ImageQuality, "full">;
+
+/**
+ * What each level keeps (docs/adr/XXXX-file-size.md): the longest side of an
+ * image, and the encoder's quality. "optimized": 2560 pixels, enough for a
+ * 2560 x 1440 screen with the image filling it; "small": 1280, enough for an
+ * image filling a laptop's screen, sharp at half of a full-HD one.
+ */
+export const IMAGE_QUALITY_LEVELS: Readonly<
+  Record<ReducedQuality, { readonly longSide: number; readonly quality: number }>
+> = {
+  optimized: { longSide: 2560, quality: 0.85 },
+  small: { longSide: 1280, quality: 0.75 },
+};
+
+/** A smaller copy of an image (`ExportAssets.reduced`). */
+export interface ReducedImage {
+  readonly bytes: Uint8Array;
+  readonly mediaType: string;
+  readonly width: number;
+  readonly height: number;
 }
 
 /**

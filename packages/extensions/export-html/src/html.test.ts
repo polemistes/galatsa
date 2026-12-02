@@ -96,6 +96,19 @@ function assets(fail = false): ExportAssets {
             : undefined,
       ),
     versions: (id) => Promise.resolve(id === PICTURE ? VERSIONS : []),
+    // A copy at the level's longest side for the picture; the small PNG
+    // would not be smaller, so none.
+    reduced: (id, info, level) =>
+      Promise.resolve(
+        id === PICTURE
+          ? {
+              bytes: new Uint8Array(level === "small" ? 5 : 6).fill(9),
+              mediaType: "image/webp",
+              width: level === "small" ? 1280 : 2560,
+              height: Math.round((info.height * (level === "small" ? 1280 : 2560)) / info.width),
+            }
+          : undefined,
+      ),
     version: (_id, v) =>
       fail && v.width === 512
         ? Promise.resolve(undefined)
@@ -141,7 +154,7 @@ async function write(
   const progress: (number | undefined)[] = [];
   const result = await writePresentation({
     snapshot,
-    quality: "reduced",
+    quality: "optimized",
     assets: assets(),
     fonts: { files: () => Promise.resolve(FONTS) },
     script: "window.player=1",
@@ -225,17 +238,20 @@ describe("fonts", () => {
 });
 
 describe("the page", () => {
-  it("holds the document, the reduced versions and the fonts the text uses, and reads back", async () => {
+  it("holds the document, the image versions of its level and the fonts the text uses, and reads back", async () => {
     const { page, result, progress } = await write(presentation());
     const { data, part } = read(page);
     expect(data.document.title).toBe("Prøve");
     expect(Object.keys(data.document.elements).sort()).toEqual(["i", "s", "t"]);
-    // The picture: its reduced versions, smallest first, no original. The
-    // small image has none, so its original.
+    // The picture, optimised: its stored versions, smallest first, then a
+    // copy at 2560 pixels, no original. The small image would not be
+    // smaller, so its original.
     const picture = data.images.get(PICTURE)!;
-    expect(picture.map((l) => l.width)).toEqual([256, 512]);
+    expect(picture.map((l) => l.width)).toEqual([256, 512, 2560]);
+    expect(picture[2]).toMatchObject({ mediaType: "image/webp", height: 1707 });
     expect(part(picture[0]!.part)).toEqual(new Uint8Array(4));
     expect(part(picture[1]!.part)).toEqual(new Uint8Array(8));
+    expect(part(picture[2]!.part)).toEqual(new Uint8Array(6).fill(9));
     const small = data.images.get(SMALL)!;
     expect(small).toEqual([
       { part: small[0]!.part, mediaType: "image/png", width: 100, height: 50 },
@@ -250,9 +266,19 @@ describe("the page", () => {
       missing: 0,
       fonts: true,
       fontFiles: 2,
-      imageParts: 3,
+      imageParts: 4,
     });
     expect(progress.at(-1)).toBe(1);
+  });
+
+  it("makes the copy at 1280 pixels when small, and uses the stored versions where the host makes no copies", async () => {
+    const small = read((await write(presentation(), { quality: "small" })).page);
+    expect(small.data.images.get(PICTURE)!.map((l) => l.width)).toEqual([256, 512, 1280]);
+    const { reduced: _none, ...noCopies } = assets();
+    const plain = read((await write(presentation(), { assets: noCopies })).page);
+    // The original (3000 wide) is larger than the level: the stored versions only.
+    expect(plain.data.images.get(PICTURE)!.map((l) => l.width)).toEqual([256, 512]);
+    expect(plain.data.images.get(SMALL)!.map((l) => l.width)).toEqual([100]);
   });
 
   it("keeps the originals too with full quality", async () => {
@@ -263,14 +289,15 @@ describe("the page", () => {
     expect(picture[2]!.mediaType).toBe("image/jpeg");
     expect(part(picture[2]!.part)).toEqual(new Uint8Array(9).fill(7));
     expect(chosenQuality({ images: "full" })).toBe("full");
-    expect(chosenQuality({ images: "other" })).toBe("reduced");
+    expect(chosenQuality({ images: "small" })).toBe("small");
+    expect(chosenQuality({ images: "other" })).toBe("optimized");
   });
 
   it("lets nothing in the document end its element or become markup", async () => {
     const { page } = await write(presentation(HOSTILE));
-    // Script elements: the data, five parts and the player.
-    expect(page.match(/<script/g)).toHaveLength(7);
-    expect(page.match(/<\/script>/g)).toHaveLength(7);
+    // Script elements: the data, six parts and the player.
+    expect(page.match(/<script/g)).toHaveLength(8);
+    expect(page.match(/<\/script>/g)).toHaveLength(8);
     expect(page).not.toContain("window.__pwned = 1</script>");
     expect(page).not.toContain("<img");
     expect(page.match(/<!--/g)).toHaveLength(1);
@@ -321,7 +348,7 @@ describe("the page", () => {
     await expect(
       writePresentation({
         snapshot: presentation(),
-        quality: "reduced",
+        quality: "optimized",
         assets: assets(),
         fonts: undefined,
         script: "1",
@@ -352,7 +379,7 @@ describe("the exporter", () => {
       {
         snapshot: presentation(),
         scope: { kind: "canvas" },
-        options: { images: "reduced" },
+        options: { images: "optimized" },
         assets: assets(true),
       },
       {

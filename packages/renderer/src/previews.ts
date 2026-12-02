@@ -221,3 +221,51 @@ export async function measureImage(
     bitmap.close();
   }
 }
+
+/** What a smaller copy of an image for sharing may be (docs/adr/XXXX-file-size.md). */
+export interface ReduceOptions {
+  /** The longest side, in pixels; larger images are scaled down to it. */
+  readonly longSide: number;
+  /** The encoder's quality, 0 to 1 (WebP or JPEG). */
+  readonly quality: number;
+}
+
+/**
+ * A smaller copy of an image file for sharing: scaled down so that its
+ * longest side is at most `longSide`, and encoded again (WebP where the
+ * browser can, else JPEG for opaque images and PNG with transparency). Null
+ * when that would not be smaller than the file itself, and for SVG (drawn
+ * at any size) and GIF (perhaps animated): the file is then kept as it is.
+ * Rejects if the image cannot be decoded.
+ */
+export async function reduceImage(
+  blob: Blob,
+  natural: { readonly width: number; readonly height: number },
+  options: ReduceOptions,
+): Promise<MadePreview | null> {
+  if (blob.type === SVG_TYPE || blob.type === "image/gif") return null;
+  const long = Math.max(natural.width, natural.height);
+  if (!(long > 0)) return null;
+  const f = Math.min(1, options.longSide / long);
+  const width = Math.max(1, Math.round(natural.width * f));
+  const height = Math.max(1, Math.round(natural.height * f));
+  const decoded = await decodeAt(blob, width, height);
+  let canvas: Canvas;
+  try {
+    canvas = draw(decoded.image, width, height);
+  } finally {
+    decoded.close();
+  }
+  let out = await encode(canvas, "image/webp", options.quality);
+  if (out.type !== "image/webp")
+    out = hasAlpha(canvas)
+      ? await encode(canvas, "image/png", options.quality)
+      : await encode(canvas, "image/jpeg", options.quality);
+  if (out.size >= blob.size) return null;
+  return {
+    width,
+    height,
+    mediaType: out.type as MadePreview["mediaType"],
+    bytes: new Uint8Array(await out.arrayBuffer()),
+  };
+}
