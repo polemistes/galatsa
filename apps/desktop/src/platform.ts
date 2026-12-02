@@ -17,11 +17,15 @@ import { listen } from "@tauri-apps/api/event";
 import type { EditorApp } from "@galatsa/editor";
 import {
   useFilePickers,
+  type FileSource,
   type FileStamp,
+  type RecentFile,
+  type RecentFiles,
   type FileTarget,
   type SaveFileType,
   type StorageBackend,
 } from "@galatsa/storage";
+import { desktopRecentFiles, integrate, recentSource } from "./integration.ts";
 
 /** True when the page runs in the desktop app. */
 export function inDesktopApp(): boolean {
@@ -72,6 +76,8 @@ export function baseName(path: string): string {
 export function pathTarget(path: string): FileTarget {
   return {
     name: baseName(path),
+    // The way back to it for the recent files: its path.
+    handle: path,
     canRead: true,
     async read() {
       return bytesOf(await invoke("file_read", { path }));
@@ -172,10 +178,18 @@ async function openGiven(app: EditorApp, paths: readonly string[]): Promise<void
 }
 
 /** Installs what the page needs before the program starts. */
-export function installDesktop(): { backend: () => Promise<StorageBackend> } {
+export function installDesktop(): {
+  backend: () => Promise<StorageBackend>;
+  recentFiles: () => Promise<RecentFiles>;
+  recentSource: (file: RecentFile) => FileSource;
+} {
   installPickers();
   installFullscreen();
-  return { backend: async () => desktopBackend() };
+  return {
+    backend: async () => desktopBackend(),
+    recentFiles: async () => desktopRecentFiles(),
+    recentSource,
+  };
 }
 
 /**
@@ -184,6 +198,7 @@ export function installDesktop(): { backend: () => Promise<StorageBackend> } {
  * (scripts/desktop-check.ts).
  */
 export async function afterStart(app: EditorApp): Promise<void> {
+  await integrate(app);
   await listen<string[]>("galatsa://files", (event) => {
     void openGiven(app, event.payload);
   });

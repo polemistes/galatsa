@@ -27,4 +27,12 @@ export default {
     "Presentasjonen som var åpen før oppdateringen, kunne ikke åpnes igjen.",
   "notice.dismiss": "Lukk",
   "gallery.title": "Galatsa – former",
+  "desktop.title": "{name} – Galatsa",
+  "desktop.title.unsaved": "• {name} – Galatsa",
+  "desktop.close.title": "Ulagrede endringer",
+  "desktop.close.message":
+    "Vil du lagre endringene i «{name}» før du lukker? Lagrer du ikke, ligger de fortsatt i Mine presentasjoner.",
+  "desktop.close.save": "Lagre",
+  "desktop.close.discard": "Ikke lagre",
+  "desktop.close.cancel": "Avbryt",
 };

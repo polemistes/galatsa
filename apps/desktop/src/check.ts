@@ -91,7 +91,26 @@ async function flow(app: EditorApp): Promise<Record<string, unknown>> {
   if (!opened.ok) throw new Error(`open: ${opened.problem.code}`);
   await until(() => (app.state.editor !== editor ? app.state.editor : null));
   const reopened = elementTypes(app);
-  return { ok: JSON.stringify(saved) === JSON.stringify(reopened), saved, reopened };
+  // The window's title names the file; the file is among the recent files.
+  const name = file
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/\.galatsa$/, "");
+  await until(() => (document.title.includes(name) ? true : null), 5000).catch(
+    () => null,
+  );
+  const title = document.title;
+  const recent = (await invoke<{ path: string }[]>("recent_list")).map((f) => f.path);
+  return {
+    ok:
+      JSON.stringify(saved) === JSON.stringify(reopened) &&
+      title.includes(name) &&
+      recent[0] === file,
+    saved,
+    reopened,
+    title,
+    recent,
+  };
 }
 
 /** Started with a file on the command line: that file is the open document. */

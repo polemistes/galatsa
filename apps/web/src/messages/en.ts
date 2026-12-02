@@ -27,4 +27,12 @@ export default {
     "The presentation that was open before the update could not be opened again.",
   "notice.dismiss": "Close",
   "gallery.title": "Galatsa – shapes",
+  "desktop.title": "{name} – Galatsa",
+  "desktop.title.unsaved": "• {name} – Galatsa",
+  "desktop.close.title": "Unsaved changes",
+  "desktop.close.message":
+    "Do you want to save the changes to “{name}” before closing? Without saving, they are kept in My presentations.",
+  "desktop.close.save": "Save",
+  "desktop.close.discard": "Don't save",
+  "desktop.close.cancel": "Cancel",
 };

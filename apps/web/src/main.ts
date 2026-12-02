@@ -71,7 +71,11 @@ const ready = EditorApp.start({
   // The program's extensions (extensions.ts).
   extensions: PROGRAM_EXTENSIONS,
   ...(desktopStart !== null
-    ? { backend: desktopStart.backend, recentFiles: async () => null }
+    ? {
+        backend: desktopStart.backend,
+        recentFiles: desktopStart.recentFiles,
+        recentSource: desktopStart.recentSource,
+      }
     : {}),
   createWorker: () =>
     new Worker(new URL("./checkpoint-worker.ts", import.meta.url), { type: "module" }),
