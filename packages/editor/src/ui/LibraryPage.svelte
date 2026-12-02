@@ -227,6 +227,11 @@
       : t("editor:library.deleteDetailFile", { file: doc.fileName });
   }
 
+  /** The keyboard goes to the safe choice when the question shows. */
+  function focusOnShow(button: HTMLElement): void {
+    button.focus();
+  }
+
   function onRenameKey(event: KeyboardEvent, doc: StoredDocument, name: string): void {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -396,11 +401,15 @@
   {@const name = displayName(doc, t)}
   <Dialog heading={t("editor:library.deleteHeading", { name })}>
     <p>{deleteDetail(doc)}</p>
-    <div class="buttons">
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      class="buttons"
+      onkeydown={(event) => event.key === "Escape" && (confirming = null)}
+    >
       <button type="button" class="danger" onclick={() => remove(doc, name)}>
         {t("editor:library.deleteConfirm")}
       </button>
-      <button type="button" onclick={() => (confirming = null)}>
+      <button type="button" {@attach focusOnShow} onclick={() => (confirming = null)}>
         {t("editor:library.deleteCancel")}
       </button>
     </div>
