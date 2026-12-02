@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The file type of Galatsa presentations, for shared-mime-info. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.galatsa.presentation+zip">
+    <comment>Galatsa presentation</comment>
+    <comment xml:lang="nb">Galatsa-presentasjon</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.galatsa"/>
+    <icon name="galatsa"/>
+  </mime-type>
+</mime-info>
