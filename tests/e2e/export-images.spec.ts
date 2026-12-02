@@ -321,7 +321,11 @@ async function stagePicture(
       pixels: [...ctx.getImageData(0, 0, canvas.width, canvas.height).data],
     };
   });
-  await page.keyboard.press("Escape");
+  // Escape leaves full screen first, then the presentation.
+  for (let i = 0; i < 3 && (await player.count()) > 0; i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+  }
   await expect(player).toBeHidden();
   return picture;
 }
@@ -330,6 +334,14 @@ test("an exported slide is the picture the presentation shows", async ({
   page,
 }, testInfo) => {
   test.setTimeout(180_000);
+  // The stage fills the window, a 16:9 one of 1280 x 720 here, the picture
+  // exported. Full screen is refused: headless Firefox makes it the size of
+  // its own screen (1366 x 768) whatever the window.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () =>
+      Promise.reject(new DOMException("Refused in this test", "NotAllowedError"));
+  });
   const errors = await open(page);
   await scene(page);
   // Exported first, before anything has drawn the text.
@@ -338,7 +350,15 @@ test("an exported slide is the picture the presentation shows", async ({
   const stage = await stagePicture(page);
   expect(pngSize(png)).toEqual({ width: stage.width, height: stage.height });
   const exported = await decode(page, png, "image/png");
-  expect(differing(exported, stage.pixels)).toBeLessThanOrEqual(16);
+  // The screenshot tests' threshold per pixel (0.01). The count: the export
+  // and the stage draw the same scene through different transforms (the
+  // stage's camera, the export's region), so anti-aliased edges of curves
+  // and glyphs land a fraction of a pixel apart. 0.05 % of the pixels (461
+  // here) is a snubletråd, not a measured limit: 214 differed in Chromium.
+  // A wrong colour, font, offset or scale changes tens of thousands.
+  expect(differing(exported, stage.pixels)).toBeLessThanOrEqual(
+    Math.round(stage.width * stage.height * 0.0005),
+  );
 
   // As JPG: in one piece (the browser's encoder) and in bands (the
   // program's), each that picture within what JPEG loses at quality 0.92:
