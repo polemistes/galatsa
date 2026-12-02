@@ -22,6 +22,7 @@
     "@galatsa/extension-image": "workspace:*",
     "@galatsa/extension-routes": "workspace:*",
     "@galatsa/extension-shape": "workspace:*",
+    "@galatsa/extension-share-copy": "workspace:*",
     "@galatsa/extension-text": "workspace:*",
     "@galatsa/format": "workspace:*",
     "@galatsa/i18n": "workspace:*",
