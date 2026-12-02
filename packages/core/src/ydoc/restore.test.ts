@@ -141,44 +141,48 @@ const SEEDS = Number(
 );
 
 describe("restoring any version, after random work by three users", () => {
-  it(`shows exactly what the version showed, and undo takes it back (${SEEDS} seeds)`, () => {
-    const failures: string[] = [];
-    let excused = 0;
-    for (let seed = 1; seed <= SEEDS; seed++) {
-      const versions: DocumentSnapshot[] = [];
-      const result = runScenario(seed, {
-        steps: 60,
-        live: false,
-        checkpoint: (doc) => versions.push(toSnapshot(doc)),
-      });
-      if (versions.length === 0) continue;
-      const doc = forkDoc(result.replicas[0]!, 5000 + seed);
-      const now = toSnapshot(doc);
-      const undo = createUndoManager(doc);
-      const k = seed % versions.length;
-      const summary = undo.group(() =>
-        restoreVersion(doc, versions[k]!, seededOptions(seed)),
-      );
-      if (!sameSeen(doc, versions[k]!)) {
-        if (hasSurvivors(versions[k]!)) excused++;
-        else failures.push(`seed ${seed}: version ${k} differs`);
+  it(
+    `shows exactly what the version showed, and undo takes it back (${SEEDS} seeds)`,
+    () => {
+      const failures: string[] = [];
+      let excused = 0;
+      for (let seed = 1; seed <= SEEDS; seed++) {
+        const versions: DocumentSnapshot[] = [];
+        const result = runScenario(seed, {
+          steps: 60,
+          live: false,
+          checkpoint: (doc) => versions.push(toSnapshot(doc)),
+        });
+        if (versions.length === 0) continue;
+        const doc = forkDoc(result.replicas[0]!, 5000 + seed);
+        const now = toSnapshot(doc);
+        const undo = createUndoManager(doc);
+        const k = seed % versions.length;
+        const summary = undo.group(() =>
+          restoreVersion(doc, versions[k]!, seededOptions(seed)),
+        );
+        if (!sameSeen(doc, versions[k]!)) {
+          if (hasSurvivors(versions[k]!)) excused++;
+          else failures.push(`seed ${seed}: version ${k} differs`);
+        }
+        undo.undo();
+        // Records made again stay in the document, removed, after an undo; a
+        // slide that followed one of them then has its place again. So with
+        // those, only the elements are compared.
+        const back = seen(toSnapshot(doc));
+        const exact =
+          summary.made === 0
+            ? jsonEquals(back, seen(now))
+            : jsonEquals(back.elements, seen(now).elements);
+        if (!exact) failures.push(`seed ${seed}: undo did not take it back`);
       }
-      undo.undo();
-      // Records made again stay in the document, removed, after an undo; a
-      // slide that followed one of them then has its place again. So with
-      // those, only the elements are compared.
-      const back = seen(toSnapshot(doc));
-      const exact =
-        summary.made === 0
-          ? jsonEquals(back, seen(now))
-          : jsonEquals(back.elements, seen(now).elements);
-      if (!exact) failures.push(`seed ${seed}: undo did not take it back`);
-    }
-    expect(failures).toEqual([]);
-    // An element that survived a delete of its container, in the version,
-    // and a delete of that container to write again: rare, and only from
-    // users working at once (6 of 1000 seeds when this was written).
-    expect(excused).toBeLessThan(Math.max(2, SEEDS / 50));
-    // About 0.1 s a seed on the development machine; room for a slow one.
-  }, 30_000 + SEEDS * 500);
+      expect(failures).toEqual([]);
+      // An element that survived a delete of its container, in the version,
+      // and a delete of that container to write again: rare, and only from
+      // users working at once (6 of 1000 seeds when this was written).
+      expect(excused).toBeLessThan(Math.max(2, SEEDS / 50));
+      // About 0.1 s a seed on the development machine; room for a slow one.
+    },
+    30_000 + SEEDS * 500,
+  );
 });
