@@ -18,6 +18,8 @@ const [WIDTH, HEIGHT] = [3000, 2000];
 
 interface Sample {
   readonly bytes: number | null;
+  /** Why `bytes` is missing (a web view process not found or read). */
+  readonly problem: string | null;
 }
 
 async function photos(app: EditorApp, count: number): Promise<void> {
@@ -71,12 +73,14 @@ export async function measure(
     });
   if (app.state.editor === null) await app.newPresentation();
   const samples: { at: number; bytes: number | null; phase: string }[] = [];
+  let problem: string | null = null;
   const began = performance.now();
   let phase = "start";
   const sampler = setInterval(() => {
-    void invoke<Sample>("memory_sample").then((s) =>
-      samples.push({ at: Math.round(performance.now() - began), bytes: s.bytes, phase }),
-    );
+    void invoke<Sample>("memory_sample").then((s) => {
+      samples.push({ at: Math.round(performance.now() - began), bytes: s.bytes, phase });
+      if (s.bytes === null && problem === null) problem = s.problem;
+    });
   }, 250);
   try {
     await wait(2000);
@@ -113,6 +117,7 @@ export async function measure(
     imageBudget: imageBudgetFor(screen, devicePixelRatio),
     images: { count: options.images ?? IMAGES, width: WIDTH, height: HEIGHT },
     peakBytes: known.length > 0 ? Math.max(...known) : null,
+    problem,
     samples,
   };
   if (options.quiet) return report;
