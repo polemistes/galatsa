@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The presentation as one HTML file (docs/adr/XXXX-html-export.md): made in
+// the editor, exported from the export menu, its size shown before Save,
+// then opened from the disk (file://) in the same browser with every
+// request that leaves the page blocked and counted. It starts once its fonts
+// are in, plays the path, roams, shows the overview with the canvas's
+// background, and one at a time. A text written to break out of the page
+// ("</script>", an <img> with onerror) stays text. Runs in the "chromium"
+// and "editor-firefox" projects (and "editor-webkit" where Playwright's
+// WebKit runs).
+
+import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { WEB_PORT } from "./playwright.config.ts";
+
+const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
+
+const COLORS = {
+  background: "#0f172a",
+  first: "#dc2626",
+  second: "#16a34a",
+  built: "#facc15",
+};
+
+const HOSTILE =
+  '</script><script>window.__galatsaPwned = 1</script><img src=x onerror="window.__galatsaPwned = 2"> &    ';
+
+interface DevEditor {
+  run(command: string, args?: unknown): { ok: boolean; value?: unknown };
+  services: { selection: { set(ids: string[]): void } };
+}
+
+async function withEditor<T, A>(
+  page: Page,
+  fn: (editor: DevEditor, arg: A) => T,
+  arg: A,
+): Promise<T> {
+  return page.evaluate(
+    ([source, a]) => {
+      const editor = (
+        window as unknown as { galatsaDev: { editor(): DevEditor | null } }
+      ).galatsaDev.editor();
+      if (editor === null) throw new Error("No editor");
+      return (new Function(`return (${source as string})`)() as typeof fn)(
+        editor,
+        a as A,
+      );
+    },
+    [fn.toString(), arg] as const,
+  );
+}
+
+/** Runs a command and returns its value; fails the test if it did not run. */
+async function run(page: Page, command: string, args: unknown): Promise<unknown> {
+  const result = await withEditor(
+    page,
+    (editor, [c, a]) => {
+      const r = editor.run(c as string, a);
+      return { ok: r.ok, value: r.value, text: JSON.stringify(r) };
+    },
+    [command, args] as const,
+  );
+  expect(result.ok, `${command}: ${result.text}`).toBe(true);
+  return result.value;
+}
+
+/** Chromium: the save dialog gives a file of the origin private file system. */
+function saveOverPrivateFiles(): void {
+  const w = window as unknown as { showSaveFilePicker?: unknown };
+  if (typeof w.showSaveFilePicker !== "function") return;
+  w.showSaveFilePicker = async (options: { suggestedName: string }) => {
+    const root = await navigator.storage.getDirectory();
+    return root.getFileHandle(options.suggestedName, { create: true });
+  };
+}
+
+async function openEditor(page: Page): Promise<string[]> {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await page.addInitScript(saveOverPrivateFiles);
+  await page.goto(URL);
+  await page.waitForFunction(
+    () =>
+      Boolean(
+        (window as unknown as { galatsaDev?: { editor(): unknown } }).galatsaDev?.editor(),
+      ),
+    null,
+    { timeout: 90_000 },
+  );
+  return errors;
+}
+
+/**
+ * Two frames with a slide each, the second showing a yellow box one at a
+ * time, a dark background, and texts: bold, italic, Greek, and one that tries
+ * to become markup.
+ */
+async function presentation(page: Page): Promise<void> {
+  await run(page, "editor.canvas/set-background", { fill: COLORS.background });
+  const frames: string[] = [];
+  for (const [i, fill] of [COLORS.first, COLORS.second].entries()) {
+    const id = (await run(page, "galatsa.basics/frame", {
+      rect: { x: i * 2000, y: 0, w: 1600, h: 900 },
+      style: "rect",
+    })) as string;
+    await run(page, "galatsa.basics/set-frame", { ids: [id], key: "fill", value: fill });
+    frames.push(id);
+  }
+  await run(page, "galatsa.text/insert", {
+    x: 100,
+    y: 600,
+    w: 1400,
+    scale: 1,
+    fontSize: 48,
+    bold: true,
+    parent: frames[0],
+    text: HOSTILE,
+  });
+  await run(page, "galatsa.text/insert", {
+    x: 100,
+    y: 100,
+    w: 1400,
+    scale: 1,
+    fontSize: 64,
+    italic: true,
+    fontFamily: "serif",
+    parent: frames[0],
+    text: "Blåbærsyltetøy og καλημέρα",
+  });
+  const box = (await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: 500,
+    y: 250,
+    w: 600,
+    h: 400,
+    parent: frames[1],
+    style: { fill: COLORS.built, stroke: null },
+  })) as string;
+  await run(page, "galatsa.routes/add-stops-from-elements", { ids: frames });
+  await run(page, "galatsa.routes/show-one-at-a-time", { ids: [box] });
+  await withEditor(page, (editor) => editor.services.selection.set([]), null);
+}
+
+/** Exports from the menu, checks the size shown, saves, and returns the file. */
+async function exportHtml(page: Page, testInfo: TestInfo): Promise<string> {
+  await page.locator('[data-id="editor/export-menu"]').click();
+  await page.getByRole("menuitem", { name: "Presentation as an HTML file" }).click();
+  const box = page.getByRole("dialog", { name: "Export" });
+  await expect(box).toBeVisible();
+  await box.locator('[data-id="export-file-name"]').fill("Talk");
+  await box.getByRole("button", { name: "Export" }).click();
+  // The size before saving; the file waits for Save.
+  const ready = box.locator('[data-id="export-ready"]');
+  await expect(ready).toHaveText(/^The file “Talk\.html” is ready \(\d[\d.,]* (kB|MB)\)\.$/, {
+    timeout: 60_000,
+  });
+  const path = testInfo.outputPath("Talk.html");
+  const inPlace = await page.evaluate(
+    () => typeof (window as { showSaveFilePicker?: unknown }).showSaveFilePicker === "function",
+  );
+  if (inPlace) {
+    await box.getByRole("button", { name: "Save …" }).click();
+    await expect(page.locator(".galatsa-ui")).toContainText("Exported to “Talk.html”.", {
+      timeout: 30_000,
+    });
+    const bytes = await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const file = await (await root.getFileHandle("Talk.html")).getFile();
+      return [...new Uint8Array(await file.arrayBuffer())];
+    });
+    writeFileSync(path, Buffer.from(bytes));
+  } else {
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 30_000 }),
+      box.getByRole("button", { name: "Save …" }).click(),
+    ]);
+    await download.saveAs(path);
+  }
+  return path;
+}
+
+const LOCAL = /^(?:file|data|blob|about):/;
+
+/** Opens the file from disk with every request that leaves it blocked and noted. */
+async function openFile(
+  browser: Browser,
+  path: string,
+): Promise<{ page: Page; requests: string[]; errors: string[] }> {
+  const ctx = await browser.newContext({ locale: "en-US" });
+  const requests: string[] = [];
+  const errors: string[] = [];
+  await ctx.route(
+    (target) => !LOCAL.test(target.href),
+    (route) => {
+      requests.push(route.request().url());
+      return route.abort();
+    },
+  );
+  await ctx.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      const w = window as unknown as { __violations?: string[] };
+      (w.__violations ??= []).push(`${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto(pathToFileURL(path).href);
+  return { page, requests, errors };
+}
+
+const player = (page: Page) => page.locator(".galatsa-player");
+
+async function atStop(page: Page, position: number, built?: number): Promise<void> {
+  await expect(player(page)).toHaveAttribute("data-position", String(position));
+  if (built !== undefined)
+    await expect(player(page)).toHaveAttribute("data-built", String(built));
+  await expect(player(page)).toHaveAttribute("data-phase", "stop", { timeout: 15_000 });
+}
+
+/** The colours drawn on the stage, on a grid, as "#rrggbb". */
+async function colours(page: Page): Promise<string[]> {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  return page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      ".galatsa-player .gp-stage canvas",
+    )!;
+    const ctx = canvas.getContext("2d")!;
+    const out = new Set<string>();
+    for (let i = 1; i < 20; i++)
+      for (let j = 1; j < 20; j++) {
+        const d = ctx.getImageData(
+          Math.floor((canvas.width * i) / 20),
+          Math.floor((canvas.height * j) / 20),
+          1,
+          1,
+        ).data;
+        out.add(
+          `#${[d[0]!, d[1]!, d[2]!].map((v) => v.toString(16).padStart(2, "0")).join("")}`,
+        );
+      }
+    return [...out];
+  });
+}
+
+test("a presentation exported as one HTML file plays from disk without a network", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const editorErrors = await openEditor(page);
+  await presentation(page);
+  const path = await exportHtml(page, testInfo);
+  expect(editorErrors).toEqual([]);
+
+  const html = readFileSync(path, "utf8");
+  // The notice, the exception and the source; the policy that forbids requests.
+  expect(html).toContain("AdditionRef-Galatsa-Player-exception-1.0");
+  expect(html).toContain("https://github.com/polemistes/galatsa");
+  expect(html).toContain("default-src &#39;none&#39;");
+  // The hostile text never appears as markup in the file.
+  expect(html).not.toContain("<script>window.__galatsaPwned");
+  expect(html).not.toContain("<img src=x");
+
+  const { page: shown, requests, errors } = await openFile(browser, path);
+  const start = shown.locator(".gs-start");
+  await expect(start).toHaveAttribute("data-fonts", "loaded", { timeout: 30_000 });
+  await shown.getByRole("button", { name: "Start", exact: true }).click();
+  await atStop(shown, 0, 0);
+  const first = await colours(shown);
+  expect(first).toContain(COLORS.first);
+  // The texts, for screen readers, as text: the hostile one too.
+  await expect(shown.locator(".gp-mirror")).toContainText("Blåbærsyltetøy og καλημέρα");
+  await expect(shown.locator(".gp-mirror")).toContainText(
+    '</script><script>window.__galatsaPwned = 1</script><img src=x onerror="window.__galatsaPwned = 2">',
+  );
+
+  // On along the path; one at a time where that was set.
+  await shown.keyboard.press("PageDown");
+  await atStop(shown, 1, 0);
+  await expect.poll(() => colours(shown)).toContain(COLORS.second);
+  expect(await colours(shown)).not.toContain(COLORS.built);
+  await shown.keyboard.press("PageDown");
+  await atStop(shown, 1, 1);
+  await expect.poll(() => colours(shown)).toContain(COLORS.built);
+
+  // Roaming with a drag, back with Backspace; the overview shows the
+  // canvas's background around the frames.
+  const area = (await player(shown).boundingBox())!;
+  await shown.mouse.move(area.width / 2, area.height / 2);
+  await shown.mouse.down();
+  await shown.mouse.move(area.width * 0.1, area.height / 2 - 120, { steps: 8 });
+  await shown.mouse.up();
+  await expect(player(shown)).toHaveAttribute("data-phase", "roaming");
+  await shown.keyboard.press("Backspace");
+  await atStop(shown, 1);
+  await shown.keyboard.press("o");
+  await expect(player(shown)).toHaveAttribute("data-detour", "overview");
+  await expect.poll(() => colours(shown)).toContain(COLORS.background);
+
+  // Nothing ran that the document wrote, nothing left, nothing failed.
+  expect(
+    await shown.evaluate(() => (window as unknown as { __galatsaPwned?: number }).__galatsaPwned),
+  ).toBeUndefined();
+  expect(await shown.locator("img").count()).toBe(0);
+  const violations = await shown.evaluate(
+    () => (window as unknown as { __violations?: string[] }).__violations ?? [],
+  );
+  expect(requests, "requests that left the page").toEqual([]);
+  expect(violations, "breaches of the page's policy").toEqual([]);
+  expect(errors, "errors in the page").toEqual([]);
+  await shown.context().close();
+});
