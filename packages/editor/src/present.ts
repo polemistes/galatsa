@@ -13,7 +13,7 @@ import { roots, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import type { PresentationRequest } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
 import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
-import { mountPlayer, type MountedPlayer } from "@galatsa/player";
+import { mountPlayer, screenChoice, type MountedPlayer } from "@galatsa/player";
 import type * as Y from "yjs";
 import { documentBackground } from "./background.ts";
 import type { Editor, Presenter } from "./editor.ts";
@@ -40,6 +40,13 @@ export function presentEditor(
   settings: UserSettings,
 ): MountedPlayer {
   const doc = editor.doc;
+  // With more than one screen (the desktop app knows), the presentation goes
+  // to the other screen in full screen, and the notes open on this one (T22,
+  // docs/adr/0042-presenter-screen.md). The screen is asked for first, so the
+  // window is there before it fills it.
+  const screens = screenChoice();
+  const elsewhere = screens?.several === true;
+  if (elsewhere) void screens.show().catch(() => undefined);
   return mountPlayer(parent, {
     host: editor.host,
     i18n,
@@ -64,7 +71,7 @@ export function presentEditor(
     navigation: settings.get(NAVIGATION_SETTING),
     preferences: { ...DEFAULT_COMFORT_PREFERENCES, motion: settings.get(MOTION_SETTING) },
     fullscreen: true,
-    ...(request.notes ? { notes: true } : {}),
+    ...(request.notes === true || elsewhere ? { notes: true } : {}),
     mac: editor.platform.mac,
     onExit: ended,
   });

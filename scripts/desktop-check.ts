@@ -3,7 +3,8 @@
 // Runs the desktop app's checks (apps/desktop/src/check.ts) against a built
 // app, each in a fresh data folder: the store's contract, the main flow
 // (make, save as a file, change, save in place, open again), and a program
-// killed in the middle of its work whose next start offers that work.
+// killed in the middle of its work whose next start offers that work, and
+// the page's settings kept from one start to the next.
 //
 // Usage: node scripts/desktop-check.ts <path to the built app's program> [--portable]
 //
@@ -148,15 +149,12 @@ if (xdotool)
       if (now.includes('"waiting":true')) break;
       await new Promise((done) => setTimeout(done, 200));
     }
-    spawnSync("xdotool", [
-      "search",
-      "--sync",
-      "--name",
-      "Galatsa",
-      "windowfocus",
-      "--sync",
-      "key",
-      "s",
+    // Without a window manager the key reaches the page only after a
+    // click in it (which is "next" in the presentation; it shows nothing,
+    // since the presentation has one slide).
+    spawnSync("sh", [
+      "-c",
+      'w=$(xdotool search --sync --name Galatsa | tail -1); xdotool windowfocus --sync "$w" mousemove --window "$w" 200 200 click 1 sleep 0.3 key s',
     ]);
     // The result follows the waiting one in the same file.
     while (
@@ -186,6 +184,16 @@ await check("killed", async (data) => {
     made,
     recovered,
   };
+});
+
+await check("kept", async (data) => {
+  // The page's settings outlast the program (the web view's storage, or the
+  // app's own in the portable edition on macOS).
+  const value = `kept ${Date.now()}`;
+  const kept = await plain("keep", data, { GALATSA_CHECK_VALUE: value });
+  if (kept["ok"] !== true) return kept;
+  const read = await plain("kept", data);
+  return { ...read, ok: read["ok"] === true && read["value"] === value };
 });
 
 if (failures.length > 0) {

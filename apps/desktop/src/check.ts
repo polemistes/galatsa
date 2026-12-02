@@ -14,6 +14,8 @@
 // - given: started with a file on the command line, that file is open.
 // - work: a presentation made and stored, then the script kills the app.
 // - recover: the next start offers that work.
+// - keep: a value (GALATSA_CHECK_VALUE) put in localStorage, where the page
+//   keeps its settings; kept: the next start reads it there.
 
 import { invoke } from "@tauri-apps/api/core";
 import type { EditorApp } from "@galatsa/editor";
@@ -135,6 +137,19 @@ async function recover(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
+const KEPT_KEY = "galatsa.check.kept";
+
+async function keep(): Promise<Record<string, unknown>> {
+  const value = await invoke<string | null>("check_value");
+  if (value === null) throw new Error("GALATSA_CHECK_VALUE is not set");
+  localStorage.setItem(KEPT_KEY, value);
+  // Where the app keeps the settings itself (the portable edition on macOS),
+  // the write is on its way; wait for it.
+  await (globalThis as { __galatsaSettingsSaved?: Promise<unknown> })
+    .__galatsaSettingsSaved;
+  return { ok: localStorage.getItem(KEPT_KEY) === value, value };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   try {
     switch (check) {
@@ -153,7 +168,7 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "notes": {
         // The presentation's notes open as a window of the system's when the
-        // presenter presses S (docs/adr/XXXX-presenter-screen.md). A window
+        // presenter presses S (docs/adr/0042-presenter-screen.md). A window
         // opens only from a real key press: the script sends one (xdotool)
         // once this says it is waiting.
         await makePresentation(app, "Notes window");
@@ -168,9 +183,21 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
           await new Promise((done) => setTimeout(done, 100));
         }
         const screens = await invoke<unknown[]>("screens");
+        // The page draws into the window: the same name finds it again.
+        let drawn = false;
+        let title = "";
+        for (let i = 0; i < 50 && !drawn; i++) {
+          const notes = window.open("", "galatsa-notes");
+          drawn =
+            notes?.document.querySelector(".gn-map-frame") !== null && notes !== null;
+          title = notes?.document.title ?? "";
+          if (!drawn) await new Promise((done) => setTimeout(done, 100));
+        }
         await report({
-          ok: labels.some((l) => l.startsWith("notes-")),
+          ok: labels.some((l) => l.startsWith("notes-")) && drawn,
           labels,
+          drawn,
+          title,
           screens: screens.length,
           // The notes over the presentation: the window was refused.
           fallback: document.querySelector(".gn-blocked") !== null,
@@ -199,6 +226,12 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       }
       case "recover":
         await report(await recover(app));
+        return;
+      case "keep":
+        await report(await keep());
+        return;
+      case "kept":
+        await report({ ok: true, value: localStorage.getItem(KEPT_KEY) });
         return;
       default:
         await report({ ok: false, error: `unknown check ${check}` });

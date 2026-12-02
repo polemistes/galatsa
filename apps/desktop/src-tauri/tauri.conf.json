@@ -49,6 +49,14 @@
         "description": "A presentation made with Galatsa",
         "role": "Editor"
       }
-    ]
+    ],
+    "publisher": "Galatsa",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Norwegian"],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }

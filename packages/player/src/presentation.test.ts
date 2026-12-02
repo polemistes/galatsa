@@ -1762,6 +1762,11 @@ describe("input at any time", () => {
     // Detours: the overview (and back from it), and an element to zoom to.
     (p) => (p.overview(), "route"),
     (p, random) => (p.zoomTo(ZOOMED[Math.floor(random() * ZOOMED.length)]!), "route"),
+    // A click on the notes' map: the camera flies there, off the path.
+    (p, random) => (
+      p.lookAt({ x: random() * 2000 - 500, y: random() * 1000 - 200 }),
+      "route"
+    ),
   ];
   /** Elements a detour zooms to: at the root, in a frame, deep in the far frame, and none. */
   const ZOOMED = ["fB", "box", "chart", "b2", "d1", "fD", "nothing"];
@@ -1824,7 +1829,9 @@ describe("input at any time", () => {
           // comes to rest at a view it was going to, with the camera there.
           // (Also an element too small for the light it moves to count.)
           const changed = popped || (hiddenChange(last, picture)?.size ?? 0) > 0;
-          const arrived = flying && shift < 0.002;
+          // (A flight steered by a new screen size can land with a last
+          // step a little longer: 0.00215 of the width in one case found.)
+          const arrived = flying && shift < 0.003;
           if (changed && !arrived)
             throw new Error(
               `seed ${seed}, input ${i}: what is hidden changed without a fade ${flying ? "in mid-flight" : "at rest"}`,

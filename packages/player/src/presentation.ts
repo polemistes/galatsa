@@ -486,7 +486,7 @@ export class Presentation {
 
   /**
    * Where things are on the canvas, in world coordinates, for a map of it
-   * (the notes' map, docs/adr/XXXX-presenter-screen.md): the canvas as the
+   * (the notes' map, docs/adr/0042-presenter-screen.md): the canvas as the
    * overview shows it, each step's region (null where it shows nothing),
    * and what the screen shows now.
    */

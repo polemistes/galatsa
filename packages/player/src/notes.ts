@@ -139,13 +139,30 @@ export interface NotesOptions {
   };
 }
 
-/** The screens a host can move the presentation to (the desktop app). */
+/**
+ * The screens a host can move the presentation to (the desktop app, which
+ * sets `galatsaScreens`; docs/adr/0042-presenter-screen.md).
+ */
 export interface ScreenChoice {
+  /** Whether the machine has more than one screen, known without waiting. */
+  readonly several: boolean;
+  /**
+   * The screens. `audience` is the one the presentation is on, or would go
+   * to: the first one the program's window is not on.
+   */
   list(): Promise<
-    { id: number; name: string; width: number; height: number; current: boolean }[]
+    { id: number; name: string; width: number; height: number; audience: boolean }[]
   >;
-  /** Moves the presentation to the screen, in full screen there. */
-  show(id: number): Promise<void>;
+  /**
+   * Moves the presentation to a screen, in full screen there: the given
+   * one, or the first one the window is not on. False when there is none.
+   */
+  show(id?: number): Promise<boolean>;
+}
+
+/** The host's screens, where it can move the presentation (the desktop app). */
+export function screenChoice(): ScreenChoice | undefined {
+  return (globalThis as { galatsaScreens?: ScreenChoice }).galatsaScreens;
 }
 
 export interface NotesView {
@@ -250,7 +267,7 @@ function build(
   if (options.pictures === undefined) pictures.hidden = true;
   // The map: the canvas as the overview shows it, each slide's region and
   // what the screen shows now; a click flies there, off the path
-  // (docs/adr/XXXX-presenter-screen.md).
+  // (docs/adr/0042-presenter-screen.md).
   const mapBox = el("figure", "gn-map", root);
   const mapFrame = el("div", "gn-map-frame", mapBox);
   const mapImage = el("img", "", mapFrame);
@@ -322,8 +339,8 @@ function build(
   };
   if (options.pictures === undefined) mapImage.hidden = true;
   // The audience's screen, where the program can move the presentation
-  // (the desktop app gives `galatsaScreens`; docs/adr/XXXX-presenter-screen.md).
-  const screens = (globalThis as { galatsaScreens?: ScreenChoice }).galatsaScreens;
+  // (the desktop app gives `galatsaScreens`; docs/adr/0042-presenter-screen.md).
+  const screens = screenChoice();
   if (screens !== undefined) {
     const row = el("div", "gn-row gn-screens", root);
     const label = el("label", "gn-dim", row);
@@ -338,8 +355,7 @@ function build(
         ) as HTMLOptionElement;
         option.value = String(screen.id);
         option.textContent = `${screen.name} (${screen.width} × ${screen.height})`;
-        // The presentation goes to another screen than this one by default.
-        option.selected = !screen.current;
+        option.selected = screen.audience;
       }
     });
     button(t("notes.screen.show"), "gn-screen-show", row, () => {

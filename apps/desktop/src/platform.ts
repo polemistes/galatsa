@@ -177,15 +177,48 @@ async function openGiven(app: EditorApp, paths: readonly string[]): Promise<void
   }
 }
 
-/** Installs what the page needs before the program starts. */
-/** The screens, for the presentation's notes (`ScreenChoice` in the player). */
+/**
+ * The screens, for the presentation (`ScreenChoice` in the player). Whether
+ * there is more than one must be known the moment a presentation starts (the
+ * notes' window opens from that key press or click, or not at all), so it is
+ * asked for now and again every few seconds and when the window gets focus.
+ */
 function installScreens(): void {
+  type Screen = {
+    id: number;
+    name: string;
+    width: number;
+    height: number;
+    audience: boolean;
+  };
+  let several = false;
+  const list = async (): Promise<Screen[]> => {
+    const screens = await invoke<Screen[]>("screens");
+    several = screens.length > 1;
+    return screens;
+  };
+  const refresh = (): void => {
+    if (document.visibilityState === "visible") void list().catch(() => undefined);
+  };
+  refresh();
+  window.addEventListener("focus", refresh);
+  window.setInterval(refresh, SCREENS_MS);
   (globalThis as { galatsaScreens?: unknown }).galatsaScreens = {
-    list: () => invoke("screens"),
-    show: (id: number) => invoke("present_on", { id }),
+    get several() {
+      return several;
+    },
+    list,
+    show: (id?: number) => invoke<boolean>("present_on", { id: id ?? null }),
   };
 }
 
+/**
+ * How often the screens are counted (Claude's choice: a projector plugged in
+ * is seen within this long; the count is a quick call to the program).
+ */
+const SCREENS_MS = 3000;
+
+/** Installs what the page needs before the program starts. */
 export function installDesktop(): {
   backend: () => Promise<StorageBackend>;
   recentFiles: () => Promise<RecentFiles>;
