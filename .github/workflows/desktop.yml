@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The desktop app (docs/adr/XXXX-desktop-shell.md): its Rust crates' licences
+# The desktop app (docs/adr/0036-desktop-shell.md): its Rust crates' licences
 # and ages, and on Linux, Windows and macOS: the Rust tests (the store on the
 # file system, a writer killed mid-write), a build of the app, and the checks
 # run inside it (scripts/desktop-check.ts: the store's contract, the main
@@ -10,8 +10,7 @@ name: desktop
 
 on:
   push:
-    # f2-07a-desktop: until the workflow is on main (removed at the merge).
-    branches: [main, f2-07a-desktop]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

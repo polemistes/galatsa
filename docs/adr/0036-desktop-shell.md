@@ -1,4 +1,4 @@
-# XXXX The desktop app: the shell and the files
+# 0036 The desktop app: the shell and the files
 
 - Status: proposed
 - Date: 2026-12-02

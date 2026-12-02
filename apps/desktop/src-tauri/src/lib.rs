@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Galatsa's desktop app (docs/adr/XXXX-desktop-shell.md): the web edition's
+//! Galatsa's desktop app (docs/adr/0036-desktop-shell.md): the web edition's
 //! page in the system's web view, and what a page cannot do itself:
 //!
 //! - the store on the file system (`store.rs`), in the library folder;

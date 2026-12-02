@@ -17,7 +17,7 @@
 // The built page works without a network after the first visit, and can be
 // installed as a program (offline.ts, docs/adr/0027). In the desktop app
 // (Tauri), the same page stores on the file system and uses the system's
-// dialogs instead (@galatsa/desktop, docs/adr/XXXX-desktop-shell.md), and
+// dialogs instead (@galatsa/desktop, docs/adr/0036-desktop-shell.md), and
 // has no service worker.
 
 import { EditorApp, renderEditorUi, type Editor } from "@galatsa/editor";

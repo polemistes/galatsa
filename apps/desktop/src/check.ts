@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Checks run inside the desktop app, for scripts/desktop-check.ts and the
-// desktop workflow in GitHub (docs/adr/XXXX-desktop-shell.md). The app is
+// desktop workflow in GitHub (docs/adr/0036-desktop-shell.md). The app is
 // started with GALATSA_CHECK=<check> and GALATSA_CHECK_OUT=<file>; the result
 // is written there as JSON ({ ok, ... }), and the app ends, except after
 // "work", where the script kills it.

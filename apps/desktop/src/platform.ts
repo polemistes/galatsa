@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The web page's side of the desktop app (docs/adr/XXXX-desktop-shell.md).
+// The web page's side of the desktop app (docs/adr/0036-desktop-shell.md).
 // The page is the web edition's; when it runs in the app (Tauri), it loads
 // this module, which gives it:
 //
