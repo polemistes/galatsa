@@ -80,10 +80,23 @@
     return t("editor:versions.kind.auto");
   }
 
-  async function keep(): Promise<void> {
+  /** Runs an action with the buttons off; they come back whatever happens. */
+  async function busyWith<T>(work: () => Promise<T>): Promise<T | null> {
     busy = true;
-    const result = await session.saveVersion(name);
-    busy = false;
+    try {
+      return await work();
+    } catch (error) {
+      console.error(error);
+      status = { text: t("editor:versions.failed"), problem: true };
+      return null;
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function keep(): Promise<void> {
+    const result = await busyWith(() => session.saveVersion(name));
+    if (result === null) return;
     if (result.ok) {
       status = {
         text: t("editor:versions.saved", { name: result.version.name }),
@@ -95,9 +108,7 @@
   }
 
   async function show(version: VersionInfo): Promise<void> {
-    busy = true;
-    const snapshot = await session.readVersion(version.id);
-    busy = false;
+    const snapshot = await busyWith(() => session.readVersion(version.id));
     if (snapshot === null) {
       status = { text: t("editor:versions.unreadable"), problem: true };
       return;
@@ -108,26 +119,25 @@
   }
 
   async function copy(version: VersionInfo): Promise<void> {
-    busy = true;
     const title = doc.title();
-    const ok = await app.openVersionCopy(
-      version.id,
-      t("editor:versions.copy.title", {
-        title: title !== "" ? title : t("editor:document.untitled"),
-        when: when(version),
-      }),
+    const ok = await busyWith(() =>
+      app.openVersionCopy(
+        version.id,
+        t("editor:versions.copy.title", {
+          title: title !== "" ? title : t("editor:document.untitled"),
+          when: when(version),
+        }),
+      ),
     );
-    busy = false;
-    if (!ok) status = { text: t("editor:versions.copy.failed"), problem: true };
+    if (ok === false) status = { text: t("editor:versions.copy.failed"), problem: true };
   }
 
   async function restore(version: VersionInfo): Promise<void> {
     asking = null;
-    busy = true;
-    const result = await session.restoreVersion(version.id, (change) =>
-      editor.undo.group(change),
+    const result = await busyWith(() =>
+      session.restoreVersion(version.id, (change) => editor.undo.group(change)),
     );
-    busy = false;
+    if (result === null) return;
     if (result.ok) {
       status = {
         text: t("editor:versions.restored", { when: when(version) }),

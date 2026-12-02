@@ -15,7 +15,7 @@ The program kept the last good copy of a presentation ([0006](0006-storage.md)),
 `restoreVersion(doc, version)` makes the document show what the version shows by changes written on top of it, record by record, so the document keeps its merge identity and copies of it elsewhere still merge (section 9.3):
 
 - every element's, slide's and path's content (all but its revision and its delete marks) is set to the version's, key by key, and only what differs is written; a shared text keeps its identity (`replaceText`), so what is bound to it follows; an element's place (parent, rebase, position) is written whole when any of it changes, because undo judges a change of container against the positions the step wrote (section 10);
-- what the version shows and the document hides comes back: the record's own delete marks are taken away, as a restore does, and those of the containers above an element that the version shows too;
+- what the version shows and the document hides comes back: the record's own delete marks are taken away, as a restore does, and those of the containers above it that the version has not deleted (it shows them, or has dissolved them: a group the version had ungrouped and that was grouped again by an undo and deleted since gives its members back; found by the review);
 - what the version hides, or does not have, is removed with delete marks as a user's delete writes them;
 - records the version has and the document lacks (a tidy up removed them) are made again under their ids, in a transaction of their own and removed, as every new record is (section 10), and the local step brings back those the version shows;
 - the title, the settings and the asset descriptions the version has are set too; the document's id and lineage stay.
@@ -42,8 +42,8 @@ A version that the program takes reuses the bytes of the checkpoint it follows, 
 
 ### When the program takes one (T23)
 
-- **While the user works:** after a checkpoint, when the newest version the program took is at least ten minutes old and the document has changed since the newest version (its Yjs state vector differs).
-- **When the presentation is closed:** the state of the last checkpoint, if it has changed since the newest version. If the newest version the program took is younger than ten minutes, the new one takes its place, so the end of every session is kept and there is still at most one per ten minutes.
+- **While the user works:** after a checkpoint, when the newest version the program took is at least ten minutes old and the document has changed since the newest version. Changed is told by a fingerprint of the Yjs state: the state vector (what was added) and a checksum of the delete set (what was taken away, which the state vector does not count; the review found that a session with only deletions got no version).
+- **When the presentation is closed:** the state of the last checkpoint, if it has changed since the newest version. If the newest version the program took is younger than ten minutes, the new one takes its place, so the end of every session is kept and there is still at most one per ten minutes. It is written after the closing has made sure everything is stored, with a time limit of its own, so a store that is slow with it never makes the closing report work as not stored.
 - **Before a restore:** the presentation as it is, kind "restore", with the version restored noted. If it cannot be kept, nothing is restored.
 
 ### Which are kept (T23)
@@ -75,6 +75,9 @@ Of the versions the program took: all from the last 24 hours; the newest of each
 - "Show" is the player: it cannot show what is not on a path but the overview and moving around show the whole canvas.
 - A version taken while another tab works on the same presentation may be taken twice in the same ten minutes.
 - The time of a version is the clock of the machine that took it.
+- Versions of the kind "restore" are thinned like the automatic ones: after a day, the way back from a restore may be gone (the undo history is gone by then too).
+- Discarding changes (opening the file again in place of the stored copy, 0006) removes the stored copy and its versions with it.
+- Versions cannot be removed by hand; named ones stay until the presentation is deleted.
 
 ## Tests
 

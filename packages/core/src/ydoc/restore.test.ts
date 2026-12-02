@@ -80,6 +80,30 @@ describe("restoring a version", () => {
     expect(sameSeen(doc, version)).toBe(true);
   });
 
+  it("gives back the members of a group the version had ungrouped, deleted since", () => {
+    // Found by the review of F2-10: a container the version has dissolved
+    // (not deleted) must not keep its members under a later delete.
+    const doc = buildSampleDocument();
+    const o = seededOptions(7);
+    const undo = createUndoManager(doc);
+    const shape = { type: "galatsa.shapes/shape", size: { w: 10, h: 10 } };
+    const a = ops.addElement(doc, { ...shape, x: 5, y: 5 }, o);
+    const b = ops.addElement(doc, { ...shape, x: 50, y: 5 }, o);
+    undo.stopCapturing();
+    const g = ops.group(doc, [a, b], o);
+    undo.stopCapturing();
+    ops.dissolve(doc, g, o);
+    undo.stopCapturing();
+    const version = toSnapshot(doc);
+    undo.undo();
+    undo.stopCapturing();
+    ops.deleteElements(doc, [g], o);
+    undo.stopCapturing();
+    expect(Object.keys(seen(toSnapshot(doc)).elements)).not.toContain(a);
+    undo.group(() => restoreVersion(doc, version, o));
+    expect(sameSeen(doc, version)).toBe(true);
+  });
+
   it("changes nothing when the document is the version", () => {
     const doc = buildSampleDocument();
     const before = Y.encodeStateVector(doc);
@@ -155,5 +179,6 @@ describe("restoring any version, after random work by three users", () => {
     // and a delete of that container to write again: rare, and only from
     // users working at once (6 of 1000 seeds when this was written).
     expect(excused).toBeLessThan(Math.max(2, SEEDS / 50));
-  });
+    // About 0.1 s a seed on the development machine; room for a slow one.
+  }, 30_000 + SEEDS * 500);
 });

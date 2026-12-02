@@ -6,7 +6,7 @@
 
 import type { DocumentSnapshot } from "@galatsa/core";
 import { purgeSnapshot } from "@galatsa/core";
-import { addAsset, addElement, moveElement, toSnapshot } from "@galatsa/core/ydoc";
+import { addAsset, addElement, moveElement, roots, toSnapshot } from "@galatsa/core/ydoc";
 import { jsonEquals } from "@galatsa/core";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
@@ -42,7 +42,7 @@ function version(at: number, kind: VersionInfo["kind"] = "auto", size = 1): Vers
     title: "",
     size,
     restored: null,
-    stateVector: String(at),
+    fingerprint: String(at),
   };
 }
 
@@ -127,6 +127,19 @@ describe("versions while working", () => {
     expect(list[0]!.id).not.toBe(two[0]!.id);
     expect(list[0]!.at - two[0]!.at).toBeLessThan(AUTO_VERSION_MS);
     expect(jsonEquals(seen((await s2.readVersion(list[0]!.id))!), seen(end))).toBe(true);
+  });
+
+  it("takes one when something was only taken away (the state vector does not count it)", async () => {
+    const { p, s } = await work();
+    const box = addBox(s.doc);
+    await p.scheduler.advance(40_000);
+    expect(await s.versions()).toHaveLength(1);
+    await p.scheduler.advance(20 * MINUTE);
+    // A delete that only takes away (undo of an addition removes the item).
+    const map = roots(s.doc).elements.get(box)!;
+    s.doc.transact(() => map.delete("name"));
+    await p.scheduler.advance(40_000);
+    expect(await s.versions()).toHaveLength(2);
   });
 
   it("takes none when nothing changed since the newest", async () => {

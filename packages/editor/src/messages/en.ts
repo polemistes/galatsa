@@ -436,6 +436,7 @@ export default {
   "versions.restore.cancel": "Cancel",
   "versions.restored":
     "The presentation is what it was {when}. The version from just before is at the top of the list.",
+  "versions.failed": "That did not work. The presentation has not been changed.",
   "versions.close": "Close",
   "assets.open": "Image files in the presentation …",
   "assets.open.description":

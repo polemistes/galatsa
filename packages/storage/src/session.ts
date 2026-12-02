@@ -9,7 +9,6 @@ import {
   lineageOf,
   restoreVersion as restoreDocumentVersion,
   roots,
-  toBase64,
   toSnapshot,
   type RestoreSummary,
 } from "@galatsa/core/ydoc";
@@ -64,6 +63,7 @@ import {
 } from "./notices.ts";
 import {
   AUTO_VERSION_MS,
+  documentFingerprint,
   listVersions,
   readVersion,
   removeVersions,
@@ -88,7 +88,7 @@ export type RestoreResult =
 interface Checkpointed {
   encoded: EncodedCheckpoint;
   state: Uint8Array;
-  stateVector: string;
+  fingerprint: string;
 }
 
 /**
@@ -728,10 +728,7 @@ export class StorageSession {
           } catch {
             // What matters is that every change is in the journal.
           }
-          const flushed = await this.flush();
-          // The end of the session is kept as a version (T23).
-          await this.#autoVersion(true);
-          return flushed;
+          return this.flush();
         })(),
         this.#ctx.timing.closeWait,
       );
@@ -743,6 +740,12 @@ export class StorageSession {
       problem = autosaveProblem(error);
     }
     if (problem && !options.evenIfUnstored) return { ok: false, closed: false, problem };
+    // The end of the session is kept as a version (T23); a store that is slow
+    // with it does not make the closing look as if the work were not stored.
+    if (!problem)
+      await this.#within(this.#autoVersion(true), this.#ctx.timing.storeWait).catch(
+        () => undefined,
+      );
     this.#closed = true;
     for (const detach of this.#detach) detach();
     this.#detach = [];
@@ -826,7 +829,7 @@ export class StorageSession {
     restored: string | null = null,
   ): Promise<VersionInfo> {
     const state = Y.encodeStateAsUpdate(this.doc);
-    const stateVector = toBase64(Y.encodeStateVector(this.doc));
+    const fingerprint = documentFingerprint(this.doc);
     const title = roots(this.doc).meta.get("title");
     return this.#inVersions(async () => {
       const encoded = await this.#encode(state);
@@ -836,7 +839,7 @@ export class StorageSession {
         name,
         title: typeof title === "string" ? title : "",
         restored,
-        stateVector,
+        fingerprint,
         encoded,
         state,
         session: this.id,
@@ -869,14 +872,13 @@ export class StorageSession {
       return;
     // At closing, only the state the last checkpoint holds (the journal has
     // everything after it, and the document changed since only if that failed).
-    if (closing && checkpointed.stateVector !== toBase64(Y.encodeStateVector(this.doc)))
-      return;
+    if (closing && checkpointed.fingerprint !== documentFingerprint(this.doc)) return;
     const title = roots(this.doc).meta.get("title");
     await this.#inVersions(async () => {
       const list = await listVersions(this.#ctx.backend, this.slot, at);
       const newestAuto = list.find((v) => v.kind !== "named") ?? null;
       this.#newestAuto = newestAuto?.at ?? null;
-      if (list[0]?.stateVector === checkpointed.stateVector) return;
+      if (list[0]?.fingerprint === checkpointed.fingerprint) return;
       const young = newestAuto !== null && at - newestAuto.at < AUTO_VERSION_MS;
       if (young && (!closing || newestAuto.kind !== "auto")) return;
       const info = await writeVersion(this.#ctx.backend, this.slot, {
@@ -884,7 +886,7 @@ export class StorageSession {
         kind: "auto",
         name: "",
         title: typeof title === "string" ? title : "",
-        stateVector: checkpointed.stateVector,
+        fingerprint: checkpointed.fingerprint,
         encoded: checkpointed.encoded,
         state: checkpointed.state,
         session: this.id,
@@ -1307,7 +1309,7 @@ export class StorageSession {
         }
         // The state and the list of what it holds, taken together.
         const state = Y.encodeStateAsUpdate(this.doc);
-        const stateVector = toBase64(Y.encodeStateVector(this.doc));
+        const fingerprint = documentFingerprint(this.doc);
         const includes = [...this.#absorbed].sort();
         const changes = this.#changes;
         const encoded = await this.#encode(state);
@@ -1350,7 +1352,7 @@ export class StorageSession {
         for (const entry of merged.baseIncludes) this.#absorbed.delete(entry);
         for (const entry of damaged) this.#skipped.delete(entry);
         await this.#writeInfo();
-        this.#checkpointed = { encoded, state, stateVector };
+        this.#checkpointed = { encoded, state, fingerprint };
         await this.#autoVersion(false);
         break;
       }

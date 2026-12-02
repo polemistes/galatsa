@@ -317,8 +317,9 @@ export function restoreVersion(
     }
 
     // What the version shows comes back: the record's own marks go (as a
-    // restore takes them away), and so do those of the containers above an
-    // element that the version shows too.
+    // restore takes them away), and so do those of the containers above it
+    // that the version has not deleted (it may show them, or have dissolved
+    // them).
     const now = new Resolver(yLookup(doc));
     for (const kind of KINDS) {
       for (const id of Object.keys(want[kind])) {
@@ -335,7 +336,15 @@ export function restoreVersion(
         }
         if (!now.isDeleted(id as ElementId)) continue;
         for (const deleter of now.deleters(id as ElementId)) {
-          if (deleter.root !== id && !shownInVersion("elements", deleter.root)) continue;
+          // A container the version has deleted too is left so (the case
+          // restoreVersion's comment names); one it has only dissolved, or
+          // shows, gives its members back.
+          if (
+            deleter.root !== id &&
+            Object.hasOwn(want.elements, deleter.root) &&
+            wantResolver.isDeleted(deleter.root)
+          )
+            continue;
           const container = r.elements.get(deleter.root);
           if (container instanceof Y.Map && clearMarks(container)) summary.restored++;
         }

@@ -15,7 +15,9 @@
 // first when a version is removed. Content without a description is left over
 // from a write that stopped, and goes when the versions are listed.
 
-import { toSnapshot } from "@galatsa/core/ydoc";
+import { toBase64, toSnapshot } from "@galatsa/core/ydoc";
+import { crc32 } from "@galatsa/format";
+import * as Y from "yjs";
 import type { DocumentSnapshot } from "@galatsa/core";
 import type { StorageBackend } from "./backend.ts";
 import { frameCheckpoint, loadCheckpoint, type EncodedCheckpoint } from "./checkpoint.ts";
@@ -42,8 +44,11 @@ export interface VersionInfo {
   size: number;
   /** For "restore": the version that was restored after it was taken. */
   restored: string | null;
-  /** The document's Yjs state vector then (base64): to tell whether it has changed since. */
-  stateVector: string;
+  /**
+   * What the document's Yjs state was then, in short (`documentFingerprint`):
+   * to tell whether it has changed since.
+   */
+  fingerprint: string;
 }
 
 export const versionKeys = {
@@ -83,7 +88,7 @@ function decodeInfo(id: string, bytes: Uint8Array | undefined): VersionInfo | nu
       title: typeof raw["title"] === "string" ? raw["title"] : "",
       size: raw["size"],
       restored: typeof raw["restored"] === "string" ? raw["restored"] : null,
-      stateVector: typeof raw["stateVector"] === "string" ? raw["stateVector"] : "",
+      fingerprint: typeof raw["fingerprint"] === "string" ? raw["fingerprint"] : "",
     };
   } catch {
     return null;
@@ -146,7 +151,7 @@ export interface NewVersion {
   name: string;
   title: string;
   restored?: string | null;
-  stateVector: string;
+  fingerprint: string;
   /** The document's checkpoint file, and its Yjs state (kept only if the file cannot hold it). */
   encoded: EncodedCheckpoint;
   state: Uint8Array;
@@ -187,7 +192,7 @@ export async function writeVersion(
     title: version.title,
     size: data.length,
     restored: version.restored ?? null,
-    stateVector: version.stateVector,
+    fingerprint: version.fingerprint,
   };
   const stored = {
     at: info.at,
@@ -196,7 +201,7 @@ export async function writeVersion(
     title: info.title,
     size: info.size,
     restored: info.restored,
-    stateVector: info.stateVector,
+    fingerprint: info.fingerprint,
   };
   if (!(await backend.create(versionKeys.info(slot, id), encodeJson(stored)))) {
     // A random id that is taken: nothing of ours is under it but the content.
@@ -303,4 +308,16 @@ export function versionsToRemove(
     room -= kept[i]!.size;
   }
   return [...remove];
+}
+
+/**
+ * What a document's Yjs state is, in short: its state vector (what was
+ * added) and a checksum of its delete set (what was taken away, which the
+ * state vector does not count). Equal for equal states; a change of either
+ * changes it.
+ */
+export function documentFingerprint(doc: Y.Doc): string {
+  const added = toBase64(Y.encodeStateVector(doc));
+  const removed = crc32(Y.encodeSnapshot(Y.snapshot(doc))).toString(36);
+  return `${added}.${removed}`;
 }

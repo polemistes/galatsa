@@ -434,6 +434,7 @@ export default {
   "versions.restore.cancel": "Avbryt",
   "versions.restored":
     "Presentasjonen er slik den var {when}. Utgaven fra like før ligger øverst i lista.",
+  "versions.failed": "Det gikk ikke. Presentasjonen er ikke endret.",
   "versions.close": "Lukk",
   "assets.open": "Bildefiler i presentasjonen …",
   "assets.open.description":
