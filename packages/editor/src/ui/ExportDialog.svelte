@@ -296,13 +296,16 @@
     <p role="status" data-id="export-ready">
       {now.phase === "saving"
         ? t("editor:export.saving")
-        : t("editor:export.ready", {
+        : t(now.count > 1 ? "editor:export.ready.files" : "editor:export.ready", {
             name: now.fileName ?? "",
             size: sizeText(now.size ?? 0, editor.i18n),
+            count: now.count,
           })}
     </p>
     {#if now.phase === "ready"}
-      <p class="detail">{t("editor:export.ready.save")}</p>
+      <p class="detail">
+        {t(now.count > 1 ? "editor:export.ready.saveFiles" : "editor:export.ready.save")}
+      </p>
     {/if}
     {#if now.problem !== null}
       <p class="problem" role="alert">{t(now.problem.message, now.problem.values)}</p>

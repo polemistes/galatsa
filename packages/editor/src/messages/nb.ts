@@ -351,5 +351,11 @@ export default {
   "export.size.bytes": "{size} byte",
   "export.size.kb": "{size} kB",
   "export.size.mb": "{size} MB",
+  "export.ready.files": "De {count} filene til «{name}» er klare ({size}).",
+  "export.ready.saveFiles": "Velg hvor de skal lagres.",
+  "export.savedFolder": "Eksporterte {count} filer til mappa «{name}».",
+  "export.fileType.zip": "ZIP-fil",
+  "export.zipTooLarge":
+    "Filene er til sammen for store for en ZIP-fil (høyst 4 GB). Eksporter færre eller mindre bildefiler.",
   "search.exporter": "Eksport",
 };

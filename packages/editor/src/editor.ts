@@ -187,7 +187,7 @@ export interface EditorOptions {
    */
   readonly exportOptions?: Pick<
     ExportHost,
-    "pickTarget" | "renderOptions" | "noRenderer"
+    "pickTarget" | "pickFolder" | "renderOptions" | "noRenderer"
   >;
 }
 
