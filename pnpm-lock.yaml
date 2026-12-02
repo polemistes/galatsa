@@ -293,6 +293,9 @@ importers:
       '@galatsa/extension-shape':
         specifier: workspace:*
         version: link:../../packages/extensions/shape
+      '@galatsa/extension-share-copy':
+        specifier: workspace:*
+        version: link:../../packages/extensions/share-copy
       '@galatsa/extension-text':
         specifier: workspace:*
         version: link:../../packages/extensions/text
@@ -682,6 +685,31 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
+
+  packages/extensions/share-copy:
+    dependencies:
+      '@galatsa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@galatsa/extension-api':
+        specifier: workspace:*
+        version: link:../../extension-api
+      '@galatsa/format':
+        specifier: workspace:*
+        version: link:../../format
+      '@galatsa/i18n':
+        specifier: workspace:*
+        version: link:../../i18n
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
+      yjs:
+        specifier: 13.6.33
+        version: 13.6.33
 
   packages/extensions/text:
     dependencies:

@@ -37,6 +37,7 @@ import {
   type ExportScope,
   type ExportScopeKind,
   type ImportResult,
+  type ReducedQuality,
 } from "./transfer.ts";
 
 /** A new element for a fragment, positioned in the fragment's common space. */
@@ -162,6 +163,18 @@ export function prepareSnapshotExport(
         ? {
             version: (id: AssetId, version: AssetVersion) =>
               allowed.has(id) ? assets.version!(id, version) : Promise.resolve(undefined),
+          }
+        : {}),
+      ...(assets.reduced !== undefined
+        ? {
+            reduced: (
+              id: AssetId,
+              info: { mediaType: string; width: number; height: number },
+              level: ReducedQuality,
+            ) =>
+              allowed.has(id)
+                ? assets.reduced!(id, info, level)
+                : Promise.resolve(undefined),
           }
         : {}),
     },

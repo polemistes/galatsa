@@ -9,8 +9,9 @@ export default {
     "Lagre hele presentasjonen som én HTML-fil som åpnes i en nettleser, uten Galatsa og uten nett",
   "file-type": "HTML-fil",
   images: "Bildefiler",
-  "images.reduced": "Forminsket (mindre fil)",
-  "images.full": "Full kvalitet (også originalene)",
+  "images.full": "Full kvalitet (originalene)",
+  "images.optimized": "Optimalisert (skarpt på store skjermer)",
+  "images.small": "Liten (skarpt på en bærbar)",
   "notice.missing":
     "{count, plural, one {# utgave av en bildefil kunne ikke leses og mangler i fila.} other {# utgaver av bildefiler kunne ikke leses og mangler i fila.}}",
   "notice.no-fonts":
