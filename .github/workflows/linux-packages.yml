@@ -28,8 +28,9 @@ permissions:
   contents: read
 
 concurrency:
-  # A fixed name: called from release.yml, github.workflow is the caller's.
-  group: linux-packages-${{ github.ref }}
+  # Called from release.yml, github.workflow is the caller's: the release
+  # gets a group of its own, so a push to main does not cancel its packages.
+  group: linux-packages-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
