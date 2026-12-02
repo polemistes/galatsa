@@ -14,3 +14,7 @@ PLAN.md
 idenotat.md
 CLAUDE.md
 LICENSE
+
+# The desktop app's generated files and Rust build output
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/target/

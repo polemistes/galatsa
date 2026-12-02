@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The licence check of the desktop app's Rust crates (cargo-deny,
+# https://embarkstudios.github.io/cargo-deny/): everything here is shipped
+# in the app, so every crate's licence must allow it to be distributed under
+# GPL-3.0-or-later (the project's rule L4, as for the npm packages in
+# scripts/check-licenses.ts). Run: cargo deny check licenses
+
+[graph]
+all-features = false
+
+[licenses]
+# Licences that allow distribution under GPL-3.0-or-later. MPL-2.0 allows it
+# through its section 3.3 (secondary licences); Apache-2.0 is compatible with
+# GPLv3 (not with GPLv2).
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "GPL-3.0-or-later",
+  "ISC",
+  "LGPL-2.1-or-later",
+  "MIT",
+  "MIT-0",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+
+[advisories]
+# Advisories need the network and change daily; they are not this check.
+ignore = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

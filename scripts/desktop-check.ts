@@ -61,7 +61,10 @@ async function result(run: Run): Promise<Record<string, unknown>> {
       }
     }
     if (run.child.exitCode !== null && !existsSync(run.out))
-      return { ok: false, error: `the app ended (${run.child.exitCode}) without a result` };
+      return {
+        ok: false,
+        error: `the app ended (${run.child.exitCode}) without a result`,
+      };
     await new Promise((done) => setTimeout(done, 200));
   }
   return { ok: false, error: "no result in time" };
@@ -74,7 +77,10 @@ async function ended(child: ChildProcess): Promise<void> {
 
 const failures: string[] = [];
 
-async function check(name: string, body: (data: string) => Promise<Record<string, unknown>>) {
+async function check(
+  name: string,
+  body: (data: string) => Promise<Record<string, unknown>>,
+) {
   const data = mkdtempSync(join(tmpdir(), `galatsa-desktop-${name}-`));
   const began = Date.now();
   let outcome: Record<string, unknown>;
@@ -84,7 +90,9 @@ async function check(name: string, body: (data: string) => Promise<Record<string
     outcome = { ok: false, error: String(error) };
   }
   const seconds = ((Date.now() - began) / 1000).toFixed(1);
-  console.log(`${outcome["ok"] === true ? "ok  " : "FAIL"} ${name} (${seconds} s) ${JSON.stringify(outcome)}`);
+  console.log(
+    `${outcome["ok"] === true ? "ok  " : "FAIL"} ${name} (${seconds} s) ${JSON.stringify(outcome)}`,
+  );
   if (outcome["ok"] !== true) failures.push(name);
   rmSync(data, { recursive: true, force: true, maxRetries: 5 });
 }

@@ -45,7 +45,7 @@ export function desktopBackend(): StorageBackend {
         return bytesOf(await invoke("store_read", undefined, keyed(key)));
       } catch (error) {
         if (error === "absent") return undefined;
-        throw new Error(String(error));
+        throw new Error(String(error), { cause: error });
       }
     },
     async list(prefix) {
@@ -77,7 +77,9 @@ export function pathTarget(path: string): FileTarget {
       return bytesOf(await invoke("file_read", { path }));
     },
     async write(bytes: Uint8Array) {
-      await invoke("file_write", bytes, { headers: { "x-path": encodeURIComponent(path) } });
+      await invoke("file_write", bytes, {
+        headers: { "x-path": encodeURIComponent(path) },
+      });
     },
     async writeBlob(blob: Blob) {
       await invoke("file_write", new Uint8Array(await blob.arrayBuffer()), {
@@ -131,10 +133,13 @@ function installFullscreen(): void {
     configurable: true,
     get: () => true,
   });
-  Element.prototype.requestFullscreen = async function (this: Element) {
+  const enter = async (asking: Element): Promise<void> => {
     await invoke("set_fullscreen", { on: true });
-    element = this;
+    element = asking;
     changed();
+  };
+  Element.prototype.requestFullscreen = function (this: Element) {
+    return enter(this);
   };
   Document.prototype.exitFullscreen = async function () {
     if (element === null) return;

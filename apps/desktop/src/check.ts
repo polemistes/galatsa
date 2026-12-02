@@ -57,7 +57,14 @@ async function makePresentation(app: EditorApp, words: string): Promise<void> {
     rect: { x: 0, y: 0, w: 1600, h: 900 },
     style: "rect",
   }) as string;
-  run("galatsa.text/insert", { x: 100, y: 100, w: 1200, scale: 1, parent: frame, text: words });
+  run("galatsa.text/insert", {
+    x: 100,
+    y: 100,
+    w: 1200,
+    scale: 1,
+    parent: frame,
+    text: words,
+  });
   run("galatsa.routes/add-stops-from-elements", { ids: [frame] });
 }
 

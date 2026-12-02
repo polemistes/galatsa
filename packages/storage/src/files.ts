@@ -206,7 +206,11 @@ const CANCEL_GRACE_MS = 1000;
  */
 export interface FilePickers {
   open(typeLabel: string): Promise<FileSource | FileTarget | null>;
-  save(suggestedName: string, typeLabel: string, type?: SaveFileType): Promise<FileTarget | null>;
+  save(
+    suggestedName: string,
+    typeLabel: string,
+    type?: SaveFileType,
+  ): Promise<FileTarget | null>;
 }
 
 let platformPickers: FilePickers | null = null;
@@ -221,7 +225,6 @@ export function canSaveInPlace(): boolean {
   if (platformPickers !== null) return true;
   return typeof (globalThis as PickerWindow).showSaveFilePicker === "function";
 }
-
 
 /**
  * Lets the user pick a presentation to open. Uses the File System Access API
@@ -279,7 +282,8 @@ export async function pickFileToSave(
   typeLabel: string,
   type?: SaveFileType,
 ): Promise<FileTarget | null> {
-  if (platformPickers !== null) return platformPickers.save(suggestedName, typeLabel, type);
+  if (platformPickers !== null)
+    return platformPickers.save(suggestedName, typeLabel, type);
   const w = globalThis as PickerWindow;
   if (typeof w.showSaveFilePicker === "function") {
     try {
