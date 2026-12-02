@@ -66,6 +66,7 @@ jobs:
           strip --strip-unneeded stage/usr/bin/galatsa
           tar -C stage -czf "out/galatsa-$VERSION-files.tar.gz" usr
           cp apps/desktop/src-tauri/target/release/galatsa out/galatsa
+          cp -r apps/web/dist/licenses out/licenses
           sh apps/desktop/packaging/portable-linux/make-portable.sh \
             apps/desktop/src-tauri/target/release/galatsa out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -97,7 +98,10 @@ jobs:
           name: linux-build
           path: out
       - name: Build the package
-        run: sh apps/desktop/packaging/deb/build-deb.sh out/galatsa "$VERSION" deb
+        run: |
+          # The fonts' licences, which the web edition's build makes.
+          mkdir -p apps/web/dist && cp -r out/licenses apps/web/dist/licenses
+          sh apps/desktop/packaging/deb/build-deb.sh out/galatsa "$VERSION" deb
       - name: lintian
         run: lintian --fail-on error --info deb/*.deb
       - name: Install it
