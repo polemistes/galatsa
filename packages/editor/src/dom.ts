@@ -30,6 +30,7 @@ import type { I18n } from "@galatsa/i18n";
 import { wheelAction } from "@galatsa/player";
 import type { Editor, PointerInput } from "./editor.ts";
 import {
+  FRAGMENT_MIME,
   readClipboard,
   readClipboardText,
   type ClipboardFile,
@@ -358,15 +359,33 @@ export function mountEditor(
       : editor.clipboardPaste(readClipboard(withItemFiles(data))),
   );
 
-  // Files dropped on the canvas: imported where they are dropped.
+  // Files dropped on the canvas: imported where they are dropped. Elements
+  // dragged from the program (a reusable, docs/adr/0044) are pasted there.
   const hasFiles = (e: DragEvent): boolean =>
     e.dataTransfer !== null && [...e.dataTransfer.types].includes("Files");
+  const hasFragment = (e: DragEvent): boolean =>
+    e.dataTransfer !== null && [...e.dataTransfer.types].includes(FRAGMENT_MIME);
   on("dragover", (e) => {
+    if (hasFragment(e) && editor.inputEnabled) {
+      e.preventDefault();
+      e.dataTransfer!.dropEffect = "copy";
+      return;
+    }
     if (!hasFiles(e) || !editor.canImport || !editor.inputEnabled) return;
     e.preventDefault();
     e.dataTransfer!.dropEffect = "copy";
   });
   on("drop", (e) => {
+    if (hasFragment(e)) {
+      e.preventDefault();
+      surface.focus({ preventScroll: true });
+      const rect = surface.getBoundingClientRect();
+      editor.clipboardPaste(readClipboard(e.dataTransfer!), {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      });
+      return;
+    }
     if (!hasFiles(e) || !editor.canImport) return;
     e.preventDefault();
     const files = filesOf(e.dataTransfer!);

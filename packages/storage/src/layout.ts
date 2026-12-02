@@ -10,6 +10,7 @@
 //   doc/<slot>/p/<asset id>/<w>x<h>.<ext>  reduced versions of image assets (previews.ts)
 //   doc/<slot>/s/<session>          one record per session that has the document open
 //   doc/<slot>/thumb                a small picture of the document, for the library
+//   doc/<slot>/lib                  where the library keeps it: folder, tags, template (JSON)
 
 export const DOC_PREFIX = "doc/";
 const GEN_DIGITS = 10;
@@ -30,6 +31,7 @@ export const keys = {
   sessions: (slot: string) => `${DOC_PREFIX}${slot}/s/`,
   session: (slot: string, id: string) => `${DOC_PREFIX}${slot}/s/${id}`,
   thumbnail: (slot: string) => `${DOC_PREFIX}${slot}/thumb`,
+  library: (slot: string) => `${DOC_PREFIX}${slot}/lib`,
 };
 
 /** The generation of a checkpoint key, or NaN. */
@@ -48,6 +50,8 @@ export interface SlotKeys {
   assets: string[];
   /** A picture of the document is stored (`doc/<slot>/thumb`). */
   thumbnail: boolean;
+  /** The library keeps a record of it (`doc/<slot>/lib`). */
+  library: boolean;
 }
 
 export function groupKeys(all: readonly string[]): Map<string, SlotKeys> {
@@ -66,11 +70,13 @@ export function groupKeys(all: readonly string[]): Map<string, SlotKeys> {
         sessions: [],
         assets: [],
         thumbnail: false,
+        library: false,
       };
       slots.set(slot, entry);
     }
     if (parts.length === 2 && parts[1] === "info") entry.info = true;
     else if (parts.length === 2 && parts[1] === "thumb") entry.thumbnail = true;
+    else if (parts.length === 2 && parts[1] === "lib") entry.library = true;
     else if (parts.length === 3 && parts[1] === "cp") {
       const generation = generationOf(key);
       if (Number.isFinite(generation)) entry.checkpoints.push(generation);
@@ -113,6 +119,58 @@ export interface SlotInfo {
    * null where it is not known (described by an earlier version).
    */
   empty: boolean | null;
+}
+
+/**
+ * Where the library keeps a document (docs/adr/0044-library-part-2.md): its
+ * folder, its tags and whether it is a template. Written only by the
+ * library, never by a session, so a document open elsewhere cannot write
+ * over it.
+ */
+export interface LibraryInfo {
+  /** The folder's name; "" for none (the top). */
+  folder: string;
+  /** Tags, each once, in the order given. */
+  tags: string[];
+  /** A template: listed with the templates, and "New from template" copies it. */
+  template: boolean;
+}
+
+export const NO_LIBRARY_INFO: LibraryInfo = { folder: "", tags: [], template: false };
+
+/** The longest folder name or tag kept (Claude's choice: longer is not a name). */
+export const LIBRARY_NAME_MAX = 100;
+
+/** A folder name or tag as it is kept: trimmed, inner space made one, cut at LIBRARY_NAME_MAX. */
+export function libraryName(text: string): string {
+  return text.replace(/\s+/gu, " ").trim().slice(0, LIBRARY_NAME_MAX).trim();
+}
+
+/** Tags as they are kept: names, the empty left out, each once (ignoring case). */
+export function libraryTags(tags: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const tag of tags) {
+    const name = libraryName(tag);
+    const key = name.toLocaleLowerCase();
+    if (name === "" || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out;
+}
+
+/** Reads a library record; a missing or damaged one reads as none. */
+export function decodeLibraryInfo(bytes: Uint8Array | undefined): LibraryInfo {
+  const raw = parseObject(bytes);
+  if (!raw) return { ...NO_LIBRARY_INFO, tags: [] };
+  return {
+    folder: typeof raw["folder"] === "string" ? libraryName(raw["folder"]) : "",
+    tags: Array.isArray(raw["tags"])
+      ? libraryTags(raw["tags"].filter((t): t is string => typeof t === "string"))
+      : [],
+    template: raw["template"] === true,
+  };
 }
 
 /** A session's record: what a later start needs to know if the session dies. */

@@ -8,6 +8,7 @@
   here without a change. Every button has a tooltip with its shortcut.
 -->
 <script lang="ts">
+  import { REUSABLES_PANEL } from "../reusables.ts";
   import { VERSIONS_DIALOG } from "../versions.ts";
   import { pickFileToOpen } from "@galatsa/storage";
   import { tick } from "svelte";
@@ -294,6 +295,16 @@
         <Icon path={ICONS["save-as"]!} />
       </button>
     {/if}
+    <button
+      type="button"
+      data-id="editor/reusables"
+      title={t("editor:reusables.open")}
+      aria-label={t("editor:reusables.open")}
+      disabled={busy}
+      onclick={() => editor.services.panels.open(REUSABLES_PANEL)}
+    >
+      <Icon path={ICONS["reusables"]!} />
+    </button>
     <button
       type="button"
       data-id="editor/versions"

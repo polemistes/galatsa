@@ -42,3 +42,4 @@ Thumbs.db
 # Development plan, kept in its own private repository
 PLAN.md
 plan/
+/release/
