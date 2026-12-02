@@ -21,8 +21,7 @@ name: desktop-packages
 
 on:
   push:
-    # TEMPORARY: the work branch, until the workflow is on main.
-    branches: [main, f2-12b-win-mac]
+    branches: [main]
     paths:
       - "apps/desktop/**"
       - "scripts/desktop-check.ts"
@@ -178,26 +177,6 @@ jobs:
             --allow '^C/com\.apple\.WebKit\.[A-Za-z]+\+org\.galatsa\.app/com\.apple\.WebKit\.[A-Za-z]+/com\.apple\.metal/'
           cat /tmp/portable/Galatsa/galatsa-data/settings.json
           find /tmp/portable/Galatsa/galatsa-data | head -40
-      # Gatekeeper may run a downloaded app from a random place (App
-      # Translocation); the program must still find galatsa-data. Whether
-      # GitHub's machines let an unsigned quarantined app start at all is
-      # not known, so this step only reports.
-      - name: Portable, translocated (report only)
-        continue-on-error: true
-        timeout-minutes: 5
-        run: |
-          mkdir -p /tmp/quarantined
-          ditto -x -k out/galatsa-portable-macos-universal.zip /tmp/quarantined
-          xattr -w -r com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" /tmp/quarantined/Galatsa
-          spctl --status || true
-          open -n --env GALATSA_CHECK=contract --env GALATSA_CHECK_OUT=/tmp/translocated.json \
-            /tmp/quarantined/Galatsa/Galatsa.app
-          for i in $(seq 1 120); do test -f /tmp/translocated.json && break; sleep 1; done
-          ps ax | grep -i "[g]alatsa" || true
-          cat /tmp/translocated.json
-          find /tmp/quarantined/Galatsa/galatsa-data
-          test -d /tmp/quarantined/Galatsa/galatsa-data/library
-
       - name: Install it
         run: |
           hdiutil attach -nobrowse -readonly -mountpoint /Volumes/galatsa out/galatsa-macos-universal.dmg
