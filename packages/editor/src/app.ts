@@ -4,7 +4,7 @@
 // with checkpoints built in a worker), the recovery offers at start
 // (docs/adr/0006, section 7.1), opening a document, the editor over it, and
 // the Svelte interface for panels and the storage dialogs; the start page
-// with the stored presentations (docs/adr/XXXX-library.md).
+// with the stored presentations (docs/adr/0033-library.md).
 
 import type { AssetId } from "@galatsa/core";
 import type { ContributionId, Mode } from "@galatsa/extension-api";

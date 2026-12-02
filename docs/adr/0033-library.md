@@ -1,4 +1,4 @@
-# XXXX The start page and the library, part 1
+# 0033 The start page and the library, part 1
 
 - Status: proposed
 - Date: 2026-12-02

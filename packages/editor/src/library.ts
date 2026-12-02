@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What the start page ("My presentations", docs/adr/XXXX-library.md) says of
+// What the start page ("My presentations", docs/adr/0033-library.md) says of
 // each stored presentation: its name, whether it is saved to a file, and
 // whether it matches a search. The page itself is ui/LibraryPage.svelte.
 

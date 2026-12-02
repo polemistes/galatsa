@@ -3,7 +3,7 @@
   The toolbar (docs/adr/0016): the tools, inserting a picture from a file,
   undo and redo, the commands that ask for a button (`toolbar`), opening and
   saving a presentation file, the start page with the stored presentations
-  (docs/adr/XXXX-library.md), and the settings. Built from the extension host
+  (docs/adr/0033-library.md), and the settings. Built from the extension host
   and the command registry (toolbar.ts), so what other extensions add appears
   here without a change. Every button has a tooltip with its shortcut.
 -->

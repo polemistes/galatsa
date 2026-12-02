@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The start page, "My presentations" (docs/adr/XXXX-library.md): every
+  The start page, "My presentations" (docs/adr/0033-library.md): every
   stored presentation with its picture, name, when it last changed and
   whether it is saved as a file, listed from the descriptions and pictures
   alone, without opening any. Open, new, rename, duplicate, delete (asked
@@ -97,7 +97,7 @@
   }
 
   async function start(): Promise<void> {
-    // Presentations nothing was ever added to go first (docs/adr/XXXX-library.md).
+    // Presentations nothing was ever added to go first (docs/adr/0033-library.md).
     await library.tidy().catch(() => []);
     await refresh();
     persisted = await isStoragePersisted();

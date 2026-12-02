@@ -3,7 +3,7 @@
 // Files opened or saved lately, where the program can keep a way back to them:
 // in a browser with the File System Access API, the file handles, which
 // IndexedDB can hold. Elsewhere there is no such list. See
-// docs/adr/XXXX-library.md.
+// docs/adr/0033-library.md.
 
 /** A file the user opened or saved lately. */
 export interface RecentFile {

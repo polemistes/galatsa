@@ -9,7 +9,7 @@
   section 7.1), extensions that were not loaded, and shortcut conflicts; the
   quick guide, and on an empty canvas an offer to read it (docs/adr/0029); the
   export dialog (docs/adr/0031-export.md); the start page with the stored
-  presentations (docs/adr/XXXX-library.md). The
+  presentations (docs/adr/0033-library.md). The
   canvas lies between the columns, under none of them.
 -->
 <script lang="ts">

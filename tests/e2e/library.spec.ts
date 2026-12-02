@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The start page, "My presentations" (docs/adr/XXXX-library.md), on the
+// The start page, "My presentations" (docs/adr/0033-library.md), on the
 // development page as a user meets it: the stored presentations with their
 // pictures, names and whether they are saved as files; going there from an
 // open presentation and back; a new presentation that is left unused is

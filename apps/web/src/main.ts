@@ -77,7 +77,7 @@ const ready = EditorApp.start({
     const reopened = await reopenNoted(storage);
     if (reopened !== null) return reopened;
     const scene = params.get("scene");
-    // The start page, when the store has presentations (docs/adr/XXXX-library.md);
+    // The start page, when the store has presentations (docs/adr/0033-library.md);
     // any `scene` starts in a presentation (the tests and measurements do).
     if (scene === null) {
       await storage.tidy().catch(() => []);

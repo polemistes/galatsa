@@ -2,7 +2,7 @@
 //
 // Starting without `scene` lands on the start page ("My presentations") when
 // the browser stores presentations, and in a new presentation otherwise
-// (docs/adr/XXXX-library.md). Tests that want a presentation either way use
+// (docs/adr/0033-library.md). Tests that want a presentation either way use
 // `presentationReady`.
 
 import { expect, type Page } from "@playwright/test";

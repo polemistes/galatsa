@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The picture of a presentation that the start page shows (docs/adr/XXXX-library.md):
+// The picture of a presentation that the start page shows (docs/adr/0033-library.md):
 // all the content of the canvas, drawn by the editor's renderer with
 // `renderRegion` into a small JPEG and kept in the store with the presentation
 // (`StorageSession.putThumbnail`), so that the start page lists presentations

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The library over the store (the start page, docs/adr/XXXX-library.md):
+// The library over the store (the start page, docs/adr/0033-library.md):
 // listing without opening, pictures, renaming, duplicating as an independent
 // copy, deleting, tidying away unused documents, and a file opened again.
 
