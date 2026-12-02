@@ -13,7 +13,12 @@ import {
   type ExportAssets,
 } from "@galatsa/extension-api/editing";
 import type { AssetPreview, PreviewFacts, PreviewMediaType } from "@galatsa/format";
-import { makeImagePreviews, measureImage, previewSizes, reduceImage } from "@galatsa/renderer";
+import {
+  makeImagePreviews,
+  measureImage,
+  previewSizes,
+  reduceImage,
+} from "@galatsa/renderer";
 
 /** What the editor needs of the storage session for assets. */
 export interface AssetAccess {

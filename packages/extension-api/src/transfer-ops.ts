@@ -171,7 +171,10 @@ export function prepareSnapshotExport(
               id: AssetId,
               info: { mediaType: string; width: number; height: number },
               level: ReducedQuality,
-            ) => (allowed.has(id) ? assets.reduced!(id, info, level) : Promise.resolve(undefined)),
+            ) =>
+              allowed.has(id)
+                ? assets.reduced!(id, info, level)
+                : Promise.resolve(undefined),
           }
         : {}),
     },

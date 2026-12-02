@@ -123,12 +123,28 @@
             {t(exporter.definition.label)}
           </button>
         {/each}
+        <button
+          type="button"
+          role="menuitem"
+          tabindex="-1"
+          class="separated"
+          data-id="editor/assets"
+          onclick={() => {
+            open = false;
+            editor.run(SHELL.assets);
+          }}
+        >
+          {t("editor:assets.open")}
+        </button>
       </div>
     {/if}
   </div>
 {/if}
 
 <style>
+  .separated {
+    border-top: 1px solid var(--galatsa-border, #e2e8f0);
+  }
   .export {
     position: relative;
     display: flex;

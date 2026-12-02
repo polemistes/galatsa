@@ -105,7 +105,9 @@ function assets(fail = false): ExportAssets {
               bytes: new Uint8Array(level === "small" ? 5 : 6).fill(9),
               mediaType: "image/webp",
               width: level === "small" ? 1280 : 2560,
-              height: Math.round((info.height * (level === "small" ? 1280 : 2560)) / info.width),
+              height: Math.round(
+                (info.height * (level === "small" ? 1280 : 2560)) / info.width,
+              ),
             }
           : undefined,
       ),

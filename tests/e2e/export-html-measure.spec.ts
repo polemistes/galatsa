@@ -93,12 +93,20 @@ test("200 image files of 3000 x 2000 exported as one HTML file: memory, size, ti
   await page.waitForTimeout(20_000);
   const idle = browserMemory();
 
-  for (const quality of ["Optimised (sharp on large screens)", "Small (sharp on a laptop)", "Full quality (the originals)"]) {
+  for (const quality of [
+    "Optimised (sharp on large screens)",
+    "Small (sharp on a laptop)",
+    "Full quality (the originals)",
+  ]) {
     await page.locator('[data-id="editor/export-menu"]').click();
     await page.getByRole("menuitem", { name: "Presentation as an HTML file" }).click();
     const box = page.getByRole("dialog", { name: "Export" });
     await box.locator('[data-option="images"] select').selectOption({ label: quality });
-    const name = quality.startsWith("Optimised") ? "optimized" : quality.startsWith("Small") ? "small" : "full";
+    const name = quality.startsWith("Optimised")
+      ? "optimized"
+      : quality.startsWith("Small")
+        ? "small"
+        : "full";
     await box.locator('[data-id="export-file-name"]').fill(name);
     let peak = idle ?? 0;
     const sampler = setInterval(() => {

@@ -409,4 +409,24 @@ export default {
     "The browser did not promise to keep them. Save the presentations that matter as files.",
   "library.persist.granted":
     "The browser has promised to keep the presentations stored here.",
+  "assets.open": "Image files in the presentation …",
+  "assets.open.description":
+    "See what takes room in the file, and tidy away what is not used",
+  "assets.title": "Image files in the presentation",
+  "assets.empty": "The presentation has no image files.",
+  "assets.total": "{count, plural, one {# file} other {# files}}, {size} in all.",
+  "assets.column.name": "File",
+  "assets.column.size": "Size",
+  "assets.column.pixels": "Pixels",
+  "assets.column.used": "Shown by",
+  "assets.used": "{count, plural, =0 {not used} one {# element} other {# elements}}",
+  "assets.unnamed": "Without a name",
+  "assets.tidy": "Tidy up …",
+  "assets.tidy.explain":
+    "Tidying up removes deleted content and the image files nothing uses, for good. It cannot be undone, and undo forgets what came before.",
+  "assets.tidy.confirm": "Tidy up",
+  "assets.tidy.cancel": "Cancel",
+  "assets.tidy.done":
+    "{assets, plural, =0 {No image files} one {# image file} other {# image files}} and {elements, plural, =0 {no deleted elements} one {# deleted element} other {# deleted elements}} were removed.",
+  "assets.close": "Close",
 };

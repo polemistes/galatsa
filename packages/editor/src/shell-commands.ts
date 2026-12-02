@@ -26,6 +26,7 @@
 // root space: deep in a frame, root-space numbers lose the precision the
 // element needs (docs/adr/0009).
 
+import { ASSETS_DIALOG } from "./assets-panel.ts";
 import {
   FRAME_TYPE,
   GROUP_TYPE,
@@ -67,6 +68,7 @@ export const SHELL = {
   save: `${SHELL_EXTENSION}/save`,
   guide: `${SHELL_EXTENSION}/guide`,
   export: `${SHELL_EXTENSION}/export`,
+  assets: `${SHELL_EXTENSION}/assets`,
 } as const;
 
 /**
@@ -398,6 +400,19 @@ const guide = defineCommand<unknown, void>({
   },
 });
 
+/** Opens the list of the presentation's image files (docs/adr/XXXX-file-size.md). */
+const assetsCommand = defineCommand<unknown, void>({
+  name: "assets",
+  label: label("assets.open"),
+  description: label("assets.open.description"),
+  quick: true,
+  undoable: false,
+  search: true,
+  execute(ctx) {
+    ctx.services.panels.open(ASSETS_DIALOG);
+  },
+});
+
 /**
  * Opens the export dialog (docs/adr/0031-export.md), with what an
  * `ExportRequest` asks for (an exporter, a slide); not an undo step. The
@@ -426,6 +441,14 @@ export const shellViewExtension = defineViewExtension({
 export const shellExtension: EditExtension = defineEditExtension({
   view: shellViewExtension,
   contributes: {
-    commands: [search, save, exportCommand, guide, unlockAll, setPlacement],
+    commands: [
+      search,
+      save,
+      exportCommand,
+      assetsCommand,
+      guide,
+      unlockAll,
+      setPlacement,
+    ],
   },
 });

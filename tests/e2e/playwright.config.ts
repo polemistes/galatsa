@@ -103,6 +103,7 @@ export default defineConfig({
         "library.spec.ts",
         "export-images.spec.ts",
         "export-html.spec.ts",
+        "file-size.spec.ts",
       ],
       use: { ...devices["Desktop Firefox"] },
     },

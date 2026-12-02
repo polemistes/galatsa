@@ -133,7 +133,12 @@ export async function imagePartsFor(
     if (info === undefined || info.external !== undefined) continue;
     if (!IMAGE_MEDIA_TYPES.includes(info.mediaType)) continue;
     const { width, height } = info;
-    if (typeof width !== "number" || typeof height !== "number" || width < 1 || height < 1)
+    if (
+      typeof width !== "number" ||
+      typeof height !== "number" ||
+      width < 1 ||
+      height < 1
+    )
       continue;
     const original = (): void => {
       out.push({
@@ -166,7 +171,11 @@ export async function imagePartsFor(
       out.push({
         asset,
         source: { kind: "version", version },
-        level: { mediaType: version.mediaType, width: version.width, height: version.height },
+        level: {
+          mediaType: version.mediaType,
+          width: version.width,
+          height: version.height,
+        },
       });
     if (quality === "full") {
       original();
@@ -178,7 +187,11 @@ export async function imagePartsFor(
     }
     let made: ReducedImage | undefined;
     try {
-      made = await assets.reduced(asset, { mediaType: info.mediaType, width, height }, quality);
+      made = await assets.reduced(
+        asset,
+        { mediaType: info.mediaType, width, height },
+        quality,
+      );
     } catch {
       made = undefined;
     }
@@ -188,7 +201,9 @@ export async function imagePartsFor(
         asset,
         source: {
           kind: "reduced",
-          blob: new Blob([made.bytes as Uint8Array<ArrayBuffer>], { type: made.mediaType }),
+          blob: new Blob([made.bytes as Uint8Array<ArrayBuffer>], {
+            type: made.mediaType,
+          }),
         },
         level: { mediaType: made.mediaType, width: made.width, height: made.height },
       });
