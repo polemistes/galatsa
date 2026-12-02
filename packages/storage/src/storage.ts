@@ -542,8 +542,12 @@ export class DocumentStorage implements PresentationLibrary {
         // Described before the program noted emptiness: only one never
         // changed is looked into, and that is small.
         if (info.changedAt !== info.createdAt || entry.keys.journal.length > 0) continue;
-        if (!(await this.#isEmpty(document.slot).catch(() => false))) continue;
       }
+      // The description alone is not trusted: it is written after a
+      // checkpoint, and a session may close with its work only in the journal
+      // when that checkpoint failed. What the document holds decides. A
+      // document is looked into once; an empty one then goes.
+      if (!(await this.#isEmpty(document.slot).catch(() => false))) continue;
       if (await this.#removeSlot(document.slot).catch(() => false))
         removed.push(document.slot);
     }

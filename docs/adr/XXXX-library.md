@@ -23,7 +23,7 @@ The program could not show what the browser stores ([0027](0027-the-web-edition-
 | Browser  | `list()`, 200 | 200 pictures | Start page with every picture, from the page load |
 | -------- | ------------- | ------------ | ------------------------------------------------- |
 | Chromium | 13 ms         | 10 ms        | 0.5 s                                             |
-| Firefox  | FF_LIST       | FF_PICTURES  | FF_SHOWN                                          |
+| Firefox  | 10 ms         | 8 ms         | 0.9 s                                             |
 
 The test fails above 5 seconds for the listing and the pictures together: a tripwire against a listing that starts opening presentations, not a measured limit.
 

@@ -237,6 +237,27 @@ describe("tidying", () => {
     await strip(worked.slot);
     expect(await p.storage.tidy()).toEqual([old.slot]);
   });
+
+  it("keeps a document whose description wrongly says it is empty", async () => {
+    // The description is written after a checkpoint; when that checkpoint
+    // failed, a closed session leaves its work in the journal under a stale
+    // description.
+    const m = machine();
+    const p = program(m);
+    const worked = await p.storage.create();
+    addBox(worked.doc);
+    await worked.close();
+    const backend = m.store.backend();
+    const info = JSON.parse(
+      new TextDecoder().decode(await backend.read(keys.info(worked.slot))),
+    );
+    await backend.write(
+      keys.info(worked.slot),
+      new TextEncoder().encode(JSON.stringify({ ...info, empty: true })),
+    );
+    expect(await p.storage.tidy()).toEqual([]);
+    expect((await p.storage.list()).map((d) => d.slot)).toEqual([worked.slot]);
+  });
 });
 
 describe("opening a file again", () => {

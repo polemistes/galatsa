@@ -29,6 +29,7 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { OFFLINE_PORT } from "./playwright.config.ts";
+import { presentationReady } from "./start-page";
 
 const ORIGIN = `http://localhost:${OFFLINE_PORT}`;
 const BASE = `${ORIGIN}/galatsa/`;
@@ -219,13 +220,12 @@ async function elementTypes(page: Page): Promise<string[]> {
   });
 }
 
-/** Waits until the editor shows a presentation. */
+/**
+ * Waits until the editor shows a presentation; from the start page (the
+ * store has presentations), a new one.
+ */
 async function editorReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
-    null,
-    { timeout: 90_000 },
-  );
+  await presentationReady(page);
   await expect(page.locator(".galatsa-canvas")).toBeVisible();
 }
 
