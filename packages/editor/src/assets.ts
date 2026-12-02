@@ -7,8 +7,8 @@
 // original until it is that large on screen.
 
 import type { AssetId, AssetInfo } from "@galatsa/core";
-import type { AssetStore } from "@galatsa/extension-api/editing";
-import type { AssetPreview, PreviewFacts } from "@galatsa/format";
+import type { AssetStore, ExportAssets } from "@galatsa/extension-api/editing";
+import type { AssetPreview, PreviewFacts, PreviewMediaType } from "@galatsa/format";
 import { makeImagePreviews, measureImage, previewSizes } from "@galatsa/renderer";
 
 /** What the editor needs of the storage session for assets. */
@@ -112,7 +112,7 @@ export function sessionAssetStore(
   access: AssetAccess,
   make?: PreviewMaker,
   measure: ImageMeasurer = measureImage,
-): AssetStore {
+): AssetStore & Required<Pick<ExportAssets, "versions" | "version">> {
   return {
     async put(bytes, given) {
       const id = await access.putAsset(bytes);
@@ -136,5 +136,20 @@ export function sessionAssetStore(
       return { id, info };
     },
     get: (id) => access.getAsset(id),
+    // For exports that carry the reduced versions (the HTML file, F2-03).
+    async versions(id) {
+      const facts = await access.previewFacts(id);
+      return [...facts].sort((a, b) => a.width * a.height - b.width * b.height);
+    },
+    version(id, version) {
+      const type = version.mediaType;
+      if (type !== "image/webp" && type !== "image/png" && type !== "image/jpeg")
+        return Promise.resolve(undefined);
+      return access.getPreview(id, {
+        width: version.width,
+        height: version.height,
+        mediaType: type satisfies PreviewMediaType,
+      });
+    },
   };
 }
