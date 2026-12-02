@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The standalone player: a page that carries a presentation (data.ts) and
 // this script shows it, with no editor, no storage of documents, no service

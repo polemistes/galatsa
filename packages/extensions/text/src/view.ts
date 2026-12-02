@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // @galatsa/extension-text/view: the viewing part of the text extension, what
 // the renderer and the player need to draw text boxes. Nothing reachable from

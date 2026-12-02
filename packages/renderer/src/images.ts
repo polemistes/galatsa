@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Image levels of detail. Every image comes in stored versions (reduced-size
 // copies made when the image was added, and the original), smallest first. The

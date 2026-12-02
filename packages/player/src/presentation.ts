@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // A presentation: a route of stops played through the camera. The state is
 // small: the route, the stop that was shown last, the stop the camera is on

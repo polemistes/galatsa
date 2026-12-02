@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Stops and routes: the sequence a route plays, the region each stop shows, and
 // which elements are hidden at each position. Section 6 of

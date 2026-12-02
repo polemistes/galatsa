@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Text of the player in English (namespace "player"). The keys keep the names
 // in the code (route, stop); the text uses the words of the interface (path,

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Paths as element types build them (in their local box), and how they reach the
 // canvas. Every point is mapped to device pixels here, in float64, with the

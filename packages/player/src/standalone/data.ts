@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The presentation a page carries for the standalone player: the document
 // for sharing (docs/adr/0001, section 5.8) as JSON, the image files and the

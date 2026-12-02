@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // What a shape kind is. Every shape is an element of one type,
 // "galatsa.shape/shape", whose data names its kind; a kind is a plain object

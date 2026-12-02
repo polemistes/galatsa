@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Steering a running transition onto a goal that moved a little: the screen
 // changed size (the stop is fitted again), or the document changed the stop

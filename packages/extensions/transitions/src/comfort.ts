@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Comfort settings as the user stores them, the system's "reduce motion"
 // setting, and the presenter's toggle during a presentation, combined into the

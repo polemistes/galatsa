@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The camera of a presentation: at rest, on its way to a stop along a
 // transition, or coming to rest while the presenter moves it. Every transition

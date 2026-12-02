@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The viewing host: loads the viewing parts of extensions in dependency order,
 // checks them, activates them, and offers element types and transitions to the

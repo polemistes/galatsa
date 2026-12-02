@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Bracket: an open outline along the box's left edge, opening to the right, as
 // "{", "(" or "[" in its box; turned, it brackets things from any side. The

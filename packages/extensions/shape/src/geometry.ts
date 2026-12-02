@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Geometry of outlines, so that a shape kind only has to draw its outline and
 // gets hit testing and bounds for free: a path that records what a kind

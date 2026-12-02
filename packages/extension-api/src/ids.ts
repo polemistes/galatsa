@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Ids, modes, labels and the version of the extension interface. See
 // docs/adr/0005-extension-interface.md, section 2.

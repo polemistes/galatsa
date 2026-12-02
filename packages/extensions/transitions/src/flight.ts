@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The camera path of J. J. van Wijk and W. A. A. Nuij, "Smooth and efficient
 // zooming and panning" (2003, https://vanwijk.win.tue.nl/zoompan.pdf).

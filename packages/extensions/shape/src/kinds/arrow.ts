@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Arrow: a line drawn from point to point, as the line kind is, with an
 // arrowhead at the end, at the start, at both or at neither. The shaft is

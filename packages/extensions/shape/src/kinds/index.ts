@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The shape kinds the shape extension offers, in the order of its menus and
 // toolbar. A new kind is one file in this folder, listed here (README.md).

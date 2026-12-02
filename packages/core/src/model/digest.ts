@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The digest of a revision: what a delete mark stores for each record it lists
 // (section 5.5 of docs/adr/0001-document-model-and-file-format.md). Revisions are

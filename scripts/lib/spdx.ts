@@ -14,6 +14,17 @@ export function spdxIdentifier(license: string): string {
 /** The tag for the program's license, GPL-3.0-or-later. */
 export const SPDX_IDENTIFIER = spdxIdentifier(PROGRAM_LICENSE);
 
+/**
+ * The Galatsa Player Exception (LICENSES/AdditionRef-Galatsa-Player-exception-1.0.txt),
+ * an additional permission under section 7 of the GPL for the files of the player
+ * that an exported presentation carries. A user-defined addition in the SPDX 3.0
+ * license expression grammar ("AdditionRef-"), since it is not on the SPDX list.
+ */
+export const PLAYER_EXCEPTION = "AdditionRef-Galatsa-Player-exception-1.0";
+
+/** The program's license with the player exception, as the player's files name it. */
+export const PLAYER_LICENSE = `${PROGRAM_LICENSE} WITH ${PLAYER_EXCEPTION}`;
+
 type CommentStyle = "line" | "block" | "html";
 
 /** Comment style used by each extension that must carry the header. Keys are lowercase. */
@@ -66,12 +77,34 @@ export function hasSpdxHeader(path: string, content: string): boolean {
   }
 
   const firstLine = (text.split("\n", 1)[0] ?? "").replace(/\r$/, "");
-  return firstLine === expectedHeader(path);
+  return (
+    firstLine === expectedHeader(path) ||
+    // The player's files: the program's license with the player exception.
+    (licenseForPath(path) === PROGRAM_LICENSE && firstLine === playerHeader(path))
+  );
+}
+
+/**
+ * Whether a file carries the player exception in its header: every source file
+ * that an exported presentation carries must (scripts/lib/viewer-bundle.test.ts).
+ */
+export function hasPlayerException(path: string, content: string): boolean {
+  const text = content.startsWith("\uFEFF") ? content.slice(1) : content;
+  const firstLine = (text.split("\n", 1)[0] ?? "").replace(/\r$/, "");
+  return firstLine === playerHeader(path);
+}
+
+/** The header line of a file of the player, with the exception. */
+export function playerHeader(path: string): string {
+  return headerLine(path, spdxIdentifier(PLAYER_LICENSE));
 }
 
 /** The header line a file at this path must start with. */
 export function expectedHeader(path: string): string {
-  const identifier = spdxIdentifier(licenseForPath(path));
+  return headerLine(path, spdxIdentifier(licenseForPath(path)));
+}
+
+function headerLine(path: string, identifier: string): string {
   switch (STYLES.get(extensionOf(path))) {
     case "block":
       return `/* ${identifier} */`;

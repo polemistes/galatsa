@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The player in a page: the stage, the keyboard, clickers, the mouse and
 // touch, full screen, the laser pointer, the black screen, the list of stops

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Clicks of the mouse in a presentation: a single click goes on in the
 // route, a double click zooms, and a double click never goes on. The first

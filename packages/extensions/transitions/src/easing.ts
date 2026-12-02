@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The speed profile of a flight: the camera speeds up smoothly, moves at a
 // steady speed, and slows down smoothly, with the stop mirroring the start.

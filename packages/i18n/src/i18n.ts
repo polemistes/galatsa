@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The translation runtime: holds the current language and the registered bundles,
 // looks up and formats messages, and tells subscribers when the language changes.

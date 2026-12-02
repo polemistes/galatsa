@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The DrawContext of docs/adr/0005 (section 3.3) over Canvas 2D. Element types
 // draw in their local box; this object holds the box's matrix to device pixels

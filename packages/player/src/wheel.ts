@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // What a wheel event does to the view, the same in the editor and in a
 // presentation. The program does not guess whether a wheel event comes from a

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // The part of the Canvas 2D API the renderer uses. CanvasRenderingContext2D and
 // OffscreenCanvasRenderingContext2D both have it; tests use a recording stand-in.

@@ -21,10 +21,12 @@
 // names of classes (Yjs's UndoManager, the editor's CommandRegistry) are
 // still there to be found.
 
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { build, type Rolldown } from "vite";
 import { describe, expect, it } from "vitest";
 import { workspaceConfig } from "../../vite.shared.ts";
+import { hasPlayerException, PLAYER_LICENSE } from "./spdx.ts";
 
 const root = join(import.meta.dirname, "..", "..");
 const API = join(root, "packages/extension-api/src");
@@ -76,7 +78,9 @@ async function bundle(entry: string, minify = false): Promise<string> {
 }
 
 /** The standalone player as packages/player/vite.config.ts builds it, minified or not. */
-async function standalone(minify: boolean): Promise<{ code: string; chunks: number }> {
+async function standalone(
+  minify: boolean,
+): Promise<{ code: string; chunks: number; modules: string[] }> {
   const result = await build({
     configFile: join(root, "packages/player/vite.config.ts"),
     root: join(root, "packages/player"),
@@ -86,7 +90,39 @@ async function standalone(minify: boolean): Promise<{ code: string; chunks: numb
   const outputs = (
     Array.isArray(result) ? result : [result]
   ) as Rolldown.RolldownOutput[];
-  return { code: codeOf(result), chunks: outputs.flatMap((o) => o.output).length };
+  const output = outputs.flatMap((o) => o.output);
+  return {
+    code: codeOf(result),
+    chunks: output.length,
+    modules: output.flatMap((chunk) => ("moduleIds" in chunk ? chunk.moduleIds : [])),
+  };
+}
+
+/**
+ * Licences of code from others that the exported presentation may carry: those
+ * that ask for nothing, not even a notice, so that the file can be given on
+ * under any terms (the player exception). Code under a licence that asks for
+ * its notice to go with every copy (MIT, BSD) would need that notice in the
+ * exported file first.
+ */
+const LICENCES_FOR_EXPORT: readonly string[] = ["CC0-1.0", "0BSD", "Unlicense"];
+
+/** The licence of the npm package a file in node_modules belongs to. */
+function packageLicence(file: string): { name: string; license: string } {
+  let dir = dirname(file);
+  while (dir !== dirname(dir)) {
+    const manifest = join(dir, "package.json");
+    if (existsSync(manifest)) {
+      const json = JSON.parse(readFileSync(manifest, "utf8")) as {
+        name?: string;
+        license?: string;
+      };
+      if (typeof json.name === "string")
+        return { name: json.name, license: String(json.license ?? "") };
+    }
+    dir = dirname(dir);
+  }
+  return { name: file, license: "" };
 }
 
 /** Marks of code that only editing needs. */
@@ -248,6 +284,36 @@ describe("viewer bundle", () => {
     expect(code).not.toContain("<!--");
     console.info(`standalone player: ${code.length} bytes minified`);
     expect(code.length).toBeLessThan(STANDALONE_CEILING);
+  }, 60_000);
+
+  it("carries only files under the player exception, and code of others that asks for nothing", async () => {
+    // Every source file of ours in the exported presentation's player names
+    // the exception (LICENSES/AdditionRef-Galatsa-Player-exception-1.0.txt);
+    // a file that is new in the bundle fails here until it does.
+    const { modules } = await standalone(false);
+    const ours: string[] = [];
+    const theirs: string[] = [];
+    const unmarked: string[] = [];
+    for (const id of modules) {
+      const file = id.split("?")[0]!;
+      const path = relative(root, file).split(sep).join("/");
+      if (path.split("/").includes("node_modules")) {
+        const { name, license } = packageLicence(file);
+        theirs.push(`${name} (${license})`);
+        expect(LICENCES_FOR_EXPORT, `${name}: ${license}`).toContain(license);
+      } else {
+        // Nothing but files of the repository (no code a build tool adds).
+        expect(path.startsWith("packages/"), id).toBe(true);
+        ours.push(path);
+        if (!hasPlayerException(path, readFileSync(file, "utf8"))) unmarked.push(path);
+      }
+    }
+    expect(unmarked, `files without "${PLAYER_LICENSE}"`).toEqual([]);
+    expect(ours.length).toBeGreaterThan(50);
+    expect(ours).toContain("packages/player/src/standalone/main.ts");
+    console.info(
+      `standalone player: ${ours.length} files of ours, others: ${[...new Set(theirs)].join(", ")}`,
+    );
   }, 60_000);
 
   it("is much smaller than the editing entry with the same extensions", async () => {

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Rich text as the renderer reads it: text content (a plain string, or the JSON
 // form of a Y.Text, a delta of runs with attributes) split into paragraphs of

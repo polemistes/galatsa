@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // What the renderer reads from the document, and nothing more. The renderer never
 // sees Yjs: it reads the resolved document through this interface, which the

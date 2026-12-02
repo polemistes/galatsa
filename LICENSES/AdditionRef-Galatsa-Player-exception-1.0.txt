@@ -1,0 +1,56 @@
+GALATSA PLAYER EXCEPTION
+Version 1.0
+
+Copyright (C) 2026 the Galatsa authors
+
+This Galatsa Player Exception ("Exception") is an additional permission
+under section 7 of the GNU General Public License, version 3 ("GPLv3").
+It applies to a given file only if that file carries a notice saying that
+it is governed by GPLv3, or any later version, with this Exception.
+
+0. Definitions.
+
+"The Player" means the files of Galatsa that carry such a notice.
+
+"A Presentation" means what a user has made or put together with Galatsa:
+text, pictures, drawings, media and other data, and the way they are
+arranged and shown.
+
+"An Exported Presentation" means a file, or a set of files made to be
+used together, that
+  (a) was produced by using Galatsa, or a modified version of Galatsa,
+      to export a Presentation;
+  (b) contains that Presentation together with a copy of the Player, in
+      whole or in part and in any form ("the Embedded Player"); and
+  (c) contains the Embedded Player in order to show that Presentation.
+
+1. Grant of additional permission.
+
+You have permission to propagate and convey an Exported Presentation
+under terms of your choice, even if doing so would otherwise violate the
+terms of GPLv3. In particular:
+  (a) GPLv3 does not apply to a Presentation because it is combined with
+      the Embedded Player in an Exported Presentation; and
+  (b) you need not give a copy of GPLv3, or the Corresponding Source of
+      the Embedded Player, to those who receive an Exported Presentation.
+
+2. What this Exception does not cover.
+
+  (a) The Player itself remains under GPLv3. If you convey the Player, or
+      a work based on it, in any other way than as the Embedded Player of
+      an Exported Presentation (for example on its own, as part of a
+      program for making, editing or showing presentations, or taken out
+      of an Exported Presentation), GPLv3 applies in full.
+  (b) A file with which its user can show Presentations other than the
+      one it contains is not an Exported Presentation.
+  (c) This Exception gives permission for the Player only. Other material
+      in an Exported Presentation, such as fonts, remains under its own
+      licence terms.
+  (d) This Exception does not invalidate any other reason why a file
+      might be covered by GPLv3.
+
+3. Modified versions.
+
+If you modify the Player, you may extend this Exception to your version,
+but you are not obligated to do so. If you do not wish to do so, delete
+the notice of this Exception from your version.
