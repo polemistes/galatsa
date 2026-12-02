@@ -156,10 +156,17 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         const { measure } = await import("./measure.ts");
         const made = (await measure(app, { quiet: true, images: 10 }))!;
         const peak = made["peakBytes"];
+        const samples = (made["samples"] as unknown[]).length;
+        const problem = made["problem"] ?? null;
+        // A figure, or (where the web view's processes cannot be found, as
+        // on a CI Mac) the reason there is none.
         await report({
-          ok: typeof peak === "number" && peak > 0,
-          peakMiB: Math.round((peak as number) / 2 ** 20),
-          samples: (made["samples"] as unknown[]).length,
+          ok:
+            samples > 0 &&
+            ((typeof peak === "number" && peak > 0) || typeof problem === "string"),
+          peakMiB: typeof peak === "number" ? Math.round(peak / 2 ** 20) : null,
+          samples,
+          problem,
         });
         return;
       }
