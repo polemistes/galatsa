@@ -209,6 +209,7 @@ function installScreens(): void {
     },
     list,
     show: (id?: number) => invoke<boolean>("present_on", { id: id ?? null }),
+    back: () => invoke<void>("set_fullscreen", { on: false }),
   };
 }
 

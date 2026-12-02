@@ -158,6 +158,8 @@ export interface ScreenChoice {
    * one, or the first one the window is not on. False when there is none.
    */
   show(id?: number): Promise<boolean>;
+  /** Out of full screen, and back where the window was before `show`. */
+  back(): Promise<void>;
 }
 
 /** The host's screens, where it can move the presentation (the desktop app). */

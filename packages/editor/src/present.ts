@@ -39,7 +39,6 @@ export function presentEditor(
   ended: () => void,
   settings: UserSettings,
 ): MountedPlayer {
-  const doc = editor.doc;
   // With more than one screen (the desktop app knows), the presentation goes
   // to the other screen in full screen, and the notes open on this one (T22,
   // docs/adr/0042-presenter-screen.md). The screen is asked for first, so the
@@ -47,6 +46,25 @@ export function presentEditor(
   const screens = screenChoice();
   const elsewhere = screens?.several === true;
   if (elsewhere) void screens.show().catch(() => undefined);
+  try {
+    return start(editor, parent, i18n, request, ended, settings, elsewhere);
+  } catch (error) {
+    // It did not start: the window goes back.
+    if (elsewhere) void screens.back().catch(() => undefined);
+    throw error;
+  }
+}
+
+function start(
+  editor: Editor,
+  parent: HTMLElement,
+  i18n: I18n,
+  request: PresentationRequest,
+  ended: () => void,
+  settings: UserSettings,
+  elsewhere: boolean,
+): MountedPlayer {
+  const doc = editor.doc;
   return mountPlayer(parent, {
     host: editor.host,
     i18n,
