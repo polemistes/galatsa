@@ -27,6 +27,9 @@
   } from "../user-settings.ts";
   import { BACKGROUND_DIALOG } from "../background.ts";
   import AssetsDialog from "./AssetsDialog.svelte";
+  import ReusablesPanel from "./ReusablesPanel.svelte";
+  import TakeFromDialog from "./TakeFromDialog.svelte";
+  import { REUSABLES_PANEL, TAKE_FROM_DIALOG } from "../reusables.ts";
   import BackgroundDialog from "./BackgroundDialog.svelte";
   import CommandSearch from "./CommandSearch.svelte";
   import { ASSETS_DIALOG } from "../assets-panel.ts";
@@ -150,6 +153,18 @@
     );
   });
   const assetsOpen = $derived(assetsDialog?.current ?? false);
+
+  // The reusables and taking from another presentation (docs/adr/0044), through the panel service.
+  const libraryPanels = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(panelChanges(editor), () => ({
+      reusables: editor.services.panels.isOpen(REUSABLES_PANEL),
+      takeFrom: editor.services.panels.isOpen(TAKE_FROM_DIALOG),
+    }));
+  });
+  const reusablesOpen = $derived(libraryPanels?.current.reusables ?? false);
+  const takeFromOpen = $derived(libraryPanels?.current.takeFrom ?? false);
 
   // The command search, opened by "Search for a command" (Mod+K, and its
   // button) through the panel service (docs/adr/0026).
@@ -433,6 +448,30 @@
       {editor}
       onclose={() => {
         editor.services.panels.close(ASSETS_DIALOG);
+        editor.focusCanvas();
+      }}
+    />
+  {/if}
+  {#if reusablesOpen && shellEditor !== null && appState.document !== null}
+    {@const editor = shellEditor}
+    <ReusablesPanel
+      {app}
+      {editor}
+      document={appState.document}
+      onclose={() => {
+        editor.services.panels.close(REUSABLES_PANEL);
+        editor.focusCanvas();
+      }}
+    />
+  {/if}
+  {#if takeFromOpen && shellEditor !== null && appState.document !== null}
+    {@const editor = shellEditor}
+    <TakeFromDialog
+      {app}
+      {editor}
+      document={appState.document}
+      onclose={() => {
+        editor.services.panels.close(TAKE_FROM_DIALOG);
         editor.focusCanvas();
       }}
     />
