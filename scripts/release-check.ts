@@ -28,7 +28,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 
 /** What a release has: one file of each kind. */
 const KINDS: readonly { name: string; match: RegExp }[] = [
@@ -94,7 +94,9 @@ function maintainerAddress(root: string): string | null {
 }
 
 /** Unpacks an archive into `into`; false for a kind that is not opened here. */
-function unpack(file: string, into: string): boolean {
+function unpack(path: string, into: string): boolean {
+  // Absolute: the Fedora package is unpacked from inside `into`.
+  const file = resolve(path);
   mkdirSync(into, { recursive: true });
   if (file.endsWith(".zip")) sh("unzip", ["-q", "-o", file, "-d", into]);
   else if (file.endsWith(".tar.gz")) sh("tar", ["-xzf", file, "-C", into]);
