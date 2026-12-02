@@ -400,6 +400,7 @@ export default {
   "library.tags": "Tags",
   "library.tagsLabel": "Tags (separated by commas)",
   "library.file": "Folder and tags …",
+  "library.fileSave": "Save",
   "library.fileFailed": "The folder and tags of “{name}” could not be saved.",
   "library.duplicateFailed": "“{name}” could not be duplicated.",
   "library.delete": "Delete",

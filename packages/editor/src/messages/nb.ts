@@ -398,6 +398,7 @@ export default {
   "library.tags": "Merkelapper",
   "library.tagsLabel": "Merkelapper (skilt med komma)",
   "library.file": "Mappe og merkelapper …",
+  "library.fileSave": "Lagre",
   "library.fileFailed": "Mappe og merkelapper for «{name}» kunne ikke lagres.",
   "library.duplicateFailed": "«{name}» kunne ikke dupliseres.",
   "library.delete": "Slett",

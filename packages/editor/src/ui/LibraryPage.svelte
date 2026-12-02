@@ -536,7 +536,7 @@
               <input type="text" data-id="filing-tags" bind:value={filing.tags} />
             </label>
             <div class="row">
-              <button type="submit">{t("editor:library.renameSave")}</button>
+              <button type="submit">{t("editor:library.fileSave")}</button>
               <button type="button" onclick={() => (filing = null)}>
                 {t("editor:library.renameCancel")}
               </button>
