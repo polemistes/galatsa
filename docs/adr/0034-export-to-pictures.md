@@ -42,6 +42,8 @@ Additive, in `@galatsa/extension-api/editing`: `ExporterDefinition.output?: "fil
 
 ## Tests
 
+The comparison of an exported slide with the presentation's picture runs in Chromium and Firefox; Playwright's WebKit draws the presentation at its screen's size whatever the window, and the comparison at that size runs out of time there.
+
 - `export.test.ts`: the PNG and JPEG writers read back (bands of any height, alpha, refusals), the IJG table scaling, and the exporters' plans for each scope and one-at-a-time.
 - `export-files.test.ts`: a set saved as a folder (nothing overwritten, a failed save removed) and as a ZIP read back.
 - `tests/e2e/export-images.spec.ts` (Chromium, Firefox; WebKit in GitHub): an exported picture equals the screen of the same view within the threshold the screenshot tests use; JPG in one piece and in bands; every slide of a path; the poster 20 000 pixels wide.
