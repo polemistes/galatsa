@@ -16,6 +16,7 @@
 
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
+import { presentationReady, startPageShown } from "./start-page";
 
 const URL = `http://localhost:${WEB_PORT}/?lang=en`;
 
@@ -48,12 +49,9 @@ function collect(page: Page): string[] {
   return errors;
 }
 
+/** Waits for a presentation; from the start page, a new one. */
 async function editorReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    () => Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
-    null,
-    { timeout: 90_000 },
-  );
+  await presentationReady(page);
 }
 
 /** The live elements, by type, place and data, and the number of live stops. */
@@ -127,15 +125,17 @@ test("a tab that stopped leaves its work, offered at the next start: Not now, th
   // The tab goes without the program closing the presentation.
   await first.page.close({ runBeforeUnload: false });
 
-  // The next start offers it. "Not now": a new, empty presentation.
+  // The next start offers it. "Not now": the start page, where it is listed;
+  // from there, a new, empty presentation.
   const second = await start(context);
   const offer = second.page.getByRole("dialog", { name: "Unsaved work" });
   await expect(offer).toBeVisible({ timeout: 90_000 });
   await expect(offer).toContainText("“Untitled presentation” was not closed properly.");
   await expect(offer.getByRole("button", { name: "Restore" })).toBeVisible();
   await offer.getByRole("button", { name: "Not now" }).click();
-  await editorReady(second.page);
+  await startPageShown(second.page);
   await expect(offer).toHaveCount(0);
+  expect(await presentationReady(second.page)).toBe("library");
   expect((await contents(second.page)).elements).toEqual([]);
   expect(await slot(second.page)).not.toBe(kept);
   expect(second.errors).toEqual([]);

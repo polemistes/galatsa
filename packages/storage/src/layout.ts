@@ -9,6 +9,7 @@
 //   doc/<slot>/a/<asset id>         asset bytes, by content address
 //   doc/<slot>/p/<asset id>/<w>x<h>.<ext>  reduced versions of image assets (previews.ts)
 //   doc/<slot>/s/<session>          one record per session that has the document open
+//   doc/<slot>/thumb                a small picture of the document, for the library
 
 export const DOC_PREFIX = "doc/";
 const GEN_DIGITS = 10;
@@ -28,6 +29,7 @@ export const keys = {
   previews: (slot: string) => `${DOC_PREFIX}${slot}/p/`,
   sessions: (slot: string) => `${DOC_PREFIX}${slot}/s/`,
   session: (slot: string, id: string) => `${DOC_PREFIX}${slot}/s/${id}`,
+  thumbnail: (slot: string) => `${DOC_PREFIX}${slot}/thumb`,
 };
 
 /** The generation of a checkpoint key, or NaN. */
@@ -44,6 +46,8 @@ export interface SlotKeys {
   journal: string[];
   sessions: string[];
   assets: string[];
+  /** A picture of the document is stored (`doc/<slot>/thumb`). */
+  thumbnail: boolean;
 }
 
 export function groupKeys(all: readonly string[]): Map<string, SlotKeys> {
@@ -61,10 +65,12 @@ export function groupKeys(all: readonly string[]): Map<string, SlotKeys> {
         journal: [],
         sessions: [],
         assets: [],
+        thumbnail: false,
       };
       slots.set(slot, entry);
     }
     if (parts.length === 2 && parts[1] === "info") entry.info = true;
+    else if (parts.length === 2 && parts[1] === "thumb") entry.thumbnail = true;
     else if (parts.length === 3 && parts[1] === "cp") {
       const generation = generationOf(key);
       if (Number.isFinite(generation)) entry.checkpoints.push(generation);
@@ -89,6 +95,24 @@ export interface SlotInfo {
   savedToFileAt: number | null;
   /** When it was last handed to the browser as a download (not a save). */
   downloadedAt: number | null;
+  /**
+   * A session stored changes that are not in the file (`fileName`): kept by
+   * every session at its checkpoints and saves, so it is exact once no
+   * session runs. Without a file, it says whether the document was ever
+   * changed.
+   */
+  unsavedToFile: boolean;
+  /**
+   * The SHA-256 (hex) of the file's bytes as last opened or saved, while the
+   * stored document is the same as that file (`unsavedToFile` false); null
+   * otherwise or where it could not be computed.
+   */
+  fileHash: string | null;
+  /**
+   * The document has no records of any kind (nothing was ever added to it);
+   * null where it is not known (described by an earlier version).
+   */
+  empty: boolean | null;
 }
 
 /** A session's record: what a later start needs to know if the session dies. */
@@ -138,7 +162,29 @@ export function decodeInfo(bytes: Uint8Array | undefined): SlotInfo {
     fileName: typeof raw["fileName"] === "string" ? raw["fileName"] : null,
     savedToFileAt: numOrNull(raw["savedToFileAt"]),
     downloadedAt: numOrNull(raw["downloadedAt"]),
+    unsavedToFile:
+      typeof raw["unsavedToFile"] === "boolean"
+        ? raw["unsavedToFile"]
+        : num(raw["changedAt"], 0) > (numOrNull(raw["savedToFileAt"]) ?? 0),
+    fileHash: typeof raw["fileHash"] === "string" ? raw["fileHash"] : null,
+    empty: typeof raw["empty"] === "boolean" ? raw["empty"] : null,
   };
+}
+
+/** The SHA-256 of some bytes, in hex; null where the platform cannot compute it. */
+export async function sha256(bytes: Uint8Array): Promise<string | null> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return null;
+  try {
+    const digest = new Uint8Array(
+      await subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
+    );
+    let hex = "";
+    for (const byte of digest) hex += byte.toString(16).padStart(2, "0");
+    return hex;
+  } catch {
+    return null;
+  }
 }
 
 /** Reads a session record; null if it is missing or damaged. */

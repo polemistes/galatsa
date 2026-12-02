@@ -7,7 +7,10 @@
 //
 // Query parameters: `lang=nb|en` (otherwise the stored choice or the system's
 // language), `scene=bench`, `fresh` (with `scene=bench`: a new copy of the
-// sample scene instead of the stored one), `mode=advanced`.
+// sample scene instead of the stored one), `mode=advanced`. Without `scene`,
+// the page starts on the start page ("My presentations") when the browser
+// stores presentations, and in a new one otherwise; with any other `scene`
+// (the tests use `scene=empty`), always in a new, empty presentation.
 //
 // `window.galatsaDev` gives tests and the browser console the running program.
 //
@@ -28,6 +31,8 @@ declare global {
       readonly ready: Promise<EditorApp>;
       /** The editor of the open document, or null. */
       editor(): Editor | null;
+      /** The running program (tests). */
+      app(): EditorApp | null;
     };
   }
 }
@@ -71,7 +76,15 @@ const ready = EditorApp.start({
     // After an update, the presentation that was open opens again.
     const reopened = await reopenNoted(storage);
     if (reopened !== null) return reopened;
-    if (params.get("scene") !== "bench") {
+    const scene = params.get("scene");
+    // The start page, when the store has presentations (docs/adr/XXXX-library.md);
+    // any `scene` starts in a presentation (the tests and measurements do).
+    if (scene === null) {
+      await storage.tidy().catch(() => []);
+      const stored = await storage.list().catch(() => []);
+      if (stored.length > 0) return "library";
+    }
+    if (scene !== "bench") {
       const session = await storage.create();
       return { ok: true, session, notices: [] };
     }
@@ -91,4 +104,5 @@ startOffline({ i18n, app: ready });
 window.galatsaDev = {
   ready,
   editor: () => app?.state.editor ?? null,
+  app: () => app,
 };

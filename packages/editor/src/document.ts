@@ -117,6 +117,8 @@ export interface DocumentOptions {
   readonly file?: FileTarget;
   /** That file's state when it was read (`FileTarget.stat`), to notice later writes by others. */
   readonly fileStamp?: FileStamp | null;
+  /** Called after a save to a file that can be read back (for the list of recent files). */
+  readonly onSavedTo?: (target: FileTarget) => void;
 }
 
 /** What the user chose when the file changed elsewhere (`DocumentState.fileConflict`). */
@@ -312,6 +314,7 @@ export class EditorDocument {
       const result = await this.session.saveToFile(target);
       this.addNotices(result.ok ? result.notices : [result.problem]);
       if (result.ok && inPlace(target) !== null) {
+        this.#options.onSavedTo?.(target);
         this.#file = target;
         this.#fileStamp = (await target.stat?.().catch(() => null)) ?? null;
         this.#set({ file: target.name });

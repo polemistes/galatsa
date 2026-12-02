@@ -206,3 +206,18 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Whether the browser has promised to keep the site's storage (it then does
+ * not delete it under storage pressure); null where it cannot be asked.
+ */
+export async function isStoragePersisted(): Promise<boolean | null> {
+  const storage = (globalThis as { navigator?: { storage?: StorageManager } }).navigator
+    ?.storage;
+  if (!storage?.persisted) return null;
+  try {
+    return await storage.persisted();
+  } catch {
+    return null;
+  }
+}
