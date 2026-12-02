@@ -23,6 +23,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 /// The suffix of a key's file.
 const KEY_SUFFIX: &str = ".k";
@@ -119,14 +120,51 @@ pub fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
+/// Replaces a file of the user's as `replace_file` does, keeping what the
+/// user set up: a symbolic link is followed (the file it points to is
+/// replaced, the link stays), and the file keeps its permissions.
+pub fn replace_user_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let real = match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => fs::canonicalize(path)?,
+        _ => path.to_path_buf(),
+    };
+    let permissions = fs::metadata(&real).ok().map(|m| m.permissions());
+    let temp = temp_path(&real);
+    let result = write_new(&temp, bytes)
+        .and_then(|()| match &permissions {
+            Some(p) => fs::set_permissions(&temp, p.clone()),
+            None => Ok(()),
+        })
+        .and_then(|()| rename_over(&temp, &real));
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result?;
+    if let Some(dir) = real.parent() {
+        sync_dir(dir)?;
+    }
+    Ok(())
+}
+
+/// How old a temporary file must be before a start removes it: older than
+/// any write in progress, so that a second program that started without the
+/// single-instance check (no session bus on Linux) does not remove a file the
+/// first is writing.
+const TEMP_MAX_AGE: Duration = Duration::from_secs(600);
+
 impl Store {
     /// The store in `root`, made if missing. Temporary files that a stopped
     /// program left are removed: one program runs at a time (the app is one
     /// instance), so none of them is being written.
     pub fn open(root: PathBuf) -> io::Result<Store> {
+        Store::open_tidying(root, TEMP_MAX_AGE)
+    }
+
+    /// As `open`, removing temporary files older than `age`.
+    pub fn open_tidying(root: PathBuf, age: Duration) -> io::Result<Store> {
         fs::create_dir_all(&root)?;
         let store = Store { root };
-        store.remove_temporaries(&store.root.clone())?;
+        store.remove_temporaries(&store.root.clone(), age)?;
         Ok(store)
     }
 
@@ -134,18 +172,27 @@ impl Store {
         &self.root
     }
 
-    fn remove_temporaries(&self, dir: &Path) -> io::Result<()> {
+    fn remove_temporaries(&self, dir: &Path, age: Duration) -> io::Result<()> {
+        let now = SystemTime::now();
         for entry in fs::read_dir(dir)? {
             let entry = entry?;
             let path = entry.path();
             if entry.file_type()?.is_dir() {
-                self.remove_temporaries(&path)?;
+                self.remove_temporaries(&path, age)?;
             } else if path
                 .file_name()
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| n.contains(TEMP_MARK))
             {
-                let _ = fs::remove_file(&path);
+                let old = entry
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| now.duration_since(t).ok())
+                    .is_none_or(|d| d >= age);
+                if old {
+                    let _ = fs::remove_file(&path);
+                }
             }
         }
         Ok(())
@@ -395,8 +442,12 @@ mod tests {
         fs::write(root.join("doc/a/info.k.tmp-1-0"), b"half").unwrap();
         let store = Store { root: root.clone() };
         assert_eq!(store.list("doc/").unwrap(), vec!["doc/a/info"]);
+        // A fresh one may be another program's write in progress: it stays.
         let store = Store::open(root.clone()).unwrap();
+        assert!(root.join("doc/a/info.k.tmp-1-0").exists());
+        let store2 = Store::open_tidying(root.clone(), Duration::ZERO).unwrap();
         assert!(!root.join("doc/a/info.k.tmp-1-0").exists());
+        drop(store2);
         assert_eq!(
             store.read("doc/a/info").unwrap().as_deref(),
             Some(&b"kept"[..])
@@ -482,11 +533,35 @@ mod tests {
         }
         // The writer did write before it was killed (else this proves nothing).
         assert!(written > 0, "no round saw the writer's bytes");
-        // The next start removes what the killed writer left half done.
-        drop(Store::open(root.clone()).unwrap());
+        // A later start removes what the killed writer left half done.
+        drop(Store::open_tidying(root.clone(), Duration::ZERO).unwrap());
         let left: Vec<_> = fs::read_dir(root.join("doc/a/cp")).unwrap().collect();
         assert_eq!(left.len(), 1);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_users_file_keeps_its_link_and_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("user");
+        fs::create_dir_all(&dir).unwrap();
+        let real = dir.join("real.galatsa");
+        fs::write(&real, b"old").unwrap();
+        fs::set_permissions(&real, fs::Permissions::from_mode(0o600)).unwrap();
+        let link = dir.join("link.galatsa");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        replace_user_file(&link, b"new").unwrap();
+        assert!(fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(fs::read(&real).unwrap(), b"new");
+        assert_eq!(
+            fs::metadata(&real).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

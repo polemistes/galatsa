@@ -142,11 +142,26 @@ fn percent_decode(text: &str) -> Result<String, String> {
     String::from_utf8(out).map_err(|e| e.to_string())
 }
 
+/// The bytes a call carries: the raw body over Tauri's own protocol, or, when
+/// Tauri has fallen back to postMessage for the rest of the session (after a
+/// call over the protocol failed), the same bytes as a JSON array of numbers.
 fn body(request: &Request<'_>) -> Result<Vec<u8>, String> {
     match request.body() {
         InvokeBody::Raw(bytes) => Ok(bytes.clone()),
-        InvokeBody::Json(_) => Err("expected raw bytes".into()),
+        InvokeBody::Json(value) => bytes_of_json(value),
     }
+}
+
+fn bytes_of_json(value: &serde_json::Value) -> Result<Vec<u8>, String> {
+    let list = value.as_array().ok_or("expected bytes")?;
+    list.iter()
+        .map(|v| {
+            v.as_u64()
+                .filter(|n| *n <= 255)
+                .map(|n| n as u8)
+                .ok_or_else(|| "expected bytes".to_string())
+        })
+        .collect()
 }
 
 /// The key's bytes; an error "absent" if there are none.
@@ -243,7 +258,8 @@ async fn file_read(path: String, shared: State<'_, Shared>) -> Result<Response, 
 #[tauri::command]
 async fn file_write(request: Request<'_>, shared: State<'_, Shared>) -> Result<(), String> {
     let path = shared.granted(&header(&request, "x-path")?)?;
-    store::replace_file(&path, &body(&request)?).map_err(|e| format!("{}: {e}", path_text(&path)))
+    store::replace_user_file(&path, &body(&request)?)
+        .map_err(|e| format!("{}: {e}", path_text(&path)))
 }
 
 #[derive(Serialize)]
@@ -397,6 +413,16 @@ mod tests {
                 PathBuf::from("/abs/b.galatsa")
             ]
         );
+    }
+
+    #[test]
+    fn bytes_over_either_channel() {
+        assert_eq!(
+            bytes_of_json(&serde_json::json!([0, 7, 255])).unwrap(),
+            vec![0, 7, 255]
+        );
+        assert!(bytes_of_json(&serde_json::json!([256])).is_err());
+        assert!(bytes_of_json(&serde_json::json!({"a": 1})).is_err());
     }
 
     #[test]
