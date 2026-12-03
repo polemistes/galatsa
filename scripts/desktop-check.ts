@@ -209,9 +209,11 @@ if (xdotool)
     ]);
     return afterWaiting(run, end);
   });
-// Elsewhere "Present with notes window" is run as a command. A program
-// that stops when the window is made leaves the waiting result.
-else
+// On Windows and macOS "Present with notes window" is run as a command. A
+// program that stops when the window is made leaves the waiting result.
+// Not on Linux without xdotool (the packages' clean machines): WebKitGTK
+// opens a window only from a real key press.
+else if (process.platform !== "linux")
   await check("notes", (data) =>
     afterWaiting(start("notes-direct", data), Date.now() + NOTES_MS),
   );
