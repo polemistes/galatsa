@@ -98,9 +98,15 @@ export interface ElementTypeEditing<M> {
   /**
    * For text-like types: where in-place editing happens, or null if not now.
    * Since 1.26, with `part`, which of the element's texts (`textPartAt`,
-   * `textMove`); without it, the one editing starts in.
+   * `textMove`); without it, the one editing starts in. `services` measures
+   * text where the place of a part depends on how the others are laid out.
    */
-  textEditing?(model: M, box: ElementBox, part?: string): TextEditTarget | null;
+  textEditing?(
+    model: M,
+    box: ElementBox,
+    part?: string,
+    services?: EditorServices,
+  ): TextEditTarget | null;
   /**
    * Since 1.26. Which of the element's texts is at a point of its local box
    * (a double click there edits that one), or null for the one `textEditing`
@@ -117,7 +123,12 @@ export interface ElementTypeEditing<M> {
    * being edited goes (`TextMove`): another part, a command to run first (one
    * undo step) whose value is the part to go on in, or null to stay.
    */
-  textMove?(model: M, part: string, move: TextMove): TextMoveResult | null;
+  textMove?(
+    model: M,
+    box: ElementBox,
+    part: string,
+    move: TextMove,
+  ): TextMoveResult | null;
 
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;

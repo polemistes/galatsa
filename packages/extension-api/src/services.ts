@@ -120,8 +120,10 @@ export interface SceneQuery {
 /** The text being edited in place, and its selection. */
 export interface TextEditingState {
   readonly id: ElementId;
-  /** Data key of the Y.Text being edited. */
+  /** Data key of the Y.Text being edited (or of the shared map that holds it). */
   readonly key: string;
+  /** Since 1.26. Which of the element's texts (TextEditTarget.part), where it has several. */
+  readonly part?: string;
   /** Start of the selection (the caret when `length` is 0), in characters. */
   readonly index: number;
   readonly length: number;

@@ -354,12 +354,24 @@ export class TextEditController {
   }
 
   /** The text being edited and its selection (the editor's text service). */
-  current(): { id: ElementId; key: string; index: number; length: number } | null {
+  current(): {
+    id: ElementId;
+    key: string;
+    part?: string;
+    index: number;
+    length: number;
+  } | null {
     const a = this.#active;
     if (a === null) return null;
     const sel = a.session.selection() ??
       a.selection ?? { index: a.ytext.length, length: 0 };
-    return { id: a.id, key: a.key, index: sel.index, length: sel.length };
+    return {
+      id: a.id,
+      key: a.key,
+      ...(a.part !== undefined ? { part: a.part } : {}),
+      index: sel.index,
+      length: sel.length,
+    };
   }
 
   select(index: number, length: number): void {
@@ -388,7 +400,12 @@ export class TextEditController {
     const size = record.size ?? { w: 0, h: 0 };
     let target: TextEditTarget | null;
     try {
-      target = editing.textEditing(read.model, { id, w: size.w, h: size.h }, part);
+      target = editing.textEditing(
+        read.model,
+        { id, w: size.w, h: size.h },
+        part,
+        this.#host.services(),
+      );
     } catch {
       return null;
     }
@@ -619,7 +636,13 @@ export class TextEditController {
     if (read === undefined) return false;
     let result: TextMoveResult | null;
     try {
-      result = editing.textMove(read.model, active.part, move);
+      const size = record.size ?? { w: 0, h: 0 };
+      result = editing.textMove(
+        read.model,
+        { id: active.id, w: size.w, h: size.h },
+        active.part,
+        move,
+      );
     } catch {
       return false;
     }
