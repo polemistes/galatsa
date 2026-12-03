@@ -19,6 +19,9 @@
 // - present: a presentation started, as the Present button does: the window
 //   goes to full screen, the page still answers and draws, and the window
 //   comes back out of full screen.
+// - notes: the notes open as a window when the script presses S (Linux);
+//   notes-direct: "Present with notes window" run as a command, where the
+//   script cannot press a key.
 // - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
 //   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
 
@@ -41,6 +44,42 @@ async function until<T>(get: () => T | null | undefined, ms = 30_000): Promise<T
     if (performance.now() > end) throw new Error("timed out");
     await new Promise((done) => setTimeout(done, 50));
   }
+}
+
+/**
+ * What the notes check found: the notes as a window of the system's
+ * (`notes-…`) that the page drew into, or the notes over the presentation
+ * (the window was refused).
+ */
+async function notesFound(tries: number): Promise<Record<string, unknown>> {
+  let labels: string[] = [];
+  for (let i = 0; i < tries; i++) {
+    labels = await invoke<string[]>("window_labels");
+    if (labels.some((l) => l.startsWith("notes-"))) break;
+    if (document.querySelector(".gn-blocked") !== null) break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  const opened = labels.some((l) => l.startsWith("notes-"));
+  const screens = await invoke<unknown[]>("screens");
+  // The page draws into the window: the same name finds it again.
+  let drawn = false;
+  let title = "";
+  for (let i = 0; opened && i < 50 && !drawn; i++) {
+    const notes = window.open("", "galatsa-notes");
+    drawn = notes?.document.querySelector(".gn-map-frame") !== null && notes !== null;
+    title = notes?.document.title ?? "";
+    if (!drawn) await new Promise((done) => setTimeout(done, 100));
+  }
+  return {
+    ok: opened && drawn,
+    labels,
+    drawn,
+    title,
+    screens: screens.length,
+    // The notes over the presentation: the window was refused.
+    fallback: document.querySelector(".gn-blocked") !== null,
+    presenting: document.querySelector(".galatsa-player") !== null,
+  };
 }
 
 /** Live elements of the open document, by type. */
@@ -303,33 +342,19 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         editor.run("galatsa.routes/present");
         await new Promise((done) => setTimeout(done, 1500));
         await report({ ok: false, waiting: true }, false);
-        let labels: string[] = [];
-        for (let i = 0; i < 200; i++) {
-          labels = await invoke<string[]>("window_labels");
-          if (labels.some((l) => l.startsWith("notes-"))) break;
-          await new Promise((done) => setTimeout(done, 100));
-        }
-        const screens = await invoke<unknown[]>("screens");
-        // The page draws into the window: the same name finds it again.
-        let drawn = false;
-        let title = "";
-        for (let i = 0; i < 50 && !drawn; i++) {
-          const notes = window.open("", "galatsa-notes");
-          drawn =
-            notes?.document.querySelector(".gn-map-frame") !== null && notes !== null;
-          title = notes?.document.title ?? "";
-          if (!drawn) await new Promise((done) => setTimeout(done, 100));
-        }
-        await report({
-          ok: labels.some((l) => l.startsWith("notes-")) && drawn,
-          labels,
-          drawn,
-          title,
-          screens: screens.length,
-          // The notes over the presentation: the window was refused.
-          fallback: document.querySelector(".gn-blocked") !== null,
-          presenting: document.querySelector(".galatsa-player") !== null,
-        });
+        await report(await notesFound(200));
+        return;
+      }
+      case "notes-direct": {
+        // "Present with notes window" without a key press, where the script
+        // cannot send one (Windows, macOS): the web view is asked for a
+        // window while the program's main thread handles the request. A
+        // program that stops there leaves only the waiting result.
+        await makePresentation(app, "Notes window");
+        const editor = await until(() => app.state.editor);
+        await report({ ok: false, waiting: true }, false);
+        editor.run("galatsa.routes/present-with-notes");
+        await report(await notesFound(100));
         return;
       }
       case "measure": {

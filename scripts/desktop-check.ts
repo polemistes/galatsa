@@ -147,6 +147,30 @@ await check("given", async (data) => {
 // A presentation started with one screen: full screen and back, on every
 // system (the Present button; a freeze shows as no result).
 await check("present", (data) => plain("present", data));
+/** How long the notes may take once the app is up (a freeze is not waited out in full). */
+const NOTES_MS = 90_000;
+
+/** The result that follows the waiting one in the same file. */
+async function afterWaiting(run: Run, end: number): Promise<Record<string, unknown>> {
+  while (
+    Date.now() < end &&
+    (!existsSync(run.out) || readFileSync(run.out, "utf8").includes('"waiting":true'))
+  ) {
+    if (run.child.exitCode !== null) break;
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  let outcome: Record<string, unknown>;
+  try {
+    outcome = JSON.parse(readFileSync(run.out, "utf8")) as Record<string, unknown>;
+  } catch {
+    outcome = { ok: false, error: "no result" };
+  }
+  if (run.child.exitCode === null) run.child.kill();
+  await ended(run.child);
+  if (outcome["ok"] !== true) outcome["log"] = run.log.join("").slice(-1500);
+  return outcome;
+}
+
 // The notes window: a real key press (S) opens it; xdotool sends one, so
 // this runs where xdotool is (Linux, under Xvfb).
 const xdotool = spawnSync("xdotool", ["--version"]).status === 0;
@@ -166,19 +190,14 @@ if (xdotool)
       "-c",
       'w=$(xdotool search --sync --name Galatsa | tail -1); xdotool windowfocus --sync "$w" mousemove --window "$w" 200 200 click 1 sleep 0.3 key s',
     ]);
-    // The result follows the waiting one in the same file.
-    while (
-      Date.now() < end &&
-      existsSync(run.out) &&
-      readFileSync(run.out, "utf8").includes('"waiting":true')
-    )
-      await new Promise((done) => setTimeout(done, 200));
-    const outcome = await result(run);
-    if (run.child.exitCode === null) run.child.kill();
-    await ended(run.child);
-    if (outcome["ok"] !== true) outcome["log"] = run.log.join("").slice(-1500);
-    return outcome;
+    return afterWaiting(run, end);
   });
+// Elsewhere "Present with notes window" is run as a command. A program
+// that stops when the window is made leaves the waiting result.
+else
+  await check("notes", (data) =>
+    afterWaiting(start("notes-direct", data), Date.now() + NOTES_MS),
+  );
 await check("measure", (data) => plain("measure", data));
 await check("library", (data) => plain("library", data));
 await check("killed", async (data) => {
