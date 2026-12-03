@@ -14,6 +14,7 @@
 // (@galatsa/i18n, `browserLocaleStorage`), not here.
 
 import type { Json } from "@galatsa/core";
+import type { Mode } from "@galatsa/extension-api";
 import type { MotionPreference } from "@galatsa/extension-api/editing";
 import { NAVIGATIONS, type Navigation } from "@galatsa/player";
 
@@ -87,6 +88,18 @@ export const MOTION_SETTING = choiceSetting<MotionPreference>(
 );
 
 /**
+ * Quick or advanced mode (docs/adr/0047): which tools, commands and fields
+ * the program offers. The user's choice, not the presentation's: what is set
+ * in advanced mode stays set in quick mode, only its controls are not shown.
+ * A `mode` in the page's address chooses for that page without storing.
+ */
+export const MODE_SETTING = choiceSetting<Mode>(
+  "editor.shell.mode",
+  ["quick", "advanced"],
+  "quick",
+);
+
+/**
  * Whether guides show and elements snap to each other while they are moved,
  * resized or drawn (docs/adr/0025). Holding Mod during a drag turns them off
  * for that moment. Under the key of the editor's canvas extension
@@ -114,6 +127,37 @@ export function stringListSetting(
         : undefined,
   };
 }
+
+/** An object of strings by string key; any other entry is left out. */
+export function stringRecordSetting(
+  key: string,
+): UserSetting<{ readonly [key: string]: string }> {
+  return {
+    key,
+    fallback: {},
+    read: (stored) =>
+      stored !== null && typeof stored === "object" && !Array.isArray(stored)
+        ? Object.fromEntries(
+            Object.entries(stored).filter(
+              (entry): entry is [string, string] => typeof entry[1] === "string",
+            ),
+          )
+        : undefined,
+  };
+}
+
+/**
+ * The tool last used in each group of tools that is one button in advanced
+ * mode (the shapes), by the toolbar's group key, so the button shows it
+ * again (docs/adr/0047).
+ */
+export const LAST_TOOLS_SETTING = stringRecordSetting("toolbar.lastTools");
+
+/**
+ * The sections of the properties panel folded away in advanced mode
+ * (docs/adr/0047), by `<element type>` or `<element type>/<section label>`.
+ */
+export const FOLDED_SECTIONS_SETTING = stringListSetting("properties.folded");
 
 /** The narrowest and widest a side column of the editor may be, in CSS pixels. */
 export const PANEL_MIN_WIDTH = 200;

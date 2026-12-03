@@ -68,6 +68,12 @@ export const ICONS: { readonly [name: string]: string } = {
   // Editing the path on the canvas: numbered marks joined by a line, and a pencil.
   "route-edit":
     "M2 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5.5 15.5L12.5 6.5M14 21l1-3 6-6 2 2-6 6Z",
+  // Advanced mode: three sliders.
+  advanced: "M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4",
+  // More (the toolbar's buttons that do not fit): three dots.
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  // Insert: a plus in a box.
+  insert: "M4 4h16v16H4ZM12 8v8M8 12h8",
   // The canvas's background: a sheet with diagonal strokes behind a smaller one.
   background: "M3 4h18v16H3ZM3 10l6-6M3 16l12-12M7 20l14-14M13 20l8-8M9 9h6v6H9Z",
 };

@@ -14,8 +14,11 @@ import { textExtension } from "@galatsa/extension-text";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import { loadExtensions } from "../extensions.ts";
-import { testEditor, testI18n } from "../test-support.ts";
+import { pointer, testEditor, testI18n } from "../test-support.ts";
+import { SHELL } from "../shell-commands.ts";
+import { MODE_SETTING } from "../user-settings.ts";
 import {
+  fitGroups,
   PRESENT_GROUP,
   pressButton,
   shortcutText,
@@ -67,13 +70,52 @@ const presentExtension: EditExtension = {
   },
 };
 
-function setup() {
+/** A tool for the Insert menu (as a table's will be), in quick mode too. */
+const insertExtension: EditExtension = {
+  view: { id: "test.insert", version: "0.0.0", api: EXTENSION_API_VERSION },
+  contributes: {
+    tools: [
+      {
+        name: "thing",
+        label: "common:action.ok",
+        quick: true,
+        insert: true,
+        start: () => ({}),
+      },
+    ],
+  },
+};
+
+/** What the advanced-only tool below was told. */
+const toldDrag: string[] = [];
+
+/** A tool of advanced mode only that notes its drag (as a drawing tool would draw). */
+const advancedToolExtension: EditExtension = {
+  view: { id: "test.advanced", version: "0.0.0", api: EXTENSION_API_VERSION },
+  contributes: {
+    tools: [
+      {
+        name: "drag",
+        label: "common:action.ok",
+        start: () => ({
+          pointerDown: () => void toldDrag.push("down"),
+          pointerMove: () => void toldDrag.push("move"),
+          pointerUp: () => void toldDrag.push("up"),
+          stop: () => void toldDrag.push("stop"),
+        }),
+      },
+    ],
+  },
+};
+
+function setup(extra: EditExtension[] = []) {
   const i18n = testI18n();
   const loaded = loadExtensions(i18n, [
     textExtension,
     shapeExtension,
     toggleExtension,
     presentExtension,
+    ...extra,
   ]);
   expect(loaded.problems).toEqual([]);
   return testEditor({ i18n, host: loaded.host }).editor;
@@ -168,6 +210,85 @@ describe("the toolbar", () => {
       const icons = all.map((b) => b.icon);
       expect(new Set(icons).size, ids(all).join(", ")).toBe(icons.length);
     }
+  });
+});
+
+describe("the toolbar in advanced mode (docs/adr/0047)", () => {
+  it("has the switch between the modes, pressed in advanced mode, not with the other commands", () => {
+    const editor = setup();
+    const model = toolbarModel(editor);
+    expect(model.mode).toMatchObject({ id: SHELL.mode, pressed: false, enabled: true });
+    expect(model.commands.flatMap((g) => ids(g.buttons))).not.toContain(SHELL.mode);
+    pressButton(editor, model.mode!);
+    expect(editor.mode).toBe("advanced");
+    expect(editor.settings.get(MODE_SETTING)).toBe("advanced");
+    expect(toolbarModel(editor).mode!.pressed).toBe(true);
+    pressButton(editor, toolbarModel(editor).mode!);
+    expect(editor.mode).toBe("quick");
+    expect(editor.settings.get(MODE_SETTING)).toBe("quick");
+  });
+
+  it("shows a group of several tools as one button: the current tool, else the last used, else the first", () => {
+    const editor = setup();
+    const shapes = (last: { [group: string]: string } = {}) =>
+      toolbarModel(editor, last).tools.find((g) => g.key === "tools:shapes")!;
+    // Quick mode looks as before: every shape a button of its own.
+    expect(shapes().shown).toBeNull();
+    editor.services.mode.set("advanced");
+    expect(shapes().buttons.length).toBeGreaterThan(1);
+    expect(shapes().shown!.id).toBe(shapes().buttons[0]!.id);
+    expect(shapes({ "tools:shapes": "galatsa.shape/ellipse" }).shown!.id).toBe(
+      "galatsa.shape/ellipse",
+    );
+    // A tool that is gone is not shown.
+    expect(shapes({ "tools:shapes": "galatsa.shape/gone" }).shown!.id).toBe(
+      shapes().buttons[0]!.id,
+    );
+    editor.tools.select("galatsa.shape/arrow");
+    const picked = shapes({ "tools:shapes": "galatsa.shape/ellipse" });
+    expect(picked.shown).toMatchObject({ id: "galatsa.shape/arrow", pressed: true });
+    // A group of one tool stays a button.
+    expect(toolbarModel(editor).tools[0]!.shown).toBeNull();
+  });
+
+  it("has an Insert menu in advanced mode, and in quick mode once a tool of that mode asks for it", () => {
+    const plain = setup();
+    expect(toolbarModel(plain).insert).toBeNull();
+    plain.services.mode.set("advanced");
+    expect(toolbarModel(plain).insert).toEqual({ tools: [] });
+
+    const editor = setup([insertExtension]);
+    const model = toolbarModel(editor);
+    expect(ids(model.insert!.tools)).toEqual(["test.insert/thing"]);
+    // Not also a button of its own.
+    expect(model.tools.flatMap((g) => ids(g.buttons))).not.toContain("test.insert/thing");
+    pressButton(editor, model.insert!.tools[0]!);
+    expect(editor.tools.current).toBe("test.insert/thing");
+    expect(toolbarModel(editor).insert!.tools[0]!.pressed).toBe(true);
+  });
+
+  it("puts away a tool of advanced mode when quick mode is chosen in the middle of its drag", () => {
+    const editor = setup([advancedToolExtension]);
+    editor.services.mode.set("advanced");
+    expect(editor.tools.select("test.advanced/drag")).toBe(true);
+    toldDrag.length = 0;
+    editor.pointerDown(pointer(100, 100));
+    editor.pointerMove(pointer(120, 120));
+    // As the switch in another window would, while the button is held.
+    editor.run(SHELL.mode);
+    expect(editor.mode).toBe("quick");
+    expect(editor.tools.current).not.toBe("test.advanced/drag");
+    editor.pointerMove(pointer(140, 140));
+    editor.pointerUp(pointer(140, 140));
+    expect(toldDrag).toEqual(["down", "move", "stop"]);
+  });
+
+  it("puts in the bar as many parts as fit, keeping room for the More button", () => {
+    expect(fitGroups([40, 40, 40], 120, 30)).toBe(3);
+    expect(fitGroups([40, 40, 40], 119, 30)).toBe(2);
+    expect(fitGroups([40, 40, 40], 109, 30)).toBe(1);
+    expect(fitGroups([40, 40, 40], 20, 30)).toBe(0);
+    expect(fitGroups([], 0, 30)).toBe(0);
   });
 });
 

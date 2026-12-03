@@ -79,7 +79,10 @@ const ready = EditorApp.start({
     : {}),
   createWorker: () =>
     new Worker(new URL("./checkpoint-worker.ts", import.meta.url), { type: "module" }),
-  mode: params.get("mode") === "advanced" ? "advanced" : "quick",
+  // A mode in the address chooses for this page; else the user's setting.
+  ...(params.get("mode") === "advanced" || params.get("mode") === "quick"
+    ? { mode: params.get("mode") as "advanced" | "quick" }
+    : {}),
   renderUi: renderEditorUi,
   onEditor: (editor) => {
     const surface = root.querySelector<HTMLElement>(".galatsa-canvas");

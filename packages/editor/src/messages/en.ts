@@ -69,6 +69,10 @@ export default {
   "toolbar.label": "Toolbar",
   "toolbar.tooltip": "{label} ({shortcut})",
   "toolbar.insertFile": "Insert an image…",
+  "toolbar.insert": "Insert",
+  "toolbar.insertFileMenu": "From a file…",
+  "toolbar.more": "More",
+  "toolbar.moreTools": "More tools like “{name}”",
   "toolbar.open": "Open a presentation file…",
   "toolbar.save": "Save as a file…",
   "toolbar.saveTo": "Save to “{name}”",
@@ -113,6 +117,18 @@ export default {
   "settings.open": "Settings",
   "settings.heading": "Settings",
   "settings.close": "Close",
+  "settings.mode": "Mode",
+  "settings.mode.quick": "Quick",
+  "settings.mode.quick.detail":
+    "The basic tools and settings: enough for most presentations.",
+  "settings.mode.advanced": "Advanced",
+  "settings.mode.advanced.detail":
+    "Every tool and setting. What you set here stays set in quick mode; only the controls are hidden.",
+  "menu.mode": "Mode",
+  "mode.advanced": "Advanced mode",
+  "mode.advanced.short": "Advanced",
+  "mode.advanced.description":
+    "Show every tool, command and setting, or only the basic ones",
   "settings.navigation": "Navigation",
   "settings.navigation.mouse": "Mouse",
   "settings.navigation.mouse.detail":
@@ -155,6 +171,7 @@ export default {
   "colors.shade": "Saturation and brightness",
   "colors.shade.value": "saturation {saturation} %, brightness {value} %",
   "colors.hue": "Hue",
+  "colors.transparency": "Transparency",
   "colors.hex": "Colour code",
   "colors.none": "None",
   "colors.kind": "Fill",

@@ -204,6 +204,15 @@ await check("kept", async (data) => {
   return { ...read, ok: read["ok"] === true && read["value"] === value };
 });
 
+await check("mode", async (data) => {
+  // Advanced mode, and the menu on macOS (docs/adr/0047); the next start
+  // is in it too.
+  const switched = await plain("mode", data);
+  if (switched["ok"] !== true) return switched;
+  const read = await plain("mode-kept", data);
+  return { ...read, ok: read["ok"] === true, switched };
+});
+
 if (failures.length > 0) {
   console.error(`Failed: ${failures.join(", ")}`);
   process.exit(1);

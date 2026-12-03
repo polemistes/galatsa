@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The user's settings (user-settings.ts): the language, how the wheel
-  navigates, and whether the camera may move. They belong to the user, not to
+  The user's settings (user-settings.ts): the language, quick or advanced
+  mode (docs/adr/0047), how the wheel navigates, and whether the camera may
+  move. They belong to the user, not to
   the presentation, and are kept in the browser. A modal dialog: the keyboard
   stays in it, Escape or "Close" closes it, and focus goes back to where it
   was.
@@ -9,9 +10,10 @@
 <script lang="ts">
   import { LOCALES, isLocale } from "@galatsa/i18n";
   import type { MotionPreference } from "@galatsa/extension-api/editing";
+  import type { Mode } from "@galatsa/extension-api";
   import type { Navigation } from "@galatsa/player";
   import type { EditorApp } from "../app.ts";
-  import { MOTION_SETTING, NAVIGATION_SETTING } from "../user-settings.ts";
+  import { MODE_SETTING, MOTION_SETTING, NAVIGATION_SETTING } from "../user-settings.ts";
   import { translator, Watched } from "./reactive.ts";
 
   let { app, onclose }: { app: EditorApp; onclose: () => void } = $props();
@@ -26,6 +28,8 @@
     new Watched(app.settings, () => app.settings.get(MOTION_SETTING)),
   );
 
+  const mode = $derived(new Watched(app.settings, () => app.settings.get(MODE_SETTING)));
+  const MODE_CHOICES: readonly Mode[] = ["quick", "advanced"];
   const NAVIGATION_CHOICES: readonly Navigation[] = ["mouse", "trackpad"];
   const MOTION_CHOICES: readonly MotionPreference[] = ["system", "reduce", "allow"];
 
@@ -57,6 +61,25 @@
       {/each}
     </select>
   </label>
+
+  <fieldset data-setting="mode">
+    <legend>{t("editor:settings.mode")}</legend>
+    {#each MODE_CHOICES as choice (choice)}
+      <label class="choice">
+        <input
+          type="radio"
+          name="galatsa-mode"
+          value={choice}
+          checked={mode.current === choice}
+          onchange={() => app.settings.set(MODE_SETTING, choice)}
+        />
+        <span>
+          <span class="name">{t(`editor:settings.mode.${choice}`)}</span>
+          <span class="detail">{t(`editor:settings.mode.${choice}.detail`)}</span>
+        </span>
+      </label>
+    {/each}
+  </fieldset>
 
   <fieldset data-setting="navigation">
     <legend>{t("editor:settings.navigation")}</legend>

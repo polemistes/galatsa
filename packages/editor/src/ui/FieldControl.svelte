@@ -27,6 +27,7 @@
     onpreview,
     oncancel,
     onpalette,
+    advanced = false,
   }: {
     id: string;
     control: Control;
@@ -43,6 +44,8 @@
     onpreview?: (value: Json) => void;
     oncancel?: () => void;
     onpalette?: (index: number, color: FillColor) => void;
+    /** Advanced mode: the colour picker offers transparency (docs/adr/0047). */
+    advanced?: boolean;
   } = $props();
 
   /** A value as the colour picker shows it: a fill, or null for none. */
@@ -114,6 +117,7 @@
     oncommit={(fill) => onchange(fill)}
     oncancel={() => oncancel?.()}
     onpalette={(index, color) => onpalette?.(index, color)}
+    {advanced}
   />
   {#if mixed}
     <span class="mixed">{t("editor:properties.mixed")}</span>

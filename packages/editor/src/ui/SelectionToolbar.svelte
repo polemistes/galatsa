@@ -29,6 +29,9 @@
   let { editor }: { editor: Editor } = $props();
 
   const t = $derived(translator(editor.i18n));
+  const advanced = $derived(
+    new Watched(editorChanges(editor), () => editor.mode === "advanced"),
+  );
   // What it holds is worked out again when the selection or the document
   // changes; where it stands, with every move of the camera too.
   const content = $derived(
@@ -188,6 +191,7 @@
             oncancel={() => colorDrag.cancel()}
             onpalette={(index, color) => editor.run(SET_PALETTE_COLOR, { index, color })}
             onclose={colorClosed}
+            advanced={advanced.current}
           />
         </span>
       {/if}

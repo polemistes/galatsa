@@ -16,9 +16,12 @@
 // - recover: the next start offers that work.
 // - keep: a value (GALATSA_CHECK_VALUE) put in localStorage, where the page
 //   keeps its settings; kept: the next start reads it there.
+// - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
+//   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
 
 import { invoke } from "@tauri-apps/api/core";
-import type { EditorApp } from "@galatsa/editor";
+import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
+import { macMenuReady } from "./integration.ts";
 import { useFilePickers } from "@galatsa/storage";
 import { checkBackendContract } from "@galatsa/storage/testing";
 import { desktopBackend, pathTarget } from "./platform.ts";
@@ -192,6 +195,33 @@ async function library(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
+/** Advanced mode switched on, as the toolbar's switch does it; the menu on macOS follows. */
+async function mode(app: EditorApp): Promise<Record<string, unknown>> {
+  const editor = await until(() => app.state.editor);
+  const before = editor.mode;
+  editor.run("editor.shell/mode");
+  const menu = await macMenuReady();
+  let checked: boolean | null = null;
+  if (menu !== null)
+    for (let i = 0; i < 50 && checked !== true; i++) {
+      checked = await menu.checked();
+      if (!checked) await new Promise((done) => setTimeout(done, 100));
+    }
+  await (globalThis as { __galatsaSettingsSaved?: Promise<unknown> })
+    .__galatsaSettingsSaved;
+  const mac = /Mac/.test(navigator.platform);
+  return {
+    ok:
+      before === "quick" &&
+      editor.mode === "advanced" &&
+      app.settings.get(MODE_SETTING) === "advanced" &&
+      (!mac || checked === true),
+    before,
+    after: editor.mode,
+    menu: checked,
+  };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   try {
     switch (check) {
@@ -202,6 +232,14 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       case "flow":
         await report(await flow(app));
         return;
+      case "mode":
+        await report(await mode(app));
+        return;
+      case "mode-kept": {
+        const editor = await until(() => app.state.editor);
+        await report({ ok: editor.mode === "advanced", mode: editor.mode });
+        return;
+      }
       case "given":
         await report(await given(app));
         return;

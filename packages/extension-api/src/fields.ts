@@ -60,6 +60,13 @@ export interface FieldDefinition<S> {
   readonly label: Label;
   /** Offered in quick mode too. Every field is offered in advanced mode. */
   readonly quick?: boolean;
+  /**
+   * The heading the field stands under in the properties panel (since 1.25,
+   * docs/adr/0047): fields with the same section stand together, sections in
+   * the order of their first field, and in advanced mode each can be folded
+   * away. Without it, the field stands at the top, under no heading.
+   */
+  readonly section?: Label;
   readonly control: Control;
   /**
    * The current value. For several selected elements the editor reads each and
