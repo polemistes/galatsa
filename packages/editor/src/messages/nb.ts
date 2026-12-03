@@ -116,13 +116,15 @@ export default {
   "settings.close": "Lukk",
   "settings.mode": "Modus",
   "settings.mode.quick": "Hurtig",
-  "settings.mode.quick.detail": "De grunnleggende verktøyene og innstillingene: nok til de fleste presentasjoner.",
+  "settings.mode.quick.detail":
+    "De grunnleggende verktøyene og innstillingene: nok til de fleste presentasjoner.",
   "settings.mode.advanced": "Avansert",
   "settings.mode.advanced.detail":
     "Alle verktøy og innstillinger. Det du setter her, gjelder også i hurtigmodus; bare knappene skjules.",
   "mode.advanced": "Avansert modus",
   "mode.advanced.short": "Avansert",
-  "mode.advanced.description": "Vis alle verktøy, kommandoer og innstillinger, eller bare de grunnleggende",
+  "mode.advanced.description":
+    "Vis alle verktøy, kommandoer og innstillinger, eller bare de grunnleggende",
   "settings.navigation": "Navigering",
   "settings.navigation.mouse": "Mus",
   "settings.navigation.mouse.detail":
@@ -165,6 +167,7 @@ export default {
   "colors.shade": "Metning og lyshet",
   "colors.shade.value": "metning {saturation} %, lyshet {value} %",
   "colors.hue": "Fargetone",
+  "colors.transparency": "Gjennomsiktighet",
   "colors.hex": "Fargekode",
   "colors.none": "Ingen",
   "colors.kind": "Fyll",

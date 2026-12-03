@@ -5,7 +5,9 @@
   palette first, then any colour (a square of saturation and brightness, a
   hue slider and a colour code), and "None" where the field allows it. For a
   fill it also offers a straight or round gradient between two colours, each
-  end edited the same way, and the straight one's angle.
+  end edited the same way, and the straight one's angle. In advanced mode
+  (docs/adr/0047) a slider sets how transparent the colour is; a colour
+  keeps its transparency when another one is picked, in either mode.
 
   Every choice is told once (`oncommit`: one undo step); a colour being
   dragged in the square or on the slider is told as a preview first
@@ -23,6 +25,7 @@
   import { fillCss, type Fill, type FillColor } from "@galatsa/extension-api";
   import { tick, untrack } from "svelte";
   import {
+    alphaOf,
     colorAt,
     hexToHsv,
     hsvFor,
@@ -36,6 +39,7 @@
     shadeKey,
     withAngle,
     withColor,
+    withAlpha,
     withMode,
     type FillMode,
     type Hsv,
@@ -61,6 +65,7 @@
     oncancel,
     onpalette,
     onclose,
+    advanced = false,
   }: {
     /** The value shown (the first element's when they differ); null for none. */
     value: Fill | null;
@@ -92,6 +97,8 @@
     onpalette?: (index: number, color: FillColor) => void;
     /** The panel closed; `pointer` when the last thing done in it was with a pointer. */
     onclose?: (pointer: boolean) => void;
+    /** Advanced mode: the transparency slider is shown. */
+    advanced?: boolean;
   } = $props();
 
   let open = $state(false);
@@ -109,6 +116,8 @@
   let slotDraft = $state<FillColor | null>(null);
   /** The text of the colour code field. */
   let code = $state("");
+  /** How opaque the colour edited is (0 to 1), kept when another colour is picked. */
+  let alpha = $state(1);
   let place = $state<{ x: number; y: number } | null>(null);
   let trigger: HTMLButtonElement | undefined = $state();
   let panel: HTMLElement | undefined = $state();
@@ -130,7 +139,7 @@
       ? (slotDraft ?? palette[slot] ?? "#000000")
       : (colorAt(draft, stop) ?? noneColor),
   );
-  const shownHex = $derived(hsvToHex(hsv));
+  const shownHex = $derived(withAlpha(hsvToHex(hsv), editingPalette ? 1 : alpha));
   /** What the swatch shows, in words, for its tooltip and a screen reader. */
   const valueText = $derived.by(() => {
     if (mixed) return t("editor:colors.mixed");
@@ -160,7 +169,8 @@
       color,
       untrack(() => hsv),
     );
-    code = opaque(color);
+    alpha = alphaOf(color);
+    code = color.toLowerCase();
   });
 
   function swatchCss(fill: Fill | null): string {
@@ -176,7 +186,8 @@
     slotDraft = null;
     const color = colorAt(value, "from") ?? noneColor;
     hsv = hexToHsv(color);
-    code = opaque(color);
+    alpha = alphaOf(color);
+    code = color.toLowerCase();
     const index = palette.findIndex((p) => opaque(p) === opaque(color));
     paletteFocus = index < 0 ? 0 : index;
     place = null;
@@ -215,9 +226,14 @@
     byPointer = false;
   }
 
-  /** The colour edited changes: shown at once, told as a preview or a choice. */
+  /**
+   * The colour edited changes to `color` (exactly; `tinted` gives one picked
+   * in the square, on the slider or in the palette the transparency kept):
+   * shown at once, told as a preview or a choice.
+   */
   function setColor(color: FillColor, how: "preview" | "commit"): void {
     if (editingPalette) {
+      color = opaque(color);
       if (slot === null) return;
       if (how === "preview") slotDraft = color;
       else {
@@ -237,6 +253,11 @@
     }
   }
 
+  /** A colour picked without a transparency of its own: with the one kept. */
+  function tinted(color: FillColor): FillColor {
+    return editingPalette ? opaque(color) : withAlpha(color, alpha);
+  }
+
   function choosePalette(index: number, event: MouseEvent): void {
     byPointer = event.detail > 0;
     paletteFocus = index;
@@ -247,7 +268,7 @@
     }
     const color = palette[index];
     if (color === undefined) return;
-    setColor(opaque(color), "commit");
+    setColor(tinted(color), "commit");
     // One colour chosen: done. A gradient's ends are chosen one after the other.
     if (mode === "solid") close(!byPointer);
   }
@@ -278,19 +299,19 @@
     byPointer = true;
     dragging = true;
     hsv = shadeFrom(event, element);
-    setColor(hsvToHex(hsv), "preview");
+    setColor(tinted(hsvToHex(hsv)), "preview");
   }
 
   function shadeMove(event: PointerEvent): void {
     if (!dragging) return;
     hsv = shadeFrom(event, event.currentTarget as HTMLElement);
-    setColor(hsvToHex(hsv), "preview");
+    setColor(tinted(hsvToHex(hsv)), "preview");
   }
 
   function shadeUp(): void {
     if (!dragging) return;
     dragging = false;
-    setColor(hsvToHex(hsv), "commit");
+    setColor(tinted(hsvToHex(hsv)), "commit");
   }
 
   /** The arrow keys preview; letting go of the key chooses (one step per press). */
@@ -301,13 +322,13 @@
     byPointer = false;
     dragging = true;
     hsv = next;
-    setColor(hsvToHex(hsv), "preview");
+    setColor(tinted(hsvToHex(hsv)), "preview");
   }
 
   function shadeKeyUp(event: KeyboardEvent): void {
     if (!dragging || shadeKey(event.key, false, hsv) === null) return;
     dragging = false;
-    setColor(hsvToHex(hsv), "commit");
+    setColor(tinted(hsvToHex(hsv)), "commit");
   }
 
   /** The colour edited when the slider began to move, or null while it is still. */
@@ -317,7 +338,7 @@
     if (hueFrom === null) hueFrom = opaque(target);
     dragging = true;
     hsv = { ...hsv, h: Number((event.currentTarget as HTMLInputElement).value) };
-    setColor(hsvToHex(hsv), "preview");
+    setColor(tinted(hsvToHex(hsv)), "preview");
   }
 
   /**
@@ -332,6 +353,28 @@
     dragging = false;
     const color = hsvToHex(hsv);
     if (color === from) dropPreview();
+    else setColor(tinted(color), "commit");
+  }
+
+  /** The transparency when the slider began to move, or null while it is still. */
+  let alphaFrom: number | null = null;
+
+  /** The transparency slider moves (0 % opaque to 100 % transparent): previewed. */
+  function alphaInput(event: Event): void {
+    if (alphaFrom === null) alphaFrom = alpha;
+    dragging = true;
+    alpha = 1 - Number((event.currentTarget as HTMLInputElement).value) / 100;
+    setColor(withAlpha(target, alpha), "preview");
+  }
+
+  /** The transparency slider let go: one undo step, or nothing where it started. */
+  function alphaDone(): void {
+    if (alphaFrom === null) return;
+    const from = alphaFrom;
+    alphaFrom = null;
+    dragging = false;
+    const color = withAlpha(target, alpha);
+    if (withAlpha(target, from) === color) dropPreview();
     else setColor(color, "commit");
   }
 
@@ -349,15 +392,18 @@
   }
 
   function codeChange(): void {
-    const color = parseHex(code);
-    if (color === null) {
-      code = opaque(target);
+    const parsed = parseHex(code);
+    if (parsed === null) {
+      code = target.toLowerCase();
       return;
     }
+    // A palette colour is opaque; elsewhere the code is the colour exactly.
+    const color = editingPalette ? opaque(parsed) : parsed;
     byPointer = false;
     hsv = hsvFor(color, hsv);
+    if (!editingPalette) alpha = alphaOf(color);
     code = color;
-    if (color !== opaque(target)) setColor(color, "commit");
+    if (color !== target.toLowerCase()) setColor(color, "commit");
   }
 
   function chooseMode(next: FillMode): void {
@@ -470,7 +516,7 @@
   {disabled}
   onclick={toggle}
 >
-  <span class="fill" style:background={swatchCss(value)}></span>
+  <span class="fill"><span style:background={swatchCss(value)}></span></span>
 </button>
 
 {#if open}
@@ -619,6 +665,26 @@
       onkeyup={hueDone}
       onblur={hueDone}
     />
+    {#if advanced && !editingPalette}
+      <label class="alpha">
+        <span>{t("editor:colors.transparency")}</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={Math.round((1 - alpha) * 100)}
+          data-alpha=""
+          style:--galatsa-alpha-color={opaque(target)}
+          oninput={alphaInput}
+          onchange={alphaDone}
+          onpointerup={alphaDone}
+          onkeyup={alphaDone}
+          onblur={alphaDone}
+        />
+        <span class="unit">{Math.round((1 - alpha) * 100)} %</span>
+      </label>
+    {/if}
     <div class="row">
       <label class="code">
         <span>{t("editor:colors.hex")}</span>
@@ -638,7 +704,9 @@
           }}
         />
       </label>
-      <span class="current" style:background={shownHex} aria-hidden="true"></span>
+      <span class="current" aria-hidden="true"
+        ><span style:background={shownHex}></span></span
+      >
     </div>
     <div class="row end">
       {#if allowNone}
@@ -680,9 +748,15 @@
     outline-offset: 1px;
   }
   .fill {
+    display: flex;
     flex: 1;
     border-radius: 3px;
     /* A checkerboard behind, for colours that are not opaque. */
+    background: repeating-conic-gradient(#cbd5e1 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+  }
+  .fill > span {
+    flex: 1;
+    border-radius: 3px;
     box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.12);
   }
   /* No colour: a red stroke across the swatch. Values that differ: a "?". */
@@ -899,6 +973,30 @@
       #f00 100%
     );
   }
+  /* The transparency: the colour fading to nothing over a checkerboard. */
+  .alpha {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .alpha input {
+    width: 100%;
+    margin: 0;
+    height: 14px;
+    appearance: none;
+    border-radius: 7px;
+    background:
+      linear-gradient(to right, var(--galatsa-alpha-color, #000), transparent),
+      repeating-conic-gradient(#cbd5e1 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+  }
+  .alpha .unit {
+    min-width: 3.2em;
+    text-align: end;
+    color: #64748b;
+  }
+  .alpha input::-webkit-slider-thumb,
   .hue::-webkit-slider-thumb {
     appearance: none;
     width: 14px;
@@ -908,6 +1006,7 @@
     background: transparent;
     box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.6);
   }
+  .alpha input::-moz-range-thumb,
   .hue::-moz-range-thumb {
     width: 10px;
     height: 10px;
@@ -916,6 +1015,7 @@
     background: transparent;
     box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.6);
   }
+  .alpha input:focus-visible,
   .hue:focus-visible {
     outline: 2px solid #2563eb;
     outline-offset: 2px;
@@ -944,10 +1044,16 @@
     border-radius: 6px;
   }
   .current {
+    display: flex;
     width: 28px;
     height: 20px;
     border-radius: 4px;
     border: 1px solid #cbd5e1;
+    background: repeating-conic-gradient(#cbd5e1 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+  }
+  .current > span {
+    flex: 1;
+    border-radius: 3px;
   }
   .row button {
     padding: 3px 10px;

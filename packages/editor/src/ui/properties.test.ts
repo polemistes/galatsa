@@ -21,11 +21,14 @@ import {
   changeField,
   ColorDrag,
   FieldGesture,
+  fieldGroups,
+  foldKey,
   FRAME_SECTION_LABEL,
   PROPERTIES_LIMIT,
   propertiesHint,
   propertiesModel,
   runAction,
+  type PropertyField,
 } from "./properties.ts";
 import { changePanelField, panelFields } from "./panel-fields.ts";
 
@@ -364,5 +367,39 @@ describe("a frame's properties", () => {
     drag.commit(field, "#0000ff");
     expect(data(a)["stroke"]).toBe("#0000ff");
     expect(editor.undo.undoStack.length).toBe(steps + 1);
+  });
+});
+
+describe("the panel's headings (docs/adr/0047)", () => {
+  const field = (key: string, section?: `${string}:${string}`): PropertyField => ({
+    key,
+    label: `x:${key}`,
+    control: { kind: "toggle" },
+    command: "test/set",
+    ids: [],
+    value: null,
+    mixed: false,
+    ...(section !== undefined ? { section } : {}),
+  });
+
+  it("puts the fields without a heading first, then each heading in the order of its first field", () => {
+    const groups = fieldGroups([
+      field("a", "x:look"),
+      field("b"),
+      field("c", "x:size"),
+      field("d", "x:look"),
+      field("e"),
+    ]);
+    expect(groups.map((g) => [g.section, g.fields.map((f) => f.key)])).toEqual([
+      [null, ["b", "e"]],
+      ["x:look", ["a", "d"]],
+      ["x:size", ["c"]],
+    ]);
+    expect(fieldGroups([])).toEqual([]);
+  });
+
+  it("are remembered as folded by their type, and by heading within it", () => {
+    expect(foldKey("galatsa.shape/shape")).toBe("galatsa.shape/shape");
+    expect(foldKey("galatsa.shape/shape", "x:look")).toBe("galatsa.shape/shape/x:look");
   });
 });

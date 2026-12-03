@@ -39,6 +39,8 @@ export interface PropertyField {
   readonly mixed: boolean;
   /** Shown, but its command would be refused (a locked element's position). */
   readonly disabled?: boolean;
+  /** The heading it stands under (`FieldDefinition.section`), or none. */
+  readonly section?: Label;
 }
 
 export interface PropertySection {
@@ -185,7 +187,43 @@ function describe(field: FieldDefinition<unknown>) {
     label: field.label,
     control: field.control,
     command: field.command,
+    ...(field.section !== undefined ? { section: field.section } : {}),
   };
+}
+
+/** Fields under one heading of a section (or none, for those at the top). */
+export interface FieldGroup {
+  readonly section: Label | null;
+  readonly fields: readonly PropertyField[];
+}
+
+/**
+ * A section's fields by heading (docs/adr/0047): those without one first,
+ * then each heading in the order of its first field.
+ */
+export function fieldGroups(fields: readonly PropertyField[]): FieldGroup[] {
+  const top: PropertyField[] = [];
+  const by = new Map<Label, PropertyField[]>();
+  for (const field of fields) {
+    if (field.section === undefined) top.push(field);
+    else {
+      const list = by.get(field.section);
+      if (list === undefined) by.set(field.section, [field]);
+      else list.push(field);
+    }
+  }
+  return [
+    ...(top.length > 0 ? [{ section: null, fields: top }] : []),
+    ...[...by].map(([section, list]) => ({ section, fields: list })),
+  ];
+}
+
+/**
+ * The key a folded part of the panel is remembered by (`FOLDED_SECTIONS_SETTING`):
+ * an element type's section, or a heading in it.
+ */
+export function foldKey(type: string, section: Label | null = null): string {
+  return section === null ? type : `${type}/${section}`;
 }
 
 /** The field's value over the models, or null when it does not apply to all of them. */

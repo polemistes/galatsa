@@ -119,13 +119,15 @@ export default {
   "settings.close": "Close",
   "settings.mode": "Mode",
   "settings.mode.quick": "Quick",
-  "settings.mode.quick.detail": "The basic tools and settings: enough for most presentations.",
+  "settings.mode.quick.detail":
+    "The basic tools and settings: enough for most presentations.",
   "settings.mode.advanced": "Advanced",
   "settings.mode.advanced.detail":
     "Every tool and setting. What you set here stays set in quick mode; only the controls are hidden.",
   "mode.advanced": "Advanced mode",
   "mode.advanced.short": "Advanced",
-  "mode.advanced.description": "Show every tool, command and setting, or only the basic ones",
+  "mode.advanced.description":
+    "Show every tool, command and setting, or only the basic ones",
   "settings.navigation": "Navigation",
   "settings.navigation.mouse": "Mouse",
   "settings.navigation.mouse.detail":
@@ -168,6 +170,7 @@ export default {
   "colors.shade": "Saturation and brightness",
   "colors.shade.value": "saturation {saturation} %, brightness {value} %",
   "colors.hue": "Hue",
+  "colors.transparency": "Transparency",
   "colors.hex": "Colour code",
   "colors.none": "None",
   "colors.kind": "Fill",

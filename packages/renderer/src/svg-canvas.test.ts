@@ -47,6 +47,32 @@ describe("the SVG canvas", () => {
     );
   });
 
+  it("writes a colour's own transparency as an opacity of its own, which every SVG reader knows", async () => {
+    const out = await svg((c) => {
+      c.fillStyle = "#ff000080";
+      c.strokeStyle = "#00f8";
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(10, 0);
+      c.lineTo(10, 10);
+      c.fill();
+      c.stroke();
+      const g = c.createLinearGradient(0, 0, 10, 0);
+      g.addColorStop(0, "#00ff0040");
+      g.addColorStop(1, "#00ff00");
+      c.fillStyle = g;
+      c.fill();
+      c.fillStyle = "#11223380";
+      c.fillText("a", 0, 0);
+    });
+    expect(out).toContain('fill="#ff0000" fill-opacity="0.502"');
+    expect(out).toContain('stroke="#0000ff" stroke-opacity="0.533"');
+    expect(out).toContain('stop-color="#00ff00" stop-opacity="0.251"');
+    expect(out).toContain('<stop offset="1" stop-color="#00ff00"/>');
+    expect(out).toContain('fill="#112233" fill-opacity="0.502"');
+    expect(out).not.toMatch(/#[0-9a-f]{8}"/);
+  });
+
   it("turns a full circle into four curves that end where they start", async () => {
     const out = await svg((c) => {
       c.beginPath();

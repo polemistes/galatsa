@@ -15,6 +15,8 @@ import {
   modeOf,
   paletteKey,
   parseHex,
+  alphaOf,
+  withAlpha,
   placePopup,
   shadeAt,
   shadeKey,
@@ -41,13 +43,29 @@ describe("colours", () => {
     expect(hsvFor("#ff0000", shown)).toEqual({ h: 0, s: 1, v: 1 });
   });
 
-  it("are typed as codes of six or three digits, with or without #", () => {
+  it("are typed as codes of six or three digits, or eight or four with opacity, with or without #", () => {
     expect(parseHex("#ABCDEF")).toBe("#abcdef");
     expect(parseHex(" abcdef ")).toBe("#abcdef");
     expect(parseHex("#abc")).toBe("#aabbcc");
     expect(parseHex("f00")).toBe("#ff0000");
-    for (const bad of ["", "#abcd", "red", "#ggg000", "#1234567"])
+    expect(parseHex("#ABCDEF80")).toBe("#abcdef80");
+    expect(parseHex("f008")).toBe("#ff000088");
+    // Fully opaque: without the alpha part.
+    expect(parseHex("#abcdefFF")).toBe("#abcdef");
+    for (const bad of ["", "#ab", "red", "#ggg000", "#1234567", "#123456789"])
       expect(parseHex(bad)).toBeNull();
+  });
+
+  it("have an opacity that can be read and set, opaque colours keeping six digits", () => {
+    expect(alphaOf("#123456")).toBe(1);
+    expect(alphaOf("#12345680")).toBeCloseTo(128 / 255, 10);
+    expect(alphaOf("#12345600")).toBe(0);
+    expect(withAlpha("#123456", 0.5)).toBe("#12345680");
+    expect(withAlpha("#12345680", 1)).toBe("#123456");
+    expect(withAlpha("#123456", 0)).toBe("#12345600");
+    expect(withAlpha("#123456", 2)).toBe("#123456");
+    expect(withAlpha("#123456", Number.NaN)).toBe("#123456");
+    expect(withAlpha("#ABCDEF", 0.999)).toBe("#abcdef");
   });
 
   it("follow the pointer in the square and the arrow keys", () => {

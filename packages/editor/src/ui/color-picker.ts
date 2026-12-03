@@ -89,21 +89,45 @@ export function withAngle(fill: Gradient, angle: number): Gradient {
   return { ...fill, angle: normalizeAngle(Math.round(angle)) };
 }
 
-const HEX6 = /^#?([0-9a-f]{6})$/i;
-const HEX3 = /^#?([0-9a-f])([0-9a-f])([0-9a-f])$/i;
+const HEX_LONG = /^#?([0-9a-f]{6}|[0-9a-f]{8})$/i;
+const HEX_SHORT = /^#?([0-9a-f]{3,4})$/i;
 
 /**
- * A colour typed as a code: "#rrggbb", "rrggbb", "#rgb" or "rgb", in any
- * case, with spaces around; null when it is none of those.
+ * A colour typed as a code: "#rrggbb", "#rrggbbaa", "#rgb" or "#rgba", with
+ * or without "#", in any case, with spaces around; null when it is none of
+ * those. A colour that is opaque is given without its alpha part.
  */
 export function parseHex(text: string): FillColor | null {
   const trimmed = text.trim();
-  const long = HEX6.exec(trimmed);
-  if (long !== null) return `#${long[1]!.toLowerCase()}`;
-  const short = HEX3.exec(trimmed);
-  if (short !== null)
-    return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase();
-  return null;
+  const long = HEX_LONG.exec(trimmed);
+  const short = HEX_SHORT.exec(trimmed);
+  const digits =
+    long !== null
+      ? long[1]!
+      : short !== null
+        ? [...short[1]!].map((d) => d + d).join("")
+        : null;
+  if (digits === null) return null;
+  const color = `#${digits.toLowerCase()}`;
+  return color.length === 9 && color.endsWith("ff") ? color.slice(0, 7) : color;
+}
+
+/** How opaque a colour is, from 0 (not at all) to 1 (its alpha part, or 1 without one). */
+export function alphaOf(color: FillColor): number {
+  if (color.length !== 9) return 1;
+  const byte = parseInt(color.slice(7, 9), 16);
+  return Number.isFinite(byte) ? byte / 255 : 1;
+}
+
+/**
+ * A colour with another opacity (0 to 1): "#rrggbb" when it rounds to fully
+ * opaque, else "#rrggbbaa".
+ */
+export function withAlpha(color: FillColor, alpha: number): FillColor {
+  const hex = opaque(color);
+  const a = Number.isFinite(alpha) ? Math.min(1, Math.max(0, alpha)) : 1;
+  const byte = Math.round(a * 255);
+  return byte === 255 ? hex : `${hex}${byte.toString(16).padStart(2, "0")}`;
 }
 
 /** The colour's "#rrggbb" part, in lower case (an alpha part is dropped). */

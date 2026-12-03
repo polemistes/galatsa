@@ -46,6 +46,18 @@ function n(value: number): string {
   return Object.is(rounded, -0) ? "0" : String(rounded);
 }
 
+/**
+ * A colour as SVG attributes take it: "#rrggbbaa" (or "#rgba") as the colour
+ * and an opacity of its own, since not every program that reads SVG knows
+ * colours with an alpha part; anything else as it is, fully opaque.
+ */
+function splitColor(color: string): { color: string; alpha: number } {
+  const m = /^#([0-9a-f]{8}|[0-9a-f]{4})$/i.exec(color);
+  if (m === null) return { color, alpha: 1 };
+  const d = m[1]!.length === 4 ? [...m[1]!].map((c) => c + c).join("") : m[1]!;
+  return { color: `#${d.slice(0, 6)}`, alpha: parseInt(d.slice(6, 8), 16) / 255 };
+}
+
 function esc(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -453,7 +465,18 @@ export class SvgCanvas implements Canvas2D {
 
   // --- Paint ----------------------------------------------------------------
 
-  /** A paint as an SVG attribute value, and its opacity. */
+  /**
+   * A paint as SVG attributes for `fill` or `stroke`: the paint, and its own
+   * opacity where a colour has one (`splitColor`).
+   */
+  #paintAs(attribute: "fill" | "stroke", paint: string | SvgGradient): string {
+    if (typeof paint !== "string") return `${attribute}="${this.#paint(paint)}"`;
+    const c = splitColor(paint);
+    const opacity = c.alpha < 1 ? ` ${attribute}-opacity="${n(c.alpha)}"` : "";
+    return `${attribute}="${esc(c.color)}"${opacity}`;
+  }
+
+  /** A paint as an SVG attribute value. */
   #paint(paint: string | SvgGradient): string {
     if (typeof paint === "string") return esc(paint);
     let id = this.#gradients.get(paint);
@@ -464,7 +487,11 @@ export class SvgCanvas implements Canvas2D {
       // when they are used; written here once, with that transform.
       const m = this.#state.matrix;
       const stops = paint.stops
-        .map((s) => `<stop offset="${n(s.offset)}" stop-color="${esc(s.color)}"/>`)
+        .map((s) => {
+          const c = splitColor(s.color);
+          const opacity = c.alpha < 1 ? ` stop-opacity="${n(c.alpha)}"` : "";
+          return `<stop offset="${n(s.offset)}" stop-color="${esc(c.color)}"${opacity}/>`;
+        })
         .join("");
       const transform = `gradientTransform="matrix(${m.map(n).join(" ")})"`;
       const c = paint.coords.map(n);
@@ -507,7 +534,7 @@ export class SvgCanvas implements Canvas2D {
     if (this.#path.length === 0) return;
     const rule = fillRule === "evenodd" ? ` fill-rule="evenodd"` : "";
     this.#body.push(
-      `<path d="${this.#data(null)}" fill="${this.#paint(this.#state.fill)}"${rule}${this.#opacity()}/>`,
+      `<path d="${this.#data(null)}" ${this.#paintAs("fill", this.#state.fill)}${rule}${this.#opacity()}/>`,
     );
   }
 
@@ -521,7 +548,7 @@ export class SvgCanvas implements Canvas2D {
         ? ` stroke-dasharray="${s.dash.map(n).join(" ")}"${s.dashOffset !== 0 ? ` stroke-dashoffset="${n(s.dashOffset)}"` : ""}`
         : "";
     this.#body.push(
-      `<path d="${this.#data(inverse)}" transform="matrix(${s.matrix.map(n).join(" ")})" fill="none" stroke="${this.#paint(s.stroke)}" stroke-width="${n(s.lineWidth)}" stroke-linejoin="${s.lineJoin}" stroke-linecap="${s.lineCap}" stroke-miterlimit="${n(s.miterLimit)}"${dash}${this.#opacity()}/>`,
+      `<path d="${this.#data(inverse)}" transform="matrix(${s.matrix.map(n).join(" ")})" fill="none" ${this.#paintAs("stroke", s.stroke)} stroke-width="${n(s.lineWidth)}" stroke-linejoin="${s.lineJoin}" stroke-linecap="${s.lineCap}" stroke-miterlimit="${n(s.miterLimit)}"${dash}${this.#opacity()}/>`,
     );
   }
 
@@ -577,7 +604,7 @@ export class SvgCanvas implements Canvas2D {
         ? ` textLength="${n(width)}" lengthAdjust="spacingAndGlyphs"`
         : "";
     this.#body.push(
-      `<text x="${n(x)}" y="${n(y)}" transform="matrix(${s.matrix.map(n).join(" ")})" font-family="${esc(font.family)}" font-size="${n(font.size)}" font-weight="${esc(font.weight)}" font-style="${esc(font.style)}" fill="${this.#paint(s.fill)}"${anchor !== "start" ? ` text-anchor="${anchor}"` : ""}${baseline !== "" ? ` dominant-baseline="${baseline}"` : ""} xml:space="preserve"${length}${this.#opacity()}>${esc(text)}</text>`,
+      `<text x="${n(x)}" y="${n(y)}" transform="matrix(${s.matrix.map(n).join(" ")})" font-family="${esc(font.family)}" font-size="${n(font.size)}" font-weight="${esc(font.weight)}" font-style="${esc(font.style)}" ${this.#paintAs("fill", s.fill)}${anchor !== "start" ? ` text-anchor="${anchor}"` : ""}${baseline !== "" ? ` dominant-baseline="${baseline}"` : ""} xml:space="preserve"${length}${this.#opacity()}>${esc(text)}</text>`,
     );
   }
 

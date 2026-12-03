@@ -2,7 +2,9 @@
 <!--
   The properties panel (docs/adr/0005, section 3.9; docs/adr/0016): the
   fields of the selected elements' types that apply to all of them, with a
-  mixed state where their values differ. Every change runs the field's
+  mixed state where their values differ. In advanced mode each type's
+  section, and each heading in it, can be folded away (docs/adr/0047); what
+  is folded is the user's setting. Every change runs the field's
   command, so it is one undo step; a colour being dragged is previewed and
   committed once.
 -->
@@ -11,9 +13,14 @@
   import { SET_PALETTE_COLOR } from "../background.ts";
   import type { Editor } from "../editor.ts";
   import FieldControl from "./FieldControl.svelte";
+  import { FOLDED_SECTIONS_SETTING } from "../user-settings.ts";
+  import Icon from "./Icon.svelte";
+  import { ICONS } from "./icons.ts";
   import {
     changeField,
     ColorDrag,
+    fieldGroups,
+    foldKey,
     PROPERTIES_LIMIT,
     propertiesHint,
     propertiesModel,
@@ -41,6 +48,32 @@
     ...model.current,
   ]);
   const hint = $derived(propertiesHint(editor, sections));
+  const advanced = $derived(
+    new Watched(editorChanges(editor), () => editor.mode === "advanced"),
+  );
+  const folded = $derived(
+    new Watched(
+      editor.settings,
+      () => new Set(editor.settings.get(FOLDED_SECTIONS_SETTING)),
+    ),
+  );
+
+  /** Whether a part of the panel is folded away: only in advanced mode. */
+  function isFolded(key: string): boolean {
+    return advanced.current && folded.current.has(key);
+  }
+
+  function toggleFold(key: string): void {
+    const list = editor.settings.get(FOLDED_SECTIONS_SETTING);
+    editor.settings.set(
+      FOLDED_SECTIONS_SETTING,
+      list.includes(key) ? list.filter((k) => k !== key) : [...list, key],
+    );
+  }
+
+  function foldId(key: string): string {
+    return `galatsa-fold-${key}`.replace(/[^A-Za-z0-9_-]/g, "-");
+  }
   const palette = $derived(
     new Watched(editorChanges(editor), () => editor.palette.join(" ")),
   );
@@ -87,54 +120,99 @@
   {:else if hint === "noFields"}
     <p class="hint">{t("editor:properties.noFields")}</p>
   {/if}
-  {#each sections as section (section.type)}
-    <section data-type={section.type}>
-      <h2>
-        {t(section.label)}
-        {#if section.ids.length > 1}
-          <span class="count"
-            >{t("editor:properties.count", { count: section.ids.length })}</span
+  {#snippet fieldRow(section: (typeof sections)[number], field: PropertyField)}
+    {@const id = fieldId(section.type, field)}
+    <div class="field" data-key={field.key}>
+      <label for={id}>{t(field.label)}</label>
+      <div class="control">
+        <FieldControl
+          {id}
+          {t}
+          control={field.control}
+          value={field.value}
+          mixed={field.mixed}
+          disabled={field.disabled ?? false}
+          label={t(field.label)}
+          palette={colors}
+          advanced={advanced.current}
+          onchange={(value) => change(field, value)}
+          onpreview={(value) => colorDrag.preview(field, value)}
+          oncancel={() => colorDrag.cancel()}
+          onpalette={setPalette}
+        />
+      </div>
+    </div>
+  {/snippet}
+  {#snippet heading(key: string, text: string, level: 2 | 3, count: number)}
+    {#if advanced.current}
+      <!-- In advanced mode the heading folds what is under it (docs/adr/0047). -->
+      <svelte:element this={`h${level}`} class="foldable">
+        <button
+          type="button"
+          class="fold"
+          data-fold={key}
+          aria-expanded={!isFolded(key)}
+          aria-controls={foldId(key)}
+          onclick={() => toggleFold(key)}
+        >
+          <span class="chevron" class:closed={isFolded(key)}
+            ><Icon path={ICONS["menu-down"]!} /></span
           >
+          <span>{text}</span>
+          {#if count > 1}
+            <span class="count">{t("editor:properties.count", { count })}</span>
+          {/if}
+        </button>
+      </svelte:element>
+    {:else}
+      <svelte:element this={`h${level}`}>
+        {text}
+        {#if count > 1}
+          <span class="count">{t("editor:properties.count", { count })}</span>
         {/if}
-      </h2>
-      {#if section.type === PLACEMENT_SECTION && placementNow?.locked === true}
-        <p class="note">{t("editor:placement.locked")}</p>
-      {/if}
-      {#each section.fields as field (field.key)}
-        {@const id = fieldId(section.type, field)}
-        <div class="field" data-key={field.key}>
-          <label for={id}>{t(field.label)}</label>
-          <div class="control">
-            <FieldControl
-              {id}
-              {t}
-              control={field.control}
-              value={field.value}
-              mixed={field.mixed}
-              disabled={field.disabled ?? false}
-              label={t(field.label)}
-              palette={colors}
-              onchange={(value) => change(field, value)}
-              onpreview={(value) => colorDrag.preview(field, value)}
-              oncancel={() => colorDrag.cancel()}
-              onpalette={setPalette}
-            />
+      </svelte:element>
+    {/if}
+  {/snippet}
+  {#each sections as section (section.type)}
+    {@const key = foldKey(section.type)}
+    <section data-type={section.type}>
+      {@render heading(key, t(section.label), 2, section.ids.length)}
+      <div id={foldId(key)} hidden={isFolded(key)}>
+        {#if section.type === PLACEMENT_SECTION && placementNow?.locked === true}
+          <p class="note">{t("editor:placement.locked")}</p>
+        {/if}
+        {#each fieldGroups(section.fields) as group (group.section ?? "")}
+          {#if group.section === null}
+            {#each group.fields as field (field.key)}
+              {@render fieldRow(section, field)}
+            {/each}
+          {:else}
+            {@const sub = foldKey(section.type, group.section)}
+            <div class="subsection" data-section={group.section}>
+              {@render heading(sub, t(group.section), 3, 0)}
+              <div id={foldId(sub)} hidden={isFolded(sub)}>
+                {#each group.fields as field (field.key)}
+                  {@render fieldRow(section, field)}
+                {/each}
+              </div>
+            </div>
+          {/if}
+        {/each}
+        {#if section.actions.length > 0}
+          <!-- The type's commands for these elements (docs/adr/0023). -->
+          <div class="actions">
+            {#each section.actions as action (action.command)}
+              <button
+                type="button"
+                data-command={action.command}
+                disabled={!action.enabled}
+                onclick={() => runAction(editor, section, action)}
+                >{t(action.label)}</button
+              >
+            {/each}
           </div>
-        </div>
-      {/each}
-      {#if section.actions.length > 0}
-        <!-- The type's commands for these elements (docs/adr/0023). -->
-        <div class="actions">
-          {#each section.actions as action (action.command)}
-            <button
-              type="button"
-              data-command={action.command}
-              disabled={!action.enabled}
-              onclick={() => runAction(editor, section, action)}>{t(action.label)}</button
-            >
-          {/each}
-        </div>
-      {/if}
+        {/if}
+      </div>
     </section>
   {/each}
 </aside>
@@ -161,6 +239,45 @@
     margin: 0 0 6px;
     font-size: 14px;
     font-weight: 600;
+  }
+  h3 {
+    margin: 8px 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+  }
+  /* A heading that folds what is under it: the whole line is its button. */
+  .foldable {
+    margin-inline-start: -4px;
+  }
+  .fold {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    padding: 2px 4px 2px 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .fold:hover {
+    background: #f1f5f9;
+  }
+  .fold:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
+  }
+  .chevron {
+    display: grid;
+    transform: scale(0.8);
+    transition: transform 0.1s;
+  }
+  .chevron.closed {
+    transform: scale(0.8) rotate(-90deg);
   }
   .count {
     font-weight: 400;
