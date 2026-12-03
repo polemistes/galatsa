@@ -867,6 +867,21 @@ export class CanvasRenderer {
   }
 
   /**
+   * The height of text by the line breaking stored with it, where that is
+   * for this content, style and width; null otherwise
+   * (docs/adr/0032-same-text-everywhere.md). Lays nothing out.
+   */
+  storedHeight(
+    stored: unknown,
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+  ): number | null {
+    if (!(style.fontSize > 0) || !Number.isFinite(style.fontSize)) return null;
+    return this.#stored.peek(stored, content, style, width)?.height ?? null;
+  }
+
+  /**
    * Lays text out as `textHeight` does, and gives the line breaking to store
    * with it (stored-layout.ts, docs/adr/0032-same-text-everywhere.md): what
    * the machine that changes a text writes, so that every engine draws the

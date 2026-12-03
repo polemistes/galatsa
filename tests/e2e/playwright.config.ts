@@ -110,6 +110,7 @@ export default defineConfig({
         "library-part-2.spec.ts",
         "versions.spec.ts",
         "table.spec.ts",
+        "table-measure.spec.ts",
       ],
       use: { ...devices["Desktop Firefox"] },
     },

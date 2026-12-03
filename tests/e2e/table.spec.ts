@@ -126,12 +126,6 @@ async function placement(page: Page, id: string): Promise<Placement> {
   );
 }
 
-async function current(page: Page): Promise<{ id: string; part?: string } | null> {
-  return page.evaluate(() =>
-    (window as unknown as Dev).galatsaDev.editor()!.services.text.current(),
-  );
-}
-
 async function steps(page: Page): Promise<number> {
   return page.evaluate(
     () => (window as unknown as Dev).galatsaDev.editor()!.undo.undoStack.length,

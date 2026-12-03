@@ -150,16 +150,28 @@ export interface TextEditingService {
    * `DrawContext.layoutText` (`options.stored`), so that every browser
    * engine draws the lines where this one broke them. `stored` is null
    * where the height is a guess (fonts not loaded yet: with the element's
-   * id, it is fitted again once they are). Since 1.26, `part` says which
-   * of the element's texts it is (`TextLayoutOptions.part`).
+   * id, it is fitted again once they are). Since 1.26, `options` (below).
    */
   layout(
     content: TextContent,
     style: TextStyle,
     width: number,
     id?: ElementId,
-    part?: string,
+    options?: TextLayoutRequest,
   ): TextLayoutResult;
+}
+
+/** Since 1.26. More for `TextEditingService.layout`. */
+export interface TextLayoutRequest {
+  /** Which of the element's texts it is (`TextLayoutOptions.part`). */
+  readonly part?: string;
+  /**
+   * The line breaking stored with the text now. Where it is for this
+   * content, style and width, it is given back as it is, and nothing is laid
+   * out: an element with many texts (a table's cells) lays out again only
+   * the ones that changed. Otherwise the text is laid out anew.
+   */
+  readonly stored?: unknown;
 }
 
 /** What `TextEditingService.layout` gives. Since 1.20. */

@@ -54,6 +54,7 @@ import {
   formatKey,
   isFormatValue,
   isLineId,
+  readTable,
   tableGeometry,
   tableLabel,
   tableView,
@@ -152,6 +153,24 @@ function mapsOf(ctx: CommandContext, id: ElementId): Maps | null {
   const layout = get("layout");
   if (!rows || !cols || !cells || !format || !layout) return null;
   return { rows, cols, cells, format, layout };
+}
+
+/**
+ * The rows and columns as the reader reads them, without the cells: a model
+ * with no cells, formats or layouts, for commands that change only rows and
+ * columns.
+ */
+function linesOf(maps: Maps): TableModel {
+  const entries = (map: Y.Map<unknown>) => {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of map.entries())
+      if (!(value instanceof Y.AbstractType)) out[key] = value;
+    return { $y: "map", entries: out };
+  };
+  return readTable(
+    { rows: entries(maps.rows), cols: entries(maps.cols) } as never,
+    () => {},
+  );
 }
 
 /** A new cell's text: one empty paragraph, as a new text box's. */
@@ -286,7 +305,7 @@ export const tableEditing = defineElementEditing(tableView, {
         style,
         w,
         box.id,
-        key,
+        { part: key, stored: model.layouts.get(key) ?? null },
       );
       const room = Math.max(0, h - text.height);
       dy = valign === "middle" ? room / 2 : room;
@@ -349,7 +368,12 @@ export const tableEditing = defineElementEditing(tableView, {
   fitSize(model, box, services) {
     const stored: Record<string, Json | null> = {};
     const geometry = tableGeometry(model, box.w, (key, content, style, width) => {
-      const laid = services.text.layout(content, style, width, box.id, key);
+      // A cell whose stored lines are for its text as it is keeps them, and
+      // is not laid out again: typing in one cell lays out that one.
+      const laid = services.text.layout(content, style, width, box.id, {
+        part: key,
+        stored: model.layouts.get(key) ?? null,
+      });
       if (laid.stored !== null) stored[key] = laid.stored;
       return laid.height;
     });
@@ -736,7 +760,9 @@ function currentCell(
   if (!editableTable(ctx, id)) return null;
   const maps = mapsOf(ctx, id);
   if (maps === null) return null;
-  const model = modelOf(ctx, id);
+  // Only the rows and columns: the panel asks each time the text changes
+  // whether these commands can run, and a table's cells are many.
+  const model = linesOf(maps);
   const last = (lines: readonly { id: string }[]) => lines[lines.length - 1]?.id;
   let row = last(model.rows);
   let col = last(model.cols);

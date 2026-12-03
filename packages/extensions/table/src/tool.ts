@@ -52,7 +52,10 @@ export function geometryOf(
 ): TableGeometry {
   return tableGeometry(model, box.w, (key, content, style, width) =>
     services
-      ? services.text.layout(content, style, width, box.id, key).height
+      ? services.text.layout(content, style, width, box.id, {
+          part: key,
+          stored: model.layouts.get(key) ?? null,
+        }).height
       : model.look.fontSize * LINE_HEIGHT,
   );
 }
