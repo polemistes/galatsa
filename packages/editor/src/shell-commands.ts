@@ -12,6 +12,9 @@
 //   toolbar's export menu with the exporter chosen there.
 // - The quick guide (F1, and a button in the toolbar): opens the guide to the
 //   canvas, paths and presenting (docs/adr/0029).
+// - Advanced mode: switches between quick and advanced mode, the user's
+//   setting (docs/adr/0047), from a button in the toolbar, the settings and
+//   the command search.
 // - Unlock everything: every locked element of the presentation is unlocked,
 //   as one undo step. A locked element cannot be selected with a click, so
 //   this is how the keyboard reaches what the padlock and the context menu
@@ -39,7 +42,12 @@ import {
   type ElementId,
 } from "@galatsa/core";
 import { edit, moveElement, resizeElement, yLookup } from "@galatsa/core/ydoc";
-import { EXTENSION_API_VERSION, messageKey, type Label } from "@galatsa/extension-api";
+import {
+  EXTENSION_API_VERSION,
+  messageKey,
+  type Label,
+  type Mode,
+} from "@galatsa/extension-api";
 import {
   CommandError,
   LockedError,
@@ -58,6 +66,7 @@ import {
 import { BASICS } from "@galatsa/extension-basics";
 import type { BundleKey } from "@galatsa/i18n";
 import { editorMessages } from "./messages/index.ts";
+import { MODE_SETTING } from "./user-settings.ts";
 
 /** The id: its labels are in the editor's message namespace ("editor"), a prefix of it. */
 export const SHELL_EXTENSION = "editor.shell";
@@ -74,7 +83,14 @@ export const SHELL = {
   reusables: `${SHELL_EXTENSION}/reusables`,
   takeFrom: `${SHELL_EXTENSION}/take-from`,
   versions: `${SHELL_EXTENSION}/versions`,
+  mode: `${SHELL_EXTENSION}/mode`,
 } as const;
+
+/**
+ * The toolbar group of the switch between quick and advanced mode: drawn as
+ * a button of its own by the settings button, not with the other commands.
+ */
+export const MODE_GROUP = "mode";
 
 /**
  * A request to save the presentation as a file, through the panel service:
@@ -463,6 +479,29 @@ const versionsCommand = defineCommand<unknown, void>({
 });
 
 /**
+ * Switches between quick and advanced mode (docs/adr/0047): the user's
+ * setting (`MODE_SETTING`), not an undo step, with a check mark while
+ * advanced mode is on. The editor follows the setting (app.ts); it is set
+ * here too, so an editor without the program around it follows as well.
+ */
+const modeCommand = defineCommand<unknown, Mode>({
+  name: "mode",
+  label: label("mode.advanced"),
+  description: label("mode.advanced.description"),
+  icon: "advanced",
+  quick: true,
+  undoable: false,
+  toolbar: MODE_GROUP,
+  active: (ctx) => ctx.services.mode.get() === "advanced",
+  execute(ctx) {
+    const next: Mode = ctx.services.mode.get() === "advanced" ? "quick" : "advanced";
+    ctx.services.settings.set(MODE_SETTING.key, next);
+    ctx.services.mode.set(next);
+    return next;
+  },
+});
+
+/**
  * Opens the export dialog (docs/adr/0031-export.md), with what an
  * `ExportRequest` asks for (an exporter, a slide); not an undo step. The
  * toolbar's export menu runs it for the exporter chosen there.
@@ -498,6 +537,7 @@ export const shellExtension: EditExtension = defineEditExtension({
       reusablesCommand,
       takeFromCommand,
       versionsCommand,
+      modeCommand,
       guide,
       unlockAll,
       setPlacement,

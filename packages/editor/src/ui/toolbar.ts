@@ -4,12 +4,18 @@
 // the command registry in the current mode, so that tools and commands other
 // extensions add appear without a change here:
 //
-// - the tools, grouped by their `group`, in activation order;
+// - the tools, grouped by their `group`, in activation order; in advanced
+//   mode a group of several tools is one button showing the last one used,
+//   with a menu of them all (docs/adr/0047);
+// - the Insert menu: the tools that ask for it (`insert`) and inserting a
+//   file, in advanced mode, or in quick mode once a tool of that mode asks
+//   for it (docs/adr/0047);
 // - undo and redo: the basics' commands, whose buttons belong to the editor
 //   (docs/adr/0005, section 12.1);
 // - every command with a `toolbar` group, by group;
 // - the ways to present: the commands of the toolbar group "present", drawn
-//   as one "Present" button with a menu at the end of the bar (docs/adr/0018).
+//   as one "Present" button with a menu at the end of the bar (docs/adr/0018);
+// - the switch between quick and advanced mode, by the settings.
 //
 // Plain TypeScript over the editor, so it is tested in Node; Toolbar.svelte
 // draws it.
@@ -17,7 +23,7 @@
 import type { ContributionId, Label, Shortcut } from "@galatsa/extension-api";
 import { BASICS } from "@galatsa/extension-basics";
 import type { Editor } from "../editor.ts";
-import { SHELL } from "../shell-commands.ts";
+import { MODE_GROUP, SHELL } from "../shell-commands.ts";
 import type { Platform } from "../keymap.ts";
 import { iconPath } from "./icons.ts";
 
@@ -39,10 +45,24 @@ export interface ToolbarButton {
 export interface ToolbarGroup {
   readonly key: string;
   readonly buttons: readonly ToolbarButton[];
+  /**
+   * For a group of several tools in advanced mode: the one its button shows
+   * (the current tool if it is one of them, else the last one used, else the
+   * first), the others being in its menu. Null where every button is shown.
+   */
+  readonly shown: ToolbarButton | null;
 }
 
 export interface ToolbarModel {
   readonly tools: readonly ToolbarGroup[];
+  /**
+   * The Insert menu: its tools, and whether it has "File…" (the host's
+   * inserting of a file, shown then in the menu rather than as a button).
+   * Null where there is no Insert menu.
+   */
+  readonly insert: { readonly tools: readonly ToolbarButton[] } | null;
+  /** The switch between quick and advanced mode, pressed in advanced mode. */
+  readonly mode: ToolbarButton | null;
   readonly history: ToolbarGroup | null;
   readonly commands: readonly ToolbarGroup[];
   /** The ways to present, the first being what the "Present" button does. */
@@ -66,12 +86,21 @@ function shortcutsOf(editor: Editor): Map<ContributionId, Shortcut> {
   return out;
 }
 
-/** The toolbar of the editor now. */
-export function toolbarModel(editor: Editor): ToolbarModel {
+/**
+ * The toolbar of the editor now. `lastTools` is the tool last used in each
+ * group of tools, by group key, for the groups that are one button in
+ * advanced mode.
+ */
+export function toolbarModel(
+  editor: Editor,
+  lastTools: { readonly [group: string]: string } = {},
+): ToolbarModel {
   const shortcuts = shortcutsOf(editor);
   const current = editor.tools.current;
+  const advanced = editor.mode === "advanced";
 
   const tools = new Map<string, ToolbarButton[]>();
+  const insertTools: ToolbarButton[] = [];
   for (const tool of editor.tools.available()) {
     const group = tool.definition.group ?? `tool:${tool.id}`;
     const button: ToolbarButton = {
@@ -84,6 +113,10 @@ export function toolbarModel(editor: Editor): ToolbarModel {
       enabled: true,
       pressed: tool.id === current,
     };
+    if (tool.definition.insert === true) {
+      insertTools.push(button);
+      continue;
+    }
     const list = tools.get(group);
     if (list === undefined) tools.set(group, [button]);
     else list.push(button);
@@ -114,22 +147,61 @@ export function toolbarModel(editor: Editor): ToolbarModel {
 
   const commands: ToolbarGroup[] = [];
   let present: ToolbarButton[] = [];
+  let mode: ToolbarButton | null = null;
   for (const { group, commands: list } of registry.toolbar(editor.mode)) {
     const buttons = list
       .map((entry) => commandButton(entry.id))
       .filter((b): b is ToolbarButton => b !== null);
     if (group === PRESENT_GROUP) present = buttons;
-    else if (buttons.length > 0) commands.push({ key: `commands:${group}`, buttons });
+    else if (group === MODE_GROUP) mode = buttons[0] ?? null;
+    else if (buttons.length > 0)
+      commands.push({ key: `commands:${group}`, buttons, shown: null });
   }
 
   return {
-    tools: [...tools].map(([key, buttons]) => ({ key: `tools:${key}`, buttons })),
+    tools: [...tools].map(([key, buttons]) => ({
+      key: `tools:${key}`,
+      buttons,
+      shown:
+        advanced && buttons.length > 1
+          ? (buttons.find((b) => b.pressed === true) ??
+            buttons.find((b) => b.id === lastTools[key]) ??
+            buttons[0]!)
+          : null,
+    })),
+    insert: advanced || insertTools.length > 0 ? { tools: insertTools } : null,
+    mode,
     history:
-      historyButtons.length > 0 ? { key: "history", buttons: historyButtons } : null,
+      historyButtons.length > 0
+        ? { key: "history", buttons: historyButtons, shown: null }
+        : null,
     commands,
     present,
     saveShortcut: shortcuts.get(SHELL.save) ?? null,
   };
+}
+
+/**
+ * How many of the toolbar's groups stand in the bar, in order, the rest
+ * going in the "More" menu (docs/adr/0047): as many as fit in `available`
+ * pixels, leaving room for the "More" button (`more` wide) when not all do.
+ * `widths` are the groups' widths with the space before each.
+ */
+export function fitGroups(
+  widths: readonly number[],
+  available: number,
+  more: number,
+): number {
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  if (total <= available) return widths.length;
+  let used = more;
+  let count = 0;
+  for (const width of widths) {
+    if (used + width > available) break;
+    used += width;
+    count++;
+  }
+  return count;
 }
 
 /** The arguments a toolbar button runs its command with: the selection, as a shortcut does. */

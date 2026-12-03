@@ -166,8 +166,18 @@ export interface ToolDefinition {
   readonly shortcuts?: readonly Shortcut[];
   /** Offered in quick mode too. Every tool is offered in advanced mode. */
   readonly quick?: boolean;
-  /** Where in the toolbar it goes: tools with the same group stand together. */
+  /**
+   * Where in the toolbar it goes: tools with the same group stand together.
+   * In advanced mode, a group of several tools is one button that shows the
+   * last one used, with a menu of them all (docs/adr/0047).
+   */
   readonly group?: string;
+  /**
+   * Offered in the toolbar's Insert menu instead of as a button of its own:
+   * for what is inserted less often, such as a table or a chart (since 1.25,
+   * docs/adr/0047).
+   */
+  readonly insert?: boolean;
   readonly cursor?: Cursor;
   /**
    * The commands the tool runs (with arguments of its own, from a drag or a

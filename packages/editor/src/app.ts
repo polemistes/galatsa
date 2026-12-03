@@ -46,7 +46,12 @@ import { sessionAssetStore } from "./assets.ts";
 import { assetImages } from "./images.ts";
 import { keepThumbnail, type ThumbnailKeeper } from "./library-thumbnail.ts";
 import { checkDiscardFile, type DiscardFileCheck } from "./recovery.ts";
-import { browserSettingsStorage, MOTION_SETTING, UserSettings } from "./user-settings.ts";
+import {
+  browserSettingsStorage,
+  MODE_SETTING,
+  MOTION_SETTING,
+  UserSettings,
+} from "./user-settings.ts";
 
 export type AppPhase =
   | "starting"
@@ -99,6 +104,10 @@ export interface EditorAppOptions {
    */
   readonly recentSource?: (file: RecentFile) => FileSource;
   readonly defaultTool?: ContributionId;
+  /**
+   * The mode to start in, for this page only (a `mode` in its address);
+   * without it, the user's setting (`MODE_SETTING`, docs/adr/0047).
+   */
   readonly mode?: Mode;
   /** Draws the interface (the editor's `renderEditorUi`); left out in tests. */
   readonly renderUi?: (app: EditorApp, container: HTMLElement) => () => void;
@@ -196,7 +205,7 @@ export class EditorApp {
       problem: null,
       noStorage,
       problems: this.#loaded.problems,
-      conflicts: this.#loaded.conflicts[options.mode ?? "quick"],
+      conflicts: this.#loaded.conflicts[options.mode ?? this.settings.get(MODE_SETTING)],
     };
     this.#unmountUi = options.renderUi?.(this, this.#ui) ?? null;
   }
@@ -450,15 +459,30 @@ export class EditorApp {
       adoptAssets: (ids) => this.#adoptAssets(session, ids),
       motion: () => this.settings.get(MOTION_SETTING),
       settings: this.settings,
-      ...(this.#options.mode ? { mode: this.#options.mode } : {}),
+      mode: this.#options.mode ?? this.settings.get(MODE_SETTING),
       ...(this.#options.defaultTool ? { defaultTool: this.#options.defaultTool } : {}),
     });
     this.#unmountCanvas = mountEditor(editor, this.#stage, this.i18n, this.settings);
     const created = editor;
-    this.#stopEditor = editor.subscribe((change) => {
+    const stopMode = editor.subscribe((change) => {
       if (change === "mode")
         this.#set({ conflicts: this.#loaded.conflicts[created.mode] });
     });
+    // The editor follows the user's mode setting when it changes, here or in
+    // another tab or window (docs/adr/0047). Only a change of the stored
+    // mode counts: a page started with a mode in its address keeps it until
+    // the user switches.
+    let storedMode = this.settings.get(MODE_SETTING);
+    const stopSetting = this.settings.subscribe(() => {
+      const next = this.settings.get(MODE_SETTING);
+      if (next === storedMode) return;
+      storedMode = next;
+      created.services.mode.set(next);
+    });
+    this.#stopEditor = () => {
+      stopMode();
+      stopSetting();
+    };
     this.#thumbnail = keepThumbnail(editor, session);
     this.#stopDocument = doc.subscribe((state) => {
       created.setInputEnabled(acceptsInput(state.phase));
