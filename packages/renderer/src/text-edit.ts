@@ -706,7 +706,9 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#on("keydown", (e) => {
       e.stopPropagation();
       if (e.isComposing || this.#composing || e.keyCode === 229) return;
-      if (e.key === "Tab") {
+      // Shift+Tab is not "Tab" everywhere (WebKitGTK may give the key of
+      // GTK's ISO_Left_Tab): its code and key code are.
+      if (e.key === "Tab" || e.code === "Tab" || e.keyCode === 9) {
         e.preventDefault();
         if (!e.ctrlKey && !e.metaKey && !e.altKey)
           this.#options.onMove?.(e.shiftKey ? "previous" : "next");
