@@ -294,6 +294,10 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         // that stops the program's main thread shows here as no result.
         await makePresentation(app, "Presenting");
         const editor = await until(() => app.state.editor);
+        const before = [window.innerWidth, window.innerHeight];
+        // Whether the page has the keyboard, before and in full screen
+        // (told, not required: a machine without a user may give it to none).
+        const focus = [document.hasFocus()];
         const began = performance.now();
         editor.run("galatsa.routes/present");
         let full = false;
@@ -313,6 +317,7 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         await new Promise((done) => setTimeout(done, 1000));
         const presenting = document.querySelector(".galatsa-player") !== null;
         const element = document.fullscreenElement !== null;
+        focus.push(document.hasFocus());
         const size = [window.innerWidth, window.innerHeight];
         await document.exitFullscreen();
         let left = false;
@@ -328,7 +333,10 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
           left,
           entered,
           frames,
+          before,
           size,
+          focus,
+          ratio: window.devicePixelRatio,
         });
         return;
       }

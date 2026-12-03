@@ -16,7 +16,14 @@
 // session (else the window shows on the user's screen).
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -147,6 +154,25 @@ await check("given", async (data) => {
 // A presentation started with one screen: full screen and back, on every
 // system (the Present button; a freeze shows as no result).
 await check("present", (data) => plain("present", data));
+// The same from a maximised window, as the app remembers it (window.json).
+await check("present-maximised", (data) => {
+  if (portable) return plain("present", data);
+  mkdirSync(join(data, "app"), { recursive: true });
+  writeFileSync(
+    join(data, "app", "window.json"),
+    JSON.stringify({ width: 900, height: 600, x: 40, y: 40, maximized: true }),
+  );
+  return plain("present", data);
+});
+// And on Windows with the page scaled as on a laptop screen at 150 % (the
+// web view reads the variable; the result's `ratio` says whether it did).
+if (process.platform === "win32")
+  await check("present-scaled", (data) =>
+    plain("present", data, {
+      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--force-device-scale-factor=1.5",
+    }),
+  );
+
 /** How long the notes may take once the app is up (a freeze is not waited out in full). */
 const NOTES_MS = 90_000;
 
