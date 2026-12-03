@@ -236,6 +236,14 @@ test("a double click edits the cell under the pointer; the arrow keys go on at t
   await page.keyboard.press("ArrowUp");
   await page.keyboard.type("?");
   await expect.poll(async () => (await texts(page, id))[0]![1]).toBe("b?");
+  // Out of the cell, the table selected: "Edit table" over it opens it in the
+  // tool, whose tab beside the first row picks it, and Delete removes it.
+  await page.keyboard.press("Escape");
+  await page.locator('[data-id="galatsa.table/open"]').click();
+  await page.mouse.click(origin.x + p.worldX - 8, origin.y + p.worldY + rowH * 0.5);
+  await page.keyboard.press("Delete");
+  await expect.poll(async () => (await texts(page, id)).length).toBe(2);
+  expect((await texts(page, id))[0]![1]).toBe("!");
   expect(errors).toEqual([]);
 });
 

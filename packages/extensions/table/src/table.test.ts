@@ -105,7 +105,10 @@ describe("inserting", () => {
       ["", "", ""],
       ["", "", ""],
     ]);
-    const element = toSnapshot(t.doc).elements[id]!;
+    const element = toSnapshot(t.doc).elements[id] as unknown as {
+      type: string;
+      size: { w: number; h: number };
+    };
     expect(element.type).toBe(TABLE_TYPE);
     expect(element.size!.w).toBe(600);
     expect(element.size!.h).toBeGreaterThan(0);
@@ -113,6 +116,22 @@ describe("inserting", () => {
     t.undo.undo();
     // Softly removed: the record stays, deleted.
     expect(t.services.scene.placement(id)).toBeNull();
+  });
+
+  it("makes a table of the cells given, the rows as long as the longest", () => {
+    const t = setup();
+    const id = t.must<ElementId>(TABLE_COMMANDS.insert, {
+      cells: [
+        ["Navn", "Pris"],
+        ["Blåbær\tfra skogen", "49", "kr"],
+      ],
+    });
+    expect(t.texts(id)).toEqual([
+      ["Navn", "Pris", ""],
+      ["Blåbær fra skogen", "49", "kr"],
+    ]);
+    expect(t.run(TABLE_COMMANDS.insert, { cells: [[1]] }).ok).toBe(false);
+    expect(t.run(TABLE_COMMANDS.insert, { cells: "a" }).ok).toBe(false);
   });
 
   it("refuses rows or columns out of range and arguments of the wrong kind", () => {
@@ -137,7 +156,8 @@ describe("rows and columns", () => {
       ["c", "d"],
     ]);
     const first = t.model(id).rows[0]!.id;
-    const h = toSnapshot(t.doc).elements[id]!.size!.h;
+    const h = (toSnapshot(t.doc).elements[id] as { size: { w: number; h: number } }).size
+      .h;
     const part = t.must<string>(TABLE_COMMANDS.addRow, { id, row: first, after: true });
     expect(t.texts(id)).toEqual([
       ["a", "b"],
@@ -146,7 +166,9 @@ describe("rows and columns", () => {
     ]);
     const m = t.model(id);
     expect(part).toBe(cellKey(m.rows[1]!.id, m.cols[0]!.id));
-    expect(toSnapshot(t.doc).elements[id]!.size!.h).toBeGreaterThan(h);
+    expect(
+      (toSnapshot(t.doc).elements[id] as { size: { w: number; h: number } }).size.h,
+    ).toBeGreaterThan(h);
     t.undo.undo();
     expect(t.texts(id)).toEqual([
       ["a", "b"],
@@ -473,9 +495,7 @@ describe("a copy to share", () => {
     t.must(TABLE_COMMANDS.removeCol, { id, col: m.cols[1]!.id });
     expect(JSON.stringify(toSnapshot(t.doc))).not.toContain("secret");
     const copy = independentCopy(t.doc, { purge: true });
-    const bytes = new TextDecoder("utf-8", { fatal: false }).decode(
-      Y.encodeStateAsUpdate(copy),
-    );
+    const bytes = String.fromCharCode(...Y.encodeStateAsUpdate(copy));
     expect(bytes).not.toContain("secret");
     expect(bytes).toContain("y");
   });

@@ -39,5 +39,6 @@ export default {
   fill: "Bakgrunn",
   "border-color": "Kantlinjer",
   "border-width": "Tykkelse på kantlinjer",
+  open: "Rediger tabell",
   "section.look": "Utseende",
 };

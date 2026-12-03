@@ -84,6 +84,7 @@ export const TABLE_COMMANDS = {
   colRight: `${TABLE_EXTENSION}/col-right`,
   deleteRow: `${TABLE_EXTENSION}/delete-row`,
   deleteCol: `${TABLE_EXTENSION}/delete-col`,
+  open: `${TABLE_EXTENSION}/open`,
 } as const;
 
 export const TABLE_TOOL = `${TABLE_EXTENSION}/table`;
@@ -376,6 +377,11 @@ export interface InsertTableArgs {
   readonly scale?: number;
   readonly headerRow?: boolean;
   readonly parent?: ElementId | null;
+  /**
+   * The cells' text, row by row: the table has as many rows as given and as
+   * many columns as the longest row (unless `rows` and `cols` say more).
+   */
+  readonly cells?: readonly (readonly string[])[];
 }
 
 function readInsert(args: unknown): InsertTableArgs | null {
@@ -400,6 +406,17 @@ function readInsert(args: unknown): InsertTableArgs | null {
     typeof a["parent"] !== "string"
   )
     return null;
+  const cells = a["cells"];
+  if (cells !== undefined) {
+    if (!Array.isArray(cells) || cells.length > MAX_LINES * 10) return null;
+    for (const row of cells)
+      if (
+        !Array.isArray(row) ||
+        row.length > MAX_LINES ||
+        !row.every((cell) => typeof cell === "string")
+      )
+        return null;
+  }
   return a as InsertTableArgs;
 }
 
@@ -439,15 +456,26 @@ const insertTable = defineCommand<unknown, ElementId>({
       );
     const look = model(a.style ?? "body").look;
     const w = a.w ?? look.fontSize * NEW_TABLE_WIDTH;
-    const rows = newLines(a.rows ?? NEW_ROWS);
-    const cols = newLines(a.cols ?? NEW_COLS);
+    const given = a.cells ?? [];
+    const widest = given.reduce((n, row) => Math.max(n, row.length), 0);
+    const rows = newLines(
+      Math.max(a.rows ?? (given.length > 0 ? 1 : NEW_ROWS), given.length),
+    );
+    const cols = newLines(Math.max(a.cols ?? (widest > 0 ? 1 : NEW_COLS), widest));
     const line = look.fontSize * (LINE_HEIGHT + 0.8);
     const h = rows.length * line;
     const view = ctx.services.camera.viewport();
     const cells: Record<string, Json> = {};
-    for (const row of rows)
-      for (const col of cols)
-        cells[cellKey(row.id, col.id)] = { $y: "text", delta: [{ insert: "\n" }] };
+    rows.forEach((row, r) =>
+      cols.forEach((col, c) => {
+        // As a text box's: tabs as spaces, one kind of line break, a final one.
+        const text = (given[r]?.[c] ?? "").replace(/\r\n?/g, "\n").replace(/\t/g, " ");
+        cells[cellKey(row.id, col.id)] = {
+          $y: "text",
+          delta: [{ insert: text.endsWith("\n") ? text : `${text}\n` }],
+        };
+      }),
+    );
     const id = insertElement(ctx, {
       type: TABLE_TYPE,
       parent: a.parent ?? null,
@@ -1009,6 +1037,34 @@ function charToggle(name: "bold" | "italic") {
   });
 }
 
+/**
+ * Opens the selected table in the table tool, whose tabs and lines move,
+ * remove and size its rows and columns. Not an undo step.
+ */
+const openTable = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
+  name: "open",
+  label: tableLabel("open"),
+  icon: "table",
+  quick: true,
+  undoable: false,
+  selectionToolbar: {},
+  selectionMenu: { group: "table" },
+  visible: (ctx) => {
+    const ids = ctx.services.selection.get();
+    return ids.length === 1 && editableTable(ctx, ids[0]);
+  },
+  enabled: (ctx, args) => {
+    const ids = args?.ids ?? ctx.services.selection.get();
+    return ids.length === 1 && editableTable(ctx, ids[0]);
+  },
+  active: (ctx) => ctx.services.tools.current() === TABLE_TOOL,
+  execute(ctx, args) {
+    const ids = args?.ids ?? ctx.services.selection.get();
+    ctx.services.selection.set([ids[0]!]);
+    ctx.services.tools.pick(TABLE_TOOL);
+  },
+});
+
 export const tableExtension: EditExtension = defineEditExtension({
   view: tableViewExtension,
   // The text styles' names, and bold and italic, are the text extension's words.
@@ -1035,6 +1091,7 @@ export const tableExtension: EditExtension = defineEditExtension({
       format,
       charToggle("bold"),
       charToggle("italic"),
+      openTable,
     ],
     tools: [tableTool(TABLE_COMMANDS.insert, TABLE_COMMANDS)],
   },

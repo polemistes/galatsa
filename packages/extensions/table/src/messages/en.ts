@@ -41,5 +41,6 @@ export default {
   fill: "Background",
   "border-color": "Borders",
   "border-width": "Border width",
+  open: "Edit table",
   "section.look": "Look",
 } satisfies Record<keyof typeof nb, string>;
