@@ -302,6 +302,9 @@ importers:
       '@galatsa/extension-share-copy':
         specifier: workspace:*
         version: link:../../packages/extensions/share-copy
+      '@galatsa/extension-table':
+        specifier: workspace:*
+        version: link:../../packages/extensions/table
       '@galatsa/extension-text':
         specifier: workspace:*
         version: link:../../packages/extensions/text
@@ -816,6 +819,9 @@ importers:
       '@galatsa/extension-shape':
         specifier: workspace:*
         version: link:../extensions/shape
+      '@galatsa/extension-table':
+        specifier: workspace:*
+        version: link:../extensions/table
       '@galatsa/extension-text':
         specifier: workspace:*
         version: link:../extensions/text
