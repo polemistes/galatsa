@@ -284,26 +284,38 @@ if (xdotool || process.platform === "win32")
       const [x, y] = (waiting["at"] as [number, number]).map((v) =>
         Math.round(v * ((waiting["ratio"] as number) || 1)),
       ) as [number, number];
-      if (process.platform === "win32") {
-        const script = join(data, "press.ps1");
-        writeFileSync(script, PRESS_WINDOWS);
-        const done = spawnSync("powershell", [
-          "-NoProfile",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-File",
-          script,
-          String(run.child.pid),
-          String(x),
-          String(y),
-        ]);
-        pressed =
-          `${done.stdout?.toString() ?? ""}${done.stderr?.toString() ?? ""}`.trim();
-      } else {
-        spawnSync("sh", [
-          "-c",
-          `w=$(xdotool search --sync --name Galatsa | tail -1); xdotool windowfocus --sync "$w" mousemove --window "$w" ${x} ${y} click 1 sleep 0.3 key ctrl+z`,
-        ]);
+      // A press can be lost while the window is still settling (seen once
+      // with xdotool in GitHub): press again while the page still waits. A
+      // second Ctrl+Z that did arrive would take back two steps, which fails.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (process.platform === "win32") {
+          const script = join(data, "press.ps1");
+          writeFileSync(script, PRESS_WINDOWS);
+          const done = spawnSync("powershell", [
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            script,
+            String(run.child.pid),
+            String(x),
+            String(y),
+          ]);
+          pressed =
+            `${done.stdout?.toString() ?? ""}${done.stderr?.toString() ?? ""}`.trim();
+        } else {
+          spawnSync("sh", [
+            "-c",
+            `w=$(xdotool search --sync --name Galatsa | tail -1); xdotool windowfocus --sync "$w" mousemove --window "$w" ${x} ${y} click 1 sleep 0.3 key ctrl+z`,
+          ]);
+          pressed = `attempt ${attempt + 1}`;
+        }
+        const wait = Date.now() + 2000;
+        while (Date.now() < wait && run.child.exitCode === null) {
+          if (!readFileSync(run.out, "utf8").includes('"waiting":true')) break;
+          await new Promise((done) => setTimeout(done, 100));
+        }
+        if (!readFileSync(run.out, "utf8").includes('"waiting":true')) break;
       }
     }
     const outcome = await afterWaiting(run, end);
