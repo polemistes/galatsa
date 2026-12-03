@@ -124,6 +124,7 @@ export default {
   "settings.mode.advanced": "Advanced",
   "settings.mode.advanced.detail":
     "Every tool and setting. What you set here stays set in quick mode; only the controls are hidden.",
+  "menu.view": "View",
   "mode.advanced": "Advanced mode",
   "mode.advanced.short": "Advanced",
   "mode.advanced.description":

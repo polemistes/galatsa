@@ -4,11 +4,13 @@
 // the window's title with the file's name and a mark for unsaved work, the
 // question before closing with unsaved work (and the last changes stored
 // before the window closes), the recent files the app remembers, and the
-// keys a browser keeps for itself: new, open, close, full screen.
+// keys a browser keeps for itself: new, open, close, full screen; on macOS,
+// a View menu in the menu bar with the switch to advanced mode
+// (docs/adr/0047).
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { EditorApp } from "@galatsa/editor";
+import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
 import {
   pickFileToOpen,
   type FileSource,
@@ -166,10 +168,61 @@ function keys(app: EditorApp): void {
   );
 }
 
+/**
+ * On macOS, where the program's menus are in the menu bar (docs/adr/0039):
+ * Tauri's default menu with a View menu after it, holding the switch to
+ * advanced mode, checked while it is on and in the program's language.
+ * Elsewhere the switch is in the toolbar, as in the web edition.
+ */
+async function macMenu(app: EditorApp): Promise<MacMenu | null> {
+  if (!/Mac/.test(navigator.platform)) return null;
+  const { CheckMenuItem, Menu, Submenu } = await import("@tauri-apps/api/menu");
+  const t = (key: string): string => app.i18n.t(key);
+  const advanced = (): boolean =>
+    (app.state.editor?.mode ?? app.settings.get(MODE_SETTING)) === "advanced";
+  const item = await CheckMenuItem.new({
+    id: "galatsa-advanced-mode",
+    text: t("editor:mode.advanced"),
+    checked: advanced(),
+    action: () => app.settings.set(MODE_SETTING, advanced() ? "quick" : "advanced"),
+  });
+  const view = await Submenu.new({ text: t("editor:menu.view"), items: [item] });
+  const menu = await Menu.default();
+  await menu.append(view);
+  await menu.setAsAppMenu();
+  const follow = (): void => {
+    void item.setChecked(advanced()).catch(() => {});
+  };
+  app.settings.subscribe(follow);
+  app.subscribe(follow);
+  app.i18n.subscribe(() => {
+    void item.setText(t("editor:mode.advanced")).catch(() => {});
+    void view.setText(t("editor:menu.view")).catch(() => {});
+  });
+  return { checked: () => item.isChecked() };
+}
+
+/** The switch in the macOS menu bar, as the app's check reads it. */
+export interface MacMenu {
+  checked(): Promise<boolean>;
+}
+
+let menuMade: Promise<MacMenu | null> = Promise.resolve(null);
+
+/** The macOS menu once it is made; null elsewhere, or where it could not be made. */
+export function macMenuReady(): Promise<MacMenu | null> {
+  return menuMade;
+}
+
 /** Starts the integration once the program runs. */
 export async function integrate(app: EditorApp): Promise<void> {
   keepTitle(app);
   keys(app);
+  menuMade = macMenu(app).catch((error: unknown) => {
+    console.error(error);
+    return null;
+  });
+  await menuMade;
   await listen("galatsa://close-requested", () => {
     void closing(app).catch(async (error) => {
       console.error(error);
