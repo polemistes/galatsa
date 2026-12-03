@@ -223,7 +223,12 @@ async function waitingFor(
 ): Promise<Record<string, unknown> | null> {
   while (Date.now() < end && run.child.exitCode === null) {
     const now = existsSync(run.out) ? readFileSync(run.out, "utf8") : "";
-    if (now.includes('"waiting":true')) return JSON.parse(now) as Record<string, unknown>;
+    if (now.includes('"waiting":true'))
+      try {
+        return JSON.parse(now) as Record<string, unknown>;
+      } catch {
+        // Read while it was being written: read it again.
+      }
     await new Promise((done) => setTimeout(done, 200));
   }
   return null;
