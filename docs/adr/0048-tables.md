@@ -66,7 +66,7 @@ The table tool is in the Insert menu ([0047](0047-advanced-mode.md)). With no ta
 
 ### Performance
 
-A table of 30 rows and 10 columns with text in every cell (`tests/e2e/table-measure.spec.ts`, headless, this machine): a frame of the whole table in view 1.4 ms in Chromium and 3 ms in Firefox, a frame while panning 0.8 and 1 ms, against the frame target of 16.7 ms. The work of a key typed in a cell, its drawing included, 20 ms in Chromium and 27 ms in Firefox, against 15 and 7 ms in a text box: the rest is the table's data read again, whole, by each part of the editor that follows a change (the fitting, the panel, the drawing). The test holds a frame to 16.7 ms and a key to two frames. The standalone player grows by 8 kB minified (234 727 bytes; its limit is set again to that plus 15 %, `scripts/lib/viewer-bundle.test.ts`).
+A table of 30 rows and 10 columns with text in every cell (`tests/e2e/table-measure.spec.ts`, headless, this machine): a frame of the whole table in view 1.4 ms in Chromium and 3 ms in Firefox, a frame while panning 0.8 and 1 ms, against the frame target of 16.7 ms. The work of a key typed in a cell, its drawing included, 20 ms in Chromium and 27 ms in Firefox, against 15 and 7 ms in a text box: the rest is the table's data read again, whole, by each part of the editor that follows a change (the fitting, the panel, the drawing). On GitHub's machines a key took 36 ms in Firefox. The test holds a frame to 16.7 ms and a key to three frames. The standalone player grows by 8 kB minified (234 727 bytes; its limit is set again to that plus 15 %, `scripts/lib/viewer-bundle.test.ts`).
 
 ## Consequences
 

@@ -7,7 +7,7 @@
 // apart, so a frame lays nothing out again, and typing in one cell lays out
 // that cell (the others are found by their text). The numbers are written to
 // the test's output and logged, with a key typed in a text box to compare;
-// the limits are the benchmark's target for a frame for drawing, and two
+// the limits are the benchmark's target for a frame for drawing, and three
 // for the work of a key with its drawing, as a regression check in a
 // headless browser, not a measurement on a user's machine.
 
@@ -21,13 +21,13 @@ const COLS = 10;
 /** The benchmark's frame target (bench/src/stats.ts): work for a frame at 60 Hz. */
 const FRAME_MS = 16.7;
 /**
- * The work for a key typed in a cell, its drawing included: two frames.
- * Measured when this was written (headless, this machine): 20 ms in
- * Chromium and 28 ms in Firefox, against 15 and 7 in a text box; the rest is
- * the table's data read again, whole, by each part of the editor that
- * follows a change (docs/adr/0048).
+ * The work for a key typed in a cell, its drawing included: three frames.
+ * Measured when this was written: 20 ms in Chromium and 27 ms in Firefox on
+ * this machine, 36 ms in Firefox on GitHub's (against 15, 7 and 9 in a text
+ * box); the rest is the table's data read again, whole, by each part of the
+ * editor that follows a change (docs/adr/0048).
  */
-const KEY_MS = 2 * FRAME_MS;
+const KEY_MS = 3 * FRAME_MS;
 
 interface DevEditor {
   run(command: string, args?: unknown): { ok: boolean; value?: unknown };
