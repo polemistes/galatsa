@@ -490,11 +490,14 @@ export class TextEditController {
       part?: string;
       /** The caret at the start or the end of the text (where caretAt is not given). */
       caret?: "start" | "end";
+      /** Going on from another part of the same element (Tab): it stays outlined, not selected. */
+      continuing?: boolean;
     } = {},
   ): boolean {
     const found = this.targetOf(id, options.part);
     if (found === null) return false;
-    this.end();
+    if (options.continuing === true && this.#active !== null) this.#stop(this.#active);
+    else this.end();
     const { target, extension } = found;
     const ytext = found.ytext ?? found.make?.() ?? null;
     if (ytext === null) return false;
@@ -653,7 +656,7 @@ export class TextEditController {
       if (!outcome.ok || typeof outcome.value !== "string") return false;
       part = outcome.value;
     } else part = result.part;
-    return this.begin(active.id, { part, caret: result.caret });
+    return this.begin(active.id, { part, caret: result.caret, continuing: true });
   }
 
   /** A key with a modifier, or Escape, from the editing element. */
@@ -667,7 +670,21 @@ export class TextEditController {
     const match = matchShortcut(key, this.#host.platform, this.#host.keymap());
     if (match === undefined || match.value.kind !== "command") return false;
     const command = match.value.id;
-    if (!this.allows(command)) return false;
+    if (!this.allows(command)) {
+      // Bold and italic of another extension's text (the text boxes'
+      // shortcuts, in a table's cell): the edited type's own, as when the
+      // browser asks for them (onFormat). Not every browser asks.
+      const name = command.slice(command.indexOf("/") + 1);
+      const own = `${active.extension}/${name}`;
+      if (
+        (name === "bold" || name === "italic") &&
+        this.#host.host.commands.get(own) !== undefined
+      ) {
+        this.#host.runFromShortcut(own);
+        return true;
+      }
+      return false;
+    }
     this.#host.runFromShortcut(command);
     return true;
   }

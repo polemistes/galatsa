@@ -172,6 +172,40 @@ test("a table drawn with the tool, typed into cell by cell with Tab, a new row a
       ["", "", ""],
     ]);
   await page.keyboard.type("Ø");
+  // Going on with Tab leaves the table outlined, not selected.
+  expect(
+    await page.evaluate(() => (window as unknown as Dev).galatsaDev.editor()!.selection),
+  ).toEqual([]);
+  // Ctrl+B makes the word at the caret bold, in the cell's own text.
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect
+    .poll(() =>
+      page.evaluate((elementId) => {
+        const editor = (window as unknown as Dev).galatsaDev.editor()!;
+        const part = (
+          editor as unknown as {
+            services: { text: { current(): { part?: string } | null } };
+          }
+        ).services.text.current()?.part;
+        const doc = editor.doc as {
+          getMap(name: string): {
+            get(id: string): {
+              get(key: string): {
+                get(key: string): { get(key: string): { toDelta(): unknown } };
+              };
+            };
+          };
+        };
+        return doc
+          .getMap("elements")
+          .get(elementId)
+          .get("data")
+          .get("cells")
+          .get(part!)
+          .toDelta();
+      }, id),
+    )
+    .toEqual([{ insert: "Ø", attributes: { bold: true } }, { insert: "\n" }]);
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.type("!");
   await expect.poll(async () => (await texts(page, id))[2]![2]).toBe("10!");

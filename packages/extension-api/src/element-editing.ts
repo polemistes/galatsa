@@ -172,7 +172,8 @@ export interface FittedSize extends Size {
    * element is laid out (a table's stored line breaking per cell), by data
    * key and entry name; null removes an entry. Only entries that differ
    * from what is stored are written, so a fit that changes one cell writes
-   * one entry. A key that does not hold a shared map is left alone.
+   * one entry. A key that does not hold a shared map, and an entry that
+   * holds a shared type, are left alone.
    */
   readonly entries?: {
     readonly [key: string]: { readonly [entry: string]: Json | null };

@@ -203,12 +203,13 @@ export function fitElementSize(
       if (!(map instanceof Y.Map)) continue;
       for (const [entry, value] of Object.entries(entries)) {
         const now = map.get(entry);
+        // Derived values only: a shared type there is someone's content,
+        // never replaced or removed by a fit.
+        if (now instanceof Y.AbstractType) continue;
         if (
           value === null
             ? !map.has(entry)
-            : now instanceof Y.AbstractType
-              ? false
-              : JSON.stringify(now ?? null) === JSON.stringify(value)
+            : JSON.stringify(now ?? null) === JSON.stringify(value)
         )
           continue;
         entryWrites.push([map, entry, value]);
