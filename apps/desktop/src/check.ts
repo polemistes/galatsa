@@ -16,6 +16,14 @@
 // - recover: the next start offers that work.
 // - keep: a value (GALATSA_CHECK_VALUE) put in localStorage, where the page
 //   keeps its settings; kept: the next start reads it there.
+// - present: a presentation started, as the Present button does: the window
+//   goes to full screen, the page still answers and draws, and the window
+//   comes back out of full screen.
+// - notes: the notes open as a window when the script presses S (Linux);
+//   notes-direct: "Present with notes window" run as a command, where the
+//   script cannot press a key.
+// - undo-key: Ctrl+Z pressed for real (by the script: xdotool on Linux,
+//   PowerShell on Windows) takes back the last step.
 // - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
 //   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
 
@@ -38,6 +46,42 @@ async function until<T>(get: () => T | null | undefined, ms = 30_000): Promise<T
     if (performance.now() > end) throw new Error("timed out");
     await new Promise((done) => setTimeout(done, 50));
   }
+}
+
+/**
+ * What the notes check found: the notes as a window of the system's
+ * (`notes-…`) that the page drew into, or the notes over the presentation
+ * (the window was refused).
+ */
+async function notesFound(tries: number): Promise<Record<string, unknown>> {
+  let labels: string[] = [];
+  for (let i = 0; i < tries; i++) {
+    labels = await invoke<string[]>("window_labels");
+    if (labels.some((l) => l.startsWith("notes-"))) break;
+    if (document.querySelector(".gn-blocked") !== null) break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  const opened = labels.some((l) => l.startsWith("notes-"));
+  const screens = await invoke<unknown[]>("screens");
+  // The page draws into the window: the same name finds it again.
+  let drawn = false;
+  let title = "";
+  for (let i = 0; opened && i < 50 && !drawn; i++) {
+    const notes = window.open("", "galatsa-notes");
+    drawn = notes?.document.querySelector(".gn-map-frame") !== null && notes !== null;
+    title = notes?.document.title ?? "";
+    if (!drawn) await new Promise((done) => setTimeout(done, 100));
+  }
+  return {
+    ok: opened && drawn,
+    labels,
+    drawn,
+    title,
+    screens: screens.length,
+    // The notes over the presentation: the window was refused.
+    fallback: document.querySelector(".gn-blocked") !== null,
+    presenting: document.querySelector(".galatsa-player") !== null,
+  };
 }
 
 /** Live elements of the open document, by type. */
@@ -197,6 +241,9 @@ async function library(app: EditorApp): Promise<Record<string, unknown>> {
 
 /** Advanced mode switched on, as the toolbar's switch does it; the menu on macOS follows. */
 async function mode(app: EditorApp): Promise<Record<string, unknown>> {
+  // The portable edition's checks share one library: with presentations in
+  // it the app starts on the start page, without an editor.
+  if (app.state.editor === null) await app.newPresentation();
   const editor = await until(() => app.state.editor);
   const before = editor.mode;
   editor.run("editor.shell/mode");
@@ -236,6 +283,7 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         await report(await mode(app));
         return;
       case "mode-kept": {
+        if (app.state.editor === null) await app.newPresentation();
         const editor = await until(() => app.state.editor);
         await report({ ok: editor.mode === "advanced", mode: editor.mode });
         return;
@@ -246,6 +294,57 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       case "work":
         await report(await work(app), false);
         return;
+      case "present": {
+        // The Present button with one screen: the player asks for full
+        // screen, which the window gives (platform.ts). A window operation
+        // that stops the program's main thread shows here as no result.
+        await makePresentation(app, "Presenting");
+        const editor = await until(() => app.state.editor);
+        const before = [window.innerWidth, window.innerHeight];
+        // Whether the page has the keyboard, before and in full screen
+        // (told, not required: a machine without a user may give it to none).
+        const focus = [document.hasFocus()];
+        const began = performance.now();
+        editor.run("galatsa.routes/present");
+        let full = false;
+        for (let i = 0; i < 100 && !full; i++) {
+          full = await invoke<boolean>("is_fullscreen");
+          if (!full) await new Promise((done) => setTimeout(done, 100));
+        }
+        const entered = Math.round(performance.now() - began);
+        // The page draws: frames in one second (told, not required: a
+        // window that is not seen draws none on some systems).
+        let frames = 0;
+        const count = (): void => {
+          frames++;
+          requestAnimationFrame(count);
+        };
+        requestAnimationFrame(count);
+        await new Promise((done) => setTimeout(done, 1000));
+        const presenting = document.querySelector(".galatsa-player") !== null;
+        const element = document.fullscreenElement !== null;
+        focus.push(document.hasFocus());
+        const size = [window.innerWidth, window.innerHeight];
+        await document.exitFullscreen();
+        let left = false;
+        for (let i = 0; i < 100 && !left; i++) {
+          left = !(await invoke<boolean>("is_fullscreen"));
+          if (!left) await new Promise((done) => setTimeout(done, 100));
+        }
+        await report({
+          ok: full && presenting && element && left,
+          full,
+          presenting,
+          element,
+          left,
+          entered,
+          frames,
+          before,
+          size,
+          focus,
+        });
+        return;
+      }
       case "notes": {
         // The presentation's notes open as a window of the system's when the
         // presenter presses S (docs/adr/0042-presenter-screen.md). A window
@@ -256,33 +355,50 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         editor.run("galatsa.routes/present");
         await new Promise((done) => setTimeout(done, 1500));
         await report({ ok: false, waiting: true }, false);
-        let labels: string[] = [];
-        for (let i = 0; i < 200; i++) {
-          labels = await invoke<string[]>("window_labels");
-          if (labels.some((l) => l.startsWith("notes-"))) break;
-          await new Promise((done) => setTimeout(done, 100));
-        }
-        const screens = await invoke<unknown[]>("screens");
-        // The page draws into the window: the same name finds it again.
-        let drawn = false;
-        let title = "";
-        for (let i = 0; i < 50 && !drawn; i++) {
-          const notes = window.open("", "galatsa-notes");
-          drawn =
-            notes?.document.querySelector(".gn-map-frame") !== null && notes !== null;
-          title = notes?.document.title ?? "";
-          if (!drawn) await new Promise((done) => setTimeout(done, 100));
+        await report(await notesFound(200));
+        return;
+      }
+      case "undo-key": {
+        // Ctrl+Z (Cmd+Z) from the keyboard takes back the last step. The
+        // script clicks the canvas and presses the keys once this says it
+        // is waiting, at the canvas's middle (`at`, in the page's pixels).
+        await makePresentation(app, "Undo");
+        const editor = await until(() => app.state.editor);
+        const canvas = await until(() => document.querySelector("canvas"));
+        const box = canvas.getBoundingClientRect();
+        const steps = editor.undo.undoStack.length;
+        await report(
+          {
+            ok: false,
+            waiting: true,
+            at: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)],
+            ratio: window.devicePixelRatio,
+          },
+          false,
+        );
+        let undone = false;
+        for (let i = 0; i < 300 && !undone; i++) {
+          undone = editor.undo.redoStack.length > 0;
+          if (!undone) await new Promise((done) => setTimeout(done, 100));
         }
         await report({
-          ok: labels.some((l) => l.startsWith("notes-")) && drawn,
-          labels,
-          drawn,
-          title,
-          screens: screens.length,
-          // The notes over the presentation: the window was refused.
-          fallback: document.querySelector(".gn-blocked") !== null,
-          presenting: document.querySelector(".galatsa-player") !== null,
+          ok: undone && editor.undo.undoStack.length === steps - 1,
+          steps,
+          left: editor.undo.undoStack.length,
+          focus: document.hasFocus(),
         });
+        return;
+      }
+      case "notes-direct": {
+        // "Present with notes window" without a key press, where the script
+        // cannot send one (Windows, macOS): the web view is asked for a
+        // window while the program's main thread handles the request. A
+        // program that stops there leaves only the waiting result.
+        await makePresentation(app, "Notes window");
+        const editor = await until(() => app.state.editor);
+        await report({ ok: false, waiting: true }, false);
+        editor.run("galatsa.routes/present-with-notes");
+        await report(await notesFound(100));
         return;
       }
       case "measure": {

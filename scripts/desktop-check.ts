@@ -16,7 +16,14 @@
 // session (else the window shows on the user's screen).
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -144,6 +151,43 @@ await check("given", async (data) => {
     ok: opened["ok"] === true && opened["file"] === "Given talk.galatsa",
   };
 });
+// A presentation started with one screen: full screen and back, on every
+// system (the Present button; a freeze shows as no result).
+await check("present", (data) => plain("present", data));
+// The same from a maximised window, as the app remembers it (window.json).
+await check("present-maximised", (data) => {
+  if (portable) return plain("present", data);
+  mkdirSync(join(data, "app"), { recursive: true });
+  writeFileSync(
+    join(data, "app", "window.json"),
+    JSON.stringify({ width: 900, height: 600, x: 40, y: 40, maximized: true }),
+  );
+  return plain("present", data);
+});
+/** How long the notes may take once the app is up (a freeze is not waited out in full). */
+const NOTES_MS = 90_000;
+
+/** The result that follows the waiting one in the same file. */
+async function afterWaiting(run: Run, end: number): Promise<Record<string, unknown>> {
+  while (
+    Date.now() < end &&
+    (!existsSync(run.out) || readFileSync(run.out, "utf8").includes('"waiting":true'))
+  ) {
+    if (run.child.exitCode !== null) break;
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  let outcome: Record<string, unknown>;
+  try {
+    outcome = JSON.parse(readFileSync(run.out, "utf8")) as Record<string, unknown>;
+  } catch {
+    outcome = { ok: false, error: "no result" };
+  }
+  if (run.child.exitCode === null) run.child.kill();
+  await ended(run.child);
+  if (outcome["ok"] !== true) outcome["log"] = run.log.join("").slice(-1500);
+  return outcome;
+}
+
 // The notes window: a real key press (S) opens it; xdotool sends one, so
 // this runs where xdotool is (Linux, under Xvfb).
 const xdotool = spawnSync("xdotool", ["--version"]).status === 0;
@@ -163,18 +207,105 @@ if (xdotool)
       "-c",
       'w=$(xdotool search --sync --name Galatsa | tail -1); xdotool windowfocus --sync "$w" mousemove --window "$w" 200 200 click 1 sleep 0.3 key s',
     ]);
-    // The result follows the waiting one in the same file.
-    while (
-      Date.now() < end &&
-      existsSync(run.out) &&
-      readFileSync(run.out, "utf8").includes('"waiting":true')
-    )
-      await new Promise((done) => setTimeout(done, 200));
-    const outcome = await result(run);
-    if (run.child.exitCode === null) run.child.kill();
-    await ended(run.child);
-    if (outcome["ok"] !== true) outcome["log"] = run.log.join("").slice(-1500);
-    return outcome;
+    return afterWaiting(run, end);
+  });
+// Elsewhere "Present with notes window" is run as a command. A program
+// that stops when the window is made leaves the waiting result.
+else
+  await check("notes", (data) =>
+    afterWaiting(start("notes-direct", data), Date.now() + NOTES_MS),
+  );
+
+/** The waiting result of a check that waits for the script, or null. */
+async function waitingFor(
+  run: Run,
+  end: number,
+): Promise<Record<string, unknown> | null> {
+  while (Date.now() < end && run.child.exitCode === null) {
+    const now = existsSync(run.out) ? readFileSync(run.out, "utf8") : "";
+    if (now.includes('"waiting":true'))
+      try {
+        return JSON.parse(now) as Record<string, unknown>;
+      } catch {
+        // Read while it was being written: read it again.
+      }
+    await new Promise((done) => setTimeout(done, 200));
+  }
+  return null;
+}
+
+// Clicks a point of the app's page (in the page's pixels) and presses
+// Ctrl+Z, as the user would (findings from the users, F3-19: undo from the
+// keyboard in the app on Windows). PowerShell moves the mouse and presses the
+// keys through the system (user32), so the web view gets them as from a user.
+const PRESS_WINDOWS = `
+param([int]$procId, [int]$x, [int]$y)
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class Press {
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr w, ref P p);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+}
+"@
+$w = (Get-Process -Id $procId).MainWindowHandle
+if ($w -eq [IntPtr]::Zero) { Write-Output "no window"; exit 1 }
+[Press]::SetForegroundWindow($w) | Out-Null
+Start-Sleep -Milliseconds 300
+$p = New-Object Press+P
+$p.X = $x; $p.Y = $y
+[Press]::ClientToScreen($w, [ref]$p) | Out-Null
+[Press]::SetCursorPos($p.X, $p.Y) | Out-Null
+[Press]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+[Press]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 300
+[Press]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero)
+[Press]::keybd_event(0x5A, 0, 0, [UIntPtr]::Zero)
+[Press]::keybd_event(0x5A, 0, 2, [UIntPtr]::Zero)
+[Press]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
+Write-Output "pressed at $($p.X),$($p.Y)"
+`;
+
+// Not on macOS: GitHub's machines do not let a program press keys there
+// (it needs the accessibility permission).
+if (xdotool || process.platform === "win32")
+  await check("undo-key", async (data) => {
+    const run = start("undo-key", data);
+    const end = Date.now() + CHECK_MS;
+    const waiting = await waitingFor(run, end);
+    let pressed = "";
+    if (waiting !== null) {
+      const [x, y] = (waiting["at"] as [number, number]).map((v) =>
+        Math.round(v * ((waiting["ratio"] as number) || 1)),
+      ) as [number, number];
+      if (process.platform === "win32") {
+        const script = join(data, "press.ps1");
+        writeFileSync(script, PRESS_WINDOWS);
+        const done = spawnSync("powershell", [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          script,
+          String(run.child.pid),
+          String(x),
+          String(y),
+        ]);
+        pressed =
+          `${done.stdout?.toString() ?? ""}${done.stderr?.toString() ?? ""}`.trim();
+      } else {
+        spawnSync("sh", [
+          "-c",
+          `w=$(xdotool search --sync --name Galatsa | tail -1); xdotool windowfocus --sync "$w" mousemove --window "$w" ${x} ${y} click 1 sleep 0.3 key ctrl+z`,
+        ]);
+      }
+    }
+    const outcome = await afterWaiting(run, end);
+    return pressed === "" ? outcome : { ...outcome, pressed };
   });
 await check("measure", (data) => plain("measure", data));
 await check("library", (data) => plain("library", data));
