@@ -3,7 +3,7 @@
 // The whole program's commands and keys (docs/adr/0026), with the
 // extensions the page loads:
 //
-// - every command of quick mode is reached with the mouse and with the
+// - every command of quick and of advanced mode is reached with the mouse and with the
 //   keyboard (the editor's `unreached`, which goes through the registry);
 // - the default shortcuts do not collide, on US and Norwegian keyboards, on
 //   Windows, Linux and macOS, and none is a key the browser takes
@@ -31,15 +31,18 @@ function program() {
 }
 
 describe("the program's commands", () => {
-  it("are each reached with the mouse and with the keyboard in quick mode", () => {
-    const missing = unreached(program(), "quick").map(
-      (p) =>
-        `${p.command}: ${[!p.mouse ? "no mouse" : "", !p.keyboard ? "no keyboard" : ""]
-          .filter((s) => s !== "")
-          .join(", ")} (${p.places.map((r) => r.place).join("; ") || "nowhere"})`,
-    );
-    expect(missing).toEqual([]);
-  });
+  it.each(["quick", "advanced"] as const)(
+    "are each reached with the mouse and with the keyboard in %s mode",
+    (mode) => {
+      const missing = unreached(program(), mode).map(
+        (p) =>
+          `${p.command}: ${[!p.mouse ? "no mouse" : "", !p.keyboard ? "no keyboard" : ""]
+            .filter((s) => s !== "")
+            .join(", ")} (${p.places.map((r) => r.place).join("; ") || "nowhere"})`,
+      );
+      expect(missing).toEqual([]);
+    },
+  );
 
   it("reach the mouse only through the command search where that is known and chosen", () => {
     // Commands of keys that work on the canvas or in a text being edited,

@@ -165,7 +165,7 @@ export function toolbarModel(
       shown:
         advanced && buttons.length > 1
           ? (buttons.find((b) => b.pressed === true) ??
-            buttons.find((b) => b.id === lastTools[key]) ??
+            buttons.find((b) => b.id === lastTools[`tools:${key}`]) ??
             buttons[0]!)
           : null,
     })),

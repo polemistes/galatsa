@@ -93,7 +93,11 @@ export const MOTION_SETTING = choiceSetting<MotionPreference>(
  * in advanced mode stays set in quick mode, only its controls are not shown.
  * A `mode` in the page's address chooses for that page without storing.
  */
-export const MODE_SETTING = choiceSetting<Mode>("mode", ["quick", "advanced"], "quick");
+export const MODE_SETTING = choiceSetting<Mode>(
+  "editor.shell.mode",
+  ["quick", "advanced"],
+  "quick",
+);
 
 /**
  * Whether guides show and elements snap to each other while they are moved,
