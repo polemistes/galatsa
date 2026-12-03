@@ -218,7 +218,11 @@ test("the frame tool remembers the style chosen last, also after the page is ope
   await expect(panel.getByLabel("Style")).toHaveValue("3");
 
   // It is the user's, kept in the browser: the next presentation's frames have it too.
+  expect(errors).toEqual([]);
   await page.reload();
+  // What the page being left reports as its loads are cut off (WebKit: the
+  // storage's worker "due to access control checks") is not the new page's.
+  errors.length = 0;
   origin = await open(page);
   const third = await drawFrame(page, origin, [120, 120], [440, 300]);
   expect((await data(page, third))["style"]).toBe("brackets");
