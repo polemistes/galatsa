@@ -260,6 +260,8 @@ export class StoredLayouts {
       readonly style: string;
       readonly width: number;
       readonly layout: RichTextLayout | null;
+      /** Whether its fonts were asked for (`peek` does not ask). */
+      loaded: boolean;
     }
   >();
   readonly #families: FontFamilies;
@@ -276,6 +278,13 @@ export class StoredLayouts {
     this.#fonts = fonts;
   }
 
+  /**
+   * What `#load` has asked for already: an element with many texts (a
+   * table's cells) is read again as a whole when one of them changes, and
+   * asking the browser about every font for every text each time is slow.
+   */
+  readonly #asked = new Set<string>();
+
   /** Starts loading the fonts a layout's fragments are drawn in, for their characters. */
   #load(layout: RichTextLayout, style: TextStyle): void {
     const waiter = this.#fonts();
@@ -288,7 +297,13 @@ export class StoredLayouts {
       for (const f of line.fragments)
         fonts.add(`${f.prefix}${REFERENCE_SIZE}px ${f.family}`);
     }
-    waiter.ready([...fonts], text.slice(0, 4096) || " ");
+    const list = [...fonts];
+    const sample = text.slice(0, 4096) || " ";
+    const key = `${list.join("\u0000")}\u0001${sample}`;
+    if (this.#asked.has(key)) return;
+    if (this.#asked.size >= 10_000) this.#asked.clear();
+    this.#asked.add(key);
+    waiter.ready(list, sample);
   }
 
   /** The layout `stored` gives, or null where it is not for this text, style and width. */
@@ -297,6 +312,29 @@ export class StoredLayouts {
     content: TextContent,
     style: TextStyle,
     width: number,
+  ): RichTextLayout | null {
+    return this.#readStored(stored, content, style, width, true);
+  }
+
+  /**
+   * As `get`, without starting to load the fonts: for the height of a text
+   * that is not drawn now (fitting an element to its texts).
+   */
+  peek(
+    stored: unknown,
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+  ): RichTextLayout | null {
+    return this.#readStored(stored, content, style, width, false);
+  }
+
+  #readStored(
+    stored: unknown,
+    content: TextContent,
+    style: TextStyle,
+    width: number,
+    load: boolean,
   ): RichTextLayout | null {
     if (stored === null || typeof stored !== "object") return null;
     // Not the colour: a stored layout serves every colour.
@@ -308,12 +346,16 @@ export class StoredLayouts {
       known.content === content &&
       known.style === styleKey &&
       known.width === width
-    )
+    ) {
       layout = known.layout;
-    else {
+      if (layout !== null && load && !known.loaded) {
+        known.loaded = true;
+        this.#load(layout, style);
+      }
+    } else {
       layout = readStoredLayout(stored, content, style, width, this.#families);
-      this.#read.set(stored, { content, style: styleKey, width, layout });
-      if (layout !== null) this.#load(layout, style);
+      this.#read.set(stored, { content, style: styleKey, width, layout, loaded: load });
+      if (layout !== null && load) this.#load(layout, style);
     }
     return layout === null ? null : layout.withColor(style.color);
   }

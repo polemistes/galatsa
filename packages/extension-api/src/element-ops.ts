@@ -14,6 +14,7 @@ import {
   type DataValue,
   type ElementData,
   type ElementId,
+  type Json,
   type Point,
 } from "@galatsa/core";
 import {
@@ -194,12 +195,35 @@ export function fitElementSize(
       const was = now instanceof Y.AbstractType ? undefined : JSON.stringify(now ?? null);
       if (was !== JSON.stringify(value)) writes.push([key, value]);
     }
-  if (!resize && writes.length === 0) return false;
+  // Entries of shared maps that differ from what is stored (since 1.26).
+  const entryWrites: [Y.Map<unknown>, string, Json | null][] = [];
+  if (next.entries !== undefined && data instanceof Y.Map)
+    for (const [key, entries] of Object.entries(next.entries)) {
+      const map = data.get(key);
+      if (!(map instanceof Y.Map)) continue;
+      for (const [entry, value] of Object.entries(entries)) {
+        const now = map.get(entry);
+        // Derived values only: a shared type there is someone's content,
+        // never replaced or removed by a fit.
+        if (now instanceof Y.AbstractType) continue;
+        if (
+          value === null
+            ? !map.has(entry)
+            : JSON.stringify(now ?? null) === JSON.stringify(value)
+        )
+          continue;
+        entryWrites.push([map, entry, value]);
+      }
+    }
+  if (!resize && writes.length === 0 && entryWrites.length === 0) return false;
   edit(
     env.doc,
     () => {
       if (resize) resizeElement(env.doc, id, next.w, next.h);
       for (const [key, value] of writes) setData(env.doc, id, key, value);
+      for (const [map, entry, value] of entryWrites)
+        if (value === null) map.delete(entry);
+        else map.set(entry, value);
     },
     options,
   );

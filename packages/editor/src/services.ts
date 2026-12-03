@@ -36,7 +36,7 @@ import type {
   UserSettingsService,
 } from "@galatsa/extension-api/editing";
 import type { MessageValues } from "@galatsa/i18n";
-import type { CanvasRenderer } from "@galatsa/renderer";
+import { partOwner, type CanvasRenderer } from "@galatsa/renderer";
 import { fitCamera, visibleWorld, type ScreenSize } from "./camera.ts";
 import type { EditorScene } from "./scene-source.ts";
 import { GUIDES_SETTING } from "./user-settings.ts";
@@ -264,8 +264,17 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
         return measured.height;
       },
       // The line breaking to store with the text (docs/adr/0032-same-text-everywhere.md).
-      layout: (content, style, width, id) => {
-        const measured = renderer.textLayout(content, style, width, id);
+      layout: (content, style, width, id, options) => {
+        // What is stored for this very text is kept as it is (a table's cells
+        // that did not change), and nothing is laid out.
+        if (options?.stored !== undefined) {
+          const height = renderer.storedHeight(options.stored, content, style, width);
+          if (height !== null) return { height, stored: options.stored as Json };
+        }
+        // A part's layouts are kept apart from the element's other texts (a table's cells).
+        const part = options?.part;
+        const owner = id === undefined || part === undefined ? id : partOwner(id, part);
+        const measured = renderer.textLayout(content, style, width, owner);
         if (measured.provisional && id !== undefined) host.measureAgain?.(id);
         return {
           height: measured.height,

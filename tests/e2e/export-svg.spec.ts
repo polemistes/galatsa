@@ -3,7 +3,7 @@
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
 // with a radial fill, every kind of shape, a text in serif italic and Greek,
-// an image file) and the canvas's gradient background, exported as PNG and
+// a table with a header row, an image file) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
 // a threshold, and its text is text. Runs in the "chromium",
 // "editor-firefox" and "editor-webkit" projects.
@@ -217,6 +217,20 @@ async function scene(page: Page): Promise<void> {
     parent: frame,
     text: "Καλημέρα, Galatsa",
   });
+  // A table with a header row (docs/adr/0048-tables.md).
+  const table = (await run(page, "galatsa.table/insert", {
+    x: 80,
+    y: 200,
+    w: 900,
+    scale: 1,
+    parent: frame,
+    headerRow: true,
+    cells: [
+      ["Frukt", "Pris", "Antall"],
+      ["Blåbær", "49", "2"],
+    ],
+  })) as string;
+  await run(page, "galatsa.table/set", { ids: [table], key: "fill", value: "#fefce8" });
   // An image file: a small picture of four colours, inside the bracket frame.
   await page.evaluate(async (parentFrame) => {
     const canvas = new OffscreenCanvas(64, 48);

@@ -546,7 +546,7 @@ export class Editor {
           this.#cursor = cursor;
           this.#emit("cursor");
         },
-        editText: (id) => this.editText(id),
+        editText: (id, part, caret) => this.editText(id, undefined, { part, caret }),
         toolChanged: () => this.#emit("tool"),
       },
       options.defaultTool ?? null,
@@ -562,6 +562,7 @@ export class Editor {
         keymap: () => this.keymap(),
         runFromShortcut: (command) => this.runFromShortcut(command),
         run: (command, args) => this.run(command, args),
+        services: () => this.services,
         changed: () => this.#emit("text"),
         ended: (id) => this.services.selection.set([id]),
         invalidate: () => this.invalidate(),
@@ -585,14 +586,41 @@ export class Editor {
    * if never made when editing ends. While the text is edited the element is
    * outlined, not selected; it is selected when editing ends.
    */
-  editText(id: ElementId, caretAt?: Point): boolean {
+  editText(
+    id: ElementId,
+    caretAt?: Point,
+    at: {
+      readonly part?: string | undefined;
+      readonly caret?: "start" | "end" | undefined;
+    } = {},
+  ): boolean {
     const press = this.#press;
     const stack = this.undo.undoStack;
     const fresh =
       this.#toolPointer && press !== null && stack.length > press.steps
         ? { steps: press.steps, top: press.top }
         : null;
-    return this.#beginText(id, caretAt, fresh);
+    // An element with several texts (a table's cells): the one at the point.
+    const part =
+      at.part ?? (caretAt !== undefined ? this.#partAt(id, caretAt) : undefined);
+    return this.#beginText(id, caretAt, fresh, part, at.caret);
+  }
+
+  /** Which of an element's texts is at a point on screen, where it has several. */
+  #partAt(id: ElementId, screen: Point): string | undefined {
+    const placement = this.services.scene.placement(id);
+    if (placement === null) return undefined;
+    const world = this.screenToWorld(screen);
+    const cx = placement.worldX + placement.w / 2;
+    const cy = placement.worldY + placement.h / 2;
+    const cos = Math.cos(-placement.rot);
+    const sin = Math.sin(-placement.rot);
+    const dx = world.x - cx;
+    const dy = world.y - cy;
+    return this.textEdit.partAt(id, {
+      x: dx * cos - dy * sin + placement.w / 2,
+      y: dx * sin + dy * cos + placement.h / 2,
+    });
   }
 
   /**
@@ -603,10 +631,17 @@ export class Editor {
     id: ElementId,
     caretAt: Point | undefined,
     fresh: { readonly steps: number; readonly top: unknown } | null,
+    part?: string,
+    caret?: "start" | "end",
   ): boolean {
     let begun: boolean;
     try {
-      begun = this.textEdit.begin(id, { fresh, ...(caretAt ? { caretAt } : {}) });
+      begun = this.textEdit.begin(id, {
+        fresh,
+        ...(caretAt ? { caretAt } : {}),
+        ...(part !== undefined ? { part } : {}),
+        ...(caret !== undefined ? { caret } : {}),
+      });
     } catch (error) {
       console.error(error);
       return false;

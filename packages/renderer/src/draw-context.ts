@@ -87,7 +87,10 @@ export class CanvasDrawContext implements DrawContext {
   #matrix: Matrix;
   #scale: number;
   #detail: DetailLevel;
-  #skipText = false;
+  /** True: the element's text is not drawn; a string: only that part of it (TextLayoutOptions.part). */
+  #skipText: boolean | string = false;
+  /** The layouts of the part left out, made or found in this element's drawing. */
+  #skipped = new WeakSet<object>();
   #owner: string | undefined = undefined;
   readonly counters: FrameCounters;
 
@@ -104,13 +107,14 @@ export class CanvasDrawContext implements DrawContext {
     matrix: Matrix,
     scale: number,
     detail: DetailLevel,
-    skipText = false,
+    skipText: boolean | string = false,
     owner?: string,
   ): void {
     this.#matrix = matrix;
     this.#scale = scale;
     this.#detail = detail;
     this.#skipText = skipText;
+    if (typeof skipText === "string") this.#skipped = new WeakSet();
     this.#owner = owner;
   }
 
@@ -258,12 +262,20 @@ export class CanvasDrawContext implements DrawContext {
         fontSize: 0,
         color: style.color,
       });
-    const owner = this.#owner;
+    // Layouts are kept for each part of an element apart (a table's cells).
+    const part = options?.part;
+    const owner =
+      this.#owner === undefined || part === undefined
+        ? this.#owner
+        : partOwner(this.#owner, part);
+    const skip =
+      this.#skipText === true ||
+      (typeof this.#skipText === "string" && this.#skipText === part);
     // The element's text is being edited, so the canvas does not draw it:
     // its last layout stands in, and nothing is laid out for each key.
-    if (this.#skipText && owner !== undefined) {
+    if (skip && owner !== undefined) {
       const last = env.layouts.last(owner);
-      if (last !== undefined) return last;
+      if (last !== undefined) return this.#leftOut(last);
     }
     // Drawn by the line breaking stored with the text where it is for this
     // text, the same in every engine, and without laying anything out
@@ -271,9 +283,9 @@ export class CanvasDrawContext implements DrawContext {
     const stored = env.stored.get(options?.stored, content, style, width);
     if (stored !== null) {
       if (owner !== undefined) env.layouts.drawn(owner, stored);
-      return stored;
+      return skip ? this.#leftOut(stored) : stored;
     }
-    return env.layouts.get(
+    const layout = env.layouts.get(
       content,
       style,
       width,
@@ -283,12 +295,19 @@ export class CanvasDrawContext implements DrawContext {
           : layoutText(env.measurer, env.families, content, style, width),
       owner,
     );
+    return skip ? this.#leftOut(layout) : layout;
+  }
+
+  /** A layout of the part being edited, which drawText leaves out. */
+  #leftOut(layout: RichTextLayout): RichTextLayout {
+    if (typeof this.#skipText === "string") this.#skipped.add(layout);
+    return layout;
   }
 
   drawText(layout: TextLayout, x: number, y: number): void {
     if (!(layout instanceof RichTextLayout) || layout.lineCount === 0) return;
     // The element's text is being edited in place: the editing element shows it.
-    if (this.#skipText) return;
+    if (this.#skipText === true || this.#skipped.has(layout)) return;
     const env = this.#env;
     const state = env.state;
     const ctx = state.ctx;
@@ -396,4 +415,9 @@ export class CanvasDrawContext implements DrawContext {
   t(label: Label, values?: MessageValues): string {
     return this.#env.t(label, values);
   }
+}
+
+/** The owner of a part's layouts in the layout cache: the element's id and the part. */
+export function partOwner(id: string, part: string): string {
+  return `${id}#${part}`;
 }

@@ -152,7 +152,9 @@ const EDITOR_MARKS = ["svelte", "galatsa-canvas", "EditorHost", "RoutesPanel", "
 const VIEWER_CEILING = 62_000;
 const PLAYER_CORE_CEILING = 117_000;
 const PLAYER_CEILING = 274_000;
-const STANDALONE_CEILING = 237_000;
+// The standalone player again 2026-12-03 (F3-06a, tables): 234 727, of
+// which the table's viewing part is 8 060.
+const STANDALONE_CEILING = 270_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

@@ -106,8 +106,12 @@ export interface ToolSession {
   scale(): number;
   /** Asks the renderer to draw the tool's overlay again. */
   requestOverlay(): void;
-  /** Starts in-place text editing of an element (the renderer's beginTextEdit). */
-  editText(id: ElementId): void;
+  /**
+   * Starts in-place text editing of an element (the renderer's
+   * beginTextEdit). Since 1.26, `part` names which of its texts
+   * (`ElementTypeEditing.textEditing`), and `caret` where the caret goes.
+   */
+  editText(id: ElementId, part?: string, caret?: "start" | "end"): void;
   setCursor(cursor: Cursor): void;
   /** The tool is done; the editor switches back to the default tool. */
   done(): void;

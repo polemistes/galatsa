@@ -222,6 +222,7 @@ test("a right click on empty canvas opens the canvas's menu", async ({ page }) =
   const items = await page.getByRole("menuitem").allTextContents();
   expect(items).toEqual([
     "Insert text",
+    "Insert table",
     "Insert an image…",
     "Paste",
     "New frame here",
