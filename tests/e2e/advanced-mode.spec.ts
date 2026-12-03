@@ -168,17 +168,24 @@ test.describe("quick and advanced mode", () => {
     await expect(shown).toBeVisible();
   });
 
-  test("the Insert menu inserts from a file in advanced mode", async ({ page }) => {
-    await open(page, "&mode=quick");
-    await expect(page.locator('[data-id="editor/insert-file"]')).toBeVisible();
-    await expect(page.locator('[data-id="editor/insert-menu"]')).toHaveCount(0);
-    await open(page, "&mode=advanced");
-    await page.locator('[data-id="editor/insert-menu"]').click();
-    const entry = page.locator('[role="menu"] [data-id="editor/insert-file"]');
-    await expect(entry).toBeVisible();
-    const chooser = page.waitForEvent("filechooser");
-    await entry.click();
-    await chooser;
+  test("the Insert menu inserts a table and from a file, in quick mode too", async ({
+    page,
+  }) => {
+    // The table tool asks for the menu in quick mode, so the image button
+    // is in it there too (docs/adr/0047, docs/adr/0048).
+    for (const mode of ["quick", "advanced"]) {
+      await open(page, `&mode=${mode}`);
+      await expect(page.locator('button[data-id="editor/insert-file"]')).toHaveCount(0);
+      await page.locator('[data-id="editor/insert-menu"]').click();
+      await expect(
+        page.locator('[role="menu"] [data-id="galatsa.table/table"]'),
+      ).toBeVisible();
+      const entry = page.locator('[role="menu"] [data-id="editor/insert-file"]');
+      await expect(entry).toBeVisible();
+      const chooser = page.waitForEvent("filechooser");
+      await entry.click();
+      await chooser;
+    }
   });
 
   test("a narrow window puts what does not fit in the More menu, not on a second row", async ({

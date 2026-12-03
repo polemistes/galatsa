@@ -224,11 +224,12 @@ test("a presentation made with the mouse is saved as a file and opened again", a
     .toContain('"fill":"#dc2626"');
   expect((await contents(page)).undoSteps).toBe(steps + 1);
 
-  // An image from a file, through the toolbar's button and the file chooser.
+  // An image from a file, through the toolbar's Insert menu and the file chooser.
   const png = await pngBytes(page);
+  await button("editor/insert-menu").click();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    button("editor/insert-file").click(),
+    page.locator('[role="menu"] [data-id="editor/insert-file"]').click(),
   ]);
   await chooser.setFiles({ name: "picture.png", mimeType: "image/png", buffer: png });
   await expect
