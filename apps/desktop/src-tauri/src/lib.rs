@@ -332,8 +332,14 @@ fn take_files(shared: State<'_, Shared>) -> Vec<String> {
 }
 
 // --- The window ---------------------------------------------------------------
+//
+// The commands that ask the window for something are `async`: they run off
+// the main thread, and the window is asked through the event loop. A command
+// without it runs on the main thread inside the web view's own callback, and
+// on Windows a window operation there re-enters WebView2 (its threading
+// model warns against that; Tauri says the same of making windows).
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_fullscreen(
     on: bool,
     window: tauri::WebviewWindow,
@@ -346,7 +352,7 @@ fn set_fullscreen(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn is_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     window.is_fullscreen().map_err(|e| e.to_string())
 }
@@ -383,7 +389,7 @@ fn recent_remove(path: String, shared: State<'_, Shared>) {
     shared.remembered.remove_recent(&path);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_title(title: String, window: tauri::WebviewWindow) -> Result<(), String> {
     window.set_title(&title).map_err(|e| e.to_string())
 }
@@ -419,7 +425,7 @@ async fn ask_close(
 }
 
 /// The page is done with closing: the window closes.
-#[tauri::command]
+#[tauri::command(async)]
 fn close_window(window: tauri::WebviewWindow, shared: State<'_, Shared>) -> Result<(), String> {
     shared.may_close.store(true, Ordering::SeqCst);
     window.close().map_err(|e| e.to_string())
@@ -549,7 +555,7 @@ fn other_screen(list: &[Monitor], current: Option<&Monitor>) -> Option<usize> {
 }
 
 /// The machine's screens.
-#[tauri::command]
+#[tauri::command(async)]
 fn screens(app: AppHandle, shared: State<'_, Shared>) -> Result<Vec<Screen>, String> {
     let window = app.get_webview_window("main").ok_or("no main window")?;
     let current = window.current_monitor().map_err(|e| e.to_string())?;
@@ -580,7 +586,7 @@ fn screens(app: AppHandle, shared: State<'_, Shared>) -> Result<Vec<Screen>, Str
 /// (T22: a presentation started with two screens goes to the other).
 /// False when there is no such screen. The window goes back where it was
 /// when the presentation leaves full screen.
-#[tauri::command]
+#[tauri::command(async)]
 fn present_on(
     app: AppHandle,
     shared: State<'_, Shared>,

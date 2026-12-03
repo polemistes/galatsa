@@ -26,7 +26,7 @@ The notes ([0015](0015-presentation.md)) are a window the presentation's page op
 ## Known limitations
 
 - The move to another screen is not tested by a machine: neither Xvfb nor GitHub's machines have two screens. The users try it with a projector (the package's approval).
-- The notes' window as a window of the system's is checked on Linux (WebKitGTK, under Xvfb, with a real key press from `xdotool`). On Windows and macOS Tauri gives the same related web view ([`on_new_window`](https://docs.rs/tauri/2.12.5/tauri/webview/struct.WebviewBuilder.html#method.on_new_window): every desktop system), but no check presses a key there; the users try it.
+- The notes' window as a window of the system's is checked on Linux (WebKitGTK, under Xvfb, with a real key press from `xdotool`). On Windows and macOS Tauri gives the same related web view ([`on_new_window`](https://docs.rs/tauri/2.12.5/tauri/webview/struct.WebviewBuilder.html#method.on_new_window): every desktop system), and there the check runs "Present with notes window" as a command, without a key press (F3-19). Starting a presentation with one screen, from an ordinary and from a maximised window, is checked on all three systems.
 - Where the web view refuses the window anyway, the notes show over the presentation, as before.
 - A screen plugged in is seen within three seconds, or at once when the program's window gets focus.
 

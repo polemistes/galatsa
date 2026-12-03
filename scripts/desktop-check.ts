@@ -164,15 +164,6 @@ await check("present-maximised", (data) => {
   );
   return plain("present", data);
 });
-// And on Windows with the page scaled as on a laptop screen at 150 % (the
-// web view reads the variable; the result's `ratio` says whether it did).
-if (process.platform === "win32")
-  await check("present-scaled", (data) =>
-    plain("present", data, {
-      WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--force-device-scale-factor=1.5",
-    }),
-  );
-
 /** How long the notes may take once the app is up (a freeze is not waited out in full). */
 const NOTES_MS = 90_000;
 

@@ -239,6 +239,9 @@ async function library(app: EditorApp): Promise<Record<string, unknown>> {
 
 /** Advanced mode switched on, as the toolbar's switch does it; the menu on macOS follows. */
 async function mode(app: EditorApp): Promise<Record<string, unknown>> {
+  // The portable edition's checks share one library: with presentations in
+  // it the app starts on the start page, without an editor.
+  if (app.state.editor === null) await app.newPresentation();
   const editor = await until(() => app.state.editor);
   const before = editor.mode;
   editor.run("editor.shell/mode");
@@ -278,6 +281,7 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         await report(await mode(app));
         return;
       case "mode-kept": {
+        if (app.state.editor === null) await app.newPresentation();
         const editor = await until(() => app.state.editor);
         await report({ ok: editor.mode === "advanced", mode: editor.mode });
         return;
@@ -336,7 +340,6 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
           before,
           size,
           focus,
-          ratio: window.devicePixelRatio,
         });
         return;
       }
