@@ -39,8 +39,8 @@ export interface ToolHost {
   /** The overlay changed: draw again. */
   invalidate(): void;
   setCursor(cursor: Cursor): void;
-  /** Starts in-place text editing; false where it is not available yet. */
-  editText(id: ElementId): boolean;
+  /** Starts in-place text editing (of a part, with the caret at its start or end); false where it is not available yet. */
+  editText(id: ElementId, part?: string, caret?: "start" | "end"): boolean;
   /** The current tool changed. */
   toolChanged(id: ContributionId | null): void;
 }
@@ -165,8 +165,8 @@ export class ToolController {
       requestOverlay: () => {
         if (live()) editor.invalidate();
       },
-      editText: (id) => {
-        if (live()) editor.editText(id);
+      editText: (id, part, caret) => {
+        if (live()) editor.editText(id, part, caret);
       },
       setCursor: (cursor) => {
         if (live()) editor.setCursor(cursor);

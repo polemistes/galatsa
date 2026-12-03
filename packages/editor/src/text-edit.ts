@@ -19,7 +19,10 @@
 //   editing.
 // - A text box left empty is removed: taken back as if never made when it
 //   was made by the press that started editing and nothing was typed, else
-//   deleted.
+//   deleted. Text reached through a path (a table's cell) is never removed.
+// - Since 1.26, an element may have more than one text (`part`): Tab and the
+//   arrow keys at the edge of the text go to another, as the type says
+//   (`textMove`), after a command where it asks for one (a new row).
 
 import type { ElementId, LiveResolver } from "@galatsa/core";
 import {
@@ -32,7 +35,10 @@ import {
   documentSettings,
   type CommandOutcome,
   type EditorHost,
+  type EditorServices,
   type TextEditTarget,
+  type TextMove,
+  type TextMoveResult,
 } from "@galatsa/extension-api/editing";
 import type { ContributionId, Shortcut } from "@galatsa/extension-api";
 import { BASICS } from "@galatsa/extension-basics";
@@ -80,6 +86,12 @@ export function allowedWhileEditing(command: string, extension: string): boolean
 
 /** Origin of the binding's transactions; the editor's undo manager tracks it. */
 export const TEXT_ORIGIN = "galatsa:text-binding";
+
+/**
+ * Origin of making the empty text of a part that has none (a table's cell
+ * whose row and column two users added at once): not an undo step.
+ */
+export const TEXT_MAKE_ORIGIN = "galatsa:text-make";
 
 /** Starts an editing element (the renderer's beginTextEdit, or a test's stand-in). */
 export type TextSessionFactory = (
@@ -267,6 +279,8 @@ export interface TextEditHost {
   keymap(): ReadonlyMap<Shortcut, { readonly kind: string; readonly id: ContributionId }>;
   runFromShortcut(command: ContributionId): CommandOutcome;
   run(command: ContributionId, args?: unknown): CommandOutcome;
+  /** The editor's services (a type's textPartAt measures text with them). */
+  services(): EditorServices;
   /** Editing started, ended or its selection moved. */
   changed(): void;
   /** Editing of an element ended and the element is still there. */
@@ -289,8 +303,19 @@ export interface FreshMark {
   readonly top: unknown;
 }
 
+/** Where a text is: the element's text, or one of its parts. */
+interface Found {
+  readonly target: TextEditTarget;
+  readonly extension: string;
+  /** Null where a part has no text yet: `make` makes it. */
+  readonly ytext: Y.Text | null;
+  readonly make: (() => Y.Text | null) | null;
+}
+
 interface Active {
   readonly id: ElementId;
+  /** Which of the element's texts (TextEditTarget.part), if it has several. */
+  readonly part: string | undefined;
   readonly key: string;
   readonly ytext: Y.Text;
   readonly session: TextEditSession;
@@ -345,10 +370,11 @@ export class TextEditController {
     this.#host.changed();
   }
 
-  /** Where editing would happen for an element, or null if it cannot be edited in place. */
-  targetOf(
-    id: ElementId,
-  ): { target: TextEditTarget; extension: string; ytext: Y.Text } | null {
+  /**
+   * Where editing would happen for an element (with `part`, that text of
+   * it), or null if it cannot be edited in place.
+   */
+  targetOf(id: ElementId, part?: string): Found | null {
     const host = this.#host.host;
     const record = this.#host.scene.element(id);
     const live = this.#host.live;
@@ -360,16 +386,72 @@ export class TextEditController {
     const read = host.read(record, documentSettings({ doc: this.#host.doc }));
     if (read === undefined) return null;
     const size = record.size ?? { w: 0, h: 0 };
-    const target = editing.textEditing(read.model, { id, w: size.w, h: size.h });
-    if (target === null) return null;
-    let ytext: unknown;
+    let target: TextEditTarget | null;
     try {
-      ytext = dataMap(this.#host.doc, id).get(target.key);
+      target = editing.textEditing(read.model, { id, w: size.w, h: size.h }, part);
     } catch {
       return null;
     }
-    if (!(ytext instanceof Y.Text)) return null;
-    return { target, extension: type.extension, ytext };
+    if (target === null) return null;
+    let value: unknown;
+    try {
+      value = dataMap(this.#host.doc, id).get(target.key);
+    } catch {
+      return null;
+    }
+    const path = target.path ?? [];
+    for (let i = 0; i < path.length; i++) {
+      if (!(value instanceof Y.Map)) return null;
+      const map: Y.Map<unknown> = value;
+      const entry = path[i]!;
+      value = map.get(entry);
+      // The last map has no text there yet: it is made when editing begins.
+      if (value === undefined && i === path.length - 1) {
+        const doc = this.#host.doc;
+        const make = (): Y.Text | null => {
+          edit(
+            doc,
+            () => {
+              if (map.get(entry) === undefined) {
+                const text = new Y.Text();
+                map.set(entry, text);
+                text.insert(0, "\n");
+              }
+            },
+            { origin: TEXT_MAKE_ORIGIN },
+          );
+          const made = map.get(entry);
+          return made instanceof Y.Text ? made : null;
+        };
+        return { target, extension: type.extension, ytext: null, make };
+      }
+    }
+    if (!(value instanceof Y.Text)) return null;
+    return { target, extension: type.extension, ytext: value, make: null };
+  }
+
+  /** Which of an element's texts is at a point of its local box (the type's textPartAt), if it has parts. */
+  partAt(id: ElementId, point: { x: number; y: number }): string | undefined {
+    const host = this.#host.host;
+    const record = this.#host.scene.element(id);
+    if (record === undefined) return undefined;
+    const editing = host.elementType(record.type)?.editing;
+    if (!editing?.textPartAt) return undefined;
+    const read = host.read(record, documentSettings({ doc: this.#host.doc }));
+    if (read === undefined) return undefined;
+    const size = record.size ?? { w: 0, h: 0 };
+    try {
+      return (
+        editing.textPartAt(
+          read.model,
+          { id, w: size.w, h: size.h },
+          point,
+          this.#host.services(),
+        ) ?? undefined
+      );
+    } catch {
+      return undefined;
+    }
   }
 
   /** Whether an element's text can be edited in place. */
@@ -384,19 +466,33 @@ export class TextEditController {
    */
   begin(
     id: ElementId,
-    options: { caretAt?: { x: number; y: number }; fresh?: FreshMark | null } = {},
+    options: {
+      caretAt?: { x: number; y: number };
+      fresh?: FreshMark | null;
+      /** Which of the element's texts (TextEditTarget.part). */
+      part?: string;
+      /** The caret at the start or the end of the text (where caretAt is not given). */
+      caret?: "start" | "end";
+    } = {},
   ): boolean {
-    const found = this.targetOf(id);
+    const found = this.targetOf(id, options.part);
     if (found === null) return false;
     this.end();
-    const { target, extension, ytext } = found;
+    const { target, extension } = found;
+    const ytext = found.ytext ?? found.make?.() ?? null;
+    if (ytext === null) return false;
     const undo = this.#host.undo;
     let active: Active | null = null;
     const session = this.#factory(id, {
       style: target.style,
       box: target.box,
+      ...(target.part !== undefined ? { part: target.part } : {}),
       content: { $y: "text", delta: ytext.toDelta() as Op[] as never },
       ...(options.caretAt !== undefined ? { caretAt: options.caretAt } : {}),
+      ...(options.caretAt === undefined && options.caret === "start"
+        ? { selection: { index: 0, length: 0 } }
+        : {}),
+      onMove: (move) => (active !== null ? this.#move(active, move) : false),
       onEdit: (change) => {
         if (active !== null) this.#edit(active, change);
       },
@@ -434,6 +530,7 @@ export class TextEditController {
     };
     active = {
       id,
+      part: target.part,
       key: target.key,
       ytext,
       session,
@@ -506,6 +603,36 @@ export class TextEditController {
     resizeElement(this.#host.doc, active.id, size.w, want, { origin: TEXT_ORIGIN });
   }
 
+  /**
+   * Tab, or an arrow key at the edge of the text: on to the part the type
+   * says, after its command where it gives one (one undo step, whose value
+   * is the part). False where it stays.
+   */
+  #move(active: Active, move: TextMove): boolean {
+    if (this.#active !== active || active.part === undefined) return false;
+    const host = this.#host.host;
+    const record = this.#host.scene.element(active.id);
+    if (record === undefined) return false;
+    const editing = host.elementType(record.type)?.editing;
+    if (!editing?.textMove) return false;
+    const read = host.read(record, documentSettings({ doc: this.#host.doc }));
+    if (read === undefined) return false;
+    let result: TextMoveResult | null;
+    try {
+      result = editing.textMove(read.model, active.part, move);
+    } catch {
+      return false;
+    }
+    if (result === null) return false;
+    let part: string;
+    if ("command" in result) {
+      const outcome = this.#host.run(result.command, result.args);
+      if (!outcome.ok || typeof outcome.value !== "string") return false;
+      part = outcome.value;
+    } else part = result.part;
+    return this.begin(active.id, { part, caret: result.caret });
+  }
+
   /** A key with a modifier, or Escape, from the editing element. */
   #key(key: TextEditKey): boolean {
     const active = this.#active;
@@ -549,7 +676,7 @@ export class TextEditController {
       ? ids.includes(active.id)
       : (ids as ReadonlySet<ElementId>).has(active.id);
     if (!has) return;
-    const found = this.targetOf(active.id);
+    const found = this.targetOf(active.id, active.part);
     if (found === null || found.ytext !== active.ytext) {
       this.#stop(active);
       return;
@@ -569,7 +696,8 @@ export class TextEditController {
     this.#stop(active);
     if (this.#host.scene.element(active.id) === undefined) return;
     if (this.#host.live.isGone(active.id)) return;
-    if (!isEmptyText(active.ytext)) {
+    // Text in a part (a table's cell) is never removed: the element is more than it.
+    if (active.target.path !== undefined || !isEmptyText(active.ytext)) {
       this.#host.ended?.(active.id);
       return;
     }

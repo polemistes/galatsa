@@ -98,7 +98,7 @@ export {
 } from "./text-edit.ts";
 export { type Canvas2D } from "./canvas.ts";
 export { SAFE_COORD } from "./path.ts";
-export { detailFor, BOX_BELOW_PX, REDUCED_BELOW_PX } from "./draw-context.ts";
+export { detailFor, partOwner, BOX_BELOW_PX, REDUCED_BELOW_PX } from "./draw-context.ts";
 export {
   type PictureUrls,
   type ThumbnailOptions,

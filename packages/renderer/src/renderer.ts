@@ -22,7 +22,12 @@ import {
 import type { MessageValues } from "@galatsa/i18n";
 import { CanvasState, type Canvas2D } from "./canvas.ts";
 import { SvgCanvas } from "./svg-canvas.ts";
-import { CanvasDrawContext, detailFor, type FrameCounters } from "./draw-context.ts";
+import {
+  CanvasDrawContext,
+  detailFor,
+  partOwner,
+  type FrameCounters,
+} from "./draw-context.ts";
 import { ImageCache, type ImageCacheOptions, type ImageSource } from "./images.ts";
 import { paintScreen } from "./paint.ts";
 import { RecordedPath, paintPath } from "./path.ts";
@@ -211,6 +216,8 @@ export class CanvasRenderer {
   #fonts: FontWaiter | null = null;
   #textEngine: DomTextEngine | null | undefined = undefined;
   #edit: PlacedTextEditSession | null = null;
+  /** The part of the element being edited (TextEditOptions.part). */
+  #editPart: string | undefined = undefined;
   #regionComplete = true;
   #background: Fill | null;
   readonly stats: RenderStats = {
@@ -496,6 +503,8 @@ export class CanvasRenderer {
     const host = this.#host;
     const edit = this.#edit !== null && !this.#edit.ended ? this.#edit : null;
     const editing = target.screen === true && edit !== null ? edit.id : null;
+    // The part of the element being edited (a table's cell), or all its text.
+    const editPart = this.#editPart ?? true;
     const visit = (container: Container, map: SpaceMap, clip?: Rect): void => {
       stats.containersVisited++;
       const s = map.scale;
@@ -509,7 +518,7 @@ export class CanvasRenderer {
             m,
             s,
             detailFor(Math.max(node.w, node.h) * s),
-            node.id === editing,
+            node.id === editing ? editPart : false,
             node.id,
           );
           host.drawElement(dc, node.record, node.id as ElementId, settings);
@@ -824,6 +833,7 @@ export class CanvasRenderer {
     if (!container || !this.#engine())
       throw new Error(`In-place text editing needs a mounted canvas (element ${id})`);
     this.#edit?.end();
+    this.#editPart = options.part;
     const session = make(
       id,
       container,
@@ -905,12 +915,15 @@ export class CanvasRenderer {
    * stored with the text (docs/adr/0032-same-text-everywhere.md). For tests
    * and checks; null for an element that has drawn no text.
    */
-  drawnText(id: ElementId): {
+  drawnText(
+    id: ElementId,
+    part?: string,
+  ): {
     readonly lines: readonly { readonly start: number; readonly text: string }[];
     readonly height: number;
     readonly stored: boolean;
   } | null {
-    const layout = this.#layouts.last(id);
+    const layout = this.#layouts.last(part === undefined ? id : partOwner(id, part));
     if (layout === undefined) return null;
     return {
       lines: layout.lines.map((line) => ({ start: line.start, text: line.text })),

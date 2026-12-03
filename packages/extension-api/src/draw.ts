@@ -114,6 +114,13 @@ export interface TextLayoutOptions {
    * renderer lays the text out itself. Any JSON value may be given.
    */
   readonly stored?: unknown;
+  /**
+   * Since 1.26. Which of the element's texts this is, for an element with
+   * more than one (a table's cell: docs/adr/0048-tables.md). The renderer
+   * keeps layouts for each part apart, and leaves out only the part being
+   * edited in place (`TextEditTarget.part`).
+   */
+  readonly part?: string;
 }
 
 /**

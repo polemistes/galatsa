@@ -4,7 +4,7 @@
 // viewing part by name and shares its model type. See
 // docs/adr/0005-extension-interface.md, section 3.
 
-import type { ElementData, Rect, Size } from "@galatsa/core";
+import type { ElementData, Json, Point, Rect, Size } from "@galatsa/core";
 import type { ElementBox, ElementTypeView } from "./element-type.ts";
 import type { TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
@@ -28,8 +28,23 @@ export interface ElementCapabilities {
  * breaks as the drawn text.
  */
 export interface TextEditTarget {
-  /** Data key of the Y.Text being edited. */
+  /** Data key of the Y.Text being edited, or of the shared map that holds it (`path`). */
   readonly key: string;
+  /**
+   * Since 1.26. Where the Y.Text is inside the shared value at `key`: entry
+   * names of nested shared maps (a table's cell: `["<row>:<col>"]`). Where
+   * the last map has no Y.Text at that entry (two users added its row and
+   * its column at the same time), editing makes an empty one. Text edited
+   * through a path is never removed when it is left empty: the element is
+   * more than this text.
+   */
+  readonly path?: readonly string[];
+  /**
+   * Since 1.26. Which of the element's texts this is, as the type names it
+   * in `DrawContext.layoutText` (`TextLayoutOptions.part`): the canvas leaves
+   * only that part out while it is edited.
+   */
+  readonly part?: string;
   readonly style: TextStyle;
   /** The text area, in the element's local box. */
   readonly box: Rect;
@@ -39,6 +54,21 @@ export interface TextEditTarget {
    */
   readonly autoHeight?: boolean;
 }
+
+/**
+ * Since 1.26. A move out of the text being edited: Tab ("next"), Shift+Tab
+ * ("previous"), or an arrow key with the caret at that edge of the text.
+ */
+export type TextMove = "next" | "previous" | "up" | "down" | "left" | "right";
+
+/** Since 1.26. Where a `TextMove` goes, and where the caret goes in that part. */
+export type TextMoveResult =
+  | { readonly part: string; readonly caret: "start" | "end" }
+  | {
+      readonly command: ContributionId;
+      readonly args: unknown;
+      readonly caret: "start" | "end";
+    };
 
 /**
  * The editing part of an element type. `name` is the name of the viewing part
@@ -65,8 +95,29 @@ export interface ElementTypeEditing<M> {
    */
   references?(model: M): readonly string[];
 
-  /** For text-like types: where in-place editing happens, or null if not now. */
-  textEditing?(model: M, box: ElementBox): TextEditTarget | null;
+  /**
+   * For text-like types: where in-place editing happens, or null if not now.
+   * Since 1.26, with `part`, which of the element's texts (`textPartAt`,
+   * `textMove`); without it, the one editing starts in.
+   */
+  textEditing?(model: M, box: ElementBox, part?: string): TextEditTarget | null;
+  /**
+   * Since 1.26. Which of the element's texts is at a point of its local box
+   * (a double click there edits that one), or null for the one `textEditing`
+   * gives without a part.
+   */
+  textPartAt?(
+    model: M,
+    box: ElementBox,
+    point: Point,
+    services: EditorServices,
+  ): string | null;
+  /**
+   * Since 1.26. Where Tab, Shift+Tab, or an arrow key at the edge of the text
+   * being edited goes (`TextMove`): another part, a command to run first (one
+   * undo step) whose value is the part to go on in, or null to stay.
+   */
+  textMove?(model: M, part: string, move: TextMove): TextMoveResult | null;
 
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
@@ -105,6 +156,16 @@ export interface ElementTypeEditing<M> {
  */
 export interface FittedSize extends Size {
   readonly data?: ElementData;
+  /**
+   * Since 1.26. Entries of shared maps in the data, derived from how the
+   * element is laid out (a table's stored line breaking per cell), by data
+   * key and entry name; null removes an entry. Only entries that differ
+   * from what is stored are written, so a fit that changes one cell writes
+   * one entry. A key that does not hold a shared map is left alone.
+   */
+  readonly entries?: {
+    readonly [key: string]: { readonly [entry: string]: Json | null };
+  };
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;

@@ -148,13 +148,15 @@ export interface TextEditingService {
    * `DrawContext.layoutText` (`options.stored`), so that every browser
    * engine draws the lines where this one broke them. `stored` is null
    * where the height is a guess (fonts not loaded yet: with the element's
-   * id, it is fitted again once they are).
+   * id, it is fitted again once they are). Since 1.26, `part` says which
+   * of the element's texts it is (`TextLayoutOptions.part`).
    */
   layout(
     content: TextContent,
     style: TextStyle,
     width: number,
     id?: ElementId,
+    part?: string,
   ): TextLayoutResult;
 }
 

@@ -66,6 +66,8 @@ export interface TextEditKey {
 export interface TextEditOptions {
   /** The text style and the text area in the element's local box (TextEditTarget). */
   readonly style: TextStyle;
+  /** Which of the element's texts is edited (TextEditTarget.part): the canvas leaves only it out. */
+  readonly part?: string;
   readonly box: Rect;
   readonly content: TextContent;
   /** Where the caret starts; the end of the text by default. */
@@ -76,6 +78,13 @@ export interface TextEditOptions {
   onEdit(edit: TextEdit): void;
   /** A key with Ctrl, Cmd or Alt, or Escape: true if the caller used it. */
   onKey?(key: TextEditKey): boolean;
+  /**
+   * Tab, Shift+Tab, or an arrow key with the caret at that edge of the
+   * text (the start, the end, the first or the last line): true if the
+   * caller moved on (to another cell of a table). Without it, Tab does
+   * nothing and the arrow keys move the caret.
+   */
+  onMove?(move: "next" | "previous" | "up" | "down" | "left" | "right"): boolean;
   /** The selection moved. */
   onSelection?(selection: TextSelection | null): void;
   /** The browser asked for undo or redo (its menu, a gesture). */
@@ -699,6 +708,13 @@ export class DomTextEditSession implements PlacedTextEditSession {
       if (e.isComposing || this.#composing || e.keyCode === 229) return;
       if (e.key === "Tab") {
         e.preventDefault();
+        if (!e.ctrlKey && !e.metaKey && !e.altKey)
+          this.#options.onMove?.(e.shiftKey ? "previous" : "next");
+        return;
+      }
+      const edge = this.#edgeMove(e);
+      if (edge !== null && this.#options.onMove?.(edge)) {
+        e.preventDefault();
         return;
       }
       const special = e.ctrlKey || e.metaKey || e.altKey || e.key === "Escape";
@@ -725,6 +741,57 @@ export class DomTextEditSession implements PlacedTextEditSession {
     };
     doc.addEventListener("selectionchange", onSelection);
     this.#off.push(() => doc.removeEventListener("selectionchange", onSelection));
+  }
+
+  /**
+   * The move an arrow key makes out of the text: with the caret (no
+   * selection) at the start and Left or Up on the first line, or at the end
+   * and Right or Down on the last line. Null otherwise, and without onMove.
+   */
+  #edgeMove(e: KeyboardEvent): "up" | "down" | "left" | "right" | null {
+    if (this.#options.onMove === undefined) return null;
+    if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return null;
+    const move =
+      e.key === "ArrowLeft"
+        ? "left"
+        : e.key === "ArrowRight"
+          ? "right"
+          : e.key === "ArrowUp"
+            ? "up"
+            : e.key === "ArrowDown"
+              ? "down"
+              : null;
+    if (move === null) return null;
+    const sel = this.selection();
+    if (sel === null || sel.length > 0) return null;
+    if (move === "left") return sel.index === 0 ? move : null;
+    if (move === "right") return sel.index >= this.#maxIndex() ? move : null;
+    return this.#onEdgeLine(sel.index, move === "up") ? move : null;
+  }
+
+  /** Whether the caret at `index` is on the first (or last) line of the text as laid out. */
+  #onEdgeLine(index: number, first: boolean): boolean {
+    const doc = this.element.ownerDocument;
+    const caret = (at: number): DOMRect | null => {
+      const p = this.pointOf(at);
+      const range = doc.createRange();
+      range.setStart(p.node, p.offset);
+      range.setEnd(p.node, p.offset);
+      const rects = range.getClientRects();
+      const rect = rects[0] ?? range.getBoundingClientRect();
+      return rect.height > 0 || rect.width > 0 || rect.top !== 0 ? rect : null;
+    };
+    const here = caret(index);
+    const edge = caret(first ? 0 : this.#maxIndex());
+    // Where the browser cannot tell, by the paragraphs: a text of one
+    // paragraph is on its first and last line.
+    if (here === null || edge === null) {
+      const text = this.#text;
+      return first
+        ? !text.slice(0, index).includes("\n")
+        : !text.slice(index, this.#maxIndex()).includes("\n");
+    }
+    return Math.abs(here.top - edge.top) < Math.max(1, here.height / 2);
   }
 
   #beforeInput(e: InputEvent): void {
