@@ -16,6 +16,9 @@
 // - recover: the next start offers that work.
 // - keep: a value (GALATSA_CHECK_VALUE) put in localStorage, where the page
 //   keeps its settings; kept: the next start reads it there.
+// - present: a presentation started, as the Present button does: the window
+//   goes to full screen, the page still answers and draws, and the window
+//   comes back out of full screen.
 // - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
 //   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
 
@@ -246,6 +249,50 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
       case "work":
         await report(await work(app), false);
         return;
+      case "present": {
+        // The Present button with one screen: the player asks for full
+        // screen, which the window gives (platform.ts). A window operation
+        // that stops the program's main thread shows here as no result.
+        await makePresentation(app, "Presenting");
+        const editor = await until(() => app.state.editor);
+        const began = performance.now();
+        editor.run("galatsa.routes/present");
+        let full = false;
+        for (let i = 0; i < 100 && !full; i++) {
+          full = await invoke<boolean>("is_fullscreen");
+          if (!full) await new Promise((done) => setTimeout(done, 100));
+        }
+        const entered = Math.round(performance.now() - began);
+        // The page draws: frames in one second (told, not required: a
+        // window that is not seen draws none on some systems).
+        let frames = 0;
+        const count = (): void => {
+          frames++;
+          requestAnimationFrame(count);
+        };
+        requestAnimationFrame(count);
+        await new Promise((done) => setTimeout(done, 1000));
+        const presenting = document.querySelector(".galatsa-player") !== null;
+        const element = document.fullscreenElement !== null;
+        const size = [window.innerWidth, window.innerHeight];
+        await document.exitFullscreen();
+        let left = false;
+        for (let i = 0; i < 100 && !left; i++) {
+          left = !(await invoke<boolean>("is_fullscreen"));
+          if (!left) await new Promise((done) => setTimeout(done, 100));
+        }
+        await report({
+          ok: full && presenting && element && left,
+          full,
+          presenting,
+          element,
+          left,
+          entered,
+          frames,
+          size,
+        });
+        return;
+      }
       case "notes": {
         // The presentation's notes open as a window of the system's when the
         // presenter presses S (docs/adr/0042-presenter-screen.md). A window

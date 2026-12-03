@@ -144,6 +144,9 @@ await check("given", async (data) => {
     ok: opened["ok"] === true && opened["file"] === "Given talk.galatsa",
   };
 });
+// A presentation started with one screen: full screen and back, on every
+// system (the Present button; a freeze shows as no result).
+await check("present", (data) => plain("present", data));
 // The notes window: a real key press (S) opens it; xdotool sends one, so
 // this runs where xdotool is (Linux, under Xvfb).
 const xdotool = spawnSync("xdotool", ["--version"]).status === 0;
