@@ -22,6 +22,8 @@
 // - notes: the notes open as a window when the script presses S (Linux);
 //   notes-direct: "Present with notes window" run as a command, where the
 //   script cannot press a key.
+// - undo-key: Ctrl+Z pressed for real (by the script: xdotool on Linux,
+//   PowerShell on Windows) takes back the last step.
 // - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
 //   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
 
@@ -354,6 +356,37 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         await new Promise((done) => setTimeout(done, 1500));
         await report({ ok: false, waiting: true }, false);
         await report(await notesFound(200));
+        return;
+      }
+      case "undo-key": {
+        // Ctrl+Z (Cmd+Z) from the keyboard takes back the last step. The
+        // script clicks the canvas and presses the keys once this says it
+        // is waiting, at the canvas's middle (`at`, in the page's pixels).
+        await makePresentation(app, "Undo");
+        const editor = await until(() => app.state.editor);
+        const canvas = await until(() => document.querySelector("canvas"));
+        const box = canvas.getBoundingClientRect();
+        const steps = editor.undo.undoStack.length;
+        await report(
+          {
+            ok: false,
+            waiting: true,
+            at: [Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2)],
+            ratio: window.devicePixelRatio,
+          },
+          false,
+        );
+        let undone = false;
+        for (let i = 0; i < 300 && !undone; i++) {
+          undone = editor.undo.redoStack.length > 0;
+          if (!undone) await new Promise((done) => setTimeout(done, 100));
+        }
+        await report({
+          ok: undone && editor.undo.undoStack.length === steps - 1,
+          steps,
+          left: editor.undo.undoStack.length,
+          focus: document.hasFocus(),
+        });
         return;
       }
       case "notes-direct": {
