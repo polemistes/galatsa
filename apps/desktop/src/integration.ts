@@ -5,7 +5,7 @@
 // question before closing with unsaved work (and the last changes stored
 // before the window closes), the recent files the app remembers, and the
 // keys a browser keeps for itself: new, open, close, full screen; on macOS,
-// a View menu in the menu bar with the switch to advanced mode
+// a Mode menu in the menu bar with the switch to advanced mode
 // (docs/adr/0047).
 
 import { invoke } from "@tauri-apps/api/core";
@@ -170,7 +170,7 @@ function keys(app: EditorApp): void {
 
 /**
  * On macOS, where the program's menus are in the menu bar (docs/adr/0039):
- * Tauri's default menu with a View menu after it, holding the switch to
+ * Tauri's default menu with a Mode menu after it, holding the switch to
  * advanced mode, checked while it is on and in the program's language.
  * Elsewhere the switch is in the toolbar, as in the web edition.
  */
@@ -186,7 +186,7 @@ async function macMenu(app: EditorApp): Promise<MacMenu | null> {
     checked: advanced(),
     action: () => app.settings.set(MODE_SETTING, advanced() ? "quick" : "advanced"),
   });
-  const view = await Submenu.new({ text: t("editor:menu.view"), items: [item] });
+  const view = await Submenu.new({ text: t("editor:menu.mode"), items: [item] });
   const menu = await Menu.default();
   await menu.append(view);
   await menu.setAsAppMenu();
@@ -197,7 +197,7 @@ async function macMenu(app: EditorApp): Promise<MacMenu | null> {
   app.subscribe(follow);
   app.i18n.subscribe(() => {
     void item.setText(t("editor:mode.advanced")).catch(() => {});
-    void view.setText(t("editor:menu.view")).catch(() => {});
+    void view.setText(t("editor:menu.mode")).catch(() => {});
   });
   return { checked: () => item.isChecked() };
 }

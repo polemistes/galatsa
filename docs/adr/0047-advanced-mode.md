@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-03
-- Code: `MODE_SETTING`, `LAST_TOOLS_SETTING` and `FOLDED_SECTIONS_SETTING` in `packages/editor/src/user-settings.ts`; the command `editor.shell/mode` in `shell-commands.ts`; the editor following the setting in `app.ts`; `toolbarModel` and `fitGroups` in `ui/toolbar.ts`, `Toolbar.svelte`, `ToolbarMenu.svelte`; `fieldGroups` and `foldKey` in `ui/properties.ts`, `Properties.svelte`; `alphaOf`, `withAlpha` and `parseHex` in `ui/color-picker.ts`, `ColorPicker.svelte`; `ToolDefinition.insert` and `FieldDefinition.section` in `packages/extension-api` (interface 1.25); the View menu on macOS in `apps/desktop/src/integration.ts`; `tests/e2e/advanced-mode.spec.ts`
+- Code: `MODE_SETTING`, `LAST_TOOLS_SETTING` and `FOLDED_SECTIONS_SETTING` in `packages/editor/src/user-settings.ts`; the command `editor.shell/mode` in `shell-commands.ts`; the editor following the setting in `app.ts`; `toolbarModel` and `fitGroups` in `ui/toolbar.ts`, `Toolbar.svelte`, `ToolbarMenu.svelte`; `fieldGroups` and `foldKey` in `ui/properties.ts`, `Properties.svelte`; `alphaOf`, `withAlpha` and `parseHex` in `ui/color-picker.ts`, `ColorPicker.svelte`; `ToolDefinition.insert` and `FieldDefinition.section` in `packages/extension-api` (interface 1.25); the Mode menu on macOS in `apps/desktop/src/integration.ts`; `tests/e2e/advanced-mode.spec.ts`
 
 ## Context
 
@@ -12,7 +12,7 @@ Quick and advanced mode have been in the extension interface since phase 0 ([000
 
 ### The switch
 
-The mode is the user's setting (`MODE_SETTING`, stored with the other user settings, [0017](0017-navigation-and-user-settings.md)), not the presentation's. It is switched by a command, `editor.shell/mode`, which is a button by the settings button ("Advanced", pressed while on), a choice in the settings dialog, an entry of the command search, and a check item in a View menu in the menu bar on macOS. The editor follows the stored setting when it changes, in this tab or another (`app.ts`). A `mode` in the page's address still chooses for that page, without storing; only a change of the stored value moves such a page.
+The mode is the user's setting (`MODE_SETTING`, stored with the other user settings, [0017](0017-navigation-and-user-settings.md)), not the presentation's. It is switched by a command, `editor.shell/mode`, which is a button by the settings button ("Advanced", pressed while on), a choice in the settings dialog, an entry of the command search, and a check item in a Mode menu in the menu bar on macOS. The editor follows the stored setting when it changes, in this tab or another (`app.ts`). A `mode` in the page's address still chooses for that page, without storing; only a change of the stored value moves such a page.
 
 The setting's key is `editor.shell.mode`: the settings service lets an extension write only keys under its own id, and the switch is the shell's command.
 
@@ -39,7 +39,7 @@ The SVG export ([0045](0045-export-to-svg.md)) writes a colour's alpha as `fill-
 ## User behaviour (Claude's choices)
 
 - The switch is a labelled button, "Advanced", by the settings button, rather than an icon alone: it is the way to everything else, so it should be found without a tooltip.
-- In the menu bar on macOS it is in a View menu of its own; elsewhere there is no menu bar.
+- In the menu bar on macOS it is in a Mode menu of its own; elsewhere there is no menu bar.
 - The shapes' button shows the last shape used, as drawing programs do.
 - What does not fit goes in a "More" menu from the end of the bar, so the tools stay in sight longest.
 - A colour keeps its transparency when another colour is picked, in either mode (in quick mode the swatch's checkerboard shows it). The canvas's background has no transparency slider.

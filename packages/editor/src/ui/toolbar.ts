@@ -56,9 +56,8 @@ export interface ToolbarGroup {
 export interface ToolbarModel {
   readonly tools: readonly ToolbarGroup[];
   /**
-   * The Insert menu: its tools, and whether it has "File…" (the host's
-   * inserting of a file, shown then in the menu rather than as a button).
-   * Null where there is no Insert menu.
+   * The Insert menu's tools; the toolbar adds "From a file…" to it, in
+   * place of the image button. Null where there is no Insert menu.
    */
   readonly insert: { readonly tools: readonly ToolbarButton[] } | null;
   /** The switch between quick and advanced mode, pressed in advanced mode. */

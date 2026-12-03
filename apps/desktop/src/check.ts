@@ -17,7 +17,7 @@
 // - keep: a value (GALATSA_CHECK_VALUE) put in localStorage, where the page
 //   keeps its settings; kept: the next start reads it there.
 // - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
-//   the menu bar's View menu; mode-kept: the next start is in advanced mode.
+//   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";

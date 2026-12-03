@@ -121,7 +121,7 @@ export default {
   "settings.mode.advanced": "Avansert",
   "settings.mode.advanced.detail":
     "Alle verktøy og innstillinger. Det du setter her, gjelder også i hurtigmodus; bare knappene skjules.",
-  "menu.view": "Vis",
+  "menu.mode": "Modus",
   "mode.advanced": "Avansert modus",
   "mode.advanced.short": "Avansert",
   "mode.advanced.description":

@@ -132,7 +132,7 @@
   let presentArea = $state<HTMLElement | null>(null);
   let shownCount = $state(Number.POSITIVE_INFINITY);
   /** The widths of the parts with the gap before each, by key, as last measured in the bar. */
-  const widths = new Map<string, number>();
+  const widths: { [key: string]: number } = {};
   /** The space between the parts of the bar (its CSS `gap`). */
   const GAP = 4;
   /** The "More" part: a button and a separator, with the gap before it. */
@@ -149,11 +149,11 @@
     await tick();
     if (run !== fitting) return;
     for (const part of element.querySelectorAll<HTMLElement>(":scope > [data-slot]"))
-      widths.set(part.dataset["slot"]!, part.offsetWidth + GAP);
+      widths[part.dataset["slot"]!] = part.offsetWidth + GAP;
     const available =
       element.clientWidth - (presentArea === null ? 0 : presentArea.offsetWidth + GAP);
     const count = fitGroups(
-      slots.map((slot) => widths.get(slot.key) ?? 32 + GAP),
+      slots.map((slot) => widths[slot.key] ?? 32 + GAP),
       available,
       MORE_WIDTH,
     );
@@ -161,14 +161,19 @@
     if (shownCount === Number.POSITIVE_INFINITY) moreOpen = false;
   }
 
-  /** What the parts are: fitted again when it changes. */
+  /**
+   * What the parts are, and the words whose width depends on the language:
+   * fitted again when it changes.
+   */
   const shape = $derived(
     slots
       .map(
         (slot) =>
           `${slot.key}:${slot.group?.buttons.length ?? ""}:${slot.group?.shown?.id ?? ""}`,
       )
-      .join(" ") + (info.file !== null ? " file" : ""),
+      .join(" ") +
+      (info.file !== null ? " file" : "") +
+      ` ${t("editor:mode.advanced.short")} ${t("editor:present.label")}`,
   );
   $effect(() => {
     void shape;
