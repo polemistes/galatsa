@@ -18,6 +18,7 @@ import type {
   TextLayout,
   TextStyle,
 } from "./draw.ts";
+import type { ColorMatrix } from "./color-matrix.ts";
 import type { Fill } from "./fill.ts";
 import type { Label } from "./ids.ts";
 
@@ -39,6 +40,7 @@ export type DrawCall =
       readonly asset: AssetId;
       readonly dest: Rect;
       readonly crop?: Rect;
+      readonly colorMatrix?: ColorMatrix;
     }
   | {
       readonly op: "text";
@@ -135,11 +137,13 @@ export function createRecordingDrawContext(
     drawImage: (asset, dest, drawOptions): ImageState => {
       if (options.missing?.includes(asset)) return "missing";
       if (options.loading?.includes(asset)) return "loading";
-      calls.push(
-        drawOptions?.crop
-          ? { op: "image", asset, dest, crop: drawOptions.crop }
-          : { op: "image", asset, dest },
-      );
+      calls.push({
+        op: "image",
+        asset,
+        dest,
+        ...(drawOptions?.crop ? { crop: drawOptions.crop } : {}),
+        ...(drawOptions?.colorMatrix ? { colorMatrix: drawOptions.colorMatrix } : {}),
+      });
       return "drawn";
     },
     layoutText: (content, style, width): FakeLayout => {

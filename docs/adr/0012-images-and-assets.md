@@ -115,7 +115,7 @@ No new extension point was needed for pasting files: the importers are it, as fo
 ## Known limitations
 
 - **The crop tool works in root space** (`ToolPointerEvent.world`), like the shape tools: under a camera anchored deep inside a frame far from the root, its handles are imprecise.
-- **No aspect lock or panning in the crop tool.** Shift does not keep the proportions, and the image cannot be moved under a fixed crop; both are additions to the tool, not to the data.
+- ~~No aspect lock or panning in the crop tool.~~ Both added in F3-05 ([0051](0051-image-adjustments-and-masks.md)).
 - **GIF and AVIF** are not imported (the importer does not list them); an animated GIF would show its first frame.
 - **SVG is rasterised on the main thread**, up to 4096 pixels (64 MB of pixels and a copy): a large, complex SVG zoomed in may cost a frame.
 - **No way to discard stored versions that are wrong but decode**: they are only made again when one fails to decode, or is missing.

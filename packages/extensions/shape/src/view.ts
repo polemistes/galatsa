@@ -22,7 +22,16 @@ export * from "./model.ts";
 export * from "./outline.ts";
 export { SHAPE_KINDS } from "./kinds/index.ts";
 export { shapeMessages } from "./messages/index.ts";
-export { drawShape, hitShape, shapeBounds, placedContext } from "./draw.ts";
+export {
+  drawShape,
+  hitShape,
+  insideMask,
+  maskKinds,
+  placedContext,
+  shapeBounds,
+  traceMask,
+  type ShapeMask,
+} from "./draw.ts";
 export {
   GALLERY_CELL,
   shapeGallery,

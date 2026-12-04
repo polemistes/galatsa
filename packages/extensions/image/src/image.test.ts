@@ -35,7 +35,15 @@ import { BACKGROUND_SLOT } from "@galatsa/extension-api";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { boxForCrop, dragCrop, fromBoxFrame, toBoxFrame, type CropBox } from "./crop.ts";
+import {
+  boxForCrop,
+  dragCrop,
+  dragCropKeepingRatio,
+  fromBoxFrame,
+  panCrop,
+  toBoxFrame,
+  type CropBox,
+} from "./crop.ts";
 import {
   IMAGE_CROP,
   IMAGE_CROP_RESET,
@@ -152,12 +160,23 @@ describe("data", () => {
     const report = (path: string) => reports.push(path);
     expect(
       readImage({ asset: ASSET, crop: { x: 1, y: 2, w: 3, h: 4 }, opacity: 0.5 }, report),
-    ).toEqual({
+    ).toMatchObject({
       asset: ASSET,
       crop: { x: 1, y: 2, w: 3, h: 4 },
       opacity: 0.5,
     });
-    expect(readImage({}, report)).toEqual({ asset: null, crop: null, opacity: 1 });
+    expect(readImage({}, report)).toEqual({
+      asset: null,
+      crop: null,
+      opacity: 1,
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      filter: "none",
+      tint: null,
+      mask: null,
+      maskRadius: 0.1,
+    });
     expect(reports).toEqual([]);
     // Lenient for growth: an opacity out of range is drawn clamped, unreported.
     expect(readImage({ opacity: 3 }, report).opacity).toBe(1);
@@ -373,7 +392,12 @@ describe("crop geometry", () => {
 
 describe("drawing", () => {
   it("draws the asset with its crop and opacity, and a stand-in while it is missing", () => {
-    const model = { asset: ASSET, crop: { x: 1, y: 2, w: 3, h: 4 }, opacity: 0.5 };
+    const model = {
+      ...readImage({}, () => {}),
+      asset: ASSET,
+      crop: { x: 1, y: 2, w: 3, h: 4 },
+      opacity: 0.5,
+    };
     const ctx = createRecordingDrawContext();
     imageView.draw(model, ctx, { id: "e", w: 40, h: 30 });
     expect(ctx.calls.some((c) => c.op === "image")).toBe(true);
@@ -446,5 +470,94 @@ describe("the crop tool", () => {
     expect(log.done).toBe(1);
     handler.pointerDown!(pointer(900, 900));
     expect(log.done).toBe(2);
+  });
+});
+
+describe("cropping with Shift, and moving the image under the crop", () => {
+  const natural = { w: 4000, h: 3000 };
+
+  it("keeps the proportions with Shift: a corner from the opposite one, a side about its middle", () => {
+    const shown = { x: 1000, y: 1000, w: 2000, h: 1000 };
+    const box = { w: 200, h: 100 };
+    // The bottom-right corner, dragged further right than down: both by the larger.
+    const corner = dragCropKeepingRatio(shown, box, natural, { h: 1, v: 1 }, 20, 0)!;
+    expect(corner).toEqual({ x: 1000, y: 1000, w: 2200, h: 1100 });
+    // The top-left corner, made smaller.
+    const smaller = dragCropKeepingRatio(shown, box, natural, { h: -1, v: -1 }, 100, 10)!;
+    expect(smaller).toEqual({ x: 2000, y: 1500, w: 1000, h: 500 });
+    // The right side: the height follows about the middle.
+    const side = dragCropKeepingRatio(shown, box, natural, { h: 1, v: 0 }, 40, 0)!;
+    expect(side).toEqual({ x: 1000, y: 900, w: 2400, h: 1200 });
+    // Within the image: the room to the right and below limits it.
+    const far = dragCropKeepingRatio(shown, box, natural, { h: 1, v: 1 }, 5000, 5000)!;
+    expect(far).toEqual({ x: 1000, y: 1000, w: 3000, h: 1500 });
+    expect(far.w / far.h).toBe(2);
+  });
+
+  it("moves the crop the other way from the pointer, within the image", () => {
+    const shown = { x: 1000, y: 1000, w: 2000, h: 1000 };
+    expect(panCrop(shown, { w: 200, h: 100 }, natural, -50, 20)).toEqual({
+      x: 1500,
+      y: 800,
+      w: 2000,
+      h: 1000,
+    });
+    expect(panCrop(shown, { w: 200, h: 100 }, natural, -5000, 5000)).toEqual({
+      x: 2000,
+      y: 0,
+      w: 2000,
+      h: 1000,
+    });
+  });
+
+  it("moves the image under the crop with the tool: a preview, then one command; the box stays", () => {
+    const t = setup();
+    const id = t.must<ElementId>(IMAGE_INSERT, {
+      asset: ASSET,
+      info: INFO,
+      x: 0,
+      y: 0,
+      w: 400,
+      h: 300,
+    });
+    t.must(IMAGE_CROP, { id, crop: { x: 1000, y: 0, w: 2000, h: 3000 } });
+    expect(t.element(id).size).toEqual({ w: 200, h: 300 });
+    const at = t.element(id).pos;
+    t.services.selection.set([id]);
+    const cursors: string[] = [];
+    const session: ToolSession = {
+      environment: t.env,
+      run: (command, args) => t.host.commands.execute(command, t.env(), args),
+      isEnabled: (command, args) => t.host.commands.isEnabled(command, t.env(), args),
+      extensions: t.host,
+      gesture: () => t.host.commands.beginGesture(t.env()),
+      scale: () => 1,
+      requestOverlay: () => {},
+      editText: () => {},
+      setCursor: (c) => cursors.push(c),
+      done: () => {},
+    };
+    const tool = t.host.tools().find((r) => r.id === IMAGE_CROP_TOOL)!.definition;
+    const handler = tool.start(session);
+    const steps = t.undo.undoStack.length;
+    handler.pointerMove!(pointer(200, 150));
+    expect(cursors.at(-1)).toBe("grab");
+    handler.pointerDown!(pointer(200, 150));
+    // Dragged 50 to the left: the image goes with it, the crop 500 pixels right.
+    handler.pointerMove!(pointer(150, 150));
+    expect(t.services.state.preview).toEqual({
+      [id]: { data: { crop: { x: 1500, y: 0, w: 2000, h: 3000 } } },
+    });
+    expect(t.element(id).data.crop).toEqual({ x: 1000, y: 0, w: 2000, h: 3000 });
+    handler.pointerUp!(pointer(150, 150));
+    expect(t.element(id).data.crop).toEqual({ x: 1500, y: 0, w: 2000, h: 3000 });
+    expect(t.element(id).size).toEqual({ w: 200, h: 300 });
+    expect(t.element(id).pos).toEqual(at);
+    expect(t.undo.undoStack.length).toBe(steps + 1);
+    expect(t.services.state.preview).toBeNull();
+    // The command refuses a move that changes the size.
+    expect(
+      t.run(IMAGE_CROP, { id, crop: { x: 0, y: 0, w: 1000, h: 3000 }, move: true }).ok,
+    ).toBe(false);
   });
 });

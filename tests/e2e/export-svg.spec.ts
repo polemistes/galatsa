@@ -3,7 +3,8 @@
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
 // with a radial fill, every kind of shape, a text in serif italic and Greek,
-// a table with a header row and merged cells, a chart, an image file) and the canvas's gradient background, exported as PNG and
+// a table with a header row and merged cells, a chart, an image file
+// adjusted and masked) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
 // a threshold, and its text is text. Runs in the "chromium",
 // "editor-firefox" and "editor-webkit" projects.
@@ -269,6 +270,23 @@ async function scene(page: Page): Promise<void> {
     await editor.importFiles([new File([blob], "four.png", { type: "image/png" })]);
     void parentFrame;
   }, brackets);
+  // Adjusted and masked (docs/adr/0051-image-adjustments-and-masks.md): the
+  // SVG embeds the adjusted pixels and clips them as the PNG does.
+  const image = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          galatsaDev: { editor(): { selection: readonly string[] } };
+        }
+      ).galatsaDev.editor().selection[0]!,
+  );
+  for (const [key, value] of [
+    ["filter", "sepia"],
+    ["contrast", 0.4],
+    ["tint", "#2563eb80"],
+    ["mask", "ellipse"],
+  ] as const)
+    await run(page, "galatsa.image/set-style", { ids: [image], key, value });
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
 }
 

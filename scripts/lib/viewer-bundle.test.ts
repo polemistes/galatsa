@@ -151,12 +151,16 @@ const EDITOR_MARKS = ["svelte", "galatsa-canvas", "EditorHost", "RoutesPanel", "
  */
 const VIEWER_CEILING = 62_000;
 const PLAYER_CORE_CEILING = 117_000;
-const PLAYER_CEILING = 274_000;
+// The whole player again 2026-12-04 (F3-05, image adjustments: the
+// renderer makes versions with a colour matrix): 274 040, plus 15 %.
+const PLAYER_CEILING = 316_000;
 // The standalone player again 2026-12-03 (F3-06a, tables): 234 727, of
 // which the table's viewing part is 8 060. And 2026-12-04 (F3-07, charts):
 // 254 002, of which the chart's viewing part is 15 583 (its texts in two
-// languages about 4 500 of it).
-const STANDALONE_CEILING = 293_000;
+// languages about 4 500 of it). And 2026-12-04 (F3-05, image adjustments
+// and masks): 264 869, 10 867 more (the renderer's adjusted versions and
+// its worker, the image's matrices and masks, their texts), plus 15 %.
+const STANDALONE_CEILING = 305_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

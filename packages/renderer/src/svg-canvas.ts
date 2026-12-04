@@ -635,8 +635,10 @@ export class SvgCanvas implements Canvas2D {
     }
     const size = sourceSize(image);
     const m = this.#state.matrix;
+    // The transform on a group around the inner <svg>: SVG 1.1 has none on
+    // <svg> itself, and WebKit ignores one there (found in F3-05).
     this.#body.push(
-      `<svg x="${n(dx)}" y="${n(dy)}" width="${n(dw)}" height="${n(dh)}" viewBox="${n(sx)} ${n(sy)} ${n(sw)} ${n(sh)}" preserveAspectRatio="none" overflow="hidden" transform="matrix(${m.map(n).join(" ")})"${this.#opacity()}><use href="#${id}" width="${n(size.width)}" height="${n(size.height)}"/></svg>`,
+      `<g transform="matrix(${m.map(n).join(" ")})"${this.#opacity()}><svg x="${n(dx)}" y="${n(dy)}" width="${n(dw)}" height="${n(dh)}" viewBox="${n(sx)} ${n(sy)} ${n(sw)} ${n(sh)}" preserveAspectRatio="none" overflow="hidden"><use href="#${id}" width="${n(size.width)}" height="${n(size.height)}"/></svg></g>`,
     );
   }
 

@@ -16,9 +16,23 @@
 //   the main thread;
 // - otherwise createImageBitmap on the main thread.
 //
+// A version with a colour matrix (docs/adr/0051-image-adjustments-and-masks.md)
+// is made from a decoded version by the renderer itself: in a worker for the
+// version that is drawn, once the matrix has stood still for ADJUST_SETTLE_MS,
+// and at once on the main thread from the smallest decoded version, so a
+// slider being dragged is followed at every frame. Adjusted versions count
+// against the same budget.
+//
 // Decoded versions beyond a byte budget are closed, least recently drawn first;
 // the smallest version of each image is kept. The budget follows the screen
 // (`imageBudgetFor`, docs/adr/0039-desktop-integration.md).
+
+import {
+  applyColorMatrix,
+  colorMatrixKey,
+  isIdentityMatrix,
+  type ColorMatrix,
+} from "@galatsa/extension-api";
 
 /** Pixel size of a stored version of an image. */
 export interface ImageLevel {
@@ -245,6 +259,226 @@ export function makeCanvas(
   canvas.width = width;
   canvas.height = height;
   return canvas;
+}
+
+/** Makes a version of a decoded image with a colour matrix applied. */
+export type AdjustFn = (decoded: Decoded, matrix: ColorMatrix) => Promise<Decoded>;
+
+/**
+ * The pixels of a decoded image, scaled down to at most `maxPixels` where
+ * given, or null where they cannot be read.
+ */
+function pixelsOf(
+  decoded: Decoded,
+  maxPixels = Infinity,
+): {
+  canvas: OffscreenCanvas | HTMLCanvasElement;
+  ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+  data: ImageData;
+} | null {
+  if (!(decoded.width > 0 && decoded.height > 0)) return null;
+  const f = Math.min(1, Math.sqrt(maxPixels / (decoded.width * decoded.height)));
+  const width = Math.max(1, Math.round(decoded.width * f));
+  const height = Math.max(1, Math.round(decoded.height * f));
+  try {
+    const canvas = makeCanvas(width, height);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true }) as
+      OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D | null;
+    if (!ctx) return null;
+    ctx.drawImage(decoded.image, 0, 0, width, height);
+    return { canvas, ctx, data: ctx.getImageData(0, 0, width, height) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A colour matrix applied on the main thread, at once: a canvas holding the
+ * result, scaled down to at most `maxPixels` where given, or null where the
+ * pixels cannot be read (no canvas in tests).
+ */
+export function adjustNow(
+  decoded: Decoded,
+  matrix: ColorMatrix,
+  maxPixels?: number,
+): Decoded | null {
+  const read = pixelsOf(decoded, maxPixels);
+  if (read === null) return null;
+  applyColorMatrix(read.data.data, matrix);
+  read.ctx.putImageData(read.data, 0, 0);
+  const canvas = read.canvas;
+  return {
+    image: canvas,
+    width: canvas.width,
+    height: canvas.height,
+    close: () => {
+      canvas.width = 0;
+      canvas.height = 0;
+    },
+  };
+}
+
+/** A colour matrix applied on the main thread, as an AdjustFn (where there is no worker). */
+export async function adjustOnMainThread(
+  decoded: Decoded,
+  matrix: ColorMatrix,
+): Promise<Decoded> {
+  const result = adjustNow(decoded, matrix);
+  if (result === null) throw new Error("the image's pixels cannot be read");
+  if (typeof createImageBitmap !== "function") return result;
+  const bitmap = await createImageBitmap(result.image as ImageBitmapSource);
+  result.close();
+  return fromBitmap(bitmap);
+}
+
+/**
+ * The worker that applies colour matrices. Its matrix code is the same
+ * function the main thread uses (`applyColorMatrix`), so both give the same
+ * bytes.
+ */
+function adjustWorkerSource(): string {
+  return `
+const applyColorMatrix = (${applyColorMatrix.toString()});
+self.onmessage = (event) => {
+  const { id, bitmap, matrix } = event.data;
+  try {
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    applyColorMatrix(data.data, matrix);
+    ctx.putImageData(data, 0, 0);
+    const out = canvas.transferToImageBitmap();
+    self.postMessage({ id, bitmap: out }, [out]);
+  } catch (error) {
+    self.postMessage({ id, error: String(error) });
+  }
+};
+`;
+}
+
+/**
+ * Applies colour matrices in a dedicated worker, made from a string like the
+ * decoding worker. The image is copied to a new bitmap, which the worker
+ * gets. Where the worker cannot be made, does not answer within
+ * WORKER_START_TIMEOUT_MS, or reports an error, every later call goes to
+ * `adjustOnMainThread`.
+ */
+export function workerAdjuster(): {
+  adjust: AdjustFn;
+  dispose(): void;
+  /** Where matrices are applied: "worker", "main" (no worker could be used), or "unused" yet. */
+  readonly kind: "worker" | "main" | "unused";
+} {
+  let worker: Worker | null = null;
+  let url = "";
+  let broken = false;
+  let answered = false;
+  let next = 0;
+  const waiting = new Map<
+    number,
+    {
+      decoded: Decoded;
+      matrix: ColorMatrix;
+      resolve: (d: Decoded) => void;
+      reject: (e: Error) => void;
+      timer: ReturnType<typeof setTimeout> | undefined;
+    }
+  >();
+  const elsewhere = (id: number): void => {
+    const entry = waiting.get(id);
+    if (!entry) return;
+    waiting.delete(id);
+    clearTimeout(entry.timer);
+    adjustOnMainThread(entry.decoded, entry.matrix).then(entry.resolve, entry.reject);
+  };
+  const giveUp = (): void => {
+    broken = true;
+    worker?.terminate();
+    worker = null;
+    for (const id of [...waiting.keys()]) elsewhere(id);
+  };
+  const start = (): Worker | null => {
+    if (worker || broken) return worker;
+    if (
+      typeof Worker !== "function" ||
+      typeof OffscreenCanvas !== "function" ||
+      typeof createImageBitmap !== "function"
+    ) {
+      broken = true;
+      return null;
+    }
+    try {
+      url = URL.createObjectURL(
+        new Blob([adjustWorkerSource()], { type: "text/javascript" }),
+      );
+      worker = new Worker(url);
+    } catch {
+      giveUp();
+      return null;
+    }
+    worker.onerror = () => giveUp();
+    worker.onmessage = (event: MessageEvent) => {
+      answered = true;
+      const { id, bitmap } = event.data as { id: number; bitmap?: ImageBitmap };
+      const entry = waiting.get(id);
+      if (!entry) {
+        bitmap?.close();
+        return;
+      }
+      if (bitmap) {
+        waiting.delete(id);
+        clearTimeout(entry.timer);
+        entry.resolve(fromBitmap(bitmap));
+      } else elsewhere(id);
+    };
+    return worker;
+  };
+  return {
+    get kind() {
+      return broken ? "main" : worker !== null ? "worker" : "unused";
+    },
+    async adjust(decoded, matrix) {
+      if (broken || start() === null) return adjustOnMainThread(decoded, matrix);
+      const copy = await createImageBitmap(decoded.image as ImageBitmapSource);
+      const w = start();
+      if (w === null) {
+        copy.close();
+        return adjustOnMainThread(decoded, matrix);
+      }
+      const id = next++;
+      return new Promise<Decoded>((resolve, reject) => {
+        const entry = {
+          decoded,
+          matrix,
+          resolve,
+          reject,
+          timer: undefined as ReturnType<typeof setTimeout> | undefined,
+        };
+        waiting.set(id, entry);
+        entry.timer = setTimeout(
+          () => {
+            if (!waiting.has(id)) return;
+            if (!answered) giveUp();
+            else elsewhere(id);
+          },
+          answered ? WORKER_DECODE_TIMEOUT_MS : WORKER_START_TIMEOUT_MS,
+        );
+        w.postMessage({ id, bitmap: copy, matrix: [...matrix] }, [copy]);
+      });
+    },
+    dispose() {
+      worker?.terminate();
+      worker = null;
+      if (url) URL.revokeObjectURL(url);
+      for (const entry of waiting.values()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error("disposed"));
+      }
+      waiting.clear();
+    },
+  };
 }
 
 /** createImageBitmap on the main thread (the browser may still decode elsewhere). */
@@ -498,7 +732,59 @@ interface Entry {
   readonly originalWidth: number;
   readonly versions: readonly Version[];
   readonly slots: Slot[];
+  /** Versions with a colour matrix, by `adjustedKey`. */
+  readonly adjusted: Map<string, Adjusted>;
 }
+
+/** A version with a colour matrix applied, made from the decoded version `index`. */
+interface Adjusted {
+  readonly index: number;
+  readonly key: string;
+  /** Made at once on the main thread (a stand-in while a slider moves). */
+  readonly now: boolean;
+  decoded: Decoded | null;
+  pending: boolean;
+  /** The last try failed; tried again from retryAt on. */
+  failed: boolean;
+  retryAt: number;
+  lastUsed: number;
+  bytes: number;
+}
+
+/** A version with a colour matrix asked for, not yet made. */
+interface AdjustWant {
+  readonly entry: Entry;
+  readonly index: number;
+  readonly matrix: ColorMatrix;
+  readonly key: string;
+  /** When it was first asked for, for ADJUST_SETTLE_MS. */
+  readonly since: number;
+  frame: number;
+}
+
+function adjustedKey(index: number, matrixKey: string): string {
+  return `${index}|${matrixKey}`;
+}
+
+/**
+ * A version with a colour matrix is made in the worker only once the same
+ * matrix has been asked for this long: a slider being dragged asks for a new
+ * matrix at every pointer event, some 8 to 16 ms apart, and is followed by
+ * the small version made at once; once it stands still (let go), the image
+ * sharpens about a tenth of a second later. A choice, not measured.
+ */
+export const ADJUST_SETTLE_MS = 120;
+
+/**
+ * The most pixels a colour matrix is applied to on the main thread at once,
+ * while the version drawn is made in the worker: 512 by 512 (a stored
+ * version of 256 or 512 pixels; a larger decoded version is scaled down to
+ * this first), a few milliseconds of a frame. A choice, not measured.
+ */
+export const ADJUST_NOW_PIXELS = 512 * 512;
+
+/** Colour matrices applied in the worker at once. */
+const ADJUST_IN_FLIGHT = 2;
 
 /** What drawImage gets back from the cache. */
 export type Pick =
@@ -551,6 +837,20 @@ export interface ImageCacheOptions {
   readonly onChange?: () => void;
   /** Clock for the retry waits, in milliseconds (tests). Default performance.now. */
   readonly now?: () => number;
+  /**
+   * How a colour matrix is applied to the version drawn (tests); default in
+   * a worker, else on the main thread.
+   */
+  readonly adjust?: AdjustFn;
+  /**
+   * How a colour matrix is applied at once to a small version (tests);
+   * default `adjustNow`. Null where it cannot be.
+   */
+  readonly adjustNow?: (
+    decoded: Decoded,
+    matrix: ColorMatrix,
+    maxPixels?: number,
+  ) => Decoded | null;
 }
 
 export interface ImageCacheStats {
@@ -566,6 +866,10 @@ export interface ImageCacheStats {
    * included): what opening a document with stored reduced versions must not do.
    */
   originalLevelDecodes: number;
+  /** Versions with a colour matrix made in the worker (or its stand-in). */
+  adjusts: number;
+  /** Versions with a colour matrix made at once on the main thread. */
+  adjustsNow: number;
 }
 
 export class ImageCache {
@@ -583,6 +887,17 @@ export class ImageCache {
     Slot,
     { entry: Entry; index: number; frame: number; pixels: number }
   >();
+  readonly #adjustWants = new Map<Adjusted, AdjustWant>();
+  readonly #adjust: AdjustFn;
+  readonly #adjustNow: (
+    decoded: Decoded,
+    matrix: ColorMatrix,
+    maxPixels?: number,
+  ) => Decoded | null;
+  readonly #disposeAdjust: (() => void) | undefined;
+  #adjustTimer: ReturnType<typeof setTimeout> | undefined;
+  #adjusterKind: () => "worker" | "main" | "unused" | "custom" = () => "custom";
+  #adjustInFlight = 0;
   #frame = 0;
   #inFlight = 0;
   #bytes = 0;
@@ -595,6 +910,8 @@ export class ImageCache {
     peakDecodedBytes: 0,
     originalDecodes: 0,
     originalLevelDecodes: 0,
+    adjusts: 0,
+    adjustsNow: 0,
   };
   readonly decoderKind: DecoderKind | "custom";
 
@@ -609,6 +926,18 @@ export class ImageCache {
     this.#onChange = options.onChange;
     this.#now = options.now ?? (() => performance.now());
     this.#decodeSvg = options.decodeSvg ?? options.decode ?? decodeSvg;
+    this.#adjustNow = options.adjustNow ?? adjustNow;
+    if (options.adjust) {
+      this.#adjust = options.adjust;
+      this.#disposeAdjust = undefined;
+    } else {
+      // The worker is made on first use, so images without a matrix never start it.
+      let adjuster: ReturnType<typeof workerAdjuster> | null = null;
+      this.#adjust = (decoded, matrix) =>
+        (adjuster ??= workerAdjuster()).adjust(decoded, matrix);
+      this.#disposeAdjust = () => adjuster?.dispose();
+      this.#adjusterKind = () => adjuster?.kind ?? "unused";
+    }
     if (options.decode) {
       this.#decode = options.decode;
       this.#reduced = options.reducedDecode ?? false;
@@ -666,6 +995,7 @@ export class ImageCache {
         bytes: 0,
         kept: false,
       })),
+      adjusted: new Map(),
     };
     this.#entries.set(asset, entry);
     return entry;
@@ -684,11 +1014,165 @@ export class ImageCache {
   /**
    * The best decoded version for an image drawn `pixels` device pixels wide (the
    * width of the whole image on screen, not of a crop), and a request for the
-   * right one if it is missing.
+   * right one if it is missing. With a colour matrix that changes something,
+   * the version with the matrix applied (see `#pickAdjusted`).
    */
-  pick(asset: string, pixels: number): Pick {
+  pick(asset: string, pixels: number, matrix?: ColorMatrix): Pick {
     const entry = this.#entry(asset);
     if (!entry) return { state: "missing" };
+    const base = this.#pickBase(entry, pixels);
+    if (matrix === undefined || isIdentityMatrix(matrix) || base.state !== "drawn")
+      return base.pick;
+    return this.#pickAdjusted(entry, base, matrix);
+  }
+
+  /**
+   * The version with `matrix` applied of the decoded version `base` gives:
+   * that, if made; else it is asked for (made in the worker once it has been
+   * asked for ADJUST_SETTLE_MS), and meanwhile the nearest version with the
+   * same matrix is drawn, or one made at once from the smallest decoded
+   * version, or as a last resort the version without the matrix.
+   */
+  #pickAdjusted(
+    entry: Entry,
+    base: { readonly index: number; readonly pick: Pick & { readonly state: "drawn" } },
+    matrix: ColorMatrix,
+  ): Pick {
+    const matrixKey = colorMatrixKey(matrix);
+    const key = adjustedKey(base.index, matrixKey);
+    let adjusted = entry.adjusted.get(key);
+    if (adjusted?.decoded) {
+      adjusted.lastUsed = this.#frame;
+      return { state: "drawn", decoded: adjusted.decoded, exact: base.pick.exact };
+    }
+    if (adjusted === undefined) {
+      adjusted = {
+        index: base.index,
+        key,
+        now: false,
+        decoded: null,
+        pending: false,
+        failed: false,
+        retryAt: 0,
+        lastUsed: this.#frame,
+        bytes: 0,
+      };
+      entry.adjusted.set(key, adjusted);
+    }
+    if (adjusted.failed && this.#now() >= adjusted.retryAt) adjusted.failed = false;
+    if (!adjusted.pending && !adjusted.failed) {
+      const want = this.#adjustWants.get(adjusted);
+      if (want) want.frame = this.#frame;
+      else
+        this.#adjustWants.set(adjusted, {
+          entry,
+          index: base.index,
+          matrix,
+          key: matrixKey,
+          since: this.#now(),
+          frame: this.#frame,
+        });
+    }
+    // Another version with the same matrix, the nearest in size, larger first.
+    let best: Adjusted | null = null;
+    for (const other of entry.adjusted.values()) {
+      if (!other.decoded || !other.key.endsWith(`|${matrixKey}`)) continue;
+      const d = other.index - base.index;
+      const bestD = best === null ? Infinity : best.index - base.index;
+      const better =
+        best === null ||
+        Math.abs(d) < Math.abs(bestD) ||
+        (Math.abs(d) === Math.abs(bestD) && d > bestD);
+      if (better) best = other;
+    }
+    if (best !== null) {
+      best.lastUsed = this.#frame;
+      return { state: "drawn", decoded: best.decoded!, exact: false };
+    }
+    // Made at once from the smallest decoded version; one larger than
+    // ADJUST_NOW_PIXELS is scaled down first (kept apart, as version -1).
+    for (let i = 0; i < entry.slots.length; i++) {
+      const slot = entry.slots[i]!;
+      if (!slot.decoded) continue;
+      const small = slot.decoded.width * slot.decoded.height <= ADJUST_NOW_PIXELS;
+      const now = this.#makeNow(entry, small ? i : -1, slot.decoded, matrix, matrixKey);
+      if (now !== null) {
+        slot.lastUsed = this.#frame;
+        return {
+          state: "drawn",
+          decoded: now,
+          exact: small && i === base.index && base.pick.exact,
+        };
+      }
+      break;
+    }
+    return { ...base.pick, exact: false };
+  }
+
+  /**
+   * Applies a matrix at once to a decoded version (scaled down to
+   * ADJUST_NOW_PIXELS), and keeps the result as version `index`.
+   */
+  #makeNow(
+    entry: Entry,
+    index: number,
+    decoded: Decoded,
+    matrix: ColorMatrix,
+    matrixKey: string,
+  ): Decoded | null {
+    let made: Decoded | null;
+    try {
+      made = this.#adjustNow(decoded, matrix, ADJUST_NOW_PIXELS);
+    } catch {
+      made = null;
+    }
+    if (made === null) return null;
+    const key = adjustedKey(index, matrixKey);
+    const old = entry.adjusted.get(key);
+    // One made in the worker may be on its way; it is dropped when it comes.
+    if (old) this.#adjustWants.delete(old);
+    // Those made at once for matrices no longer drawn (a slider's earlier
+    // values) go, rather than wait for the budget.
+    for (const other of [...entry.adjusted.values()]) {
+      if (!other.now || !other.decoded || other.lastUsed >= this.#frame - 1) continue;
+      other.decoded.close();
+      entry.adjusted.delete(other.key);
+      this.#bytes -= other.bytes;
+      this.stats.decodedBytes -= other.bytes;
+    }
+    const adjusted: Adjusted = {
+      index,
+      key,
+      now: true,
+      decoded: made,
+      pending: false,
+      failed: false,
+      retryAt: 0,
+      lastUsed: this.#frame,
+      bytes: made.width * made.height * 4,
+    };
+    entry.adjusted.set(key, adjusted);
+    this.#bytes += adjusted.bytes;
+    this.stats.adjustsNow++;
+    this.stats.decodedBytes += adjusted.bytes;
+    this.stats.peakDecodedBytes = Math.max(
+      this.stats.peakDecodedBytes,
+      this.stats.decodedBytes,
+    );
+    return made;
+  }
+
+  /** The best decoded version without a matrix, and which one it is. */
+  #pickBase(
+    entry: Entry,
+    pixels: number,
+  ):
+    | {
+        readonly state: "drawn";
+        readonly index: number;
+        readonly pick: Pick & { readonly state: "drawn" };
+      }
+    | { readonly state: "loading" | "missing"; readonly pick: Pick } {
     let wanted = pickVersion(entry.versions, pixels);
     // A version that failed gives way to the nearest one that has not, larger
     // ones first, so a stored version that does not decode never leaves the
@@ -710,7 +1194,11 @@ export class ImageCache {
     const slot = entry.slots[wanted]!;
     if (slot.decoded) {
       slot.lastUsed = this.#frame;
-      return { state: "drawn", decoded: slot.decoded, exact: true };
+      return {
+        state: "drawn",
+        index: wanted,
+        pick: { state: "drawn", decoded: slot.decoded, exact: true },
+      };
     }
     if (this.#mayTry(slot)) this.#want(entry, wanted, pixels);
     // Nearest decoded version, preferring larger ones.
@@ -719,12 +1207,17 @@ export class ImageCache {
         const other = entry.slots[i];
         if (other?.decoded) {
           other.lastUsed = this.#frame;
-          return { state: "drawn", decoded: other.decoded, exact: false };
+          return {
+            state: "drawn",
+            index: i,
+            pick: { state: "drawn", decoded: other.decoded, exact: false },
+          };
         }
       }
     }
-    if (entry.slots.every((s) => s.failed && !s.pending)) return { state: "missing" };
-    return { state: "loading" };
+    if (entry.slots.every((s) => s.failed && !s.pending))
+      return { state: "missing", pick: { state: "missing" } };
+    return { state: "loading", pick: { state: "loading" } };
   }
 
   #want(entry: Entry, index: number, pixels: number): void {
@@ -759,11 +1252,97 @@ export class ImageCache {
       this.#wants.delete(best.slot);
       void this.#load(want.entry, want.index);
     }
+    this.#startAdjusts();
   }
 
-  /** True while decodes run or wait. */
+  /**
+   * Starts the colour matrices asked for in this frame or the one before
+   * that have been asked for ADJUST_SETTLE_MS; for the others, draws again
+   * when they will have been.
+   */
+  #startAdjusts(): void {
+    const now = this.#now();
+    let soonest = Infinity;
+    for (const [adjusted, want] of this.#adjustWants) {
+      if (want.frame < this.#frame - 1 || !this.#entryCurrent(want.entry)) {
+        this.#adjustWants.delete(adjusted);
+        // Never made and no longer asked for: not kept.
+        if (!adjusted.decoded && !adjusted.pending)
+          want.entry.adjusted.delete(adjusted.key);
+        continue;
+      }
+      if (this.#adjustInFlight >= ADJUST_IN_FLIGHT) continue;
+      const wait = want.since + ADJUST_SETTLE_MS - now;
+      if (wait > 0) {
+        soonest = Math.min(soonest, wait);
+        continue;
+      }
+      this.#adjustWants.delete(adjusted);
+      void this.#makeAdjusted(want, adjusted);
+    }
+    if (soonest < Infinity && this.#adjustTimer === undefined && !this.#disposed)
+      this.#adjustTimer = setTimeout(() => {
+        this.#adjustTimer = undefined;
+        this.#onChange?.();
+      }, soonest);
+  }
+
+  #entryCurrent(entry: Entry): boolean {
+    return !this.#disposed && this.#entries.get(entry.asset) === entry;
+  }
+
+  async #makeAdjusted(want: AdjustWant, adjusted: Adjusted): Promise<void> {
+    const source = want.entry.slots[want.index]!.decoded;
+    if (source === null) return;
+    adjusted.pending = true;
+    this.#adjustInFlight++;
+    try {
+      const made = await this.#adjust(source, want.matrix);
+      // Dropped meanwhile (forgotten, or replaced by one made at once).
+      if (
+        !this.#entryCurrent(want.entry) ||
+        want.entry.adjusted.get(adjusted.key) !== adjusted
+      ) {
+        made.close();
+        return;
+      }
+      adjusted.decoded = made;
+      adjusted.lastUsed = this.#frame;
+      adjusted.bytes = made.width * made.height * 4;
+      this.#bytes += adjusted.bytes;
+      this.stats.adjusts++;
+      this.stats.decodedBytes += adjusted.bytes;
+      this.stats.peakDecodedBytes = Math.max(
+        this.stats.peakDecodedBytes,
+        this.stats.decodedBytes,
+      );
+      this.#evict();
+      this.#onChange?.();
+    } catch {
+      // Not made: the smaller one or the one without the matrix stays drawn,
+      // and it is tried again after a while.
+      adjusted.failed = true;
+      adjusted.retryAt = this.#now() + RETRY_FIRST_MS;
+      this.stats.failures++;
+    } finally {
+      adjusted.pending = false;
+      this.#adjustInFlight--;
+    }
+  }
+
+  /** Where the versions with a colour matrix are made (for checks). */
+  get adjusterKind(): "worker" | "main" | "unused" | "custom" {
+    return this.#adjusterKind();
+  }
+
+  /** True while decodes or colour matrices run or wait. */
   get busy(): boolean {
-    return this.#inFlight > 0 || this.#wants.size > 0;
+    return (
+      this.#inFlight > 0 ||
+      this.#wants.size > 0 ||
+      this.#adjustInFlight > 0 ||
+      this.#adjustWants.size > 0
+    );
   }
 
   /** Decodes the smallest version of each asset (for a viewer that opens a document). */
@@ -851,18 +1430,30 @@ export class ImageCache {
 
   #evict(): void {
     while (this.#bytes > this.#budget) {
-      let victim: Slot | null = null;
+      let victim: Slot | Adjusted | null = null;
+      let owner: Entry | null = null;
       for (const entry of this.#entries.values()) {
         if ("missing" in entry) continue;
         for (let i = 0; i < entry.slots.length; i++) {
           const slot = entry.slots[i]!;
           if (slot.kept || !slot.decoded || slot.lastUsed >= this.#frame) continue;
-          if (!victim || slot.lastUsed < victim.lastUsed) victim = slot;
+          if (!victim || slot.lastUsed < victim.lastUsed) {
+            victim = slot;
+            owner = entry;
+          }
+        }
+        for (const adjusted of entry.adjusted.values()) {
+          if (!adjusted.decoded || adjusted.lastUsed >= this.#frame) continue;
+          if (!victim || adjusted.lastUsed < victim.lastUsed) {
+            victim = adjusted;
+            owner = entry;
+          }
         }
       }
       if (!victim) return;
       victim.decoded!.close();
       victim.decoded = null;
+      if ("key" in victim) owner?.adjusted.delete(victim.key);
       this.#bytes -= victim.bytes;
       this.stats.decodedBytes -= victim.bytes;
       this.stats.evictions++;
@@ -888,6 +1479,15 @@ export class ImageCache {
         }
         this.#wants.delete(slot);
       }
+      for (const adjusted of entry.adjusted.values()) {
+        this.#adjustWants.delete(adjusted);
+        if (adjusted.decoded) {
+          adjusted.decoded.close();
+          this.#bytes -= adjusted.bytes;
+          this.stats.decodedBytes -= adjusted.bytes;
+        }
+      }
+      entry.adjusted.clear();
     }
     this.#entries.delete(asset);
   }
@@ -897,9 +1497,13 @@ export class ImageCache {
     for (const entry of this.#entries.values()) {
       if ("missing" in entry) continue;
       for (const slot of entry.slots) slot.decoded?.close();
+      for (const adjusted of entry.adjusted.values()) adjusted.decoded?.close();
     }
     this.#entries.clear();
     this.#wants.clear();
+    this.#adjustWants.clear();
+    clearTimeout(this.#adjustTimer);
     this.#dispose?.();
+    this.#disposeAdjust?.();
   }
 }

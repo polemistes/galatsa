@@ -277,3 +277,57 @@ export function placedContext(ctx: DrawContext, placement: Placement): DrawConte
     t: (label, values) => ctx.t(label, values),
   };
 }
+
+/**
+ * A kind's closed outline used as a mask (an image's, docs/adr/0051): the
+ * kind's own outline in a box of `w` by `h`, with corners rounded by
+ * `cornerRadius` (world units; limited to half the shorter side) for kinds
+ * with corners, its parameters at their defaults, without marks.
+ */
+export interface ShapeMask {
+  readonly kind: ShapeKind;
+  readonly w: number;
+  readonly h: number;
+  readonly cornerRadius: number;
+}
+
+/** The kinds that can be masks: the closed ones, in the order of the table. */
+export function maskKinds(table: KindTable): readonly ShapeKind[] {
+  return [...table.kinds.values()].filter((kind) => kind.closed);
+}
+
+function maskGeometry(mask: ShapeMask): ShapeGeometry {
+  const half = Math.max(0, Math.min(mask.w, mask.h) / 2);
+  const params: Record<string, string | number | boolean> = {};
+  for (const param of mask.kind.params ?? []) params[param.key] = param.default;
+  return {
+    w: mask.w,
+    h: mask.h,
+    cornerRadius:
+      mask.kind.corners === true ? Math.min(Math.max(0, mask.cornerRadius), half) : 0,
+    strokeWidth: 0,
+    params,
+  };
+}
+
+/** Adds the mask's outline to `path`. */
+export function traceMask(mask: ShapeMask, path: Path): void {
+  const marks = new RecordingPath();
+  mask.kind.outline({ body: path, marks }, maskGeometry(mask));
+}
+
+/** True if a point in the box is inside the mask, or within `tolerance` of its edge. */
+export function insideMask(
+  mask: ShapeMask,
+  point: { readonly x: number; readonly y: number },
+  tolerance: number,
+): boolean {
+  const body = new RecordingPath();
+  traceMask(mask, body);
+  const size = Math.max(Math.abs(mask.w), Math.abs(mask.h));
+  const flat = flatten(body.ops, Math.max(tolerance / 4, size / 4096, Number.MIN_VALUE));
+  return (
+    insideFill(flat.lines, point.x, point.y) ||
+    outlineDistance(flat.lines, point.x, point.y) <= tolerance + flat.error
+  );
+}

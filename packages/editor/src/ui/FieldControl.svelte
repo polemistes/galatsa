@@ -2,11 +2,12 @@
 <!--
   The control of one field (docs/adr/0005, section 3.9), the same in the
   properties panel and in a panel of fields (docs/adr/0023): a number, a
-  colour or a fill with the program's picker, a choice, a tick box or text.
+  colour or a fill with the program's picker, a slider, a choice, a tick box
+  or text.
   Where the values of several elements differ (`mixed`), or a choice holds a
   value none of its options has, it says so. A change is told once
-  (`onchange`); a colour being dragged is told as a preview first, where the
-  caller can show one.
+  (`onchange`); a colour or a slider being dragged is told as a preview
+  first, where the caller can show one.
 -->
 <script lang="ts">
   import type { Json } from "@galatsa/core";
@@ -71,6 +72,20 @@
     if (accepted === false) shown();
   }
 
+  /** A slider's value from its input, within its limits. */
+  function rangeValue(event: Event): number | null {
+    if (control.kind !== "range") return null;
+    const number = Number((event.currentTarget as HTMLInputElement).value);
+    if (!Number.isFinite(number)) return null;
+    return Math.min(control.max, Math.max(control.min, number));
+  }
+
+  /** The slider's value shown beside it (a percentage where asked). */
+  function rangeText(): string {
+    if (control.kind !== "range" || mixed || typeof value !== "number") return "";
+    return control.percent === true ? `${Math.round(value * 100)} %` : String(value);
+  }
+
   function setChoice(event: Event): void {
     if (control.kind !== "select") return;
     const index = Number((event.currentTarget as HTMLSelectElement).value);
@@ -102,6 +117,32 @@
   {#if control.unit !== undefined}
     <span class="unit">{t(control.unit)}</span>
   {/if}
+{:else if control.kind === "range"}
+  <!--
+    Dragged: each value is a preview; let go (or a key): set once. The
+    browser sends "change" when the drag ends and for each arrow key.
+  -->
+  <input
+    {id}
+    type="range"
+    min={control.min}
+    max={control.max}
+    step={control.step ?? "any"}
+    value={mixed || typeof value !== "number" ? (control.min + control.max) / 2 : value}
+    {disabled}
+    class:mixed-range={mixed}
+    oninput={(event) => {
+      const v = rangeValue(event);
+      if (v !== null) onpreview?.(v);
+    }}
+    onchange={(event) => {
+      const v = rangeValue(event);
+      if (v !== null) onchange(v);
+    }}
+  />
+  <span class="unit range-value"
+    >{mixed ? t("editor:properties.mixed") : rangeText()}</span
+  >
 {:else if control.kind === "color" || control.kind === "fill"}
   <ColorPicker
     {id}
@@ -133,7 +174,10 @@
       >
     {/if}
     {#each control.options as option, index (index)}
-      <option value={String(index)}>{t(option.label)}</option>
+      <!-- An option for advanced mode only is shown in quick mode while it is the value. -->
+      {#if advanced || option.advanced !== true || chosen === String(index)}
+        <option value={String(index)}>{t(option.label)}</option>
+      {/if}
     {/each}
   </select>
 {:else if control.kind === "toggle"}
@@ -181,6 +225,19 @@
   }
   input[type="number"] {
     width: 5.5rem;
+  }
+  input[type="range"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+  .mixed-range {
+    opacity: 0.6;
+  }
+  .range-value {
+    min-width: 3.2em;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
   }
   .mixed,
   .unit {

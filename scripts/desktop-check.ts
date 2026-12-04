@@ -358,6 +358,11 @@ await check("mode", async (data) => {
   return { ...read, ok: read["ok"] === true, switched };
 });
 
+await check("adjust", (data) =>
+  // An image's colour matrix in the app's web view (docs/adr/0051).
+  plain("adjust", data),
+);
+
 if (failures.length > 0) {
   console.error(`Failed: ${failures.join(", ")}`);
   process.exit(1);
