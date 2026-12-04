@@ -51,6 +51,12 @@ describe("text separated by tabs, semicolons or commas", () => {
     expect(guessDelimiter("one column\nonly\n")).toBe(",");
   });
 
+  it("takes the separator a first line sep= names, as Excel does", () => {
+    const table = parseDelimited("sep=,\r\na;b,c\r\n");
+    expect(table.delimiter).toBe(",");
+    expect(tabularStrings(table)).toEqual([["a;b", "c"]]);
+  });
+
   it("takes CRLF, CR and a missing final line break, and pads short rows", () => {
     expect(tabularStrings(parseDelimited("a,b\r\nc\rd,e,f"))).toEqual([
       ["a", "b", ""],

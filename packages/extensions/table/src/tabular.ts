@@ -193,7 +193,10 @@ export function parseDelimited(
   text: string,
   options: TabularLimits & { readonly delimiter?: string } = {},
 ): Tabular & { readonly delimiter: string } {
-  const delimiter = options.delimiter ?? guessDelimiter(text);
+  // A first line "sep=;" names the separator, as Excel reads it.
+  const named = /^sep=([^\r\n])\r?\n/i.exec(text);
+  if (named !== null) text = text.slice(named[0].length);
+  const delimiter = options.delimiter ?? named?.[1] ?? guessDelimiter(text);
   // A row has at least one cell: no more records than cells are read.
   const max = options.maxCells === undefined ? Infinity : options.maxCells + 1;
   const { records, more } = splitDelimited(text, delimiter, max);
