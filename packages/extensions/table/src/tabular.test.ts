@@ -100,7 +100,7 @@ describe("the bytes of a file", () => {
 
 describe("HTML tables", () => {
   it("reads LibreOffice Calc's HTML: text, bold, line breaks and merged cells", () => {
-    const table = parseHtmlTable(fixture("libreoffice.html"))!;
+    const table = parseHtmlTable(fixture("libreoffice-clipboard.html.txt"))!;
     expect(tabularStrings(table)).toEqual(LIBREOFFICE);
     expect(table.cells[0]![0]).toEqual([{ text: "Fylke", bold: true }]);
     expect(table.merges).toEqual([

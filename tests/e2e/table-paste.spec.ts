@@ -16,10 +16,7 @@ import { WEB_PORT } from "./playwright.config.ts";
 const PAGE = `http://localhost:${WEB_PORT}/?lang=en&scene=empty`;
 const TABLE = "galatsa.table/table";
 const LIBREOFFICE = readFileSync(
-  new URL(
-    "../../packages/extensions/table/src/fixtures/libreoffice.html",
-    import.meta.url,
-  ),
+  new URL("./fixtures/libreoffice-clipboard.html.txt", import.meta.url),
   "utf8",
 );
 

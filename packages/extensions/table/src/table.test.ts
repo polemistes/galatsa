@@ -677,7 +677,7 @@ describe("emptying and pasting cells", () => {
     const t = setup();
     const id = grid(t, 2, 2);
     const html = readFileSync(
-      new URL("./fixtures/libreoffice.html", import.meta.url),
+      new URL("./fixtures/libreoffice-clipboard.html.txt", import.meta.url),
       "utf8",
     );
     const found = pasteAt(id, partOf(t, id, 1, 1), { html, text: null })!;
