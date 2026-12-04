@@ -27,6 +27,7 @@ import type {
   EditorServices,
   ElementPlacement,
   ExportService,
+  LanguageService,
   MotionPreference,
   PartSelection,
   PresentationRequest,
@@ -86,6 +87,8 @@ export interface ServiceHost {
   readonly tools: ToolService;
   /** The user's settings, for the extensions' own (user-settings.ts). */
   readonly settings: UserSettingsService;
+  /** The program's language (since 1.28). */
+  readonly language: LanguageService;
 }
 
 export type StateChange = "selection" | "camera" | "mode" | "panels" | "parts";
@@ -329,6 +332,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     exports: host.exports,
     tools: host.tools,
     settings: host.settings,
+    language: host.language,
     // The program's setting (user-settings.ts), switched by the command of
     // the editor's canvas extension (background.ts), read by every tool.
     guides: {

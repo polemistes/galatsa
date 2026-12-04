@@ -522,6 +522,10 @@ export class Editor {
         present: (request) => this.present(request),
         presenting: () => this.#presenting !== null,
         motionPreference: () => options.motion?.() ?? "system",
+        language: {
+          locale: () => this.i18n.locale,
+          t: (label: Label, values?: MessageValues) => this.i18n.t(label, values),
+        },
         thumbnails: this.thumbnails.service,
         exports: {
           open: (request) => this.exports.open(request),

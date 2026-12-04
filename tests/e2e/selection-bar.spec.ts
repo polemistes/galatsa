@@ -223,6 +223,7 @@ test("a right click on empty canvas opens the canvas's menu", async ({ page }) =
   expect(items).toEqual([
     "Insert text",
     "Insert table",
+    "Insert chart",
     "Insert an image…",
     "Paste",
     "New frame here",
