@@ -939,3 +939,26 @@ describe("importing tables", () => {
     expect(mergesOf(t, id)).toEqual([{ r0: 0, c0: 1, r1: 1, c1: 1 }]);
   });
 });
+
+describe("pasting with cells picked", () => {
+  it("puts plain text and a single cell into the first cell picked", () => {
+    const t = setup();
+    const id = grid(t, 2, 2);
+    const plain = pasteAt(
+      id,
+      partOf(t, id, 1, 1),
+      { html: null, text: "two\nlines\n" },
+      true,
+    )!;
+    t.must(plain.command, plain.args);
+    expect(t.texts(id)[1]![1]).toBe("two\nlines");
+    const one = pasteAt(
+      id,
+      partOf(t, id, 0, 0),
+      { html: "<table><tr><td><b>one</b></td></tr></table>", text: "one" },
+      true,
+    )!;
+    t.must(one.command, one.args);
+    expect(t.texts(id)[0]![0]).toBe("one");
+  });
+});

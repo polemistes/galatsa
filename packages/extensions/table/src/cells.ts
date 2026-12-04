@@ -443,17 +443,27 @@ const pasteCells = defineCommand<unknown, void>({
 
 /**
  * The paste command for a paste from another program at a part: cells
- * copied in a spreadsheet or a page's table, from that cell on. Null for
- * plain text, and for one cell, whose text is pasted as text.
+ * copied in a spreadsheet or a page's table, from that cell on. Into the
+ * text being edited, null for plain text and for one cell, whose text is
+ * pasted as text; with cells picked (`picked`), those go into the first
+ * cell too.
  */
 export function pasteAt(
   id: ElementId,
   part: string,
   paste: PastedContent,
+  picked = false,
 ): { readonly command: string; readonly args: PasteCellsArgs } | null {
-  const table: Tabular | null = pastedTable(paste, { maxCells: MAX_CELLS });
+  let table: Tabular | null = pastedTable(paste, { maxCells: MAX_CELLS });
+  if (table === null && picked && paste.text !== null && paste.text !== "")
+    table = {
+      cells: [[[{ text: paste.text.replace(/\r?\n$/, "") }]]],
+      merges: [],
+      truncated: false,
+    };
   if (table === null) return null;
-  if (table.cells.length === 1 && (table.cells[0]?.length ?? 0) <= 1) return null;
+  if (!picked && table.cells.length === 1 && (table.cells[0]?.length ?? 0) <= 1)
+    return null;
   return {
     command: CELL_COMMANDS.pasteCells,
     args: {

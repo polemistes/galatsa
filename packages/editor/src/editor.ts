@@ -1410,7 +1410,7 @@ export class Editor {
   /**
    * A paste from another program into the parts picked in an element (since
    * 1.27): the command its type gives for the anchor part, as one undo step.
-   * False where nothing is picked or the type does not take it.
+   * False where nothing is picked in a type that takes pastes.
    */
   #pasteIntoParts(paste: PastedContent): boolean {
     const picked = this.services.parts.get();
@@ -1429,13 +1429,15 @@ export class Editor {
         { id: picked.id, w: size.w, h: size.h },
         picked.anchor,
         paste,
+        true,
       );
     } catch (error) {
       console.error(error);
-      return false;
+      return true;
     }
-    if (found === null) return false;
-    return this.run(found.command, found.args).ok;
+    // With parts picked, a paste the type does not take is not put elsewhere.
+    if (found !== null) this.run(found.command, found.args);
+    return true;
   }
 
   /**

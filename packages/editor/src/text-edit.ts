@@ -683,6 +683,7 @@ export class TextEditController {
         { id: active.id, w: size.w, h: size.h },
         active.part,
         paste,
+        false,
       );
     } catch {
       return false;

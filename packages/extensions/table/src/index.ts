@@ -287,7 +287,7 @@ export const tableEditing = defineElementEditing(tableView, {
   },
   // Cells copied in a spreadsheet, pasted from the cell being edited or the
   // first cell picked (docs/adr/0049-table-paste.md).
-  partPaste: (_model, box, part, paste) => pasteAt(box.id, part, paste),
+  partPaste: (_model, box, part, paste, picked) => pasteAt(box.id, part, paste, picked),
   properties: SHOWN_FIELDS,
   actions: [
     TABLE_COMMANDS.rowBelow,
