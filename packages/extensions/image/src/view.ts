@@ -293,13 +293,18 @@ export function maskOf(
   box: { readonly w: number; readonly h: number },
 ): ShapeMask | null {
   if (model.mask === null) return null;
-  const kind = maskKindOf(model.mask);
+  const own = shapeKinds.kinds.get(model.mask);
+  const known = own !== undefined && own.closed;
+  const kind = known ? own : shapeKinds.kinds.get(RECT_KIND);
   if (kind === undefined) return null;
   return {
     kind,
     w: box.w,
     h: box.h,
-    cornerRadius: model.maskRadius * Math.min(Math.abs(box.w), Math.abs(box.h)),
+    // A kind this version cannot draw is a plain rectangle, not rounded.
+    cornerRadius: known
+      ? model.maskRadius * Math.min(Math.abs(box.w), Math.abs(box.h))
+      : 0,
   };
 }
 
