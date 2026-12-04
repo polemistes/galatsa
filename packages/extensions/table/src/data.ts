@@ -5,7 +5,7 @@
 // maps, a new cell's text, and tidying what belongs to rows, columns and
 // merges that are gone.
 
-import type { ElementId } from "@galatsa/core";
+import { keyAt, newId, type ElementData, type ElementId, type Json } from "@galatsa/core";
 import { dataMap } from "@galatsa/core/ydoc";
 import {
   capabilitiesOf,
@@ -18,7 +18,7 @@ import {
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
 import { TABLE_TYPE, cellKey, readTable, tableView, type TableModel } from "./view.ts";
-import type { TabularRun } from "./tabular.ts";
+import type { TabularMerge, TabularRun } from "./tabular.ts";
 
 export function modelOf(ctx: Pick<CommandContext, "doc">, id: ElementId): TableModel {
   return tableView.read(
@@ -240,30 +240,125 @@ export function isGivenCell(value: unknown): value is GivenCell {
 
 /**
  * A cell's text as the operations of a shared text: as a text box's, tabs as
- * spaces, one kind of line break, and a final one of its own.
+ * spaces, one kind of line break, a final one without formatting, and runs of
+ * the same formatting as one (the document's grammar asks for that).
  */
 export function cellOps(
   cell: GivenCell,
 ): { insert: string; attributes?: { bold?: true; italic?: true } }[] {
   const runs = typeof cell === "string" ? [{ text: cell }] : cell;
   const ops: { insert: string; attributes?: { bold?: true; italic?: true } }[] = [];
-  for (const run of runs) {
-    const text = run.text.replace(/\r\n?/g, "\n").replace(/\t/g, " ");
-    if (text === "") continue;
+  const add = (text: string, bold: boolean, italic: boolean): void => {
+    if (text === "") return;
+    const last = ops[ops.length - 1];
+    if (
+      last !== undefined &&
+      (last.attributes?.bold === true) === bold &&
+      (last.attributes?.italic === true) === italic
+    ) {
+      last.insert += text;
+      return;
+    }
     const attributes = {
-      ...(run.bold === true ? { bold: true as const } : {}),
-      ...(run.italic === true ? { italic: true as const } : {}),
+      ...(bold ? { bold: true as const } : {}),
+      ...(italic ? { italic: true as const } : {}),
     };
-    ops.push(
-      Object.keys(attributes).length > 0
-        ? { insert: text, attributes }
-        : { insert: text },
+    ops.push(bold || italic ? { insert: text, attributes } : { insert: text });
+  };
+  for (const run of runs)
+    add(
+      run.text.replace(/\r\n?/g, "\n").replace(/\t/g, " "),
+      run.bold === true,
+      run.italic === true,
     );
-  }
-  // The final line break carries no formatting.
   const last = ops[ops.length - 1];
-  if (last !== undefined && last.attributes === undefined && last.insert.endsWith("\n"))
-    return ops;
-  ops.push({ insert: "\n" });
+  if (!(
+    last !== undefined &&
+    last.attributes === undefined &&
+    last.insert.endsWith("\n")
+  ))
+    add("\n", false, false);
   return ops;
+}
+
+/** Rows and columns of a new table. */
+export const NEW_ROWS = 3;
+export const NEW_COLS = 3;
+/** Width of a new table made with a click, in font sizes of its text. */
+export const NEW_TABLE_WIDTH = 24;
+/** Width of a column of a new table with many columns, in font sizes of its text. */
+export const COLUMN_WIDTH = 8;
+/** A new row's height before it is fitted, in font sizes: a line and its padding. */
+const NEW_ROW_HEIGHT = 2;
+
+/** `n` ids and order keys for new rows or columns. */
+function newLines(n: number): { id: string; order: string }[] {
+  const out: { id: string; order: string }[] = [];
+  for (let i = 0; i < n; i++) out.push({ id: newId(), order: keyAt(out, out.length) });
+  return out;
+}
+
+/**
+ * The data of a new table, and its box before it is fitted: as many rows as
+ * the cells given (or `rows`), as many columns as the widest row (or `cols`),
+ * three by three without cells; the merges given by index, cut to the table.
+ * A table of many columns is wider (an imported one).
+ */
+export function newTableData(options: {
+  readonly fontSize: number;
+  readonly cells: readonly (readonly GivenCell[])[];
+  readonly merges: readonly TabularMerge[];
+  readonly rows?: number;
+  readonly cols?: number;
+  readonly w?: number;
+  readonly style: string;
+  readonly scale: number;
+  readonly headerRow: boolean;
+}): { readonly data: ElementData; readonly w: number; readonly h: number } {
+  const given = options.cells;
+  const widest = given.reduce((n, row) => Math.max(n, row.length), 0);
+  const rows = newLines(
+    Math.max(options.rows ?? (given.length > 0 ? 1 : NEW_ROWS), given.length),
+  );
+  const cols = newLines(Math.max(options.cols ?? (widest > 0 ? 1 : NEW_COLS), widest));
+  const w =
+    options.w ?? options.fontSize * Math.max(NEW_TABLE_WIDTH, cols.length * COLUMN_WIDTH);
+  const h = rows.length * options.fontSize * NEW_ROW_HEIGHT;
+  const cells: Record<string, Json> = {};
+  rows.forEach((row, r) =>
+    cols.forEach((col, c) => {
+      cells[cellKey(row.id, col.id)] = {
+        $y: "text",
+        delta: cellOps(given[r]?.[c] ?? ""),
+      };
+    }),
+  );
+  const merges: Record<string, Json> = {};
+  for (const m of options.merges) {
+    const r1 = Math.min(m.row + m.rows, rows.length) - 1;
+    const c1 = Math.min(m.col + m.cols, cols.length) - 1;
+    if (m.row > r1 || m.col > c1 || (m.row === r1 && m.col === c1)) continue;
+    merges[newId()] = {
+      r0: rows[m.row]!.id,
+      c0: cols[m.col]!.id,
+      r1: rows[r1]!.id,
+      c1: cols[c1]!.id,
+    };
+  }
+  const map = (entries: Record<string, Json>) => ({ $y: "map", entries });
+  return {
+    w,
+    h,
+    data: {
+      rows: map(Object.fromEntries(rows.map((r) => [r.id, { order: r.order, size: 0 }]))),
+      cols: map(Object.fromEntries(cols.map((c) => [c.id, { order: c.order, size: 1 }]))),
+      cells: map(cells),
+      format: map({}),
+      layout: map({}),
+      merges: map(merges),
+      style: options.style,
+      scale: options.scale,
+      headerRow: options.headerRow,
+    } as ElementData,
+  };
 }

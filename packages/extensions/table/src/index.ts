@@ -24,7 +24,6 @@ import {
   type TextMoveResult,
 } from "@galatsa/extension-api/editing";
 import {
-  LINE_HEIGHT,
   STYLES,
   TEXT_EXTENSION,
   allHave,
@@ -40,14 +39,20 @@ import * as Y from "yjs";
 import {
   editableTable,
   fit,
+  isGivenCell,
   linesOf,
   mapsOf,
   modelOf,
   newCell,
+  newTableData,
   shrinkMerges,
   tidy,
+  type GivenCell,
   type Maps,
 } from "./data.ts";
+import { CELL_COMMANDS, MAX_CELLS, cellCommands, pasteAt } from "./cells.ts";
+import { tableImporter } from "./importer.ts";
+import type { TabularMerge } from "./tabular.ts";
 import { geometryOf, tableTool } from "./tool.ts";
 import {
   MAX_SIZE,
@@ -74,6 +79,8 @@ import {
 
 export * from "./view.ts";
 export { tableTool } from "./tool.ts";
+export { CELL_COMMANDS, MAX_CELLS, rangeBetween, type CellRange } from "./cells.ts";
+export { tableImporter, CSV_FILE_TYPE } from "./importer.ts";
 
 export const TABLE_COMMANDS = {
   insert: `${TABLE_EXTENSION}/insert`,
@@ -100,11 +107,6 @@ export const TABLE_COMMANDS = {
 
 export const TABLE_TOOL = `${TABLE_EXTENSION}/table`;
 
-/** Rows and columns of a new table. */
-export const NEW_ROWS = 3;
-export const NEW_COLS = 3;
-/** Width of a new table made with a click, in font sizes of its text. */
-export const NEW_TABLE_WIDTH = 24;
 /** The most rows or columns one command makes. */
 export const MAX_LINES = 1000;
 
@@ -283,12 +285,17 @@ export const tableEditing = defineElementEditing(tableView, {
         return r1 + 1 < rows ? to({ r: r1 + 1, c: at.c }, "start") : null;
     }
   },
+  // Cells copied in a spreadsheet, pasted from the cell being edited or the
+  // first cell picked (docs/adr/0049-table-paste.md).
+  partPaste: (_model, box, part, paste) => pasteAt(box.id, part, paste),
   properties: SHOWN_FIELDS,
   actions: [
     TABLE_COMMANDS.rowBelow,
     TABLE_COMMANDS.colRight,
     TABLE_COMMANDS.deleteRow,
     TABLE_COMMANDS.deleteCol,
+    CELL_COMMANDS.merge,
+    CELL_COMMANDS.split,
   ],
   // The rows are as tall as their text, and the box as tall as the rows; the
   // lines of each cell are stored with it, one entry each, so a change in
@@ -336,10 +343,32 @@ export interface InsertTableArgs {
   readonly headerRow?: boolean;
   readonly parent?: ElementId | null;
   /**
-   * The cells' text, row by row: the table has as many rows as given and as
-   * many columns as the longest row (unless `rows` and `cols` say more).
+   * The cells' text, row by row, plain or as runs with bold and italic: the
+   * table has as many rows as given and as many columns as the longest row
+   * (unless `rows` and `cols` say more).
    */
-  readonly cells?: readonly (readonly string[])[];
+  readonly cells?: readonly (readonly GivenCell[])[];
+  /** Cells merged, by row and column index (since F3-06b). */
+  readonly merges?: readonly TabularMerge[];
+}
+
+/** Whether a value is a list of merges by index. */
+function isMergeList(value: unknown): value is readonly TabularMerge[] {
+  const count = (v: unknown, min: number): boolean =>
+    Number.isInteger(v) && (v as number) >= min && (v as number) <= MAX_LINES * 10;
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_CELLS &&
+    value.every(
+      (m: unknown) =>
+        m !== null &&
+        typeof m === "object" &&
+        count((m as TabularMerge).row, 0) &&
+        count((m as TabularMerge).col, 0) &&
+        count((m as TabularMerge).rows, 1) &&
+        count((m as TabularMerge).cols, 1),
+    )
+  );
 }
 
 function readInsert(args: unknown): InsertTableArgs | null {
@@ -367,22 +396,16 @@ function readInsert(args: unknown): InsertTableArgs | null {
   const cells = a["cells"];
   if (cells !== undefined) {
     if (!Array.isArray(cells) || cells.length > MAX_LINES * 10) return null;
-    for (const row of cells)
-      if (
-        !Array.isArray(row) ||
-        row.length > MAX_LINES ||
-        !row.every((cell) => typeof cell === "string")
-      )
+    let count = 0;
+    for (const row of cells) {
+      if (!Array.isArray(row) || row.length > MAX_LINES || !row.every(isGivenCell))
         return null;
+      count += row.length;
+    }
+    if (count > MAX_CELLS) return null;
   }
+  if (a["merges"] !== undefined && !isMergeList(a["merges"])) return null;
   return a as InsertTableArgs;
-}
-
-/** `n` ids and order keys for new rows or columns. */
-function newLines(n: number): { id: string; order: string }[] {
-  const out: { id: string; order: string }[] = [];
-  for (let i = 0; i < n; i++) out.push({ id: newId(), order: keyAt(out, out.length) });
-  return out;
 }
 
 const insertTable = defineCommand<unknown, ElementId>({
@@ -413,53 +436,26 @@ const insertTable = defineCommand<unknown, ElementId>({
         typeSettings(tableView, documentSettings(ctx)),
       );
     const look = model(a.style ?? "body").look;
-    const w = a.w ?? look.fontSize * NEW_TABLE_WIDTH;
-    const given = a.cells ?? [];
-    const widest = given.reduce((n, row) => Math.max(n, row.length), 0);
-    const rows = newLines(
-      Math.max(a.rows ?? (given.length > 0 ? 1 : NEW_ROWS), given.length),
-    );
-    const cols = newLines(Math.max(a.cols ?? (widest > 0 ? 1 : NEW_COLS), widest));
-    const line = look.fontSize * (LINE_HEIGHT + 0.8);
-    const h = rows.length * line;
+    const built = newTableData({
+      fontSize: look.fontSize,
+      cells: a.cells ?? [],
+      merges: a.merges ?? [],
+      ...(a.rows !== undefined ? { rows: a.rows } : {}),
+      ...(a.cols !== undefined ? { cols: a.cols } : {}),
+      ...(a.w !== undefined ? { w: a.w } : {}),
+      style: a.style ?? "body",
+      scale,
+      headerRow: a.headerRow ?? false,
+    });
+    const { w, h } = built;
     const view = ctx.services.camera.viewport();
-    const cells: Record<string, Json> = {};
-    rows.forEach((row, r) =>
-      cols.forEach((col, c) => {
-        // As a text box's: tabs as spaces, one kind of line break, a final one.
-        const text = (given[r]?.[c] ?? "").replace(/\r\n?/g, "\n").replace(/\t/g, " ");
-        cells[cellKey(row.id, col.id)] = {
-          $y: "text",
-          delta: [{ insert: text.endsWith("\n") ? text : `${text}\n` }],
-        };
-      }),
-    );
     const id = insertElement(ctx, {
       type: TABLE_TYPE,
       parent: a.parent ?? null,
       x: a.x ?? view.x + view.w / 2 - w / 2,
       y: a.y ?? view.y + view.h / 2 - h / 2,
       size: { w, h },
-      data: {
-        rows: {
-          $y: "map",
-          entries: Object.fromEntries(
-            rows.map((r) => [r.id, { order: r.order, size: 0 }]),
-          ),
-        },
-        cols: {
-          $y: "map",
-          entries: Object.fromEntries(
-            cols.map((c) => [c.id, { order: c.order, size: 1 }]),
-          ),
-        },
-        cells: { $y: "map", entries: cells },
-        format: { $y: "map", entries: {} },
-        layout: { $y: "map", entries: {} },
-        style: a.style ?? "body",
-        scale,
-        headerRow: a.headerRow ?? false,
-      },
+      data: built.data,
     });
     fit(ctx, id);
     return id;
@@ -1053,7 +1049,9 @@ export const tableExtension: EditExtension = defineEditExtension({
       charToggle("bold"),
       charToggle("italic"),
       openTable,
+      ...cellCommands,
     ],
-    tools: [tableTool(TABLE_COMMANDS.insert, TABLE_COMMANDS)],
+    tools: [tableTool(TABLE_COMMANDS.insert, { ...TABLE_COMMANDS, ...CELL_COMMANDS })],
+    importers: [tableImporter],
   },
 });

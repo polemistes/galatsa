@@ -107,6 +107,12 @@ export interface ImportContext extends TransferContext {
    * (an image no larger than half of it, say). Absent without a view.
    */
   readonly view?: Rect;
+  /**
+   * Since 1.27. The camera's zoom when the import started (CSS pixels per
+   * world unit), so text comes in at a size that reads in the view. Absent
+   * without a view.
+   */
+  readonly zoom?: number;
 }
 
 /**

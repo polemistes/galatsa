@@ -511,6 +511,8 @@ export class Editor {
           }
           // An overlay may be shown only while a panel is open, or per mode.
           if (what === "mode" || what === "panels") this.#overlaysChanged();
+          // Picking parts (a table's cells) ends the text being edited.
+          if (what === "parts" && this.services.parts.get() !== null) this.textEdit.end();
           this.#emit(what);
         },
         placeCamera: (view) => this.#view.place(view),
@@ -617,6 +619,8 @@ export class Editor {
     // An element with several texts (a table's cells): the one at the point.
     const part =
       at.part ?? (caretAt !== undefined ? this.#partAt(id, caretAt) : undefined);
+    // Editing a text leaves no parts picked.
+    this.services.parts.set(null);
     return this.#beginText(id, caretAt, fresh, part, at.caret);
   }
 
@@ -1444,6 +1448,7 @@ export class Editor {
     const context = {
       assets: this.#assetStore ?? NO_ASSETS,
       view,
+      zoom: this.#state.camera.zoom,
       cancellation: { cancelled: false, onCancel: () => () => {} },
       progress: () => {},
     };
@@ -1705,6 +1710,7 @@ export class Editor {
       report = await readFiles(this.host, files, this.#state.mode, {
         assets: store,
         view,
+        zoom: this.#state.camera.zoom,
         cancellation: { cancelled: false, onCancel: () => () => {} },
         progress: () => {},
       });
@@ -1748,6 +1754,7 @@ export class Editor {
       report = await readFiles(this.host, [file], this.#state.mode, {
         assets: store,
         view,
+        zoom: this.#state.camera.zoom,
         cancellation: { cancelled: false, onCancel: () => () => {} },
         progress: () => {},
       });
