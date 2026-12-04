@@ -145,6 +145,27 @@ export const MAX_TICKS = 10;
 /** Up to this many categories, a line chart marks each value with a dot. */
 export const DOTS_UP_TO = 50;
 
+/** The relative luminance of a colour "#rrggbb" (WCAG 2), 1 where it is not one. */
+function luminance(color: string): number {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(color);
+  if (m === null) return 1;
+  const [r, g, b] = [m[1]!, m[2]!, m[3]!].map((h) => {
+    const c = parseInt(h, 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+/**
+ * The colour of text on a fill: white on a dark fill, the chart's text
+ * colour on a light one, whichever stands out more.
+ */
+export function textOn(fill: string, text: string): string {
+  const l = luminance(fill);
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  return contrast(l, 1) >= contrast(l, luminance(text)) ? "#ffffff" : text;
+}
+
 /** One line of a label: line breaks in it are spaces. */
 function oneLine(text: string): string {
   return text.replace(/[\r\n\t]+/g, " ");
@@ -353,12 +374,17 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
     );
 
   // Bars and lines: the value axis at the left, the categories under.
-  const plotBottom = bottom - line - pad * 0.3;
-  const plotTop = top + line / 2;
+  // With the values written, room over the highest bar (and under the
+  // lowest) for its value.
+  const room = model.valueLabels ? label * 0.9 * LINE_HEIGHT : 0;
+  const plotBottom = bottom - line - pad * 0.3 - room;
+  const plotTop = top + Math.max(line / 2, room);
   const plotH = Math.max(0, plotBottom - plotTop);
   const target = Math.max(2, Math.min(MAX_TICKS, Math.floor(plotH / (line * 2))));
   const range = valueRange(model, target);
-  const tickDecimals = model.numberFormat.decimals ?? stepDecimals(range.step);
+  // The steps' values with the decimals the steps need (the format's
+  // decimals are for the values themselves).
+  const tickDecimals = stepDecimals(range.step);
   const tickLabels = range.ticks.map((t) =>
     formatNumber(t, model.numberFormat, tickDecimals),
   );
@@ -413,7 +439,13 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
   const valueSize = label * 0.9;
   const valueLine = valueSize * LINE_HEIGHT;
   // The values' texts go over the bars and lines, after them.
-  const valueText = (part: string, v: number, x: number, y: number): void => {
+  const valueText = (
+    part: string,
+    v: number,
+    x: number,
+    y: number,
+    on: string | null = null,
+  ): void => {
     if (!model.valueLabels) return;
     values.push({
       kind: "text",
@@ -423,7 +455,7 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
       anchor: "center",
       size: valueSize,
       bold: false,
-      color,
+      color: on === null ? color : textOn(on, color),
       clip: null,
       part,
     });
@@ -456,7 +488,8 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
         if (hh > 0)
           inside.push({ kind: "rect", x, y, w: bw, h: hh, color: seriesColor(model, j) });
         const part = `value:${s.id}:${c.id}`;
-        if (model.stacked) valueText(part, v, x + bw / 2, (y1 + y2) / 2 - valueLine / 2);
+        if (model.stacked)
+          valueText(part, v, x + bw / 2, (y1 + y2) / 2 - valueLine / 2, seriesColor(model, j));
         else valueText(part, v, x + bw / 2, v >= 0 ? y2 - valueLine : y2);
       });
     });
@@ -551,7 +584,7 @@ function pieMarks(
         anchor: "center",
         size: label,
         bold: false,
-        color: model.look.color,
+        color: textOn(s.color, model.look.color),
         clip: null,
         part: `value:${first!.id}:${s.id}`,
       });
@@ -616,7 +649,7 @@ function drawMarks(model: ChartModel, marks: readonly Mark[], ctx: DrawContext):
         const wide = m.size * (MAX_LABEL + 10);
         const layout = ctx.layoutText(
           m.text,
-          { ...base, fontSize: m.size, bold: m.bold, italic: false, align: m.anchor },
+          { ...base, fontSize: m.size, color: m.color, bold: m.bold, italic: false, align: m.anchor },
           wide,
           { part: m.part },
         );
