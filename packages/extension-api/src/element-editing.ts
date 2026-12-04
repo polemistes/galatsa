@@ -10,6 +10,7 @@ import type { TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
 import type { ContributionId, ExtensionId } from "./ids.ts";
 import type { EditorServices } from "./services.ts";
+import type { PastedContent } from "./transfer.ts";
 
 /** What the user may do to an element besides moving, stacking, grouping and deleting it. */
 export interface ElementCapabilities {
@@ -129,6 +130,18 @@ export interface ElementTypeEditing<M> {
     part: string,
     move: TextMove,
   ): TextMoveResult | null;
+  /**
+   * Since 1.27. What a paste from another program does at a part: in the
+   * text being edited there, or with parts picked (`PartSelectionService`,
+   * where `part` is the anchor). A command to run (one undo step), or null
+   * for the usual paste (plain text into the text being edited).
+   */
+  partPaste?(
+    model: M,
+    box: ElementBox,
+    part: string,
+    paste: PastedContent,
+  ): { readonly command: ContributionId; readonly args: unknown } | null;
 
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;

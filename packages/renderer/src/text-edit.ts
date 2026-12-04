@@ -85,6 +85,12 @@ export interface TextEditOptions {
    * nothing and the arrow keys move the caret.
    */
   onMove?(move: "next" | "previous" | "up" | "down" | "left" | "right"): boolean;
+  /**
+   * Since 1.27. A paste from another program: its plain text and HTML (null
+   * where there is none). True where it was taken (a table's cells pasted
+   * into cells); false for the usual paste of the plain text.
+   */
+  onPaste?(paste: { text: string | null; html: string | null }): boolean;
   /** The selection moved. */
   onSelection?(selection: TextSelection | null): void;
   /** The browser asked for undo or redo (its menu, a gesture). */
@@ -615,7 +621,17 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#on("paste", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const text = e.clipboardData?.getData("text/plain") ?? "";
+      const data = e.clipboardData;
+      const text = data?.getData("text/plain") ?? "";
+      const html = data?.getData("text/html") ?? "";
+      if (
+        (text !== "" || html !== "") &&
+        this.#options.onPaste?.({
+          text: text === "" ? null : text,
+          html: html === "" ? null : html,
+        }) === true
+      )
+        return;
       if (text === "") return;
       const sel = this.#current();
       this.#edit({ ...sel, text: cleanInput(text), step: true });

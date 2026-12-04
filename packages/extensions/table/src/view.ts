@@ -24,14 +24,17 @@ import {
 import { tableMessages } from "./messages/index.ts";
 import {
   HEADER_FILL,
+  anchorOf,
   cellAlign,
   cellKey,
   cellText,
   cellVAlign,
   columnWidths,
   formatOf,
+  mergeOf,
   paddingOf,
   readTable,
+  type TableMerge,
   type TableModel,
 } from "./model.ts";
 
@@ -74,7 +77,9 @@ export interface TableGeometry {
 /**
  * The geometry of a table at a width: each row as tall as its tallest
  * cell's text with the padding, at least one line, and at least its own
- * least height. `measure` lays a cell's text out.
+ * least height. A merged cell's text has the width of its columns; where it
+ * is taller than its rows, the last of them grows. `measure` lays a cell's
+ * text out.
  */
 export function tableGeometry(
   model: TableModel,
@@ -86,31 +91,70 @@ export function tableGeometry(
   const xs = [0];
   for (const w of widths) xs.push(xs[xs.length - 1]! + w);
   const line = model.look.fontSize * LINE_HEIGHT;
-  const ys = [0];
-  for (const row of model.rows) {
+  const heights: number[] = [];
+  const tall: { readonly merge: TableMerge; readonly need: number }[] = [];
+  model.rows.forEach((row, r) => {
     let h = line;
-    model.cols.forEach((col, i) => {
-      const textWidth = Math.max(0, widths[i]! - 2 * padding);
+    model.cols.forEach((col, c) => {
+      const merge = mergeOf(model, row.id, col.id);
+      if (merge !== null && (merge.r0 !== r || merge.c0 !== c)) return;
+      const c1 = merge?.c1 ?? c;
+      const textWidth = Math.max(0, xs[c1 + 1]! - xs[c]! - 2 * padding);
       const height = measure(
         cellKey(row.id, col.id),
         cellText(model, row.id, col.id),
         cellStyle(model, row.id, col.id),
         textWidth,
       );
-      if (Number.isFinite(height) && height > h) h = height;
+      if (!Number.isFinite(height)) return;
+      if (merge !== null && merge.r1 > merge.r0)
+        tall.push({ merge, need: Math.max(line, height) + 2 * padding });
+      else if (height > h) h = height;
     });
-    ys.push(ys[ys.length - 1]! + Math.max(h + 2 * padding, row.size));
+    heights.push(Math.max(h + 2 * padding, row.size));
+  });
+  // Merged cells over several rows, the ones ending higher up first.
+  tall.sort((a, b) => a.merge.r1 - b.merge.r1);
+  for (const { merge, need } of tall) {
+    let have = 0;
+    for (let r = merge.r0; r <= merge.r1; r++) have += heights[r]!;
+    if (need > have) heights[merge.r1] = heights[merge.r1]! + need - have;
   }
+  const ys = [0];
+  for (const h of heights) ys.push(ys[ys.length - 1]! + h);
   return { xs, ys, height: ys[ys.length - 1]!, padding };
 }
 
-/** The cell at a point of the table's local box, or null outside the rows and columns. */
-export function cellAt(
+/** The box of a cell in the table's local box: of its merge where it is merged. */
+export function cellBox(
   model: TableModel,
+  geometry: TableGeometry,
+  r: number,
+  c: number,
+): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } {
+  const row = model.rows[r];
+  const col = model.cols[c];
+  const merge = row && col ? mergeOf(model, row.id, col.id) : null;
+  const r0 = merge?.r0 ?? r;
+  const c0 = merge?.c0 ?? c;
+  const r1 = merge?.r1 ?? r;
+  const c1 = merge?.c1 ?? c;
+  const x = geometry.xs[c0] ?? 0;
+  const y = geometry.ys[r0] ?? 0;
+  return {
+    x,
+    y,
+    w: (geometry.xs[c1 + 1] ?? x) - x,
+    h: (geometry.ys[r1 + 1] ?? y) - y,
+  };
+}
+
+/** The row and column indices of the cell at a point of the table's local box, or null outside. */
+export function indexAt(
   geometry: TableGeometry,
   x: number,
   y: number,
-): { readonly row: string; readonly col: string } | null {
+): { readonly r: number; readonly c: number } | null {
   const find = (edges: readonly number[], v: number): number => {
     for (let i = 0; i + 1 < edges.length; i++)
       if (v >= edges[i]! && v < edges[i + 1]!) return i;
@@ -118,9 +162,23 @@ export function cellAt(
   };
   const r = find(geometry.ys, y);
   const c = find(geometry.xs, x);
-  const row = model.rows[r];
-  const col = model.cols[c];
-  return row && col && x >= 0 && y >= 0 ? { row: row.id, col: col.id } : null;
+  return r < 0 || c < 0 || x < 0 || y < 0 ? null : { r, c };
+}
+
+/**
+ * The cell at a point of the table's local box, or null outside the rows and
+ * columns. In a merged cell, its top left cell, whose text it shows.
+ */
+export function cellAt(
+  model: TableModel,
+  geometry: TableGeometry,
+  x: number,
+  y: number,
+): { readonly row: string; readonly col: string } | null {
+  const at = indexAt(geometry, x, y);
+  const row = at === null ? undefined : model.rows[at.r];
+  const col = at === null ? undefined : model.cols[at.c];
+  return row && col ? anchorOf(model, row.id, col.id) : null;
 }
 
 function drawTable(model: TableModel, ctx: DrawContext, w: number, h: number): void {
@@ -140,7 +198,6 @@ function drawTable(model: TableModel, ctx: DrawContext, w: number, h: number): v
       });
     return;
   }
-  const widths = columnWidths(model, w);
   const padding = paddingOf(model);
   const layouts = new Map<string, ReturnType<DrawContext["layoutText"]>>();
   const geometry = tableGeometry(model, w, (key, content, style, width) => {
@@ -153,42 +210,76 @@ function drawTable(model: TableModel, ctx: DrawContext, w: number, h: number): v
   });
   const { xs, ys } = geometry;
   model.rows.forEach((row, r) => {
-    const header = model.headerRow && r === 0;
     model.cols.forEach((col, c) => {
-      const x = xs[c]!;
-      const y = ys[r]!;
-      const cw = widths[c]!;
-      const ch = ys[r + 1]! - y;
+      const merge = mergeOf(model, row.id, col.id);
+      if (merge !== null && (merge.r0 !== r || merge.c0 !== c)) return;
+      const box = cellBox(model, geometry, r, c);
+      const header = model.headerRow && r === 0;
       const fill = formatOf(model, row.id, col.id, "fill");
       const shade = typeof fill === "string" ? fill : header ? HEADER_FILL : null;
-      if (shade !== null) ctx.fill(rect(x, y, cw, ch), shade);
+      if (shade !== null) ctx.fill(rect(box.x, box.y, box.w, box.h), shade);
       const key = cellKey(row.id, col.id);
       const layout = layouts.get(key);
       if (layout === undefined || layout.lineCount === 0) return;
-      const room = ch - 2 * padding - layout.height;
+      const room = box.h - 2 * padding - layout.height;
       const valign = cellVAlign(model, row.id, col.id);
       const dy = valign === "middle" ? room / 2 : valign === "bottom" ? room : 0;
-      ctx.drawText(layout, x + padding, y + padding + Math.max(0, dy));
+      ctx.drawText(layout, box.x + padding, box.y + padding + Math.max(0, dy));
     });
   });
   if (model.border !== null && model.border.width > 0) {
-    const lines = ctx.createPath();
-    const bottom = ys[ys.length - 1]!;
-    const right = xs[xs.length - 1]!;
-    for (const x of xs) {
-      lines.moveTo(x, 0);
-      lines.lineTo(x, bottom);
-    }
-    for (const y of ys) {
-      lines.moveTo(0, y);
-      lines.lineTo(right, y);
-    }
-    ctx.stroke(lines, {
+    ctx.stroke(gridLines(model, xs, ys, ctx.createPath()), {
       color: model.border.color,
       width: model.border.width,
       cap: "square",
     });
   }
+}
+
+/**
+ * The lines between the cells and around the table: a line between two
+ * cells of one merge is left out, and the pieces of a line that remain are
+ * drawn as few strokes.
+ */
+function gridLines(
+  model: TableModel,
+  xs: readonly number[],
+  ys: readonly number[],
+  lines: ReturnType<DrawContext["createPath"]>,
+): ReturnType<DrawContext["createPath"]> {
+  const rows = model.rows.length;
+  const cols = model.cols.length;
+  const same = (r1: number, c1: number, r2: number, c2: number): boolean => {
+    if (model.merges.length === 0) return false;
+    const a = mergeOf(model, model.rows[r1]!.id, model.cols[c1]!.id);
+    return a !== null && a === mergeOf(model, model.rows[r2]!.id, model.cols[c2]!.id);
+  };
+  // Vertical lines: at each column edge, the runs of rows where it is drawn.
+  for (let c = 0; c <= cols; c++) {
+    let from: number | null = null;
+    for (let r = 0; r <= rows; r++) {
+      const drawn = r < rows && (c === 0 || c === cols || !same(r, c - 1, r, c));
+      if (drawn && from === null) from = r;
+      if (!drawn && from !== null) {
+        lines.moveTo(xs[c]!, ys[from]!);
+        lines.lineTo(xs[c]!, ys[r]!);
+        from = null;
+      }
+    }
+  }
+  for (let r = 0; r <= rows; r++) {
+    let from: number | null = null;
+    for (let c = 0; c <= cols; c++) {
+      const drawn = c < cols && (r === 0 || r === rows || !same(r - 1, c, r, c));
+      if (drawn && from === null) from = c;
+      if (!drawn && from !== null) {
+        lines.moveTo(xs[from]!, ys[r]!);
+        lines.lineTo(xs[c]!, ys[r]!);
+        from = null;
+      }
+    }
+  }
+  return lines;
 }
 
 export const tableView = defineElementView<TableModel>({

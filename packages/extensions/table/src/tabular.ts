@@ -605,13 +605,15 @@ export function parseHtmlTable(html: string, limits: TabularLimits = {}): Tabula
 
   // The tokenizer: text, tags, comments; raw elements skipped to their end.
   const lower = html.toLowerCase();
+  // The cell being read (set by the tag handlers above).
+  const open = (): { text: CellText } | null => cell;
   let i = 0;
   const n = html.length;
   while (i < n && !done) {
     const lt = html.indexOf("<", i);
     const textEnd = lt < 0 ? n : lt;
-    if (textEnd > i && cell !== null && depth >= 1)
-      cell.text.addText(html.slice(i, textEnd), bold(), italic());
+    if (textEnd > i && depth >= 1)
+      open()?.text.addText(html.slice(i, textEnd), bold(), italic());
     if (lt < 0) break;
     i = lt;
     if (html.startsWith("<!--", i)) {
@@ -627,7 +629,7 @@ export function parseHtmlTable(html: string, limits: TabularLimits = {}): Tabula
     const m = /^<(\/?)([A-Za-z][A-Za-z0-9:-]*)([^>]*)>?/.exec(html.slice(i, i + 4096));
     if (m === null) {
       // A "<" that starts no tag is text.
-      if (cell !== null && depth >= 1) cell.text.addText("<", bold(), italic());
+      if (depth >= 1) open()?.text.addText("<", bold(), italic());
       i++;
       continue;
     }

@@ -38,6 +38,7 @@ import {
   type EditorServices,
   type TextEditTarget,
   type TextMove,
+  type PastedContent,
   type TextMoveResult,
 } from "@galatsa/extension-api/editing";
 import type { ContributionId, Shortcut } from "@galatsa/extension-api";
@@ -513,6 +514,7 @@ export class TextEditController {
         ? { selection: { index: 0, length: 0 } }
         : {}),
       onMove: (move) => (active !== null ? this.#move(active, move) : false),
+      onPaste: (paste) => (active !== null ? this.#paste(active, paste) : false),
       onEdit: (change) => {
         if (active !== null) this.#edit(active, change);
       },
@@ -657,6 +659,37 @@ export class TextEditController {
       part = outcome.value;
     } else part = result.part;
     return this.begin(active.id, { part, caret: result.caret, continuing: true });
+  }
+
+  /**
+   * A paste from another program into the part being edited: the command
+   * the type gives (one undo step; a table's cells pasted from the cell),
+   * or false for the usual paste of the plain text.
+   */
+  #paste(active: Active, paste: PastedContent): boolean {
+    if (this.#active !== active || active.part === undefined) return false;
+    const host = this.#host.host;
+    const record = this.#host.scene.element(active.id);
+    if (record === undefined) return false;
+    const editing = host.elementType(record.type)?.editing;
+    if (!editing?.partPaste) return false;
+    const read = host.read(record, documentSettings({ doc: this.#host.doc }));
+    if (read === undefined) return false;
+    let found: { readonly command: string; readonly args: unknown } | null;
+    try {
+      const size = record.size ?? { w: 0, h: 0 };
+      found = editing.partPaste(
+        read.model,
+        { id: active.id, w: size.w, h: size.h },
+        active.part,
+        paste,
+      );
+    } catch {
+      return false;
+    }
+    if (found === null) return false;
+    // The cell's text changes under the editing: it follows, as from another user.
+    return this.#host.run(found.command, found.args).ok;
   }
 
   /** A key with a modifier, or Escape, from the editing element. */

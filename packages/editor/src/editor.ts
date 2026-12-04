@@ -39,10 +39,13 @@ import {
   type Mode,
   type Shortcut,
 } from "@galatsa/extension-api";
+import { documentSettings } from "@galatsa/extension-api/editing";
 import type {
   AssetStore,
   ExportAssets,
   CanvasPlace,
+  ImportResult,
+  PastedContent,
   CommandEnvironment,
   CommandOutcome,
   Cursor,
@@ -257,6 +260,12 @@ export type KeyResult =
   | { readonly kind: "edit-text" }
   | ShortcutResult;
 
+/** Where a paste's import puts asset bytes when the editor has no store: nowhere. */
+const NO_ASSETS: AssetStore = {
+  put: () => Promise.reject(new Error("No asset store")),
+  get: () => Promise.resolve(undefined),
+};
+
 /** What a shortcut ran. */
 export type ShortcutResult =
   | { readonly kind: "tool"; readonly tool: ContributionId }
@@ -394,6 +403,7 @@ export class Editor {
       camera: { space: null, cx: 0, cy: 0, zoom: 1 },
       mode: options.mode ?? "quick",
       openPanels: new Set(),
+      parts: null,
     };
     this.viewing = {
       ...(options.images ? { images: options.images } : {}),
@@ -547,7 +557,11 @@ export class Editor {
           this.#emit("cursor");
         },
         editText: (id, part, caret) => this.editText(id, undefined, { part, caret }),
-        toolChanged: () => this.#emit("tool"),
+        toolChanged: () => {
+          // Parts picked with one tool are not the next tool's.
+          this.services.parts.set(null);
+          this.#emit("tool");
+        },
       },
       options.defaultTool ?? null,
     );
@@ -1369,6 +1383,15 @@ export class Editor {
       return false;
     }
     if (content.fragment === undefined) {
+      // From another program: cells picked in an element take it first (a
+      // table copied in a spreadsheet, pasted into a table's cells), then an
+      // importer that reads it (a new table), and only then the files on the
+      // clipboard (a spreadsheet puts a picture of the cells there too).
+      const paste = { text: content.text, html: content.html };
+      if (paste.text !== null || paste.html !== null) {
+        if (this.#pasteIntoParts(paste)) return true;
+        if (this.#pasteAsImport(paste, at)) return true;
+      }
       // Files (an image copied in another program, files copied in a file
       // manager) go to the importers; the paste is told as done when the
       // import starts, so the browser does nothing else with them.
@@ -1378,6 +1401,88 @@ export class Editor {
       return true;
     }
     return this.#paste(content.fragment, content.origin, world).ok;
+  }
+
+  /**
+   * A paste from another program into the parts picked in an element (since
+   * 1.27): the command its type gives for the anchor part, as one undo step.
+   * False where nothing is picked or the type does not take it.
+   */
+  #pasteIntoParts(paste: PastedContent): boolean {
+    const picked = this.services.parts.get();
+    if (picked === null) return false;
+    const record = this.scene.element(picked.id);
+    if (record === undefined) return false;
+    const editing = this.host.elementType(record.type)?.editing;
+    if (!editing?.partPaste) return false;
+    const read = this.host.read(record, documentSettings({ doc: this.doc }));
+    if (read === undefined) return false;
+    let found: { readonly command: string; readonly args: unknown } | null;
+    try {
+      const size = record.size ?? { w: 0, h: 0 };
+      found = editing.partPaste(
+        read.model,
+        { id: picked.id, w: size.w, h: size.h },
+        picked.anchor,
+        paste,
+      );
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
+    if (found === null) return false;
+    return this.run(found.command, found.args).ok;
+  }
+
+  /**
+   * A paste from another program that an importer reads (since 1.27, a table
+   * copied in a spreadsheet): pasted as an import, where the menu was opened
+   * or in the middle of the view. False where no importer takes it.
+   */
+  #pasteAsImport(paste: PastedContent, at: Point | undefined): boolean {
+    const view = this.services.camera.viewport();
+    const context = {
+      assets: this.#assetStore ?? NO_ASSETS,
+      view,
+      cancellation: { cancelled: false, onCancel: () => () => {} },
+      progress: () => {},
+    };
+    for (const importer of this.host.importers(this.#state.mode)) {
+      const read = importer.definition.readPaste;
+      if (read === undefined) continue;
+      let result: ImportResult | null;
+      try {
+        result = read(paste, context);
+      } catch (error) {
+        console.error(error);
+        continue;
+      }
+      if (result === null) continue;
+      const target =
+        at !== undefined && this.screen.width > 0
+          ? this.screenToWorld(at)
+          : { x: view.x + view.w / 2, y: view.y + view.h / 2 };
+      const [placed] = placeFragments([result.fragment], target, 0);
+      const outcome =
+        placed === undefined || result.fragment.roots.length === 0
+          ? null
+          : this.run(BASICS.paste, {
+              fragment: placed.fragment,
+              parent: null,
+              dx: placed.dx,
+              dy: placed.dy,
+            });
+      const first = result.notices[0];
+      if (first !== undefined) this.#notify(first.message, first.values);
+      else if (outcome?.ok === true) this.dismissNotice();
+      if (outcome?.ok === true) {
+        const made = (outcome.value as { readonly ids?: readonly ElementId[] }).ids ?? [];
+        if (made.length > 0) this.services.selection.set(made);
+        this.invalidate();
+      }
+      return true;
+    }
+    return false;
   }
 
   /** Pastes a fragment (still unchecked) where it was copied from, within the limits. */

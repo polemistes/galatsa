@@ -28,6 +28,7 @@ import type {
   ElementPlacement,
   ExportService,
   MotionPreference,
+  PartSelection,
   PresentationRequest,
   PreviewChanges,
   TextEditingService,
@@ -87,7 +88,7 @@ export interface ServiceHost {
   readonly settings: UserSettingsService;
 }
 
-export type StateChange = "selection" | "camera" | "mode" | "panels";
+export type StateChange = "selection" | "camera" | "mode" | "panels" | "parts";
 
 /** The services, with the state behind them. */
 export interface EditorState {
@@ -95,6 +96,8 @@ export interface EditorState {
   camera: CameraView;
   mode: Mode;
   readonly openPanels: Set<ContributionId>;
+  /** The parts picked in the one selected element (since 1.27), or null. */
+  parts: PartSelection | null;
 }
 
 function intersects(a: Rect, b: Rect): boolean {
@@ -149,20 +152,45 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     host.previewChanged();
     host.invalidate();
   };
+  const selection: EditorServices["selection"] = {
+    get: () => state.selection,
+    set(ids) {
+      // A background is never selected, whatever asks for it (a band in a
+      // frame, removing a frame, undo): docs/adr/0021.
+      const next = [...new Set(ids)].filter((id) => !background(id));
+      if (
+        next.length === state.selection.length &&
+        next.every((id, i) => id === state.selection[i])
+      )
+        return;
+      state.selection = next;
+      host.changed("selection");
+      // Parts are picked in the one selected element.
+      if (state.parts !== null && !(next.length === 1 && next[0] === state.parts.id)) {
+        state.parts = null;
+        host.changed("parts");
+      }
+      host.invalidate();
+    },
+  };
   return {
-    selection: {
-      get: () => state.selection,
-      set(ids) {
-        // A background is never selected, whatever asks for it (a band in a
-        // frame, removing a frame, undo): docs/adr/0021.
-        const next = [...new Set(ids)].filter((id) => !background(id));
+    selection,
+    parts: {
+      get: () => state.parts,
+      set(parts) {
+        const now = state.parts;
         if (
-          next.length === state.selection.length &&
-          next.every((id, i) => id === state.selection[i])
+          parts === now ||
+          (parts !== null &&
+            now !== null &&
+            parts.id === now.id &&
+            parts.anchor === now.anchor &&
+            parts.focus === now.focus)
         )
           return;
-        state.selection = next;
-        host.changed("selection");
+        if (parts !== null) selection.set([parts.id]);
+        state.parts = parts === null ? null : { ...parts };
+        host.changed("parts");
         host.invalidate();
       },
     },

@@ -15,6 +15,7 @@ import type * as Y from "yjs";
 import type { TextContent, TextStyle } from "./draw.ts";
 import type { Mode } from "./ids.ts";
 import type {
+  PartSelection,
   EditorServices,
   ExportRequest,
   PresentationRequest,
@@ -48,6 +49,8 @@ export interface TestServices extends EditorServices {
     guides: boolean;
     /** Export dialogs that were opened, oldest first. */
     exports: ExportRequest[];
+    /** The parts picked (since 1.27). */
+    parts: PartSelection | null;
   };
 }
 
@@ -102,6 +105,7 @@ export function createTestServices(
     settings: new Map(),
     guides: true,
     exports: [],
+    parts: null,
   };
   const resolver = (): Resolver => new Resolver(yLookup(doc));
   const selectable = (r: Resolver): ElementId[] =>
@@ -254,6 +258,13 @@ export function createTestServices(
         state.exports.push(request ?? {});
       },
       isOpen: () => false,
+    },
+    parts: {
+      get: () => state.parts,
+      set: (selection) => {
+        state.parts = selection;
+        if (selection !== null) state.selection = [selection.id];
+      },
     },
   };
 }

@@ -9,17 +9,13 @@
 // drags the columns' widths. A viewer imports "@galatsa/extension-table/view".
 
 import { keyAt, newId, type ElementId, type Json } from "@galatsa/core";
-import { dataMap, edit } from "@galatsa/core/ydoc";
+import { edit } from "@galatsa/core/ydoc";
 import {
-  capabilitiesOf,
   defineCommand,
   defineEditExtension,
   defineElementEditing,
   documentSettings,
-  elementFacts,
-  fitElementSize,
   insertElement,
-  readData,
   typeSettings,
   updateElementData,
   type CommandContext,
@@ -41,20 +37,34 @@ import {
   type StyleId,
 } from "@galatsa/extension-text";
 import * as Y from "yjs";
+import {
+  editableTable,
+  fit,
+  linesOf,
+  mapsOf,
+  modelOf,
+  newCell,
+  shrinkMerges,
+  tidy,
+  type Maps,
+} from "./data.ts";
 import { geometryOf, tableTool } from "./tool.ts";
 import {
   MAX_SIZE,
   TABLE_EXTENSION,
   TABLE_TYPE,
+  anchorOf,
   cellAt,
+  cellBox,
   cellKey,
   cellStyle,
   cellText,
   cellVAlign,
   formatKey,
   isFormatValue,
+  isCovered,
   isLineId,
-  readTable,
+  mergeOf,
   tableGeometry,
   tableLabel,
   tableView,
@@ -99,141 +109,56 @@ export const NEW_TABLE_WIDTH = 24;
 export const MAX_LINES = 1000;
 
 // ---------------------------------------------------------------------------
-// Reading
-// ---------------------------------------------------------------------------
-
-function modelOf(ctx: Pick<CommandContext, "doc">, id: ElementId): TableModel {
-  return tableView.read(
-    readData(ctx, id),
-    tableView.typeVersion,
-    () => {},
-    typeSettings(tableView, documentSettings(ctx)),
-  );
-}
-
-/** True if `id` is a table whose content may be edited. */
-function editableTable(ctx: CommandContext, id: unknown): id is ElementId {
-  if (typeof id !== "string") return false;
-  try {
-    const facts = elementFacts(ctx, id);
-    return (
-      facts.type === TABLE_TYPE &&
-      facts.typeVersion <= tableView.typeVersion &&
-      capabilitiesOf(ctx, id).editContent
-    );
-  } catch {
-    return false;
-  }
-}
-
-interface Maps {
-  readonly rows: Y.Map<unknown>;
-  readonly cols: Y.Map<unknown>;
-  readonly cells: Y.Map<unknown>;
-  readonly format: Y.Map<unknown>;
-  readonly layout: Y.Map<unknown>;
-}
-
-/** The table's shared maps; null where one is missing or not a map (it was made wrong). */
-function mapsOf(ctx: CommandContext, id: ElementId): Maps | null {
-  let data: Y.Map<unknown>;
-  try {
-    data = dataMap(ctx.doc, id);
-  } catch {
-    return null;
-  }
-  const get = (key: string): Y.Map<unknown> | null => {
-    const value = data.get(key);
-    return value instanceof Y.Map ? value : null;
-  };
-  const rows = get("rows");
-  const cols = get("cols");
-  const cells = get("cells");
-  const format = get("format");
-  const layout = get("layout");
-  if (!rows || !cols || !cells || !format || !layout) return null;
-  return { rows, cols, cells, format, layout };
-}
-
-/**
- * The rows and columns as the reader reads them, without the cells: a model
- * with no cells, formats or layouts, for commands that change only rows and
- * columns.
- */
-function linesOf(maps: Maps): TableModel {
-  const entries = (map: Y.Map<unknown>) => {
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of map.entries())
-      if (!(value instanceof Y.AbstractType)) out[key] = value;
-    return { $y: "map", entries: out };
-  };
-  return readTable(
-    { rows: entries(maps.rows), cols: entries(maps.cols) } as never,
-    () => {},
-  );
-}
-
-/** A new cell's text: one empty paragraph, as a new text box's. */
-function newCell(): Y.Text {
-  const text = new Y.Text();
-  text.insert(0, "\n");
-  return text;
-}
-
-/**
- * Removes what belongs to rows or columns that are gone: cells, formats and
- * layouts (a row removed by one user while another added a column leaves a
- * cell of both). Every command that changes rows or columns calls it.
- */
-function tidy(maps: Maps): void {
-  const rows = new Set(maps.rows.keys());
-  const cols = new Set(maps.cols.keys());
-  const there = (row: string, col: string): boolean => rows.has(row) && cols.has(col);
-  for (const key of [...maps.cells.keys()]) {
-    const [row, col] = key.split(":");
-    if (row === undefined || col === undefined || !there(row, col))
-      maps.cells.delete(key);
-  }
-  for (const key of [...maps.layout.keys()]) {
-    const [row, col] = key.split(":");
-    if (row === undefined || col === undefined || !there(row, col))
-      maps.layout.delete(key);
-  }
-  for (const key of [...maps.format.keys()]) {
-    const target = key.slice(0, Math.max(0, key.lastIndexOf("/")));
-    const [a, b] = target.split(":");
-    const fits =
-      a === "r"
-        ? rows.has(b ?? "")
-        : a === "c"
-          ? cols.has(b ?? "")
-          : there(a ?? "", b ?? "");
-    if (!fits) maps.format.delete(key);
-  }
-}
-
-/** The table's height and stored lines follow its text, in the command's step. */
-function fit(ctx: CommandContext, id: ElementId): void {
-  fitElementSize(ctx, id);
-}
-
-// ---------------------------------------------------------------------------
 // The editing part
 // ---------------------------------------------------------------------------
 
-/** A part's row and column indices, or null. */
+/** A part's row and column indices, or null. In a merged cell, its top left cell's. */
 function indicesOf(model: TableModel, part: string): { r: number; c: number } | null {
   const [row, col, more] = part.split(":");
   if (more !== undefined) return null;
   const r = model.rows.findIndex((x) => x.id === row);
   const c = model.cols.findIndex((x) => x.id === col);
-  return r < 0 || c < 0 ? null : { r, c };
+  if (r < 0 || c < 0) return null;
+  const merge = mergeOf(model, row!, col!);
+  return merge === null ? { r, c } : { r: merge.r0, c: merge.c0 };
 }
 
+/** The part of the cell at row and column indices: the merged cell's where it is merged. */
 function partAt(model: TableModel, r: number, c: number): string | null {
   const row = model.rows[r];
   const col = model.cols[c];
-  return row && col ? cellKey(row.id, col.id) : null;
+  if (!row || !col) return null;
+  const a = anchorOf(model, row.id, col.id);
+  return cellKey(a.row, a.col);
+}
+
+/** The last row and column a cell covers (its merge's, where it is merged). */
+function extentOf(model: TableModel, r: number, c: number): { r1: number; c1: number } {
+  const merge = mergeOf(model, model.rows[r]!.id, model.cols[c]!.id);
+  return { r1: merge?.r1 ?? r, c1: merge?.c1 ?? c };
+}
+
+/**
+ * The next cell that shows text after (step 1) or before (step -1) the cell
+ * at r, c, in reading order: merged cells are passed over where they are not
+ * the top left cell.
+ */
+function stepCell(
+  model: TableModel,
+  r: number,
+  c: number,
+  step: 1 | -1,
+): { r: number; c: number } | null {
+  const cols = model.cols.length;
+  const here = partAt(model, r, c);
+  for (let i = r * cols + c + step; i >= 0 && i < model.rows.length * cols; i += step) {
+    const nr = Math.floor(i / cols);
+    const nc = i % cols;
+    const part = partAt(model, nr, nc);
+    if (part === here) continue;
+    if (part === cellKey(model.rows[nr]!.id, model.cols[nc]!.id)) return { r: nr, c: nc };
+  }
+  return null;
 }
 
 const SHOWN_FIELDS: readonly FieldDefinition<TableModel>[] = [
@@ -291,10 +216,9 @@ export const tableEditing = defineElementEditing(tableView, {
     const key = cellKey(row.id, col.id);
     const geometry = geometryOf(model, box, services);
     const pad = geometry.padding;
-    const x = geometry.xs[at.c]!;
-    const y = geometry.ys[at.r]!;
-    const w = Math.max(0, geometry.xs[at.c + 1]! - x - 2 * pad);
-    const h = Math.max(0, geometry.ys[at.r + 1]! - y - 2 * pad);
+    const cell = cellBox(model, geometry, at.r, at.c);
+    const w = Math.max(0, cell.w - 2 * pad);
+    const h = Math.max(0, cell.h - 2 * pad);
     // Where the drawn text stands in its row (docs/adr/0048), so it does not move.
     const style = cellStyle(model, row.id, col.id);
     const valign = cellVAlign(model, row.id, col.id);
@@ -315,7 +239,7 @@ export const tableEditing = defineElementEditing(tableView, {
       path: [key],
       part: key,
       style,
-      box: { x: x + pad, y: y + pad + dy, w, h: h - dy },
+      box: { x: cell.x + pad, y: cell.y + pad + dy, w, h: h - dy },
       autoHeight: true,
     };
   },
@@ -328,31 +252,35 @@ export const tableEditing = defineElementEditing(tableView, {
     if (at === null) return null;
     const rows = model.rows.length;
     const cols = model.cols.length;
-    const to = (r: number, c: number, caret: "start" | "end"): TextMoveResult | null => {
-      const next = partAt(model, r, c);
-      return next === null ? null : { part: next, caret };
+    const { r1, c1 } = extentOf(model, at.r, at.c);
+    const to = (
+      cell: { r: number; c: number } | null,
+      caret: "start" | "end",
+    ): TextMoveResult | null => {
+      const next = cell === null ? null : partAt(model, cell.r, cell.c);
+      return next === null || next === part ? null : { part: next, caret };
     };
     switch (move) {
-      case "next":
-        if (at.c + 1 < cols) return to(at.r, at.c + 1, "end");
-        if (at.r + 1 < rows) return to(at.r + 1, 0, "end");
+      case "next": {
+        const next = stepCell(model, at.r, at.c, 1);
+        if (next !== null) return to(next, "end");
         // Tab in the last cell: a new row, and on in its first cell.
         return {
           command: TABLE_COMMANDS.addRow,
-          args: { id: box.id, row: model.rows[at.r]!.id, after: true },
+          args: { id: box.id, row: model.rows[rows - 1]!.id, after: true },
           caret: "start",
         };
+      }
       case "previous":
-        if (at.c > 0) return to(at.r, at.c - 1, "end");
-        return at.r > 0 ? to(at.r - 1, cols - 1, "end") : null;
+        return to(stepCell(model, at.r, at.c, -1), "end");
       case "left":
-        return at.c > 0 ? to(at.r, at.c - 1, "end") : null;
+        return at.c > 0 ? to({ r: at.r, c: at.c - 1 }, "end") : null;
       case "right":
-        return at.c + 1 < cols ? to(at.r, at.c + 1, "start") : null;
+        return c1 + 1 < cols ? to({ r: at.r, c: c1 + 1 }, "start") : null;
       case "up":
-        return at.r > 0 ? to(at.r - 1, at.c, "end") : null;
+        return at.r > 0 ? to({ r: at.r - 1, c: at.c }, "end") : null;
       case "down":
-        return at.r + 1 < rows ? to(at.r + 1, at.c, "start") : null;
+        return r1 + 1 < rows ? to({ r: r1 + 1, c: at.c }, "start") : null;
     }
   },
   properties: SHOWN_FIELDS,
@@ -377,6 +305,12 @@ export const tableEditing = defineElementEditing(tableView, {
       if (laid.stored !== null) stored[key] = laid.stored;
       return laid.height;
     });
+    // A cell merged into another shows no text: its stored lines go.
+    for (const key of model.layouts.keys())
+      if (model.merged.has(key) && !(key in stored)) {
+        const [row, col] = key.split(":");
+        if (isCovered(model, row!, col!)) stored[key] = null;
+      }
     const h = geometry.height;
     if (!(h > 0) || !Number.isFinite(h)) return undefined;
     return { w: box.w, h, entries: { layout: stored } };
@@ -613,6 +547,7 @@ function removeLine(
   line: string,
 ): void {
   edit(ctx.doc, () => {
+    shrinkMerges(a.maps, a.model, kind, line);
     (kind === "rows" ? a.maps.rows : a.maps.cols).delete(line);
     tidy(a.maps);
     fit(ctx, a.id);

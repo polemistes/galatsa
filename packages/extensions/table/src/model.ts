@@ -15,6 +15,7 @@
 // | `headerRow` | true or false: the first row is a header (bold, shaded)                | false                  |
 // | `border`    | `{color, width}` (width in world units, 0 or more), or null for none    | a thin grey line       |
 // | `fill`      | The table's background colour, or null for none                        | none                   |
+// | `merges`    | Shared map: merge id -> `{r0, c0, r1, c1}`, the ids of two corners' rows and columns | none   |
 //
 // A column's width is the box's width times its share divided by the sum of
 // the shares, so a box can be resized without writing the columns. A row's
@@ -29,6 +30,14 @@
 // (and every command that changes rows or columns removes them). A cell
 // without its shared text (its row and column were added at the same time by
 // two users) is read as empty.
+//
+// A merge covers the rows and columns from its corners' to the others',
+// whichever way they are ordered now, so a row inserted inside it makes it
+// taller. One whose corner is gone, or that covers one cell, is not read; of
+// two that overlap (made at once by two users), the one with the smaller id
+// is read. Every command that changes rows, columns or merges removes the
+// others (docs/adr/0049-table-paste.md). The text of a merged cell is its top
+// left cell's; the others' is not drawn, and is moved into it.
 //
 // Growth (docs/adr/0005, section 3.2): a style, alignment or property this
 // version does not know is kept and read without a report.
@@ -98,6 +107,15 @@ export interface TableBorder {
   readonly width: number;
 }
 
+/** Cells merged into one, by the indices of its rows and columns (first and last, inclusive). */
+export interface TableMerge {
+  readonly id: string;
+  readonly r0: number;
+  readonly c0: number;
+  readonly r1: number;
+  readonly c1: number;
+}
+
 export interface TableModel {
   /** In order, top to bottom. */
   readonly rows: readonly TableLine[];
@@ -117,6 +135,10 @@ export interface TableModel {
   readonly headerRow: boolean;
   readonly border: TableBorder | null;
   readonly fill: Color | null;
+  /** The merges read, by id: none overlap, each covers two cells or more. */
+  readonly merges: readonly TableMerge[];
+  /** The merge each merged cell is in, by `"<row>:<col>"`. */
+  readonly merged: ReadonlyMap<string, TableMerge>;
 }
 
 /** The key of a cell. */
@@ -247,6 +269,69 @@ export function isFormatValue(prop: string, value: unknown): boolean {
   }
 }
 
+/** A merge's value: the ids of its corners' rows and columns. */
+export interface MergeValue {
+  readonly r0: string;
+  readonly c0: string;
+  readonly r1: string;
+  readonly c1: string;
+}
+
+/** A merge's value as stored, or null where it is not one. */
+export function readMergeValue(value: unknown): MergeValue | null {
+  if (!isObject(value)) return null;
+  const { r0, c0, r1, c1 } = value;
+  return isLineId(r0) && isLineId(c0) && isLineId(r1) && isLineId(c1)
+    ? { r0, c0, r1, c1 }
+    : null;
+}
+
+/**
+ * The merges of a table's rows and columns, as the reader takes them: those
+ * whose corners are there and that cover two cells or more, in the order of
+ * their ids, each one left out where it overlaps one taken before it.
+ */
+export function resolveMerges(
+  entries: Iterable<readonly [string, unknown]>,
+  rows: readonly { readonly id: string }[],
+  cols: readonly { readonly id: string }[],
+): TableMerge[] {
+  const rowAt = new Map(rows.map((r, i) => [r.id, i]));
+  const colAt = new Map(cols.map((c, i) => [c.id, i]));
+  const sorted = [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const taken: TableMerge[] = [];
+  for (const [id, raw] of sorted) {
+    if (!ID_PATTERN.test(id)) continue;
+    const value = readMergeValue(raw);
+    if (value === null) continue;
+    const a = rowAt.get(value.r0);
+    const b = rowAt.get(value.r1);
+    const c = colAt.get(value.c0);
+    const d = colAt.get(value.c1);
+    if (a === undefined || b === undefined || c === undefined || d === undefined)
+      continue;
+    const merge = {
+      id,
+      r0: Math.min(a, b),
+      r1: Math.max(a, b),
+      c0: Math.min(c, d),
+      c1: Math.max(c, d),
+    };
+    if (merge.r0 === merge.r1 && merge.c0 === merge.c1) continue;
+    if (taken.some((t) => overlaps(t, merge))) continue;
+    taken.push(merge);
+  }
+  return taken;
+}
+
+/** Whether two ranges of cells share a cell. */
+export function overlaps(
+  a: Pick<TableMerge, "r0" | "c0" | "r1" | "c1">,
+  b: Pick<TableMerge, "r0" | "c0" | "r1" | "c1">,
+): boolean {
+  return a.r0 <= b.r1 && b.r0 <= a.r1 && a.c0 <= b.c1 && b.c0 <= a.c1;
+}
+
 /**
  * Reads a table's data, with the document's text styles; total, as an
  * element type's reader must be. Only the data is reported.
@@ -332,6 +417,16 @@ export function readTable(
   const fillFits = fill === undefined || fill === null || isTextColor(fill);
   if (!fillFits) report("fill", "must be a colour or null, read as none");
 
+  const mergeValue = own(data, "merges");
+  const mergeEntries =
+    mergeValue === undefined || mergeValue === null ? {} : mapEntries(mergeValue);
+  if (mergeEntries === null) report("merges", "must be a shared map, read as none");
+  const merges = resolveMerges(Object.entries(mergeEntries ?? {}), rows, cols);
+  const merged = new Map<string, TableMerge>();
+  for (const m of merges)
+    for (let r = m.r0; r <= m.r1; r++)
+      for (let c = m.c0; c <= m.c1; c++) merged.set(cellKey(rows[r]!.id, cols[c]!.id), m);
+
   return {
     rows,
     cols,
@@ -347,11 +442,48 @@ export function readTable(
         ? { color: DEFAULT_BORDER_COLOR, width: look.fontSize * DEFAULT_BORDER_SHARE }
         : border,
     fill: typeof fill === "string" && fillFits ? fill.toLowerCase() : null,
+    merges,
+    merged,
   };
 }
 
-/** A cell's text, empty where it has none. */
+/** The merge a cell is in, or null. */
+export function mergeOf(
+  model: Pick<TableModel, "merged">,
+  row: string,
+  col: string,
+): TableMerge | null {
+  return model.merged.get(cellKey(row, col)) ?? null;
+}
+
+/**
+ * The cell that stands for a cell: the top left cell of the merge it is in,
+ * or itself. Its row and column ids.
+ */
+export function anchorOf(
+  model: Pick<TableModel, "merged" | "rows" | "cols">,
+  row: string,
+  col: string,
+): { readonly row: string; readonly col: string } {
+  const m = mergeOf(model, row, col);
+  return m === null
+    ? { row, col }
+    : { row: model.rows[m.r0]!.id, col: model.cols[m.c0]!.id };
+}
+
+/** Whether a cell is merged into another one (in a merge, and not its top left cell). */
+export function isCovered(
+  model: Pick<TableModel, "merged" | "rows" | "cols">,
+  row: string,
+  col: string,
+): boolean {
+  const a = anchorOf(model, row, col);
+  return a.row !== row || a.col !== col;
+}
+
+/** A cell's text, empty where it has none or is merged into another. */
 export function cellText(model: TableModel, row: string, col: string): YTextValue {
+  if (isCovered(model, row, col)) return EMPTY_TEXT;
   return model.cells.get(cellKey(row, col)) ?? EMPTY_TEXT;
 }
 
