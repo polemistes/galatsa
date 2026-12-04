@@ -301,8 +301,11 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
         h: t.placement.h,
         rot: t.placement.rot,
       });
+      // Not while the image is moved: the gesture holds the crop command
+      // back, so the target would not be offered meanwhile.
       const refresh = (): void => {
-        if (target !== null) target = parts.target(session, target.id);
+        if (target !== null && gesture === null)
+          target = parts.target(session, target.id);
       };
       const handleAt = (t: CropTarget, world: Point): Handle | null => {
         const local = toBoxFrame(world, boxOf(t));
@@ -404,7 +407,13 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
           session.requestOverlay();
         },
         pointerUp(event) {
-          if (drag === null || target === null) return;
+          if (drag === null) return;
+          // The image went away during the drag (another user): nothing to
+          // write, and the gesture must not stay open.
+          if (target === null) {
+            reset();
+            return;
+          }
           const crop = nextCrop(event);
           const id = target.id;
           const before = drag.crop;

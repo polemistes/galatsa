@@ -149,12 +149,15 @@ describe("versions with a colour matrix", () => {
     await t.cache.preload(["sha256-a"]);
     t.frame(1000);
     await t.cache.settle();
+    const plain = t.cache.stats.decodedBytes;
     for (let i = 1; i <= 60; i++) {
       t.advance(16);
       expect(t.tag(t.frame(1000, matrix(i / 100)))).toBe(`now ${i / 100}`);
     }
     expect(t.adjusted).toEqual([]);
     expect(t.now).toHaveLength(60);
+    // The earlier values' versions are gone: at most the last two are kept.
+    expect(t.cache.stats.decodedBytes - plain).toBeLessThanOrEqual(2 * 256 * 192 * 4);
     // Let go: the last one is made once it has stood still.
     t.advance(ADJUST_SETTLE_MS);
     t.frame(1000, matrix(0.6));
@@ -193,6 +196,66 @@ describe("versions with a colour matrix", () => {
     t.cache.forget("sha256-a");
     expect(t.cache.stats.decodedBytes).toBeLessThan(before);
     expect(t.cache.stats.decodedBytes).toBe(0);
+  });
+});
+
+describe("a version that could not be made", () => {
+  it("is tried again after a while, the stand-in drawn meanwhile", async () => {
+    let time = 0;
+    let fail = true;
+    const tries: number[] = [];
+    const cache = new ImageCache(
+      {
+        levels: (asset) => (asset === "sha256-a" ? LEVELS : undefined),
+        blob: (asset, level) => new Blob([`${asset}:${level}`]),
+      },
+      {
+        decode: async (_b, width, height) => ({
+          image: {} as CanvasImageSource,
+          width,
+          height,
+          close: () => {},
+        }),
+        now: () => time,
+        adjust: async (d) => {
+          tries.push(time);
+          if (fail) throw new Error("no");
+          return {
+            image: {} as CanvasImageSource,
+            width: d.width,
+            height: d.height,
+            close: () => {},
+          };
+        },
+        adjustNow: () => null,
+      },
+    );
+    const frame = () => {
+      cache.beginFrame();
+      const pick = cache.pick("sha256-a", 1000, matrix(0.4));
+      cache.endFrame();
+      return pick;
+    };
+    cache.beginFrame();
+    cache.pick("sha256-a", 1000);
+    cache.endFrame();
+    await cache.settle();
+    frame();
+    time += ADJUST_SETTLE_MS;
+    frame();
+    await cache.settle();
+    expect(tries).toHaveLength(1);
+    expect(frame().state === "drawn" && frame().state).toBe("drawn");
+    expect(cache.stats.failures).toBe(1);
+    fail = false;
+    time += 2000;
+    frame();
+    time += ADJUST_SETTLE_MS;
+    frame();
+    await cache.settle();
+    expect(tries).toHaveLength(2);
+    const pick = frame();
+    expect(pick.state === "drawn" && pick.exact).toBe(true);
   });
 });
 

@@ -740,9 +740,13 @@ interface Entry {
 interface Adjusted {
   readonly index: number;
   readonly key: string;
+  /** Made at once on the main thread (a stand-in while a slider moves). */
+  readonly now: boolean;
   decoded: Decoded | null;
   pending: boolean;
+  /** The last try failed; tried again from retryAt on. */
   failed: boolean;
+  retryAt: number;
   lastUsed: number;
   bytes: number;
 }
@@ -772,10 +776,10 @@ function adjustedKey(index: number, matrixKey: string): string {
 export const ADJUST_SETTLE_MS = 120;
 
 /**
- * The largest decoded version a colour matrix is applied to on the main
- * thread at once, while the version drawn is made in the worker: 512 by 512
- * pixels (a stored version of 256 or 512 pixels), a few milliseconds of a
- * frame. A choice, not measured.
+ * The most pixels a colour matrix is applied to on the main thread at once,
+ * while the version drawn is made in the worker: 512 by 512 (a stored
+ * version of 256 or 512 pixels; a larger decoded version is scaled down to
+ * this first), a few milliseconds of a frame. A choice, not measured.
  */
 export const ADJUST_NOW_PIXELS = 512 * 512;
 
@@ -1045,14 +1049,17 @@ export class ImageCache {
       adjusted = {
         index: base.index,
         key,
+        now: false,
         decoded: null,
         pending: false,
         failed: false,
+        retryAt: 0,
         lastUsed: this.#frame,
         bytes: 0,
       };
       entry.adjusted.set(key, adjusted);
     }
+    if (adjusted.failed && this.#now() >= adjusted.retryAt) adjusted.failed = false;
     if (!adjusted.pending && !adjusted.failed) {
       const want = this.#adjustWants.get(adjusted);
       if (want) want.frame = this.#frame;
@@ -1124,12 +1131,23 @@ export class ImageCache {
     const old = entry.adjusted.get(key);
     // One made in the worker may be on its way; it is dropped when it comes.
     if (old) this.#adjustWants.delete(old);
+    // Those made at once for matrices no longer drawn (a slider's earlier
+    // values) go, rather than wait for the budget.
+    for (const other of [...entry.adjusted.values()]) {
+      if (!other.now || !other.decoded || other.lastUsed >= this.#frame - 1) continue;
+      other.decoded.close();
+      entry.adjusted.delete(other.key);
+      this.#bytes -= other.bytes;
+      this.stats.decodedBytes -= other.bytes;
+    }
     const adjusted: Adjusted = {
       index,
       key,
+      now: true,
       decoded: made,
       pending: false,
       failed: false,
+      retryAt: 0,
       lastUsed: this.#frame,
       bytes: made.width * made.height * 4,
     };
@@ -1301,8 +1319,10 @@ export class ImageCache {
       this.#evict();
       this.#onChange?.();
     } catch {
-      // Not made: the smaller one or the one without the matrix stays drawn.
+      // Not made: the smaller one or the one without the matrix stays drawn,
+      // and it is tried again after a while.
       adjusted.failed = true;
+      adjusted.retryAt = this.#now() + RETRY_FIRST_MS;
       this.stats.failures++;
     } finally {
       adjusted.pending = false;

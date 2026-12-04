@@ -400,3 +400,67 @@ test("dragging the brightness slider over a 12-megapixel image keeps the frames"
   expect(result.adjuster).toBe("worker");
   expect(result.stats.adjustsNow - before.adjustsNow).toBeGreaterThan(5);
 });
+
+test("the crop tool keeps the proportions with Shift and moves the image under the crop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await start(page);
+  const before = await page.evaluate(async () => {
+    const editor = (window as unknown as Dev).galatsaDev.editor()! as Editor & {
+      tools: { select(id: string): void };
+    };
+    editor.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 1 });
+    const canvas = new OffscreenCanvas(320, 240);
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#16a34a";
+    ctx.fillRect(0, 0, 320, 240);
+    ctx.fillStyle = "#dc2626";
+    ctx.fillRect(80, 60, 160, 120);
+    const blob = await canvas.convertToBlob({ type: "image/png" });
+    await editor.importFiles([new File([blob], "crop.png", { type: "image/png" })]);
+    const id = editor.selection[0]!;
+    editor.tools.select("galatsa.image/crop-tool");
+    return { id, bounds: editor.services.scene.bounds(id)! };
+  });
+  expect(before.bounds.w).toBe(320);
+  const surface = (await page.locator(".galatsa-canvas").boundingBox())!;
+  const ox = surface.x + surface.width / 2;
+  const oy = surface.y + surface.height / 2;
+  const state = () =>
+    page.evaluate((id) => {
+      const editor = (window as unknown as Dev).galatsaDev.editor()!;
+      return {
+        crop: editor.scene.element(id)!.data["crop"] as Record<string, number> | null,
+        bounds: editor.services.scene.bounds(id)!,
+        steps: editor.undo.undoStack.length,
+      };
+    }, before.id);
+  const start0 = await state();
+  // The bottom right corner, with Shift: further left than up, so the width
+  // leads and the height follows (4 by 3): 320 less 100 is 220, by 165.
+  const b = before.bounds;
+  await page.mouse.move(ox + b.x + b.w, oy + b.y + b.h);
+  await page.keyboard.down("Shift");
+  await page.mouse.down();
+  await page.mouse.move(ox + b.x + b.w - 50, oy + b.y + b.h - 10, { steps: 4 });
+  await page.mouse.move(ox + b.x + b.w - 100, oy + b.y + b.h - 20, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  const shifted = await state();
+  expect(shifted.crop).toEqual({ x: 0, y: 0, w: 220, h: 165 });
+  expect(shifted.steps).toBe(start0.steps + 1);
+  // Inside the crop, dragged up and left: the image follows, the box stays.
+  const c = shifted.bounds;
+  await page.mouse.move(ox + c.x + c.w / 2, oy + c.y + c.h / 2);
+  await page.mouse.down();
+  await page.mouse.move(ox + c.x + c.w / 2 - 20, oy + c.y + c.h / 2 - 15, { steps: 4 });
+  await page.mouse.move(ox + c.x + c.w / 2 - 40, oy + c.y + c.h / 2 - 30, { steps: 4 });
+  // Previewed while dragged, nothing written.
+  expect((await state()).steps).toBe(shifted.steps);
+  await page.mouse.up();
+  const moved = await state();
+  expect(moved.crop).toEqual({ x: 40, y: 30, w: 220, h: 165 });
+  expect(moved.bounds).toEqual(shifted.bounds);
+  expect(moved.steps).toBe(shifted.steps + 1);
+});
