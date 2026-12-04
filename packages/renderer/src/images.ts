@@ -264,16 +264,22 @@ export function makeCanvas(
 /** Makes a version of a decoded image with a colour matrix applied. */
 export type AdjustFn = (decoded: Decoded, matrix: ColorMatrix) => Promise<Decoded>;
 
-/** The pixels of a decoded image, or null where they cannot be read. */
+/**
+ * The pixels of a decoded image, scaled down to at most `maxPixels` where
+ * given, or null where they cannot be read.
+ */
 function pixelsOf(
   decoded: Decoded,
+  maxPixels = Infinity,
 ): {
   canvas: OffscreenCanvas | HTMLCanvasElement;
   ctx: OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
   data: ImageData;
 } | null {
-  const { width, height } = decoded;
-  if (!(width > 0 && height > 0)) return null;
+  if (!(decoded.width > 0 && decoded.height > 0)) return null;
+  const f = Math.min(1, Math.sqrt(maxPixels / (decoded.width * decoded.height)));
+  const width = Math.max(1, Math.round(decoded.width * f));
+  const height = Math.max(1, Math.round(decoded.height * f));
   try {
     const canvas = makeCanvas(width, height);
     const ctx = canvas.getContext("2d", { willReadFrequently: true }) as
@@ -288,18 +294,23 @@ function pixelsOf(
 
 /**
  * A colour matrix applied on the main thread, at once: a canvas holding the
- * result, or null where the pixels cannot be read (no canvas in tests).
+ * result, scaled down to at most `maxPixels` where given, or null where the
+ * pixels cannot be read (no canvas in tests).
  */
-export function adjustNow(decoded: Decoded, matrix: ColorMatrix): Decoded | null {
-  const read = pixelsOf(decoded);
+export function adjustNow(
+  decoded: Decoded,
+  matrix: ColorMatrix,
+  maxPixels?: number,
+): Decoded | null {
+  const read = pixelsOf(decoded, maxPixels);
   if (read === null) return null;
   applyColorMatrix(read.data.data, matrix);
   read.ctx.putImageData(read.data, 0, 0);
   const canvas = read.canvas;
   return {
     image: canvas,
-    width: decoded.width,
-    height: decoded.height,
+    width: canvas.width,
+    height: canvas.height,
     close: () => {
       canvas.width = 0;
       canvas.height = 0;
@@ -823,7 +834,11 @@ export interface ImageCacheOptions {
    * How a colour matrix is applied at once to a small version (tests);
    * default `adjustNow`. Null where it cannot be.
    */
-  readonly adjustNow?: (decoded: Decoded, matrix: ColorMatrix) => Decoded | null;
+  readonly adjustNow?: (
+    decoded: Decoded,
+    matrix: ColorMatrix,
+    maxPixels?: number,
+  ) => Decoded | null;
 }
 
 export interface ImageCacheStats {
@@ -862,7 +877,11 @@ export class ImageCache {
   >();
   readonly #adjustWants = new Map<Adjusted, AdjustWant>();
   readonly #adjust: AdjustFn;
-  readonly #adjustNow: (decoded: Decoded, matrix: ColorMatrix) => Decoded | null;
+  readonly #adjustNow: (
+    decoded: Decoded,
+    matrix: ColorMatrix,
+    maxPixels?: number,
+  ) => Decoded | null;
   readonly #disposeAdjust: (() => void) | undefined;
   #adjustTimer: ReturnType<typeof setTimeout> | undefined;
   #adjustInFlight = 0;
@@ -1053,18 +1072,19 @@ export class ImageCache {
       best.lastUsed = this.#frame;
       return { state: "drawn", decoded: best.decoded!, exact: false };
     }
-    // Made at once, from the smallest decoded version that is small enough.
+    // Made at once from the smallest decoded version; one larger than
+    // ADJUST_NOW_PIXELS is scaled down first (kept apart, as version -1).
     for (let i = 0; i < entry.slots.length; i++) {
       const slot = entry.slots[i]!;
       if (!slot.decoded) continue;
-      if (slot.decoded.width * slot.decoded.height > ADJUST_NOW_PIXELS) break;
-      const now = this.#makeNow(entry, i, slot.decoded, matrix, matrixKey);
+      const small = slot.decoded.width * slot.decoded.height <= ADJUST_NOW_PIXELS;
+      const now = this.#makeNow(entry, small ? i : -1, slot.decoded, matrix, matrixKey);
       if (now !== null) {
         slot.lastUsed = this.#frame;
         return {
           state: "drawn",
           decoded: now,
-          exact: i === base.index && base.pick.exact,
+          exact: small && i === base.index && base.pick.exact,
         };
       }
       break;
@@ -1072,7 +1092,10 @@ export class ImageCache {
     return { ...base.pick, exact: false };
   }
 
-  /** Applies a matrix at once to a small decoded version, and keeps the result. */
+  /**
+   * Applies a matrix at once to a decoded version (scaled down to
+   * ADJUST_NOW_PIXELS), and keeps the result as version `index`.
+   */
   #makeNow(
     entry: Entry,
     index: number,
@@ -1082,7 +1105,7 @@ export class ImageCache {
   ): Decoded | null {
     let made: Decoded | null;
     try {
-      made = this.#adjustNow(decoded, matrix);
+      made = this.#adjustNow(decoded, matrix, ADJUST_NOW_PIXELS);
     } catch {
       made = null;
     }

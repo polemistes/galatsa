@@ -373,6 +373,8 @@ const setStyle = defineCommand<unknown, void>({
   name: "set-style",
   label: imageLabel("set-style"),
   undoLabel: imageLabel("set-style.step"),
+  // The filter and the mask are offered in quick mode.
+  quick: true,
   enabled(ctx, args) {
     const change = readFieldChange(args);
     if (change === undefined || !Object.hasOwn(STYLE_VALUES, change.key)) return false;

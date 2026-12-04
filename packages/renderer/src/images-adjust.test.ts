@@ -64,9 +64,10 @@ function fake(options: { budgetBytes?: number } = {}) {
       adjusted.push({ width: d.width, brightness: m[4]! });
       return made(d.width, d.height, `adjusted ${m[4]}`);
     },
-    adjustNow: (d, m) => {
+    adjustNow: (d, m, maxPixels = Infinity) => {
       now.push({ width: d.width, brightness: m[4]! });
-      return made(d.width, d.height, `now ${m[4]}`);
+      const f = Math.min(1, Math.sqrt(maxPixels / (d.width * d.height)));
+      return made(Math.round(d.width * f), Math.round(d.height * f), `now ${m[4]}`);
     },
   });
   const frame = (pixels: number, m?: ColorMatrix) => {
@@ -121,6 +122,26 @@ describe("versions with a colour matrix", () => {
     expect(t.now).toHaveLength(1);
     // The identity matrix is no matrix.
     expect(t.tag(t.frame(1000, IDENTITY_MATRIX))).toBe("plain");
+  });
+
+  it("scales a large version down for the one made at once, where no small one is decoded", async () => {
+    const t = fake();
+    t.frame(1000);
+    await t.cache.settle(); // only the 1024 version
+    const pick = t.frame(1000, matrix(0.3));
+    expect(t.tag(pick)).toBe("now 0.3");
+    expect(t.now).toEqual([{ width: 1024, brightness: 0.3 }]);
+    expect(
+      pick.state === "drawn" && pick.decoded.width * pick.decoded.height,
+    ).toBeLessThanOrEqual(512 * 512);
+    expect(pick.state === "drawn" && pick.exact).toBe(false);
+    // Drawn again from what was kept, until the large one comes.
+    t.frame(1000, matrix(0.3));
+    expect(t.now).toHaveLength(1);
+    t.advance(ADJUST_SETTLE_MS);
+    t.frame(1000, matrix(0.3));
+    await t.cache.settle();
+    expect(t.tag(t.frame(1000, matrix(0.3)))).toBe("adjusted 0.3");
   });
 
   it("never starts the large one while the matrix changes at every frame", async () => {
