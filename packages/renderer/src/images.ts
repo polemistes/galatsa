@@ -365,7 +365,12 @@ self.onmessage = (event) => {
  * WORKER_START_TIMEOUT_MS, or reports an error, every later call goes to
  * `adjustOnMainThread`.
  */
-export function workerAdjuster(): { adjust: AdjustFn; dispose(): void } {
+export function workerAdjuster(): {
+  adjust: AdjustFn;
+  dispose(): void;
+  /** Where matrices are applied: "worker", "main" (no worker could be used), or "unused" yet. */
+  readonly kind: "worker" | "main" | "unused";
+} {
   let worker: Worker | null = null;
   let url = "";
   let broken = false;
@@ -431,6 +436,9 @@ export function workerAdjuster(): { adjust: AdjustFn; dispose(): void } {
     return worker;
   };
   return {
+    get kind() {
+      return broken ? "main" : worker !== null ? "worker" : "unused";
+    },
     async adjust(decoded, matrix) {
       if (broken || start() === null) return adjustOnMainThread(decoded, matrix);
       const copy = await createImageBitmap(decoded.image as ImageBitmapSource);
@@ -884,6 +892,7 @@ export class ImageCache {
   ) => Decoded | null;
   readonly #disposeAdjust: (() => void) | undefined;
   #adjustTimer: ReturnType<typeof setTimeout> | undefined;
+  #adjusterKind: () => "worker" | "main" | "unused" | "custom" = () => "custom";
   #adjustInFlight = 0;
   #frame = 0;
   #inFlight = 0;
@@ -923,6 +932,7 @@ export class ImageCache {
       this.#adjust = (decoded, matrix) =>
         (adjuster ??= workerAdjuster()).adjust(decoded, matrix);
       this.#disposeAdjust = () => adjuster?.dispose();
+      this.#adjusterKind = () => adjuster?.kind ?? "unused";
     }
     if (options.decode) {
       this.#decode = options.decode;
@@ -1298,6 +1308,11 @@ export class ImageCache {
       adjusted.pending = false;
       this.#adjustInFlight--;
     }
+  }
+
+  /** Where the versions with a colour matrix are made (for checks). */
+  get adjusterKind(): "worker" | "main" | "unused" | "custom" {
+    return this.#adjusterKind();
   }
 
   /** True while decodes or colour matrices run or wait. */

@@ -61,6 +61,7 @@ interface Editor {
     stats: { lastFrameMs: number; imagesIncomplete: boolean };
     images: {
       busy: boolean;
+      adjusterKind: string;
       stats: { adjusts: number; adjustsNow: number };
     } | null;
     renderRegion(
@@ -373,6 +374,7 @@ test("dragging the brightness slider over a 12-megapixel image keeps the frames"
     return {
       brightness: editor.scene.element(id)!.data["brightness"] as number,
       stats: { ...editor.renderer.images!.stats },
+      adjuster: editor.renderer.images!.adjusterKind,
     };
   }, id);
   // Skip the first frames: the measurement starts before the drag does.
@@ -395,5 +397,6 @@ test("dragging the brightness slider over a 12-megapixel image keeps the frames"
   // The large version was made once, for the value let go; the drag was
   // followed by small ones.
   expect(result.stats.adjusts - before.adjusts).toBe(1);
+  expect(result.adjuster).toBe("worker");
   expect(result.stats.adjustsNow - before.adjustsNow).toBeGreaterThan(5);
 });
