@@ -7,6 +7,7 @@
 // Nothing here is a DOM type. The renderer implements this over Canvas 2D; the
 // player, a thumbnail or image export, or a test can implement it otherwise.
 
+import type { ColorMatrix } from "./color-matrix.ts";
 import type { AssetId, Rect, YTextValue } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
 import type { Fill } from "./fill.ts";
@@ -76,6 +77,20 @@ export type DetailLevel = "full" | "reduced" | "box";
 
 /** State of an image the renderer was asked to draw. */
 export type ImageState = "drawn" | "loading" | "missing";
+
+/** How `DrawContext.drawImage` draws an image. */
+export interface ImageDrawOptions {
+  /** The part of the image to draw, in the pixels of the image at its natural size. */
+  readonly crop?: Rect;
+  /**
+   * Since 1.29. A change of the image's colours (color-matrix.ts). The
+   * renderer applies it to the pixels of the version it draws and keeps the
+   * result; while that is being made, it may draw a smaller version so
+   * changed, so a matrix that changes with every frame (a slider being
+   * dragged) is shown at once (docs/adr/0051-image-adjustments-and-masks.md).
+   */
+  readonly colorMatrix?: ColorMatrix;
+}
 
 export interface TextStyle {
   readonly fontFamily: string;
@@ -157,7 +172,7 @@ export interface DrawContext {
    * pixels. When the result is not "drawn", the element type may draw its own
    * stand-in; the renderer redraws when a loading image arrives.
    */
-  drawImage(asset: AssetId, dest: Rect, options?: { readonly crop?: Rect }): ImageState;
+  drawImage(asset: AssetId, dest: Rect, options?: ImageDrawOptions): ImageState;
   /**
    * Lays text out at `width` with the renderer's text engine, or by the
    * stored line breaking in `options` where that is for this text (since

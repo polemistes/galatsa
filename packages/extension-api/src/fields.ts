@@ -11,6 +11,11 @@ import type { ContributionId, Label } from "./ids.ts";
 export interface SelectOption {
   readonly value: Json;
   readonly label: Label;
+  /**
+   * Since 1.29. Offered in advanced mode only; in quick mode it is shown
+   * only while it is the value.
+   */
+  readonly advanced?: boolean;
 }
 
 /** The control the editor shows for a field. */
@@ -35,6 +40,19 @@ export type Control =
    * says so.
    */
   | { readonly kind: "fill"; readonly allowNone?: boolean }
+  /**
+   * Since 1.29. A slider from `min` to `max`. While it is dragged the value
+   * is shown as a preview; it is set once, as one undo step, when let go.
+   * The arrow keys move it by `step`. `percent` shows the value as a
+   * percentage (0.25 as 25 %) beside it.
+   */
+  | {
+      readonly kind: "range";
+      readonly min: number;
+      readonly max: number;
+      readonly step?: number;
+      readonly percent?: boolean;
+    }
   | { readonly kind: "select"; readonly options: readonly SelectOption[] }
   | { readonly kind: "toggle" }
   | { readonly kind: "text"; readonly multiline?: boolean };

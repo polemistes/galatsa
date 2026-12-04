@@ -102,9 +102,13 @@
     return `galatsa-field-${type}-${field.key}`.replace(/[^A-Za-z0-9_-]/g, "-");
   }
 
-  /** A change: a colour through its drag (committed once), anything else at once. */
+  /**
+   * A change: a colour or a slider through its drag (committed once),
+   * anything else at once.
+   */
   function change(field: PropertyField, value: Json): boolean {
-    if (field.control.kind === "color" || field.control.kind === "fill") {
+    const kind = field.control.kind;
+    if (kind === "color" || kind === "fill" || kind === "range") {
       colorDrag.commit(field, value);
       return true;
     }

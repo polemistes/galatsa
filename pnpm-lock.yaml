@@ -625,6 +625,9 @@ importers:
       '@galatsa/extension-basics':
         specifier: workspace:*
         version: link:../basics
+      '@galatsa/extension-shape':
+        specifier: workspace:*
+        version: link:../shape
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n

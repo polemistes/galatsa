@@ -67,6 +67,7 @@
           palette={colors}
           onchange={(value) => changePanelField(editor, field, value).ok}
           onpalette={(index, color) => editor.run(SET_PALETTE_COLOR, { index, color })}
+          advanced={editor.mode === "advanced"}
         />
       </div>
     </div>

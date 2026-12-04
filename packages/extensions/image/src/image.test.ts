@@ -152,12 +152,23 @@ describe("data", () => {
     const report = (path: string) => reports.push(path);
     expect(
       readImage({ asset: ASSET, crop: { x: 1, y: 2, w: 3, h: 4 }, opacity: 0.5 }, report),
-    ).toEqual({
+    ).toMatchObject({
       asset: ASSET,
       crop: { x: 1, y: 2, w: 3, h: 4 },
       opacity: 0.5,
     });
-    expect(readImage({}, report)).toEqual({ asset: null, crop: null, opacity: 1 });
+    expect(readImage({}, report)).toEqual({
+      asset: null,
+      crop: null,
+      opacity: 1,
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      filter: "none",
+      tint: null,
+      mask: null,
+      maskRadius: 0.1,
+    });
     expect(reports).toEqual([]);
     // Lenient for growth: an opacity out of range is drawn clamped, unreported.
     expect(readImage({ opacity: 3 }, report).opacity).toBe(1);
@@ -373,7 +384,12 @@ describe("crop geometry", () => {
 
 describe("drawing", () => {
   it("draws the asset with its crop and opacity, and a stand-in while it is missing", () => {
-    const model = { asset: ASSET, crop: { x: 1, y: 2, w: 3, h: 4 }, opacity: 0.5 };
+    const model = {
+      ...readImage({}, () => {}),
+      asset: ASSET,
+      crop: { x: 1, y: 2, w: 3, h: 4 },
+      opacity: 0.5,
+    };
     const ctx = createRecordingDrawContext();
     imageView.draw(model, ctx, { id: "e", w: 40, h: 30 });
     expect(ctx.calls.some((c) => c.op === "image")).toBe(true);

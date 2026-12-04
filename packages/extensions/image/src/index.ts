@@ -2,9 +2,10 @@
 
 // @galatsa/extension-image: the image extension with its editing part.
 // Importing PNG, JPEG, WebP and SVG files (the editor hands it files that are
-// dropped, pasted or picked), inserting, opacity, and cropping with a tool. A
-// viewer imports "@galatsa/extension-image/view". See
-// docs/adr/0012-images-and-assets.md.
+// dropped, pasted or picked), inserting, opacity, colour adjustments and
+// masks, and cropping with a tool. A viewer imports
+// "@galatsa/extension-image/view". See docs/adr/0012-images-and-assets.md and
+// docs/adr/0051-image-adjustments-and-masks.md.
 //
 // The asset's bytes are stored through the host's asset store before any
 // command runs; the host also makes the image's reduced versions there. A
@@ -30,7 +31,8 @@ import {
   setExt,
   yLookup,
 } from "@galatsa/core/ydoc";
-import { BACKGROUND_SLOT } from "@galatsa/extension-api";
+import { BACKGROUND_SLOT, isFillColor } from "@galatsa/extension-api";
+import { KIND_PATTERN, maskKinds, shapeKinds } from "@galatsa/extension-shape/view";
 import { backToFront, canTarget } from "@galatsa/extension-basics";
 import {
   buildFragment,
@@ -49,6 +51,7 @@ import {
   type FieldChange,
   type ImporterDefinition,
   type Notice,
+  type SelectOption,
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
@@ -62,12 +65,16 @@ import {
 } from "./crop.ts";
 import { imageFacts, sniffImage } from "./facts.ts";
 import {
+  ADJUSTMENT_KEYS,
   IMAGE_EXTENSION,
+  IMAGE_FILTERS,
   IMAGE_TYPE,
+  MAX_MASK_RADIUS,
   imageLabel,
   imageView,
   imageViewExtension,
   isCropRect,
+  maskKindOf,
   readImage,
   type ImageModel,
 } from "./view.ts";
@@ -92,6 +99,8 @@ export const IMAGE_INSERT = `${IMAGE_EXTENSION}/insert`;
 export const IMAGE_SET_STYLE = `${IMAGE_EXTENSION}/set-style`;
 export const IMAGE_CROP = `${IMAGE_EXTENSION}/crop`;
 export const IMAGE_CROP_RESET = `${IMAGE_EXTENSION}/crop-reset`;
+/** Sets the adjustments back to none: `{ ids }` (docs/adr/0051). */
+export const IMAGE_RESET_ADJUSTMENTS = `${IMAGE_EXTENSION}/reset-adjustments`;
 /** Uses images as backgrounds: `{ ids }` (docs/adr/0021). */
 export const IMAGE_USE_AS_BACKGROUND = `${IMAGE_EXTENSION}/use-as-background`;
 export const IMAGE_CROP_TOOL = `${IMAGE_EXTENSION}/crop-tool`;
@@ -165,6 +174,30 @@ function modelOf(ctx: Pick<CommandContext, "doc">, id: ElementId): ImageModel {
   return readImage(readData(ctx, id), () => {});
 }
 
+/** A slider for an amount from -1 to 1, in steps of a hundredth. */
+const AMOUNT = { kind: "range", min: -1, max: 1, step: 0.01, percent: true } as const;
+
+/** The mask kinds offered in quick mode: round and rounded (the rectangle, rounded by default). */
+const QUICK_MASKS: ReadonlySet<string> = new Set(["ellipse", "rect"]);
+
+/** The choices of mask: none, then the closed shape kinds. */
+function maskOptions(): SelectOption[] {
+  return [
+    { value: null, label: imageLabel("mask.none") },
+    ...maskKinds(shapeKinds).map((kind) => ({
+      value: kind.kind,
+      // Labels of its own (a label must be in the extension's own
+      // namespace); the rectangle is "rounded" unless set to 0. A test
+      // checks that every closed kind has one.
+      label: imageLabel(`mask.${kind.kind}` as Parameters<typeof imageLabel>[0]),
+      ...(QUICK_MASKS.has(kind.kind) ? {} : { advanced: true }),
+    })),
+  ];
+}
+
+const adjustments = imageLabel("section.adjustments");
+const maskSection = imageLabel("section.mask");
+
 export const imageEditing = defineElementEditing(imageView, {
   properties: [
     {
@@ -174,10 +207,76 @@ export const imageEditing = defineElementEditing(imageView, {
       get: (m) => m.opacity,
       command: IMAGE_SET_STYLE,
     },
+    {
+      key: "filter",
+      label: imageLabel("filter"),
+      quick: true,
+      section: adjustments,
+      control: {
+        kind: "select",
+        options: [
+          { value: "none", label: imageLabel("filter.none") },
+          { value: "grayscale", label: imageLabel("filter.grayscale") },
+          { value: "sepia", label: imageLabel("filter.sepia"), advanced: true },
+        ],
+      },
+      get: (m) => m.filter,
+      command: IMAGE_SET_STYLE,
+    },
+    {
+      key: "brightness",
+      label: imageLabel("brightness"),
+      section: adjustments,
+      control: AMOUNT,
+      get: (m) => m.brightness,
+      command: IMAGE_SET_STYLE,
+    },
+    {
+      key: "contrast",
+      label: imageLabel("contrast"),
+      section: adjustments,
+      control: AMOUNT,
+      get: (m) => m.contrast,
+      command: IMAGE_SET_STYLE,
+    },
+    {
+      key: "saturation",
+      label: imageLabel("saturation"),
+      section: adjustments,
+      control: AMOUNT,
+      get: (m) => m.saturation,
+      command: IMAGE_SET_STYLE,
+    },
+    {
+      key: "tint",
+      label: imageLabel("tint"),
+      section: adjustments,
+      control: { kind: "color", allowNone: true },
+      get: (m) => m.tint,
+      command: IMAGE_SET_STYLE,
+    },
+    {
+      key: "mask",
+      label: imageLabel("mask"),
+      quick: true,
+      section: maskSection,
+      control: { kind: "select", options: maskOptions() },
+      get: (m) => m.mask,
+      command: IMAGE_SET_STYLE,
+    },
+    {
+      key: "maskRadius",
+      label: imageLabel("mask-radius"),
+      section: maskSection,
+      control: { kind: "range", min: 0, max: MAX_MASK_RADIUS, step: 0.01, percent: true },
+      get: (m) => m.maskRadius,
+      applies: (m) => m.mask !== null && maskKindOf(m.mask)?.corners === true,
+      command: IMAGE_SET_STYLE,
+    },
   ],
   // "Show the whole image" as a button under the fields: before, nothing in
-  // the interface reached it (docs/adr/0026).
-  actions: [IMAGE_CROP_RESET],
+  // the interface reached it (docs/adr/0026). "Reset adjustments" beside it.
+  actions: [IMAGE_CROP_RESET, IMAGE_RESET_ADJUSTMENTS],
 });
 
 export interface InsertImageArgs {
@@ -234,27 +333,106 @@ function readFieldChange(args: unknown): FieldChange | undefined {
   return { ids, key, value: value as Json };
 }
 
+/** The keys `set-style` writes, and whether a value is one it writes for that key. */
+const STYLE_VALUES: { readonly [key: string]: (value: Json) => boolean } = {
+  opacity: (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1,
+  brightness: (v) => typeof v === "number" && Number.isFinite(v) && v >= -1 && v <= 1,
+  contrast: (v) => typeof v === "number" && Number.isFinite(v) && v >= -1 && v <= 1,
+  saturation: (v) => typeof v === "number" && Number.isFinite(v) && v >= -1 && v <= 1,
+  filter: (v) => (IMAGE_FILTERS as readonly Json[]).includes(v),
+  tint: (v) => v === null || isFillColor(v),
+  // Only kinds this version can draw as masks are written.
+  mask: (v) =>
+    v === null ||
+    (typeof v === "string" &&
+      KIND_PATTERN.test(v) &&
+      shapeKinds.kinds.get(v)?.closed === true),
+  maskRadius: (v) =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= MAX_MASK_RADIUS,
+};
+
+/** A model value as `set-style` compares it (colours in one case). */
+function styleValue(model: ImageModel, key: string): Json {
+  const value = (model as unknown as Record<string, Json>)[key] ?? null;
+  return typeof value === "string" && value.startsWith("#") ? value.toLowerCase() : value;
+}
+
+function sameStyle(model: ImageModel, key: string, value: Json): boolean {
+  const v =
+    typeof value === "string" && value.startsWith("#") ? value.toLowerCase() : value;
+  return styleValue(model, key) === v;
+}
+
+/**
+ * Sets one style value of the images (`FieldChange`): opacity, an
+ * adjustment, the mask or its rounding. One undo step.
+ */
 const setStyle = defineCommand<unknown, void>({
   name: "set-style",
   label: imageLabel("set-style"),
   undoLabel: imageLabel("set-style.step"),
   enabled(ctx, args) {
     const change = readFieldChange(args);
-    if (change?.key !== "opacity") return false;
-    const v = change.value;
-    if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) return false;
+    if (change === undefined || !Object.hasOwn(STYLE_VALUES, change.key)) return false;
+    if (!STYLE_VALUES[change.key]!(change.value)) return false;
     const r = resolve(ctx);
     return (
       change.ids.length > 0 &&
       change.ids.every((id) => editableImage(ctx, r, id)) &&
-      change.ids.some((id) => modelOf(ctx, id).opacity !== v)
+      change.ids.some((id) => !sameStyle(modelOf(ctx, id), change.key, change.value))
     );
   },
   execute(ctx, args) {
     const change = readFieldChange(args)!;
     for (const id of change.ids)
-      if (modelOf(ctx, id).opacity !== change.value)
-        updateElementData(ctx, id, { opacity: change.value });
+      if (!sameStyle(modelOf(ctx, id), change.key, change.value))
+        updateElementData(ctx, id, { [change.key]: change.value });
+  },
+});
+
+/** The values of the adjustments when there are none. */
+const NO_ADJUSTMENTS: { readonly [key: string]: Json } = {
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  filter: "none",
+  tint: null,
+};
+
+function hasAdjustments(model: ImageModel): boolean {
+  return ADJUSTMENT_KEYS.some((key) => styleValue(model, key) !== NO_ADJUSTMENTS[key]);
+}
+
+function readIds(args: unknown): readonly ElementId[] | undefined {
+  if (args === null || typeof args !== "object") return undefined;
+  const ids = (args as { ids?: unknown }).ids;
+  return Array.isArray(ids) && ids.every((id) => typeof id === "string")
+    ? (ids as ElementId[])
+    : undefined;
+}
+
+/**
+ * Sets the adjustments of the images back to none (the mask, the crop and
+ * the opacity stay). One undo step; refused when none of them has any.
+ */
+const resetAdjustments = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
+  name: "reset-adjustments",
+  label: imageLabel("reset-adjustments"),
+  undoLabel: imageLabel("reset-adjustments.step"),
+  quick: true,
+  enabled(ctx, args) {
+    const ids = readIds(args);
+    if (ids === undefined || ids.length === 0) return false;
+    const r = resolve(ctx);
+    return (
+      ids.every((id) => editableImage(ctx, r, id)) &&
+      ids.some((id) => hasAdjustments(modelOf(ctx, id)))
+    );
+  },
+  execute(ctx, args) {
+    for (const id of readIds(args)!)
+      if (hasAdjustments(modelOf(ctx, id)))
+        updateElementData(ctx, id, { ...NO_ADJUSTMENTS });
   },
 });
 
@@ -507,7 +685,7 @@ export const imageExtension: EditExtension = defineEditExtension({
   view: imageViewExtension,
   contributes: {
     elementTypes: [imageEditing],
-    commands: [insertImage, setStyle, crop, cropReset, useAsBackground],
+    commands: [insertImage, setStyle, crop, cropReset, resetAdjustments, useAsBackground],
     tools: [
       cropTool({
         name: "crop-tool",

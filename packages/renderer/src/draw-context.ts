@@ -7,10 +7,12 @@
 // its size on screen.
 
 import type { Rect } from "@galatsa/core";
+import { isColorMatrix } from "@galatsa/extension-api";
 import type {
   DetailLevel,
   Fill,
   DrawContext,
+  ImageDrawOptions,
   ImageState,
   Label,
   Path,
@@ -202,7 +204,7 @@ export class CanvasDrawContext implements DrawContext {
     });
   }
 
-  drawImage(asset: string, dest: Rect, options?: { readonly crop?: Rect }): ImageState {
+  drawImage(asset: string, dest: Rect, options?: ImageDrawOptions): ImageState {
     const env = this.#env;
     if (!env.images || !(dest.w > 0) || !(dest.h > 0)) return "missing";
     const natural = env.imageSize(asset);
@@ -218,7 +220,12 @@ export class CanvasDrawContext implements DrawContext {
         ? Math.max(shownW / (crop?.w ?? naturalW), shownH / (crop?.h ?? naturalH)) *
           naturalW
         : shownW;
-    const picked = env.images.pick(asset, pixels);
+    const matrix = options?.colorMatrix;
+    const picked = env.images.pick(
+      asset,
+      pixels,
+      matrix !== undefined && isColorMatrix(matrix) ? matrix : undefined,
+    );
     this.counters.images++;
     if (picked.state !== "drawn") {
       this.counters.imagesIncomplete = true;
