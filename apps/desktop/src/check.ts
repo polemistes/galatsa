@@ -27,8 +27,8 @@
 // - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
 //   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
 // - adjust: an image file made black and white (docs/adr/0051) is grey on
-//   the canvas once its version with the colour matrix is made, in the
-//   worker where the web view allows one (which is told).
+//   the canvas once its version with the colour matrix is made (where it
+//   was made, the worker or at once, is told).
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
@@ -317,10 +317,13 @@ async function adjust(app: EditorApp): Promise<Record<string, unknown>> {
   c2.drawImage(el, 0, 0);
   const pixel = [...c2.getImageData(el.width / 2, el.height / 2, 1, 1).data];
   const [r, g, bl] = pixel as [number, number, number];
-  // Red made grey: 0.2126 of the red, about 54 of 255 (a JPEG's red is near).
-  const grey = Math.abs(r - g) <= 3 && Math.abs(g - bl) <= 3 && r > 30 && r < 90;
+  // #ef4444 made grey with the Rec. 709 weights: 0.2126 * 239 + 0.7152 * 68
+  // + 0.0722 * 68, about 104 (a JPEG's red is near).
+  const grey = Math.abs(r - g) <= 3 && Math.abs(g - bl) <= 3 && Math.abs(r - 104) <= 8;
   return {
-    ok: set.ok && settled && grey && (images?.stats.adjusts ?? 0) >= 1,
+    // A small version is made at once without the worker, so whether the
+    // worker was used is told, not required.
+    ok: set.ok && settled && grey,
     settled,
     pixel,
     adjuster: images?.adjusterKind ?? null,
