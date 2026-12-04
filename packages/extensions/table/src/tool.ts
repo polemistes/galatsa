@@ -179,6 +179,17 @@ export function tableTool(
       let picked: { kind: "row" | "col"; id: string } | null = null;
       let drag: Drag | null = null;
       let press: CellPress | null = null;
+      /**
+       * The cell last seen edited in the open table: a press on the canvas
+       * ends the editing before the tool hears of it, and Shift+click picks
+       * from that cell.
+       */
+      let lastEdited: string | null = null;
+      const noteEdited = (): void => {
+        const editing = services().text.current();
+        if (editing !== null && editing.id === open && editing.part !== undefined)
+          lastEdited = editing.part;
+      };
       /** The cells picked in the open table, if any. */
       const pickedCells = (): { anchor: string; focus: string } | null => {
         const parts = services().parts.get();
@@ -366,11 +377,9 @@ export function tableTool(
             const part = rawPartAt(o, local);
             picked = null;
             if (part === null) return;
-            // With Shift: from the first cell picked, or the cell being edited, to this one.
-            const editing = services().text.current();
-            const from =
-              pickedCells()?.anchor ??
-              (editing?.id === o.id && editing.part !== undefined ? editing.part : null);
+            // With Shift: from the first cell picked, or the cell edited, to this one.
+            noteEdited();
+            const from = pickedCells()?.anchor ?? lastEdited;
             if (event.modifiers.shift && from !== null) {
               pickCells(from, part);
               return;
@@ -384,6 +393,7 @@ export function tableTool(
           if (hit !== null && isTable(hit) && read(hit) !== null) {
             open = hit;
             picked = null;
+            lastEdited = null;
             services().selection.set([hit]);
             session.requestOverlay();
             return;
@@ -391,6 +401,7 @@ export function tableTool(
           session.done();
         },
         pointerMove(event) {
+          noteEdited();
           if (draw !== null) {
             const env = session.environment();
             draw.to = pointIn(env.services.scene, event, draw.parent);

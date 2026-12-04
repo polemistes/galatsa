@@ -261,7 +261,10 @@ describe("merged cells", () => {
   const lines = (prefix: string, n: number) =>
     map(
       Object.fromEntries(
-        Array.from({ length: n }, (_, i) => [`${prefix}${i}`, { order: `a${i}`, size: 1 }]),
+        Array.from({ length: n }, (_, i) => [
+          `${prefix}${i}`,
+          { order: `a${i}`, size: 1 },
+        ]),
       ),
     );
 

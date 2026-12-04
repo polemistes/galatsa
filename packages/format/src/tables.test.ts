@@ -55,7 +55,10 @@ describe("tables", () => {
         headerRow: true,
         border: { color: "#1e293b", width: 1.5 },
         fill: null,
-        merges: { $y: "map", entries: { m1: { r0: "ra", c0: "ca", r1: "rb", c1: "ca" } } },
+        merges: {
+          $y: "map",
+          entries: { m1: { r0: "ra", c0: "ca", r1: "rb", c1: "ca" } },
+        },
       },
     });
     edit(doc, () => {

@@ -262,6 +262,7 @@ const clear = defineCommand<unknown, void>({
   name: "clear",
   label: tableLabel("clear"),
   undoLabel: tableLabel("clear.step"),
+  quick: true,
   selectionMenu: { group: "table" },
   enabled(ctx, args) {
     const t = targetOf(ctx, args);
@@ -362,6 +363,7 @@ const pasteCells = defineCommand<unknown, void>({
   name: "paste-cells",
   label: tableLabel("paste"),
   undoLabel: tableLabel("paste.step"),
+  quick: true,
   internal: true,
   enabled: (ctx, args) => readPaste(ctx, args) !== null,
   execute(ctx, args) {

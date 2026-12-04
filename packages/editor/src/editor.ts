@@ -1391,7 +1391,7 @@ export class Editor {
       // table copied in a spreadsheet, pasted into a table's cells), then an
       // importer that reads it (a new table), and only then the files on the
       // clipboard (a spreadsheet puts a picture of the cells there too).
-      const paste = { text: content.text, html: content.html };
+      const paste = { text: content.text, html: content.html ?? null };
       if (paste.text !== null || paste.html !== null) {
         if (this.#pasteIntoParts(paste)) return true;
         if (this.#pasteAsImport(paste, at)) return true;
