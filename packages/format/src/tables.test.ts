@@ -3,7 +3,8 @@
 // Save and open give the same document with tables (docs/adr/0048-tables.md):
 // rows and columns as shared maps of {order, size}, cells as shared rich
 // text in a shared map, the format and the stored line breaking as shared
-// maps, and the table's own keys. The format needs nothing new for them:
+// maps, the merged cells as a shared map of corners (docs/adr/0049), and
+// the table's own keys. The format needs nothing new for them:
 // nested shared types are part of it (docs/adr/0001, section 3.4).
 
 import { buildSampleDocument } from "@galatsa/core/testing";
@@ -54,6 +55,10 @@ describe("tables", () => {
         headerRow: true,
         border: { color: "#1e293b", width: 1.5 },
         fill: null,
+        merges: {
+          $y: "map",
+          entries: { m1: { r0: "ra", c0: "ca", r1: "rb", c1: "ca" } },
+        },
       },
     });
     edit(doc, () => {
@@ -76,6 +81,10 @@ describe("tables", () => {
         "rb:ca": { $y: "text", delta: [{ insert: "\n" }] },
         "rb:cb": { $y: "text", delta: [{ insert: "\n" }] },
       },
+    });
+    expect(data["merges"]).toEqual({
+      $y: "map",
+      entries: { m1: { r0: "ra", c0: "ca", r1: "rb", c1: "ca" } },
     });
     expect(read.mergeIdentityKept).toBe(true);
     // Saving what was read gives the same document.json and the same Yjs state.

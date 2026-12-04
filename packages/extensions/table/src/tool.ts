@@ -7,7 +7,11 @@
 // each column and beside each row: drag a tab to move the row or column, or
 // click it to pick it, and Delete removes it; drag a line between two
 // columns to share their width differently. A click in a cell edits its
-// text; a click outside the table ends the tool. Each change is one command.
+// text; a drag from one cell to another, or a click with Shift, picks the
+// cells between (docs/adr/0049-table-paste.md): Delete empties them, the
+// arrow keys move the pick (with Shift, its far corner), Enter edits the
+// first, Escape lets them go, and merging, splitting and pasting act on
+// them. A click outside the table ends the tool. Each change is one command.
 
 import type { ElementId, Point } from "@galatsa/core";
 import {
@@ -24,10 +28,13 @@ import {
 import { drawingParent, pointIn } from "@galatsa/extension-select";
 import { scaleAt } from "@galatsa/extension-text";
 import { LINE_HEIGHT } from "@galatsa/extension-text/view";
+import { rangeBetween, type CellRange } from "./cells.ts";
 import {
-  cellAt,
+  anchorOf,
+  cellBox,
   cellKey,
   columnWidths,
+  indexAt,
   tableGeometry,
   tableLabel,
   tableView,
@@ -88,6 +95,18 @@ export interface TableToolCommands {
   readonly moveRow: string;
   readonly moveCol: string;
   readonly setWidths: string;
+  readonly clear: string;
+  readonly merge: string;
+  readonly split: string;
+}
+
+/** A press in a cell: a click edits it, a drag to another cell picks the cells between. */
+interface CellPress {
+  readonly start: ToolPointerEvent;
+  /** The cell pressed (itself, not the merged cell it is in). */
+  readonly part: string;
+  /** The pointer reached another cell: the cells are being picked. */
+  picking: boolean;
 }
 
 export function tableTool(
@@ -109,6 +128,9 @@ export function tableTool(
       commands.setWidths,
       commands.removeRow,
       commands.removeCol,
+      commands.clear,
+      commands.merge,
+      commands.split,
     ],
     start(session) {
       const services = () => session.environment().services;
@@ -156,6 +178,36 @@ export function tableTool(
       let open: ElementId | null = selectedTable();
       let picked: { kind: "row" | "col"; id: string } | null = null;
       let drag: Drag | null = null;
+      let press: CellPress | null = null;
+      /**
+       * The cell last seen edited in the open table: a press on the canvas
+       * ends the editing before the tool hears of it, and Shift+click picks
+       * from that cell.
+       */
+      let lastEdited: string | null = null;
+      const noteEdited = (): void => {
+        const editing = services().text.current();
+        if (editing !== null && editing.id === open && editing.part !== undefined)
+          lastEdited = editing.part;
+      };
+      /** The cells picked in the open table, if any. */
+      const pickedCells = (): { anchor: string; focus: string } | null => {
+        const parts = services().parts.get();
+        return parts !== null && parts.id === open ? parts : null;
+      };
+      const pickCells = (anchor: string, focus: string): void => {
+        if (open === null) return;
+        picked = null;
+        services().parts.set({ id: open, anchor, focus });
+        session.requestOverlay();
+      };
+      /** The cell itself at a point of the open table (not the merged cell it is in). */
+      const rawPartAt = (o: Open, local: Point): string | null => {
+        const at = indexAt(o.geometry, local.x, local.y);
+        const row = at === null ? undefined : o.model.rows[at.r];
+        const col = at === null ? undefined : o.model.cols[at.c];
+        return row && col ? cellKey(row.id, col.id) : null;
+      };
       let draw: {
         start: ToolPointerEvent;
         parent: ElementId | null;
@@ -311,6 +363,7 @@ export function tableTool(
           const hold = holdAt(o, local);
           if (hold !== null) {
             drag = { hold, start: event, local, moved: false };
+            if (pickedCells() !== null) services().parts.set(null);
             session.requestOverlay();
             return;
           }
@@ -321,9 +374,17 @@ export function tableTool(
             local.y >= 0 &&
             local.y <= geometry.height
           ) {
-            const cell = cellAt(o.model, geometry, local.x, local.y);
+            const part = rawPartAt(o, local);
             picked = null;
-            if (cell !== null) session.editText(o.id, cellKey(cell.row, cell.col));
+            if (part === null) return;
+            // With Shift: from the first cell picked, or the cell edited, to this one.
+            noteEdited();
+            const from = pickedCells()?.anchor ?? lastEdited;
+            if (event.modifiers.shift && from !== null) {
+              pickCells(from, part);
+              return;
+            }
+            press = { start: event, part, picking: false };
             session.requestOverlay();
             return;
           }
@@ -332,6 +393,7 @@ export function tableTool(
           if (hit !== null && isTable(hit) && read(hit) !== null) {
             open = hit;
             picked = null;
+            lastEdited = null;
             services().selection.set([hit]);
             session.requestOverlay();
             return;
@@ -339,10 +401,20 @@ export function tableTool(
           session.done();
         },
         pointerMove(event) {
+          noteEdited();
           if (draw !== null) {
             const env = session.environment();
             draw.to = pointIn(env.services.scene, event, draw.parent);
             session.requestOverlay();
+            return;
+          }
+          if (press !== null && open !== null) {
+            const o = read(open);
+            const part = o === null ? null : rawPartAt(o, toLocal(o, event.world));
+            if (part !== null && (press.picking || part !== press.part)) {
+              press.picking = true;
+              pickCells(press.part, part);
+            }
             return;
           }
           if (drag === null || open === null) {
@@ -386,6 +458,21 @@ export function tableTool(
             );
             return;
           }
+          if (press !== null) {
+            const p = press;
+            press = null;
+            if (!p.picking && open !== null) {
+              // A click: edit the cell (the merged cell it is in).
+              const o = read(open);
+              const [row, col] = p.part.split(":");
+              if (o !== null && row !== undefined && col !== undefined) {
+                const a = anchorOf(o.model, row, col);
+                session.editText(o.id, cellKey(a.row, a.col));
+              }
+            }
+            session.requestOverlay();
+            return;
+          }
           if (drag === null || open === null) return;
           const d = drag;
           drag = null;
@@ -396,17 +483,44 @@ export function tableTool(
         pointerCancel() {
           draw = null;
           drag = null;
+          press = null;
           session.requestOverlay();
         },
         keyDown(event) {
           if (event.key === "Escape") {
-            if (drag !== null || draw !== null) {
+            if (drag !== null || draw !== null || press !== null) {
               drag = null;
               draw = null;
+              press = null;
             } else if (picked !== null) picked = null;
+            else if (pickedCells() !== null) services().parts.set(null);
             else session.done();
             session.requestOverlay();
             return true;
+          }
+          const cells = pickedCells();
+          if (cells !== null && open !== null && picked === null) {
+            const o = read(open);
+            if (o === null) return false;
+            if (event.key === "Delete" || event.key === "Backspace") {
+              session.run(commands.clear, { id: open, ...cells });
+              return true;
+            }
+            if (event.key === "Enter") {
+              const range = rangeBetween(o.model, cells.anchor, cells.focus);
+              const row = range && o.model.rows[range.r0];
+              const col = range && o.model.cols[range.c0];
+              if (row && col) session.editText(open, cellKey(row.id, col.id), "end");
+              return true;
+            }
+            const step = ARROWS[event.key];
+            if (step !== undefined && !event.modifiers.mod && !event.modifiers.alt) {
+              const moved = stepPart(o.model, cells.focus, step);
+              if (moved !== null)
+                if (event.modifiers.shift) pickCells(cells.anchor, moved);
+                else pickCells(moved, moved);
+              return true;
+            }
           }
           if (
             (event.key === "Delete" || event.key === "Backspace") &&
@@ -442,11 +556,15 @@ export function tableTool(
           }
           const o = open === null ? null : read(open);
           if (o === null) return;
-          drawOpen(ctx, o, picked, drag, px(), toWorld, dropIndex, draggedWidths);
+          const cells = pickedCells();
+          const range =
+            cells === null ? null : rangeBetween(o.model, cells.anchor, cells.focus);
+          drawOpen(ctx, o, picked, drag, px(), toWorld, dropIndex, draggedWidths, range);
         },
         stop() {
           draw = null;
           drag = null;
+          press = null;
           picked = null;
         },
       };
@@ -475,6 +593,38 @@ function drawBox(ctx: DrawContext, a: Point, b: Point, px: number): void {
   ctx.stroke(path, { color: ACCENT, width: px, dash: [4 * px, 3 * px] });
 }
 
+/** The arrow keys, as steps in rows and columns. */
+const ARROWS: Readonly<Record<string, { readonly dr: number; readonly dc: number }>> = {
+  ArrowUp: { dr: -1, dc: 0 },
+  ArrowDown: { dr: 1, dc: 0 },
+  ArrowLeft: { dr: 0, dc: -1 },
+  ArrowRight: { dr: 0, dc: 1 },
+};
+
+/**
+ * The cell a step away from a cell, past the edge of the merged cell it is
+ * in; null at the table's edge.
+ */
+function stepPart(
+  model: TableModel,
+  part: string,
+  step: { readonly dr: number; readonly dc: number },
+): string | null {
+  const [row, col] = part.split(":");
+  let r = model.rows.findIndex((x) => x.id === row);
+  let c = model.cols.findIndex((x) => x.id === col);
+  if (r < 0 || c < 0) return null;
+  const range = rangeBetween(model, part, part);
+  if (range === null) return null;
+  if (step.dr < 0) r = range.r0 - 1;
+  if (step.dr > 0) r = range.r1 + 1;
+  if (step.dc < 0) c = range.c0 - 1;
+  if (step.dc > 0) c = range.c1 + 1;
+  const nextRow = model.rows[r];
+  const nextCol = model.cols[c];
+  return nextRow && nextCol ? cellKey(nextRow.id, nextCol.id) : null;
+}
+
 function drawOpen(
   ctx: DrawContext,
   o: Open,
@@ -484,6 +634,7 @@ function drawOpen(
   toWorld: (o: Open, local: Point) => Point,
   dropIndex: (o: Open, d: Drag) => number,
   draggedWidths: (o: Open, index: number, x: number) => number[],
+  range: CellRange | null,
 ): void {
   const { xs, ys, height } = o.geometry;
   const tab = TAB_PX * px;
@@ -497,6 +648,15 @@ function drawOpen(
     ]);
   const width = xs[xs.length - 1]!;
   ctx.stroke(rect(0, 0, width, height), { color: ACCENT, width: px });
+  if (range !== null) {
+    // The cells picked: shaded, and outlined.
+    const a = cellBox(o.model, o.geometry, range.r0, range.c0);
+    const x1 = xs[range.c1 + 1]!;
+    const y1 = ys[range.r1 + 1]!;
+    const box = rect(a.x, a.y, x1 - a.x, y1 - a.y);
+    ctx.fill(box, "#2563eb22");
+    ctx.stroke(box, { color: ACCENT, width: 2 * px });
+  }
   o.model.cols.forEach((c, i) => {
     const on = picked?.kind === "col" && picked.id === c.id;
     const r = rect(xs[i]! + px, -tab, xs[i + 1]! - xs[i]! - 2 * px, tab - gap);

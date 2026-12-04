@@ -17,6 +17,11 @@
       "@galatsa/source": "./src/view.ts",
       "types": "./dist/view.d.ts",
       "default": "./dist/view.js"
+    },
+    "./tabular": {
+      "@galatsa/source": "./src/tabular.ts",
+      "types": "./dist/tabular.d.ts",
+      "default": "./dist/tabular.js"
     }
   },
   "sideEffects": false,
@@ -28,6 +33,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "vitest": "catalog:"
   },
   "dependencies": {

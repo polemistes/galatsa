@@ -3,7 +3,7 @@
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
 // with a radial fill, every kind of shape, a text in serif italic and Greek,
-// a table with a header row, an image file) and the canvas's gradient background, exported as PNG and
+// a table with a header row and merged cells, an image file) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
 // a threshold, and its text is text. Runs in the "chromium",
 // "editor-firefox" and "editor-webkit" projects.
@@ -228,7 +228,10 @@ async function scene(page: Page): Promise<void> {
     cells: [
       ["Frukt", "Pris", "Antall"],
       ["Blåbær", "49", "2"],
+      ["Sum over to celler", "", "2"],
     ],
+    // Two cells merged: no line between them (docs/adr/0049-table-paste.md).
+    merges: [{ row: 2, col: 0, rows: 1, cols: 2 }],
   })) as string;
   await run(page, "galatsa.table/set", { ids: [table], key: "fill", value: "#fefce8" });
   // An image file: a small picture of four colours, inside the bracket frame.

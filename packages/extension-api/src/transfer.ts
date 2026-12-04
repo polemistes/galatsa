@@ -107,6 +107,12 @@ export interface ImportContext extends TransferContext {
    * (an image no larger than half of it, say). Absent without a view.
    */
   readonly view?: Rect;
+  /**
+   * Since 1.27. The camera's zoom when the import started (CSS pixels per
+   * world unit), so text comes in at a size that reads in the view. Absent
+   * without a view.
+   */
+  readonly zoom?: number;
 }
 
 /**
@@ -118,6 +124,16 @@ export interface ImportContext extends TransferContext {
 export interface ImportResult {
   readonly fragment: Fragment;
   readonly notices: readonly Notice[];
+}
+
+/**
+ * Since 1.27. What a paste from another program brings: its plain text and
+ * its HTML, each null where the clipboard has none. The HTML is foreign
+ * content: read it as text, never hand it to the page.
+ */
+export interface PastedContent {
+  readonly text: string | null;
+  readonly html: string | null;
 }
 
 export interface ImporterDefinition {
@@ -135,6 +151,14 @@ export interface ImporterDefinition {
   sniff?(head: Uint8Array): boolean;
   /** Reads the file. Rejects with CancelledError when cancelled. */
   read(source: ImportSource, context: ImportContext): Promise<ImportResult>;
+  /**
+   * Since 1.27. Reads what another program put on the clipboard, pasted on
+   * the canvas: a result where the importer takes it (a table copied in a
+   * spreadsheet), null where it does not. The editor asks the importers in
+   * activation order, before it imports files on the clipboard, and pastes
+   * the first result as an import's.
+   */
+  readPaste?(paste: PastedContent, context: ImportContext): ImportResult | null;
 }
 
 // ---------------------------------------------------------------------------

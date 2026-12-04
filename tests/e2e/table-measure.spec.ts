@@ -16,7 +16,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?lang=en&scene=empty`;
-const ROWS = 30;
+// MEASURE_ROWS measures a larger table by hand (300 rows for the limit of docs/adr/0049).
+const ROWS = Number(process.env["MEASURE_ROWS"] ?? 30);
 const COLS = 10;
 /** The benchmark's frame target (bench/src/stats.ts): work for a frame at 60 Hz. */
 const FRAME_MS = 16.7;

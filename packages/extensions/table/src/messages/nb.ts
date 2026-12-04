@@ -41,4 +41,18 @@ export default {
   "border-width": "Tykkelse på kantlinjer",
   open: "Rediger tabell",
   "section.look": "Utseende",
+  merge: "Slå sammen celler",
+  "merge.step": "sammenslåing av celler",
+  split: "Del celler",
+  "split.step": "deling av celler",
+  clear: "Tøm celler",
+  "clear.step": "tømming av celler",
+  paste: "Lim inn celler",
+  "paste.step": "innliming av celler",
+  "paste.cut": "Tabellen kan ha høyst {count} celler. Resten ble ikke limt inn.",
+  "import.csv": "Tabell fra CSV-fil",
+  "import.csv.type": "Kommadelt eller tabulatordelt tekst",
+  "import.paste": "Tabell fra utklippstavla",
+  "import.cut":
+    "Tabellen kan ha høyst {count} celler. Bare de første {rows} radene ble tatt med.",
 };

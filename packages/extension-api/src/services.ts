@@ -180,6 +180,27 @@ export interface TextLayoutResult {
   readonly stored: Json | null;
 }
 
+/**
+ * Since 1.27. Parts of one element picked together, from the part the
+ * picking started at (`anchor`) to the one it reached (`focus`): a range of a
+ * table's cells. What lies between is the element type's to say.
+ */
+export interface PartSelection {
+  readonly id: ElementId;
+  readonly anchor: string;
+  readonly focus: string;
+}
+
+/**
+ * Since 1.27. The parts picked in an element. Picking parts of one element
+ * leaves it the only element selected; the editor forgets the parts when the
+ * selection or the tool changes.
+ */
+export interface PartSelectionService {
+  get(): PartSelection | null;
+  set(selection: PartSelection | null): void;
+}
+
 /** How an element is drawn during a gesture, instead of what the document says. */
 export interface ElementPreview {
   /** Position in the element's parent space. */
@@ -386,6 +407,8 @@ export interface EditorServices {
   readonly guides: GuideService;
   /** Since 1.19. */
   readonly exports: ExportService;
+  /** Since 1.27. */
+  readonly parts: PartSelectionService;
 }
 
 /**

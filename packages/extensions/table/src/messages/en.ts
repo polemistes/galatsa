@@ -43,4 +43,18 @@ export default {
   "border-width": "Border width",
   open: "Edit table",
   "section.look": "Look",
+  merge: "Merge cells",
+  "merge.step": "merging cells",
+  split: "Split cells",
+  "split.step": "splitting cells",
+  clear: "Clear cells",
+  "clear.step": "clearing cells",
+  paste: "Paste cells",
+  "paste.step": "pasting cells",
+  "paste.cut": "A table can have at most {count} cells. The rest was not pasted.",
+  "import.csv": "Table from a CSV file",
+  "import.csv.type": "Comma- or tab-separated text",
+  "import.paste": "Table from the clipboard",
+  "import.cut":
+    "A table can have at most {count} cells. Only the first {rows} rows were taken.",
 } satisfies Record<keyof typeof nb, string>;

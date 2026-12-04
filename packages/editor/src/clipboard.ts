@@ -89,6 +89,11 @@ export interface ClipboardContent {
   readonly problem: ClipboardProblem | null;
   /** Plain text that is not the program's (text from another program), or null. */
   readonly text: string | null;
+  /**
+   * HTML from another program (a table copied in a spreadsheet), or null.
+   * Foreign content: read as text by those it is handed to (docs/adr/0049).
+   */
+  readonly html: string | null;
   /** Files (an image copied in another program); the editor imports them (import.ts). */
   readonly files: readonly ClipboardFile[];
 }
@@ -226,13 +231,14 @@ export interface ClipboardSource {
 
 /** What a text read from the clipboard holds (the asynchronous clipboard gives plain text only). */
 export function readClipboardText(text: string): ClipboardContent {
-  return contentOf(decodeEnvelope(text), text, []);
+  return contentOf(decodeEnvelope(text), text, [], null);
 }
 
 function contentOf(
   decoded: Decoded,
   text: string | null,
   files: readonly ClipboardFile[],
+  html: string | null,
 ): ClipboardContent {
   if (decoded.kind === "fragment")
     return {
@@ -240,6 +246,7 @@ function contentOf(
       origin: decoded.origin,
       problem: null,
       text: null,
+      html: null,
       files,
     };
   if (decoded.kind === "problem")
@@ -248,6 +255,7 @@ function contentOf(
       origin: null,
       problem: decoded.problem,
       text: null,
+      html: null,
       files,
     };
   return {
@@ -255,6 +263,8 @@ function contentOf(
     origin: null,
     problem: null,
     text: text === "" ? null : text,
+    // Beyond the limit of what is read as text, HTML is not read at all.
+    html: html === null || html === "" || html.length > MAX_CLIPBOARD_TEXT ? null : html,
     files,
   };
 }
@@ -264,12 +274,18 @@ export function readClipboard(source: ClipboardSource): ClipboardContent {
   const types = [...source.types];
   const files = source.files ? Array.from(source.files) : [];
   const text = types.includes("text/plain") ? source.getData("text/plain") : null;
+  const html = types.includes("text/html") ? source.getData("text/html") : null;
   if (types.includes(FRAGMENT_MIME)) {
     const decoded = decodeEnvelope(source.getData(FRAGMENT_MIME));
     // The program's own type holds nothing but an envelope.
-    if (decoded.kind !== "text") return contentOf(decoded, null, files);
+    if (decoded.kind !== "text") return contentOf(decoded, null, files, null);
   }
-  return contentOf(text === null ? { kind: "text" } : decodeEnvelope(text), text, files);
+  return contentOf(
+    text === null ? { kind: "text" } : decodeEnvelope(text),
+    text,
+    files,
+    html,
+  );
 }
 
 /**

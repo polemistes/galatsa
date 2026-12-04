@@ -7,7 +7,10 @@ table tool from the Insert menu draws a table and edits its first cell;
 typed text goes into the cell; Tab goes on from cell to cell and makes a new
 row after the last; Shift+Tab goes back; the arrow keys go on at the edge
 of a cell's text; Ctrl+Z takes back the typing in a cell, and the table's
-height with it; Escape ends editing and the table stays.
+height with it; Escape ends editing and the table stays. Then a real paste
+(docs/adr/0049-table-paste.md): the clipboard holds cells as a spreadsheet
+puts them there, HTML and tab-separated text, and Ctrl+V in a cell pastes
+them from that cell on, the table growing.
 
 It uses the window, server and event loop of editor_check.py. Run it without
 a visible window, from the repository root:
@@ -25,6 +28,7 @@ import sys
 # Importing editor_check would otherwise leave a __pycache__ folder here.
 sys.dont_write_bytecode = True
 import editor_check as base  # noqa: E402
+from gi.repository import GLib  # noqa: E402 (GTK 4, picked by editor_check)
 
 base.PORT = int(os.environ.get("E2E_WEB_PORT", "5198"))
 base.URL = f"http://localhost:{base.PORT}/?scene=empty&lang=en"
@@ -156,6 +160,34 @@ def scenario():
     yield ("wait", 300)
     state = yield ("probe",)
     assert state["editing"] is None and len(state["tables"]) == 1, state
+    # A click in the first cell edits it (the table tool is still on).
+    yield at(WIDTH * 0.15 + 20, HEIGHT * 0.3 + 6)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["focused"], state
+    # Cells on the clipboard, as a spreadsheet puts them there.
+    from gi.repository import Gdk  # noqa: PLC0415 (GTK 4, loaded by editor_check)
+
+    html = "<table><tr><td>Å</td><td><b>ø</b></td><td>x</td><td>y</td></tr>"
+    html += "<tr><td>1</td><td>2</td><td>3</td><td>4</td></tr></table>"
+    text = "Å\tø\tx\ty\n1\t2\t3\t4\n"
+    providers = [
+        Gdk.ContentProvider.new_for_bytes("text/html", GLib.Bytes.new(html.encode())),
+        Gdk.ContentProvider.new_for_bytes(
+            "text/plain;charset=utf-8", GLib.Bytes.new(text.encode())
+        ),
+    ]
+    Gdk.Display.get_default().get_clipboard().set_content(
+        Gdk.ContentProvider.new_union(providers)
+    )
+    yield ("wait", 200)
+    yield ("xdo", ["key", "ctrl+v"])
+    yield ("wait", 600)
+    state = yield ("probe",)
+    texts = state["tables"][0]["texts"]
+    assert texts[0] == ["Å", "ø", "x", "y"], state
+    assert texts[1][:4] == ["1", "2", "3", "4"], state
 
 
 base.scenario = scenario
