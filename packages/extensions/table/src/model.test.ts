@@ -9,11 +9,15 @@ import type { ElementData } from "@galatsa/core";
 import { NO_SETTINGS } from "@galatsa/extension-api";
 import {
   DEFAULT_BORDER_COLOR,
+  anchorOf,
   cellAlign,
   cellText,
   cellVAlign,
   columnWidths,
   formatOf,
+  isCovered,
+  mergeOf,
+  overlaps,
   readTable,
 } from "./model.ts";
 
@@ -170,7 +174,14 @@ function junk(next: () => number, depth = 0): unknown {
         Math.floor(next() * 8)
       ];
     case 4:
-      return { order: junk(next, depth + 1), size: junk(next, depth + 1) };
+      return next() < 0.5
+        ? { order: junk(next, depth + 1), size: junk(next, depth + 1) }
+        : {
+            r0: ["r1", "r2", "x"][Math.floor(next() * 3)],
+            c0: ["c1", "c2", 3][Math.floor(next() * 3)],
+            r1: ["r1", "r2"][Math.floor(next() * 2)],
+            c1: junk(next, depth + 1),
+          };
     case 5:
       return text(String(next()));
     case 6:
@@ -188,7 +199,9 @@ function junk(next: () => number, depth = 0): unknown {
             "r1:c1/valign",
             "bad key",
             "a:b/c",
-          ][Math.floor(next() * 8)]!
+            "m1",
+            "m2",
+          ][Math.floor(next() * 10)]!
         ] = junk(next, depth + 1);
       return map(entries);
     }
@@ -219,6 +232,7 @@ describe("the reader is total", () => {
       "headerRow",
       "border",
       "fill",
+      "merges",
       "other",
     ];
     for (let i = 0; i < 3000; i++) {
@@ -232,6 +246,59 @@ describe("the reader is total", () => {
       for (const w of columnWidths(model, 100)) expect(Number.isFinite(w)).toBe(true);
       expect(model.scale).toBeGreaterThan(0);
       if (model.border !== null) expect(Number.isFinite(model.border.width)).toBe(true);
+      // Merges cover cells there are, two or more, and never overlap.
+      model.merges.forEach((m, i) => {
+        expect(m.r1 < model.rows.length && m.c1 < model.cols.length).toBe(true);
+        expect(m.r1 > m.r0 || m.c1 > m.c0).toBe(true);
+        for (const other of model.merges.slice(i + 1))
+          expect(overlaps(m, other)).toBe(false);
+      });
     }
+  });
+});
+
+describe("merged cells", () => {
+  const lines = (prefix: string, n: number) =>
+    map(
+      Object.fromEntries(
+        Array.from({ length: n }, (_, i) => [`${prefix}${i}`, { order: `a${i}`, size: 1 }]),
+      ),
+    );
+
+  it("reads a merge between its corners whichever way they are ordered, its cells covered", () => {
+    const model = readTable(
+      {
+        rows: lines("r", 3),
+        cols: lines("c", 3),
+        cells: map({ "r0:c0": text("top\n"), "r1:c1": text("hidden\n") }),
+        merges: map({ m1: { r0: "r1", c0: "c1", r1: "r0", c1: "c0" } }),
+      } as ElementData,
+      () => {},
+    );
+    expect(model.merges).toEqual([{ id: "m1", r0: 0, c0: 0, r1: 1, c1: 1 }]);
+    expect(isCovered(model, "r1", "c1")).toBe(true);
+    expect(isCovered(model, "r0", "c0")).toBe(false);
+    expect(anchorOf(model, "r1", "c0")).toEqual({ row: "r0", col: "c0" });
+    // The text of a covered cell is not read as its own.
+    expect(cellText(model, "r1", "c1").delta).toEqual([]);
+    expect(mergeOf(model, "r2", "c2")).toBeNull();
+  });
+
+  it("leaves out a merge with a corner gone, one of one cell, and the later of two overlapping", () => {
+    const model = readTable(
+      {
+        rows: lines("r", 3),
+        cols: lines("c", 3),
+        merges: map({
+          m2: { r0: "r0", c0: "c1", r1: "r1", c1: "c2" },
+          m1: { r0: "r0", c0: "c0", r1: "r0", c1: "c1" },
+          m3: { r0: "gone", c0: "c0", r1: "r2", c1: "c0" },
+          m4: { r0: "r2", c0: "c2", r1: "r2", c1: "c2" },
+          bad: { r0: "r0" },
+        }),
+      } as ElementData,
+      () => {},
+    );
+    expect(model.merges.map((m) => m.id)).toEqual(["m1"]);
   });
 });

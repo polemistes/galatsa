@@ -6,6 +6,7 @@
 // between cells, two users editing at once, and a copy to share that holds
 // nothing deleted inside a table.
 
+import { readFileSync } from "node:fs";
 import type { ElementId } from "@galatsa/core";
 import {
   createUndoManager,
@@ -14,6 +15,7 @@ import {
   forkDoc,
   independentCopy,
   initDocument,
+  pasteFragment,
   syncDocs,
   toSnapshot,
 } from "@galatsa/core/ydoc";
@@ -23,10 +25,14 @@ import { textExtension } from "@galatsa/extension-text";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
+import { pasteAt } from "./cells.ts";
 import {
+  CELL_COMMANDS,
+  MAX_CELLS,
   TABLE_COMMANDS,
   TABLE_TYPE,
   cellKey,
+  tableImporter,
   tableEditing,
   tableExtension,
   tableView,
@@ -498,5 +504,438 @@ describe("a copy to share", () => {
     const bytes = String.fromCharCode(...Y.encodeStateAsUpdate(copy));
     expect(bytes).not.toContain("secret");
     expect(bytes).toContain("y");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F3-06b: merged cells, picked cells, pasting and importing (docs/adr/0049)
+// ---------------------------------------------------------------------------
+
+/** The part of the cell at row r and column c. */
+function partOf(
+  t: ReturnType<typeof setup>,
+  id: ElementId,
+  r: number,
+  c: number,
+): string {
+  const m = t.model(id);
+  return cellKey(m.rows[r]!.id, m.cols[c]!.id);
+}
+
+/** The merges of a table, by index. */
+function mergesOf(t: ReturnType<typeof setup>, id: ElementId) {
+  return t
+    .model(id)
+    .merges.map(({ r0, c0, r1, c1 }) => ({ r0, c0, r1, c1 }))
+    .sort((a, b) => a.r0 - b.r0 || a.c0 - b.c0);
+}
+
+function grid(t: ReturnType<typeof setup>, rows = 3, cols = 3): ElementId {
+  const id = t.must<ElementId>(TABLE_COMMANDS.insert, { rows, cols });
+  fill(
+    t,
+    id,
+    Array.from({ length: rows }, (_, r) =>
+      Array.from({ length: cols }, (_, c) => `${String.fromCharCode(97 + r)}${c}`),
+    ),
+  );
+  return id;
+}
+
+describe("merging and splitting cells", () => {
+  it("merges a range into its top left cell, moving the others' text there, as one step", () => {
+    const t = setup();
+    const id = grid(t);
+    const steps = t.undo.undoStack.length;
+    t.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(t, id, 1, 1),
+      focus: partOf(t, id, 0, 0),
+    });
+    expect(mergesOf(t, id)).toEqual([{ r0: 0, c0: 0, r1: 1, c1: 1 }]);
+    expect(t.texts(id)).toEqual([
+      ["a0\na1\nb0\nb1", "", "a2"],
+      ["", "", "b2"],
+      ["c0", "c1", "c2"],
+    ]);
+    expect(t.undo.undoStack.length).toBe(steps + 1);
+    t.undo.undo();
+    expect(mergesOf(t, id)).toEqual([]);
+    expect(t.texts(id)[1]).toEqual(["b0", "b1", "b2"]);
+  });
+
+  it("merges the cells picked, takes in a merged cell it reaches into, and splits again", () => {
+    const t = setup();
+    const id = grid(t);
+    t.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(t, id, 0, 1),
+      focus: partOf(t, id, 1, 1),
+    });
+    t.services.parts.set({ id, anchor: partOf(t, id, 1, 0), focus: partOf(t, id, 1, 1) });
+    expect(t.run(CELL_COMMANDS.merge, { ids: [id] }).ok).toBe(true);
+    // The range grew to the merged cell above: rows 0 and 1, columns 0 and 1.
+    expect(mergesOf(t, id)).toEqual([{ r0: 0, c0: 0, r1: 1, c1: 1 }]);
+    expect(t.services.parts.get()).toEqual({
+      id,
+      anchor: partOf(t, id, 0, 0),
+      focus: partOf(t, id, 0, 0),
+    });
+    // One merged cell already: nothing to merge.
+    expect(t.run(CELL_COMMANDS.merge, { ids: [id] }).ok).toBe(false);
+    t.must(CELL_COMMANDS.split, { ids: [id] });
+    expect(mergesOf(t, id)).toEqual([]);
+    // b1 went into a1 with the first merge, and that into a0 with the second.
+    expect(t.texts(id)[0]![0]).toBe("a0\na1\nb1\nb0");
+    expect(t.run(CELL_COMMANDS.split, { ids: [id] }).ok).toBe(false);
+  });
+
+  it("grows when a row is added inside, shrinks when a corner row goes, and goes with its only row", () => {
+    const t = setup();
+    const id = grid(t, 3, 3);
+    t.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(t, id, 0, 0),
+      focus: partOf(t, id, 1, 0),
+    });
+    t.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(t, id, 2, 1),
+      focus: partOf(t, id, 2, 2),
+    });
+    const m = t.model(id);
+    t.must(TABLE_COMMANDS.addRow, { id, row: m.rows[0]!.id, after: true });
+    expect(mergesOf(t, id)).toEqual([
+      { r0: 0, c0: 0, r1: 2, c1: 0 },
+      { r0: 3, c0: 1, r1: 3, c1: 2 },
+    ]);
+    t.must(TABLE_COMMANDS.removeRow, { id, row: m.rows[0]!.id });
+    expect(mergesOf(t, id)).toEqual([
+      { r0: 0, c0: 0, r1: 1, c1: 0 },
+      { r0: 2, c0: 1, r1: 2, c1: 2 },
+    ]);
+    t.must(TABLE_COMMANDS.removeRow, { id, row: m.rows[2]!.id });
+    expect(mergesOf(t, id)).toEqual([{ r0: 0, c0: 0, r1: 1, c1: 0 }]);
+    const data = toSnapshot(t.doc).elements[id]!.data as Record<
+      string,
+      { entries: object }
+    >;
+    expect(Object.keys(data["merges"]!.entries)).toHaveLength(1);
+  });
+
+  it("moves on with Tab past merged cells, and edits the merged cell at a covered point", () => {
+    const t = setup();
+    const id = grid(t, 2, 3);
+    t.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(t, id, 0, 0),
+      focus: partOf(t, id, 1, 1),
+    });
+    const model = t.model(id);
+    const box = { id, w: 300, h: 100 };
+    const move = (part: string, how: "next" | "previous" | "down" | "right") =>
+      tableEditing.textMove!(model, box, part, how);
+    expect(move(partOf(t, id, 0, 0), "next")).toEqual({
+      part: partOf(t, id, 0, 2),
+      caret: "end",
+    });
+    expect(move(partOf(t, id, 0, 2), "next")).toEqual({
+      part: partOf(t, id, 1, 2),
+      caret: "end",
+    });
+    expect(move(partOf(t, id, 1, 2), "previous")).toEqual({
+      part: partOf(t, id, 0, 2),
+      caret: "end",
+    });
+    expect(move(partOf(t, id, 0, 0), "right")).toEqual({
+      part: partOf(t, id, 0, 2),
+      caret: "start",
+    });
+    expect(move(partOf(t, id, 0, 0), "down")).toBeNull();
+    // A covered cell's part is edited as the merged cell.
+    const target = tableEditing.textEditing!(model, box, partOf(t, id, 1, 1));
+    expect(target?.part).toBe(partOf(t, id, 0, 0));
+  });
+});
+
+describe("emptying and pasting cells", () => {
+  it("empties the cells picked, as one step", () => {
+    const t = setup();
+    const id = grid(t, 2, 2);
+    expect(t.run(CELL_COMMANDS.clear, { id, anchor: partOf(t, id, 0, 0) }).ok).toBe(
+      false,
+    );
+    t.services.parts.set({ id, anchor: partOf(t, id, 0, 1), focus: partOf(t, id, 1, 1) });
+    t.must(CELL_COMMANDS.clear, { ids: [id] });
+    expect(t.texts(id)).toEqual([
+      ["a0", ""],
+      ["b0", ""],
+    ]);
+  });
+
+  it("pastes LibreOffice's cells from a cell on, growing the table, with bold and merges", () => {
+    const t = setup();
+    const id = grid(t, 2, 2);
+    const html = readFileSync(
+      new URL("./fixtures/libreoffice.html", import.meta.url),
+      "utf8",
+    );
+    const found = pasteAt(id, partOf(t, id, 1, 1), { html, text: null })!;
+    expect(found.command).toBe(CELL_COMMANDS.pasteCells);
+    const steps = t.undo.undoStack.length;
+    t.must(found.command, found.args);
+    expect(t.undo.undoStack.length).toBe(steps + 1);
+    expect(t.texts(id)).toEqual([
+      ["a0", "a1", "", ""],
+      ["b0", "Fylke", "Ærlig økning", ""],
+      ["", "Østfold", "12,5", "linje 1\nlinje 2"],
+      ["", "Åsane & <Bergen>", "3", '"sitat"; semikolon'],
+      ["", "", "4", ""],
+    ]);
+    expect(mergesOf(t, id)).toEqual([
+      { r0: 1, c0: 2, r1: 1, c1: 3 },
+      { r0: 3, c0: 1, r1: 4, c1: 1 },
+    ]);
+    const m = t.model(id);
+    expect(m.cells.get(cellKey(m.rows[1]!.id, m.cols[1]!.id))!.delta).toEqual([
+      { insert: "Fylke", attributes: { bold: true } },
+      { insert: "\n" },
+    ]);
+    // The cells pasted are picked.
+    expect(t.services.parts.get()).toEqual({
+      id,
+      anchor: partOf(t, id, 1, 1),
+      focus: partOf(t, id, 4, 3),
+    });
+  });
+
+  it("pastes text with tabs into a merged cell's top left, splitting merges in the way", () => {
+    const t = setup();
+    const id = grid(t, 2, 2);
+    t.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(t, id, 0, 0),
+      focus: partOf(t, id, 1, 1),
+    });
+    const found = pasteAt(id, partOf(t, id, 1, 1), { html: null, text: "x\ty\r\n" })!;
+    t.must(found.command, found.args);
+    expect(mergesOf(t, id)).toEqual([]);
+    expect(t.texts(id)[0]).toEqual(["x", "y"]);
+  });
+
+  it("leaves plain text and one cell to the usual paste, and cuts what is too large", () => {
+    const t = setup();
+    const id = grid(t, 1, 1);
+    expect(
+      pasteAt(id, partOf(t, id, 0, 0), { html: null, text: "two\nlines" }),
+    ).toBeNull();
+    expect(
+      pasteAt(id, partOf(t, id, 0, 0), {
+        html: "<table><tr><td>one</td></tr></table>",
+        text: "one",
+      }),
+    ).toBeNull();
+    const big = Array.from({ length: 5000 }, (_, i) => `${i}\tx`).join("\n");
+    const found = pasteAt(id, partOf(t, id, 0, 0), { html: null, text: big })!;
+    t.must(found.command, found.args);
+    const m = t.model(id);
+    expect(m.rows.length * m.cols.length).toBeLessThanOrEqual(MAX_CELLS);
+    expect(t.services.state.notices.length).toBe(0);
+    // Pasted further down, the rest is cut and said.
+    const again = pasteAt(id, partOf(t, id, m.rows.length - 1, 0), {
+      html: null,
+      text: big,
+    })!;
+    t.must(again.command, again.args);
+    expect(t.services.state.notices.at(-1)?.values).toEqual({ count: MAX_CELLS });
+  });
+});
+
+describe("two users and merged cells", () => {
+  function replicas() {
+    const a = setup();
+    const id = grid(a, 3, 3);
+    const b = setup(forkDoc(a.doc, 2), false);
+    const sync = () => {
+      syncDocs(a.doc, b.doc);
+      expect(toSnapshot(b.doc)).toEqual(toSnapshot(a.doc));
+    };
+    return { a, b, id, sync };
+  }
+
+  it("a row inserted inside a merge by the other makes it taller", () => {
+    const { a, b, id, sync } = replicas();
+    const m = a.model(id);
+    a.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(a, id, 0, 0),
+      focus: partOf(a, id, 1, 0),
+    });
+    b.must(TABLE_COMMANDS.addRow, { id, row: m.rows[0]!.id, after: true });
+    sync();
+    expect(mergesOf(a, id)).toEqual([{ r0: 0, c0: 0, r1: 2, c1: 0 }]);
+  });
+
+  it("a merge whose corner row the other removed is not read, and goes at the next change", () => {
+    const { a, b, id, sync } = replicas();
+    const m = a.model(id);
+    a.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(a, id, 0, 0),
+      focus: partOf(a, id, 1, 1),
+    });
+    b.must(TABLE_COMMANDS.removeRow, { id, row: m.rows[1]!.id });
+    sync();
+    expect(mergesOf(a, id)).toEqual([]);
+    // Nothing lost: the merged text is in the top left cell, which stays.
+    expect(a.texts(id)[0]![0]).toBe("a0\na1\nb0\nb1");
+    a.must(TABLE_COMMANDS.addCol, { id });
+    const data = toSnapshot(a.doc).elements[id]!.data as Record<
+      string,
+      { entries: object }
+    >;
+    expect(Object.keys(data["merges"]!.entries)).toHaveLength(0);
+  });
+
+  it("text the other typed in a cell merged meanwhile is moved into the merged cell", () => {
+    const { a, b, id, sync } = replicas();
+    a.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(a, id, 0, 0),
+      focus: partOf(a, id, 0, 1),
+    });
+    edit(b.doc, () => b.cell(id, partOf(b, id, 0, 1)).insert(0, "late "));
+    sync();
+    // Not shown, and not lost: the next change moves it.
+    expect(a.texts(id)[0]![0]).toBe("a0\na1");
+    a.must(TABLE_COMMANDS.addRow, { id });
+    expect(a.texts(id)[0]![0]).toBe("a0\na1\nlate ");
+    expect(a.texts(id)[0]![1]).toBe("");
+  });
+
+  it("of two overlapping merges made at once, one is read, and the other goes at the next change", () => {
+    const { a, b, id, sync } = replicas();
+    a.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(a, id, 0, 0),
+      focus: partOf(a, id, 1, 1),
+    });
+    b.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(b, id, 1, 1),
+      focus: partOf(b, id, 2, 2),
+    });
+    sync();
+    expect(mergesOf(a, id)).toHaveLength(1);
+    a.must(TABLE_COMMANDS.addRow, { id });
+    sync();
+    const data = toSnapshot(a.doc).elements[id]!.data as Record<
+      string,
+      { entries: object }
+    >;
+    expect(Object.keys(data["merges"]!.entries)).toHaveLength(1);
+    // Every text is still somewhere to be seen.
+    const all = a.texts(id).flat().join("\n");
+    for (const s of ["a0", "a1", "b0", "b1", "b2", "c1", "c2", "a2", "c0"])
+      expect(all).toContain(s);
+  });
+});
+
+describe("a copy to share, with merged cells", () => {
+  it("holds nothing of a merged cell's text emptied", () => {
+    const t = setup();
+    const id = t.must<ElementId>(TABLE_COMMANDS.insert, { rows: 1, cols: 2 });
+    fill(t, id, [["secret one", "secret two"]]);
+    t.must(CELL_COMMANDS.merge, {
+      id,
+      anchor: partOf(t, id, 0, 0),
+      focus: partOf(t, id, 0, 1),
+    });
+    t.services.parts.set({ id, anchor: partOf(t, id, 0, 0), focus: partOf(t, id, 0, 0) });
+    t.must(CELL_COMMANDS.clear, { ids: [id] });
+    const copy = independentCopy(t.doc, { purge: true });
+    const bytes = String.fromCharCode(...Y.encodeStateAsUpdate(copy));
+    expect(bytes).not.toContain("secret");
+  });
+});
+
+describe("importing tables", () => {
+  const context = {
+    assets: { put: () => Promise.reject(new Error("none")), get: async () => undefined },
+    zoom: 1,
+    cancellation: { cancelled: false, onCancel: () => () => {} },
+    progress: () => {},
+  };
+  const pasteTable = (t: ReturnType<typeof setup>, fragment: unknown): ElementId => {
+    const result = pasteFragment(t.doc, fragment as never, {});
+    return [...result.ids.values()][0]!;
+  };
+
+  it("reads a CSV file in Windows-1252 with semicolons as a new table", async () => {
+    const t = setup();
+    // "Navn;Beløp\r\nBlåbær;49,5\r\n" as Excel writes it in western Europe.
+    const bytes = new Uint8Array([
+      ...[0x4e, 0x61, 0x76, 0x6e, 0x3b, 0x42, 0x65, 0x6c, 0xf8, 0x70, 0x0d, 0x0a],
+      ...[0x42, 0x6c, 0xe5, 0x62, 0xe6, 0x72, 0x3b, 0x34, 0x39, 0x2c, 0x35, 0x0d, 0x0a],
+    ]);
+    const result = await tableImporter.read(
+      {
+        name: "priser.csv",
+        mediaType: "text/csv",
+        size: bytes.length,
+        bytes: async () => bytes,
+        chunks: async function* () {
+          yield bytes;
+        },
+      },
+      context,
+    );
+    expect(result.notices).toEqual([]);
+    const id = pasteTable(t, result.fragment);
+    expect(t.texts(id)).toEqual([
+      ["Navn", "Beløp"],
+      ["Blåbær", "49,5"],
+    ]);
+  });
+
+  it("keeps the first rows of a file too large, and says so", async () => {
+    const big = new TextEncoder().encode(
+      Array.from({ length: 100_000 }, (_, i) => `${i},x,y`).join("\n"),
+    );
+    const started = performance.now();
+    const result = await tableImporter.read(
+      {
+        name: "big.csv",
+        mediaType: undefined,
+        size: big.length,
+        bytes: async () => big,
+        chunks: async function* () {
+          yield big;
+        },
+      },
+      context,
+    );
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(result.notices[0]?.values).toEqual({ count: MAX_CELLS, rows: MAX_CELLS / 3 });
+  });
+
+  it("reads a pasted table, and not plain text", () => {
+    const t = setup();
+    expect(
+      tableImporter.readPaste!({ text: "just text", html: null }, context),
+    ).toBeNull();
+    const result = tableImporter.readPaste!(
+      {
+        text: null,
+        html: "<table><tr><td>a</td><td rowspan=2>b</td></tr><tr><td>c</td></tr></table>",
+      },
+      context,
+    )!;
+    const id = pasteTable(t, result.fragment);
+    expect(t.texts(id)).toEqual([
+      ["a", "b"],
+      ["c", ""],
+    ]);
+    expect(mergesOf(t, id)).toEqual([{ r0: 0, c0: 1, r1: 1, c1: 1 }]);
   });
 });
