@@ -26,6 +26,9 @@
 //   PowerShell on Windows) takes back the last step.
 // - mode: advanced mode switched on (docs/adr/0047), and on macOS checked in
 //   the menu bar's Mode menu; mode-kept: the next start is in advanced mode.
+// - adjust: an image file made black and white (docs/adr/0051) is grey on
+//   the canvas once its version with the colour matrix is made, in the
+//   worker where the web view allows one (which is told).
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
@@ -269,6 +272,62 @@ async function mode(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
+/** An image made black and white is drawn grey, from a version made in the worker or on the main thread. */
+async function adjust(app: EditorApp): Promise<Record<string, unknown>> {
+  if (app.state.editor === null) await app.newPresentation();
+  const editor = await until(() => app.state.editor);
+  const canvas = document.createElement("canvas");
+  canvas.width = 1600;
+  canvas.height = 1200;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ef4444";
+  ctx.fillRect(0, 0, 1600, 1200);
+  const blob = await new Promise<Blob>((done) =>
+    canvas.toBlob((b) => done(b!), "image/jpeg", 0.9),
+  );
+  await editor.importFiles([new File([blob], "red.jpg", { type: "image/jpeg" })]);
+  const id = await until(() => editor.selection[0]);
+  const set = editor.run("galatsa.image/set-style", {
+    ids: [id],
+    key: "filter",
+    value: "grayscale",
+  });
+  editor.services.selection.set([]);
+  const b = editor.services.scene.bounds(id)!;
+  const surface = document.querySelector<HTMLElement>(".galatsa-canvas")!;
+  editor.services.camera.set({
+    space: null,
+    cx: b.x + b.w / 2,
+    cy: b.y + b.h / 2,
+    zoom: (surface.clientWidth * 0.8) / b.w,
+  });
+  const images = editor.renderer.images;
+  let settled = false;
+  for (let i = 0; i < 300 && !settled; i++) {
+    editor.renderNow();
+    settled = !editor.renderer.stats.imagesIncomplete && images?.busy === false;
+    if (!settled) await new Promise((done) => setTimeout(done, 50));
+  }
+  editor.renderNow();
+  const el = document.querySelector<HTMLCanvasElement>(".galatsa-canvas canvas")!;
+  const copy = document.createElement("canvas");
+  copy.width = el.width;
+  copy.height = el.height;
+  const c2 = copy.getContext("2d")!;
+  c2.drawImage(el, 0, 0);
+  const pixel = [...c2.getImageData(el.width / 2, el.height / 2, 1, 1).data];
+  const [r, g, bl] = pixel as [number, number, number];
+  // Red made grey: 0.2126 of the red, about 54 of 255 (a JPEG's red is near).
+  const grey = Math.abs(r - g) <= 3 && Math.abs(g - bl) <= 3 && r > 30 && r < 90;
+  return {
+    ok: set.ok && settled && grey && (images?.stats.adjusts ?? 0) >= 1,
+    settled,
+    pixel,
+    adjuster: images?.adjusterKind ?? null,
+    adjusts: images?.stats.adjusts ?? null,
+  };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   try {
     switch (check) {
@@ -281,6 +340,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "mode":
         await report(await mode(app));
+        return;
+      case "adjust":
+        await report(await adjust(app));
         return;
       case "mode-kept": {
         if (app.state.editor === null) await app.newPresentation();
