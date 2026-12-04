@@ -331,7 +331,10 @@ describe("a chart of a table", () => {
       ["Epler", "12", "145"],
       ["Pærer", "7", ""],
     ]);
-    const snapshot = toSnapshot(t.doc).elements;
+    const snapshot = toSnapshot(t.doc).elements as unknown as Record<
+      string,
+      { pos: { x: number }; size: { w: number } }
+    >;
     expect(snapshot[chart]!.pos.x).toBeGreaterThan(
       snapshot[table]!.pos.x + snapshot[table]!.size.w,
     );
