@@ -1,0 +1,50 @@
+{
+  "name": "@galatsa/extension-chart",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in chart extension: bars, lines and pies of numbers kept in the chart, typed in its data sheet, pasted from a spreadsheet, taken from a CSV file or copied from a table",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./view": {
+      "@galatsa/source": "./src/view.ts",
+      "types": "./dist/view.d.ts",
+      "default": "./dist/view.js"
+    }
+  },
+  "sideEffects": [
+    "**/*.svelte",
+    "**/*.css"
+  ],
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+  },
+  "dependencies": {
+    "@galatsa/core": "workspace:*",
+    "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-select": "workspace:*",
+    "@galatsa/extension-table": "workspace:*",
+    "@galatsa/extension-text": "workspace:*",
+    "@galatsa/i18n": "workspace:*",
+    "svelte": "5.57.3",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@galatsa/format": "workspace:*",
+    "@types/node": "catalog:",
+    "svelte-check": "4.7.8",
+    "typescript": "6.0.3",
+    "vitest": "catalog:"
+  }
+}

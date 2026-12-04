@@ -20,6 +20,7 @@ export const ICONS: { readonly [name: string]: string } = {
   bracket: "M10 4H6v16h4",
   crop: "M6 2v16h16M2 6h16v16",
   table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14M15 5v14",
+  chart: "M3 3v18h18M7 17v-5M12 17V7M17 17v-8",
   image:
     "M3 5h18v14H3ZM3 16l5-5 5 5M12 15l3-3 6 6M17 8.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0",
   frame: "M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M8 8h8v8H8Z",

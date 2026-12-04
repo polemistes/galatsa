@@ -278,6 +278,9 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../../packages/extension-api
+      '@galatsa/extension-chart':
+        specifier: workspace:*
+        version: link:../../packages/extensions/chart
       '@galatsa/extension-examples':
         specifier: workspace:*
         version: link:../../packages/extensions/examples
@@ -485,6 +488,49 @@ importers:
       '@galatsa/extension-examples':
         specifier: workspace:*
         version: link:../examples
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
+
+  packages/extensions/chart:
+    dependencies:
+      '@galatsa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@galatsa/extension-api':
+        specifier: workspace:*
+        version: link:../../extension-api
+      '@galatsa/extension-select':
+        specifier: workspace:*
+        version: link:../select
+      '@galatsa/extension-table':
+        specifier: workspace:*
+        version: link:../table
+      '@galatsa/extension-text':
+        specifier: workspace:*
+        version: link:../text
+      '@galatsa/i18n':
+        specifier: workspace:*
+        version: link:../../i18n
+      svelte:
+        specifier: 5.57.3
+        version: 5.57.3(@typescript-eslint/types@8.72.2)
+      yjs:
+        specifier: 13.6.33
+        version: 13.6.33
+    devDependencies:
+      '@galatsa/format':
+        specifier: workspace:*
+        version: link:../../format
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      svelte-check:
+        specifier: 4.7.8
+        version: 4.7.8(picomatch@4.0.7)(svelte@5.57.3(@typescript-eslint/types@8.72.2))(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
@@ -816,6 +862,9 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../extension-api
+      '@galatsa/extension-chart':
+        specifier: workspace:*
+        version: link:../extensions/chart
       '@galatsa/extension-image':
         specifier: workspace:*
         version: link:../extensions/image

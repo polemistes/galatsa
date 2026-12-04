@@ -87,7 +87,7 @@ function contains(outer: Rect, inner: Rect): boolean {
  */
 export function createTestServices(
   doc: Y.Doc,
-  initial: { readonly mode?: Mode; readonly viewport?: Rect } = {},
+  initial: { readonly mode?: Mode; readonly viewport?: Rect; readonly locale?: string } = {},
 ): TestServices {
   const state: TestServices["state"] = {
     selection: [],
@@ -258,6 +258,12 @@ export function createTestServices(
         state.exports.push(request ?? {});
       },
       isOpen: () => false,
+    },
+    // The message's key, with its values, as the test messages are read.
+    language: {
+      locale: () => initial.locale ?? "en",
+      t: (label, values) =>
+        values === undefined ? String(label) : `${String(label)} ${JSON.stringify(values)}`,
     },
     parts: {
       get: () => state.parts,

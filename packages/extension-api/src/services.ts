@@ -196,6 +196,18 @@ export interface PartSelection {
  * leaves it the only element selected; the editor forgets the parts when the
  * selection or the tool changes.
  */
+/**
+ * Since 1.28. The language the user chose for the program, for what a
+ * command writes into the document in it: the first names of a new chart's
+ * categories, the number format a new chart gets (docs/adr/0050).
+ */
+export interface LanguageService {
+  /** The language's tag ("nb", "en"). */
+  locale(): string;
+  /** A message in the language. */
+  t(label: Label, values?: MessageValues): string;
+}
+
 export interface PartSelectionService {
   get(): PartSelection | null;
   set(selection: PartSelection | null): void;
@@ -409,6 +421,8 @@ export interface EditorServices {
   readonly exports: ExportService;
   /** Since 1.27. */
   readonly parts: PartSelectionService;
+  /** Since 1.28. */
+  readonly language: LanguageService;
 }
 
 /**
