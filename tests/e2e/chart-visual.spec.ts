@@ -26,7 +26,10 @@ interface Editor extends DevEditor {
 async function run(page: Page, command: string, args?: unknown): Promise<string> {
   return page.evaluate(
     ([id, a]) => {
-      const outcome = ((window as unknown as Dev).galatsaDev.editor() as Editor).run(id, a);
+      const outcome = ((window as unknown as Dev).galatsaDev.editor() as Editor).run(
+        id,
+        a,
+      );
       if (!outcome.ok) throw new Error(`${id} refused`);
       return outcome.value as string;
     },
@@ -183,8 +186,19 @@ test("pictures of charts: each kind, and each option", async ({ page }) => {
       legend: false,
     },
   );
-  await chart(page, 6, { categories: [], series: [], truncated: false }, { title: "Tom" });
-  await chart(page, 7, { categories: [], series: [], truncated: false }, { title: "Tom kake" }, "pie");
+  await chart(
+    page,
+    6,
+    { categories: [], series: [], truncated: false },
+    { title: "Tom" },
+  );
+  await chart(
+    page,
+    7,
+    { categories: [], series: [], truncated: false },
+    { title: "Tom kake" },
+    "pie",
+  );
   await chart(
     page,
     8,
@@ -197,7 +211,12 @@ test("pictures of charts: each kind, and each option", async ({ page }) => {
     9,
     {
       categories: many,
-      series: [{ name: "Måling", values: many.map((_, i) => Math.round(50 + 40 * Math.sin(i / 9))) }],
+      series: [
+        {
+          name: "Måling",
+          values: many.map((_, i) => Math.round(50 + 40 * Math.sin(i / 9))),
+        },
+      ],
       truncated: false,
     },
     { title: "200 kategorier", legend: false },

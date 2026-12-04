@@ -162,7 +162,8 @@ function luminance(color: string): number {
  */
 export function textOn(fill: string, text: string): string {
   const l = luminance(fill);
-  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const contrast = (a: number, b: number) =>
+    (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   return contrast(l, 1) >= contrast(l, luminance(text)) ? "#ffffff" : text;
 }
 
@@ -489,7 +490,13 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
           inside.push({ kind: "rect", x, y, w: bw, h: hh, color: seriesColor(model, j) });
         const part = `value:${s.id}:${c.id}`;
         if (model.stacked)
-          valueText(part, v, x + bw / 2, (y1 + y2) / 2 - valueLine / 2, seriesColor(model, j));
+          valueText(
+            part,
+            v,
+            x + bw / 2,
+            (y1 + y2) / 2 - valueLine / 2,
+            seriesColor(model, j),
+          );
         else valueText(part, v, x + bw / 2, v >= 0 ? y2 - valueLine : y2);
       });
     });
@@ -649,7 +656,14 @@ function drawMarks(model: ChartModel, marks: readonly Mark[], ctx: DrawContext):
         const wide = m.size * (MAX_LABEL + 10);
         const layout = ctx.layoutText(
           m.text,
-          { ...base, fontSize: m.size, color: m.color, bold: m.bold, italic: false, align: m.anchor },
+          {
+            ...base,
+            fontSize: m.size,
+            color: m.color,
+            bold: m.bold,
+            italic: false,
+            align: m.anchor,
+          },
           wide,
           { part: m.part },
         );

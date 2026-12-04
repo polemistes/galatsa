@@ -3,7 +3,7 @@
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
 // with a radial fill, every kind of shape, a text in serif italic and Greek,
-// a table with a header row and merged cells, an image file) and the canvas's gradient background, exported as PNG and
+// a table with a header row and merged cells, a chart, an image file) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
 // a threshold, and its text is text. Runs in the "chromium",
 // "editor-firefox" and "editor-webkit" projects.
@@ -221,7 +221,7 @@ async function scene(page: Page): Promise<void> {
   const table = (await run(page, "galatsa.table/insert", {
     x: 80,
     y: 200,
-    w: 900,
+    w: 500,
     scale: 1,
     parent: frame,
     headerRow: true,
@@ -234,6 +234,25 @@ async function scene(page: Page): Promise<void> {
     merges: [{ row: 2, col: 0, rows: 1, cols: 2 }],
   })) as string;
   await run(page, "galatsa.table/set", { ids: [table], key: "fill", value: "#fefce8" });
+  // A chart beside it, with its values written (docs/adr/0050-charts.md).
+  const chart = (await run(page, "galatsa.chart/insert", {
+    x: 620,
+    y: 160,
+    w: 440,
+    h: 210,
+    scale: 0.6,
+    parent: frame,
+    title: "Salg",
+    sheet: {
+      categories: ["Vår", "Sommer", "Høst"],
+      series: [
+        { name: "2025", values: [12, 30, -4] },
+        { name: "2026", values: [15, 26, 8] },
+      ],
+      truncated: false,
+    },
+  })) as string;
+  await run(page, "galatsa.chart/set", { ids: [chart], key: "valueLabels", value: true });
   // An image file: a small picture of four colours, inside the bracket frame.
   await page.evaluate(async (parentFrame) => {
     const canvas = new OffscreenCanvas(64, 48);
@@ -285,6 +304,7 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(text).toMatch(new RegExp(`<svg [^>]*width="${WIDTH}" height="${size.height}"`));
   // Text is text, with its font embedded; the image file is embedded.
   expect(text).toContain("Καλημέρα");
+  expect(text).toContain("Sommer");
   expect(text).toContain("@font-face");
   expect(text).toContain("data:image/png;base64,");
 

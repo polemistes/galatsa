@@ -338,15 +338,21 @@
   }
   input {
     font: inherit;
-    width: 7em;
-    padding: 3px 5px;
+    width: 5.5em;
+    padding: 3px 4px;
     border: none;
     background: transparent;
     color: inherit;
+    box-sizing: border-box;
+  }
+  /* A series' column as wide as its name's field and its cross. */
+  thead input {
+    width: 4em;
   }
   input.value {
     text-align: end;
-    width: 5em;
+    width: 100%;
+    min-width: 4em;
   }
   input:focus {
     outline: 2px solid #2563eb;
