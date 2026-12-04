@@ -153,8 +153,10 @@ const VIEWER_CEILING = 62_000;
 const PLAYER_CORE_CEILING = 117_000;
 const PLAYER_CEILING = 274_000;
 // The standalone player again 2026-12-03 (F3-06a, tables): 234 727, of
-// which the table's viewing part is 8 060.
-const STANDALONE_CEILING = 270_000;
+// which the table's viewing part is 8 060. And 2026-12-04 (F3-07, charts):
+// 254 002, of which the chart's viewing part is 15 583 (its texts in two
+// languages about 4 500 of it).
+const STANDALONE_CEILING = 293_000;
 
 describe("viewer bundle", () => {
   it("has no Yjs, no document operations and no editing code", async () => {

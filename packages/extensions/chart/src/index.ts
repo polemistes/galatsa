@@ -49,7 +49,14 @@ export {
   type ReplaceArgs,
   type SetValueArgs,
 } from "./commands.ts";
-export { MAX_CATEGORIES, MAX_SERIES, MAX_VALUES, sheetFromGrid, trimGrid, type Sheet } from "./sheet.ts";
+export {
+  MAX_CATEGORIES,
+  MAX_SERIES,
+  MAX_VALUES,
+  sheetFromGrid,
+  trimGrid,
+  type Sheet,
+} from "./sheet.ts";
 export { chartTool } from "./tool.ts";
 
 export const CHART_TOOL = `${CHART_EXTENSION}/chart`;
@@ -194,18 +201,15 @@ const FIELDS: readonly FieldDefinition<ChartModel>[] = [
     command: CHART_COMMANDS.set,
   },
   // A colour for each of the first series (the rest take the palette's in turn).
-  ...Array.from(
-    { length: COLOR_FIELDS },
-    (_, i): FieldDefinition<ChartModel> => ({
-      key: `color.${i + 1}`,
-      label: chartLabel(`color.${(i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`),
-      section: chartLabel("section.colors"),
-      control: { kind: "color" },
-      get: (m) => seriesColor(m, i),
-      applies: (m) => notPie(m) && m.series.length > i,
-      command: CHART_COMMANDS.set,
-    }),
-  ),
+  ...Array.from({ length: COLOR_FIELDS }, (_, i): FieldDefinition<ChartModel> => ({
+    key: `color.${i + 1}`,
+    label: chartLabel(`color.${(i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`),
+    section: chartLabel("section.colors"),
+    control: { kind: "color" },
+    get: (m) => seriesColor(m, i),
+    applies: (m) => notPie(m) && m.series.length > i,
+    command: CHART_COMMANDS.set,
+  })),
 ];
 
 export const chartEditing = defineElementEditing(chartView, {

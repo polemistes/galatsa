@@ -66,8 +66,9 @@
   /** The field at a row and column of the sheet. */
   function fieldAt(row: number, col: number): HTMLInputElement | null {
     return (
-      table?.querySelector<HTMLInputElement>(`input[data-row="${row}"][data-col="${col}"]`) ??
-      null
+      table?.querySelector<HTMLInputElement>(
+        `input[data-row="${row}"][data-col="${col}"]`,
+      ) ?? null
     );
   }
 
@@ -120,7 +121,15 @@
     // Alt and an arrow key: the category (up, down) or the series (left, right) moves.
     if (!event.altKey || event.ctrlKey || event.metaKey) return;
     const step =
-      event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+      event.key === "ArrowUp"
+        ? -1
+        : event.key === "ArrowDown"
+          ? 1
+          : event.key === "ArrowLeft"
+            ? -1
+            : event.key === "ArrowRight"
+              ? 1
+              : 0;
     if (step === 0) return;
     const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
     if (vertical && row > 0) {
@@ -168,7 +177,8 @@
     const c = chart;
     if (file === undefined || c === null) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const tab = /\.(tsv|tab)$/i.test(file.name) || file.type === "text/tab-separated-values";
+    const tab =
+      /\.(tsv|tab)$/i.test(file.name) || file.type === "text/tab-separated-values";
     const read = parseDelimited(decodeText(bytes), {
       maxCells: MAX_VALUES * 2,
       ...(tab ? { delimiter: "\t" } : {}),
@@ -207,7 +217,8 @@
                     class="icon"
                     title={t("galatsa.chart:remove-series")}
                     aria-label={t("galatsa.chart:remove-series")}
-                    onclick={() => button(CHART_COMMANDS.removeSeries, { id: c.id, series: s.id })}
+                    onclick={() =>
+                      button(CHART_COMMANDS.removeSeries, { id: c.id, series: s.id })}
                     >×</button
                   >
                 </div>

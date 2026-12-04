@@ -53,8 +53,10 @@ export function chartTool(insertCommand: string): ToolDefinition {
           if (draw === null) return;
           draw.to = pointIn(services().scene, event, draw.parent);
           draw.moved ||=
-            Math.hypot(event.screen.x - draw.start.screen.x, event.screen.y - draw.start.screen.y) >
-            CLICK_SLOP;
+            Math.hypot(
+              event.screen.x - draw.start.screen.x,
+              event.screen.y - draw.start.screen.y,
+            ) > CLICK_SLOP;
           session.requestOverlay();
         },
         pointerUp() {

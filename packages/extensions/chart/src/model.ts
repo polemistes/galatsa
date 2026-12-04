@@ -85,7 +85,11 @@ export interface NumberFormat {
   readonly decimals: number | null;
 }
 
-export const DEFAULT_NUMBER_FORMAT: NumberFormat = { decimal: ".", group: "", decimals: null };
+export const DEFAULT_NUMBER_FORMAT: NumberFormat = {
+  decimal: ".",
+  group: "",
+  decimals: null,
+};
 
 export interface ChartCategory {
   readonly id: string;
@@ -134,7 +138,8 @@ export const AUTO_COLORS = [2, 3, 5, 6, 7, 4, 0] as const;
 
 /** The colour of the n-th series (or of a pie's n-th slice) where it sets none. */
 export function autoColor(model: Pick<ChartModel, "palette">, n: number): string {
-  const place = AUTO_COLORS[((n % AUTO_COLORS.length) + AUTO_COLORS.length) % AUTO_COLORS.length]!;
+  const place =
+    AUTO_COLORS[((n % AUTO_COLORS.length) + AUTO_COLORS.length) % AUTO_COLORS.length]!;
   return model.palette[place] ?? "#2563eb";
 }
 
@@ -152,7 +157,9 @@ export function drawnKind(model: Pick<ChartModel, "kind">): ChartKind {
 
 /** Whether a value can be stored as a chart's number. */
 export function isValue(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= MAX_VALUE;
+  return (
+    typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= MAX_VALUE
+  );
 }
 
 /** Whether a value is a number format as stored. */
@@ -164,7 +171,9 @@ export function isNumberFormat(value: unknown): value is NumberFormat {
     (GROUPS as readonly unknown[]).includes(group) &&
     group !== decimal &&
     (decimals === null ||
-      (Number.isInteger(decimals) && (decimals as number) >= 0 && (decimals as number) <= MAX_DECIMALS))
+      (Number.isInteger(decimals) &&
+        (decimals as number) >= 0 &&
+        (decimals as number) <= MAX_DECIMALS))
   );
 }
 
@@ -236,12 +245,18 @@ function readCategories(
   report: DataReport,
 ): ChartCategory[] {
   const out: ChartCategory[] = [];
-  for (const [id, value] of Object.entries(mapAt(data, "categories", "categories", report))) {
+  for (const [id, value] of Object.entries(
+    mapAt(data, "categories", "categories", report),
+  )) {
     if (!ID_PATTERN.test(id)) {
       report(`categories.${id}`, "is not an id, left out");
       continue;
     }
-    if (!isObject(value) || typeof value["order"] !== "string" || !isValidOrderKey(value["order"])) {
+    if (
+      !isObject(value) ||
+      typeof value["order"] !== "string" ||
+      !isValidOrderKey(value["order"])
+    ) {
       report(`categories.${id}`, "must be {label, order} with an order key, left out");
       continue;
     }
@@ -278,9 +293,12 @@ function readSeries(
     }
     const color = own(entries, "color");
     const colorFits = color === undefined || color === null || isFillColor(color);
-    if (!colorFits) report(`${path}.color`, "must be a colour or null, read as automatic");
+    if (!colorFits)
+      report(`${path}.color`, "must be a colour or null, read as automatic");
     const values = new Map<string, number>();
-    for (const [cat, v] of Object.entries(mapAt(entries, "values", `${path}.values`, report))) {
+    for (const [cat, v] of Object.entries(
+      mapAt(entries, "values", `${path}.values`, report),
+    )) {
       if (!categories.has(cat)) continue;
       if (v === null) continue;
       if (isValue(v)) values.set(cat, v === 0 ? 0 : v);
@@ -297,7 +315,11 @@ function readSeries(
   return sortOrdered(out);
 }
 
-function readBound(data: Record<string, unknown>, key: string, report: DataReport): number | null {
+function readBound(
+  data: Record<string, unknown>,
+  key: string,
+  report: DataReport,
+): number | null {
   const value = own(data, key);
   if (value === undefined || value === null) return null;
   if (isValue(value)) return value;
@@ -313,7 +335,9 @@ export function readChart(
   const d = data as Record<string, unknown>;
   const kind = own(d, "kind");
   const kindFits =
-    kind === undefined || kind === null || (typeof kind === "string" && NAME_PATTERN.test(kind));
+    kind === undefined ||
+    kind === null ||
+    (typeof kind === "string" && NAME_PATTERN.test(kind));
   if (!kindFits) report("kind", "must be a kind's name, read as bar");
   const categories = readCategories(d, report);
   const series = readSeries(d, new Set(categories.map((c) => c.id)), report);
@@ -324,7 +348,9 @@ export function readChart(
 
   const style = own(d, "style");
   const styleFits =
-    style === undefined || style === null || (typeof style === "string" && NAME_PATTERN.test(style));
+    style === undefined ||
+    style === null ||
+    (typeof style === "string" && NAME_PATTERN.test(style));
   if (!styleFits) report("style", "must be a style name, read as body text");
   const styleName = typeof style === "string" && styleFits ? style : "body";
   const scale = own(d, "scale");
@@ -384,7 +410,11 @@ function neededDecimals(value: number): number {
  * on, the decimal sign, and the decimals given (or the format's, or as many
  * as the value needs).
  */
-export function formatNumber(value: number, format: NumberFormat, decimals?: number): string {
+export function formatNumber(
+  value: number,
+  format: NumberFormat,
+  decimals?: number,
+): string {
   if (!Number.isFinite(value)) return "";
   const n = decimals ?? format.decimals ?? neededDecimals(value);
   const fixed = Math.abs(value).toFixed(n);

@@ -41,8 +41,6 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
-    "@galatsa/format": "workspace:*",
-    "@types/node": "catalog:",
     "svelte-check": "4.7.8",
     "typescript": "6.0.3",
     "vitest": "catalog:"

@@ -132,7 +132,8 @@ function isSheet(value: unknown): value is Sheet {
   if (!Array.isArray(categories) || !Array.isArray(series)) return false;
   if (categories.length > MAX_CATEGORIES || series.length > MAX_SERIES) return false;
   if (categories.length * series.length > MAX_VALUES) return false;
-  if (!categories.every((c) => typeof c === "string" && c.length <= MAX_LABEL)) return false;
+  if (!categories.every((c) => typeof c === "string" && c.length <= MAX_LABEL))
+    return false;
   return series.every(
     (s: unknown) =>
       isRecord(s) &&
@@ -205,7 +206,8 @@ function readInsert(args: unknown): InsertChartArgs | null {
   if (!finite(args["x"]) || !finite(args["y"])) return null;
   const positive = (v: unknown): boolean =>
     v === undefined || (typeof v === "number" && Number.isFinite(v) && v > 0);
-  if (!positive(args["w"]) || !positive(args["h"]) || !positive(args["scale"])) return null;
+  if (!positive(args["w"]) || !positive(args["h"]) || !positive(args["scale"]))
+    return null;
   if (args["kind"] !== undefined && !(KINDS as readonly unknown[]).includes(args["kind"]))
     return null;
   if (args["style"] !== undefined && !isStyleId(args["style"])) return null;
@@ -296,7 +298,9 @@ function fieldWrite(
   const nf = model.numberFormat;
   switch (key) {
     case "kind":
-      return (KINDS as readonly unknown[]).includes(value) ? { kind: value as string } : null;
+      return (KINDS as readonly unknown[]).includes(value)
+        ? { kind: value as string }
+        : null;
     case "title":
       return isLabel(value) ? { title: value } : null;
     case "legend":
@@ -320,13 +324,21 @@ function fieldWrite(
     }
     case "group":
       return (GROUPS as readonly unknown[]).includes(value) && value !== nf.decimal
-        ? { numberFormat: { decimal: nf.decimal, group: value as string, decimals: nf.decimals } }
+        ? {
+            numberFormat: {
+              decimal: nf.decimal,
+              group: value as string,
+              decimals: nf.decimals,
+            },
+          }
         : null;
     case "decimals": {
       const decimals =
         value === "auto"
           ? null
-          : Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_DECIMALS
+          : Number.isInteger(value) &&
+              (value as number) >= 0 &&
+              (value as number) <= MAX_DECIMALS
             ? (value as number)
             : undefined;
       return decimals === undefined
@@ -372,7 +384,9 @@ const set = defineCommand<unknown, void>({
       const model = modelOf(ctx, id);
       if (color !== null) {
         const sid = model.series[color]!.id;
-        write(ctx, id, (maps) => seriesAt(maps, sid)?.set("color", (value as string).toLowerCase()));
+        write(ctx, id, (maps) =>
+          seriesAt(maps, sid)?.set("color", (value as string).toLowerCase()),
+        );
       } else updateElementData(ctx, id, fieldWrite(model, key, value)!);
     }
   },
@@ -449,7 +463,9 @@ const setName = defineCommand<unknown, void>({
   },
   execute(ctx, args) {
     const { id, a } = target(ctx, args)!;
-    write(ctx, id, (maps) => seriesAt(maps, a["series"] as string)!.set("name", a["name"]));
+    write(ctx, id, (maps) =>
+      seriesAt(maps, a["series"] as string)!.set("name", a["name"]),
+    );
   },
 });
 
@@ -490,7 +506,8 @@ const addCategory = defineCommand<unknown, string>({
     const index = addIndex(model.categories, a["after"])!;
     const cat = newId();
     const label =
-      (a["label"] as string | undefined) ?? sheetNames(ctx).category(model.categories.length + 1);
+      (a["label"] as string | undefined) ??
+      sheetNames(ctx).category(model.categories.length + 1);
     write(ctx, id, (maps) => {
       maps.categories.set(cat, { label, order: keyAt(model.categories, index) });
       tidy(maps);
@@ -521,8 +538,11 @@ const addSeries = defineCommand<unknown, string>({
     const index = addIndex(model.series, a["after"])!;
     const sid = newId();
     const name =
-      (a["label"] as string | undefined) ?? sheetNames(ctx).series(model.series.length + 1);
-    write(ctx, id, (maps) => maps.series.set(sid, newSeries(name, keyAt(model.series, index), {})));
+      (a["label"] as string | undefined) ??
+      sheetNames(ctx).series(model.series.length + 1);
+    write(ctx, id, (maps) =>
+      maps.series.set(sid, newSeries(name, keyAt(model.series, index), {})),
+    );
     return sid;
   },
 });
@@ -640,8 +660,13 @@ const paste = defineCommand<unknown, void>({
     const t = target(ctx, args);
     if (t === null) return false;
     const { a, model } = t;
-    const index = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
-    if (!index(a["row"], model.categories.length) || !index(a["col"], model.series.length)) return false;
+    const index = (v: unknown, max: number) =>
+      Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+    if (
+      !index(a["row"], model.categories.length) ||
+      !index(a["col"], model.series.length)
+    )
+      return false;
     if (!isGrid(a["cells"]) || a["cells"].length === 0) return false;
     const { cats, series } = pasteSize(model, a);
     return cats <= MAX_CATEGORIES && series <= MAX_SERIES && cats * series <= MAX_VALUES;
@@ -689,7 +714,10 @@ const paste = defineCommand<unknown, void>({
           }
           const cat = catIds[r - 1]!;
           if (c === 0) {
-            maps.categories.set(cat, { label: value.slice(0, MAX_LABEL), order: orders.get(cat)! });
+            maps.categories.set(cat, {
+              label: value.slice(0, MAX_LABEL),
+              order: orders.get(cat)!,
+            });
             return;
           }
           const s = seriesAt(maps, seriesIds[c - 1]!);
@@ -731,7 +759,8 @@ const replace = defineCommand<unknown, void>({
       ctx.services.notices.show(chartLabel("csv.empty"));
       return;
     }
-    if (sheet.truncated) ctx.services.notices.show(chartLabel("cut"), { count: MAX_VALUES });
+    if (sheet.truncated)
+      ctx.services.notices.show(chartLabel("cut"), { count: MAX_VALUES });
     write(ctx, id, (maps) => writeSheet(maps, sheet, true));
   },
 });
@@ -754,12 +783,14 @@ export function tableStrings(model: TableModel): string[][] {
 
 /** The one table selected (or given), or null. */
 function oneTable(ctx: CommandContext, args: unknown): ElementId | null {
-  const given = isRecord(args) && Array.isArray(args["ids"]) ? (args["ids"] as unknown[]) : null;
+  const given =
+    isRecord(args) && Array.isArray(args["ids"]) ? (args["ids"] as unknown[]) : null;
   const ids = given ?? ctx.services.selection.get();
   const id = ids[0];
   if (ids.length !== 1 || typeof id !== "string") return null;
   try {
-    return elementFacts(ctx, id).type === TABLE_TYPE && ctx.extensions.elementType(TABLE_TYPE)
+    return elementFacts(ctx, id).type === TABLE_TYPE &&
+      ctx.extensions.elementType(TABLE_TYPE)
       ? id
       : null;
   } catch {
@@ -786,7 +817,8 @@ const fromTable = defineCommand<{ readonly ids?: readonly ElementId[] }, Element
     );
     const decimal = numberFormatFor(ctx.services.language.locale()).decimal;
     const sheet = sheetFromGrid(tableStrings(table), decimal, sheetNames(ctx));
-    if (sheet.truncated) ctx.services.notices.show(chartLabel("cut"), { count: MAX_VALUES });
+    if (sheet.truncated)
+      ctx.services.notices.show(chartLabel("cut"), { count: MAX_VALUES });
     const place = ctx.services.scene.placement(id)!;
     const scale = table.scale;
     const look = chartView.read(

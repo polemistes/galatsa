@@ -6,8 +6,9 @@
 //
 // The grid is read as a spreadsheet's chart reads its range: a first row
 // with words in it names the series, and a first column with words in it
-// names the categories; each other column is a series, each other row a
-// category. A cell that is not a number is no value.
+// names the categories (and an empty corner over such a column makes the
+// first row the names, even of years); each other column is a series, each
+// other row a category. A cell that is not a number is no value.
 
 import { parseNumber, type DecimalSign } from "./model.ts";
 
@@ -82,27 +83,33 @@ export function sheetFromGrid(
   const rows = trimGrid(grid);
   if (rows.length === 0) return { categories: [], series: [], truncated: false };
   const width = rows[0]!.length;
+  // An empty corner over a column of words: the first row names the series
+  // even where the names are numbers (years), as a spreadsheet reads it.
+  const corner =
+    rows[0]![0] === "" &&
+    width > 1 &&
+    rows.slice(1).some((row) => isWords(row[0], decimal));
   const header =
     rows.length > 1 &&
-    (rows[0]!.slice(1).some((c) => isWords(c, decimal)) ||
+    (corner ||
+      rows[0]!.slice(1).some((c) => isWords(c, decimal)) ||
       (width === 1 && isWords(rows[0]![0], decimal)));
   const body = header ? rows.slice(1) : rows;
   const labels = width > 1 && body.some((row) => isWords(row[0], decimal));
   const first = labels ? 1 : 0;
-  let seriesCount = Math.min(MAX_SERIES, width - first);
+  const seriesCount = Math.min(MAX_SERIES, width - first);
   let truncated = width - first > seriesCount;
   if (seriesCount <= 0) return { categories: [], series: [], truncated: false };
   const room = Math.max(1, Math.floor(MAX_VALUES / seriesCount));
   const catCount = Math.min(body.length, MAX_CATEGORIES, room);
   if (catCount < body.length) truncated = true;
-  seriesCount = Math.max(0, seriesCount);
   const categories = body
     .slice(0, catCount)
     .map((row, i) => (labels && row[0] !== "" ? row[0]! : names.category(i + 1)));
   const series: SheetSeries[] = [];
   for (let s = 0; s < seriesCount; s++) {
     const c = first + s;
-    const name = header ? rows[0]![c] ?? "" : "";
+    const name = header ? (rows[0]![c] ?? "") : "";
     series.push({
       name: name !== "" ? name : names.series(s + 1),
       values: body.slice(0, catCount).map((row) => parseNumber(row[c] ?? "", decimal)),

@@ -4,7 +4,13 @@
 // reading a chart for a command, its shared maps, a new chart's data, and
 // tidying the values of categories that are gone.
 
-import { keysBetween, newId, type ElementData, type ElementId, type Json } from "@galatsa/core";
+import {
+  keysBetween,
+  newId,
+  type ElementData,
+  type ElementId,
+  type Json,
+} from "@galatsa/core";
 import { dataMap } from "@galatsa/core/ydoc";
 import {
   capabilitiesOf,

@@ -22,7 +22,12 @@ import {
 } from "@galatsa/extension-api";
 import type { Rect } from "@galatsa/core";
 import type { BundleKey } from "@galatsa/i18n";
-import { LINE_HEIGHT, STYLE_SETTING_PREFIX, styleIdOf, styleOf } from "@galatsa/extension-text/view";
+import {
+  LINE_HEIGHT,
+  STYLE_SETTING_PREFIX,
+  styleIdOf,
+  styleOf,
+} from "@galatsa/extension-text/view";
 import { chartMessages } from "./messages/index.ts";
 import {
   MAX_LABEL,
@@ -54,7 +59,14 @@ export interface Point {
 }
 
 export type Mark =
-  | { readonly kind: "rect"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly color: string }
+  | {
+      readonly kind: "rect";
+      readonly x: number;
+      readonly y: number;
+      readonly w: number;
+      readonly h: number;
+      readonly color: string;
+    }
   | {
       readonly kind: "line";
       readonly points: readonly Point[];
@@ -62,7 +74,13 @@ export type Mark =
       readonly width: number;
       readonly opacity: number;
     }
-  | { readonly kind: "dot"; readonly x: number; readonly y: number; readonly r: number; readonly color: string }
+  | {
+      readonly kind: "dot";
+      readonly x: number;
+      readonly y: number;
+      readonly r: number;
+      readonly color: string;
+    }
   | {
       readonly kind: "slice";
       readonly cx: number;
@@ -73,7 +91,14 @@ export type Mark =
       readonly color: string;
       readonly edge: number;
     }
-  | { readonly kind: "ring"; readonly cx: number; readonly cy: number; readonly r: number; readonly color: string; readonly width: number }
+  | {
+      readonly kind: "ring";
+      readonly cx: number;
+      readonly cy: number;
+      readonly r: number;
+      readonly color: string;
+      readonly width: number;
+    }
   | {
       readonly kind: "text";
       readonly text: string;
@@ -259,8 +284,16 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
   // as wide as the longest entry is taken to be.
   let legendShown = 0;
   const entries = pie
-    ? model.categories.map((c, i) => ({ id: c.id, name: c.label, color: autoColor(model, i) }))
-    : model.series.map((s, i) => ({ id: s.id, name: s.name, color: seriesColor(model, i) }));
+    ? model.categories.map((c, i) => ({
+        id: c.id,
+        name: c.label,
+        color: autoColor(model, i),
+      }))
+    : model.series.map((s, i) => ({
+        id: s.id,
+        name: s.name,
+        color: seriesColor(model, i),
+      }));
   if (model.legend && entries.length > 0 && right > left) {
     const swatch = label * 0.8;
     const gap = label * 0.4;
@@ -268,7 +301,10 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
     const width = right - left;
     let colW = 0;
     for (const e of entries)
-      colW = Math.max(colW, swatch + gap + estimatedWidth(oneLine(e.name), label) + spacing);
+      colW = Math.max(
+        colW,
+        swatch + gap + estimatedWidth(oneLine(e.name), label) + spacing,
+      );
     colW = Math.min(width, colW);
     const cols = Math.max(1, Math.min(entries.length, Math.floor(width / colW)));
     const rows = Math.ceil(entries.length / cols);
@@ -281,19 +317,40 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
       const e = entries[i]!;
       const x = x0 + (i % cols) * colW;
       const y = legendTop + Math.floor(i / cols) * line;
-      marks.push({ kind: "rect", x, y: y + (line - swatch) / 2, w: swatch, h: swatch, color: e.color });
-      const tx = x + swatch + gap;
-      text(`legend:${e.id}`, e.name, tx, y + (line - label * LINE_HEIGHT) / 2, "left", label, {
-        x: tx,
-        y,
-        w: Math.max(0, colW - swatch - gap - spacing / 2),
-        h: line,
+      marks.push({
+        kind: "rect",
+        x,
+        y: y + (line - swatch) / 2,
+        w: swatch,
+        h: swatch,
+        color: e.color,
       });
+      const tx = x + swatch + gap;
+      text(
+        `legend:${e.id}`,
+        e.name,
+        tx,
+        y + (line - label * LINE_HEIGHT) / 2,
+        "left",
+        label,
+        {
+          x: tx,
+          y,
+          w: Math.max(0, colW - swatch - gap - spacing / 2),
+          h: line,
+        },
+      );
     }
     bottom = legendTop - pad / 2;
   }
 
-  if (pie) return pieMarks(model, marks, { x: left, y: top, w: right - left, h: bottom - top }, legendShown);
+  if (pie)
+    return pieMarks(
+      model,
+      marks,
+      { x: left, y: top, w: right - left, h: bottom - top },
+      legendShown,
+    );
 
   // Bars and lines: the value axis at the left, the categories under.
   const plotBottom = bottom - line - pad * 0.3;
@@ -302,7 +359,9 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
   const target = Math.max(2, Math.min(MAX_TICKS, Math.floor(plotH / (line * 2))));
   const range = valueRange(model, target);
   const tickDecimals = model.numberFormat.decimals ?? stepDecimals(range.step);
-  const tickLabels = range.ticks.map((t) => formatNumber(t, model.numberFormat, tickDecimals));
+  const tickLabels = range.ticks.map((t) =>
+    formatNumber(t, model.numberFormat, tickDecimals),
+  );
   let labelW = 0;
   for (const t of tickLabels) labelW = Math.max(labelW, estimatedWidth(t, label));
   const plotLeft = Math.min(right, left + labelW + pad * 0.6);
@@ -318,7 +377,10 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
     if (model.gridlines && t !== 0)
       marks.push({
         kind: "line",
-        points: [{ x: plotLeft, y }, { x: plotLeft + plotW, y }],
+        points: [
+          { x: plotLeft, y },
+          { x: plotLeft + plotW, y },
+        ],
         color,
         width: f * 0.03,
         opacity: 0.15,
@@ -331,7 +393,8 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
 
   // The categories' labels: every k-th, so that each has the room its length needs.
   let longest = 0;
-  for (const c of model.categories) longest = Math.max(longest, estimatedWidth(oneLine(c.label), label));
+  for (const c of model.categories)
+    longest = Math.max(longest, estimatedWidth(oneLine(c.label), label));
   const every = slot > 0 ? Math.max(1, Math.ceil((longest + label * 0.5) / slot)) : 1;
   model.categories.forEach((c, i) => {
     if (i % every !== 0) return;
@@ -390,7 +453,8 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
         const y2 = yOf(clamp(to));
         const y = Math.min(y1, y2);
         const hh = Math.abs(y2 - y1);
-        if (hh > 0) inside.push({ kind: "rect", x, y, w: bw, h: hh, color: seriesColor(model, j) });
+        if (hh > 0)
+          inside.push({ kind: "rect", x, y, w: bw, h: hh, color: seriesColor(model, j) });
         const part = `value:${s.id}:${c.id}`;
         if (model.stacked) valueText(part, v, x + bw / 2, (y1 + y2) / 2 - valueLine / 2);
         else valueText(part, v, x + bw / 2, v >= 0 ? y2 - valueLine : y2);
@@ -414,12 +478,14 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
         const total = model.stacked ? (acc[i] = acc[i]! + v) : v;
         const p = { x: plotLeft + (i + 0.5) * slot, y: yOf(total) };
         run.push(p);
-        if (n <= DOTS_UP_TO) inside.push({ kind: "dot", x: p.x, y: p.y, r: width * 1.5, color: c });
+        if (n <= DOTS_UP_TO)
+          inside.push({ kind: "dot", x: p.x, y: p.y, r: width * 1.5, color: c });
         valueText(`value:${s.id}:${cat.id}`, v, p.x, p.y - valueLine - width);
       });
       if (run.length > 0) runs.push(run);
       for (const r of runs) {
-        if (r.length > 1) inside.unshift({ kind: "line", points: r, color: c, width, opacity: 1 });
+        if (r.length > 1)
+          inside.unshift({ kind: "line", points: r, color: c, width, opacity: 1 });
         else if (n > DOTS_UP_TO)
           inside.push({ kind: "dot", x: r[0]!.x, y: r[0]!.y, r: width * 1.5, color: c });
       }
@@ -431,7 +497,10 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
   const zero = yOf(clamp(0));
   marks.push({
     kind: "line",
-    points: [{ x: plotLeft, y: zero }, { x: plotLeft + plotW, y: zero }],
+    points: [
+      { x: plotLeft, y: zero },
+      { x: plotLeft + plotW, y: zero },
+    ],
     color,
     width: f * 0.05,
     opacity: 0.6,
@@ -441,7 +510,12 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
 }
 
 /** A pie of the first series: a slice for each category above 0, from the top, clockwise. */
-function pieMarks(model: ChartModel, marks: Mark[], area: Rect, legendShown: number): ChartMarks {
+function pieMarks(
+  model: ChartModel,
+  marks: Mark[],
+  area: Rect,
+  legendShown: number,
+): ChartMarks {
   const f = model.look.fontSize;
   const r = Math.max(0, (Math.min(area.w, area.h) / 2) * 0.95);
   const cx = area.x + area.w / 2;
@@ -504,7 +578,9 @@ function drawMarks(model: ChartModel, marks: readonly Mark[], ctx: DrawContext):
       }
       case "line": {
         const p = ctx.createPath();
-        m.points.forEach((pt, i) => (i === 0 ? p.moveTo(pt.x, pt.y) : p.lineTo(pt.x, pt.y)));
+        m.points.forEach((pt, i) =>
+          i === 0 ? p.moveTo(pt.x, pt.y) : p.lineTo(pt.x, pt.y),
+        );
         const stroke = () =>
           ctx.stroke(p, { color: m.color, width: m.width, join: "round", cap: "round" });
         if (m.opacity < 1) ctx.withOpacity(m.opacity, stroke);
@@ -544,7 +620,8 @@ function drawMarks(model: ChartModel, marks: readonly Mark[], ctx: DrawContext):
           wide,
           { part: m.part },
         );
-        const x = m.anchor === "left" ? m.x : m.anchor === "center" ? m.x - wide / 2 : m.x - wide;
+        const x =
+          m.anchor === "left" ? m.x : m.anchor === "center" ? m.x - wide / 2 : m.x - wide;
         if (m.clip === null) ctx.drawText(layout, x, m.y);
         else {
           const clip = ctx.createPath();
@@ -570,7 +647,10 @@ export const chartView = defineElementView<ChartModel>({
   // The texts use the presentation's text styles (docs/adr/0023), and the
   // automatic colours its palette.
   settings: [STYLE_SETTING_PREFIX, PALETTE_SETTING_PREFIX],
-  settingsOf: (model) => [`${STYLE_SETTING_PREFIX}${styleIdOf(model)}.`, PALETTE_SETTING_PREFIX],
+  settingsOf: (model) => [
+    `${STYLE_SETTING_PREFIX}${styleIdOf(model)}.`,
+    PALETTE_SETTING_PREFIX,
+  ],
   read: (data, _typeVersion, report, settings) => readChart(data, report, settings),
   draw(model, ctx, box) {
     drawMarks(model, chartMarks(model, box.w, box.h).marks, ctx);

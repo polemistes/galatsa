@@ -35,7 +35,11 @@ export function translator(i18n: I18n): (key: string, values?: MessageValues) =>
 /** A value as the sheet writes it: the chart's decimal sign, no thousands separator, every decimal. */
 export function valueText(model: ChartModel, value: number | undefined): string {
   if (value === undefined) return "";
-  return formatNumber(value, { decimal: model.numberFormat.decimal, group: "", decimals: null });
+  return formatNumber(value, {
+    decimal: model.numberFormat.decimal,
+    group: "",
+    decimals: null,
+  });
 }
 
 export interface SheetRow {
@@ -75,7 +79,10 @@ export function fieldChange(
   if (c === undefined) return null;
   if (col === 0) {
     if (c.label === text) return null;
-    return { command: CHART_COMMANDS.setLabel, args: { id, category: c.id, label: text } };
+    return {
+      command: CHART_COMMANDS.setLabel,
+      args: { id, category: c.id, label: text },
+    };
   }
   const s = model.series[col - 1];
   if (s === undefined) return null;
