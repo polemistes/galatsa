@@ -14,8 +14,11 @@ category's field pastes them from that field on, the chart growing.
 It uses the window, server and event loop of editor_check.py. Run it without
 a visible window, from the repository root:
 
-    env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a \\
+    env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 1920x1080x24" \\
         python3 tests/e2e/webkitgtk/chart_check.py
+
+(A screen of xvfb-run's default size may be too small for the window: the
+Insert menu is then folded away.)
 
 The port of the web app's Vite server is E2E_WEB_PORT, or 5198; a server
 already running there is used.

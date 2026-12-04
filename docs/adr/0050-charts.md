@@ -78,4 +78,4 @@ The standalone player grows by 15 583 bytes minified (254 002), its texts in two
 - A series past the eighth has no colour field; it takes the palette's colours in turn.
 - Categories and series are moved with Alt and the arrow keys in the data sheet only, not by dragging.
 - A chart made from a table does not follow the table afterwards (S2's proposal).
-- A colour once set cannot be set back to automatic.
+- A colour once set cannot be set back to automatic. A pie's slices take the palette's colours in turn and have no colour fields.
