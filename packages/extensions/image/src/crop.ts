@@ -3,7 +3,8 @@
 // Cropping: the geometry of a crop, which keeps the part of the image still
 // shown where it is on the canvas (the element's box shrinks or grows with the
 // crop, as in other presentation programs), and the crop tool, which drags the
-// edges of the shown part over the whole image and ends in one command.
+// edges of the shown part over the whole image (Shift keeps its proportions),
+// or the image under the shown part, and ends in one command.
 
 import type { AssetId, ElementId, Point, Rect, Size } from "@galatsa/core";
 import type {
@@ -154,6 +155,87 @@ export function dragCrop(
   return clampCrop({ x, y, w: right - x, h: bottom - y }, natural);
 }
 
+/**
+ * The crop after dragging a handle by (dx, dy) with its proportions kept
+ * (Shift): a corner moves both edges as far as the larger change asks, from
+ * the opposite corner; a side changes the other side about its middle. Kept
+ * within the image, at least MIN_CROP_PIXELS on the shorter side.
+ */
+export function dragCropKeepingRatio(
+  current: Rect,
+  box: { readonly w: number; readonly h: number },
+  natural: Size,
+  handle: Handle,
+  dx: number,
+  dy: number,
+): Rect | null {
+  if (!(current.w > 0) || !(current.h > 0) || !(box.w > 0) || !(box.h > 0)) return null;
+  const sx = current.w / box.w;
+  const sy = current.h / box.h;
+  const right = current.x + current.w;
+  const bottom = current.y + current.h;
+  const cx = current.x + current.w / 2;
+  const cy = current.y + current.h / 2;
+  // How much the handle asks to scale the crop along each side it moves.
+  const fw = handle.h === 0 ? 0 : (current.w + handle.h * dx * sx) / current.w;
+  const fh = handle.v === 0 ? 0 : (current.h + handle.v * dy * sy) / current.h;
+  // A corner follows the side that changes most, larger or smaller.
+  let f =
+    handle.h !== 0 && handle.v !== 0
+      ? Math.abs(fw - 1) >= Math.abs(fh - 1)
+        ? fw
+        : fh
+      : handle.h !== 0
+        ? fw
+        : fh;
+  // Room in the image from the fixed edges (the opposite corner, or the middle).
+  const roomW =
+    handle.h === 1
+      ? natural.w - current.x
+      : handle.h === -1
+        ? right
+        : 2 * Math.min(cx, natural.w - cx);
+  const roomH =
+    handle.v === 1
+      ? natural.h - current.y
+      : handle.v === -1
+        ? bottom
+        : 2 * Math.min(cy, natural.h - cy);
+  f = Math.min(f, roomW / current.w, roomH / current.h);
+  f = Math.max(f, MIN_CROP_PIXELS / Math.min(current.w, current.h));
+  if (!Number.isFinite(f)) return null;
+  const w = current.w * f;
+  const h = current.h * f;
+  const x = handle.h === 1 ? current.x : handle.h === -1 ? right - w : cx - w / 2;
+  const y = handle.v === 1 ? current.y : handle.v === -1 ? bottom - h : cy - h / 2;
+  return clampCrop({ x, y, w, h }, natural);
+}
+
+/**
+ * The crop after dragging the image by (dx, dy) in the box's frame (world
+ * units) under a crop that keeps its size: the image follows the pointer, so
+ * the crop moves the other way, within the image.
+ */
+export function panCrop(
+  current: Rect,
+  box: { readonly w: number; readonly h: number },
+  natural: Size,
+  dx: number,
+  dy: number,
+): Rect | null {
+  if (!(box.w > 0) || !(box.h > 0)) return null;
+  const x = Math.min(
+    Math.max(current.x - (dx * current.w) / box.w, 0),
+    natural.w - current.w,
+  );
+  const y = Math.min(
+    Math.max(current.y - (dy * current.h) / box.h, 0),
+    natural.h - current.h,
+  );
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x: Math.max(0, x), y: Math.max(0, y), w: current.w, h: current.h };
+}
+
 /** What the crop tool needs to know about an image, from the document. */
 export interface CropTarget {
   readonly id: ElementId;
@@ -173,7 +255,10 @@ export interface CropToolParts {
   readonly shortcuts?: ToolDefinition["shortcuts"];
   /** The image the tool works on, if `id` is one it may crop. */
   target(session: ToolSession, id: ElementId): CropTarget | null;
-  /** The command that crops (`{ id, crop }`). */
+  /**
+   * The command that crops (`{ id, crop }`), and moves the image under the
+   * crop (`{ id, crop, move: true }`: the box stays where it is).
+   */
   readonly command: string;
 }
 
@@ -203,8 +288,11 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
         return ids.length === 1 ? parts.target(session, ids[0]!) : null;
       };
       let target = selected();
-      let drag: { handle: Handle; from: Point; crop: Rect } | null = null;
+      /** A handle dragged (`handle`), or the image under the crop (`handle` null). */
+      let drag: { handle: Handle | null; from: Point; crop: Rect } | null = null;
       let preview: Rect | null = null;
+      /** While the image is moved under the crop: the element drawn with the moved crop. */
+      let gesture: ReturnType<ToolSession["gesture"]> | null = null;
 
       const boxOf = (t: CropTarget): CropBox => ({
         x: t.placement.worldX,
@@ -227,9 +315,21 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
         }
         return null;
       };
+      /** True if a point is inside the shown part of the image. */
+      const insideCrop = (t: CropTarget, world: Point): boolean => {
+        const local = toBoxFrame(world, boxOf(t));
+        return (
+          local.x >= 0 &&
+          local.y >= 0 &&
+          local.x <= t.placement.w &&
+          local.y <= t.placement.h
+        );
+      };
       const reset = (): void => {
         drag = null;
         preview = null;
+        gesture?.cancel();
+        gesture = null;
         session.requestOverlay();
       };
       const nextCrop = (event: ToolPointerEvent): Rect | null => {
@@ -237,7 +337,16 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
         const box = boxOf(target);
         const a = toBoxFrame(drag.from, box);
         const b = toBoxFrame(event.world, box);
-        return dragCrop(
+        if (drag.handle === null)
+          return panCrop(
+            drag.crop,
+            target.placement,
+            target.natural,
+            b.x - a.x,
+            b.y - a.y,
+          );
+        const along = event.modifiers.shift ? dragCropKeepingRatio : dragCrop;
+        return along(
           drag.crop,
           target.placement,
           target.natural,
@@ -257,6 +366,14 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
             preview = target.crop;
             return;
           }
+          // Inside the shown part: the image is moved under it.
+          if (target !== null && insideCrop(target, event.world)) {
+            drag = { handle: null, from: event.world, crop: target.crop };
+            preview = target.crop;
+            gesture = session.gesture();
+            session.setCursor("grabbing");
+            return;
+          }
           // Another image: crop that one. Anything else: back to the default tool.
           const hit = services().scene.elementAt(event.world, HIT_PX * px());
           const other = hit === null ? null : parts.target(session, hit);
@@ -267,8 +384,23 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
           } else session.done();
         },
         pointerMove(event) {
-          if (drag === null) return;
+          if (drag === null) {
+            const over = target !== null && insideCrop(target, event.world);
+            session.setCursor(
+              target !== null && handleAt(target, event.world) === null && over
+                ? "grab"
+                : "default",
+            );
+            return;
+          }
           preview = nextCrop(event);
+          if (
+            drag.handle === null &&
+            target !== null &&
+            gesture !== null &&
+            preview !== null
+          )
+            gesture.preview({ [target.id]: { data: { crop: { ...preview } } } });
           session.requestOverlay();
         },
         pointerUp(event) {
@@ -276,9 +408,17 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
           const crop = nextCrop(event);
           const id = target.id;
           const before = drag.crop;
-          reset();
-          if (crop !== null && !sameCrop(crop, before))
-            session.run(parts.command, { id, crop });
+          const moved = drag.handle === null;
+          const pan = gesture;
+          gesture = null;
+          drag = null;
+          preview = null;
+          if (crop !== null && !sameCrop(crop, before)) {
+            const args = moved ? { id, crop, move: true } : { id, crop };
+            if (pan !== null && pan.active) pan.commit(parts.command, args);
+            else session.run(parts.command, args);
+          } else pan?.cancel();
+          if (moved) session.setCursor("grab");
           refresh();
           session.requestOverlay();
         },
@@ -298,7 +438,14 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
         drawOverlay(ctx) {
           refresh();
           if (target === null) return;
-          drawCropOverlay(ctx, target, preview ?? target.crop, px());
+          const crop = preview ?? target.crop;
+          // Moving the image: the crop stays on the box, the image under it moves.
+          if (drag !== null && drag.handle === null)
+            drawCropOverlay(ctx, target, target.crop, px(), {
+              x: crop.x - target.crop.x,
+              y: crop.y - target.crop.y,
+            });
+          else drawCropOverlay(ctx, target, crop, px());
         },
         stop: reset,
       };
@@ -308,13 +455,16 @@ export function cropTool(parts: CropToolParts): ToolDefinition {
 
 /**
  * The crop overlay in root space: the whole image's outline, a shade over the
- * part outside the crop, the crop's outline and its handles.
+ * part outside the crop, the crop's outline and its handles. `shift` (in the
+ * image's pixels) moves the whole image against the crop, while it is moved
+ * under it.
  */
 export function drawCropOverlay(
   ctx: DrawContext,
   target: CropTarget,
   crop: Rect,
   px: number,
+  shift: { readonly x: number; readonly y: number } = { x: 0, y: 0 },
 ): void {
   const box: CropBox = {
     x: target.placement.worldX,
@@ -327,8 +477,8 @@ export function drawCropOverlay(
   const sy = box.h / target.crop.h;
   // In the box's frame: the whole image, and the crop being shown.
   const whole = {
-    x: -target.crop.x * sx,
-    y: -target.crop.y * sy,
+    x: -(target.crop.x + shift.x) * sx,
+    y: -(target.crop.y + shift.y) * sy,
     w: target.natural.w * sx,
     h: target.natural.h * sy,
   };

@@ -84,6 +84,8 @@ export {
   boxForCrop,
   clampCrop,
   dragCrop,
+  dragCropKeepingRatio,
+  panCrop,
   drawCropOverlay,
   fromBoxFrame,
   fullCrop,
@@ -440,6 +442,11 @@ export interface CropArgs {
   readonly id: ElementId;
   /** The part to show, in the image's pixels; null for the whole image. */
   readonly crop: Rect | null;
+  /**
+   * The image moves under the crop (docs/adr/0051): the box stays where it
+   * is, and the crop must keep its size.
+   */
+  readonly move?: boolean;
 }
 
 /**
@@ -468,6 +475,14 @@ function planCrop(
   const size = record?.size;
   if (size === undefined) return undefined;
   const at = r.localPosition(args.id);
+  if (args.move === true) {
+    // Moved under the crop: the same size, the box where it is.
+    if (next.w !== current.w || next.h !== current.h) return undefined;
+    return {
+      crop: sameCrop(next, whole) ? null : next,
+      box: { x: at.x, y: at.y, w: size.w, h: size.h },
+    };
+  }
   const box = boxForCrop(
     { x: at.x, y: at.y, w: size.w, h: size.h, rot: record?.rot ?? 0 },
     current,
