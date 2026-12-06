@@ -128,10 +128,7 @@ export function buildFragment(
     assets: {},
   };
   const byKey = new Map<string, { id: ElementId; type: string }>();
-  const add = (
-    nodes: readonly FragmentNode[],
-    parent: ElementId | null,
-  ): void => {
+  const add = (nodes: readonly FragmentNode[], parent: ElementId | null): void => {
     const keys = keysBetween(null, null, nodes.length);
     nodes.forEach((init, i) => {
       const id = newId();
@@ -197,9 +194,7 @@ export function buildFragment(
         notes: {
           $y: "text",
           delta:
-            init.notes === undefined || init.notes === ""
-              ? []
-              : [{ insert: init.notes }],
+            init.notes === undefined || init.notes === "" ? [] : [{ insert: init.notes }],
         },
         visibility: {},
         builds: {},
