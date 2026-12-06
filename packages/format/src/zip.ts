@@ -443,3 +443,151 @@ function latin1(bytes: Uint8Array, start: number, length: number): string {
   for (let k = 0; k < length; k++) out += String.fromCharCode(bytes[start + k]!);
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// Reading archives other programs wrote (Office files)
+// ---------------------------------------------------------------------------
+
+/**
+ * An archive another program wrote, read part by part (`openForeignZip`).
+ * `read` inflates a part when it is asked for, within the limits, and gives
+ * null for a part that is missing, damaged or past the limits.
+ */
+export interface ForeignZip {
+  /** The names of the parts, as stored (directories left out). */
+  readonly names: readonly string[];
+  read(name: string): Uint8Array | null;
+}
+
+/** Part names of foreign archives: relative, "/" separated, no empty, "." or ".." segments, no controls. */
+function isSafeForeignName(name: string): boolean {
+  if (name.length === 0 || name.length > 512) return false;
+  // eslint-disable-next-line no-control-regex
+  if (/[\x00-\x1f\x7f\\]/.test(name) || name.startsWith("/")) return false;
+  return name.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+}
+
+const utf8 = new TextDecoder("utf-8", { fatal: false });
+
+/**
+ * Opens an archive written by another program, such as an Office file. It is
+ * read more leniently than a Galatsa file in the ways such programs differ
+ * (sizes after the data, an archive comment, gaps between entries, directory
+ * entries, UTF-8 names), and as strictly in the ways that guard against
+ * hostile archives (section 9.8 of docs/adr/0001): the limits on entries and
+ * on what is inflated in all, inflation that stops at the declared size,
+ * checksums, safe and unique names, no entries that overlap, no encryption
+ * and no zip64. Throws FileFormatError for an archive it will not read.
+ */
+export function openForeignZip(
+  bytes: Uint8Array,
+  limits: ZipLimits = DEFAULT_ZIP_LIMITS,
+): ForeignZip {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u16 = (at: number) => view.getUint16(at, true);
+  const u32 = (at: number) => view.getUint32(at, true);
+  const notZip = () => new FileFormatError("not-zip", "The file is not a zip archive.");
+  if (bytes.length < 22) throw notZip();
+  // The end record, with a comment of up to 65 535 bytes after it.
+  let end = -1;
+  for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 22 - 0xffff); at--) {
+    if (u32(at) === SIG_END && at + 22 + u16(at + 20) === bytes.length) {
+      end = at;
+      break;
+    }
+  }
+  if (end < 0) {
+    if (u32(0) === SIG_LOCAL) throw damaged("the end of the archive is missing");
+    throw notZip();
+  }
+  const zip64 = () =>
+    new FileFormatError("unsupported", "Archives larger than 4 GiB (zip64) are not supported.");
+  if (end >= 20 && u32(end - 20) === SIG_END64_LOCATOR) throw zip64();
+  const count = u16(end + 10);
+  const cdSize = u32(end + 12);
+  const cdOffset = u32(end + 16);
+  if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) throw zip64();
+  if (u16(end + 4) !== 0 || u16(end + 6) !== 0 || u16(end + 8) !== count)
+    throw new FileFormatError("unsupported", "Archives split over several files are not supported.");
+  if (count > limits.maxEntries)
+    throw new FileFormatError("too-large", `The archive has too many entries (${count}).`);
+  if (cdOffset + cdSize > end) throw damaged("the archive directory is out of place");
+
+  interface Entry {
+    method: number;
+    crc: number;
+    size: number;
+    start: number;
+    dataStart: number;
+    compressedSize: number;
+  }
+  const entries = new Map<string, Entry>();
+  let at = cdOffset;
+  for (let i = 0; i < count; i++) {
+    if (at + 46 > end || u32(at) !== SIG_CENTRAL) throw damaged("the archive directory is broken");
+    const flags = u16(at + 8);
+    const method = u16(at + 10);
+    const crc = u32(at + 16);
+    const compressedSize = u32(at + 20);
+    const size = u32(at + 24);
+    const nameLength = u16(at + 28);
+    const extraLength = u16(at + 30);
+    const commentLength = u16(at + 32);
+    const localOffset = u32(at + 42);
+    const next = at + 46 + nameLength + extraLength + commentLength;
+    if (next > end) throw damaged("the archive directory is broken");
+    const raw = bytes.subarray(at + 46, at + 46 + nameLength);
+    const name = flags & 0x800 ? utf8.decode(raw) : latin1(bytes, at + 46, nameLength);
+    if (compressedSize === 0xffffffff || size === 0xffffffff || localOffset === 0xffffffff)
+      throw zip64();
+    for (let x = at + 46 + nameLength; x + 4 <= at + 46 + nameLength + extraLength;) {
+      if (u16(x) === EXTRA_ZIP64) throw zip64();
+      x += 4 + u16(x + 2);
+    }
+    at = next;
+    if (flags & 0x41)
+      throw new FileFormatError("unsupported", "Encrypted archives are not supported.");
+    const directory = name.endsWith("/");
+    if (!isSafeForeignName(directory ? name.slice(0, -1) : name))
+      throw damaged(`an entry has an unsafe name (${JSON.stringify(name)})`);
+    if (entries.has(name)) throw damaged(`the entry ${name} appears twice`);
+    if (localOffset + 30 > cdOffset || u32(localOffset) !== SIG_LOCAL)
+      throw damaged(`the entry ${name} is missing`);
+    const dataStart = localOffset + 30 + u16(localOffset + 26) + u16(localOffset + 28);
+    if (dataStart + compressedSize > cdOffset) throw damaged(`the entry ${name} is cut short`);
+    if (method === 0 && compressedSize !== size)
+      throw damaged(`the size of ${name} is inconsistent`);
+    const entry = { method, crc, size, start: localOffset, dataStart, compressedSize };
+    entries.set(name, entry);
+  }
+  // No two entries share bytes: an archive whose entries overlap inflates the
+  // same bytes many times over (a "zip bomb").
+  const ranges = [...entries.values()].sort((a, b) => a.start - b.start);
+  for (let k = 1; k < ranges.length; k++) {
+    const before = ranges[k - 1]!;
+    if (ranges[k]!.start < before.dataStart + before.compressedSize)
+      throw damaged("entries of the archive overlap");
+  }
+  const names = [...entries.keys()].filter((name) => !name.endsWith("/"));
+  let budget = limits.maxInflatedSize;
+  const cache = new Map<string, Uint8Array | null>();
+  return {
+    names,
+    read(name) {
+      if (cache.has(name)) return cache.get(name)!;
+      const entry = name.endsWith("/") ? undefined : entries.get(name);
+      let data: Uint8Array | null = null;
+      if (entry !== undefined && (entry.method === 0 || entry.method === 8)) {
+        const raw = bytes.subarray(entry.dataStart, entry.dataStart + entry.compressedSize);
+        if (entry.method === 0) data = raw;
+        else if (entry.size <= budget) {
+          budget -= entry.size;
+          data = inflateBounded(raw, entry.size);
+        }
+        if (data !== null && crc32(data) !== entry.crc) data = null;
+      }
+      cache.set(name, data);
+      return data;
+    },
+  };
+}

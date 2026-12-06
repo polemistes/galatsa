@@ -12,6 +12,11 @@
       "@galatsa/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./layout": {
+      "@galatsa/source": "./src/layout.ts",
+      "types": "./dist/layout.d.ts",
+      "default": "./dist/layout.js"
     }
   },
   "sideEffects": false,
