@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The PowerPoint importer in a real browser (docs/adr/0055-import-powerpoint.md),
+// The PowerPoint importer in a real browser (docs/adr/0055-import-powerpoint.md,
+// docs/adr/0056-import-powerpoint-shapes-and-tables.md),
 // on the editor's development page with an empty document:
 //
-// - a file of ten slides becomes ten frames with their titles, texts and a
-//   cropped picture, and a path through them in order with the notes, as one
-//   undo step, without a request outside the page's own server; the texts'
-//   heights and line breaking are fitted where they are pasted;
-// - what the import changed or left out is listed in the report;
+// - a file of ten slides becomes ten frames with their titles, texts, a
+//   cropped picture, a table, a shape and a chart as a marked box, and a path
+//   through them in order with the notes, as one undo step, without a request
+//   outside the page's own server; the texts' heights and line breaking are
+//   fitted where they are pasted;
+// - what the import changed or left out is listed in the report, by slide;
 // - an older .ppt file is told, and nothing is inserted.
 //
 // The file is written here, laid out as PowerPoint writes it: the slides'
@@ -24,6 +26,8 @@ const URL = `${ORIGIN}/?lang=en&scene=empty`;
 const FRAME = "core/frame";
 const TEXT = "galatsa.text/text";
 const IMAGE = "galatsa.image/image";
+const SHAPE = "galatsa.shape/shape";
+const TABLE_TYPE = "galatsa.table/table";
 
 interface Editor {
   live: {
@@ -119,11 +123,35 @@ function placeholder(id: number, ph: string, xfrm: string, body: string): string
 const para = (text: string, props = "") =>
   `<a:p><a:r><a:rPr lang="en-GB"${props}/><a:t>${text}</a:t></a:r></a:p>`;
 
-/** A table, which this part of the importer leaves out and tells. */
+/** A table in PowerPoint's default style, two by two. */
 const TABLE =
   `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="Table"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>` +
-  `<p:xfrm><a:off x="0" y="0"/><a:ext cx="100" cy="100"/></p:xfrm>` +
-  `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"/></a:graphic></p:graphicFrame>`;
+  `<p:xfrm><a:off x="1000000" y="3000000"/><a:ext cx="6000000" cy="740000"/></p:xfrm>` +
+  `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl>` +
+  `<a:tblPr firstRow="1" bandRow="1"><a:tableStyleId>{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}</a:tableStyleId></a:tblPr>` +
+  `<a:tblGrid><a:gridCol w="3000000"/><a:gridCol w="3000000"/></a:tblGrid>` +
+  ["Name", "Count", "Apples", "3"]
+    .reduce<string[]>((rows, text, i) => {
+      const cell = `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-GB"/><a:t>${text}</a:t></a:r></a:p></a:txBody><a:tcPr/></a:tc>`;
+      if (i % 2 === 0) rows.push(cell);
+      else rows[rows.length - 1] += cell;
+      return rows;
+    }, [])
+    .map((cells) => `<a:tr h="370000">${cells}</a:tr>`)
+    .join("") +
+  `</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+
+/** An ellipse filled red. */
+const ELLIPSE =
+  `<p:sp><p:nvSpPr><p:cNvPr id="6" name="Oval"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+  `<p:spPr><a:xfrm><a:off x="8000000" y="3000000"/><a:ext cx="2000000" cy="1000000"/></a:xfrm><a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>` +
+  `<a:solidFill><a:srgbClr val="DC2626"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="7F1D1D"/></a:solidFill></a:ln></p:spPr></p:sp>`;
+
+/** A chart, which the importer keeps as a marked box with its name. */
+const CHART =
+  `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="7" name="Chart 1"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>` +
+  `<p:xfrm><a:off x="1000000" y="3000000"/><a:ext cx="4000000" cy="2000000"/></p:xfrm>` +
+  `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></a:graphic></p:graphicFrame>`;
 
 /** Ten slides: a title and a body text each, a cropped picture on the third, notes on the first. */
 function writePptx(): Buffer {
@@ -215,6 +243,8 @@ function writePptx(): Buffer {
         ) +
         picture +
         (n === 2 ? TABLE : "") +
+        (n === 4 ? ELLIPSE : "") +
+        (n === 5 ? CHART : "") +
         `</p:spTree></p:cSld></p:sld>`,
     );
     const slideRels: [string, string, string][] = [
@@ -325,16 +355,26 @@ test("ten slides become ten frames with their texts and picture, and a path, as 
   );
 
   const { frames } = await seen(page);
-  // Each frame has its title and body text; the third its picture, cropped to its middle half.
+  // Each frame has its title and body text (the fifth also its chart's name);
+  // the third its picture, cropped to its middle half.
   for (const frame of frames) {
     const texts = frame.children.filter((c) => c.type === TEXT);
-    expect(texts).toHaveLength(2);
+    expect(texts).toHaveLength(frame.name === "Slide 5" ? 3 : 2);
     // Fitted where it was pasted: the line breaking is stored with the text.
     for (const text of texts) expect(text.data["layout"]).toBeDefined();
   }
   const third = frames.find((f) => f.name === "Slide 3")!;
   const picture = third.children.find((c) => c.type === IMAGE)!;
   expect(picture.data["crop"]).toEqual({ x: 20, y: 0, w: 40, h: 60 });
+  // The table, the shape and the chart's marked box.
+  const second = frames.find((f) => f.name === "Slide 2")!;
+  expect(second.children.filter((c) => c.type === TABLE_TYPE)).toHaveLength(1);
+  const fourth = frames.find((f) => f.name === "Slide 4")!;
+  const oval = fourth.children.find((c) => c.type === SHAPE)!;
+  expect(oval.data["kind"]).toBe("ellipse");
+  expect(oval.data["fill"]).toBe("#dc2626");
+  const fifth = frames.find((f) => f.name === "Slide 5")!;
+  expect(fifth.children.filter((c) => c.type === SHAPE)).toHaveLength(1);
 
   // The path, named after the file, through the slides in order, with the notes.
   const route = await page.evaluate(() => {
@@ -364,11 +404,12 @@ test("ten slides become ten frames with their texts and picture, and a path, as 
     notes: "Say hello first.",
   });
 
-  // The report lists the fonts that were stood in for, and the table left out.
+  // The report lists the fonts that were stood in for, and the chart left out, by slide.
   const report = page.locator('[data-id="import-report"]');
   await expect(report).toBeVisible();
   await expect(report).toContainText("Calibri");
-  await expect(report).toContainText("Tables");
+  await expect(report).toContainText("Charts");
+  await expect(report).toContainText("(slide 5)");
   await report.getByRole("button").click();
   await expect(report).toBeHidden();
   expect(outside).toEqual([]);

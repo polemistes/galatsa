@@ -81,6 +81,7 @@ export * from "./view.ts";
 export { tableTool } from "./tool.ts";
 export { CELL_COMMANDS, MAX_CELLS, rangeBetween, type CellRange } from "./cells.ts";
 export { tableImporter, CSV_FILE_TYPE } from "./importer.ts";
+export { newTableData } from "./data.ts";
 
 export const TABLE_COMMANDS = {
   insert: `${TABLE_EXTENSION}/insert`,

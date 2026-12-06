@@ -699,9 +699,15 @@ importers:
       '@galatsa/extension-pdf':
         specifier: workspace:*
         version: link:../pdf
+      '@galatsa/extension-shape':
+        specifier: workspace:*
+        version: link:../shape
       '@galatsa/extension-svg':
         specifier: workspace:*
         version: link:../svg
+      '@galatsa/extension-table':
+        specifier: workspace:*
+        version: link:../table
       '@galatsa/extension-text':
         specifier: workspace:*
         version: link:../text
