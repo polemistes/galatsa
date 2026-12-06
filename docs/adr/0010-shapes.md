@@ -2,6 +2,7 @@
 
 - Status: proposed
 - Date: 2026-11-27
+- Changed by [0053](0053-free-shapes.md): a kind `path` with its points in the data (data parameters), runs that are only stroked (`lines`), and kinds' own joins and ends (`strokeEnds`, `fills`).
 - Code: `packages/extensions/shape` (`@galatsa/extension-shape`, and `@galatsa/extension-shape/view` for the viewing part), `apps/web/shapes.html` (the shape gallery), `tests/e2e/shapes-visual.spec.ts`, `scripts/lib/shape-pictures.test.ts`, `tests/e2e/shape-tool.spec.ts`, `tests/e2e/webkitgtk/shape_check.py`; `FieldDefinition.applies` in `packages/extension-api`; `setData` and `setExt` in `packages/core/src/ydoc/ops.ts`; `canTarget`, `canTargetAll` and `isOpenContainer` exported by `packages/extensions/basics`
 
 ## Context

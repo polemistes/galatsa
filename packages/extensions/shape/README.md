@@ -1,6 +1,6 @@
 # @galatsa/extension-shape
 
-The built-in shape extension (`galatsa.shape`). Every shape is an element of one type, `galatsa.shape/shape`, whose data names its **kind** (rectangle, ellipse, line, ...). A kind is a small object that draws an outline in the element's box; everything else comes from the framework in this package. The reasons are in [docs/adr/0010-shapes.md](../../../docs/adr/0010-shapes.md).
+The built-in shape extension (`galatsa.shape`). Every shape is an element of one type, `galatsa.shape/shape`, whose data names its **kind** (rectangle, ellipse, line, ...). A kind is a small object that draws an outline in the element's box; everything else comes from the framework in this package. The reasons are in [docs/adr/0010-shapes.md](../../../docs/adr/0010-shapes.md); free shapes, whose points are in the data, in [docs/adr/0053-free-shapes.md](../../../docs/adr/0053-free-shapes.md).
 
 | File                | What it is                                                                                        |
 | ------------------- | ------------------------------------------------------------------------------------------------- |
@@ -11,6 +11,10 @@ The built-in shape extension (`galatsa.shape`). Every shape is an element of one
 | `src/draw.ts`       | Drawing, hit testing and bounds from a kind's outline.                                            |
 | `src/geometry.ts`   | Flattening outlines to polylines (Canvas 2D rules), distances, the fill rule, the stroke's reach. |
 | `src/tool.ts`       | The drawing tool of each kind, with its preview.                                                  |
+| `src/nodes.ts`      | Free shapes' points: reading, writing, drawing, fitting the box to them, editing them.            |
+| `src/convert.ts`    | Any shape made a free shape, and the writes that change a free shape's points.                    |
+| `src/pen-tool.ts`   | The pen, which draws a free shape point by point.                                                 |
+| `src/point-tool.ts` | The point tool, which moves, adds and removes a free shape's points.                              |
 | `src/index.ts`      | The editing part: insert and change commands, fields, tools (`shapeExtension`).                   |
 | `src/view.ts`       | The viewing part, for the player (`shapeViewExtension`; entry `@galatsa/extension-shape/view`).   |
 | `src/gallery.ts`    | The cases every kind is drawn in for its screenshot test.                                         |
@@ -26,11 +30,12 @@ Adding a kind changes no framework file and no test. It takes one new file, one 
    - `label: shapeLabel("kind.<kind>")`, and optionally `shortcut` (one key that picks the tool; it must not be taken: `r`, `o`, `l`, `t` and `v` are) and `quick: false` to keep the tool out of quick mode.
    - `closed`: true if the outline is an area that the fill colour fills. Open outlines (lines, brackets) are only stroked; their fill field is hidden.
    - `corners: true` if the corner rounding applies; the outline then gets `cornerRadius`, already limited to half the shorter side of the box.
+   - `drawing: "none"` if the kind has no tool of the framework's (the free shape is drawn with the pen).
    - `drawing: "line"` if the tool should draw it from point to point (a line, an arrow): the box is then as long as the drag and 0 high, turned the drag's way, and the kind draws along the middle of its box, from (0, h/2) to (w, h/2), start to end. Otherwise the tool draws a box from corner to corner.
    - `defaults`: style a new shape of this kind gets instead of the common defaults, such as `{ cornerRadius: 16 }` for a speech bubble that starts rounded. Only the common keys (`fill`, `stroke`, `strokeWidth`, `cornerRadius`, `opacity`). Lengths are screen pixels at the zoom the shape is drawn at (world units at zoom 1); the tool scales them. They are written into new shapes only: data without a key still means the common default.
-   - `join` and `cap` for the outline (both default `"round"`). How far sharp miter joins or square caps reach outside the outline is worked out by the framework from the outline itself.
+   - `join` and `cap` for the outline (both default `"round"`), or `strokeEnds(params)` where a parameter chooses them, and `fills(params)` where the parameters decide whether there is an area to fill. How far sharp miter joins or square caps reach outside the outline is worked out by the framework from the outline itself.
    - `params`: properties only this kind has (see below).
-   - `outline(out, shape)`: draws the outline. `shape` has the box size `w` and `h`, `cornerRadius`, `strokeWidth` (0 without an outline) and `params` (this kind's, read and checked). Draw the body into `out.body` (filled and stroked), and anything filled with the outline colour (an arrowhead, a dot) into `out.marks`. Use only `out`, `shape` and plain arithmetic: the same input must always give the same outline, because the framework also uses it for hit testing, bounds and the preview. The outline may reach outside the box (a speech bubble's tail); bounds follow, and so does the gallery's cell. For polygons, `polygon(out.body, points, shape.cornerRadius)` rounds the corners.
+   - `outline(out, shape)`: draws the outline. `shape` has the box size `w` and `h`, `cornerRadius`, `strokeWidth` (0 without an outline) and `params` (this kind's, read and checked). Draw the body into `out.body` (filled and stroked), runs that are only stroked (an open line beside a closed body) into `out.lines`, and anything filled with the outline colour (an arrowhead, a dot) into `out.marks`. Use only `out`, `shape` and plain arithmetic: the same input must always give the same outline, because the framework also uses it for hit testing, bounds and the preview. The outline may reach outside the box (a speech bubble's tail); bounds follow, and so does the gallery's cell. For polygons, `polygon(out.body, points, shape.cornerRadius)` rounds the corners.
 3. **List it** in `src/kinds/index.ts`, where it should appear in menus and the toolbar.
 4. **Run the tests**: `pnpm vitest run packages/extensions/shape`. The tests take the kinds, tools and fields from `SHAPE_KINDS`, so none needs changing. `kinds.test.ts` checks every listed kind: its name and text in both languages, its tool and shortcut, that every gallery case reads cleanly and draws, that every point of the outline and everything the stroke covers (miter tips included) is inside the bounds, that the outline is hit and nothing far away is, that the outline is the same every time, and that the tool previews and inserts it as one undo step.
 5. **Make its pictures**: the shape gallery draws the new kind by itself. Run
@@ -52,7 +57,7 @@ A parameter is a property only some kinds have. Declare it as a `ShapeParam` con
 
 ```ts
 const TAIL_X: ShapeParam = {
-  type: "number", // or "choice" with options, or "toggle"
+  type: "number", // or "choice" with options, "toggle", or "data"
   key: "tailX", // the data key, next to the common ones; never renamed
   label: shapeLabel("param.tailX"),
   min: -0.5,
@@ -62,6 +67,7 @@ const TAIL_X: ShapeParam = {
 };
 ```
 
+- A `data` parameter is a value of its own form (the free shape's `nodes`) with its own reader (`read`, total: it never throws), check for writing (`allows`), `default` and gallery `sample`. It has no field and is not written by the change-style command; its kind's own commands write it whole. A kind with a data parameter is not offered as an image mask.
 - Positions are **fractions of the box** (0 to 1, beyond for outside it), never world units, so that resizing a shape never has to change its data. Sizes that should not grow with the box (an arrowhead) are in world units, or in outline widths.
 - The default is what data without the key means, forever. Choose it so that the kind looks right without the key.
 - Number ranges are finite (within `MAX_LENGTH`); choice values have the form of a kind name (lowercase letters, digits, hyphens), so that a later version's new options can be kept (below).
