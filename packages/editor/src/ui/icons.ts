@@ -59,6 +59,12 @@ export const ICONS: { readonly [name: string]: string } = {
   "unfold-start": "M10 6l6 6-6 6M5 4v16",
   "menu-down": "M7 10l5 5 5-5",
   // The toolbar over the selection.
+  // The toolbar over a text being edited (docs/adr/0052)
+  bold: "M7 5h6a3.5 3.5 0 0 1 0 7H7ZM7 12h7a3.5 3.5 0 0 1 0 7H7Z",
+  italic: "M10 5h7M7 19h7M14 5l-4 14",
+  bullets: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+  numbers:
+    "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4.5M3.8 14.6a1.3 1.3 0 0 1 2.4.7c0 1-2.4 2-2.4 3.3h2.6",
   front: "M4 9h11v11H4ZM9 9V4h11v11h-5",
   back: "M9 4h11v11H9ZM9 9H4v11h11v-5",
   lock: "M6 11h12v10H6ZM8 11V7a4 4 0 0 1 8 0v4",

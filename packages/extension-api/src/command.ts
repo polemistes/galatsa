@@ -137,6 +137,18 @@ export interface CommandDefinition<A = unknown, R = unknown> {
    */
   readonly selectionToolbar?: SelectionToolbarButton;
   /**
+   * Since 1.30. A button in the toolbar over a text while it is edited in
+   * place (docs/adr/0052), for a command of the extension of the element
+   * type whose text it is (bold, a list). The button runs the command the
+   * way a shortcut does: the command finds the text and its selection
+   * through the `text` service. It is shown while the mode offers the
+   * command and `visible` allows it, greyed out when the command would be
+   * refused, and with `active`, pressed while that holds (the selected
+   * characters are bold). It needs an `icon` of the program's icon set (or
+   * a name that is one).
+   */
+  readonly textToolbar?: TextToolbarButton;
+  /**
    * An entry in the context menu of a selection (a right click on an
    * element or a frame), after the editor's own entries: "Use as background"
    * on an image (docs/adr/0021), "Add to the path" and "Zoom here"
@@ -187,8 +199,8 @@ export interface CommandDefinition<A = unknown, R = unknown> {
   /**
    * For a command that switches something on and off (a panel, or something
    * for the selection): whether it is on now, so its button in the toolbar,
-   * or in the toolbar over the selection, shows as pressed (docs/adr/0016,
-   * docs/adr/0019).
+   * in the toolbar over the selection, or in the one over the text being
+   * edited, shows as pressed (docs/adr/0016, docs/adr/0019, docs/adr/0052).
    */
   active?(ctx: CommandContext): boolean;
   execute(ctx: CommandContext, args: A): R;
@@ -238,6 +250,12 @@ export interface CanvasAction<A = unknown> {
 
 /** A command's button over the selection (`CommandDefinition.selectionToolbar`). */
 export interface SelectionToolbarButton {
+  /** The button's tooltip; default: the command's `description` or `label`. */
+  readonly label?: Label;
+}
+
+/** A command's button over the text being edited (`CommandDefinition.textToolbar`). Since 1.30. */
+export interface TextToolbarButton {
   /** The button's tooltip; default: the command's `description` or `label`. */
   readonly label?: Label;
 }

@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The toolbar over a text while it is edited, and text boxes drawn with a
+// drag (docs/adr/0052-text-toolbar-and-drawn-boxes.md), on the development
+// page in a real browser. A drag with the text tool draws the box; its height
+// stays, the box grows downwards when the text needs more, and a press in
+// its empty part is a press in the text. The toolbar stands over the text
+// with the style, the font, the size, the colour and the alignment, and
+// buttons for bold, italic and lists; a choice gives the keyboard back to
+// the text. Runs in the "chromium", "editor-firefox" and "editor-webkit"
+// projects.
+
+import { expect, test, type Page } from "@playwright/test";
+import { delta, frames, openEmpty, textState, type Dev } from "./text-support.ts";
+
+const editing = (page: Page) => page.locator(".galatsa-text-edit");
+const toolbar = (page: Page) => page.locator(".galatsa-text-toolbar");
+
+/** A text box's size and the plain keys of its data. */
+async function boxOf(
+  page: Page,
+  id: string,
+): Promise<{ w: number; h: number; data: Record<string, unknown> }> {
+  return page.evaluate((elementId) => {
+    const editor = (window as unknown as Dev).galatsaDev.editor() as {
+      doc: {
+        getMap(name: string): {
+          get(id: string): {
+            get(key: string): unknown;
+          };
+        };
+      };
+    };
+    const record = editor.doc.getMap("elements").get(elementId);
+    const size = record.get("size") as { w: number; h: number };
+    const data = record.get("data") as { toJSON(): Record<string, unknown> };
+    const plain: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(data.toJSON()))
+      if (key !== "text" && key !== "layout") plain[key] = value;
+    return { w: size.w, h: size.h, data: plain };
+  }, id);
+}
+
+/** Makes a text box with a click of the text tool, and waits for its editing. */
+async function clickBox(page: Page, x: number, y: number): Promise<string> {
+  const surface = page.locator(".galatsa-canvas");
+  const box = (await surface.boundingBox())!;
+  await surface.focus();
+  const before = (await textState(page)).texts.length;
+  await page.keyboard.press("t");
+  await page.mouse.click(box.x + x, box.y + y);
+  await expect.poll(async () => (await textState(page)).texts.length).toBe(before + 1);
+  await expect(editing(page)).toBeFocused();
+  return (await textState(page)).editing!;
+}
+
+test("a text box drawn with a drag keeps its height and grows downwards", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  const surface = page.locator(".galatsa-canvas");
+  const canvas = (await surface.boundingBox())!;
+  const zoom = (await textState(page)).zoom;
+  await surface.focus();
+  await page.keyboard.press("t");
+  await page.mouse.move(canvas.x + 200, canvas.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 350, canvas.y + 300, { steps: 4 });
+  // Nothing is made before the button is let go.
+  expect((await textState(page)).texts).toHaveLength(0);
+  await page.mouse.move(canvas.x + 500, canvas.y + 400, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await textState(page)).texts.length).toBe(1);
+  await expect(editing(page)).toBeFocused();
+  const id = (await textState(page)).editing!;
+  const drawn = await boxOf(page, id);
+  expect(drawn.w).toBeCloseTo(300 / zoom, 6);
+  expect(drawn.h).toBeCloseTo(200 / zoom, 6);
+  expect(drawn.data["minHeight"]).toBeCloseTo(200 / zoom, 6);
+  // One undo step made it.
+  expect((await textState(page)).undoSteps).toBe(1);
+
+  // A press in the empty part of the box is in the text: the editing goes on.
+  await page.mouse.click(canvas.x + 350, canvas.y + 380);
+  await frames(page);
+  expect((await textState(page)).editing).toBe(id);
+  await expect(editing(page)).toBeFocused();
+
+  // A little text: the box is as tall as it was drawn.
+  await page.keyboard.type("one");
+  expect((await boxOf(page, id)).h).toBeCloseTo(drawn.h, 6);
+  // More than fits: it grows downwards, and its top stays.
+  const top = (await editing(page).boundingBox())!.y;
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(`line ${i}`);
+  }
+  await expect.poll(async () => (await boxOf(page, id)).h).toBeGreaterThan(drawn.h * 1.2);
+  expect((await editing(page).boundingBox())!.y).toBeCloseTo(top, 0);
+  expect((await boxOf(page, id)).data["minHeight"]).toBeCloseTo(drawn.h, 6);
+  // Shorter again: back to the height drawn.
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("short");
+  await expect.poll(async () => (await boxOf(page, id)).h).toBeCloseTo(drawn.h, 6);
+
+  // Escape ends the editing; the box stays as it was drawn.
+  await page.keyboard.press("Escape");
+  await expect(editing(page)).toHaveCount(0);
+  const state = await textState(page);
+  expect(state.selection).toEqual([id]);
+  expect(state.texts[0]!.text).toBe("short\n");
+  expect(state.texts[0]!.h).toBeCloseTo(drawn.h, 6);
+  expect(errors).toEqual([]);
+});
+
+test("a drawn text box left empty is taken back, and a click makes one that follows its text", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  const surface = page.locator(".galatsa-canvas");
+  const canvas = (await surface.boundingBox())!;
+  await surface.focus();
+  await page.keyboard.press("t");
+  await page.mouse.move(canvas.x + 200, canvas.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 450, canvas.y + 350, { steps: 4 });
+  await page.mouse.up();
+  await expect(editing(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(editing(page)).toHaveCount(0);
+  const empty = await textState(page);
+  expect(empty.texts).toEqual([]);
+  expect(empty.undoSteps).toBe(0);
+
+  const id = await clickBox(page, 200, 200);
+  const made = await boxOf(page, id);
+  expect(made.data["minHeight"]).toBeUndefined();
+  await page.keyboard.type("one");
+  const one = (await boxOf(page, id)).h;
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("two");
+  await expect.poll(async () => (await boxOf(page, id)).h).toBeGreaterThan(one * 1.9);
+  expect(errors).toEqual([]);
+});
+
+test("the toolbar over the text changes the style, the font, the size, the colour and the alignment", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  await expect(toolbar(page)).toHaveCount(0);
+  const id = await clickBox(page, 300, 300);
+  const bar = toolbar(page);
+  await expect(bar).toBeVisible();
+  // It stands over the text, and does not cover it.
+  await frames(page);
+  const barBox = (await bar.boundingBox())!;
+  const textBox = (await editing(page).boundingBox())!;
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(textBox.y);
+
+  // The style: a choice, and the keyboard is the text's again.
+  await bar.locator('[data-field="style"]').selectOption({ label: "Title" });
+  await expect.poll(async () => (await boxOf(page, id)).data["style"]).toBe("title");
+  await expect(editing(page)).toBeFocused();
+  await page.keyboard.type("Hello world");
+  expect((await textState(page)).texts[0]!.text).toBe("Hello world\n");
+  await expect(bar.locator('[data-field="style"]')).toHaveValue("0");
+  // The toolbar is still over the text, which is taller now.
+  await frames(page);
+  const after = (await bar.boundingBox())!;
+  expect(after.y + after.height).toBeLessThanOrEqual(
+    (await editing(page).boundingBox())!.y,
+  );
+
+  // The font and the alignment.
+  await bar.locator('[data-field="fontFamily"]').selectOption({ index: 1 });
+  await expect.poll(async () => (await boxOf(page, id)).data["fontFamily"]).toBe("serif");
+  await expect(editing(page)).toBeFocused();
+  await bar.locator('[data-field="align"]').selectOption({ label: "Centre" });
+  await expect.poll(async () => (await boxOf(page, id)).data["align"]).toBe("center");
+  await expect(editing(page)).toHaveCSS("text-align", "center");
+
+  // The size: typed, set with Enter, and the keyboard is the text's again.
+  const size = bar.locator('[data-field="fontSize"]');
+  await size.fill("48");
+  await size.press("Enter");
+  await expect.poll(async () => (await boxOf(page, id)).data["fontSize"]).toBe(48);
+  await expect(editing(page)).toBeFocused();
+  await page.keyboard.type("!");
+  expect((await textState(page)).texts[0]!.text).toBe("Hello world!\n");
+
+  // A colour with nothing selected is the whole box's.
+  await bar.locator('[data-id="field-color"]').click();
+  await page.locator('.galatsa-color-panel [data-palette="3"]').click();
+  await expect(page.locator(".galatsa-color-panel")).toHaveCount(0);
+  const boxColor = (await boxOf(page, id)).data["color"];
+  expect(typeof boxColor).toBe("string");
+  expect(await delta(page, id)).toEqual([{ insert: "Hello world!\n" }]);
+  await expect(editing(page)).toBeFocused();
+
+  // With characters selected, it is theirs alone.
+  // (The text wraps at this size, so the selection is set, not made with keys.)
+  await page.evaluate(() => {
+    const editor = (window as unknown as Dev).galatsaDev.editor() as {
+      services: { text: { select(index: number, length: number): void } };
+    };
+    editor.services.text.select(0, 5);
+  });
+  await bar.locator('[data-id="field-color"]').click();
+  await page.locator('.galatsa-color-panel [data-palette="5"]').click();
+  await expect.poll(async () => (await delta(page, id)).length).toBe(2);
+  const colored = (await delta(page, id)) as {
+    insert: string;
+    attributes?: { color?: string };
+  }[];
+  expect(colored[0]!.insert).toBe("Hello");
+  expect(colored[0]!.attributes?.color).toMatch(/^#[0-9a-f]{6,8}$/);
+  expect(colored[0]!.attributes?.color).not.toBe(boxColor);
+  expect(colored[1]).toEqual({ insert: " world!\n" });
+  expect((await boxOf(page, id)).data["color"]).toBe(boxColor);
+  await expect(editing(page)).toBeFocused();
+
+  // Escape from a control of the toolbar gives the keyboard back to the text.
+  await bar.locator('[data-field="fontSize"]').focus();
+  await page.keyboard.press("Escape");
+  await expect(editing(page)).toBeFocused();
+  expect((await textState(page)).editing).toBe(id);
+
+  // Escape in the text ends the editing, and the toolbar goes.
+  await page.keyboard.press("Escape");
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator(".galatsa-selection-toolbar")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("the toolbar's buttons make the selection bold and italic and the paragraph a list", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  const id = await clickBox(page, 300, 300);
+  const bar = toolbar(page);
+  const bold = bar.locator('[data-id="galatsa.text/bold"]');
+  const italic = bar.locator('[data-id="galatsa.text/italic"]');
+  const bullets = bar.locator('[data-id="galatsa.text/bullets"]');
+  const numbers = bar.locator('[data-id="galatsa.text/numbers"]');
+
+  // In a box with no text yet, bold is the whole box's: what is typed is bold.
+  await expect(bold).toBeEnabled();
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await expect(editing(page)).toBeFocused();
+  await page.keyboard.type("Bold words");
+  expect((await boxOf(page, id)).data["bold"]).toBe(true);
+  expect(await delta(page, id)).toEqual([{ insert: "Bold words\n" }]);
+  await expect(editing(page)).toHaveCSS("font-weight", "700");
+
+  // A selection: the button takes bold off it, and shows what the caret is in.
+  await page.keyboard.press("Shift+Home");
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await bold.click();
+  await expect
+    .poll(() => delta(page, id))
+    .toEqual([{ insert: "Bold words", attributes: { bold: false } }, { insert: "\n" }]);
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+  // The selection is still there: italic goes on the same characters.
+  await expect(editing(page)).toBeFocused();
+  await italic.click();
+  await expect
+    .poll(() => delta(page, id))
+    .toEqual([
+      { insert: "Bold words", attributes: { bold: false, italic: true } },
+      { insert: "\n" },
+    ]);
+  await expect(italic).toHaveAttribute("aria-pressed", "true");
+
+  // Lists, for the paragraph the caret is in; one takes the other's place.
+  await page.keyboard.press("End");
+  await bullets.click();
+  await expect
+    .poll(async () => (await delta(page, id)).at(-1))
+    .toEqual({ insert: "\n", attributes: { list: "bullet" } });
+  await expect(bullets).toHaveAttribute("aria-pressed", "true");
+  await numbers.click();
+  await expect
+    .poll(async () => (await delta(page, id)).at(-1))
+    .toEqual({ insert: "\n", attributes: { list: "ordered" } });
+  await expect(bullets).toHaveAttribute("aria-pressed", "false");
+  await expect(numbers).toHaveAttribute("aria-pressed", "true");
+  // Typing goes on in the text, and each press was one undo step.
+  await expect(editing(page)).toBeFocused();
+  await page.keyboard.type("!");
+  expect((await textState(page)).texts[0]!.text).toBe("Bold words!\n");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect
+    .poll(async () => (await delta(page, id)).at(-1))
+    .toEqual({ insert: "\n", attributes: { list: "bullet" } });
+  expect(errors).toEqual([]);
+});

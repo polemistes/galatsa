@@ -35,6 +35,7 @@ import {
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
 import {
+  allColored,
   allHave,
   allLists,
   formatChars,
@@ -80,6 +81,7 @@ import {
 
 export * from "./view.ts";
 export {
+  allColored,
   allHave,
   allLists,
   formatChars,
@@ -302,6 +304,7 @@ export const textEditing = defineElementEditing(textView, {
       },
       get: (m) => m.style,
       command: TEXT_COMMANDS.setStyle,
+      textToolbar: true,
     },
     ...FIELD_ORDER.map((key): FieldDefinition<TextModel> => ({
       key,
@@ -310,6 +313,9 @@ export const textEditing = defineElementEditing(textView, {
       control: LOOK_CONTROLS[key],
       get: (m) => m[key],
       command: TEXT_COMMANDS.setStyle,
+      // Over the text while it is edited (docs/adr/0052): all but bold and
+      // italic, which are buttons there, for the selected characters.
+      ...(key === "bold" || key === "italic" ? {} : { textToolbar: true }),
     })),
   ],
   // The height follows the lines, as they are laid out now (docs/adr/0023),
@@ -366,7 +372,12 @@ function targets(ctx: CommandContext, args: unknown, chars: boolean): Target[] {
     if (text === null) return [];
     let { index, length } = state;
     if (chars && length === 0) {
-      const word = wordAt(text.toString(), index);
+      const plain = text.toString();
+      // A text box with no characters yet: the whole box, so that what is
+      // typed next is bold. (Not a part of an element: a table's cell.)
+      if (!/[^\n]/.test(plain) && state.part === undefined && state.key === "text")
+        return [{ id: state.id, text, index: 0, length: text.length, whole: true }];
+      const word = wordAt(plain, index);
       if (word === null) return [];
       ({ index, length } = word);
     }
@@ -387,29 +398,38 @@ function targets(ctx: CommandContext, args: unknown, chars: boolean): Target[] {
  * Bold and italic. While a text is edited, on the selected characters: a
  * character is bold where it says so, or where the whole text is and it does
  * not say otherwise. On whole boxes, the box's own value (and characters
- * follow it again), so that "Update the style from this text" takes it.
+ * follow it again), so that "Update the style from this text" takes it;
+ * also for the box being edited while it has no characters yet, so that
+ * what is typed next is bold.
  */
 function charToggle(name: "bold" | "italic", shortcut: string) {
+  /** Whether every character the command acts on is bold (a box without characters: the box). */
+  const isOn = (ctx: CommandContext, list: readonly Target[]): boolean =>
+    list.length > 0 &&
+    list.every((t) => {
+      const model = modelOf(ctx, t.id);
+      return hasChars(t)
+        ? allHave(t.text, t.index, t.length, name, model[name])
+        : model[name];
+    });
   return defineCommand<unknown, void>({
     name,
     label: textLabel(name),
     undoLabel: textLabel(`${name}.step`),
+    icon: name,
     shortcuts: [shortcut],
     quick: true,
-    enabled: (ctx, args) =>
-      targets(ctx, args, true).some((t) =>
-        /[^\n]/.test(t.text.toString().slice(t.index, t.index + t.length)),
-      ),
+    textToolbar: {},
+    enabled: (ctx, args) => targets(ctx, args, true).some((t) => t.whole || hasChars(t)),
+    // Pressed in the toolbar over the text while the selected characters are.
+    active: (ctx) =>
+      ctx.services.text.current() !== null && isOn(ctx, targets(ctx, undefined, true)),
     execute(ctx, args) {
-      const list = targets(ctx, args, true).map((t) => ({
-        t,
-        model: modelOf(ctx, t.id),
-      }));
-      const on = !list.every(({ t, model }) =>
-        allHave(t.text, t.index, t.length, name, model[name]),
-      );
+      const list = targets(ctx, args, true);
+      const on = !isOn(ctx, list);
       edit(ctx.doc, () => {
-        for (const { t, model } of list) {
+        for (const t of list) {
+          const model = modelOf(ctx, t.id);
           if (t.whole) {
             const own = sameLookValue(name, on, model.base[name]) ? null : on;
             if ((model.own[name] ?? null) !== own)
@@ -423,11 +443,16 @@ function charToggle(name: "bold" | "italic", shortcut: string) {
         }
         fitHeights(
           ctx,
-          list.map(({ t }) => t.id),
+          list.map((t) => t.id),
         );
       });
     },
   });
+}
+
+/** Whether a target holds any character (not only line breaks). */
+function hasChars(t: Target): boolean {
+  return /[^\n]/.test(t.text.toString().slice(t.index, t.index + t.length));
 }
 
 function paragraphsOf(t: Target): ParagraphRange[] {
@@ -440,9 +465,19 @@ function listToggle(name: "bullets" | "numbers", kind: ListKind, shortcut: strin
     name,
     label: textLabel(name),
     undoLabel: textLabel(`${name}.step`),
+    icon: name,
     shortcuts: [shortcut],
     quick: true,
+    textToolbar: {},
     enabled: (ctx, args) => targets(ctx, args, false).length > 0,
+    // Pressed in the toolbar over the text while the caret's paragraphs are such a list.
+    active(ctx) {
+      if (ctx.services.text.current() === null) return false;
+      const list = targets(ctx, undefined, false);
+      return (
+        list.length > 0 && list.every((t) => allLists(t.text, paragraphsOf(t), kind))
+      );
+    },
     execute(ctx, args) {
       const list = targets(ctx, args, false).map((t) => ({
         t,
@@ -511,9 +546,32 @@ function fieldWrites(
 }
 
 /**
+ * Where a colour chosen for the text being edited goes on characters: its
+ * selection, when the field is for that text alone and characters are
+ * selected (docs/adr/0052). Null: the whole box, as for every other key.
+ */
+function colorTarget(ctx: CommandContext, change: FieldChange): Target | null {
+  if (change.key !== "color" || change.ids.length !== 1) return null;
+  const state = ctx.services.text.current();
+  if (state === null || state.id !== change.ids[0] || state.length === 0) return null;
+  if (state.part !== undefined || state.key !== "text") return null;
+  const text = sharedText(ctx, state.id, state.key);
+  if (text === null) return null;
+  const target = {
+    id: state.id,
+    text,
+    index: state.index,
+    length: state.length,
+    whole: false,
+  };
+  return hasChars(target) ? target : null;
+}
+
+/**
  * The fields' command: the style of the given boxes, or a key of their look
- * set over the style (font, size, bold, italic, colour, alignment). A change
- * that changes nothing is not offered.
+ * set over the style (font, size, bold, italic, colour, alignment). A colour
+ * chosen while characters of the text being edited are selected is theirs
+ * alone. A change that changes nothing is not offered.
  */
 const setStyle = defineCommand<unknown, void>({
   name: "set-style",
@@ -523,11 +581,39 @@ const setStyle = defineCommand<unknown, void>({
   enabled(ctx, args) {
     const change = readFieldChange(args);
     if (change === undefined) return false;
+    const chars = colorTarget(ctx, change);
+    if (chars !== null)
+      return (
+        isLookValue("color", change.value) &&
+        allEditableText(ctx, change.ids) &&
+        !allColored(
+          chars.text,
+          chars.index,
+          chars.length,
+          String(change.value),
+          modelOf(ctx, chars.id).color,
+        )
+      );
     const writes = fieldWrites(ctx, change);
     return writes !== undefined && writes.size > 0;
   },
   execute(ctx, args) {
     const change = readFieldChange(args)!;
+    const chars = colorTarget(ctx, change);
+    if (chars !== null) {
+      // The box's own colour is not set on characters: they follow the box.
+      const color = String(change.value).toLowerCase();
+      const value = sameLookValue("color", color, modelOf(ctx, chars.id).color)
+        ? null
+        : color;
+      edit(ctx.doc, () => {
+        formatChars(chars.text, chars.index, chars.length, { color: value });
+        // The lines stored with the text are for its characters as they
+        // are formatted (docs/adr/0032): stored anew in this step.
+        fitHeights(ctx, [chars.id]);
+      });
+      return;
+    }
     const writes = fieldWrites(ctx, change)!;
     edit(ctx.doc, () => {
       for (const [id, data] of writes) updateElementData(ctx, id, data);

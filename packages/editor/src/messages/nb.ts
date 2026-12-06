@@ -156,6 +156,7 @@ export default {
   "canvasMenu.newFrame": "Ny ramme her",
   "selectionBar.label": "Verktøy for utvalget",
   "selectionBar.colorOf": "Farge: {field}",
+  "textBar.label": "Tekstformat",
 
   // Colours and the canvas's background (F1-27).
   "colors.label": "Fargevelger: {field}",

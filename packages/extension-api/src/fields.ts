@@ -85,6 +85,15 @@ export interface FieldDefinition<S> {
    * away. Without it, the field stands at the top, under no heading.
    */
   readonly section?: Label;
+  /**
+   * Since 1.30. For a property of a text-like element: also shown in the
+   * toolbar over the element's text while it is edited in place
+   * (docs/adr/0052): the style, the font, the size. Its command is run with
+   * the element as its `ids`, as from the properties panel, and may act on
+   * the selected characters instead where that is what the user means (a
+   * colour).
+   */
+  readonly textToolbar?: boolean;
   readonly control: Control;
   /**
    * The current value. For several selected elements the editor reads each and
