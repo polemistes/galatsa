@@ -108,6 +108,18 @@ export function toPathRewrite(
 }
 
 /**
+ * True if this version can rewrite a free shape's points without losing any
+ * of them: none are stored (the default) or they are of the form it writes
+ * itself. Points a later version wrote with more (a role it does not know,
+ * keys of its own, more than MAX_POINTS) are drawn as far as they are
+ * understood, but not changed here, so that nothing of them is lost.
+ */
+export function nodesEditable(data: ElementData): boolean {
+  const stored = data[NODES_KEY];
+  return stored === undefined || allowsNodes(stored);
+}
+
+/**
  * The change that gives a free shape in `box` the points `local`, in the
  * box's local units: the points as fractions of the box fitted to them.
  * Undefined if they are not points this version writes (too many, not

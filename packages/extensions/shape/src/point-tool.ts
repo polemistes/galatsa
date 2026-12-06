@@ -33,7 +33,7 @@ import {
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import { contextIn, pointIn } from "@galatsa/extension-select";
-import { nodesRewrite, PATH_KIND } from "./convert.ts";
+import { nodesEditable, nodesRewrite, PATH_KIND } from "./convert.ts";
 import { shapeLabel } from "./kind.ts";
 import { NODES_KEY } from "./kinds/path.ts";
 import { hitShape } from "./draw.ts";
@@ -200,8 +200,9 @@ export function pointTool(
           if (elementFacts(env, id).type !== typeId) return null;
           if (!session.extensions.capabilities(elementFacts(env, id)).editContent)
             return null;
-          const model = readShape(table, readData(env, id), () => {});
-          if (model.kind !== PATH_KIND) return null;
+          const data = readData(env, id);
+          const model = readShape(table, data, () => {});
+          if (model.kind !== PATH_KIND || !nodesEditable(data)) return null;
           const placement = env.services.scene.placement(id);
           if (placement === null) return null;
           const nodes = model.params[NODES_KEY] as PathNodes;

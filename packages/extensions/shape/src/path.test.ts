@@ -661,6 +661,46 @@ describe("changing points", () => {
     expect(t.undo.undoStack).toHaveLength(2);
   });
 
+  it("leaves alone points a later version wrote with more than this version understands", () => {
+    const later = [
+      {
+        closed: false,
+        role: "glow",
+        points: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 1 },
+        ],
+      },
+    ];
+    const t = setup();
+    const id = addPath(t, later);
+    const before = structuredClone(t.element(id).data);
+    expect(t.run(SHAPE_CLOSE_PATH, { ids: [id] }).ok).toBe(false);
+    expect(
+      t.run(SHAPE_SET_NODES, {
+        id,
+        nodes: [
+          {
+            closed: true,
+            points: [
+              { x: 0, y: 0 },
+              { x: 50, y: 50 },
+            ],
+          },
+        ],
+      }).ok,
+    ).toBe(false);
+    // The point tool does not take it up, nor does a press on a point change it.
+    t.services.selection.set([id]);
+    const tool = t.tool(SHAPE_POINT_TOOL);
+    tool.pointerDown!(pointer(t, 100, 100));
+    tool.pointerMove!(pointer(t, 130, 130));
+    tool.pointerUp!(pointer(t, 130, 130));
+    expect(t.element(id).data).toEqual(before);
+    expect(t.undo.undoStack).toHaveLength(0);
+  });
+
   it("draws open runs stroked only, closed runs filled, marks in the outline colour", () => {
     const t = setup();
     const id = addPath(t, [

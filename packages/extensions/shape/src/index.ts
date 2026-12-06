@@ -23,7 +23,7 @@ import {
   type FieldChange,
   type FieldDefinition,
 } from "@galatsa/extension-api/editing";
-import { nodesRewrite, PATH_KIND, toPathRewrite } from "./convert.ts";
+import { nodesEditable, nodesRewrite, PATH_KIND, toPathRewrite } from "./convert.ts";
 import { fillsOf, shapeLabel, type ShapeKind, type ShapeParam } from "./kind.ts";
 import { SHAPE_KINDS } from "./kinds/index.ts";
 import { NODES_KEY } from "./kinds/path.ts";
@@ -83,7 +83,13 @@ export const SHAPE_PEN_TOOL = `${SHAPE_EXTENSION}/${PEN_TOOL_NAME}`;
 /** The point tool, which edits a free shape's points. */
 export const SHAPE_POINT_TOOL = `${SHAPE_EXTENSION}/${POINT_TOOL_NAME}`;
 
-export { PATH_KIND, nodesRewrite, shapeAsPoints, toPathRewrite } from "./convert.ts";
+export {
+  PATH_KIND,
+  nodesEditable,
+  nodesRewrite,
+  shapeAsPoints,
+  toPathRewrite,
+} from "./convert.ts";
 export * from "./nodes.ts";
 export { NODES_KEY } from "./kinds/path.ts";
 
@@ -542,7 +548,8 @@ export function createShapeExtension(
       const data = readData(ctx, id);
       const model = readShape(table, data, () => {});
       const box = boxOf(r, id);
-      if (model.kind !== PATH_KIND || box === undefined) return undefined;
+      if (model.kind !== PATH_KIND || box === undefined || !nodesEditable(data))
+        return undefined;
       out.push({ id, data, box, nodes: model.params[NODES_KEY] as PathNodes });
     }
     return out;
