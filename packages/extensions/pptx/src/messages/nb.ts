@@ -30,7 +30,8 @@ export default {
     "Lysere og mørkere varianter av temafargene i «{name}» ble ikke tatt med. Teksten har temaets grunnfarge.",
   "notice.image-format":
     "Bildefiler i formatene {formats} i «{name}» kan ikke vises i Galatsa og ble utelatt.",
-  "notice.left-out.shapes": "Former i «{name}» ble ikke tatt med ({count}). Teksten i dem er med.",
+  "notice.left-out.shapes":
+    "Former i «{name}» ble ikke tatt med ({count}). Teksten i dem er med.",
   "notice.left-out.tables": "Tabeller i «{name}» ble ikke tatt med ({count}).",
   "notice.left-out.charts": "Grafer i «{name}» ble ikke tatt med ({count}).",
   "notice.left-out.diagrams": "SmartArt-grafikk i «{name}» ble ikke tatt med ({count}).",

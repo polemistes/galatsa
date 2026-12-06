@@ -55,7 +55,9 @@ function hex(value: string | undefined): string | undefined {
 }
 
 function byte(v: number): string {
-  return Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0");
+  return Math.round(Math.min(255, Math.max(0, v)))
+    .toString(16)
+    .padStart(2, "0");
 }
 
 /** A colour element's own value, without the scheme (srgbClr, sysClr, prstClr, scrgbClr). */
@@ -64,15 +66,21 @@ function plainColor(element: XmlElement): string | undefined {
     case "srgbClr":
       return hex(attr(element, "val"));
     case "sysClr":
-      return hex(attr(element, "lastClr")) ??
-        (attr(element, "val") === "window" ? "#ffffff" : "#000000");
+      return (
+        hex(attr(element, "lastClr")) ??
+        (attr(element, "val") === "window" ? "#ffffff" : "#000000")
+      );
     case "prstClr":
       return PRESET[attr(element, "val") ?? ""];
     case "scrgbClr": {
       // Linear percentages (1000ths), turned into sRGB.
       const channel = (name: string) => {
-        const linear = Math.min(1, Math.max(0, Number(attr(element, name) ?? 0) / 100000));
-        const s = linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055;
+        const linear = Math.min(
+          1,
+          Math.max(0, Number(attr(element, name) ?? 0) / 100000),
+        );
+        const s =
+          linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055;
         return byte(s * 255);
       };
       return `#${channel("r")}${channel("g")}${channel("b")}`;

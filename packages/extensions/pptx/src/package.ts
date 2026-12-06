@@ -22,9 +22,7 @@ const decoder = new TextDecoder("utf-8");
 
 /** The XML part names have no leading "/"; a target is resolved against its source's folder. */
 export function resolveTarget(source: string, target: string): string {
-  const parts = target.startsWith("/")
-    ? []
-    : source.split("/").slice(0, -1);
+  const parts = target.startsWith("/") ? [] : source.split("/").slice(0, -1);
   for (const segment of target.replace(/^\/+/, "").split("/")) {
     if (segment === "..") parts.pop();
     else if (segment !== "." && segment !== "") parts.push(segment);
@@ -119,26 +117,37 @@ function isElement(node: XmlNode): node is XmlElement {
 /** The child elements with this local name (all of them without one). */
 export function children(element: XmlElement, name?: string): XmlElement[] {
   return element.children.filter(
-    (node): node is XmlElement => isElement(node) && (name === undefined || local(node) === name),
+    (node): node is XmlElement =>
+      isElement(node) && (name === undefined || local(node) === name),
   );
 }
 
 /** The first child element with this local name. */
-export function child(element: XmlElement | null | undefined, name: string): XmlElement | null {
+export function child(
+  element: XmlElement | null | undefined,
+  name: string,
+): XmlElement | null {
   if (element == null) return null;
-  for (const node of element.children) if (isElement(node) && local(node) === name) return node;
+  for (const node of element.children)
+    if (isElement(node) && local(node) === name) return node;
   return null;
 }
 
 /** The element at the end of a path of local names. */
-export function path(element: XmlElement | null | undefined, ...names: string[]): XmlElement | null {
+export function path(
+  element: XmlElement | null | undefined,
+  ...names: string[]
+): XmlElement | null {
   let at: XmlElement | null = element ?? null;
   for (const name of names) at = child(at, name);
   return at;
 }
 
 /** An attribute by its local name ("r:embed" is "embed"). */
-export function attr(element: XmlElement | null | undefined, name: string): string | undefined {
+export function attr(
+  element: XmlElement | null | undefined,
+  name: string,
+): string | undefined {
   if (element == null) return undefined;
   const direct = element.attributes.get(name);
   if (direct !== undefined) return direct;
@@ -150,15 +159,35 @@ export function attr(element: XmlElement | null | undefined, name: string): stri
   return undefined;
 }
 
+/** A relationship id attribute ("r:id", "r:embed"): the prefixed one, never a plain "id". */
+export function relAttr(
+  element: XmlElement | null | undefined,
+  name: string,
+): string | undefined {
+  if (element == null) return undefined;
+  for (const [key, value] of element.attributes) {
+    const colon = key.indexOf(":");
+    if (colon >= 0 && key.slice(colon + 1) === name && key.slice(0, colon) !== "xmlns")
+      return value;
+  }
+  return undefined;
+}
+
 /** A whole-number attribute, or undefined where it is missing or not a number. */
-export function intAttr(element: XmlElement | null | undefined, name: string): number | undefined {
+export function intAttr(
+  element: XmlElement | null | undefined,
+  name: string,
+): number | undefined {
   const value = attr(element, name);
   if (value === undefined || !/^\s*-?\d+\s*$/.test(value)) return undefined;
   return parseInt(value, 10);
 }
 
 /** A boolean attribute ("1", "true"; "0", "false"). */
-export function boolAttr(element: XmlElement | null | undefined, name: string): boolean | undefined {
+export function boolAttr(
+  element: XmlElement | null | undefined,
+  name: string,
+): boolean | undefined {
   const value = attr(element, name);
   if (value === "1" || value === "true") return true;
   if (value === "0" || value === "false") return false;

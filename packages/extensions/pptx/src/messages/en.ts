@@ -43,9 +43,9 @@ export default {
     "What the template draws on the slides of “{name}” (logos, stripes and the like) was not kept.",
   "notice.left-out.flipped":
     "Mirrored elements in “{name}” were inserted without the mirroring ({count}).",
-  "notice.left-out.linked":
-    "Images that “{name}” only links to were not kept ({count}).",
-  "notice.left-out.vertical": "Vertical text in “{name}” was inserted horizontally ({count}).",
+  "notice.left-out.linked": "Images that “{name}” only links to were not kept ({count}).",
+  "notice.left-out.vertical":
+    "Vertical text in “{name}” was inserted horizontally ({count}).",
   "notice.left-out.no-place":
     "Elements of “{name}” without a place on the slide were not kept ({count}).",
 } satisfies Record<keyof typeof nb, string>;

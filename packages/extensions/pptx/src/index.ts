@@ -36,10 +36,17 @@ export function pptxLabel(key: BundleKey<typeof pptxMessages>): Label {
 
 /** True if the first bytes are a zip archive with PowerPoint's parts named early in it. */
 export function isPptx(head: Uint8Array): boolean {
-  if (head.length < 4 || head[0] !== 0x50 || head[1] !== 0x4b || head[2] !== 3 || head[3] !== 4)
+  if (
+    head.length < 4 ||
+    head[0] !== 0x50 ||
+    head[1] !== 0x4b ||
+    head[2] !== 3 ||
+    head[3] !== 4
+  )
     return false;
   let text = "";
-  for (let i = 0; i < Math.min(head.length, 4096); i++) text += String.fromCharCode(head[i]!);
+  for (let i = 0; i < Math.min(head.length, 4096); i++)
+    text += String.fromCharCode(head[i]!);
   return text.includes("ppt/");
 }
 
@@ -50,7 +57,9 @@ export const pptxImporter: ImporterDefinition = {
   fileTypes: [
     {
       label: pptxLabel("file-type"),
-      mediaTypes: ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+      mediaTypes: [
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      ],
       extensions: ["pptx"],
     },
     {

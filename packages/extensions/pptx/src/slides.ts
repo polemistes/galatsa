@@ -20,6 +20,7 @@ import {
   intAttr,
   local,
   path,
+  relAttr,
   type PowerPointPackage,
 } from "./package.ts";
 import {
@@ -34,12 +35,7 @@ import {
   type TextContext,
   type TextParagraph,
 } from "./text.ts";
-import {
-  readColor,
-  readColorMap,
-  readTheme,
-  type ColorContext,
-} from "./theme.ts";
+import { readColor, readColorMap, readTheme, type ColorContext } from "./theme.ts";
 
 /** A box in slide coordinates (EMU), turned about its centre clockwise by `rot` radians. */
 export interface Box {
@@ -65,7 +61,12 @@ export interface SlidePicture extends Box {
   /** The picture's part in the archive. */
   readonly part: string;
   /** The parts cut off each edge, as shares of the picture (0 to 1). */
-  readonly crop: { readonly l: number; readonly t: number; readonly r: number; readonly b: number } | null;
+  readonly crop: {
+    readonly l: number;
+    readonly t: number;
+    readonly r: number;
+    readonly b: number;
+  } | null;
   readonly name: string;
 }
 
@@ -124,7 +125,7 @@ export function readPresentation(pkg: PowerPointPackage): Presentation | null {
   const rels = pkg.rels(main);
   const slides: string[] = [];
   for (const id of children(child(root, "sldIdLst") ?? root, "sldId")) {
-    const rel = rels.get(attr(id, "id") ?? "");
+    const rel = rels.get(relAttr(id, "id") ?? "");
     if (rel?.target != null && rel.kind === "slide") slides.push(rel.target);
   }
   return {
@@ -184,7 +185,9 @@ function group(type: string): string {
 }
 
 /** The placeholder of a shape (p:nvPr/p:ph under its non-visual properties). */
-function placeholderOf(shape: XmlElement): { type: string; idx: number; hasIdx: boolean } | null {
+function placeholderOf(
+  shape: XmlElement,
+): { type: string; idx: number; hasIdx: boolean } | null {
   const nv = children(shape).find((c) => local(c).startsWith("nv"));
   const ph = path(nv, "nvPr", "ph");
   if (ph === null) return null;
@@ -200,7 +203,8 @@ function readBox(xfrm: XmlElement | null): Box | null {
   const y = intAttr(off, "y");
   const w = intAttr(ext, "cx");
   const h = intAttr(ext, "cy");
-  if (x === undefined || y === undefined || w === undefined || h === undefined) return null;
+  if (x === undefined || y === undefined || w === undefined || h === undefined)
+    return null;
   return { x, y, w, h, rot: ((intAttr(xfrm, "rot") ?? 0) / 60000) * (Math.PI / 180) };
 }
 
@@ -282,10 +286,7 @@ export class Templates {
     if (known !== undefined) return known;
     const root = this.#pkg.xml(part);
     const masterPart = this.#pkg.related(part, "slideMaster");
-    const master =
-      masterPart !== null
-        ? this.master(masterPart)
-        : this.master("");
+    const master = masterPart !== null ? this.master(masterPart) : this.master("");
     const layout: Layout = {
       part,
       ...readTemplatePlaceholders(path(root, "cSld", "spTree")),
@@ -343,7 +344,10 @@ function groupPlace(xfrm: XmlElement | null, outer: Place): Place {
 // ---------------------------------------------------------------------------
 
 /** The colour of a background element (p:bg), or undefined where it gives none this part reads. */
-function backgroundColor(bg: XmlElement | null, colors: ColorContext): string | undefined {
+function backgroundColor(
+  bg: XmlElement | null,
+  colors: ColorContext,
+): string | undefined {
   if (bg === null) return undefined;
   const props = child(bg, "bgPr");
   if (props !== null) {
@@ -413,12 +417,16 @@ export function readSlide(
       boolAttr(path(shape, "spPr", "xfrm"), "flipV") === true;
     const geometry = path(shape, "spPr", "prstGeom") ?? path(shape, "spPr", "custGeom");
     const spPr = child(shape, "spPr");
-    const filled = child(spPr, "solidFill") ?? child(spPr, "gradFill") ?? child(spPr, "blipFill");
+    const filled =
+      child(spPr, "solidFill") ?? child(spPr, "gradFill") ?? child(spPr, "blipFill");
     const line = child(spPr, "ln");
-    const outlined = line !== null && child(line, "noFill") === null && children(line).length > 0;
+    const outlined =
+      line !== null && child(line, "noFill") === null && children(line).length > 0;
     const isShape =
       ph === null &&
-      (filled !== null || outlined || (geometry !== null && attr(geometry, "prst") !== "rect"));
+      (filled !== null ||
+        outlined ||
+        (geometry !== null && attr(geometry, "prst") !== "rect"));
     const body = child(shape, "txBody");
     const kind = ph === null ? "other" : group(ph.type);
     const role: TextRole =
@@ -480,8 +488,11 @@ export function readSlide(
 
   const picture = (shape: XmlElement, place: Place): void => {
     const nvPr = path(shape, "nvPicPr", "nvPr");
-    if (child(nvPr, "videoFile") !== null || child(nvPr, "audioFile") !== null ||
-      child(nvPr, "quickTimeFile") !== null)
+    if (
+      child(nvPr, "videoFile") !== null ||
+      child(nvPr, "audioFile") !== null ||
+      child(nvPr, "quickTimeFile") !== null
+    )
       count("media");
     const ph = placeholderOf(shape);
     const onLayout = ph === null ? undefined : find(layout.placeholders, ph, true);
@@ -493,7 +504,8 @@ export function readSlide(
       count("no-place");
       return;
     }
-    if (boolAttr(xfrm, "flipH") === true || boolAttr(xfrm, "flipV") === true) count("flipped");
+    if (boolAttr(xfrm, "flipH") === true || boolAttr(xfrm, "flipV") === true)
+      count("flipped");
     const fill = child(shape, "blipFill");
     const blip = child(fill, "blip");
     // An SVG picture is kept in an extension, with a PNG of it as the blip.
@@ -501,28 +513,31 @@ export function readSlide(
     const extensions = child(blip, "extLst");
     for (const ext of extensions === null ? [] : children(extensions, "ext")) {
       const svg = child(ext, "svgBlip");
-      const id = attr(svg, "embed");
+      const id = relAttr(svg, "embed");
       const rel = id === undefined ? undefined : rels.get(id);
       if (rel?.target != null) target = rel.target;
     }
     if (target === null) {
-      const id = attr(blip, "embed");
+      const id = relAttr(blip, "embed");
       const rel = id === undefined ? undefined : rels.get(id);
       if (rel !== undefined && rel.target !== null) target = rel.target;
-      else if (attr(blip, "link") !== undefined) {
+      else if (relAttr(blip, "link") !== undefined) {
         count("linked");
         return;
       }
     }
     if (target === null) return;
     const src = child(fill, "srcRect");
-    const share = (name: string) => Math.min(1, Math.max(0, (intAttr(src, name) ?? 0) / 100000));
+    const share = (name: string) =>
+      Math.min(1, Math.max(0, (intAttr(src, name) ?? 0) / 100000));
     const crop =
       src === null
         ? null
         : { l: share("l"), t: share("t"), r: share("r"), b: share("b") };
     const cropped =
-      crop !== null && crop.l + crop.r < 1 && crop.t + crop.b < 1 &&
+      crop !== null &&
+      crop.l + crop.r < 1 &&
+      crop.t + crop.b < 1 &&
       (crop.l > 0 || crop.t > 0 || crop.r > 0 || crop.b > 0)
         ? crop
         : null;
@@ -589,7 +604,11 @@ export function readSlide(
 }
 
 /** The speaker notes of a slide: the text of its notes page's body placeholder. */
-function readNotes(pkg: PowerPointPackage, slidePart: string, colors: ColorContext): string {
+function readNotes(
+  pkg: PowerPointPackage,
+  slidePart: string,
+  colors: ColorContext,
+): string {
   const notesPart = pkg.related(slidePart, "notesSlide");
   if (notesPart === null) return "";
   const tree = path(pkg.xml(notesPart), "cSld", "spTree");

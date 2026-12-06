@@ -113,7 +113,10 @@ export function readBodyStyle(element: XmlElement | null): BodyStyle {
     ["bottom", intAttr(element, "bIns")],
     ["anchor", attr(element, "anchor")],
     ["wrap", attr(element, "wrap")],
-    ["fontScale", scale !== undefined && scale > 0 ? Math.min(1, scale / 100000) : undefined],
+    [
+      "fontScale",
+      scale !== undefined && scale > 0 ? Math.min(1, scale / 100000) : undefined,
+    ],
     ["vertical", vert !== undefined ? vert !== "horz" : undefined],
   ];
   return Object.fromEntries(entries.filter(([, v]) => v !== undefined)) as BodyStyle;

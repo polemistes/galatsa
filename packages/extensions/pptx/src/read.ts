@@ -81,7 +81,10 @@ export type PptxNotice =
   | `notice.left-out.${LeftOut}`;
 
 /** A share of runs' characters: the value most of the text has. */
-function mostCommon<T>(runs: readonly TextRun[], key: (run: TextRun) => T): T | undefined {
+function mostCommon<T>(
+  runs: readonly TextRun[],
+  key: (run: TextRun) => T,
+): T | undefined {
   const counts = new Map<T, number>();
   for (const run of runs) {
     const n = [...run.text].length;
@@ -97,7 +100,11 @@ function mostCommon<T>(runs: readonly TextRun[], key: (run: TextRun) => T): T | 
   return best;
 }
 
-const ALIGN: { readonly [algn: string]: Align } = { l: "left", ctr: "center", r: "right" };
+const ALIGN: { readonly [algn: string]: Align } = {
+  l: "left",
+  ctr: "center",
+  r: "right",
+};
 
 /** What reading the texts found, for the notices. */
 interface Findings {
@@ -111,9 +118,16 @@ interface Findings {
 }
 
 /** The text box of a slide's text, in the slide's world units (`scale` per EMU). */
-function textNode(item: SlideText, scale: number, findings: Findings): FragmentElement | null {
+function textNode(
+  item: SlideText,
+  scale: number,
+  findings: Findings,
+): FragmentElement | null {
   const paragraphs = [...item.paragraphs];
-  while (paragraphs.length > 0 && paragraphs.at(-1)!.runs.every((r) => r.text.trim() === ""))
+  while (
+    paragraphs.length > 0 &&
+    paragraphs.at(-1)!.runs.every((r) => r.text.trim() === "")
+  )
     paragraphs.pop();
   const runs = paragraphs.flatMap((p) => p.runs).filter((r) => r.text !== "\n");
   if (runs.length === 0) return null;
@@ -189,12 +203,16 @@ function textNode(item: SlideText, scale: number, findings: Findings): FragmentE
   );
   let width = Math.max(sizeEmu, item.w - left - right);
   if (item.body.wrap === "none")
-    width = Math.max(width, Math.max(...lines.map((l) => [...l].length)) * sizeEmu * 0.6 + sizeEmu);
+    width = Math.max(
+      width,
+      Math.max(...lines.map((l) => [...l].length)) * sizeEmu * 0.6 + sizeEmu,
+    );
   // Where the text sits in its box: a guess at its height, as the box is
   // fitted to the text only when it is pasted.
   const guess =
     lines.reduce(
-      (n, line) => n + Math.max(1, Math.ceil(([...line].length * CHAR_WIDTH * sizeEmu) / width)),
+      (n, line) =>
+        n + Math.max(1, Math.ceil(([...line].length * CHAR_WIDTH * sizeEmu) / width)),
       0,
     ) *
     sizeEmu *
@@ -240,7 +258,11 @@ function textNode(item: SlideText, scale: number, findings: Findings): FragmentE
 /** A stored picture, or null where its format is not one the program reads. */
 type Stored = { readonly id: AssetId; readonly info: AssetInfo } | null;
 
-function pictureNode(item: SlidePicture, stored: Stored, scale: number): FragmentElement | null {
+function pictureNode(
+  item: SlidePicture,
+  stored: Stored,
+  scale: number,
+): FragmentElement | null {
   if (stored === null) return null;
   const { info } = stored;
   const width = info.width;
@@ -287,7 +309,13 @@ export async function readPptx(
   const bytes = await source.bytes();
   throwIfCancelled(context.cancellation);
   // An older PowerPoint file, or one with a password: both are compound files.
-  if (bytes.length >= 8 && bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0)
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0xd0 &&
+    bytes[1] === 0xcf &&
+    bytes[2] === 0x11 &&
+    bytes[3] === 0xe0
+  )
     return empty("notice.old-format");
   let pkg: PowerPointPackage;
   try {
@@ -332,7 +360,9 @@ export async function readPptx(
         return context.assets.put(data, {
           mediaType: facts.mediaType,
           name: part.slice(part.lastIndexOf("/") + 1),
-          ...(facts.width !== undefined ? { width: facts.width, height: facts.height! } : {}),
+          ...(facts.width !== undefined
+            ? { width: facts.width, height: facts.height! }
+            : {}),
         });
       })();
       stored.set(part, known);
@@ -356,7 +386,10 @@ export async function readPptx(
       slide = null;
     }
     if (slide === null) {
-      notices.push({ message: label("notice.slide-failed"), values: { name, slide: number } });
+      notices.push({
+        message: label("notice.slide-failed"),
+        values: { name, slide: number },
+      });
       context.progress(number / total);
       continue;
     }
@@ -389,7 +422,8 @@ export async function readPptx(
     });
 
   // The notices, one for each kind of thing left out or changed.
-  if (hidden > 0) notices.push({ message: label("notice.hidden"), values: { name, count: hidden } });
+  if (hidden > 0)
+    notices.push({ message: label("notice.hidden"), values: { name, count: hidden } });
   for (const family of ["sans", "serif", "mono"] as const) {
     const fonts = [...findings.fonts]
       .filter(([, f]) => f === family)
@@ -401,11 +435,17 @@ export async function readPptx(
         values: { name, fonts: fonts.join(", ") },
       });
   }
-  if (findings.levels) notices.push({ message: label("notice.levels"), values: { name } });
+  if (findings.levels)
+    notices.push({ message: label("notice.levels"), values: { name } });
   if (findings.sizes > 0)
-    notices.push({ message: label("notice.sizes"), values: { name, count: findings.sizes } });
-  if (findings.underline) notices.push({ message: label("notice.underline"), values: { name } });
-  if (findings.colors) notices.push({ message: label("notice.colors"), values: { name } });
+    notices.push({
+      message: label("notice.sizes"),
+      values: { name, count: findings.sizes },
+    });
+  if (findings.underline)
+    notices.push({ message: label("notice.underline"), values: { name } });
+  if (findings.colors)
+    notices.push({ message: label("notice.colors"), values: { name } });
   if (findings.formats.size > 0)
     notices.push({
       message: label("notice.image-format"),
@@ -415,7 +455,10 @@ export async function readPptx(
     notices.push({ message: label(`notice.left-out.${kind}`), values: { name, count } });
 
   if (read.length === 0)
-    return { fragment: buildFragment([]), notices: notices.length > 0 ? notices : empty("notice.empty").notices };
+    return {
+      fragment: buildFragment([]),
+      notices: notices.length > 0 ? notices : empty("notice.empty").notices,
+    };
 
   const places = pagePlaces(
     read.map(() => ({ width: presentation.width, height: presentation.height })),
@@ -429,7 +472,10 @@ export async function readPptx(
       y: at.y,
       w: at.w,
       h: at.h,
-      name: slide.title !== undefined ? slide.title.split("\n")[0]!.slice(0, 80) : String(slide.number),
+      name:
+        slide.title !== undefined
+          ? slide.title.split("\n")[0]!.slice(0, 80)
+          : String(slide.number),
       key: `slide-${slide.number}`,
       data: { style: "rect", fill: slide.background, stroke: null, clip: true },
       children,
@@ -447,7 +493,9 @@ export async function readPptx(
   // The descriptions of the pictures the slides use (not of those on slides left out).
   const used = new Set(
     read.flatMap(({ children }) =>
-      children.filter((c) => c.type === IMAGE_TYPE).map((c) => c.data["asset"] as AssetId),
+      children
+        .filter((c) => c.type === IMAGE_TYPE)
+        .map((c) => c.data["asset"] as AssetId),
     ),
   );
   const assets: { [id: AssetId]: AssetInfo } = {};

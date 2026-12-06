@@ -7,7 +7,7 @@
 // declared size, and one damaged entry does not make the others unreadable.
 // Sections 9.1, 9.7 and 9.8 of docs/adr/0001-document-model-and-file-format.md.
 
-import { Inflate, deflateSync } from "fflate";
+import { Inflate, deflateSync, strFromU8 } from "fflate";
 import { FileFormatError } from "./errors.ts";
 
 // ---------------------------------------------------------------------------
@@ -467,8 +467,6 @@ function isSafeForeignName(name: string): boolean {
   return name.split("/").every((part) => part !== "" && part !== "." && part !== "..");
 }
 
-const utf8 = new TextDecoder("utf-8", { fatal: false });
-
 /**
  * Opens an archive written by another program, such as an Office file. It is
  * read more leniently than a Galatsa file in the ways such programs differ
@@ -501,16 +499,25 @@ export function openForeignZip(
     throw notZip();
   }
   const zip64 = () =>
-    new FileFormatError("unsupported", "Archives larger than 4 GiB (zip64) are not supported.");
+    new FileFormatError(
+      "unsupported",
+      "Archives larger than 4 GiB (zip64) are not supported.",
+    );
   if (end >= 20 && u32(end - 20) === SIG_END64_LOCATOR) throw zip64();
   const count = u16(end + 10);
   const cdSize = u32(end + 12);
   const cdOffset = u32(end + 16);
   if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) throw zip64();
   if (u16(end + 4) !== 0 || u16(end + 6) !== 0 || u16(end + 8) !== count)
-    throw new FileFormatError("unsupported", "Archives split over several files are not supported.");
+    throw new FileFormatError(
+      "unsupported",
+      "Archives split over several files are not supported.",
+    );
   if (count > limits.maxEntries)
-    throw new FileFormatError("too-large", `The archive has too many entries (${count}).`);
+    throw new FileFormatError(
+      "too-large",
+      `The archive has too many entries (${count}).`,
+    );
   if (cdOffset + cdSize > end) throw damaged("the archive directory is out of place");
 
   interface Entry {
@@ -524,7 +531,8 @@ export function openForeignZip(
   const entries = new Map<string, Entry>();
   let at = cdOffset;
   for (let i = 0; i < count; i++) {
-    if (at + 46 > end || u32(at) !== SIG_CENTRAL) throw damaged("the archive directory is broken");
+    if (at + 46 > end || u32(at) !== SIG_CENTRAL)
+      throw damaged("the archive directory is broken");
     const flags = u16(at + 8);
     const method = u16(at + 10);
     const crc = u32(at + 16);
@@ -537,8 +545,12 @@ export function openForeignZip(
     const next = at + 46 + nameLength + extraLength + commentLength;
     if (next > end) throw damaged("the archive directory is broken");
     const raw = bytes.subarray(at + 46, at + 46 + nameLength);
-    const name = flags & 0x800 ? utf8.decode(raw) : latin1(bytes, at + 46, nameLength);
-    if (compressedSize === 0xffffffff || size === 0xffffffff || localOffset === 0xffffffff)
+    const name = flags & 0x800 ? strFromU8(raw) : latin1(bytes, at + 46, nameLength);
+    if (
+      compressedSize === 0xffffffff ||
+      size === 0xffffffff ||
+      localOffset === 0xffffffff
+    )
       throw zip64();
     for (let x = at + 46 + nameLength; x + 4 <= at + 46 + nameLength + extraLength;) {
       if (u16(x) === EXTRA_ZIP64) throw zip64();
@@ -554,7 +566,8 @@ export function openForeignZip(
     if (localOffset + 30 > cdOffset || u32(localOffset) !== SIG_LOCAL)
       throw damaged(`the entry ${name} is missing`);
     const dataStart = localOffset + 30 + u16(localOffset + 26) + u16(localOffset + 28);
-    if (dataStart + compressedSize > cdOffset) throw damaged(`the entry ${name} is cut short`);
+    if (dataStart + compressedSize > cdOffset)
+      throw damaged(`the entry ${name} is cut short`);
     if (method === 0 && compressedSize !== size)
       throw damaged(`the size of ${name} is inconsistent`);
     const entry = { method, crc, size, start: localOffset, dataStart, compressedSize };
@@ -578,7 +591,10 @@ export function openForeignZip(
       const entry = name.endsWith("/") ? undefined : entries.get(name);
       let data: Uint8Array | null = null;
       if (entry !== undefined && (entry.method === 0 || entry.method === 8)) {
-        const raw = bytes.subarray(entry.dataStart, entry.dataStart + entry.compressedSize);
+        const raw = bytes.subarray(
+          entry.dataStart,
+          entry.dataStart + entry.compressedSize,
+        );
         if (entry.method === 0) data = raw;
         else if (entry.size <= budget) {
           budget -= entry.size;
