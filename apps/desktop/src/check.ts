@@ -17,8 +17,9 @@
 // - keep: a value (GALATSA_CHECK_VALUE) put in localStorage, where the page
 //   keeps its settings; kept: the next start reads it there.
 // - present: a presentation started, as the Present button does: the window
-//   goes to full screen, the page still answers and draws, and the window
-//   comes back out of full screen.
+//   goes to full screen, the page still answers and draws, the presentation
+//   lies over the page (its style sheet is in force), and the window comes
+//   back out of full screen.
 // - notes: the notes open as a window when the script presses S (Linux);
 //   notes-direct: "Present with notes window" run as a command, where the
 //   script cannot press a key.
@@ -68,23 +69,47 @@ async function notesFound(tries: number): Promise<Record<string, unknown>> {
   const screens = await invoke<unknown[]>("screens");
   // The page draws into the window: the same name finds it again.
   let drawn = false;
+  let styled = false;
   let title = "";
   for (let i = 0; opened && i < 50 && !drawn; i++) {
     const notes = window.open("", "galatsa-notes");
     drawn = notes?.document.querySelector(".gn-map-frame") !== null && notes !== null;
     title = notes?.document.title ?? "";
+    // The notes' own style sheet is in force in the window (see `covering`).
+    const root = notes?.document.querySelector(".gn") ?? null;
+    styled = root !== null && notes?.getComputedStyle(root).display === "flex";
     if (!drawn) await new Promise((done) => setTimeout(done, 100));
   }
   return {
-    ok: opened && drawn,
+    ok: opened && drawn && styled,
     labels,
     drawn,
+    styled,
     title,
     screens: screens.length,
     // The notes over the presentation: the window was refused.
     fallback: document.querySelector(".gn-blocked") !== null,
     presenting: document.querySelector(".galatsa-player") !== null,
   };
+}
+
+/**
+ * Whether the presentation is what the window shows: the player's own style
+ * sheet is in force, so it lies over the page and fills the window, and the
+ * middle of the window is the player's. A policy that refuses the sheet (the
+ * page's Content-Security-Policy, which the app's shell can make stricter
+ * than it is written) leaves the player unstyled below the editor: the
+ * presentation runs unseen, and the editor under it takes no keys.
+ */
+function covering(): Record<string, unknown> {
+  const player = document.querySelector<HTMLElement>(".galatsa-player");
+  if (player === null) return { covers: false };
+  const position = getComputedStyle(player).position;
+  const box = player.getBoundingClientRect();
+  const filled = box.width >= window.innerWidth && box.height >= window.innerHeight;
+  const middle = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+  const onTop = middle !== null && player.contains(middle);
+  return { covers: position === "fixed" && filled && onTop, position, filled, onTop };
 }
 
 /** Live elements of the open document, by type. */
@@ -369,6 +394,11 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         // Whether the page has the keyboard, before and in full screen
         // (told, not required: a machine without a user may give it to none).
         const focus = [document.hasFocus()];
+        // What the page's policy refuses from here on (told with the result).
+        const refused: string[] = [];
+        document.addEventListener("securitypolicyviolation", (event) => {
+          refused.push(`${event.effectiveDirective} ${event.blockedURI}`);
+        });
         const began = performance.now();
         editor.run("galatsa.routes/present");
         let full = false;
@@ -388,6 +418,7 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         await new Promise((done) => setTimeout(done, 1000));
         const presenting = document.querySelector(".galatsa-player") !== null;
         const element = document.fullscreenElement !== null;
+        const seen = covering();
         focus.push(document.hasFocus());
         const size = [window.innerWidth, window.innerHeight];
         await document.exitFullscreen();
@@ -397,9 +428,11 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
           if (!left) await new Promise((done) => setTimeout(done, 100));
         }
         await report({
-          ok: full && presenting && element && left,
+          ok: full && presenting && element && left && seen["covers"] === true,
           full,
           presenting,
+          ...seen,
+          refused,
           element,
           left,
           entered,
