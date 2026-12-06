@@ -426,9 +426,9 @@ export class DomTextEditSession implements PlacedTextEditSession {
 
   contentHeight(): number {
     // The text's own height, not the element's where it fills a taller box.
-    const last = this.element.lastElementChild;
+    const last = this.element.lastElementChild as HTMLElement | null;
     const bottom =
-      this.#options.fill === true && last instanceof HTMLElement
+      this.#options.fill === true && last !== null
         ? Math.max(this.#lineHeight(), last.offsetTop + last.offsetHeight)
         : this.element.offsetHeight;
     return bottom * (this.#style.fontSize / REFERENCE_SIZE);

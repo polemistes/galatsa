@@ -60,6 +60,10 @@
     if (editor.textEdit.id !== null) editor.textEdit.focus();
   }
 
+  /**
+   * A choice or a number: set, and the text has the keyboard again. (A
+   * colour gives it back when its picker closes.)
+   */
   function change(field: PropertyField, value: Json): boolean {
     const outcome = changeField(editor, field, value);
     backToText();
@@ -120,8 +124,6 @@
   function keydown(event: KeyboardEvent): void {
     // The colour picker's panel has keys of its own.
     if ((event.target as HTMLElement | null)?.closest(".galatsa-color-panel")) return;
-    // Keys pressed here are the toolbar's, never the canvas's (Delete in the size box).
-    event.stopPropagation();
     if (event.key === "Escape") {
       event.preventDefault();
       backToText();
@@ -197,7 +199,7 @@
               palette={palette.current.split(" ")}
               label={t("editor:selectionBar.colorOf", { field: label })}
               disabled={field.disabled ?? false}
-              oncommit={(value) => void change(field, value)}
+              oncommit={(value) => void changeField(editor, field, value)}
               onpalette={(index, color) =>
                 editor.run(SET_PALETTE_COLOR, { index, color })}
               onclose={backToText}

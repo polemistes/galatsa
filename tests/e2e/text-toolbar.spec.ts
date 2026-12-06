@@ -41,6 +41,16 @@ async function boxOf(
   }, id);
 }
 
+/** How many steps there are to undo. */
+async function undoSteps(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const editor = (window as unknown as Dev).galatsaDev.editor() as unknown as {
+      undo: { undoStack: unknown[] };
+    };
+    return editor.undo.undoStack.length;
+  });
+}
+
 /** Makes a text box with a click of the text tool, and waits for its editing. */
 async function clickBox(page: Page, x: number, y: number): Promise<string> {
   const surface = page.locator(".galatsa-canvas");
@@ -181,9 +191,12 @@ test("the toolbar over the text changes the style, the font, the size, the colou
 
   // The size: typed, set with Enter, and the keyboard is the text's again.
   const size = bar.locator('[data-field="fontSize"]');
+  const stepsBefore = await undoSteps(page);
   await size.fill("48");
   await size.press("Enter");
   await expect.poll(async () => (await boxOf(page, id)).data["fontSize"]).toBe(48);
+  // One change, one step to undo (the field losing the keyboard sets nothing again).
+  expect(await undoSteps(page)).toBe(stepsBefore + 1);
   await expect(editing(page)).toBeFocused();
   await page.keyboard.type("!");
   expect((await textState(page)).texts[0]!.text).toBe("Hello world!\n");
