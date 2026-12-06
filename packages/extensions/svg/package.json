@@ -1,0 +1,39 @@
+{
+  "name": "@galatsa/extension-svg",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in extension that makes an SVG image into editable shapes, text boxes and images, in one undo step",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@galatsa/core": "workspace:*",
+    "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-basics": "workspace:*",
+    "@galatsa/extension-image": "workspace:*",
+    "@galatsa/extension-shape": "workspace:*",
+    "@galatsa/extension-text": "workspace:*",
+    "@galatsa/i18n": "workspace:*",
+    "yjs": "13.6.33"
+  }
+}

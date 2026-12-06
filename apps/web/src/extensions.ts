@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The program's extensions: text, tables, charts, shapes, images, paths and slides
-// (routes), and the exports (pictures as PNG and JPG, the presentation as an
+// (routes), the PDF importer, converting SVG images to shapes, and the exports (pictures as PNG and JPG, the presentation as an
 // HTML file, the path as PDF, a copy to share). The shape, image, text and selection sketches are left out: the
 // extensions replace three of them, and the editor's own selection tool
 // (galatsa.select) is loaded first and is the default tool. In a file of its
@@ -12,9 +12,11 @@ import { exportHtmlExtension } from "@galatsa/extension-export-html";
 import { exportImageExtension } from "@galatsa/extension-export-image";
 import { exportPdfExtension } from "@galatsa/extension-export-pdf";
 import { imageExtension } from "@galatsa/extension-image";
+import { pdfExtension } from "@galatsa/extension-pdf";
 import { routesExtension } from "@galatsa/extension-routes";
 import { shareCopyExtension } from "@galatsa/extension-share-copy";
 import { shapeExtension } from "@galatsa/extension-shape";
+import { svgExtension } from "@galatsa/extension-svg";
 import { tableExtension } from "@galatsa/extension-table";
 import { textExtension } from "@galatsa/extension-text";
 
@@ -24,6 +26,8 @@ export const PROGRAM_EXTENSIONS = [
   chartExtension,
   shapeExtension,
   imageExtension,
+  pdfExtension,
+  svgExtension,
   routesExtension,
   exportImageExtension,
   exportHtmlExtension,

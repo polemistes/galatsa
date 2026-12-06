@@ -30,6 +30,10 @@
 // - adjust: an image file made black and white (docs/adr/0051) is grey on
 //   the canvas once its version with the colour matrix is made (where it
 //   was made, the worker or at once, is told).
+// - pdf: a PDF of three pages imported (docs/adr/0054) is three frames with
+//   their pages: pdf.js's worker and the files it reads run under the app's
+//   rules (a print colour on each page makes it read a colour profile),
+//   and the page may compile WebAssembly, which pdf.js decodes with.
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
@@ -365,6 +369,80 @@ async function adjust(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
+/**
+ * A PDF of `count` pages, written by hand: each page red, with a small
+ * square in a print colour (CMYK), which pdf.js converts with a colour
+ * profile in WebAssembly.
+ */
+function smallPdf(count: number): Uint8Array {
+  const objects: string[] = ["<< /Type /Catalog /Pages 2 0 R >>", ""];
+  const kids: number[] = [];
+  for (let n = 1; n <= count; n++) {
+    const content = "0.9 0.1 0.1 rg 0 0 400 300 re f 0 1 1 0 k 10 10 20 20 re f";
+    const stream = objects.push(
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    );
+    kids.push(
+      objects.push(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 300] /Contents ${stream} 0 R >>`,
+      ),
+    );
+  }
+  objects[1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${count} >>`;
+  let out = "%PDF-1.7\n";
+  const offsets = objects.map((body, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const at of offsets) out += `${String(at).padStart(10, "0")} 00000 n \n`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
+
+/** A PDF imported in the app is a frame per page, each with its page's image. */
+async function pdf(app: EditorApp): Promise<Record<string, unknown>> {
+  if (app.state.editor === null) await app.newPresentation();
+  const editor = await until(() => app.state.editor);
+  const bytes = smallPdf(3);
+  const began = performance.now();
+  const pasted = await editor.importFiles([
+    new File([bytes as Uint8Array<ArrayBuffer>], "three.pdf", {
+      type: "application/pdf",
+    }),
+  ]);
+  const seen = [...editor.live.ids()].filter((id) => !editor.live.isGone(id));
+  const frames = seen.filter((id) => editor.scene.element(id)?.type === "core/frame");
+  const filled = frames.filter((frame) =>
+    seen.some(
+      (id) =>
+        editor.live.logicalParentOf(id) === frame &&
+        editor.scene.element(id)?.type === "galatsa.image/image",
+    ),
+  );
+  // The page may compile WebAssembly ('wasm-unsafe-eval' in the app's
+  // rules): pdf.js decodes JPEG 2000 and JBIG2 images and converts colour
+  // profiles with it. Without it the pages are still drawn, but print
+  // colours only approximately, unlike in the browsers.
+  let wasm: boolean | string;
+  try {
+    await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+    wasm = true;
+  } catch (error) {
+    wasm = String(error);
+  }
+  return {
+    ok: pasted && frames.length === 3 && filled.length === 3 && wasm === true,
+    frames: frames.length,
+    filled: filled.length,
+    notice: editor.notice?.message ?? null,
+    ms: Math.round(performance.now() - began),
+    wasm,
+  };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   document.addEventListener("securitypolicyviolation", (event) => {
     refused.push(`${event.effectiveDirective} ${event.blockedURI}`);
@@ -383,6 +461,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "adjust":
         await report(await adjust(app));
+        return;
+      case "pdf":
+        await report(await pdf(app));
         return;
       case "mode-kept": {
         if (app.state.editor === null) await app.newPresentation();

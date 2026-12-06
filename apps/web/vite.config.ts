@@ -6,6 +6,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, type Plugin } from "vite";
 import { workspaceConfig } from "../../vite.shared.ts";
 import { offline } from "./offline/plugin.ts";
+import { pdfResources } from "./pdf-resources/plugin.ts";
 import { playerScript } from "./player-script/plugin.ts";
 
 /** The font packages whose files the page ships (packages/renderer/src/fonts.css). */
@@ -39,9 +40,11 @@ export default defineConfig(
     // The sample scene, which only tests and measurements open, is not kept
     // for use without a network.
     // playerScript(): the standalone player for the HTML export.
+    // pdfResources(): what pdf.js reads to draw a PDF's pages (docs/adr/0054).
     plugins: [
       svelte(),
       fontLicenses(),
+      pdfResources(),
       playerScript(),
       offline({ leaveOut: (id) => id.endsWith("/src/sample-scene.ts") }),
     ],

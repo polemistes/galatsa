@@ -45,6 +45,8 @@ import type {
   ExportAssets,
   CanvasPlace,
   ImportResult,
+  ImportWork,
+  Notice,
   PastedContent,
   CommandEnvironment,
   CommandOutcome,
@@ -60,7 +62,11 @@ import type {
   SpacePoint,
   ToolPointerEvent,
 } from "@galatsa/extension-api/editing";
-import { fitElementSize, isBackground } from "@galatsa/extension-api/editing";
+import {
+  CancelledError,
+  fitElementSize,
+  isBackground,
+} from "@galatsa/extension-api/editing";
 import {
   BASICS,
   frameAt,
@@ -129,12 +135,17 @@ import { ToolController } from "./tools.ts";
 import { rawSetting, UserSettings } from "./user-settings.ts";
 import {
   IMPORT_CASCADE,
+  IMPORT_NOTICES,
+  ImportRuns,
   mergeFragments,
   placeFragments,
   readFiles,
   type ImportFile,
+  type ImportProgress,
   type ImportReport,
+  type ImportRun,
   type PlacedFragment,
+  type ReportLine,
 } from "./import.ts";
 
 /** Runs `frame` before the next repaint; returns how to cancel it. */
@@ -214,6 +225,8 @@ export type EditorChange =
   | "tool"
   | "cursor"
   | "notice"
+  /** An import started, came further or ended, or its report changed (`importProgress`, `importReport`). */
+  | "import"
   | "text"
   /** A presentation started or ended (what can be run changes with it). */
   | "presenting"
@@ -334,8 +347,8 @@ export class Editor {
   #presenting: { exit(): void } | null = null;
   readonly #assetStore: (AssetStore & Pick<ExportAssets, "versions" | "version">) | null;
   readonly #adoptAssets: ((ids: readonly AssetId[]) => Promise<AssetId[]>) | null;
-  /** Imports still running (`importFiles`). */
-  #importing = 0;
+  /** Imports still running (`importFiles`, `importBackground`, the imports service). */
+  readonly #imports = new ImportRuns(() => this.#emit("import"));
   /** The context menu (right click), drawn by the interface. */
   readonly contextMenu = new ContextMenu();
   #disposed = false;
@@ -532,6 +545,10 @@ export class Editor {
         exports: {
           open: (request) => this.exports.open(request),
           isOpen: () => this.exports.isOpen,
+        },
+        imports: {
+          running: () => this.#imports.running,
+          start: (work) => this.#startImportWork(work),
         },
         tools: {
           current: () => this.tools.current,
@@ -1532,9 +1549,7 @@ export class Editor {
               dx: placed.dx,
               dy: placed.dy,
             });
-      const first = result.notices[0];
-      if (first !== undefined) this.#notify(first.message, first.values);
-      else if (outcome?.ok === true) this.dismissNotice();
+      this.#tellImport(result.notices, outcome?.ok === true);
       if (outcome?.ok === true) {
         const made = (outcome.value as { readonly ids?: readonly ElementId[] }).ids ?? [];
         if (made.length > 0) this.services.selection.set(made);
@@ -1738,7 +1753,90 @@ export class Editor {
 
   /** True while an import runs. */
   get importing(): boolean {
-    return this.#importing > 0;
+    return this.#imports.running;
+  }
+
+  /** How far the import started last has come, or null when none runs. */
+  get importProgress(): ImportProgress | null {
+    return this.#imports.progress;
+  }
+
+  /** Cancels the imports that run: nothing of them is pasted. */
+  cancelImport(): void {
+    this.#imports.cancel();
+  }
+
+  /**
+   * The report of the last import that gave more than one notice: what was
+   * left out or approximated, until dismissed. One notice is shown as a
+   * notice.
+   */
+  get importReport(): readonly ReportLine[] | null {
+    return this.#imports.report;
+  }
+
+  dismissImportReport(): void {
+    this.#imports.dismissReport();
+  }
+
+  /** The context importers get, for an import that runs. */
+  #importContext(store: AssetStore, run: ImportRun) {
+    return {
+      assets: store,
+      view: this.services.camera.viewport(),
+      zoom: this.#state.camera.zoom,
+      cancellation: run.cancellation,
+      progress: (fraction: number | undefined) => run.progress(fraction),
+    };
+  }
+
+  /**
+   * Tells what an import gave: one notice as a notice, more in the import's
+   * report; none takes away a notice from before where something was done.
+   */
+  #tellImport(notices: readonly Notice[], done: boolean): void {
+    if (notices.length > 1) {
+      this.dismissNotice();
+      this.#imports.showReport(notices);
+    } else if (notices.length === 1)
+      this.#notify(notices[0]!.message, notices[0]!.values);
+    else if (done) this.dismissNotice();
+  }
+
+  /** The imports service's `start` (docs/adr/0054-import-svg-and-pdf.md). */
+  #startImportWork(work: ImportWork): boolean {
+    const store = this.#assetStore;
+    if (store === null || !this.#inputEnabled || this.#disposed || this.#imports.running)
+      return false;
+    const run = this.#imports.begin();
+    let reading: Promise<Awaited<ReturnType<ImportWork["read"]>>>;
+    try {
+      reading = work.read(this.#importContext(store, run));
+    } catch (error) {
+      reading = Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+    reading.then(
+      (result) => {
+        run.finish();
+        if (this.#disposed || run.cancellation.cancelled) return;
+        const notices = [...result.notices];
+        if (result.command !== null) {
+          // A notice from before goes; one the command shows stays.
+          this.dismissNotice();
+          const outcome = this.run(result.command, result.args);
+          if (!outcome.ok) notices.unshift({ message: IMPORT_NOTICES.workFailed });
+          else this.invalidate();
+        }
+        this.#tellImport(notices, false);
+      },
+      (error: unknown) => {
+        run.finish();
+        if (this.#disposed || run.cancellation.cancelled) return;
+        if (!(error instanceof CancelledError)) console.error(error);
+        this.#notify(IMPORT_NOTICES.workFailed);
+      },
+    );
+    return true;
   }
 
   /**
@@ -1759,20 +1857,20 @@ export class Editor {
         : { x: view.x + view.w / 2, y: view.y + view.h / 2 };
     const zoom = this.#state.camera.zoom;
     const step = IMPORT_CASCADE / (Number.isFinite(zoom) && zoom > 0 ? zoom : 1);
-    this.#importing++;
+    const run = this.#imports.begin();
     let report: ImportReport;
     try {
-      report = await readFiles(this.host, files, this.#state.mode, {
-        assets: store,
-        view,
-        zoom: this.#state.camera.zoom,
-        cancellation: { cancelled: false, onCancel: () => () => {} },
-        progress: () => {},
-      });
+      report = await readFiles(
+        this.host,
+        files,
+        this.#state.mode,
+        this.#importContext(store, run),
+      );
     } finally {
-      this.#importing--;
+      run.finish();
     }
-    if (this.#disposed) return false;
+    // Cancelled: nothing of it is pasted, and nothing told.
+    if (this.#disposed || run.cancellation.cancelled) return false;
     let pasted = false;
     const placed = placeFragments(
       report.results.map((r) => r.fragment),
@@ -1786,9 +1884,7 @@ export class Editor {
       const outcome = this.run(BASICS.paste, { fragment, parent: null, dx, dy });
       if (outcome.ok) pasted = true;
     }
-    const first = report.notices[0];
-    if (first !== undefined) this.#notify(first.message, first.values);
-    else if (pasted) this.dismissNotice();
+    this.#tellImport(report.notices, pasted);
     if (pasted) this.invalidate();
     return pasted;
   }
@@ -1802,21 +1898,19 @@ export class Editor {
   async importBackground(file: ImportFile): Promise<boolean> {
     const store = this.#assetStore;
     if (store === null || !this.#inputEnabled) return false;
-    const view = this.services.camera.viewport();
-    this.#importing++;
+    const run = this.#imports.begin();
     let report: ImportReport;
     try {
-      report = await readFiles(this.host, [file], this.#state.mode, {
-        assets: store,
-        view,
-        zoom: this.#state.camera.zoom,
-        cancellation: { cancelled: false, onCancel: () => () => {} },
-        progress: () => {},
-      });
+      report = await readFiles(
+        this.host,
+        [file],
+        this.#state.mode,
+        this.#importContext(store, run),
+      );
     } finally {
-      this.#importing--;
+      run.finish();
     }
-    if (this.#disposed) return false;
+    if (this.#disposed || run.cancellation.cancelled) return false;
     const result = report.results[0];
     if (result === undefined) {
       const first = report.notices[0];

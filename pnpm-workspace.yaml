@@ -61,3 +61,9 @@ supportedArchitectures:
 # lockfile as well, and fails on any minimumReleaseAgeExclude entry that is not a
 # listed exception in scripts/lib/release-age-exceptions.ts.
 minimumReleaseAge: 20160
+
+# pdf.js (packages/extensions/pdf) lists @napi-rs/canvas as optional, for
+# drawing pages in Node. The program draws pages only in the browser and the
+# app, so it is not installed.
+ignoredOptionalDependencies:
+  - "@napi-rs/canvas"

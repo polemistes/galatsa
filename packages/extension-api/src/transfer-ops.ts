@@ -6,6 +6,9 @@
 // docs/adr/0005-extension-interface.md, section 6.
 
 import {
+  defaultElementPadding,
+  FRAME_TYPE,
+  GROUP_TYPE,
   keysBetween,
   newId,
   purgeSnapshot,
@@ -19,6 +22,8 @@ import {
   type DocumentSnapshot,
   type Fragment,
   type Json,
+  type Route,
+  type Stop,
 } from "@galatsa/core";
 import { pasteFragment, toSnapshot, type PasteResult } from "@galatsa/core/ydoc";
 import type * as Y from "yjs";
@@ -40,7 +45,10 @@ import {
   type ReducedQuality,
 } from "./transfer.ts";
 
-/** A new element for a fragment, positioned in the fragment's common space. */
+/**
+ * A new element for a fragment, positioned in the fragment's common space,
+ * or in its container's local space when it is a child (`FragmentContainer`).
+ */
 export interface FragmentElement {
   /** The element type id and its parts, so the data is written in its current layout. */
   readonly type: string;
@@ -53,18 +61,64 @@ export interface FragmentElement {
   readonly rot?: number;
   readonly name?: string;
   readonly data: ElementData;
+  /** Since 1.32. A name a route of the fragment uses for it (`FragmentRoute`). */
+  readonly key?: string;
 }
 
 /**
- * Builds a fragment of new top-level elements, back to front, with the asset
+ * Since 1.32. A new frame or group for a fragment, with its children, back
+ * to front. The children's positions are in its local space: (0, 0) is its
+ * top-left corner (`x`, `y`). A group has no size; a frame's is `w` by `h`.
+ * Containers do not rotate.
+ */
+export interface FragmentContainer {
+  readonly container: "frame" | "group";
+  readonly x: number;
+  readonly y: number;
+  /** Frames only. */
+  readonly w?: number;
+  readonly h?: number;
+  readonly name?: string;
+  /** A frame's data (its look, `FrameData`); none for a group. */
+  readonly data?: ElementData;
+  readonly children: readonly FragmentNode[];
+  readonly key?: string;
+}
+
+export type FragmentNode = FragmentElement | FragmentContainer;
+
+/**
+ * Since 1.32. A route of a fragment: slides that show elements of the
+ * fragment, in playing order, each named by its `key`.
+ */
+export interface FragmentRoute {
+  readonly name: string;
+  readonly stops: readonly {
+    /** The key of the element the slide shows. */
+    readonly element: string;
+    readonly name?: string;
+    /** Speaker notes, as plain text. */
+    readonly notes?: string;
+  }[];
+}
+
+function isContainerNode(node: FragmentNode): node is FragmentContainer {
+  return "container" in node;
+}
+
+/**
+ * Builds a fragment of new elements, back to front, with the asset
  * descriptions they use. Importers return this; pasting gives the elements new
- * ids, so the ids here are only for the fragment.
+ * ids, so the ids here are only for the fragment. Since 1.32 the elements
+ * may be frames and groups with children (`FragmentContainer`), and routes
+ * may go through slides that show them (`FragmentRoute`). A route stop whose
+ * key names no element is left out; a key used twice names the first.
  */
 export function buildFragment(
-  elements: readonly FragmentElement[],
+  elements: readonly FragmentNode[],
   assets: { readonly [id: AssetId]: AssetInfo } = {},
+  routes: readonly FragmentRoute[] = [],
 ): Fragment {
-  const keys = keysBetween(null, null, elements.length);
   const fragment: Fragment = {
     elements: {},
     roots: [],
@@ -73,30 +127,93 @@ export function buildFragment(
     fallbackViews: {},
     assets: {},
   };
-  elements.forEach((init, i) => {
-    const id = newId();
-    const model = init.view.read(init.data, init.view.typeVersion, () => {});
-    const element: Element = {
-      type: init.type,
-      typeVersion: init.view.typeVersion,
-      parent: null,
-      order: keys[i]!,
-      pos: { x: init.x, y: init.y, space: null },
-      rebase: null,
-      size: { w: init.w, h: init.h },
-      rot: init.rot ?? 0,
-      name: init.name ?? "",
-      locked: false,
+  const byKey = new Map<string, { id: ElementId; type: string }>();
+  const add = (nodes: readonly FragmentNode[], parent: ElementId | null): void => {
+    const keys = keysBetween(null, null, nodes.length);
+    nodes.forEach((init, i) => {
+      const id = newId();
+      const common = {
+        parent,
+        order: keys[i]!,
+        pos: { x: init.x, y: init.y, space: parent },
+        rebase: null,
+        name: init.name ?? "",
+        locked: false,
+        rev: {},
+        deleted: {},
+        dissolved: false,
+        purged: false,
+        ext: {},
+      };
+      let element: Element;
+      if (isContainerNode(init)) {
+        const frame = init.container === "frame";
+        element = {
+          ...common,
+          type: frame ? FRAME_TYPE : GROUP_TYPE,
+          typeVersion: 1,
+          ...(frame ? { size: { w: init.w ?? 0, h: init.h ?? 0 } } : {}),
+          refs: [],
+          data: frame ? (init.data ?? {}) : {},
+        } as Element;
+      } else {
+        const model = init.view.read(init.data, init.view.typeVersion, () => {});
+        element = {
+          ...common,
+          type: init.type,
+          typeVersion: init.view.typeVersion,
+          size: { w: init.w, h: init.h },
+          rot: init.rot ?? 0,
+          refs: [...new Set(init.editing?.references?.(model) ?? [])].sort(),
+          data: init.data,
+        };
+      }
+      setOwn(fragment.elements, id, element);
+      if (parent === null) fragment.roots.push(id);
+      if (init.key !== undefined && !byKey.has(init.key))
+        byKey.set(init.key, { id, type: element.type });
+      if (isContainerNode(init)) add(init.children, id);
+    });
+  };
+  add(elements, null);
+  const routeKeys = keysBetween(null, null, routes.length);
+  routes.forEach((route, i) => {
+    const entries: Route["entries"] = {};
+    const entryKeys = keysBetween(null, null, route.stops.length);
+    route.stops.forEach((init, j) => {
+      const target = byKey.get(init.element);
+      if (target === undefined) return;
+      const stopId = newId();
+      const stop: Stop = {
+        name: init.name ?? "",
+        view: {
+          kind: "element",
+          element: target.id,
+          padding: defaultElementPadding(target.type),
+        },
+        notes: {
+          $y: "text",
+          delta:
+            init.notes === undefined || init.notes === "" ? [] : [{ insert: init.notes }],
+        },
+        visibility: {},
+        builds: {},
+        transition: null,
+        rev: {},
+        deleted: {},
+        ext: {},
+      };
+      setOwn(fragment.stops, stopId, stop);
+      setOwn(entries, newId(), { stop: stopId, order: entryKeys[j]! });
+    });
+    setOwn(fragment.routes, newId(), {
+      name: route.name,
+      order: routeKeys[i]!,
+      entries,
       rev: {},
       deleted: {},
-      dissolved: false,
-      purged: false,
-      refs: [...new Set(init.editing?.references?.(model) ?? [])].sort(),
       ext: {},
-      data: init.data,
-    };
-    setOwn(fragment.elements, id, element);
-    fragment.roots.push(id);
+    });
   });
   for (const [id, info] of Object.entries(assets)) setOwn(fragment.assets, id, info);
   return fragment;

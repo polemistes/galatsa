@@ -1,0 +1,11 @@
+{
+  // Browser library: reading CSV files uses TextDecoder, which browsers and
+  // Node both have; the tests run in Node and read their fixtures from disk.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.mts", "src/**/*.cts"]
+}

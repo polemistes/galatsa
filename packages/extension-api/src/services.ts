@@ -18,7 +18,7 @@ import type {
 import type { MessageValues } from "@galatsa/i18n";
 import type { TextContent, TextStyle } from "./draw.ts";
 import type { ContributionId, ExtensionId, Label, Mode } from "./ids.ts";
-import type { ExportScopeKind } from "./transfer.ts";
+import type { ExportScopeKind, ImportContext, Notice } from "./transfer.ts";
 import type { MotionPreference } from "./transition.ts";
 
 export interface SelectionService {
@@ -392,6 +392,46 @@ export interface ExportService {
 }
 
 /**
+ * Since 1.32. What work that reads like an import gives back
+ * (`ImportService.start`): the command to run with its arguments, as one
+ * undo step, and the notices for the import's report. Null `command` runs
+ * nothing (the work found nothing to do; its notices say why).
+ */
+export interface ImportWorkResult {
+  readonly command: ContributionId | null;
+  readonly args?: unknown;
+  readonly notices: readonly Notice[];
+}
+
+/**
+ * Since 1.32. Work that reads files the way an import does, for a command
+ * that must read before it writes (an image made into shapes reads the
+ * image's file, docs/adr/0054-import-svg-and-pdf.md). It gets the import's
+ * context: the asset store (which also reads stored files), its progress and
+ * its cancellation. Rejects with CancelledError when cancelled.
+ */
+export interface ImportWork {
+  read(context: ImportContext): Promise<ImportWorkResult>;
+}
+
+/**
+ * Since 1.32. Imports the editor runs: files dropped, pasted or picked, and
+ * work a command starts. One runs at a time, with its progress shown and a
+ * way to cancel it; when it ends, its notices are shown in the import's
+ * report (docs/adr/0054-import-svg-and-pdf.md).
+ */
+export interface ImportService {
+  /** Whether an import is running. */
+  running(): boolean;
+  /**
+   * Starts work, and runs the command it gives (unless it was cancelled, or
+   * the document is closed by then). False, and nothing starts, while
+   * another import runs or where the editor cannot import.
+   */
+  start(work: ImportWork): boolean;
+}
+
+/**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
  *
@@ -423,6 +463,8 @@ export interface EditorServices {
   readonly parts: PartSelectionService;
   /** Since 1.28. */
   readonly language: LanguageService;
+  /** Since 1.32. */
+  readonly imports: ImportService;
 }
 
 /**

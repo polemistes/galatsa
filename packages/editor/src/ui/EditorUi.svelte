@@ -42,6 +42,7 @@
   import ContextMenu from "./ContextMenu.svelte";
   import DocumentBar from "./DocumentBar.svelte";
   import EditorNotice from "./EditorNotice.svelte";
+  import ImportStatus from "./ImportStatus.svelte";
   import Icon from "./Icon.svelte";
   import { ICONS, iconPath } from "./icons.ts";
   import Panels from "./Panels.svelte";
@@ -568,6 +569,7 @@
   {#if appState.editor !== null}
     <ContextMenu editor={appState.editor} />
     <EditorNotice editor={appState.editor} />
+    <ImportStatus editor={appState.editor} />
   {/if}
   {#if offer !== undefined}
     {#key offer.slot}

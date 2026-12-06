@@ -46,7 +46,7 @@ export default {
   "paste.damaged":
     "What is on the clipboard could not be pasted: it is damaged or incomplete.",
   "import.clipboardName": "Pasted image {number}",
-  "import.choose": "Insert an image…",
+  "import.choose": "Insert from a file…",
   "import.unsupported":
     "“{name}” cannot be inserted: no part of the program reads files of its kind.",
   "present.failed": "The presentation could not start.",
@@ -54,6 +54,15 @@ export default {
   "import.tooLarge":
     "“{name}” was not inserted: files larger than {size} MB cannot be inserted.",
   "import.tooMany": "Only the first {count} files were inserted.",
+  "import.workFailed": "That could not be done.",
+  "import.running": "Inserting…",
+  "import.progress": "How far the insert has come",
+  "import.cancel": "Cancel",
+  "import.report.heading": "What was not kept",
+  "import.report.intro":
+    "This was left out, or made into something like it, when the file was inserted:",
+  "import.report.count": "({count} times)",
+  "import.report.close": "Close",
   "paste.assetsMissing":
     "{count, plural, one {# image} other {# images}} in what was pasted could not be found in this program. They show as missing and are not saved with the presentation; insert them from their files.",
   "panels.label": "Panels",
@@ -68,7 +77,7 @@ export default {
   "nav.panDown": `Move the visible ${AREA} down`,
   "toolbar.label": "Toolbar",
   "toolbar.tooltip": "{label} ({shortcut})",
-  "toolbar.insertFile": "Insert an image…",
+  "toolbar.insertFile": "Insert from a file…",
   "toolbar.insert": "Insert",
   "toolbar.insertFileMenu": "From a file…",
   "toolbar.more": "More",
@@ -288,7 +297,7 @@ export default {
   "guide.canvas.shapes":
     "Shapes: choose a shape in the toolbar, and drag on the canvas to draw it.",
   "guide.canvas.images":
-    "Images: press “Insert an image” in the toolbar, drag the file onto the canvas, or paste with {paste}.",
+    "Images: press “Insert from a file” in the toolbar, drag the file onto the canvas, or paste with {paste}.",
   "guide.canvas.frames":
     "Frames hold content together. Choose Frame ({tool}) and drag around what it should hold. You can also right-click something you have selected and choose “Put a frame around”.",
   "guide.canvas.undo": "Undo with {undo}, and redo with {redo}.",

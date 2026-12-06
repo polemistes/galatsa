@@ -494,7 +494,7 @@ test("images used as a background: empty canvas for the pointer, listed, detache
   await page.mouse.click(at(300, 250).x, at(300, 250).y, { button: "right" });
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    page.getByRole("menuitem", { name: "Insert an image…" }).click(),
+    page.getByRole("menuitem", { name: "Insert from a file…" }).click(),
   ]);
   await chooser.setFiles({
     name: "backdrop.png",
