@@ -31,8 +31,9 @@
 //   the canvas once its version with the colour matrix is made (where it
 //   was made, the worker or at once, is told).
 // - pdf: a PDF of three pages imported (docs/adr/0054) is three frames with
-//   their pages: pdf.js's worker, its WebAssembly (a print colour on each
-//   page) and the files it reads all run under the app's rules.
+//   their pages: pdf.js's worker and the files it reads run under the app's
+//   rules (a print colour on each page makes it read a colour profile),
+//   and the page may compile WebAssembly, which pdf.js decodes with.
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
@@ -421,12 +422,24 @@ async function pdf(app: EditorApp): Promise<Record<string, unknown>> {
         editor.scene.element(id)?.type === "galatsa.image/image",
     ),
   );
+  // The page may compile WebAssembly ('wasm-unsafe-eval' in the app's
+  // rules): pdf.js decodes JPEG 2000 and JBIG2 images and converts colour
+  // profiles with it. Without it the pages are still drawn, but print
+  // colours only approximately, unlike in the browsers.
+  let wasm: boolean | string;
+  try {
+    await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+    wasm = true;
+  } catch (error) {
+    wasm = String(error);
+  }
   return {
-    ok: pasted && frames.length === 3 && filled.length === 3,
+    ok: pasted && frames.length === 3 && filled.length === 3 && wasm === true,
     frames: frames.length,
     filled: filled.length,
     notice: editor.notice?.message ?? null,
     ms: Math.round(performance.now() - began),
+    wasm,
   };
 }
 
