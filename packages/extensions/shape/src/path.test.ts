@@ -675,7 +675,7 @@ describe("changing points", () => {
     ];
     const t = setup();
     const id = addPath(t, later);
-    const before = structuredClone(t.element(id).data);
+    const before = JSON.parse(JSON.stringify(t.element(id).data)) as unknown;
     expect(t.run(SHAPE_CLOSE_PATH, { ids: [id] }).ok).toBe(false);
     expect(
       t.run(SHAPE_SET_NODES, {
