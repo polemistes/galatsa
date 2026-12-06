@@ -50,11 +50,11 @@ import type { ConvertTarget } from "./convert.ts";
 import { SVG_EXTENSION, svgLabel } from "./labels.ts";
 import { svgMessages } from "./messages/index.ts";
 import type { Drawing } from "./model.ts";
-import { placeDrawing, type ImagePlace } from "./place.ts";
+import type { ImagePlace } from "./place.ts";
 
 export { SVG_EXTENSION, svgLabel, svgMessages };
 export { MAX_ELEMENTS, countItems, type Drawing, type DrawingItem } from "./model.ts";
-export { placeDrawing, type ImagePlace, type PlaceNotice } from "./place.ts";
+export type { ImagePlace, PlaceNotice } from "./place.ts";
 
 /** Converts the selected SVG image (`{ ids }`, one image) into shapes. */
 export const SVG_TO_SHAPES = `${SVG_EXTENSION}/to-shapes`;
@@ -189,13 +189,23 @@ const toShapes = defineCommand<{ readonly ids: readonly ElementId[] }, boolean>(
     };
     const work: ImportWork = {
       async read(context) {
-        const { convertSvg } = await import("./convert.ts");
+        const [{ convertSvg }, loaded] = await Promise.all([
+          import("./convert.ts"),
+          import("./place.ts"),
+        ]);
+        placing = loaded;
         return convertSvg(target, context, SVG_REPLACE);
       },
     };
     return ctx.services.imports.start(work);
   },
 });
+
+/**
+ * The code that places a drawing, loaded with the reader (it is not needed
+ * before an image has been read), so that neither is in the program's start.
+ */
+let placing: typeof import("./place.ts") | null = null;
 
 /** The arguments of the replace command, checked as far as their form. */
 interface ReplaceArgs {
@@ -210,6 +220,7 @@ function readReplace(
 ): (ReplaceArgs & { image: SvgImage }) | undefined {
   if (args === null || typeof args !== "object") return undefined;
   const a = args as Partial<ReplaceArgs>;
+  if (placing === null) return undefined;
   if (typeof a.asset !== "string" || !isDrawing(a.drawing)) return undefined;
   const image = svgImage(ctx, a.id);
   if (image === undefined || image.asset !== a.asset) return undefined;
@@ -259,7 +270,7 @@ const replace = defineCommand<ReplaceArgs, ElementId>({
     const a = readReplace(ctx, args);
     if (a === undefined) throw new Error("Not an SVG image to replace");
     const { image } = a;
-    const placed = placeDrawing(a.drawing, image.place, image.name);
+    const placed = placing!.placeDrawing(a.drawing, image.place, image.name);
     if (placed === null) throw new Error("The drawing makes no element");
     const fragment = buildFragment([placed.node], a.drawing.assets);
     const pasted = pasteFragment(ctx.doc, fragment, { parent: image.parent });

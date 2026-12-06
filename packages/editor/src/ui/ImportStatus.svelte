@@ -34,9 +34,10 @@
     return () => clearTimeout(timer);
   });
 
-  let dialog: HTMLDialogElement | undefined = $state();
+  // Null again once the dialog has closed and is gone.
+  let dialog: HTMLDialogElement | null | undefined = $state();
   $effect(() => {
-    if (dialog !== undefined && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) dialog.showModal();
   });
 
   function closed(): void {
