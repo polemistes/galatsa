@@ -19,6 +19,8 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
   DEFAULT_STYLES,
+  LINE_HEIGHT,
+  NEW_TEXT_WIDTH,
   TEXT_COMMANDS,
   TEXT_TYPE,
   paragraphsIn,
@@ -87,6 +89,7 @@ describe("reading", () => {
       own: {},
       base: DEFAULT_STYLES.body,
       layout: null,
+      minHeight: null,
     });
     expect(reports).toEqual([]);
   });
@@ -117,6 +120,7 @@ describe("reading", () => {
         bold: "yes",
         style: 7,
         scale: 0,
+        minHeight: -3,
       },
       (p) => reports.push(p),
     );
@@ -126,6 +130,7 @@ describe("reading", () => {
       "color",
       "fontFamily",
       "fontSize",
+      "minHeight",
       "scale",
       "style",
       "text",
@@ -253,12 +258,12 @@ describe("commands", () => {
 });
 
 describe("the tool", () => {
-  it("makes a text box where it is clicked and starts editing it", () => {
-    const { host, env } = setup();
-    const tool = host.tools("quick").find((t) => t.id === "galatsa.text/text")!;
-    const edited: string[] = [];
-    let done = false;
-    const handler = tool.definition.start({
+  function tool() {
+    const { host, env, doc } = setup();
+    const definition = host.tools("quick").find((t) => t.id === "galatsa.text/text")!;
+    const edited: ElementId[] = [];
+    const state = { done: false };
+    const handler = definition.definition.start({
       environment: env,
       run: (command, args) => host.commands.execute(command, env(), args),
       isEnabled: () => true,
@@ -271,18 +276,100 @@ describe("the tool", () => {
       editText: (id) => edited.push(id),
       setCursor: () => {},
       done: () => {
-        done = true;
+        state.done = true;
       },
     });
-    handler.pointerDown!({
-      screen: { x: 0, y: 0 },
-      world: { x: 50, y: 60 },
-      pointerType: "mouse",
+    const at = (x: number, y: number) => ({
+      screen: { x, y },
+      world: { x, y },
+      pointerType: "mouse" as const,
       button: 0,
       pressure: 0.5,
       modifiers: { shift: false, alt: false, ctrl: false, meta: false, mod: false },
     });
+    const box = (id: ElementId) => {
+      const record = doc.getMap("elements").get(id) as Y.Map<unknown>;
+      return {
+        ...(record.get("pos") as { x: number; y: number }),
+        ...(record.get("size") as { w: number; h: number }),
+        minHeight: dataMap(doc, id).get("minHeight"),
+      };
+    };
+    return { handler, at, edited, state, box, doc };
+  }
+
+  it("a click makes a text box of the usual width when the button is let go, and edits it", () => {
+    const { handler, at, edited, state, box } = tool();
+    handler.pointerDown!(at(50, 60));
+    expect(edited).toHaveLength(0);
+    handler.pointerUp!(at(51, 60));
     expect(edited).toHaveLength(1);
-    expect(done).toBe(true);
+    expect(state.done).toBe(true);
+    const made = box(edited[0]!);
+    const size = DEFAULT_STYLES.body.fontSize;
+    // The usual width, a line tall, the line's middle at the pointer.
+    expect(made.w).toBe(size * NEW_TEXT_WIDTH);
+    expect(made.h).toBeCloseTo(size * LINE_HEIGHT, 9);
+    expect(made.x).toBe(50);
+    expect(made.y).toBeCloseTo(60 - (size * LINE_HEIGHT) / 2, 9);
+    expect(made.minHeight).toBeUndefined();
+  });
+
+  it("a drag draws the box: its width, and its height as the least height", () => {
+    const { handler, at, edited, box } = tool();
+    // Drawn from the lower right to the upper left.
+    handler.pointerDown!(at(500, 400));
+    handler.pointerMove!(at(300, 250));
+    handler.pointerUp!(at(100, 100));
+    expect(edited).toHaveLength(1);
+    expect(box(edited[0]!)).toMatchObject({
+      x: 100,
+      y: 100,
+      w: 400,
+      h: 300,
+      minHeight: 300,
+    });
+  });
+
+  it("a drag straight down gives the usual width and the height drawn", () => {
+    const { handler, at, edited, box } = tool();
+    handler.pointerDown!(at(100, 100));
+    handler.pointerUp!(at(104, 300));
+    const made = box(edited[0]!);
+    expect(made.w).toBe(DEFAULT_STYLES.body.fontSize * NEW_TEXT_WIDTH);
+    expect(made.h).toBe(200);
+    expect(made.minHeight).toBe(200);
+  });
+
+  it("a drag less tall than a line makes a box that follows its text", () => {
+    const { handler, at, edited, box } = tool();
+    handler.pointerDown!(at(100, 100));
+    handler.pointerUp!(at(400, 110));
+    const made = box(edited[0]!);
+    expect(made.w).toBe(300);
+    expect(made.h).toBeCloseTo(DEFAULT_STYLES.body.fontSize * LINE_HEIGHT, 9);
+    expect(made.minHeight).toBeUndefined();
+  });
+
+  it("makes nothing when the press is cancelled, or let go after Escape", () => {
+    const { handler, at, edited, doc } = tool();
+    const none = () => expect(doc.getMap("elements").size).toBe(0);
+    handler.pointerDown!(at(100, 100));
+    handler.pointerMove!(at(300, 300));
+    handler.pointerCancel!();
+    handler.pointerUp!(at(300, 300));
+    none();
+    handler.pointerDown!(at(100, 100));
+    handler.pointerMove!(at(300, 300));
+    expect(
+      handler.keyDown!({
+        key: "Escape",
+        repeat: false,
+        modifiers: { shift: false, alt: false, ctrl: false, meta: false, mod: false },
+      }),
+    ).toBe(true);
+    handler.pointerUp!(at(300, 300));
+    none();
+    expect(edited).toHaveLength(0);
   });
 });

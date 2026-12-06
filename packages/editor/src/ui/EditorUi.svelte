@@ -50,6 +50,7 @@
   import Properties from "./Properties.svelte";
   import RecoveryDialog from "./RecoveryDialog.svelte";
   import SelectionToolbar from "./SelectionToolbar.svelte";
+  import TextToolbar from "./TextToolbar.svelte";
   import Splitter from "./Splitter.svelte";
   import Toolbar from "./Toolbar.svelte";
   import ZoomControls from "./ZoomControls.svelte";
@@ -353,6 +354,7 @@
   <!-- First, so that Tab from the canvas reaches it first. -->
   {#if shell && appState.editor !== null}
     <SelectionToolbar editor={appState.editor} />
+    <TextToolbar editor={appState.editor} />
   {/if}
   {#if appState.noStorage}
     <div role="alert" class="card corner">{t("editor:status.noStorage")}</div>

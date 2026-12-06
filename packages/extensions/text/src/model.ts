@@ -20,6 +20,7 @@
 // | `color`      | `"#rrggbb"` or `"#rrggbbaa"`                               | the style's           |
 // | `align`      | `left`, `center` or `right`                                | the style's           |
 // | `layout`     | The line breaking stored with the text (below)             | laid out where drawn  |
+// | `minHeight`  | The least height of the box, in world units, above 0       | the text's height     |
 //
 // `scale` is the zoom a text was made at, as a power of two (a text made
 // zoomed in to 4 is a quarter of the style's size), so that a text is
@@ -36,6 +37,11 @@
 // characters; `list: "bullet" | "ordered"` on the "\n" that ends a paragraph.
 // New text ends with "\n", so every paragraph has one; text without it is read
 // the same (its last paragraph has no list).
+//
+// `minHeight` is the height the user drew the box with, or dragged it to
+// (docs/adr/0052-text-toolbar-and-drawn-boxes.md): the box is that tall, and
+// taller where its text needs more. Without it the box is as tall as its
+// text. The text is drawn from the top of the box either way.
 //
 // `layout` is derived (docs/adr/0032-same-text-everywhere.md): where the
 // text, its style or its width last changed, the machine that changed it
@@ -149,6 +155,8 @@ export interface TextModel extends TextLook {
   readonly base: TextLook;
   /** The stored line breaking, as stored (null where there is none). */
   readonly layout: DataValue | null;
+  /** The least height of the box (null: the text's height). */
+  readonly minHeight: number | null;
 }
 
 export const EMPTY_TEXT: YTextValue = { $y: "text", delta: [] };
@@ -158,6 +166,13 @@ export function isTextColor(value: unknown): value is string {
 }
 
 export function isFontSize(value: unknown): value is number {
+  return (
+    typeof value === "number" && Number.isFinite(value) && value > 0 && value <= MAX_SIZE
+  );
+}
+
+/** A least height of the box: a number above 0, within the precision budget. */
+export function isMinHeight(value: unknown): value is number {
   return (
     typeof value === "number" && Number.isFinite(value) && value > 0 && value <= MAX_SIZE
   );
@@ -270,6 +285,11 @@ export function readText(
     if (readsAs(key, value)) mine[key] = normalized(key, value);
     else report(key, REPORTS[key]);
   }
+  const minHeight = own(data, "minHeight");
+  const minHeightFits =
+    minHeight === undefined || minHeight === null || isMinHeight(minHeight);
+  if (!minHeightFits)
+    report("minHeight", "must be a number above 0, read as the text's height");
   const styleName = typeof style === "string" && styleFits ? style : "body";
   const scaleValue = isScale(scale) ? scale : 1;
   const base = scaledLook(
@@ -285,6 +305,7 @@ export function readText(
     own: mine as Partial<TextLook>,
     base,
     layout: own(data, "layout") ?? null,
+    minHeight: isMinHeight(minHeight) ? minHeight : null,
   };
 }
 
@@ -344,6 +365,8 @@ export function newTextData(
     readonly text?: string;
     readonly style?: StyleId;
     readonly scale?: number;
+    /** The least height of the box: the height it was drawn with. */
+    readonly minHeight?: number;
   } & Partial<Omit<TextLook, "fontFamily" | "align">> & {
       readonly fontFamily?: Family;
       readonly align?: Align;
@@ -363,5 +386,6 @@ export function newTextData(
     const value = options[key];
     if (value !== undefined) data[key] = normalized(key, value) as DataValue;
   }
+  if (options.minHeight !== undefined) data["minHeight"] = options.minHeight;
   return data;
 }

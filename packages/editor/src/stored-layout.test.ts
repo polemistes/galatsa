@@ -163,6 +163,36 @@ describe("line breaking stored with the text", () => {
     expect(editor.undo.undoStack.length).toBe(2);
   });
 
+  it("a resize to a taller box keeps the height, with the lines, in one step", () => {
+    const editor = editorOn();
+    const id = text(editor);
+    const fitted = size(editor, id);
+    const min = (): unknown => dataMap(editor.doc, id).get("minHeight") ?? null;
+    const steps = editor.undo.undoStack.length;
+    must(editor, BASICS.resize, { id, w: 300, h: 500 });
+    expect(size(editor, id)).toEqual({ w: 300, h: 500 });
+    expect(min()).toBe(500);
+    expect(lines(editor, id)).not.toBeNull();
+    expect(lines(editor, id)!.height).toBeLessThan(500);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    // Wider only: the height the user gave stays.
+    must(editor, BASICS.resize, { id, w: 600, h: 500 });
+    expect(size(editor, id)).toEqual({ w: 600, h: 500 });
+    // Scaled, the least height is scaled with the box.
+    must(editor, BASICS.scale, { ids: [id], anchor: { x: 0, y: 0 }, factor: 0.5 });
+    expect(size(editor, id).w).toBeCloseTo(300, 9);
+    expect(size(editor, id).h).toBeCloseTo(250, 9);
+    expect(min()).toBeCloseTo(250, 9);
+    // Dragged up into its text: the box follows the text again.
+    must(editor, BASICS.resize, { id, w: 200, h: 1 });
+    expect(min()).toBeNull();
+    expect(size(editor, id)).toEqual(fitted);
+    // Each of them one undo step, and undone, the box is as it was.
+    while (editor.undo.undoStack.length > steps) editor.undo.undo();
+    expect(size(editor, id)).toEqual(fitted);
+    expect(min()).toBeNull();
+  });
+
   it("is not for the text any more after a change that does not lay it out, and is drawn anew", () => {
     const editor = editorOn();
     const id = text(editor);

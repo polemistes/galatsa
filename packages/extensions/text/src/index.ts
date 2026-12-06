@@ -30,11 +30,12 @@ import {
   type EditExtension,
   type FieldChange,
   type FieldDefinition,
+  type FitCause,
   type PanelDefinition,
-  type ToolDefinition,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
 import {
+  allColored,
   allHave,
   allLists,
   formatChars,
@@ -46,6 +47,7 @@ import {
   type ListKind,
   type ParagraphRange,
 } from "./format.ts";
+import { textTool } from "./tool.ts";
 import {
   ALIGNS,
   FAMILIES,
@@ -57,6 +59,7 @@ import {
   TEXT_TYPE,
   isLookKey,
   isLookValue,
+  isMinHeight,
   isStyleId,
   newTextData,
   readStyle,
@@ -78,6 +81,7 @@ import {
 
 export * from "./view.ts";
 export {
+  allColored,
   allHave,
   allLists,
   formatChars,
@@ -254,6 +258,29 @@ const FIELD_ORDER: readonly LookKey[] = [
   "align",
 ];
 
+/**
+ * The least height of a text box after a fit: as it was, except where the
+ * user changed the size. A resize that changed the height sets it to that
+ * height, or takes it away where the text is as tall (the box follows its
+ * text again); a resize of the width alone keeps it. Scaled, it is scaled
+ * with the box.
+ */
+export function leastHeight(
+  now: number | null,
+  boxHeight: number,
+  textHeight: number,
+  cause: FitCause | undefined,
+): number | null {
+  if (cause === undefined) return now;
+  if (cause.kind === "scale") {
+    const scaled = now === null ? null : now * cause.factor;
+    return isMinHeight(scaled) ? scaled : null;
+  }
+  const tolerance = Math.max(boxHeight, cause.from.h) * 1e-9;
+  if (Math.abs(boxHeight - cause.from.h) <= tolerance) return now;
+  return boxHeight > textHeight * (1 + 1e-9) && isMinHeight(boxHeight) ? boxHeight : null;
+}
+
 export const textEditing = defineElementEditing(textView, {
   textEditing(model, box) {
     return {
@@ -261,6 +288,8 @@ export const textEditing = defineElementEditing(textView, {
       style: styleOf(model),
       box: { x: 0, y: 0, w: box.w, h: box.h },
       autoHeight: true,
+      // A box drawn taller than its text is the text's all over.
+      fill: true,
     };
   },
   properties: [
@@ -275,6 +304,7 @@ export const textEditing = defineElementEditing(textView, {
       },
       get: (m) => m.style,
       command: TEXT_COMMANDS.setStyle,
+      textToolbar: true,
     },
     ...FIELD_ORDER.map((key): FieldDefinition<TextModel> => ({
       key,
@@ -283,21 +313,30 @@ export const textEditing = defineElementEditing(textView, {
       control: LOOK_CONTROLS[key],
       get: (m) => m[key],
       command: TEXT_COMMANDS.setStyle,
+      // Over the text while it is edited (docs/adr/0052): all but bold and
+      // italic, which are buttons there, for the selected characters.
+      ...(key === "bold" || key === "italic" ? {} : { textToolbar: true }),
     })),
   ],
   // The height follows the lines, as they are laid out now (docs/adr/0023),
   // and the lines are stored with the text, so that every browser engine
   // draws them where this one broke them (docs/adr/0032-same-text-everywhere.md).
-  fitSize(model, box, services) {
+  // The box is at least as tall as the user drew or dragged it
+  // (docs/adr/0052-text-toolbar-and-drawn-boxes.md).
+  fitSize(model, box, services, cause) {
     const { height, stored } = services.text.layout(
       model.text,
       styleOf(model),
       box.w,
       box.id,
     );
-    return height > 0 && Number.isFinite(height)
-      ? { w: box.w, h: height, data: { layout: stored } }
-      : undefined;
+    if (!(height > 0) || !Number.isFinite(height)) return undefined;
+    const minHeight = leastHeight(model.minHeight, box.h, height, cause);
+    return {
+      w: box.w,
+      h: Math.max(height, minHeight ?? 0),
+      data: { layout: stored, minHeight },
+    };
   },
   actions: [
     TEXT_COMMANDS.resetToStyle,
@@ -333,7 +372,12 @@ function targets(ctx: CommandContext, args: unknown, chars: boolean): Target[] {
     if (text === null) return [];
     let { index, length } = state;
     if (chars && length === 0) {
-      const word = wordAt(text.toString(), index);
+      const plain = text.toString();
+      // A text box with no characters yet: the whole box, so that what is
+      // typed next is bold. (Not a part of an element: a table's cell.)
+      if (!/[^\n]/.test(plain) && state.part === undefined && state.key === "text")
+        return [{ id: state.id, text, index: 0, length: text.length, whole: true }];
+      const word = wordAt(plain, index);
       if (word === null) return [];
       ({ index, length } = word);
     }
@@ -354,29 +398,38 @@ function targets(ctx: CommandContext, args: unknown, chars: boolean): Target[] {
  * Bold and italic. While a text is edited, on the selected characters: a
  * character is bold where it says so, or where the whole text is and it does
  * not say otherwise. On whole boxes, the box's own value (and characters
- * follow it again), so that "Update the style from this text" takes it.
+ * follow it again), so that "Update the style from this text" takes it;
+ * also for the box being edited while it has no characters yet, so that
+ * what is typed next is bold.
  */
 function charToggle(name: "bold" | "italic", shortcut: string) {
+  /** Whether every character the command acts on is bold (a box without characters: the box). */
+  const isOn = (ctx: CommandContext, list: readonly Target[]): boolean =>
+    list.length > 0 &&
+    list.every((t) => {
+      const model = modelOf(ctx, t.id);
+      return hasChars(t)
+        ? allHave(t.text, t.index, t.length, name, model[name])
+        : model[name];
+    });
   return defineCommand<unknown, void>({
     name,
     label: textLabel(name),
     undoLabel: textLabel(`${name}.step`),
+    icon: name,
     shortcuts: [shortcut],
     quick: true,
-    enabled: (ctx, args) =>
-      targets(ctx, args, true).some((t) =>
-        /[^\n]/.test(t.text.toString().slice(t.index, t.index + t.length)),
-      ),
+    textToolbar: {},
+    enabled: (ctx, args) => targets(ctx, args, true).some((t) => t.whole || hasChars(t)),
+    // Pressed in the toolbar over the text while the selected characters are.
+    active: (ctx) =>
+      ctx.services.text.current() !== null && isOn(ctx, targets(ctx, undefined, true)),
     execute(ctx, args) {
-      const list = targets(ctx, args, true).map((t) => ({
-        t,
-        model: modelOf(ctx, t.id),
-      }));
-      const on = !list.every(({ t, model }) =>
-        allHave(t.text, t.index, t.length, name, model[name]),
-      );
+      const list = targets(ctx, args, true);
+      const on = !isOn(ctx, list);
       edit(ctx.doc, () => {
-        for (const { t, model } of list) {
+        for (const t of list) {
+          const model = modelOf(ctx, t.id);
           if (t.whole) {
             const own = sameLookValue(name, on, model.base[name]) ? null : on;
             if ((model.own[name] ?? null) !== own)
@@ -390,11 +443,16 @@ function charToggle(name: "bold" | "italic", shortcut: string) {
         }
         fitHeights(
           ctx,
-          list.map(({ t }) => t.id),
+          list.map((t) => t.id),
         );
       });
     },
   });
+}
+
+/** Whether a target holds any character (not only line breaks). */
+function hasChars(t: Target): boolean {
+  return /[^\n]/.test(t.text.toString().slice(t.index, t.index + t.length));
 }
 
 function paragraphsOf(t: Target): ParagraphRange[] {
@@ -407,9 +465,19 @@ function listToggle(name: "bullets" | "numbers", kind: ListKind, shortcut: strin
     name,
     label: textLabel(name),
     undoLabel: textLabel(`${name}.step`),
+    icon: name,
     shortcuts: [shortcut],
     quick: true,
+    textToolbar: {},
     enabled: (ctx, args) => targets(ctx, args, false).length > 0,
+    // Pressed in the toolbar over the text while the caret's paragraphs are such a list.
+    active(ctx) {
+      if (ctx.services.text.current() === null) return false;
+      const list = targets(ctx, undefined, false);
+      return (
+        list.length > 0 && list.every((t) => allLists(t.text, paragraphsOf(t), kind))
+      );
+    },
     execute(ctx, args) {
       const list = targets(ctx, args, false).map((t) => ({
         t,
@@ -478,9 +546,32 @@ function fieldWrites(
 }
 
 /**
+ * Where a colour chosen for the text being edited goes on characters: its
+ * selection, when the field is for that text alone and characters are
+ * selected (docs/adr/0052). Null: the whole box, as for every other key.
+ */
+function colorTarget(ctx: CommandContext, change: FieldChange): Target | null {
+  if (change.key !== "color" || change.ids.length !== 1) return null;
+  const state = ctx.services.text.current();
+  if (state === null || state.id !== change.ids[0] || state.length === 0) return null;
+  if (state.part !== undefined || state.key !== "text") return null;
+  const text = sharedText(ctx, state.id, state.key);
+  if (text === null) return null;
+  const target = {
+    id: state.id,
+    text,
+    index: state.index,
+    length: state.length,
+    whole: false,
+  };
+  return hasChars(target) ? target : null;
+}
+
+/**
  * The fields' command: the style of the given boxes, or a key of their look
- * set over the style (font, size, bold, italic, colour, alignment). A change
- * that changes nothing is not offered.
+ * set over the style (font, size, bold, italic, colour, alignment). A colour
+ * chosen while characters of the text being edited are selected is theirs
+ * alone. A change that changes nothing is not offered.
  */
 const setStyle = defineCommand<unknown, void>({
   name: "set-style",
@@ -490,11 +581,39 @@ const setStyle = defineCommand<unknown, void>({
   enabled(ctx, args) {
     const change = readFieldChange(args);
     if (change === undefined) return false;
+    const chars = colorTarget(ctx, change);
+    if (chars !== null)
+      return (
+        isLookValue("color", change.value) &&
+        allEditableText(ctx, change.ids) &&
+        !allColored(
+          chars.text,
+          chars.index,
+          chars.length,
+          String(change.value),
+          modelOf(ctx, chars.id).color,
+        )
+      );
     const writes = fieldWrites(ctx, change);
     return writes !== undefined && writes.size > 0;
   },
   execute(ctx, args) {
     const change = readFieldChange(args)!;
+    const chars = colorTarget(ctx, change);
+    if (chars !== null) {
+      // The box's own colour is not set on characters: they follow the box.
+      const color = String(change.value).toLowerCase();
+      const value = sameLookValue("color", color, modelOf(ctx, chars.id).color)
+        ? null
+        : color;
+      edit(ctx.doc, () => {
+        formatChars(chars.text, chars.index, chars.length, { color: value });
+        // The lines stored with the text are for its characters as they
+        // are formatted (docs/adr/0032): stored anew in this step.
+        fitHeights(ctx, [chars.id]);
+      });
+      return;
+    }
     const writes = fieldWrites(ctx, change)!;
     edit(ctx.doc, () => {
       for (const [id, data] of writes) updateElementData(ctx, id, data);
@@ -705,6 +824,11 @@ export interface InsertTextArgs {
   readonly firstLineY?: number;
   /** Width of the box; default NEW_TEXT_WIDTH font sizes. */
   readonly w?: number;
+  /**
+   * The height the box was drawn with: its least height, where that is more
+   * than a line (docs/adr/0052). Default: as tall as its text.
+   */
+  readonly h?: number;
   readonly text?: string;
   /** Default body text. */
   readonly style?: StyleId;
@@ -729,7 +853,7 @@ function readInsert(args: unknown): InsertTextArgs | null {
   if (!finite(a["x"]) || !finite(a["y"]) || !finite(a["firstLineY"])) return null;
   const positive = (v: unknown): boolean =>
     v === undefined || (typeof v === "number" && Number.isFinite(v) && v > 0);
-  if (!positive(a["w"]) || !positive(a["scale"])) return null;
+  if (!positive(a["w"]) || !positive(a["h"]) || !positive(a["scale"])) return null;
   if (a["text"] !== undefined && typeof a["text"] !== "string") return null;
   if (a["style"] !== undefined && !isStyleId(a["style"])) return null;
   for (const key of LOOK_KEYS)
@@ -776,7 +900,12 @@ const insertText = defineCommand<unknown, ElementId>({
     const text = a.text ?? "";
     const w = a.w ?? fontSize * NEW_TEXT_WIDTH;
     const lines = text.replace(/\n$/, "").split("\n").length;
-    const h = lines * fontSize * LINE_HEIGHT;
+    // A box drawn taller than a line keeps that height as its least.
+    const minHeight =
+      a.h !== undefined && a.h > fontSize * LINE_HEIGHT && isMinHeight(a.h)
+        ? a.h
+        : undefined;
+    const h = Math.max(lines * fontSize * LINE_HEIGHT, minHeight ?? 0);
     const view = ctx.services.camera.viewport();
     const own: Partial<Record<LookKey, unknown>> = {};
     for (const key of LOOK_KEYS) if (a[key] !== undefined) own[key] = a[key];
@@ -793,6 +922,7 @@ const insertText = defineCommand<unknown, ElementId>({
         text,
         style: a.style ?? "body",
         scale,
+        ...(minHeight !== undefined ? { minHeight } : {}),
         ...(own as Parameters<typeof newTextData>[0]),
       }),
     });
@@ -801,35 +931,6 @@ const insertText = defineCommand<unknown, ElementId>({
     return id;
   },
 });
-
-/**
- * The text tool: a click makes a text box there (its first line centred on
- * the pointer) and starts editing it. The box is made as the button goes
- * down; a pinch that turns out to have started with it takes it back.
- */
-const textTool: ToolDefinition = {
-  name: "text",
-  label: textLabel("tool"),
-  shortcuts: ["t"],
-  quick: true,
-  group: "insert",
-  cursor: "text",
-  start(session) {
-    return {
-      pointerDown(event) {
-        if (event.button !== 0) return;
-        const zoom = session.environment().services.camera.get().zoom;
-        const outcome = session.run<ElementId>(TEXT_COMMANDS.insert, {
-          x: event.world.x,
-          firstLineY: event.world.y,
-          scale: scaleAt(zoom),
-        } satisfies InsertTextArgs);
-        if (outcome.ok) session.editText(outcome.value);
-        session.done();
-      },
-    };
-  },
-};
 
 export const textExtension: EditExtension = defineEditExtension({
   view: textViewExtension,

@@ -41,6 +41,8 @@ export interface PropertyField {
   readonly disabled?: boolean;
   /** The heading it stands under (`FieldDefinition.section`), or none. */
   readonly section?: Label;
+  /** Also shown over the element's text while it is edited (`FieldDefinition.textToolbar`). */
+  readonly textToolbar?: boolean;
 }
 
 export interface PropertySection {
@@ -97,6 +99,14 @@ export function propertiesModel(editor: Editor): PropertySection[] {
   const editing = editor.services.text.current();
   const selection =
     editor.selection.length === 0 && editing !== null ? [editing.id] : editor.selection;
+  return propertiesOf(editor, selection);
+}
+
+/** The sections for these elements: one per element type that has fields or actions. */
+export function propertiesOf(
+  editor: Editor,
+  selection: readonly ElementId[],
+): PropertySection[] {
   if (selection.length === 0 || selection.length > PROPERTIES_LIMIT) return [];
   const ctx = { doc: editor.doc };
   const byType = new Map<string, { ids: ElementId[]; models: unknown[] }>();
@@ -188,6 +198,7 @@ function describe(field: FieldDefinition<unknown>) {
     control: field.control,
     command: field.command,
     ...(field.section !== undefined ? { section: field.section } : {}),
+    ...(field.textToolbar === true ? { textToolbar: true } : {}),
   };
 }
 

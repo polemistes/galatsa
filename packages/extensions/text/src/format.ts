@@ -94,6 +94,38 @@ export function allHave(
   return any;
 }
 
+/**
+ * Whether every character (not "\n") in the range has the colour: set to
+ * it, or not set where the whole text has it (`base`). False for no
+ * characters.
+ */
+export function allColored(
+  ytext: Y.Text,
+  index: number,
+  length: number,
+  color: string,
+  base: string,
+): boolean {
+  let at = 0;
+  let any = false;
+  const end = index + length;
+  const want = color.toLowerCase();
+  for (const op of ytext.toDelta() as Array<{
+    insert: unknown;
+    attributes?: Record<string, unknown>;
+  }>) {
+    const s = typeof op.insert === "string" ? op.insert : "￼";
+    for (let i = 0; i < s.length; i++, at++) {
+      if (at < index || at >= end || s[i] === "\n") continue;
+      any = true;
+      const value = op.attributes?.["color"];
+      const has = typeof value === "string" ? value.toLowerCase() : base.toLowerCase();
+      if (has !== want) return false;
+    }
+  }
+  return any;
+}
+
 /** Whether any character (not "\n") has one of these attributes set. */
 export function hasCharAttributes(ytext: Y.Text, keys: readonly string[]): boolean {
   for (const op of ytext.toDelta() as Array<{

@@ -358,7 +358,10 @@ test("after a change of a style, a text looks the same drawn, edited and present
 }, info) => {
   const errors = await openEmpty(page);
   await page.addStyleTag({
-    content: ".galatsa-text-edit { caret-color: transparent !important; }",
+    // The caret and the toolbar over the text are not part of the comparison.
+    content:
+      ".galatsa-text-edit { caret-color: transparent !important; }" +
+      ".galatsa-text-toolbar { visibility: hidden !important; }",
   });
   await page.evaluate(() =>
     ((window as unknown as Dev).galatsaDev.editor() as DevEditor).services.camera.set({

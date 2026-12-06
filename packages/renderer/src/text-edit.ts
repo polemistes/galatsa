@@ -69,6 +69,11 @@ export interface TextEditOptions {
   /** Which of the element's texts is edited (TextEditTarget.part): the canvas leaves only it out. */
   readonly part?: string;
   readonly box: Rect;
+  /**
+   * The editing element is at least as tall as `box` (TextEditTarget.fill):
+   * a press anywhere in a box taller than its text is a press in the text.
+   */
+  readonly fill?: boolean;
   readonly content: TextContent;
   /** Where the caret starts; the end of the text by default. */
   readonly selection?: TextSelection;
@@ -328,11 +333,24 @@ export class DomTextEditSession implements PlacedTextEditSession {
       pointerEvents: "auto",
       zIndex: "1",
       transform,
-      minHeight: `${(this.#style.lineHeight ?? 1.2) * REFERENCE_SIZE}px`,
+      minHeight: this.#minHeight(),
     });
     // `all: initial` also resets WebKit's user-modify, which is what makes a
     // contenteditable element editable (and focusable) there.
     el.style.setProperty("-webkit-user-modify", "read-write");
+  }
+
+  /** A line, in the element's own pixels. */
+  #lineHeight(): number {
+    return (this.#style.lineHeight ?? 1.2) * REFERENCE_SIZE;
+  }
+
+  /** The element's least height: a line, or the box where it fills it (`fill`). */
+  #minHeight(): string {
+    const line = this.#lineHeight();
+    const r = this.#style.fontSize / REFERENCE_SIZE;
+    const box = this.#options.fill === true && r > 0 ? this.#box.h / r : 0;
+    return `${Math.max(line, Number.isFinite(box) ? box : 0)}px`;
   }
 
   /** The largest caret index: the content's length, less a final "\n". */
@@ -389,8 +407,12 @@ export class DomTextEditSession implements PlacedTextEditSession {
       JSON.stringify(style) !== JSON.stringify(this.#style) || box.w !== this.#box.w;
     this.#style = style;
     this.#box = box;
-    // A new height or offset only moves the element (the next frame places it).
-    if (!relayout) return;
+    // A new height or offset only moves the element (the next frame places
+    // it), and where it fills its box, makes it as tall.
+    if (!relayout) {
+      this.element.style.minHeight = this.#minHeight();
+      return;
+    }
     const keep = this.selection();
     this.#applyStyle();
     this.#rendering = true;
@@ -403,7 +425,13 @@ export class DomTextEditSession implements PlacedTextEditSession {
   }
 
   contentHeight(): number {
-    return this.element.offsetHeight * (this.#style.fontSize / REFERENCE_SIZE);
+    // The text's own height, not the element's where it fills a taller box.
+    const last = this.element.lastElementChild as HTMLElement | null;
+    const bottom =
+      this.#options.fill === true && last !== null
+        ? Math.max(this.#lineHeight(), last.offsetTop + last.offsetHeight)
+        : this.element.offsetHeight;
+    return bottom * (this.#style.fontSize / REFERENCE_SIZE);
   }
 
   #hasFocus(): boolean {

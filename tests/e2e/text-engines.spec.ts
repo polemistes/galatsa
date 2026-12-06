@@ -133,8 +133,9 @@ async function makeSet(page: Page): Promise<Record<string, string>> {
         });
         if (!made.ok) throw new Error(`insert ${c.key}`);
         const id = made.value as string;
-        // Character and paragraph formatting, then a resize to the same
-        // width, which fits the box and stores its lines.
+        // Character and paragraph formatting, then a resize of the width
+        // and back, which fits the box and stores its lines. (The height is
+        // left alone: one the box is resized to is its least height.)
         const shared = editor.doc.getMap("elements").get(id).get("data").get("text") as {
           format(i: number, n: number, a: object): void;
         };
@@ -145,9 +146,11 @@ async function makeSet(page: Page): Promise<Record<string, string>> {
             at += op.insert.length;
           }
         }, "galatsa:local");
-        const size = editor.doc.getMap("elements").get(id).toJSON().size;
-        if (!editor.run("galatsa.basics/resize", { id, w: c.width, h: size.h + 1 }).ok)
-          throw new Error(`resize ${c.key}`);
+        for (const w of [c.width + 1, c.width]) {
+          const size = editor.doc.getMap("elements").get(id).toJSON().size;
+          if (!editor.run("galatsa.basics/resize", { id, w, h: size.h }).ok)
+            throw new Error(`resize ${c.key}`);
+        }
         ids[c.key] = id;
         x += c.width + gap;
         row = Math.max(row, editor.doc.getMap("elements").get(id).toJSON().size.h);
