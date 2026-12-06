@@ -680,6 +680,9 @@ function tableNode(
           if (run.italic !== base.italic) attributes["italic"] = run.italic;
           if (run.color !== base.color) attributes["color"] = run.color;
           if (run.underline && run.text.trim() !== "") findings.underline = true;
+          // A table's text is in the program's sans-serif font, whatever the file names.
+          if (run.font !== undefined && run.text.trim() !== "")
+            findings.fonts.set(run.font, "sans");
           push(run.text, Object.keys(attributes).length > 0 ? attributes : undefined);
         }
         push("\n");

@@ -46,7 +46,7 @@ export default {
   "notice.left-out.transitions":
     "The transitions between the slides of “{name}” were not kept (slide {slides}).",
   "notice.left-out.flipped":
-    "Mirrored text boxes and images in “{name}” were inserted without the mirroring (slide {slides}).",
+    "Mirrored groups, text boxes and images in “{name}” were inserted without the mirroring (slide {slides}).",
   "notice.left-out.linked":
     "Images that “{name}” only links to were not kept (slide {slides}).",
   "notice.left-out.vertical":

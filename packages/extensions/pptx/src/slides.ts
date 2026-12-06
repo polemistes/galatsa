@@ -769,14 +769,14 @@ export function readSlide(
         case "pic":
           picture(shape, place, source, decoration);
           break;
-        case "grpSp":
-          walk(
-            shape,
-            groupPlace(path(shape, "grpSpPr", "xfrm"), place),
-            source,
-            decoration,
-          );
+        case "grpSp": {
+          const xfrm = path(shape, "grpSpPr", "xfrm");
+          // A mirrored group's children are placed without the mirroring.
+          if (boolAttr(xfrm, "flipH") === true || boolAttr(xfrm, "flipV") === true)
+            count("flipped");
+          walk(shape, groupPlace(xfrm, place), source, decoration);
           break;
+        }
         case "graphicFrame":
           graphicFrame(shape, place, source, decoration);
           break;

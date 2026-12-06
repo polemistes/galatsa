@@ -45,7 +45,7 @@ export default {
   "notice.left-out.transitions":
     "Overgangene mellom lysbildene i «{name}» ble ikke tatt med (lysbilde {slides}).",
   "notice.left-out.flipped":
-    "Speilvendte tekstbokser og bildefiler i «{name}» ble satt inn uten speilvending (lysbilde {slides}).",
+    "Speilvendte grupper, tekstbokser og bildefiler i «{name}» ble satt inn uten speilvending (lysbilde {slides}).",
   "notice.left-out.linked":
     "Bildefiler som «{name}» bare lenker til, ble ikke tatt med (lysbilde {slides}).",
   "notice.left-out.vertical":
