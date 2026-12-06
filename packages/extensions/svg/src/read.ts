@@ -390,7 +390,10 @@ export function readSvg(text: string, options: ReadSvgOptions): ReadSvgResult {
         continue;
       }
       if (key === "font-size") {
-        const keyword = FONT_KEYWORDS[raw.toLowerCase()];
+        const lower = raw.toLowerCase();
+        const keyword = Object.hasOwn(FONT_KEYWORDS, lower)
+          ? FONT_KEYWORDS[lower]
+          : undefined;
         const size =
           keyword ??
           (raw === "smaller"
@@ -690,9 +693,11 @@ export function readSvg(text: string, options: ReadSvgOptions): ReadSvgResult {
     const width =
       length(style.get("stroke-width"), diagonal(place.viewport), fontSize(style)) ?? 1;
     if (!(width > 0)) stroke = null;
-    if (fill === null && stroke === null) return [];
-    // Lines are drawn only by their outline.
-    if (name === "line" || name === "polyline") fill = null;
+    // A run of two points without curves encloses nothing, so it is not filled.
+    const encloses = (run: Run): boolean =>
+      run.points.length > 2 ||
+      run.points.some((p) => p.in !== undefined || p.out !== undefined);
+    if (!runs.some(encloses)) fill = null;
     if (fill === null && stroke === null) return [];
     if (stroke !== null) {
       const dashes = style.get("stroke-dasharray");
@@ -744,10 +749,6 @@ export function readSvg(text: string, options: ReadSvgOptions): ReadSvgResult {
       opacity: own,
       ...(label !== undefined ? { name: label } : {}),
     };
-    // A run of two points without curves encloses nothing.
-    const encloses = (run: Run): boolean =>
-      run.points.length > 2 ||
-      run.points.some((p) => p.in !== undefined || p.out !== undefined);
     const open = runs.some((run) => !run.closed && encloses(run));
     if (fill !== null && open) {
       // SVG fills open runs as if closed; a shape fills only closed ones.
@@ -782,6 +783,8 @@ export function readSvg(text: string, options: ReadSvgOptions): ReadSvgResult {
   // --- Text ----------------------------------------------------------------
 
   const readText = (element: XmlElement, style: Style, place: Place): TextItem | null => {
+    if (style.get("visibility") === "hidden" || style.get("visibility") === "collapse")
+      return null;
     const size = fontSize(style);
     const lines: { spans: TextSpan[]; y: number }[] = [];
     const sizes = new Set<number>([size]);

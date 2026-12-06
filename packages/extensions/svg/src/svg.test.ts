@@ -348,6 +348,22 @@ describe("the reader", () => {
   });
 });
 
+describe("open runs", () => {
+  it("fills a polyline as SVG does, and leaves a line unfilled", () => {
+    const read = readSvg(
+      `<svg viewBox="0 0 10 10"><polyline points="0,0 10,0 10,10" stroke="red"/>
+        <line x2="10" y2="10" stroke="blue"/></svg>`,
+      { width: 10, height: 10 },
+    );
+    const shapes = read.items as ShapeItem[];
+    expect(shapes.map((s) => [s.fill, s.stroke, s.runs[0]!.closed])).toEqual([
+      ["#000000", null, true],
+      [null, "#ff0000", false],
+      [null, "#0000ff", false],
+    ]);
+  });
+});
+
 describe("placing", () => {
   const square: ShapeItem = {
     kind: "shape",
