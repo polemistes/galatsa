@@ -256,8 +256,10 @@ function readBox(xfrm: XmlElement | null): Box | null {
   const y = intAttr(off, "y");
   const w = intAttr(ext, "cx");
   const h = intAttr(ext, "cy");
+  // A size below 0 is no size the standard allows: the shape has no place.
   if (x === undefined || y === undefined || w === undefined || h === undefined)
     return null;
+  if (w < 0 || h < 0) return null;
   return { x, y, w, h, rot: ((intAttr(xfrm, "rot") ?? 0) / 60000) * (Math.PI / 180) };
 }
 

@@ -17,7 +17,7 @@ import {
   type Notice,
 } from "@galatsa/extension-api/editing";
 import { IMAGE_TYPE } from "@galatsa/extension-image";
-import { SHAPE_TYPE } from "@galatsa/extension-shape";
+import { readShape, SHAPE_TYPE, shapeKinds } from "@galatsa/extension-shape";
 import { parseXml } from "@galatsa/extension-svg/xml";
 import { TABLE_TYPE } from "@galatsa/extension-table";
 import { TEXT_TYPE } from "@galatsa/extension-text";
@@ -808,6 +808,19 @@ function byKind(elements: readonly Element[], type: string): Element[] {
 const box = (e: Element) =>
   e as Element & { size: { w: number; h: number }; rot: number };
 
+/** The paste reads the fragment cleanly, and every shape's data reads without a report. */
+function readsCleanly(fragment: Fragment): void {
+  expect(readFragment(JSON.parse(JSON.stringify(fragment))).problems).toEqual([]);
+  for (const element of Object.values(fragment.elements)) {
+    if (element.type !== SHAPE_TYPE) continue;
+    const problems: string[] = [];
+    readShape(shapeKinds, element.data, (path, problem) =>
+      problems.push(`${path}: ${problem}`),
+    );
+    expect(problems).toEqual([]);
+  }
+}
+
 describe("colours", () => {
   const colors = {
     theme: {
@@ -1033,6 +1046,7 @@ describe("shapes", () => {
     expect(bent!.data["fill"]).toBe(null);
     expect(plain!.data["kind"]).toBe("line");
     expect(plain!.data["stroke"]).toBe("#00ff00");
+    readsCleanly(fragment);
   });
 });
 
@@ -1106,6 +1120,7 @@ describe("tables", () => {
     ]);
     expect(element!.data["border"]).toEqual({ color: "#ffffff", width: 12700 * SCALE });
     expect(box(element!).size.w).toBeCloseTo(6000000 * SCALE, 6);
+    readsCleanly(fragment);
   });
 
   it("uses the file's own table style, and tells one it does not have", async () => {
@@ -1248,6 +1263,104 @@ describe("the report", () => {
     expect(byKind(rest, SHAPE_TYPE).map((b) => b.name)).toEqual(["SmartArt 7"]);
     // The video's poster is kept.
     expect(byKind(rest, IMAGE_TYPE).map((b) => b.name)).toEqual(["Video 8"]);
+    readsCleanly(fragment);
+  });
+});
+
+describe("damaged files", () => {
+  /** A small random number generator, so that a failure can be repeated from its seed. */
+  function random(seed: number): () => number {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const WEIRD = [
+    "",
+    "-1",
+    "0",
+    "NaN",
+    "1e400",
+    "99999999999999",
+    "abc",
+    "-2147483648",
+    "2147483647",
+  ];
+
+  it("never throws on a file whose numbers and attributes are damaged, and gives what the paste reads", async () => {
+    const shapes =
+      title("Skadet") +
+      shape({
+        id: 10,
+        box: [0, 0, 2000000, 1000000],
+        geometry: prst("roundRect", gd("adj", 25000)),
+        style: SHAPE_STYLE,
+        body: para(["A"]),
+      }) +
+      shape({
+        id: 11,
+        box: [0, 0, 1000000, 2000000],
+        geometry: prst("upArrow"),
+        xfrm: ' flipH="1" rot="5400000"',
+      }) +
+      shape({
+        id: 12,
+        box: [0, 0, 2000000, 1000000],
+        geometry: prst("bentConnector3"),
+        props:
+          '<a:ln w="12700"><a:solidFill><a:schemeClr val="accent1"><a:lumMod val="50000"/></a:schemeClr></a:solidFill><a:headEnd type="arrow"/></a:ln>',
+        connector: true,
+      }) +
+      shape({
+        id: 13,
+        box: [0, 0, 1000000, 1000000],
+        geometry:
+          `<a:custGeom><a:avLst/><a:gdLst><a:gd name="g" fmla="*/ w 1 2"/><a:gd name="a" fmla="at2 w h"/></a:gdLst><a:pathLst><a:path w="100" h="100">` +
+          `<a:moveTo><a:pt x="g" y="0"/></a:moveTo><a:arcTo wR="50" hR="25" stAng="a" swAng="5400000"/><a:quadBezTo><a:pt x="0" y="0"/><a:pt x="10" y="90"/></a:quadBezTo><a:close/></a:path></a:pathLst></a:custGeom>`,
+        props: `<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="FF0000"><a:alpha val="40000"/></a:srgbClr></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:path path="circle"/></a:gradFill>`,
+      }) +
+      `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="T"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>` +
+      `<p:xfrm><a:off x="0" y="0"/><a:ext cx="3000000" cy="740000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl>` +
+      `<a:tblPr firstRow="1" bandRow="1"><a:tableStyleId>{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}</a:tableStyleId></a:tblPr><a:tblGrid><a:gridCol w="1500000"/><a:gridCol w="1500000"/></a:tblGrid>` +
+      `<a:tr h="370000"><a:tc gridSpan="2" rowSpan="2"><a:txBody><a:bodyPr/><a:p><a:r><a:t>x</a:t></a:r></a:p></a:txBody><a:tcPr anchor="b"/></a:tc><a:tc hMerge="1"/></a:tr>` +
+      `<a:tr h="370000"><a:tc vMerge="1"/><a:tc vMerge="1" hMerge="1"/></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+    const good = buildPptx({
+      slides: [{ shapes, extra: "<p:transition><p:fade/></p:transition>" }],
+      format: FORMAT,
+    });
+    // The slide's XML, whose attribute values are damaged one by one at random.
+    const { unzipSync } = await import("fflate");
+    const files = unzipSync(good);
+    const slide = new TextDecoder().decode(files["ppt/slides/slide1.xml"]);
+    const values = [...slide.matchAll(/="([^"]*)"/g)];
+    for (let seed = 1; seed <= 200; seed++) {
+      const next = random(seed);
+      let damaged = slide;
+      for (let k = 0; k < 6; k++) {
+        const target = values[Math.floor(next() * values.length)]!;
+        const weird = WEIRD[Math.floor(next() * WEIRD.length)]!;
+        damaged = damaged.replace(target[0], `="${weird}"`);
+      }
+      const bytes = zipSync({ ...files, "ppt/slides/slide1.xml": strToU8(damaged) });
+      const { fragment } = await importFile(bytes);
+      const problems = readFragment(JSON.parse(JSON.stringify(fragment))).problems;
+      expect(problems, `seed ${seed}: ${JSON.stringify(problems)}`).toEqual([]);
+      for (const element of Object.values(fragment.elements)) {
+        const b = box(element);
+        for (const v of [
+          element.pos.x,
+          element.pos.y,
+          b.size?.w ?? 0,
+          b.size?.h ?? 0,
+          b.rot ?? 0,
+        ])
+          expect(Number.isFinite(v), `seed ${seed}`).toBe(true);
+      }
+    }
   });
 });
 
