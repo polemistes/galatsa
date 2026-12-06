@@ -34,7 +34,9 @@
     "@galatsa/extension-api": "workspace:*",
     "@galatsa/extension-image": "workspace:*",
     "@galatsa/extension-pdf": "workspace:*",
+    "@galatsa/extension-shape": "workspace:*",
     "@galatsa/extension-svg": "workspace:*",
+    "@galatsa/extension-table": "workspace:*",
     "@galatsa/extension-text": "workspace:*",
     "@galatsa/format": "workspace:*",
     "@galatsa/i18n": "workspace:*"

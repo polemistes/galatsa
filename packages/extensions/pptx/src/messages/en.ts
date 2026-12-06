@@ -29,23 +29,46 @@ export default {
     "Text boxes in “{name}” with text in different sizes got one size each ({count}).",
   "notice.underline": "Underlining in “{name}” was not kept.",
   "notice.colors":
-    "Lighter and darker variants of the theme colours in “{name}” were not kept. The text has the theme's base colour.",
+    "Some colour variants in “{name}” were not understood, and those colours have the theme's base colour (slide {slides}).",
   "notice.image-format":
-    "Images in the formats {formats} in “{name}” cannot be shown in Galatsa and were left out.",
-  "notice.left-out.shapes": "Shapes in “{name}” were not kept ({count}). Their text is.",
-  "notice.left-out.tables": "Tables in “{name}” were not kept ({count}).",
-  "notice.left-out.charts": "Charts in “{name}” were not kept ({count}).",
-  "notice.left-out.diagrams": "SmartArt graphics in “{name}” were not kept ({count}).",
-  "notice.left-out.objects": "Embedded objects in “{name}” were not kept ({count}).",
+    "Images in the formats {formats} in “{name}” cannot be shown in Galatsa. They are marked boxes with the file's name (slide {slides}).",
+  "notice.shapes-unknown":
+    "Shapes in “{name}” that Galatsa does not have were drawn as rectangles: {shapes} (slide {slides}).",
+  "notice.left-out.charts":
+    "Charts in “{name}” were not kept. They are marked boxes with their names (slide {slides}).",
+  "notice.left-out.diagrams":
+    "SmartArt graphics in “{name}” were not kept. They are marked boxes with their names (slide {slides}).",
+  "notice.left-out.objects":
+    "Embedded objects in “{name}” were inserted as their pictures, or as marked boxes where the file has no picture of them (slide {slides}).",
   "notice.left-out.media":
-    "Video and audio in “{name}” were not kept ({count}). The picture shown before playing is.",
-  "notice.left-out.decorations":
-    "What the template draws on the slides of “{name}” (logos, stripes and the like) was not kept.",
+    "Video and audio in “{name}” were not kept. The picture shown before playing is (slide {slides}).",
+  "notice.left-out.animations": "Animations in “{name}” were not kept (slide {slides}).",
+  "notice.left-out.transitions":
+    "The transitions between the slides of “{name}” were not kept (slide {slides}).",
   "notice.left-out.flipped":
-    "Mirrored elements in “{name}” were inserted without the mirroring ({count}).",
-  "notice.left-out.linked": "Images that “{name}” only links to were not kept ({count}).",
+    "Mirrored text boxes and images in “{name}” were inserted without the mirroring (slide {slides}).",
+  "notice.left-out.linked":
+    "Images that “{name}” only links to were not kept (slide {slides}).",
   "notice.left-out.vertical":
-    "Vertical text in “{name}” was inserted horizontally ({count}).",
+    "Vertical text in “{name}” was inserted horizontally (slide {slides}).",
   "notice.left-out.no-place":
-    "Elements of “{name}” without a place on the slide were not kept ({count}).",
+    "Elements of “{name}” without a place on the slide were not kept (slide {slides}).",
+  "notice.left-out.masks":
+    "Images cropped to a shape in “{name}” were inserted as rectangles (slide {slides}).",
+  "notice.left-out.effects":
+    "Shadows, glows and 3D effects in “{name}” were not kept (slide {slides}).",
+  "notice.left-out.table-style":
+    "Tables in “{name}” use a table style the file does not have, and were inserted without its colours (slide {slides}).",
+  "notice.left-out.table-borders":
+    "Tables in “{name}” with borders of different colours or widths got one border each (slide {slides}).",
+  "notice.left-out.table-cut":
+    "Tables in “{name}” with more than {limit} cells got only their first rows (slide {slides}).",
+  "notice.left-out.picture-fill":
+    "Shapes filled with a picture in “{name}” were inserted without the picture (slide {slides}).",
+  "notice.left-out.pattern-fill":
+    "Patterns in “{name}” were inserted as one colour (slide {slides}).",
+  "notice.left-out.gradient-stops":
+    "Gradients of more than two colours in “{name}” got their first and last colours (slide {slides}).",
+  "notice.left-out.dashes":
+    "Dashed lines in “{name}” were inserted as solid lines (slide {slides}).",
 } satisfies Record<keyof typeof nb, string>;

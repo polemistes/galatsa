@@ -27,25 +27,47 @@ export default {
     "Tekstbokser i «{name}» med tekst i ulike størrelser fikk én størrelse hver ({count}).",
   "notice.underline": "Understreking i «{name}» ble ikke tatt med.",
   "notice.colors":
-    "Lysere og mørkere varianter av temafargene i «{name}» ble ikke tatt med. Teksten har temaets grunnfarge.",
+    "Noen fargevarianter i «{name}» ble ikke forstått, og fargene har temaets grunnfarge (lysbilde {slides}).",
   "notice.image-format":
-    "Bildefiler i formatene {formats} i «{name}» kan ikke vises i Galatsa og ble utelatt.",
-  "notice.left-out.shapes":
-    "Former i «{name}» ble ikke tatt med ({count}). Teksten i dem er med.",
-  "notice.left-out.tables": "Tabeller i «{name}» ble ikke tatt med ({count}).",
-  "notice.left-out.charts": "Grafer i «{name}» ble ikke tatt med ({count}).",
-  "notice.left-out.diagrams": "SmartArt-grafikk i «{name}» ble ikke tatt med ({count}).",
-  "notice.left-out.objects": "Innebygde objekter i «{name}» ble ikke tatt med ({count}).",
+    "Bildefiler i formatene {formats} i «{name}» kan ikke vises i Galatsa. De står som merkede bokser med filnavnet (lysbilde {slides}).",
+  "notice.shapes-unknown":
+    "Former i «{name}» som Galatsa ikke har, ble tegnet som rektangler: {shapes} (lysbilde {slides}).",
+  "notice.left-out.charts":
+    "Grafer i «{name}» ble ikke tatt med. De står som merkede bokser med navnet sitt (lysbilde {slides}).",
+  "notice.left-out.diagrams":
+    "SmartArt-grafikk i «{name}» ble ikke tatt med. Den står som merkede bokser med navnet sitt (lysbilde {slides}).",
+  "notice.left-out.objects":
+    "Innebygde objekter i «{name}» ble satt inn som bildet av dem, eller som merkede bokser der fila ikke har noe bilde (lysbilde {slides}).",
   "notice.left-out.media":
-    "Video og lyd i «{name}» ble ikke tatt med ({count}). Bildet som vises før avspilling, er med.",
-  "notice.left-out.decorations":
-    "Det malen tegner på lysbildene i «{name}» (logoer, striper og lignende), ble ikke tatt med.",
+    "Video og lyd i «{name}» ble ikke tatt med. Bildet som vises før avspilling, er med (lysbilde {slides}).",
+  "notice.left-out.animations":
+    "Animasjoner i «{name}» ble ikke tatt med (lysbilde {slides}).",
+  "notice.left-out.transitions":
+    "Overgangene mellom lysbildene i «{name}» ble ikke tatt med (lysbilde {slides}).",
   "notice.left-out.flipped":
-    "Speilvendte elementer i «{name}» ble satt inn uten speilvending ({count}).",
+    "Speilvendte tekstbokser og bildefiler i «{name}» ble satt inn uten speilvending (lysbilde {slides}).",
   "notice.left-out.linked":
-    "Bildefiler som «{name}» bare lenker til, ble ikke tatt med ({count}).",
+    "Bildefiler som «{name}» bare lenker til, ble ikke tatt med (lysbilde {slides}).",
   "notice.left-out.vertical":
-    "Loddrett tekst i «{name}» ble satt inn vannrett ({count}).",
+    "Loddrett tekst i «{name}» ble satt inn vannrett (lysbilde {slides}).",
   "notice.left-out.no-place":
-    "Elementer i «{name}» uten plass på lysbildet ble ikke tatt med ({count}).",
+    "Elementer i «{name}» uten plass på lysbildet ble ikke tatt med (lysbilde {slides}).",
+  "notice.left-out.masks":
+    "Bildefiler beskåret til en form i «{name}» ble satt inn som rektangler (lysbilde {slides}).",
+  "notice.left-out.effects":
+    "Skygger, gløding og 3D-effekter i «{name}» ble ikke tatt med (lysbilde {slides}).",
+  "notice.left-out.table-style":
+    "Tabeller i «{name}» bruker en tabellstil som ikke finnes i fila, og ble satt inn uten stilens farger (lysbilde {slides}).",
+  "notice.left-out.table-borders":
+    "Tabeller i «{name}» med kantlinjer i ulike farger eller tykkelser fikk én kantlinje hver (lysbilde {slides}).",
+  "notice.left-out.table-cut":
+    "Tabeller i «{name}» med mer enn {limit} celler fikk bare de første radene (lysbilde {slides}).",
+  "notice.left-out.picture-fill":
+    "Former fylt med et bilde i «{name}» ble satt inn uten bildet (lysbilde {slides}).",
+  "notice.left-out.pattern-fill":
+    "Mønstre i «{name}» ble satt inn som én farge (lysbilde {slides}).",
+  "notice.left-out.gradient-stops":
+    "Fargeoverganger med mer enn to farger i «{name}» fikk den første og den siste fargen (lysbilde {slides}).",
+  "notice.left-out.dashes":
+    "Stiplede linjer i «{name}» ble satt inn som hele linjer (lysbilde {slides}).",
 };
