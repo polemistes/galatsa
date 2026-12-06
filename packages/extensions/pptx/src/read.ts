@@ -211,7 +211,7 @@ function textNode(
   if (item.body.wrap === "none")
     width = Math.max(
       width,
-      Math.max(...lines.map((l) => [...l].length)) * sizeEmu * 0.6 + sizeEmu,
+      lines.reduce((n, l) => Math.max(n, [...l].length), 0) * sizeEmu * 0.6 + sizeEmu,
     );
   // Where the text sits in its box: a guess at its height, as the box is
   // fitted to the text only when it is pasted.
@@ -480,7 +480,7 @@ export async function readPptx(
       h: at.h,
       name:
         slide.title !== undefined
-          ? slide.title.split("\n")[0]!.slice(0, 80)
+          ? [...slide.title.split("\n")[0]!].slice(0, 80).join("")
           : String(slide.number),
       key: `slide-${slide.number}`,
       data: { style: "rect", fill: slide.background, stroke: null, clip: true },
@@ -509,5 +509,7 @@ export async function readPptx(
     const s = await promise;
     if (s !== null && used.has(s.id)) assets[s.id] = s.info;
   }
-  return { fragment: buildFragment(frames, assets, [route]), notices };
+  // Every slide hidden: the frames, without a path.
+  const routes = route.stops.length > 0 ? [route] : [];
+  return { fragment: buildFragment(frames, assets, routes), notices };
 }

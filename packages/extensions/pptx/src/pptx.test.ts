@@ -675,6 +675,14 @@ describe("the PowerPoint importer", () => {
     ]);
   });
 
+  it("gives the frames without a path when every slide is hidden", async () => {
+    const { fragment } = await importFile(
+      buildPptx({ slides: [{ shapes: title("En"), hidden: true }] }),
+    );
+    expect(frames(fragment)).toHaveLength(1);
+    expect(Object.keys(fragment.routes)).toHaveLength(0);
+  });
+
   it("tells an older or password-protected file, a damaged one, one that is not a presentation, and a hostile archive", async () => {
     const compound = new Uint8Array([
       0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0,
