@@ -220,6 +220,7 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     line("guide.canvas.text", { tool: command(IDS.textTool) }),
     line("guide.canvas.shapes"),
     line("guide.canvas.images", { paste: command(IDS.paste) }),
+    line("guide.canvas.slides"),
     line("guide.canvas.frames", { tool: command(IDS.frameTool) }),
     line("guide.canvas.undo", { undo: command(IDS.undo), redo: command(IDS.redo) }),
     line("guide.canvas.search", { search: command(SHELL.search) }),

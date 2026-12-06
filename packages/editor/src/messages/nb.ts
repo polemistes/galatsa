@@ -294,6 +294,8 @@ export default {
     "Former: velg en form i verktøylinja, og dra på lerretet for å tegne den.",
   "guide.canvas.images":
     "Bildefiler: trykk «Sett inn fra fil» i verktøylinja, dra fila inn på lerretet, eller lim inn med {paste}.",
+  "guide.canvas.slides":
+    "PowerPoint og PDF: sett inn fila på samme måte. Hvert lysbilde eller hver side blir en ramme, og du får en sti gjennom dem. Etterpå får du vite hva som ikke kunne tas med.",
   "guide.canvas.frames":
     "Rammer holder innhold sammen. Velg Ramme ({tool}) og dra rundt det som skal være med. Du kan også høyreklikke på noe du har valgt, og velge «Lag ramme rundt».",
   "guide.canvas.undo": "Angre med {undo}, og gjør om med {redo}.",
