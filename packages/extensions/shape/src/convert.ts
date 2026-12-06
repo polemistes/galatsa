@@ -53,20 +53,10 @@ export function shapeAsPoints(
   if (kind === undefined) return undefined;
   const { body, lines, marks } = recorded(kind, model, box);
   const fills = fillsOf(kind, model.params);
-  const bodyRuns = nodesFromOps(body.ops).map((run) =>
-    fills ? { ...run, closed: true } : run,
-  );
-  const lineRuns =
-    lines === null
-      ? []
-      : nodesFromOps(lines.ops).map((run) => ({ ...run, closed: false }));
+  const bodyRuns = nodesFromOps(body.ops, fills ? { closed: true } : {});
+  const lineRuns = lines === null ? [] : nodesFromOps(lines.ops, { closed: false });
   const markRuns =
-    marks === null
-      ? []
-      : nodesFromOps(marks.ops, { role: "mark" }).map((run) => ({
-          ...run,
-          closed: true,
-        }));
+    marks === null ? [] : nodesFromOps(marks.ops, { role: "mark", closed: true });
   return {
     nodes: [...bodyRuns, ...lineRuns, ...markRuns],
     ends: strokeEndsOf(kind, model.params),
@@ -129,7 +119,8 @@ export function nodesRewrite(local: PathNodes, box: NodeBox): ShapeRewrite | und
   if (read.some((run, i) => run.points.length !== local[i]!.points.length))
     return undefined;
   const runs = read.filter((run) => run.points.length > 0);
-  if (runs.length === 0) return undefined;
+  // A shape of single points would show nothing.
+  if (!runs.some((run) => run.points.length > 1)) return undefined;
   const fitted = fitNodes(runs, box);
   if (fitted === null) return undefined;
   const nodes = nodesJson(fitted.nodes);

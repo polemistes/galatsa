@@ -36,7 +36,8 @@ import { contextIn, pointIn } from "@galatsa/extension-select";
 import { nodesRewrite, PATH_KIND } from "./convert.ts";
 import { shapeLabel } from "./kind.ts";
 import { NODES_KEY } from "./kinds/path.ts";
-import { readShape, type KindTable } from "./model.ts";
+import { hitShape } from "./draw.ts";
+import { readShape, type KindTable, type ShapeModel } from "./model.ts";
 import {
   cornerPoint,
   insertPoint,
@@ -78,6 +79,7 @@ export interface PointToolCommands {
 /** A free shape being edited: where it is, and its points in its box's local units. */
 interface Target {
   readonly id: ElementId;
+  readonly model: ShapeModel;
   readonly placement: ElementPlacement;
   readonly nodes: SubPath[];
 }
@@ -203,7 +205,12 @@ export function pointTool(
           const placement = env.services.scene.placement(id);
           if (placement === null) return null;
           const nodes = model.params[NODES_KEY] as PathNodes;
-          return { id, placement, nodes: nodesToLocal(nodes, placement.w, placement.h) };
+          return {
+            id,
+            model,
+            placement,
+            nodes: nodesToLocal(nodes, placement.w, placement.h),
+          };
         } catch {
           return null;
         }
@@ -323,27 +330,30 @@ export function pointTool(
       return {
         pointerDown(event) {
           if (event.button !== 0) return;
-          let t = target();
-          const hit = t === null ? null : hitAt(t, local(t, event));
+          const t = target();
+          const at = t === null ? null : local(t, event);
+          const hit = t === null ? null : hitAt(t, at!);
           if (t === null || hit === null) {
+            // A press on the shape being edited, off its points, lets them go.
+            if (
+              t !== null &&
+              hitShape(table, t.model, at!, t.placement, HIT_PX / zoom())
+            ) {
+              if (!event.modifiers.shift) picked = new Set();
+              session.requestOverlay();
+              return;
+            }
             // Another free shape under the press is edited instead; else the tool ends.
             const env = session.environment();
             const other = env.services.scene.elementAt(event.world, HIT_PX / zoom());
             const next = other === null ? null : targetOf(other);
             if (next === null) {
-              // A press inside the shape being edited, off its points, does nothing.
-              if (t !== null && other === t.id) {
-                if (!event.modifiers.shift) picked = new Set();
-                session.requestOverlay();
-                return;
-              }
               session.done();
               return;
             }
             editing = next.id;
             env.services.selection.set([next.id]);
             picked = new Set();
-            t = next;
             session.requestOverlay();
             return;
           }

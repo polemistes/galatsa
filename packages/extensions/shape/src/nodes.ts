@@ -328,11 +328,11 @@ function arcCurves(
  * closes the run and starts a new one at its first point. Quadratic curves
  * become the same curves as cubic ones. Points on top of each other are made
  * one, and so is a closed run's last point with its first. `role` marks every
- * run.
+ * run; `closed`, if given, is what every run is (as a fill takes them all).
  */
 export function nodesFromOps(
   ops: readonly PathOp[],
-  options: { readonly role?: "mark" } = {},
+  options: { readonly role?: "mark"; readonly closed?: boolean } = {},
 ): SubPath[] {
   const runs: MutableRun[] = [];
   let current: MutableRun | null = null;
@@ -446,10 +446,22 @@ export function nodesFromOps(
         break;
     }
   }
-  return runs.map((run) => tidyRun(run)).filter((run) => run.points.length >= 2);
+  return runs
+    .map((run) =>
+      tidyRun(options.closed === undefined ? run : { ...run, closed: options.closed }),
+    )
+    .filter((run) => run.points.length >= 2);
 }
 
 const same = (a: NodeXY, b: NodeXY): boolean => a.x === b.x && a.y === b.y;
+
+/**
+ * True if two points are one, but for rounding: within a billionth of
+ * `scale` (the size of what they belong to), so that an arc that comes
+ * back to where it started (sin 2π is not 0 in floating point) closes.
+ */
+const near = (a: NodeXY, b: NodeXY, scale: number): boolean =>
+  Math.abs(a.x - b.x) <= scale * 1e-9 && Math.abs(a.y - b.y) <= scale * 1e-9;
 
 /**
  * Makes points on top of each other one point (keeping the handle into the
@@ -458,10 +470,12 @@ const same = (a: NodeXY, b: NodeXY): boolean => a.x === b.x && a.y === b.y;
  * by the caller.
  */
 function tidyRun(run: MutableRun): SubPath {
+  let scale = 0;
+  for (const p of run.points) scale = Math.max(scale, Math.abs(p.x), Math.abs(p.y));
   const points: MutablePoint[] = [];
   for (const p of run.points) {
     const prev = points[points.length - 1];
-    if (prev !== undefined && same(prev, p)) {
+    if (prev !== undefined && near(prev, p, scale)) {
       // A straight piece of no length: the two points are one.
       if (p.out !== undefined) prev.out = p.out;
       else delete prev.out;
@@ -472,7 +486,7 @@ function tidyRun(run: MutableRun): SubPath {
   if (run.closed && points.length > 1) {
     const first = points[0]!;
     const lastPoint = points[points.length - 1]!;
-    if (same(first, lastPoint)) {
+    if (near(first, lastPoint, scale)) {
       if (lastPoint.in !== undefined) first.in = lastPoint.in;
       points.pop();
     }

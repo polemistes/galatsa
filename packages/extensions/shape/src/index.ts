@@ -24,7 +24,7 @@ import {
   type FieldDefinition,
 } from "@galatsa/extension-api/editing";
 import { nodesRewrite, PATH_KIND, toPathRewrite } from "./convert.ts";
-import { shapeLabel, type ShapeKind, type ShapeParam } from "./kind.ts";
+import { fillsOf, shapeLabel, type ShapeKind, type ShapeParam } from "./kind.ts";
 import { SHAPE_KINDS } from "./kinds/index.ts";
 import { NODES_KEY } from "./kinds/path.ts";
 import { nodesToLocal, type NodeBox, type PathNodes } from "./nodes.ts";
@@ -362,7 +362,7 @@ function shapeFields(table: KindTable): FieldDefinition<ShapeModel>[] {
       // Also for a kind from a newer version, whose style can be changed.
       applies: (m) => {
         const kind = kindOf(m);
-        return kind === undefined || kind.closed;
+        return kind === undefined || fillsOf(kind, m.params);
       },
       command: SHAPE_SET,
     },

@@ -149,8 +149,11 @@ const EDITOR_MARKS = ["svelte", "galatsa-canvas", "EditorHost", "RoutesPanel", "
  * number without a reason, E29) and the others to ceilings a little above
  * what was measured unminified (185 kB and 400 kB, see docs/adr/0015).
  */
-const VIEWER_CEILING = 62_000;
-const PLAYER_CORE_CEILING = 117_000;
+// Again 2026-12-06 (F3-03, free shapes and six new kinds: reading and
+// drawing points, the new kinds and their texts): the first
+// 67 647 (57 137 before), the player's core 116 252 (111 798), plus 15 %.
+const VIEWER_CEILING = 78_000;
+const PLAYER_CORE_CEILING = 134_000;
 // The whole player again 2026-12-04 (F3-05, image adjustments: the
 // renderer makes versions with a colour matrix): 274 040, plus 15 %.
 const PLAYER_CEILING = 316_000;

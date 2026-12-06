@@ -8,9 +8,12 @@
 // screen, so the pictures do not depend on it.
 //
 // `window.galatsaShapeGallery.ready` resolves with the kinds once every canvas
-// is drawn. Query parameter: `lang=nb|en`.
+// is drawn. Query parameters: `lang=nb|en`; `converted=1` also draws each
+// kind's cases made free shapes ("Convert to free shape", docs/adr/0053),
+// each in a canvas of its own (`data-converted`), for the test that they
+// look the same.
 
-import type { Element, ElementId } from "@galatsa/core";
+import type { Element, ElementData, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
 import {
   SHAPE_KINDS,
@@ -21,6 +24,7 @@ import {
   shapeView,
   shapeViewExtension,
 } from "@galatsa/extension-shape/view";
+import { toPathRewrite } from "@galatsa/extension-shape";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
 import { CanvasRenderer, sceneFromSnapshot } from "@galatsa/renderer";
 import { webMessages } from "./messages/index.ts";
@@ -51,9 +55,28 @@ const host = new ViewHost();
 const problems = host.load([shapeViewExtension]);
 if (problems.length > 0) throw new Error(problems.map((p) => p.detail).join("; "));
 
-/** Draws one kind's cases side by side and returns its canvas. */
-function drawKind(kind: (typeof SHAPE_KINDS)[number]): HTMLCanvasElement {
-  const { cases, width, height } = shapeGallery(shapeKinds, kind);
+/** A gallery case made a free shape: its data and box as the conversion writes them. */
+function converted(c: ReturnType<typeof shapeGallery>["cases"][number]) {
+  const rewrite = toPathRewrite(shapeKinds, c.data, {
+    x: c.x,
+    y: c.y,
+    w: c.w,
+    h: c.h,
+    rot: c.rot,
+  });
+  if (rewrite === undefined) return c;
+  const data: Record<string, unknown> = { ...c.data, ...rewrite.writes };
+  for (const key of rewrite.removed) delete data[key];
+  return { ...c, ...rewrite.box, data: data as ElementData };
+}
+
+/** Draws one kind's cases side by side (made free shapes, with `convert`) and returns its canvas. */
+function drawKind(
+  kind: (typeof SHAPE_KINDS)[number],
+  convert = false,
+): HTMLCanvasElement {
+  const { cases: original, width, height } = shapeGallery(shapeKinds, kind);
+  const cases = convert ? original.map(converted) : original;
   const elements: { [id: ElementId]: Element } = {};
   cases.forEach((c, index) => {
     elements[`${kind.kind}-${index}`] = {
@@ -81,7 +104,8 @@ function drawKind(kind: (typeof SHAPE_KINDS)[number]): HTMLCanvasElement {
   canvas.height = height;
   canvas.style.width = `${width}px`;
   canvas.style.height = `${height}px`;
-  canvas.dataset["kind"] = kind.kind;
+  if (convert) canvas.dataset["converted"] = kind.kind;
+  else canvas.dataset["kind"] = kind.kind;
   const ctx = canvas.getContext("2d");
   if (ctx === null) throw new Error("No 2D canvas context");
   const renderer = new CanvasRenderer({ host, background: "#ffffff" });
@@ -97,6 +121,8 @@ const ready = (async () => {
     const heading = document.createElement("h2");
     heading.textContent = i18n.t(kind.label);
     root.append(heading, drawKind(kind));
+    if (new URLSearchParams(location.search).get("converted") === "1")
+      root.append(drawKind(kind, true));
   }
   return SHAPE_KINDS.map((k) => k.kind);
 })();

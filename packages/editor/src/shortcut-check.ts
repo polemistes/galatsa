@@ -904,6 +904,36 @@ export const TOOL_KEYS: readonly {
   ]),
   { tool: "galatsa.select/frame", shortcut: "Escape", when: "cancels a drag, or ends" },
   { tool: "galatsa.shape/*", shortcut: "Escape", when: "while drawing: cancels" },
+  {
+    tool: "galatsa.shape/pen",
+    shortcut: "Enter",
+    when: "while drawing: finishes the shape, open",
+    shadows: ["editor:edit-text"],
+  },
+  {
+    tool: "galatsa.shape/pen",
+    shortcut: "Backspace",
+    when: "while drawing: takes the last point back",
+    shadows: ["galatsa.basics/delete"],
+  },
+  {
+    tool: "galatsa.shape/points",
+    shortcut: "Enter",
+    when: "ends editing the points",
+    shadows: ["editor:edit-text"],
+  },
+  ...["Delete", "Backspace"].map((shortcut) => ({
+    tool: "galatsa.shape/points",
+    shortcut,
+    when: "removes the picked points (the shape, with its last ones)",
+    shadows: ["galatsa.basics/delete"],
+  })),
+  {
+    tool: "galatsa.shape/points",
+    shortcut: "Mod+a",
+    when: "picks every point of the shape",
+    shadows: ["galatsa.basics/select-all"],
+  },
   { tool: "galatsa.image/crop-tool", shortcut: "Escape", when: "cancels, or ends" },
   {
     tool: "galatsa.image/crop-tool",
