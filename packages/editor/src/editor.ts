@@ -1155,6 +1155,19 @@ export class Editor {
     if (Math.hypot(e.x - last.x, e.y - last.y) > DOUBLE_CLICK_PX) return false;
     const point = { x: e.x, y: e.y };
     if (hit === null || !this.textEdit.canEdit(hit)) {
+      // Both presses on an element whose type opens a tool for it (a free
+      // shape's points, since 1.31): that tool, with the element selected.
+      if (
+        hit !== null &&
+        last.hit === hit &&
+        !last.owned &&
+        !owned &&
+        this.#openTool(hit)
+      ) {
+        this.#lastPress = null;
+        this.#swallow = true;
+        return true;
+      }
       // Both presses on empty canvas (or the same frame's background): not
       // a click on an element that was locked in between, say, nor on a
       // handle, the padlock or between the selection's elements, which are
@@ -1175,6 +1188,33 @@ export class Editor {
     if (!this.editText(hit, point)) return false;
     this.#swallow = true;
     return true;
+  }
+
+  /**
+   * Picks the tool an element's type opens for it on a double click
+   * (`ElementTypeEditing.openTool`, since 1.31), with the element selected:
+   * only with the selection tool, on an element the user may change, and
+   * where the mode offers the tool.
+   */
+  #openTool(id: ElementId): boolean {
+    if (this.tools.current !== SELECT_TOOL) return false;
+    if (this.live.isGone(id) || this.live.isLocked(id)) return false;
+    const record = this.scene.element(id);
+    if (record === undefined || !this.host.capabilities(record).editContent) return false;
+    const editing = this.host.elementType(record.type)?.editing;
+    if (!editing?.openTool) return false;
+    const read = this.host.read(record, documentSettings({ doc: this.doc }));
+    if (read === undefined) return false;
+    let tool: string | null;
+    try {
+      tool = editing.openTool(read.model);
+    } catch (error) {
+      console.error(error);
+      return false;
+    }
+    if (tool === null || !this.tools.available().some((t) => t.id === tool)) return false;
+    this.services.selection.set([id]);
+    return this.tools.select(tool);
   }
 
   /**

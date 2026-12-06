@@ -58,3 +58,43 @@ test("every shape kind looks as stored", async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+// "Convert to free shape" keeps how every kind looks (docs/adr/0053): each
+// kind's cases, made free shapes, are drawn beside the originals and compared
+// pixel by pixel. Arcs become cubic curves (an error of 3/10 000 of the
+// radius) and the anti-aliasing at the edges may differ, so a pixel counts as
+// different only where a colour channel differs by more than 64 of 255, and
+// at most 1 in 2 000 pixels may.
+test("every shape kind looks the same made a free shape", async ({ page }) => {
+  await page.goto(`${URL}&converted=1`);
+  const kinds = await page.evaluate(
+    () =>
+      (window as unknown as { galatsaShapeGallery: { ready: Promise<string[]> } })
+        .galatsaShapeGallery.ready,
+  );
+  for (const kind of kinds.filter((k) => k !== "path")) {
+    const { differ, total } = await page.evaluate((k) => {
+      const pixels = (selector: string) => {
+        const canvas = document.querySelector<HTMLCanvasElement>(selector)!;
+        return canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height)
+          .data;
+      };
+      const a = pixels(`canvas[data-kind="${k}"]`);
+      const b = pixels(`canvas[data-converted="${k}"]`);
+      let differ = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        const d = Math.max(
+          Math.abs(a[i]! - b[i]!),
+          Math.abs(a[i + 1]! - b[i + 1]!),
+          Math.abs(a[i + 2]! - b[i + 2]!),
+          Math.abs(a[i + 3]! - b[i + 3]!),
+        );
+        if (d > 64) differ += 1;
+      }
+      return { differ, total: a.length / 4 };
+    }, kind);
+    expect
+      .soft(differ, `${kind}: ${differ} of ${total} pixels differ`)
+      .toBeLessThanOrEqual(total / 2000);
+  }
+});

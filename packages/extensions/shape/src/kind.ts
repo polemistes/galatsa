@@ -9,6 +9,7 @@
 // adding one file that exports a ShapeKind, and listing it in kinds/index.ts.
 // See README.md for the recipe and docs/adr/0010-shapes.md for the reasons.
 
+import type { Json } from "@galatsa/core";
 import type { Label, Path, Shortcut, StrokeStyle } from "@galatsa/extension-api";
 import { messageKey } from "@galatsa/extension-api";
 import type { BundleKey } from "@galatsa/i18n";
@@ -20,8 +21,11 @@ export function shapeLabel(key: BundleKey<typeof shapeMessages>): Label {
   return messageKey(shapeMessages, key);
 }
 
-/** The value of a kind-specific property. */
-export type ParamValue = number | string | boolean;
+/**
+ * The value of a kind-specific property: a number, a choice or a toggle, or
+ * what a data parameter's reader gives (a free shape's points).
+ */
+export type ParamValue = number | string | boolean | object;
 
 /**
  * A property that only some kinds have (the size of an arrowhead, where a
@@ -60,7 +64,33 @@ export type ShapeParam =
       readonly label: Label;
       readonly quick?: boolean;
       readonly default: boolean;
-    };
+    }
+  | DataParam;
+
+/**
+ * A parameter whose value is one JSON value of its own form, read by its own
+ * reader, such as a free shape's points (docs/adr/0053). It is replaced whole
+ * by each change. It has no field: the kind's own tools and commands write
+ * it. A kind with a data parameter is not offered as a mask, since its
+ * default is not a shape anyone chose.
+ */
+export interface DataParam {
+  readonly type: "data";
+  readonly key: string;
+  readonly label: Label;
+  readonly quick?: boolean;
+  /** What data without the key means, as stored. `read` must accept it. */
+  readonly default: Json;
+  /**
+   * The value to draw, or undefined for a value of the wrong form (reported,
+   * and drawn as the default). Lenient by the growth rule; never throws.
+   */
+  read(value: unknown): object | undefined;
+  /** True if a command may write the value. */
+  allows(value: unknown): boolean;
+  /** A value other than the default, for the gallery. */
+  readonly sample: Json;
+}
 
 /** What a kind draws its outline from. */
 export interface ShapeGeometry {
@@ -77,12 +107,15 @@ export interface ShapeGeometry {
 
 /**
  * Where a kind draws. `body` is the outline: filled with the fill colour if the
- * kind is closed, and stroked with the outline style. `marks` is filled with
- * the outline colour (arrowheads, dots); it is drawn only when the shape has
- * an outline, and created on first use.
+ * kind is closed, and stroked with the outline style. `lines` is stroked
+ * only, never filled, also in a closed kind (the open runs of a free shape).
+ * `marks` is filled with the outline colour (arrowheads, dots); it is drawn
+ * only when the shape has an outline. `lines` and `marks` are created on
+ * first use.
  */
 export interface ShapeOutline {
   readonly body: Path;
+  readonly lines: Path;
   readonly marks: Path;
 }
 
@@ -96,7 +129,18 @@ export type DrawingMode =
    * The kind draws along the middle of its box, from left to right. Shift
    * keeps the angle to steps of 15 degrees.
    */
-  | "line";
+  | "line"
+  /**
+   * No drawing tool of the framework's: the kind is made by a tool of its
+   * own (a free shape, by the pen tool) or by a command.
+   */
+  | "none";
+
+/** How a shape's outline is stroked: from its kind, or from its parameters. */
+export interface StrokeEnds {
+  readonly join: NonNullable<StrokeStyle["join"]>;
+  readonly cap: NonNullable<StrokeStyle["cap"]>;
+}
 
 export interface ShapeKind {
   /**
@@ -122,6 +166,16 @@ export interface ShapeKind {
   readonly join?: StrokeStyle["join"];
   readonly cap?: StrokeStyle["cap"];
   /**
+   * For a kind whose joins and ends are its parameters (a free shape keeps
+   * those of the kind it was made from): they, over `join` and `cap`.
+   */
+  strokeEnds?(params: Readonly<Record<string, ParamValue>>): Partial<StrokeEnds>;
+  /**
+   * For a closed kind whose shapes may have nothing to fill (a free shape of
+   * open runs only): whether this one has. Default: it has.
+   */
+  fills?(params: Readonly<Record<string, ParamValue>>): boolean;
+  /**
    * Style a new shape of this kind gets instead of the common defaults
    * (DEFAULT_STYLE), as a speech bubble's rounded corners. Lengths
    * (`strokeWidth`, `cornerRadius`) are world units at zoom 1, that is screen
@@ -139,6 +193,23 @@ export interface ShapeKind {
    * reach outside the box (a speech bubble's tail); bounds follow.
    */
   outline(out: ShapeOutline, shape: ShapeGeometry): void;
+}
+
+/** How a shape of `kind` with `params` is stroked. */
+export function strokeEndsOf(
+  kind: ShapeKind,
+  params: Readonly<Record<string, ParamValue>>,
+): StrokeEnds {
+  const own = kind.strokeEnds?.(params) ?? {};
+  return { join: own.join ?? kind.join ?? "round", cap: own.cap ?? kind.cap ?? "round" };
+}
+
+/** Whether a shape of `kind` with `params` has an area the fill fills. */
+export function fillsOf(
+  kind: ShapeKind,
+  params: Readonly<Record<string, ParamValue>>,
+): boolean {
+  return kind.closed && (kind.fills?.(params) ?? true);
 }
 
 /** The form of a kind name (and so of a tool name). */

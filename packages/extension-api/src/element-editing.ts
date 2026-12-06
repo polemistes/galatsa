@@ -151,6 +151,14 @@ export interface ElementTypeEditing<M> {
     picked: boolean,
   ): { readonly command: ContributionId; readonly args: unknown } | null;
 
+  /**
+   * Since 1.31. The tool a double click on the element with the selection
+   * tool picks, with the element selected, where none of its text is edited
+   * there: the point tool for a free shape (docs/adr/0053). Null, or a tool
+   * the mode does not offer: the double click does nothing of its own.
+   */
+  openTool?(model: M): ContributionId | null;
+
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
 

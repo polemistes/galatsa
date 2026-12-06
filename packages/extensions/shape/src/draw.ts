@@ -20,8 +20,15 @@ import {
   type Flattened,
   type Placement,
 } from "./geometry.ts";
-import type { ShapeGeometry, ShapeKind, ShapeOutline } from "./kind.ts";
-import type { KindTable, ShapeModel } from "./model.ts";
+import {
+  fillsOf,
+  strokeEndsOf,
+  type ParamValue,
+  type ShapeGeometry,
+  type ShapeKind,
+  type ShapeOutline,
+} from "./kind.ts";
+import { paramDefault, type KindTable, type ShapeModel } from "./model.ts";
 
 interface Box {
   readonly w: number;
@@ -58,26 +65,27 @@ export function drawShape(
     return;
   }
   const body = ctx.createPath();
+  let lines: Path | null = null;
   let marks: Path | null = null;
   const out: ShapeOutline = {
     body,
+    get lines() {
+      return (lines ??= ctx.createPath());
+    },
     get marks() {
       return (marks ??= ctx.createPath());
     },
   };
   kind.outline(out, geometryOf(kind, model, box));
-  const filled = kind.closed && model.fill !== null;
+  const filled = fillsOf(kind, model.params) && model.fill !== null;
   const stroked = model.stroke !== null && model.strokeWidth > 0;
+  const ends = strokeEndsOf(kind, model.params);
   ctx.withOpacity(model.opacity, () => {
     if (filled) ctx.fill(body, model.fill!, { x: 0, y: 0, w: box.w, h: box.h });
+    const style = { color: model.stroke!, width: model.strokeWidth, ...ends };
     // A filled shape a few pixels across is drawn as its fill alone.
-    if (stroked && !(filled && ctx.detail === "box"))
-      ctx.stroke(body, {
-        color: model.stroke!,
-        width: model.strokeWidth,
-        join: kind.join ?? "round",
-        cap: kind.cap ?? "round",
-      });
+    if (stroked && !(filled && ctx.detail === "box")) ctx.stroke(body, style);
+    if (stroked && lines !== null) ctx.stroke(lines, style);
     if (marks !== null && model.stroke !== null) ctx.fill(marks, model.stroke);
   });
 }
@@ -121,19 +129,27 @@ function drawThinPlaceholder(
 }
 
 /** The outline of a shape, recorded. */
-function recorded(kind: ShapeKind, model: ShapeModel, box: Box) {
+export function recorded(kind: ShapeKind, model: ShapeModel, box: Box) {
   const body = new RecordingPath();
+  let lines: RecordingPath | null = null;
   let marks: RecordingPath | null = null;
   kind.outline(
     {
       body,
+      get lines() {
+        return (lines ??= new RecordingPath());
+      },
       get marks() {
         return (marks ??= new RecordingPath());
       },
     },
     geometryOf(kind, model, box),
   );
-  return { body, marks: marks as RecordingPath | null };
+  return {
+    body,
+    lines: lines as RecordingPath | null,
+    marks: marks as RecordingPath | null,
+  };
 }
 
 /** Chord error wanted for bounds, which the error is added to: a thousandth of the box. */
@@ -150,7 +166,7 @@ export function shapeBounds(table: KindTable, model: ShapeModel, box: Box): Rect
     const out = model.stroke !== null ? model.strokeWidth / 2 : 0;
     return { x: -out, y: -out, w: box.w + 2 * out, h: box.h + 2 * out };
   }
-  const { body, marks } = recorded(kind, model, box);
+  const { body, lines, marks } = recorded(kind, model, box);
   const tolerance = boundsTolerance(box);
   const grow = (rect: Rect, by: number): Rect => ({
     x: rect.x - by,
@@ -168,15 +184,16 @@ export function shapeBounds(table: KindTable, model: ShapeModel, box: Box): Rect
       h: Math.max(a.y + a.h, b.y + b.h) - y,
     };
   };
-  const bodyLines = flatten(body.ops, tolerance);
-  const bodyExtent = extent(bodyLines.lines);
-  if (bodyExtent !== null) {
+  const ends = strokeEndsOf(kind, model.params);
+  for (const path of lines === null ? [body] : [body, lines]) {
+    const bodyLines = flatten(path.ops, tolerance);
+    const bodyExtent = extent(bodyLines.lines);
+    if (bodyExtent === null) continue;
     // How far the stroke reaches, from the outline's own corners and ends.
     const reach =
       model.stroke === null
         ? 0
-        : model.strokeWidth *
-          strokeReach(bodyLines.lines, kind.join ?? "round", kind.cap ?? "round");
+        : model.strokeWidth * strokeReach(bodyLines.lines, ends.join, ends.cap);
     area = union(area, grow(bodyExtent, bodyLines.error + reach));
   }
   if (marks !== null && model.stroke !== null) {
@@ -210,12 +227,16 @@ export function hitShape(
       point.y <= box.h + grow
     );
   }
-  const { body, marks } = recorded(kind, model, box);
+  const { body, lines, marks } = recorded(kind, model, box);
   const size = Math.max(Math.abs(box.w), Math.abs(box.h));
   const flat = (ops: RecordingPath): Flattened =>
     flatten(ops.ops, Math.max(tolerance / 4, size / 4096, Number.MIN_VALUE));
   const bodyLines = flat(body);
-  if (kind.closed && model.fill !== null && insideFill(bodyLines.lines, point.x, point.y))
+  if (
+    fillsOf(kind, model.params) &&
+    model.fill !== null &&
+    insideFill(bodyLines.lines, point.x, point.y)
+  )
     return true;
   const reach = model.stroke !== null ? model.strokeWidth / 2 : 0;
   if (
@@ -223,6 +244,11 @@ export function hitShape(
     tolerance + reach + bodyLines.error
   )
     return true;
+  if (lines !== null) {
+    const open = flat(lines);
+    if (outlineDistance(open.lines, point.x, point.y) <= tolerance + reach + open.error)
+      return true;
+  }
   if (marks !== null && model.stroke !== null) {
     const markLines = flat(marks);
     if (insideFill(markLines.lines, point.x, point.y)) return true;
@@ -291,15 +317,27 @@ export interface ShapeMask {
   readonly cornerRadius: number;
 }
 
-/** The kinds that can be masks: the closed ones, in the order of the table. */
+/**
+ * True if a kind can be a mask: a closed kind whose outline does not come
+ * from a data parameter (a free shape's default is not a shape anyone chose).
+ */
+export function isMaskKind(kind: ShapeKind | undefined): kind is ShapeKind {
+  return (
+    kind !== undefined &&
+    kind.closed &&
+    !(kind.params ?? []).some((param) => param.type === "data")
+  );
+}
+
+/** The kinds that can be masks (`isMaskKind`), in the order of the table. */
 export function maskKinds(table: KindTable): readonly ShapeKind[] {
-  return [...table.kinds.values()].filter((kind) => kind.closed);
+  return [...table.kinds.values()].filter(isMaskKind);
 }
 
 function maskGeometry(mask: ShapeMask): ShapeGeometry {
   const half = Math.max(0, Math.min(mask.w, mask.h) / 2);
-  const params: Record<string, string | number | boolean> = {};
-  for (const param of mask.kind.params ?? []) params[param.key] = param.default;
+  const params: Record<string, ParamValue> = {};
+  for (const param of mask.kind.params ?? []) params[param.key] = paramDefault(param);
   return {
     w: mask.w,
     h: mask.h,
@@ -313,7 +351,7 @@ function maskGeometry(mask: ShapeMask): ShapeGeometry {
 /** Adds the mask's outline to `path`. */
 export function traceMask(mask: ShapeMask, path: Path): void {
   const marks = new RecordingPath();
-  mask.kind.outline({ body: path, marks }, maskGeometry(mask));
+  mask.kind.outline({ body: path, lines: marks, marks }, maskGeometry(mask));
 }
 
 /** True if a point in the box is inside the mask, or within `tolerance` of its edge. */

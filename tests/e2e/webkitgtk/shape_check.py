@@ -8,7 +8,10 @@ dragging, the canvas shows the preview and the document is unchanged; on
 release there is one line, turned the drag's way, as one undo step that
 Ctrl+Z takes back whole and Ctrl+Shift+Z brings again; the rectangle tool
 draws a rectangle whose fill the canvas shows; Escape cancels a drag of the
-ellipse tool.
+ellipse tool. In advanced mode, as tests/e2e/free-shapes.spec.ts: the pen
+draws a closed free shape of three points, one with a curve, as one undo
+step; a double click on it opens the point tool, where a point is dragged as
+one more step.
 
 It uses the window, server and event loop of editor_check.py. Run it without
 a visible window, from the repository root:
@@ -29,7 +32,7 @@ sys.dont_write_bytecode = True
 import editor_check as base  # noqa: E402
 
 base.PORT = int(os.environ.get("E2E_WEB_PORT", "5198"))
-base.URL = f"http://localhost:{base.PORT}/?scene=empty&lang=en"
+base.URL = f"http://localhost:{base.PORT}/?scene=empty&lang=en&mode=advanced"
 base.TITLE = "Galatsa shape check"
 
 base.PROBE = """
@@ -42,7 +45,12 @@ base.PROBE = """
     .filter((id) => !live.isGone(id) && live.get(id).type === "galatsa.shape/shape")
     .map((id) => {
       const e = editor.doc.getMap("elements").get(id).toJSON();
-      return { kind: e.data.kind, w: e.size.w, h: e.size.h, rot: e.rot };
+      const nodes = e.data.nodes || [];
+      return {
+        kind: e.data.kind, w: e.size.w, h: e.size.h, rot: e.rot,
+        runs: nodes.map((r) => ({ closed: r.closed, points: r.points.length,
+          curved: r.points.some((p) => p.out !== undefined) })),
+      };
     });
   const canvas = document.querySelector(".galatsa-canvas canvas");
   const ratio = canvas.width / canvas.clientWidth;
@@ -139,6 +147,52 @@ def scenario():
     yield ("wait", 300)
     state = yield ("probe",)
     assert len(state["shapes"]) == 2 and state["steps"] == start + 2, state
+    # The pen: a corner, a curve (a drag), a corner, and a click on the first point.
+    yield ("xdo", ["key", "d"])
+    yield ("wait", 200)
+    state = yield ("probe",)
+    assert state["tool"] == "galatsa.shape/pen", state
+    p1 = (WIDTH * 0.75, HEIGHT * 0.2)
+    p2 = (WIDTH * 0.9, HEIGHT * 0.25)
+    p3 = (WIDTH * 0.8, HEIGHT * 0.45)
+    yield at(*p1)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 150)
+    yield at(*p2)
+    yield ("xdo", ["mousedown", "1"])
+    for i in range(1, 7):
+        yield at(p2[0] + 5 * i, p2[1] + 5 * i)
+        yield ("wait", 30)
+    yield ("xdo", ["mouseup", "1"])
+    yield ("wait", 150)
+    yield at(*p3)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 150)
+    yield at(p1[0] + 1, p1[1] + 1)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert len(state["shapes"]) == 3 and state["steps"] == start + 3, state
+    free = [s for s in state["shapes"] if s["kind"] == "path"]
+    assert free and free[0]["runs"] == [{"closed": True, "points": 3, "curved": True}], state
+    height = free[0]["h"]
+    # A double click inside opens the point tool; the bottom point is dragged down.
+    yield at(WIDTH * 0.8, HEIGHT * 0.3)
+    yield ("xdo", ["click", "--repeat", "2", "--delay", "80", "1"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["tool"] == "galatsa.shape/points", state
+    yield at(*p3)
+    yield ("xdo", ["mousedown", "1"])
+    for i in range(1, 7):
+        yield at(p3[0], p3[1] + 5 * i)
+        yield ("wait", 30)
+    yield ("xdo", ["mouseup", "1"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["steps"] == start + 4, state
+    free = [s for s in state["shapes"] if s["kind"] == "path"]
+    assert abs((free[0]["h"] - height) * state["zoom"] - 30) < 2, state
 
 
 base.scenario = scenario

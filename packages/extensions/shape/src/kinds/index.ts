@@ -5,11 +5,18 @@
 
 import type { ShapeKind } from "../kind.ts";
 import { arrow } from "./arrow.ts";
+import { blockArrow } from "./block-arrow.ts";
 import { bracket } from "./bracket.ts";
+import { cloud } from "./cloud.ts";
+import { cross } from "./cross.ts";
 import { ellipse } from "./ellipse.ts";
 import { line } from "./line.ts";
+import { parallelogram } from "./parallelogram.ts";
+import { path } from "./path.ts";
+import { polygon } from "./polygon.ts";
 import { rect } from "./rect.ts";
 import { speechBubble } from "./speech-bubble.ts";
+import { star } from "./star.ts";
 import { triangle } from "./triangle.ts";
 
 export const SHAPE_KINDS: readonly ShapeKind[] = [
@@ -20,4 +27,11 @@ export const SHAPE_KINDS: readonly ShapeKind[] = [
   arrow,
   bracket,
   speechBubble,
+  blockArrow,
+  star,
+  polygon,
+  parallelogram,
+  cross,
+  cloud,
+  path,
 ];
