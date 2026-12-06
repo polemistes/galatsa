@@ -9,12 +9,14 @@ camera; Enter makes a paragraph and the box grows; Ctrl+Z takes the typing
 back and Ctrl+Shift+Z brings it again; Escape ends editing and selects the
 box; Enter edits it again. Then the text styles (docs/adr/0023): "Change the
 style …" in the properties, and the size typed in the style's panel makes
-the text larger with its box, as one undo step.
+the text larger with its box, as one undo step. Then a text box drawn with a
+drag (docs/adr/0052): it keeps its height and grows downwards, and the
+toolbar over the text makes what is typed bold.
 
 It uses the window, server and event loop of editor_check.py. Run it without
 a visible window, from the repository root:
 
-    env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a \\
+    env -u WAYLAND_DISPLAY GDK_BACKEND=x11 xvfb-run -a -s "-screen 0 1920x1080x24" \\
         python3 tests/e2e/webkitgtk/text_check.py
 
 The port of the web app's Vite server is E2E_WEB_PORT, or 5198; a server
@@ -31,6 +33,9 @@ import editor_check as base  # noqa: E402
 base.PORT = int(os.environ.get("E2E_WEB_PORT", "5198"))
 base.URL = f"http://localhost:{base.PORT}/?scene=empty&lang=en"
 base.TITLE = "Galatsa text check"
+# Tall enough for the text's properties with a style's panel under them
+# (Xvfb needs a screen that holds it: -s "-screen 0 1920x1080x24").
+base.HEIGHT = 900
 
 base.PROBE = """
 (() => {
@@ -42,7 +47,14 @@ base.PROBE = """
     .filter((id) => !live.isGone(id) && live.get(id).type === "galatsa.text/text")
     .map((id) => {
       const e = editor.doc.getMap("elements").get(id);
-      return { id, text: e.get("data").get("text").toString(), h: e.toJSON().size.h };
+      const data = e.get("data");
+      return {
+        id,
+        text: data.get("text").toString(),
+        h: e.toJSON().size.h,
+        min: data.get("minHeight") ?? null,
+        bold: data.get("bold") ?? null,
+      };
     });
   const edit = document.querySelector(".galatsa-text-edit");
   const lines = edit ? [...edit.children].map((p) => p.textContent) : null;
@@ -66,6 +78,9 @@ base.PROBE = """
     editStyle: box('[data-command="galatsa.text/edit-style"]'),
     styleSize: box('[data-key="body.fontSize"] input'),
     bodySize: editor.doc.getMap("settings").get("galatsa.text.style.body.fontSize") ?? null,
+    toolbar: box(".galatsa-text-toolbar"),
+    bold: box('.galatsa-text-toolbar [data-id="galatsa.text/bold"]'),
+    editTop: edit ? edit.getBoundingClientRect().y : null,
   });
 })()
 """
@@ -158,6 +173,65 @@ def scenario():
     assert state["bodySize"] == 48, state
     assert state["texts"][0]["h"] > h1 * 1.9, state
     assert state["steps"] == steps + 1, state
+
+    # A text box drawn with a drag (docs/adr/0052): the height drawn stays,
+    # and the box grows downwards when the text needs more. The toolbar over
+    # the text makes what is typed bold, and gives the keyboard back.
+    first = state["texts"][0]["id"]
+    ox, oy = state["canvas"]["x"], state["canvas"]["y"]
+    WIDTH, HEIGHT = state["canvas"]["w"], state["canvas"]["h"]
+    zoom = state["camera"][2]
+    yield at(WIDTH * 0.9, HEIGHT * 0.9)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 200)
+    yield ("xdo", ["key", "t"])
+    yield ("wait", 200)
+    yield at(WIDTH * 0.45, HEIGHT * 0.5)
+    yield ("xdo", ["mousedown", "1"])
+    yield at(WIDTH * 0.55, HEIGHT * 0.6)
+    yield ("wait", 100)
+    state = yield ("probe",)
+    assert len(state["texts"]) == 1, state
+    yield at(WIDTH * 0.7, HEIGHT * 0.7)
+    yield ("xdo", ["mouseup", "1"])
+    yield ("wait", 400)
+    state = yield ("probe",)
+    assert len(state["texts"]) == 2 and state["focused"], state
+
+    def drawn_box(s):
+        return next(t for t in s["texts"] if t["id"] != first)
+
+    drawn = drawn_box(state)
+    assert abs(drawn["h"] - HEIGHT * 0.2 / zoom) < 2, state
+    assert drawn["min"] == drawn["h"], state
+    assert state["toolbar"] is not None and state["bold"] is not None, state
+    # The toolbar stands over the text.
+    assert state["toolbar"]["y"] < state["editTop"], state
+    button = state["bold"]
+    yield at(button["x"] - ox, button["y"] - oy)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert drawn_box(state)["bold"] is True, state
+    assert state["focused"], state
+    yield ("xdo", ["type", "--delay", "40", "Bold"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert drawn_box(state)["text"] == "Bold\n", state
+    assert drawn_box(state)["h"] == drawn["h"], state
+    # A press in the empty part of the box is in the text: the editing goes on.
+    yield at(WIDTH * 0.6, HEIGHT * 0.68)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["focused"] and state["editing"] == drawn["id"], state
+    for _ in range(14):
+        yield ("xdo", ["key", "Return"])
+        yield ("xdo", ["type", "--delay", "20", "x"])
+    yield ("wait", 400)
+    state = yield ("probe",)
+    assert drawn_box(state)["h"] > drawn["h"] * 1.1, state
+    assert drawn_box(state)["min"] == drawn["min"], state
 
 
 base.scenario = scenario

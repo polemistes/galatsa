@@ -6,8 +6,8 @@
 // Enter makes a paragraph; Ctrl+B makes the selection bold; Ctrl+Z and
 // Ctrl+Shift+Z undo and redo while editing; pasting from the system clipboard;
 // composed characters (an input method); Escape ends editing and selects the
-// box; Enter and a double click edit it again; a pinch that began with the
-// press that made the box takes the box back. Runs in the "chromium",
+// box; Enter and a double click edit it again; a pinch that began with a
+// press of the text tool makes no box. Runs in the "chromium",
 // "editor-firefox" and, where Playwright's WebKit can run, "editor-webkit"
 // projects. Input methods are driven through Chromium's DevTools protocol in
 // Chromium; elsewhere the test sends the composition events and changes the
@@ -248,7 +248,7 @@ async function touch(
   );
 }
 
-test("a pinch that began with the press that made a text box takes it back", async ({
+test("a pinch that began with a press of the text tool makes no text box", async ({
   page,
 }) => {
   const errors = await openEmpty(page);
@@ -259,9 +259,11 @@ test("a pinch that began with the press that made a text box takes it back", asy
   const before = await textState(page);
   await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("t");
+  // The box is made when the finger is lifted (docs/adr/0052): nothing yet.
   await touch(page, "pointerdown", 1, 400, 300);
-  await expect.poll(async () => (await textState(page)).texts.length).toBe(2);
-  await expect(editing(page)).toHaveCount(1);
+  await frames(page);
+  expect((await textState(page)).texts).toHaveLength(1);
+  await expect(editing(page)).toHaveCount(0);
   await touch(page, "pointerdown", 2, 500, 300);
   await touch(page, "pointerup", 2, 500, 300);
   await touch(page, "pointerup", 1, 400, 300);

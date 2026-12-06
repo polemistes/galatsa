@@ -284,7 +284,7 @@ export default {
   "guide.canvas.select":
     "Click something to select it. Hold {shift} and drag across several elements to select them all.",
   "guide.canvas.text":
-    "Text: choose Text ({tool}) and click where the text should go, or double-click an empty place. Type, and click outside when you are done.",
+    "Text: choose Text ({tool}) and click where the text should go, or drag to draw a text box. You can also double-click an empty place. While you type, a toolbar stands over the text, where you choose the style, the font, the size and the colour. A box you have drawn keeps its height and grows downwards when the text needs more room. Click outside when you are done.",
   "guide.canvas.shapes":
     "Shapes: choose a shape in the toolbar, and drag on the canvas to draw it.",
   "guide.canvas.images":

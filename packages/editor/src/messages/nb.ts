@@ -280,11 +280,11 @@ export default {
   "guide.canvas.select":
     "Klikk på noe for å velge det. Hold {shift} og dra over flere elementer for å velge alle sammen.",
   "guide.canvas.text":
-    "Tekst: velg Tekst ({tool}) og klikk der teksten skal stå, eller dobbeltklikk på et tomt sted. Skriv, og klikk utenfor når du er ferdig.",
+    "Tekst: velg Tekst ({tool}) og klikk der teksten skal stå, eller dra for å tegne et tekstfelt. Du kan også dobbeltklikke på et tomt sted. Mens du skriver, står ei verktøylinje over teksten, der du velger stil, skrift, størrelse og farge. Et felt du har tegnet, beholder høyden og vokser nedover når teksten trenger mer plass. Klikk utenfor når du er ferdig.",
   "guide.canvas.shapes":
-    "Former: velg en form i verktøylinjen, og dra på lerretet for å tegne den.",
+    "Former: velg en form i verktøylinja, og dra på lerretet for å tegne den.",
   "guide.canvas.images":
-    "Bildefiler: trykk «Sett inn bildefil» i verktøylinjen, dra fila inn på lerretet, eller lim inn med {paste}.",
+    "Bildefiler: trykk «Sett inn bildefil» i verktøylinja, dra fila inn på lerretet, eller lim inn med {paste}.",
   "guide.canvas.frames":
     "Rammer holder innhold sammen. Velg Ramme ({tool}) og dra rundt det som skal være med. Du kan også høyreklikke på noe du har valgt, og velge «Lag ramme rundt».",
   "guide.canvas.undo": "Angre med {undo}, og gjør om med {redo}.",
@@ -295,7 +295,7 @@ export default {
   "guide.paths.fromView":
     "Lag et bilde av det du ser: trykk «Bilde fra utsnittet» nederst i stipanelet, eller høyreklikk på et tomt sted og velg «Legg utsnittet til i stien».",
   "guide.paths.fromSelection":
-    "Lag bilder av rammer og elementer: velg dem, og trykk «Legg til i stien» på verktøylinjen over det du har valgt.",
+    "Lag bilder av rammer og elementer: velg dem, og trykk «Legg til i stien» på verktøylinja over det du har valgt.",
   "guide.paths.editPath":
     "Eller velg Rediger sti ({tool}), og klikk på rammer og elementer i den rekkefølgen de skal vises. Trykk «Ferdig» til slutt.",
   "guide.paths.panel":

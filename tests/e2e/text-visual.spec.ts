@@ -98,7 +98,10 @@ test("text looks the same while it is edited, at zoom 0.1, 1, 8 and 40", async (
 }, info) => {
   const errors = await openEmpty(page);
   await page.addStyleTag({
-    content: ".galatsa-text-edit { caret-color: transparent !important; }",
+    // The caret and the toolbar over the text are not part of the comparison.
+    content:
+      ".galatsa-text-edit { caret-color: transparent !important; }" +
+      ".galatsa-text-toolbar { visibility: hidden !important; }",
   });
   const surface = page.locator(".galatsa-canvas");
   const box = (await surface.boundingBox())!;
