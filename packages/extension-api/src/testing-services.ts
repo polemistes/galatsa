@@ -18,6 +18,7 @@ import type {
   PartSelection,
   EditorServices,
   ExportRequest,
+  ImportWork,
   PresentationRequest,
   PreviewChanges,
   TextEditingState,
@@ -51,6 +52,8 @@ export interface TestServices extends EditorServices {
     exports: ExportRequest[];
     /** The parts picked (since 1.27). */
     parts: PartSelection | null;
+    /** Work started through the imports service (since 1.32), oldest first. */
+    imports: ImportWork[];
   };
 }
 
@@ -109,6 +112,7 @@ export function createTestServices(
     settings: new Map(),
     guides: true,
     exports: [],
+    imports: [],
     parts: null,
   };
   const resolver = (): Resolver => new Resolver(yLookup(doc));
@@ -262,6 +266,14 @@ export function createTestServices(
         state.exports.push(request ?? {});
       },
       isOpen: () => false,
+    },
+    // Work is kept, not run: a test runs it with the context it wants.
+    imports: {
+      running: () => false,
+      start: (work) => {
+        state.imports.push(work);
+        return true;
+      },
     },
     // The message's key, with its values, as the test messages are read.
     language: {

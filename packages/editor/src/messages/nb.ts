@@ -51,6 +51,15 @@ export default {
   "import.tooLarge":
     "«{name}» ble ikke satt inn: filer større enn {size} MB kan ikke settes inn.",
   "import.tooMany": "Bare de første {count} filene ble satt inn.",
+  "import.workFailed": "Det lot seg ikke gjøre.",
+  "import.running": "Setter inn …",
+  "import.progress": "Hvor langt innsettingen har kommet",
+  "import.cancel": "Avbryt",
+  "import.report.heading": "Det som ikke ble med",
+  "import.report.intro":
+    "Dette ble utelatt eller gjort om til noe som ligner, da fila ble satt inn:",
+  "import.report.count": "({count} ganger)",
+  "import.report.close": "Lukk",
   "paste.assetsMissing":
     "{count, plural, one {# bildefil} other {# bildefiler}} i det som ble limt inn, finnes ikke i dette programmet. De vises som manglende og lagres ikke med presentasjonen; sett dem inn fra filene sine.",
   "panels.label": "Paneler",

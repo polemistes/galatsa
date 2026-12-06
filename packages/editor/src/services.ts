@@ -27,6 +27,7 @@ import type {
   EditorServices,
   ElementPlacement,
   ExportService,
+  ImportService,
   LanguageService,
   MotionPreference,
   PartSelection,
@@ -71,6 +72,8 @@ export interface ServiceHost {
   readonly thumbnails: ThumbnailService;
   /** The export dialog (export.ts). */
   readonly exports: ExportService;
+  /** Imports the editor runs (import.ts, since 1.32). */
+  readonly imports: ImportService;
   /**
    * Whether an element is used as a background (docs/adr/0021): clicks and
    * bands pass over it, as over empty canvas.
@@ -330,6 +333,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     motion: { preference: () => host.motionPreference() },
     thumbnails: host.thumbnails,
     exports: host.exports,
+    imports: host.imports,
     tools: host.tools,
     settings: host.settings,
     language: host.language,

@@ -54,6 +54,15 @@ export default {
   "import.tooLarge":
     "“{name}” was not inserted: files larger than {size} MB cannot be inserted.",
   "import.tooMany": "Only the first {count} files were inserted.",
+  "import.workFailed": "That could not be done.",
+  "import.running": "Inserting…",
+  "import.progress": "How far the insert has come",
+  "import.cancel": "Cancel",
+  "import.report.heading": "What was not kept",
+  "import.report.intro":
+    "This was left out, or made into something like it, when the file was inserted:",
+  "import.report.count": "({count} times)",
+  "import.report.close": "Close",
   "paste.assetsMissing":
     "{count, plural, one {# image} other {# images}} in what was pasted could not be found in this program. They show as missing and are not saved with the presentation; insert them from their files.",
   "panels.label": "Panels",
