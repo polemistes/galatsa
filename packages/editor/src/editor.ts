@@ -1798,7 +1798,8 @@ export class Editor {
     if (notices.length > 1) {
       this.dismissNotice();
       this.#imports.showReport(notices);
-    } else if (notices.length === 1) this.#notify(notices[0]!.message, notices[0]!.values);
+    } else if (notices.length === 1)
+      this.#notify(notices[0]!.message, notices[0]!.values);
     else if (done) this.dismissNotice();
   }
 

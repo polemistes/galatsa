@@ -266,7 +266,7 @@ test("the same image dropped and pasted ten times is one asset, and a picked fil
   // 1200 by 800: versions with long sides 256 and 512 (768 is not under 800 / 1.5).
   expect(facts.previews.map((p) => p.width)).toEqual([256, 512]);
 
-  // A file picked through the context menu on empty canvas ("Insert an image…").
+  // A file picked through the context menu on empty canvas ("Insert from a file…").
   const png = await page.evaluate(async () => {
     const blob = await (window as unknown as Dev).galatsaTestImage(
       300,
@@ -283,7 +283,7 @@ test("the same image dropped and pasted ten times is one asset, and a picked fil
     .locator(".galatsa-canvas")
     .click({ button: "right", position: { x: 40, y: 600 } });
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("menuitem", { name: "Insert an image…" }).click();
+  await page.getByRole("menuitem", { name: "Insert from a file…" }).click();
   await (
     await chooser
   ).setFiles({

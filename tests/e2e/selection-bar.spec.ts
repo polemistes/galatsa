@@ -224,7 +224,7 @@ test("a right click on empty canvas opens the canvas's menu", async ({ page }) =
     "Insert text",
     "Insert table",
     "Insert chart",
-    "Insert an image…",
+    "Insert from a file…",
     "Paste",
     "New frame here",
     "Add the visible area to the path",

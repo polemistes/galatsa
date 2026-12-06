@@ -53,7 +53,11 @@
       max="1"
       value={running.fraction ?? undefined}
     ></progress>
-    <button type="button" data-action="cancel-import" onclick={() => editor.cancelImport()}>
+    <button
+      type="button"
+      data-action="cancel-import"
+      onclick={() => editor.cancelImport()}
+    >
       {t("editor:import.cancel")}
     </button>
   </div>
@@ -74,7 +78,9 @@
         <li>
           {t(line.message, line.values)}
           {#if line.count > 1}
-            <span class="count">{t("editor:import.report.count", { count: line.count })}</span>
+            <span class="count"
+              >{t("editor:import.report.count", { count: line.count })}</span
+            >
           {/if}
         </li>
       {/each}

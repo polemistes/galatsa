@@ -363,6 +363,11 @@ await check("adjust", (data) =>
   plain("adjust", data),
 );
 
+await check("pdf", (data) =>
+  // A PDF's pages drawn by pdf.js in the app's web view (docs/adr/0054).
+  plain("pdf", data),
+);
+
 if (failures.length > 0) {
   console.error(`Failed: ${failures.join(", ")}`);
   process.exit(1);

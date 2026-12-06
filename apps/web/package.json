@@ -23,6 +23,7 @@
     "@galatsa/extension-export-image": "workspace:*",
     "@galatsa/extension-export-pdf": "workspace:*",
     "@galatsa/extension-image": "workspace:*",
+    "@galatsa/extension-pdf": "workspace:*",
     "@galatsa/extension-routes": "workspace:*",
     "@galatsa/extension-shape": "workspace:*",
     "@galatsa/extension-share-copy": "workspace:*",
@@ -40,6 +41,7 @@
     "@fontsource/noto-sans-mono": "5.3.0",
     "@fontsource/noto-serif": "5.3.0",
     "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "pdfjs-dist": "6.5.438",
     "svelte": "5.57.3",
     "vite": "catalog:",
     "vitest": "catalog:"

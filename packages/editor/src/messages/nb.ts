@@ -43,7 +43,7 @@ export default {
   "paste.damaged":
     "Innholdet på utklippstavlen kunne ikke limes inn fordi det er skadet eller ufullstendig.",
   "import.clipboardName": "Innlimt bildefil {number}",
-  "import.choose": "Sett inn bildefil …",
+  "import.choose": "Sett inn fra fil …",
   "import.unsupported":
     "«{name}» kan ikke settes inn: ingen del av programmet leser filer av den typen.",
   "present.failed": "Presentasjonen kunne ikke starte.",
@@ -74,7 +74,7 @@ export default {
   "nav.panDown": "Flytt utsnittet ned",
   "toolbar.label": "Verktøylinje",
   "toolbar.tooltip": "{label} ({shortcut})",
-  "toolbar.insertFile": "Sett inn bildefil …",
+  "toolbar.insertFile": "Sett inn fra fil …",
   "toolbar.insert": "Sett inn",
   "toolbar.insertFileMenu": "Fra fil …",
   "toolbar.more": "Mer",
@@ -293,7 +293,7 @@ export default {
   "guide.canvas.shapes":
     "Former: velg en form i verktøylinja, og dra på lerretet for å tegne den.",
   "guide.canvas.images":
-    "Bildefiler: trykk «Sett inn bildefil» i verktøylinja, dra fila inn på lerretet, eller lim inn med {paste}.",
+    "Bildefiler: trykk «Sett inn fra fil» i verktøylinja, dra fila inn på lerretet, eller lim inn med {paste}.",
   "guide.canvas.frames":
     "Rammer holder innhold sammen. Velg Ramme ({tool}) og dra rundt det som skal være med. Du kan også høyreklikke på noe du har valgt, og velge «Lag ramme rundt».",
   "guide.canvas.undo": "Angre med {undo}, og gjør om med {redo}.",
