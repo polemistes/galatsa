@@ -1608,7 +1608,7 @@ export class Editor {
     }
     if (this.#disposed) return;
     const found = assets.filter((id) => !missing.includes(id));
-    if (found.length > 0) this.renderer.imagesChanged(found);
+    if (found.length > 0) this.imagesChanged(found);
     if (missing.length > 0)
       this.#notify("editor:paste.assetsMissing", { count: missing.length });
   }
@@ -1730,6 +1730,16 @@ export class Editor {
       },
       { origin: FIT_ORIGIN },
     );
+  }
+
+  /**
+   * Image assets arrived or changed (their bytes, or their reduced versions):
+   * the canvas and the slides' pictures draw them again.
+   */
+  imagesChanged(assets: readonly string[]): void {
+    if (this.#disposed) return;
+    this.renderer.imagesChanged(assets);
+    this.thumbnails.imagesChanged(assets);
   }
 
   /** Gives the renderer and the thumbnails the background now. */

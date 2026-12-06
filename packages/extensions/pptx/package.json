@@ -1,0 +1,42 @@
+{
+  "name": "@galatsa/extension-pptx",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in PowerPoint importer: each slide of a .pptx file becomes a frame with its texts and images, and a path goes through the slides",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@galatsa/extension-basics": "workspace:*",
+    "@types/node": "catalog:",
+    "fflate": "0.8.3",
+    "vitest": "catalog:",
+    "yjs": "13.6.33"
+  },
+  "dependencies": {
+    "@galatsa/core": "workspace:*",
+    "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-image": "workspace:*",
+    "@galatsa/extension-pdf": "workspace:*",
+    "@galatsa/extension-svg": "workspace:*",
+    "@galatsa/extension-text": "workspace:*",
+    "@galatsa/format": "workspace:*",
+    "@galatsa/i18n": "workspace:*"
+  }
+}

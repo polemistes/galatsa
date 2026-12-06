@@ -247,6 +247,9 @@ importers:
       '@galatsa/editor':
         specifier: workspace:*
         version: link:../../packages/editor
+      '@galatsa/format':
+        specifier: workspace:*
+        version: link:../../packages/format
       '@galatsa/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer
@@ -299,6 +302,9 @@ importers:
       '@galatsa/extension-pdf':
         specifier: workspace:*
         version: link:../../packages/extensions/pdf
+      '@galatsa/extension-pptx':
+        specifier: workspace:*
+        version: link:../../packages/extensions/pptx
       '@galatsa/extension-routes':
         specifier: workspace:*
         version: link:../../packages/extensions/routes
@@ -679,6 +685,49 @@ importers:
         specifier: 13.6.33
         version: 13.6.33
 
+  packages/extensions/pptx:
+    dependencies:
+      '@galatsa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@galatsa/extension-api':
+        specifier: workspace:*
+        version: link:../../extension-api
+      '@galatsa/extension-image':
+        specifier: workspace:*
+        version: link:../image
+      '@galatsa/extension-pdf':
+        specifier: workspace:*
+        version: link:../pdf
+      '@galatsa/extension-svg':
+        specifier: workspace:*
+        version: link:../svg
+      '@galatsa/extension-text':
+        specifier: workspace:*
+        version: link:../text
+      '@galatsa/format':
+        specifier: workspace:*
+        version: link:../../format
+      '@galatsa/i18n':
+        specifier: workspace:*
+        version: link:../../i18n
+    devDependencies:
+      '@galatsa/extension-basics':
+        specifier: workspace:*
+        version: link:../basics
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
+      yjs:
+        specifier: 13.6.33
+        version: 13.6.33
+
   packages/extensions/routes:
     dependencies:
       '@galatsa/core':
@@ -1035,6 +1084,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
 
 packages:
 

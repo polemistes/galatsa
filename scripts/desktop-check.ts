@@ -368,6 +368,11 @@ await check("pdf", (data) =>
   plain("pdf", data),
 );
 
+await check("pptx", (data) =>
+  // A PowerPoint file's slides read in the app's web view (docs/adr/0055).
+  plain("pptx", data),
+);
+
 if (failures.length > 0) {
   console.error(`Failed: ${failures.join(", ")}`);
   process.exit(1);

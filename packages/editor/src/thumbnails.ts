@@ -40,6 +40,8 @@ export interface EditorThumbnails {
   readonly current: Thumbnails | null;
   /** The canvas's background changed: the pictures are drawn again with it. */
   setBackground(background: Fill | null): void;
+  /** Image assets arrived or changed: the pictures that lacked them are drawn again. */
+  imagesChanged(assets: readonly string[]): void;
   dispose(): void;
 }
 
@@ -99,6 +101,9 @@ export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbna
     setBackground(next) {
       background = next;
       thumbnails?.setBackground(next);
+    },
+    imagesChanged(assets) {
+      thumbnails?.imagesChanged(assets);
     },
     dispose() {
       disposed = true;

@@ -298,6 +298,8 @@ export default {
     "Shapes: choose a shape in the toolbar, and drag on the canvas to draw it.",
   "guide.canvas.images":
     "Images: press “Insert from a file” in the toolbar, drag the file onto the canvas, or paste with {paste}.",
+  "guide.canvas.slides":
+    "PowerPoint and PDF: insert the file the same way. Each slide or page becomes a frame, and you get a path through them. Afterwards you are told what could not be brought along.",
   "guide.canvas.frames":
     "Frames hold content together. Choose Frame ({tool}) and drag around what it should hold. You can also right-click something you have selected and choose “Put a frame around”.",
   "guide.canvas.undo": "Undo with {undo}, and redo with {redo}.",

@@ -17,6 +17,11 @@
       "@galatsa/source": "./src/view.ts",
       "types": "./dist/view.d.ts",
       "default": "./dist/view.js"
+    },
+    "./facts": {
+      "@galatsa/source": "./src/facts.ts",
+      "types": "./dist/facts.d.ts",
+      "default": "./dist/facts.js"
     }
   },
   "sideEffects": false,

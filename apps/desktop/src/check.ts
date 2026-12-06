@@ -34,12 +34,16 @@
 //   their pages: pdf.js's worker and the files it reads run under the app's
 //   rules (a print colour on each page makes it read a colour profile),
 //   and the page may compile WebAssembly, which pdf.js decodes with.
+// - pptx: a PowerPoint file of two slides imported (docs/adr/0055) is two
+//   frames with their titles and a path through them with the notes: the
+//   reader, loaded on first use, runs under the app's rules.
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
 import { macMenuReady } from "./integration.ts";
 import { useFilePickers } from "@galatsa/storage";
 import { checkBackendContract } from "@galatsa/storage/testing";
+import { writeZip } from "@galatsa/format";
 import { desktopBackend, pathTarget } from "./platform.ts";
 
 /**
@@ -443,6 +447,117 @@ async function pdf(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
+/** A PowerPoint file of `count` slides, written by hand: a title on each, notes on the first. */
+function smallPptx(count: number): Uint8Array {
+  const ns =
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+    'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const rels = (entries: [string, string, string][]) =>
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    entries
+      .map(
+        ([id, type, to]) =>
+          `<Relationship Id="${id}" Type="${rel}/${type}" Target="${to}"/>`,
+      )
+      .join("") +
+    "</Relationships>";
+  const tree = (shapes: string) =>
+    `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${shapes}</p:spTree></p:cSld>`;
+  const shape = (ph: string, xfrm: string, text: string) =>
+    `<p:sp><p:nvSpPr><p:cNvPr id="2" name="T"/><p:cNvSpPr/><p:nvPr>${ph}</p:nvPr></p:nvSpPr>` +
+    `<p:spPr>${xfrm}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-GB"/><a:t>${text}</a:t></a:r></a:p></p:txBody></p:sp>`;
+  const files: [string, string][] = [
+    [
+      "[Content_Types].xml",
+      `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`,
+    ],
+    ["_rels/.rels", rels([["rId1", "officeDocument", "ppt/presentation.xml"]])],
+    [
+      "ppt/presentation.xml",
+      `<p:presentation ${ns}><p:sldIdLst>` +
+        Array.from(
+          { length: count },
+          (_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 1}"/>`,
+        ).join("") +
+        `</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/></p:presentation>`,
+    ],
+    [
+      "ppt/_rels/presentation.xml.rels",
+      rels(
+        Array.from({ length: count }, (_, i): [string, string, string] => [
+          `rId${i + 1}`,
+          "slide",
+          `slides/slide${i + 1}.xml`,
+        ]),
+      ),
+    ],
+    [
+      "ppt/notesSlides/notesSlide1.xml",
+      `<p:notes ${ns}>${tree(shape('<p:ph type="body" idx="1"/>', "", "Notes"))}</p:notes>`,
+    ],
+  ];
+  for (let n = 1; n <= count; n++) {
+    files.push([
+      `ppt/slides/slide${n}.xml`,
+      `<p:sld ${ns}>${tree(shape('<p:ph type="title"/>', '<a:xfrm><a:off x="838200" y="365125"/><a:ext cx="10515600" cy="1325563"/></a:xfrm>', `Slide ${n}`))}</p:sld>`,
+    ]);
+    if (n === 1)
+      files.push([
+        "ppt/slides/_rels/slide1.xml.rels",
+        rels([["rId1", "notesSlide", "../notesSlides/notesSlide1.xml"]]),
+      ]);
+  }
+  const encoder = new TextEncoder();
+  return writeZip(
+    files.map(([name, text]) => ({ name, data: encoder.encode(text), compress: true })),
+  );
+}
+
+/** A PowerPoint file imported in the app is a frame per slide, and a path with the notes. */
+async function pptx(app: EditorApp): Promise<Record<string, unknown>> {
+  if (app.state.editor === null) await app.newPresentation();
+  const editor = await until(() => app.state.editor);
+  const began = performance.now();
+  const pasted = await editor.importFiles([
+    new File([smallPptx(2) as Uint8Array<ArrayBuffer>], "two.pptx", {
+      type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    }),
+  ]);
+  const seen = [...editor.live.ids()].filter((id) => !editor.live.isGone(id));
+  const frames = seen.filter((id) => editor.scene.element(id)?.type === "core/frame");
+  const titled = frames.filter((frame) =>
+    seen.some(
+      (id) =>
+        editor.live.logicalParentOf(id) === frame &&
+        editor.scene.element(id)?.type === "galatsa.text/text",
+    ),
+  );
+  const routes = Object.values(
+    editor.doc.getMap("routes").toJSON() as Record<string, { entries: object }>,
+  );
+  const stops = Object.values(
+    editor.doc.getMap("stops").toJSON() as Record<string, { notes?: string }>,
+  );
+  const notes = stops.some((stop) => stop.notes === "Notes");
+  return {
+    ok:
+      pasted &&
+      frames.length === 2 &&
+      titled.length === 2 &&
+      routes.length === 1 &&
+      Object.keys(routes[0]!.entries).length === 2 &&
+      notes,
+    frames: frames.length,
+    titled: titled.length,
+    routes: routes.length,
+    notes,
+    notice: editor.notice?.message ?? null,
+    ms: Math.round(performance.now() - began),
+  };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   document.addEventListener("securitypolicyviolation", (event) => {
     refused.push(`${event.effectiveDirective} ${event.blockedURI}`);
@@ -464,6 +579,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "pdf":
         await report(await pdf(app));
+        return;
+      case "pptx":
+        await report(await pptx(app));
         return;
       case "mode-kept": {
         if (app.state.editor === null) await app.newPresentation();
