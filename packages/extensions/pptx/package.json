@@ -23,6 +23,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@galatsa/extension-basics": "workspace:*",
     "@types/node": "catalog:",
     "fflate": "0.8.3",
     "vitest": "catalog:",

@@ -18,6 +18,7 @@ import {
 } from "@galatsa/extension-api/editing";
 import { IMAGE_TYPE } from "@galatsa/extension-image";
 import { TEXT_TYPE } from "@galatsa/extension-text";
+import { readFragment } from "@galatsa/extension-basics";
 import { describe, expect, it } from "vitest";
 import { isPptx, pptxImporter } from "./index.ts";
 import { familyOf } from "./fonts.ts";
@@ -425,6 +426,8 @@ describe("the PowerPoint importer", () => {
     expect(shown[0]).toEqual(["Lysbilde 1", "Notat 1\nAndre linje"]);
     expect(shown[1]).toEqual(["Lysbilde 2", ""]);
     expect(shown.map((s) => s[0])).toEqual(slides.map((_, i) => `Lysbilde ${i + 1}`));
+    // The paste command reads it cleanly, as it reads what is pasted from elsewhere.
+    expect(readFragment(JSON.parse(JSON.stringify(fragment))).problems).toEqual([]);
   });
 
   it("places a placeholder where its layout or master has it, not in a corner", async () => {
@@ -500,9 +503,11 @@ describe("the PowerPoint importer", () => {
     expect(textOf(text!)).toBe(
       "Vanlig fet og kursiv\nRød\nAksent\nNivå to\nUten punkt\nFørste linje\nandre linje\n",
     );
-    const lists = delta
-      .filter((d) => d.insert === "\n")
-      .map((d) => (d.attributes as { list?: string })?.list);
+    const lists = delta.flatMap((d) =>
+      [...d.insert]
+        .filter((c) => c === "\n")
+        .map(() => (d.attributes as { list?: string } | undefined)?.list),
+    );
     // Bullets from the master's body style; none where the paragraph says so;
     // on the first line of a paragraph with a line break.
     expect(lists).toEqual([
@@ -517,6 +522,7 @@ describe("the PowerPoint importer", () => {
     expect(text!.data["fontSize"]).toBeCloseTo(28 * 12700 * SCALE, 6);
     expect(box!.data["align"]).toBe("center");
     expect(box!.data["fontSize"]).toBeCloseTo(12 * 12700 * SCALE, 6);
+    expect(readFragment(JSON.parse(JSON.stringify(fragment))).problems).toEqual([]);
     expect(keys(notices)).toContain("notice.levels");
     expect(keys(notices)).toContain("notice.sizes");
     expect(

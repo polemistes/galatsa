@@ -159,6 +159,16 @@ function textNode(
 
   // The text, with what each run sets over the box as attributes.
   const delta: { insert: string; attributes?: Record<string, string | boolean> }[] = [];
+  // Runs with the same attributes are one run, as the text keeps them.
+  const push = (insert: string, attributes?: Record<string, string | boolean>): void => {
+    const last = delta.at(-1);
+    if (
+      last !== undefined &&
+      JSON.stringify(last.attributes) === JSON.stringify(attributes)
+    )
+      last.insert += insert;
+    else delta.push(attributes === undefined ? { insert } : { insert, attributes });
+  };
   const listOf = (p: TextParagraph) =>
     p.bullet === "bullet" ? "bullet" : p.bullet === "ordered" ? "ordered" : undefined;
   for (const p of paragraphs) {
@@ -168,9 +178,9 @@ function textNode(
     const end = (): void => {
       // The list mark goes on the first line of the paragraph only.
       if (list !== undefined && !listed) {
-        delta.push({ insert: "\n", attributes: { list } });
+        push("\n", { list });
         listed = true;
-      } else delta.push({ insert: "\n" });
+      } else push("\n");
     };
     for (const run of p.runs) {
       if (run.text === "\n") {
@@ -181,11 +191,7 @@ function textNode(
       if (run.bold !== bold) attributes["bold"] = run.bold;
       if (run.italic !== italic) attributes["italic"] = run.italic;
       if (run.color !== color) attributes["color"] = run.color;
-      delta.push(
-        Object.keys(attributes).length > 0
-          ? { insert: run.text, attributes }
-          : { insert: run.text },
-      );
+      push(run.text, Object.keys(attributes).length > 0 ? attributes : undefined);
     }
     end();
   }
