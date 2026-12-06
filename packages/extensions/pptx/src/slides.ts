@@ -480,7 +480,8 @@ export function readSlide(
     const style = child(shape, "style");
     const xfrm = child(spPr, "xfrm");
     const placed = place(box);
-    const geometry = readGeometry(spPr, placed.w, placed.h);
+    // A line or connector is drawn from its preset's name, never looked up as a shape.
+    const geometry = readGeometry(connector === null ? spPr : null, placed.w, placed.h);
     if (geometry.unknown !== undefined) unknownShapes.add(geometry.unknown);
     const own = readFill(spPr, colors, lose);
     if (own.picture !== undefined) lose("picture-fill");
@@ -811,10 +812,13 @@ export function readSlide(
   // Animations and the transition into the slide.
   const timing = child(root, "timing");
   if (timing !== null && child(timing, "tnLst") !== null) count("animations");
+  // A transition element without an effect in it is no transition (LibreOffice writes one on every slide).
+  const effect = (transition: XmlElement): boolean =>
+    children(transition).some((c) => !["sndAc", "extLst"].includes(local(c)));
   const hasTransition = (element: XmlElement): boolean =>
     children(element).some(
       (c) =>
-        local(c) === "transition" ||
+        (local(c) === "transition" && effect(c)) ||
         (local(c) === "AlternateContent" &&
           children(c).some((choice) => hasTransition(choice))),
     );
