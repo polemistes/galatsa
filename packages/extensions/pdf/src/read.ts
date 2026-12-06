@@ -61,7 +61,7 @@ export class PdfDamagedError extends Error {
 
 /**
  * The most pages one import takes: a frame and an image per page, within
- * the 2 000 elements the drawing was measured with (docs/adr/0006).
+ * the 2 000 elements the drawing was measured with (docs/adr/0004).
  */
 export const MAX_PAGES = 1000;
 

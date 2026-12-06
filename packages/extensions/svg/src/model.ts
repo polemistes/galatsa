@@ -77,7 +77,7 @@ export interface Drawing {
 /**
  * The most elements one conversion makes: shapes, texts, images and groups.
  * A drawing with more is not converted. The canvas was measured with 2 000
- * elements in view (docs/adr/0006).
+ * elements in view (docs/adr/0004).
  */
 export const MAX_ELEMENTS = 2000;
 
