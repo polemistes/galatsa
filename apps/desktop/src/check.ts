@@ -38,8 +38,17 @@ import { useFilePickers } from "@galatsa/storage";
 import { checkBackendContract } from "@galatsa/storage/testing";
 import { desktopBackend, pathTarget } from "./platform.ts";
 
+/**
+ * What the page's Content-Security-Policy has refused since the check began.
+ * Nothing of the page's own may be refused: a refused style sheet leaves what
+ * it styles unseen or out of place (the presentation ran under the editor),
+ * so any refusal fails the check.
+ */
+const refused: string[] = [];
+
 async function report(result: Record<string, unknown>, exit = true): Promise<void> {
-  await invoke("check_report", { result: JSON.stringify(result), exit });
+  const told = refused.length > 0 ? { ...result, ok: false, refused } : result;
+  await invoke("check_report", { result: JSON.stringify(told), exit });
 }
 
 async function until<T>(get: () => T | null | undefined, ms = 30_000): Promise<T> {
@@ -357,6 +366,9 @@ async function adjust(app: EditorApp): Promise<Record<string, unknown>> {
 }
 
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
+  document.addEventListener("securitypolicyviolation", (event) => {
+    refused.push(`${event.effectiveDirective} ${event.blockedURI}`);
+  });
   try {
     switch (check) {
       case "contract":
@@ -394,11 +406,6 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         // Whether the page has the keyboard, before and in full screen
         // (told, not required: a machine without a user may give it to none).
         const focus = [document.hasFocus()];
-        // What the page's policy refuses from here on (told with the result).
-        const refused: string[] = [];
-        document.addEventListener("securitypolicyviolation", (event) => {
-          refused.push(`${event.effectiveDirective} ${event.blockedURI}`);
-        });
         const began = performance.now();
         editor.run("galatsa.routes/present");
         let full = false;
@@ -432,7 +439,6 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
           full,
           presenting,
           ...seen,
-          refused,
           element,
           left,
           entered,

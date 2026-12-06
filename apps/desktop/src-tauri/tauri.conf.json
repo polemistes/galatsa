@@ -12,6 +12,7 @@
   "app": {
     "windows": [],
     "security": {
+      "dangerousDisableAssetCspModification": ["style-src"],
       "csp": {
         "default-src": "'self' ipc: http://ipc.localhost",
         "script-src": "'self'",
