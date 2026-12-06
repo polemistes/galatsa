@@ -2,7 +2,7 @@
 
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
-// with a radial fill, every kind of shape, a text in serif italic and Greek,
+// with a radial fill, every kind of shape and two free shapes, a text in serif italic and Greek,
 // a table with a header row and merged cells, a chart, an image file
 // adjusted and masked) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
@@ -13,7 +13,8 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { WEB_PORT } from "./playwright.config.ts";
 
-const PAGE = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
+// Advanced mode, for the conversion to a free shape.
+const PAGE = `http://localhost:${WEB_PORT}/?scene=empty&lang=en&mode=advanced`;
 const WIDTH = 960;
 /**
  * The share of pixels that may differ (perceptually, threshold 0.1): the
@@ -195,18 +196,58 @@ async function scene(page: Page): Promise<void> {
     "arrow",
     "bracket",
     "speech-bubble",
+    "block-arrow",
+    "star",
+    "polygon",
+    "parallelogram",
+    "cross",
+    "cloud",
   ];
+  const shapes: string[] = [];
   for (const [i, kind] of kinds.entries()) {
-    await run(page, "galatsa.shape/insert", {
-      kind,
-      x: 80 + (i % 4) * 240,
-      y: 380 + Math.floor(i / 4) * 230,
-      w: 180,
-      h: 150,
-      parent: frame,
-      style: { fill: "#22c55e", stroke: "#14532d" },
-    });
+    shapes.push(
+      (await run(page, "galatsa.shape/insert", {
+        kind,
+        x: 80 + (i % 7) * 140,
+        y: 400 + Math.floor(i / 7) * 160,
+        w: 110,
+        h: 100,
+        parent: frame,
+        style: { fill: "#22c55e", stroke: "#14532d" },
+      })) as string,
+    );
   }
+  // Free shapes (docs/adr/0053): one drawn with a curve and an open run
+  // beside a closed one, and the arrow made a free shape, its head a mark.
+  await run(page, "galatsa.shape/insert", {
+    kind: "path",
+    x: 80,
+    y: 720,
+    w: 250,
+    h: 100,
+    parent: frame,
+    style: { fill: "#f97316", stroke: "#7c2d12" },
+    params: {
+      nodes: [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 1 },
+            { x: 0.2, y: 0, out: { x: 0.4, y: 0 } },
+            { x: 0.4, y: 1 },
+          ],
+        },
+        {
+          closed: false,
+          points: [
+            { x: 0.5, y: 0.5, out: { x: 0.7, y: -0.2 } },
+            { x: 1, y: 0.5, in: { x: 0.8, y: 1.2 } },
+          ],
+        },
+      ],
+    },
+  });
+  await run(page, "galatsa.shape/to-path", { ids: [shapes[kinds.indexOf("arrow")]!] });
   await run(page, "galatsa.text/insert", {
     x: 80,
     y: 80,
