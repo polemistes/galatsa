@@ -43,7 +43,7 @@ The page's Fullscreen API is answered by the window: `requestFullscreen` makes t
 
 ### No network
 
-The app has no update check and no usage measurement. Its content security policy allows only the app's own origin, its IPC, `blob:` and `data:`.
+The app has no update check and no usage measurement. Its content security policy allows only the app's own origin, its IPC, `blob:` and `data:`. Style sheets written by the page's own code are allowed (`style-src 'unsafe-inline'`): the player, the notes and the text editor each add one. Tauri would add a nonce to `style-src` for the style element in `index.html`, and a policy with a nonce ignores `'unsafe-inline'`, so those sheets were refused and the presentation ran unseen under the editor on every system (found by users on Windows, 2026-12-06). `dangerousDisableAssetCspModification: ["style-src"]` keeps the style policy as written; scripts keep Tauri's stricter policy. Every check in the app fails if the policy refuses anything, and the presentation checks require that the player covers the window.
 
 ### Dependencies
 
