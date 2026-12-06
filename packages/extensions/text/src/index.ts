@@ -30,8 +30,8 @@ import {
   type EditExtension,
   type FieldChange,
   type FieldDefinition,
+  type FitCause,
   type PanelDefinition,
-  type ToolDefinition,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
 import {
@@ -46,6 +46,7 @@ import {
   type ListKind,
   type ParagraphRange,
 } from "./format.ts";
+import { textTool } from "./tool.ts";
 import {
   ALIGNS,
   FAMILIES,
@@ -57,6 +58,7 @@ import {
   TEXT_TYPE,
   isLookKey,
   isLookValue,
+  isMinHeight,
   isStyleId,
   newTextData,
   readStyle,
@@ -254,6 +256,29 @@ const FIELD_ORDER: readonly LookKey[] = [
   "align",
 ];
 
+/**
+ * The least height of a text box after a fit: as it was, except where the
+ * user changed the size. A resize that changed the height sets it to that
+ * height, or takes it away where the text is as tall (the box follows its
+ * text again); a resize of the width alone keeps it. Scaled, it is scaled
+ * with the box.
+ */
+export function leastHeight(
+  now: number | null,
+  boxHeight: number,
+  textHeight: number,
+  cause: FitCause | undefined,
+): number | null {
+  if (cause === undefined) return now;
+  if (cause.kind === "scale") {
+    const scaled = now === null ? null : now * cause.factor;
+    return isMinHeight(scaled) ? scaled : null;
+  }
+  const tolerance = Math.max(boxHeight, cause.from.h) * 1e-9;
+  if (Math.abs(boxHeight - cause.from.h) <= tolerance) return now;
+  return boxHeight > textHeight * (1 + 1e-9) && isMinHeight(boxHeight) ? boxHeight : null;
+}
+
 export const textEditing = defineElementEditing(textView, {
   textEditing(model, box) {
     return {
@@ -261,6 +286,8 @@ export const textEditing = defineElementEditing(textView, {
       style: styleOf(model),
       box: { x: 0, y: 0, w: box.w, h: box.h },
       autoHeight: true,
+      // A box drawn taller than its text is the text's all over.
+      fill: true,
     };
   },
   properties: [
@@ -288,16 +315,22 @@ export const textEditing = defineElementEditing(textView, {
   // The height follows the lines, as they are laid out now (docs/adr/0023),
   // and the lines are stored with the text, so that every browser engine
   // draws them where this one broke them (docs/adr/0032-same-text-everywhere.md).
-  fitSize(model, box, services) {
+  // The box is at least as tall as the user drew or dragged it
+  // (docs/adr/0052-text-toolbar-and-drawn-boxes.md).
+  fitSize(model, box, services, cause) {
     const { height, stored } = services.text.layout(
       model.text,
       styleOf(model),
       box.w,
       box.id,
     );
-    return height > 0 && Number.isFinite(height)
-      ? { w: box.w, h: height, data: { layout: stored } }
-      : undefined;
+    if (!(height > 0) || !Number.isFinite(height)) return undefined;
+    const minHeight = leastHeight(model.minHeight, box.h, height, cause);
+    return {
+      w: box.w,
+      h: Math.max(height, minHeight ?? 0),
+      data: { layout: stored, minHeight },
+    };
   },
   actions: [
     TEXT_COMMANDS.resetToStyle,
@@ -705,6 +738,11 @@ export interface InsertTextArgs {
   readonly firstLineY?: number;
   /** Width of the box; default NEW_TEXT_WIDTH font sizes. */
   readonly w?: number;
+  /**
+   * The height the box was drawn with: its least height, where that is more
+   * than a line (docs/adr/0052). Default: as tall as its text.
+   */
+  readonly h?: number;
   readonly text?: string;
   /** Default body text. */
   readonly style?: StyleId;
@@ -729,7 +767,7 @@ function readInsert(args: unknown): InsertTextArgs | null {
   if (!finite(a["x"]) || !finite(a["y"]) || !finite(a["firstLineY"])) return null;
   const positive = (v: unknown): boolean =>
     v === undefined || (typeof v === "number" && Number.isFinite(v) && v > 0);
-  if (!positive(a["w"]) || !positive(a["scale"])) return null;
+  if (!positive(a["w"]) || !positive(a["h"]) || !positive(a["scale"])) return null;
   if (a["text"] !== undefined && typeof a["text"] !== "string") return null;
   if (a["style"] !== undefined && !isStyleId(a["style"])) return null;
   for (const key of LOOK_KEYS)
@@ -776,7 +814,12 @@ const insertText = defineCommand<unknown, ElementId>({
     const text = a.text ?? "";
     const w = a.w ?? fontSize * NEW_TEXT_WIDTH;
     const lines = text.replace(/\n$/, "").split("\n").length;
-    const h = lines * fontSize * LINE_HEIGHT;
+    // A box drawn taller than a line keeps that height as its least.
+    const minHeight =
+      a.h !== undefined && a.h > fontSize * LINE_HEIGHT && isMinHeight(a.h)
+        ? a.h
+        : undefined;
+    const h = Math.max(lines * fontSize * LINE_HEIGHT, minHeight ?? 0);
     const view = ctx.services.camera.viewport();
     const own: Partial<Record<LookKey, unknown>> = {};
     for (const key of LOOK_KEYS) if (a[key] !== undefined) own[key] = a[key];
@@ -793,6 +836,7 @@ const insertText = defineCommand<unknown, ElementId>({
         text,
         style: a.style ?? "body",
         scale,
+        ...(minHeight !== undefined ? { minHeight } : {}),
         ...(own as Parameters<typeof newTextData>[0]),
       }),
     });
@@ -801,35 +845,6 @@ const insertText = defineCommand<unknown, ElementId>({
     return id;
   },
 });
-
-/**
- * The text tool: a click makes a text box there (its first line centred on
- * the pointer) and starts editing it. The box is made as the button goes
- * down; a pinch that turns out to have started with it takes it back.
- */
-const textTool: ToolDefinition = {
-  name: "text",
-  label: textLabel("tool"),
-  shortcuts: ["t"],
-  quick: true,
-  group: "insert",
-  cursor: "text",
-  start(session) {
-    return {
-      pointerDown(event) {
-        if (event.button !== 0) return;
-        const zoom = session.environment().services.camera.get().zoom;
-        const outcome = session.run<ElementId>(TEXT_COMMANDS.insert, {
-          x: event.world.x,
-          firstLineY: event.world.y,
-          scale: scaleAt(zoom),
-        } satisfies InsertTextArgs);
-        if (outcome.ok) session.editText(outcome.value);
-        session.done();
-      },
-    };
-  },
-};
 
 export const textExtension: EditExtension = defineEditExtension({
   view: textViewExtension,

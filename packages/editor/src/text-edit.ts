@@ -507,6 +507,7 @@ export class TextEditController {
     const session = this.#factory(id, {
       style: target.style,
       box: target.box,
+      ...(target.fill === true ? { fill: true } : {}),
       ...(target.part !== undefined ? { part: target.part } : {}),
       content: { $y: "text", delta: ytext.toDelta() as Op[] as never },
       ...(options.caretAt !== undefined ? { caretAt: options.caretAt } : {}),

@@ -347,6 +347,8 @@ export class Editor {
   readonly #view: CameraControl;
   /** A pointer is down and belongs to the tool. */
   #toolPointer = false;
+  /** The tool is handling the release of a press (see pointerUp). */
+  #lifting = false;
   /** What the tool's press may take back (`pointerWithdraw`): the state before it. */
   #press: {
     readonly selection: readonly ElementId[];
@@ -617,7 +619,7 @@ export class Editor {
     const press = this.#press;
     const stack = this.undo.undoStack;
     const fresh =
-      this.#toolPointer && press !== null && stack.length > press.steps
+      (this.#toolPointer || this.#lifting) && press !== null && stack.length > press.steps
         ? { steps: press.steps, top: press.top }
         : null;
     // An element with several texts (a table's cells): the one at the point.
@@ -1080,7 +1082,14 @@ export class Editor {
       return;
     }
     this.#setToolPointer(false);
-    this.tools.pointerUp(this.#toolEvent(e));
+    // What the tool makes as the button is let go (a text box drawn with a
+    // drag) is still made by this press: left empty, it is taken back.
+    this.#lifting = true;
+    try {
+      this.tools.pointerUp(this.#toolEvent(e));
+    } finally {
+      this.#lifting = false;
+    }
   }
 
   pointerCancel(): void {

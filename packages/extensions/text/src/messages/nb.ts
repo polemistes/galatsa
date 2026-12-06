@@ -6,6 +6,7 @@
 export default {
   name: "Tekst",
   tool: "Tekst",
+  "tool.description": "Tekst: klikk for å skrive, eller dra for å tegne et tekstfelt",
   insert: "Sett inn tekst",
   "insert.step": "ny tekst",
   "set-style": "Endre tekst",

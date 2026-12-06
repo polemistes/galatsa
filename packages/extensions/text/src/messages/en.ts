@@ -6,6 +6,7 @@
 export default {
   name: "Text",
   tool: "Text",
+  "tool.description": "Text: click to type, or drag to draw a text box",
   insert: "Insert text",
   "insert.step": "new text",
   "set-style": "Change text",

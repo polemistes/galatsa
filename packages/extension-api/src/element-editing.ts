@@ -54,6 +54,12 @@ export interface TextEditTarget {
    * same undo step as the typing that changed the height (section 3.5).
    */
   readonly autoHeight?: boolean;
+  /**
+   * Since 1.30. The editing element is at least as tall as `box`, where the
+   * box is taller than its text (a text box drawn with a height): a press
+   * anywhere in the box is a press in the text, and does not end the editing.
+   */
+  readonly fill?: boolean;
 }
 
 /**
@@ -171,10 +177,28 @@ export interface ElementTypeEditing<M> {
    * resized (the resize and scale commands) and after each edit of text in
    * place, and the result may carry `data`: keys derived from how the
    * element is laid out (a text's stored line breaking,
-   * docs/adr/0032-same-text-everywhere.md), written with the size.
+   * docs/adr/0032-same-text-everywhere.md), written with the size. Since
+   * 1.30, `cause` says when the user set the size (`FitCause`): `box` is
+   * then the size they gave, and the type may keep it (a text box keeps the
+   * height it was dragged to as its least height). Without a cause the
+   * element only follows how it looks now.
    */
-  fitSize?(model: M, box: ElementBox, services: EditorServices): FittedSize | undefined;
+  fitSize?(
+    model: M,
+    box: ElementBox,
+    services: EditorServices,
+    cause?: FitCause,
+  ): FittedSize | undefined;
 }
+
+/**
+ * Since 1.30. Why an element is fitted, where the user changed its size:
+ * the resize command set it (`from` is the size before), or it was scaled
+ * with what is selected (its width and height times `factor`).
+ */
+export type FitCause =
+  | { readonly kind: "resize"; readonly from: Size }
+  | { readonly kind: "scale"; readonly factor: number };
 
 /**
  * The size an element takes, and data keys that go with it (since 1.20):

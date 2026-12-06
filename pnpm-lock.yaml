@@ -802,6 +802,9 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../../extension-api
+      '@galatsa/extension-select':
+        specifier: workspace:*
+        version: link:../select
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n

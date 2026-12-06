@@ -176,10 +176,16 @@ export const resize = defineCommand<ResizeArgs, void>({
     }
     edit(ctx.doc, () => {
       if (a.at !== undefined) moveElement(ctx.doc, a.id, a.at.x, a.at.y);
+      const from = r.get(a.id)?.size;
       resizeElement(ctx.doc, a.id, a.w, a.h);
       // A text's height follows its lines at the new width, in this step
-      // (docs/adr/0032-same-text-everywhere.md).
-      fitElementSize(ctx, a.id);
+      // (docs/adr/0032-same-text-everywhere.md); the height the user gave
+      // it stays as its least height (docs/adr/0052).
+      fitElementSize(
+        ctx,
+        a.id,
+        from !== undefined ? { cause: { kind: "resize", from } } : undefined,
+      );
       for (const child of kept) moveElement(ctx.doc, child.id, child.x, child.y);
     });
   },

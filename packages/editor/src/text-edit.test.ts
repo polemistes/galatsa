@@ -373,17 +373,66 @@ describe("editing in place", () => {
     expect(textIds()).toHaveLength(1);
   });
 
-  it("a pinch that started with the press takes the box back and ends the editing", () => {
-    const { editor, session, textIds } = setup();
+  it("a pinch that started with the press makes no text box", () => {
+    const { editor, sessions, textIds } = setup();
     const steps = editor.undo.undoStack.length;
     editor.keyDown(key("t"));
     editor.pointerDown(pointer(100, 100, { pointerType: "touch" }));
-    expect(editor.textEdit.id).not.toBe(null);
-    editor.pointerWithdraw();
-    expect(session().ended).toBe(true);
+    // The box is made when the finger is lifted: a pinch never makes one.
     expect(editor.textEdit.id).toBe(null);
+    editor.pointerWithdraw();
+    expect(sessions).toHaveLength(0);
     expect(textIds()).toEqual([]);
     expect(editor.undo.undoStack.length).toBe(steps);
+  });
+
+  it("a drag with the text tool draws the box, and typing more than fits makes it taller", () => {
+    const { editor, doc, session, textIds } = setup();
+    const steps = editor.undo.undoStack.length;
+    editor.keyDown(key("t"));
+    editor.pointerDown(pointer(100, 100));
+    editor.pointerMove(pointer(300, 150));
+    editor.pointerUp(pointer(400, 200));
+    editor.tools.selectDefault();
+    const id = textIds()[0]!;
+    const size = () =>
+      doc.getMap<Y.Map<unknown>>("elements").get(id)!.get("size") as {
+        w: number;
+        h: number;
+      };
+    expect(editor.textEdit.id).toBe(id);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(size()).toEqual({ w: 300, h: 100 });
+    expect(dataMap(doc, id).get("minHeight")).toBe(100);
+    // The editing element fills the box: a press below the text is in the text.
+    expect(session().options.fill).toBe(true);
+    expect(session().options.box.h).toBe(100);
+    const line = session().options.style.fontSize * 1.2;
+    session().type("one");
+    expect(size().h).toBe(100);
+    session().type("\ntwo\nthree\nfour\nfive");
+    expect(size().h).toBeCloseTo(5 * line, 9);
+    expect(size().h).toBeGreaterThan(100);
+    // Shorter again: back to the height drawn, not to the text's.
+    const s = session();
+    s.select({ index: 3, length: s.max() - 3 });
+    s.type("");
+    expect(size().h).toBe(100);
+    expect(dataMap(doc, id).get("minHeight")).toBe(100);
+  });
+
+  it("takes back a drawn text box left empty, as if it was never made", () => {
+    const { editor, session, textIds } = setup();
+    const steps = editor.undo.undoStack.length;
+    editor.keyDown(key("t"));
+    editor.pointerDown(pointer(100, 100));
+    editor.pointerUp(pointer(400, 300));
+    editor.tools.selectDefault();
+    expect(textIds()).toHaveLength(1);
+    session().key("Escape");
+    expect(textIds()).toEqual([]);
+    expect(editor.undo.undoStack.length).toBe(steps);
+    expect(editor.undo.redoStack.length).toBe(0);
   });
 
   it("a double click on a text box edits it, with the caret where the pointer is", () => {

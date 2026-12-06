@@ -43,6 +43,7 @@ import {
 } from "./element-type.ts";
 import type {
   ElementCapabilities,
+  FitCause,
   FittedSize,
   RegisteredElementType,
 } from "./element-editing.ts";
@@ -154,7 +155,10 @@ export function documentSettings(ctx: Pick<CommandContext, "doc">): DocumentSett
 export function fitElementSize(
   env: Pick<CommandContext, "doc" | "extensions" | "services">,
   id: ElementId,
-  options?: OpOptions,
+  options?: OpOptions & {
+    /** Since 1.30: the user set the size (the resize and scale commands). */
+    readonly cause?: FitCause;
+  },
 ): boolean {
   let facts: ElementFacts;
   try {
@@ -177,7 +181,13 @@ export function fitElementSize(
       () => {},
       typeSettings(type.view, documentSettings(env)),
     );
-    next = fit.call(type.editing, model, { id, w: size.w, h: size.h }, env.services);
+    next = fit.call(
+      type.editing,
+      model,
+      { id, w: size.w, h: size.h },
+      env.services,
+      options?.cause,
+    );
   } catch {
     return false;
   }
@@ -422,8 +432,18 @@ export function applyScale(ctx: CommandContext, steps: readonly ScaleStep[]): vo
     for (const step of steps) {
       moveElement(ctx.doc, step.id, step.x, step.y);
       if (step.w !== undefined && step.h !== undefined) {
+        const was = roots(ctx.doc).elements.get(step.id)?.get("size") as
+          { w: number; h: number } | undefined;
         resizeElement(ctx.doc, step.id, step.w, step.h);
-        fitElementSize(ctx, step.id);
+        // The factor as it was applied to this element.
+        const factor = was !== undefined && was.h > 0 ? step.h / was.h : undefined;
+        fitElementSize(
+          ctx,
+          step.id,
+          factor !== undefined && Number.isFinite(factor) && factor > 0
+            ? { cause: { kind: "scale", factor } }
+            : undefined,
+        );
       }
     }
   });
