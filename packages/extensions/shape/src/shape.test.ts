@@ -40,6 +40,12 @@ import {
   SHAPE_INSERT,
   SHAPE_KINDS,
   SHAPE_SET,
+  SHAPE_CLOSE_PATH,
+  SHAPE_OPEN_PATH,
+  SHAPE_PEN_TOOL,
+  SHAPE_POINT_TOOL,
+  SHAPE_SET_NODES,
+  SHAPE_TO_PATH,
   SHAPE_TYPE,
   shapeExtension,
   shapeView,
@@ -105,7 +111,11 @@ const paramsOf = (kind: string) =>
 
 /** Every parameter key of the program's kinds, once, in the order of the kinds. */
 const PARAM_KEYS = [
-  ...new Set(SHAPE_KINDS.flatMap((k) => (k.params ?? []).map((p) => p.key))),
+  ...new Set(
+    SHAPE_KINDS.flatMap((k) =>
+      (k.params ?? []).filter((p) => p.type !== "data").map((p) => p.key),
+    ),
+  ),
 ];
 
 describe("loading", () => {
@@ -116,12 +126,24 @@ describe("loading", () => {
     expect(t.host.tools("quick").map((tool) => tool.id)).toEqual(
       SHAPE_KINDS.filter((k) => k.quick ?? true).map((k) => `galatsa.shape/${k.kind}`),
     );
-    expect(t.host.tools("advanced").map((tool) => tool.id)).toEqual(
-      SHAPE_KINDS.map((k) => `galatsa.shape/${k.kind}`),
-    );
+    expect(t.host.tools("advanced").map((tool) => tool.id)).toEqual([
+      ...SHAPE_KINDS.filter((k) => k.drawing !== "none").map(
+        (k) => `galatsa.shape/${k.kind}`,
+      ),
+      SHAPE_PEN_TOOL,
+      SHAPE_POINT_TOOL,
+    ]);
     expect(t.host.commands.list("quick").map((c) => c.id)).toEqual([
       SHAPE_INSERT,
       SHAPE_SET,
+    ]);
+    expect(t.host.commands.list("advanced").map((c) => c.id)).toEqual([
+      SHAPE_INSERT,
+      SHAPE_SET,
+      SHAPE_TO_PATH,
+      SHAPE_SET_NODES,
+      SHAPE_CLOSE_PATH,
+      SHAPE_OPEN_PATH,
     ]);
     const quickParams = SHAPE_KINDS.flatMap((k) =>
       (k.params ?? []).filter((p) => p.quick === true).map((p) => p.key),
@@ -248,8 +270,8 @@ describe("reading data", () => {
   });
 
   it("keeps a kind from a newer version, and leaves keys it does not know alone", () => {
-    expect(read({ kind: "star", points: 5 })).toEqual({
-      model: { kind: "star", ...DEFAULT_STYLE, params: {} },
+    expect(read({ kind: "future-star", points: 5 })).toEqual({
+      model: { kind: "future-star", ...DEFAULT_STYLE, params: {} },
       reports: [],
     });
   });
@@ -318,7 +340,7 @@ describe("commands", () => {
     const before = t.updates.length;
     for (const args of [
       undefined,
-      { kind: "star", x: 0, y: 0, w: 1, h: 1 },
+      { kind: "future-star", x: 0, y: 0, w: 1, h: 1 },
       { kind: "rect", x: 0, y: 0, w: -1, h: 1 },
       { kind: "rect", x: 0, y: Number.NaN, w: 1, h: 1 },
       { kind: "rect", x: 0, y: 0, w: 1, h: 1, rot: "up" },
@@ -401,7 +423,7 @@ describe("commands", () => {
         key: "fill",
         value: { kind: "linear", from: "#000000", to: "#ffffff", angle: 400 },
       },
-      { ids: [a], key: "kind", value: "star" },
+      { ids: [a], key: "kind", value: "future-star" },
       { ids: [a], key: "colour", value: "#000000" },
       { ids: [a], key: "fill" },
       { ids: [], key: "fill", value: "#000000" },
@@ -672,11 +694,11 @@ describe("fields", () => {
     expect(applies("cornerRadius", "rect")).toBe(true);
     expect(applies("cornerRadius", "ellipse")).toBe(false);
     expect(applies("stroke", "line")).toBe(true);
-    expect(applies("kind", "star")).toBe(false);
+    expect(applies("kind", "future-star")).toBe(false);
     // The style of a kind from a newer version can be changed, fill and corners too.
-    expect(applies("fill", "star")).toBe(true);
-    expect(applies("cornerRadius", "star")).toBe(true);
-    expect(applies("opacity", "star")).toBe(true);
+    expect(applies("fill", "future-star")).toBe(true);
+    expect(applies("cornerRadius", "future-star")).toBe(true);
+    expect(applies("opacity", "future-star")).toBe(true);
     expect(fields.get("strokeWidth")!.get(read({ strokeWidth: 7 }).model)).toBe(7);
     for (const field of fields.values()) expect(field.command).toBe(SHAPE_SET);
   });
@@ -732,7 +754,7 @@ describe("a kind from a newer version", () => {
       x: 0,
       y: 0,
       size: { w: 40, h: 20 },
-      data: { kind: "star", points: 5, fill: "#000000" },
+      data: { kind: "future-star", points: 5, fill: "#000000" },
     });
     const { model, reports } = read(t.element(id).data);
     expect(reports).toEqual([]);
@@ -740,12 +762,16 @@ describe("a kind from a newer version", () => {
     shapeView.draw(model, ctx, box(40, 20));
     expect(
       ctx.calls.some(
-        (c) => c.op === "text" && c.text.includes("galatsa.shape/shape: star"),
+        (c) => c.op === "text" && c.text.includes("galatsa.shape/shape: future-star"),
       ),
     ).toBe(true);
     expect(shapeView.hitTest!(model, { x: 20, y: 10 }, box(40, 20), 0)).toBe(true);
     t.must(SHAPE_SET, { ids: [id], key: "fill", value: "#ffffff" });
-    expect(t.element(id).data).toEqual({ kind: "star", points: 5, fill: "#ffffff" });
+    expect(t.element(id).data).toEqual({
+      kind: "future-star",
+      points: 5,
+      fill: "#ffffff",
+    });
     // Its kind cannot be changed: this version cannot say what it is.
     expect(t.run(SHAPE_SET, { ids: [id], key: "kind", value: "rect" }).ok).toBe(false);
   });

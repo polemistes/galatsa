@@ -71,3 +71,28 @@ export function polygon(
   }
   path.closePath();
 }
+
+/**
+ * Points stretched so that their extent fills a box of `w` by `h`: for
+ * regular figures (a star, a polygon) whose corners do not reach every side
+ * of the circle they are made on.
+ */
+export function fillBox(
+  points: readonly OutlinePoint[],
+  w: number,
+  h: number,
+): OutlinePoint[] {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const p of points) {
+    x0 = Math.min(x0, p.x);
+    y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x);
+    y1 = Math.max(y1, p.y);
+  }
+  const sx = x1 > x0 ? w / (x1 - x0) : 0;
+  const sy = y1 > y0 ? h / (y1 - y0) : 0;
+  return points.map((p) => ({ x: (p.x - x0) * sx, y: (p.y - y0) * sy }));
+}

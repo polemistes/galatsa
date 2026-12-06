@@ -34,6 +34,7 @@ import {
 import {
   KIND_PATTERN,
   insideMask,
+  isMaskKind,
   shapeKinds,
   traceMask,
   type ShapeKind,
@@ -281,10 +282,10 @@ export function adjustmentMatrix(
 /** The rectangle kind, that a mask this version cannot draw is drawn as. */
 const RECT_KIND = "rect";
 
-/** The shape kind a mask name is drawn as: its own if closed, else the rectangle. */
+/** The shape kind a mask name is drawn as: its own if it can be a mask, else the rectangle. */
 export function maskKindOf(name: string): ShapeKind | undefined {
   const kind = shapeKinds.kinds.get(name);
-  return kind !== undefined && kind.closed ? kind : shapeKinds.kinds.get(RECT_KIND);
+  return isMaskKind(kind) ? kind : shapeKinds.kinds.get(RECT_KIND);
 }
 
 /** An image's mask in a box, or null when it has none. */

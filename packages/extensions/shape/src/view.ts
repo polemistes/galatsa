@@ -26,6 +26,7 @@ export {
   drawShape,
   hitShape,
   insideMask,
+  isMaskKind,
   maskKinds,
   placedContext,
   shapeBounds,

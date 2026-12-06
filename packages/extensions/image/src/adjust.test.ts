@@ -121,7 +121,7 @@ function junk(next: () => number, depth = 0): unknown {
         "ellipse",
         "rect",
         "line",
-        "star",
+        "future-star",
         "Bad Kind",
         "__proto__",
       ][Math.floor(next() * 14)];
@@ -297,7 +297,7 @@ describe("setting the keys", () => {
       ["filter", "duotone"],
       ["tint", "red"],
       ["mask", "line"],
-      ["mask", "star"],
+      ["mask", "future-star"],
       ["maskRadius", 0.8],
       ["asset", ASSET],
       ["crop", null],

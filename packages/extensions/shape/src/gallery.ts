@@ -6,7 +6,7 @@
 // with the real renderer, and tests/e2e/shapes-visual.spec.ts compares each
 // kind's picture with the stored one.
 
-import type { ElementData } from "@galatsa/core";
+import type { ElementData, Json } from "@galatsa/core";
 import { shapeBounds } from "./draw.ts";
 import type { ShapeKind, ShapeParam } from "./kind.ts";
 import { newShapeData, readShape, type KindTable, type ShapeStyle } from "./model.ts";
@@ -44,8 +44,10 @@ const MARGIN = 10;
 const TAU = 2 * Math.PI;
 
 /** A value other than the default, to show a parameter at work. */
-function otherValue(param: ShapeParam): number | string | boolean {
+function otherValue(param: ShapeParam): Json {
   switch (param.type) {
+    case "data":
+      return param.sample;
     case "number":
       return param.default === param.max ? param.min : param.max;
     case "choice":

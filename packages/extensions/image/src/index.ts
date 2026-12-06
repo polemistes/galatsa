@@ -32,7 +32,12 @@ import {
   yLookup,
 } from "@galatsa/core/ydoc";
 import { BACKGROUND_SLOT, isFillColor } from "@galatsa/extension-api";
-import { KIND_PATTERN, maskKinds, shapeKinds } from "@galatsa/extension-shape/view";
+import {
+  isMaskKind,
+  KIND_PATTERN,
+  maskKinds,
+  shapeKinds,
+} from "@galatsa/extension-shape/view";
 import { backToFront, canTarget } from "@galatsa/extension-basics";
 import {
   buildFragment,
@@ -348,7 +353,7 @@ const STYLE_VALUES: { readonly [key: string]: (value: Json) => boolean } = {
     v === null ||
     (typeof v === "string" &&
       KIND_PATTERN.test(v) &&
-      shapeKinds.kinds.get(v)?.closed === true),
+      isMaskKind(shapeKinds.kinds.get(v))),
   maskRadius: (v) =>
     typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= MAX_MASK_RADIUS,
 };

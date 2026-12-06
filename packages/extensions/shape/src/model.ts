@@ -182,7 +182,18 @@ function paramRule(param: ShapeParam): ValueRule<ParamValue> {
         allows: (v) => typeof v === "boolean",
         problem: "must be true or false",
       };
+    case "data":
+      return {
+        read: (v) => param.read(v),
+        allows: (v) => param.allows(v),
+        problem: "is not of its form",
+      };
   }
+}
+
+/** What a parameter's default is drawn as. */
+export function paramDefault(param: ShapeParam): ParamValue {
+  return param.type === "data" ? param.read(param.default)! : param.default;
 }
 
 /** Reads one parameter's value to draw, or undefined if it has the wrong form. */
@@ -213,13 +224,16 @@ function checkParam(kind: ShapeKind, param: ShapeParam): void {
     if (Math.max(Math.abs(param.min), Math.abs(param.max)) > MAX_LENGTH)
       fail("has a range beyond MAX_LENGTH");
   }
+  if (param.type === "data" && param.read(param.default) === undefined)
+    fail("has a default its reader refuses");
   if (param.type === "choice") {
     if (param.options.length === 0) fail("has no options");
     for (const option of param.options)
       if (!CHOICE_PATTERN.test(option.value))
         fail(`has an option "${option.value}" not of the form of a kind name`);
   }
-  if (!paramRule(param).allows(param.default)) fail("has a default that does not fit");
+  if (param.type !== "data" && !paramRule(param).allows(param.default))
+    fail("has a default that does not fit");
 }
 
 /**
@@ -299,7 +313,7 @@ export function readShape(
   for (const param of table.kinds.get(kind)?.params ?? []) {
     const rule = paramRule(param);
     const value = own(data, param.key);
-    let read = param.default;
+    let read = paramDefault(param);
     if (value !== undefined) {
       const fits = rule.read(value);
       if (fits === undefined) report(param.key, rule.problem);

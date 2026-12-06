@@ -41,6 +41,7 @@ import {
   type ShapeParam,
 } from "./index.ts";
 import { geometryOf } from "./draw.ts";
+import { strokeEndsOf } from "./kind.ts";
 
 // --- A new kind, as it would be written in kinds/diamond.ts -----------------
 
@@ -222,7 +223,12 @@ describe.each(ALL.map((kind) => [kind.kind, kind] as const))(
       const tool = t.host
         .tools("quick")
         .find((r) => r.id === `galatsa.shape/${kind.kind}`);
-      expect(tool !== undefined).toBe(kind.quick ?? true);
+      expect(tool !== undefined).toBe((kind.quick ?? true) && kind.drawing !== "none");
+      // A kind made by a tool of its own has no drawing tool of the framework's.
+      if (kind.drawing === "none")
+        expect(t.host.tools().some((r) => r.id === `galatsa.shape/${kind.kind}`)).toBe(
+          false,
+        );
       expect(t.host.commands.shortcuts("advanced").conflicts).toEqual([]);
       // No two tools share a key, nor take the keys of the text and selection
       // tools of the development page.
@@ -251,9 +257,16 @@ describe.each(ALL.map((kind) => [kind.kind, kind] as const))(
         ).toBe(true);
         // Every point of the outline is inside the bounds, and is hit.
         const body = new RecordingPath();
-        kind.outline({ body, marks: new RecordingPath() }, geometryOf(kind, model, box));
+        const open = new RecordingPath();
+        kind.outline(
+          { body, lines: open, marks: new RecordingPath() },
+          geometryOf(kind, model, box),
+        );
         const bounds = view.bounds!(model, box);
-        const lines = flatten(body.ops, 0.01).lines;
+        const lines = [
+          ...flatten(body.ops, 0.01).lines,
+          ...flatten(open.ops, 0.01).lines,
+        ];
         const outline = extent(lines)!;
         expect(outline.x).toBeGreaterThanOrEqual(bounds.x - 1e-9);
         expect(outline.y).toBeGreaterThanOrEqual(bounds.y - 1e-9);
@@ -267,7 +280,7 @@ describe.each(ALL.map((kind) => [kind.kind, kind] as const))(
           y >= bounds.y - 1e-6 &&
           x <= bounds.x + bounds.w + 1e-6 &&
           y <= bounds.y + bounds.h + 1e-6;
-        for (const tip of strokeTips(lines, half, kind.join ?? "round"))
+        for (const tip of strokeTips(lines, half, strokeEndsOf(kind, model.params).join))
           expect(inside(tip.x, tip.y), `${c.name}: stroke at ${tip.x}, ${tip.y}`).toBe(
             true,
           );
@@ -302,44 +315,47 @@ describe.each(ALL.map((kind) => [kind.kind, kind] as const))(
       const once = new RecordingPath();
       const twice = new RecordingPath();
       const g = geometryOf(kind, model, { w: 70, h: 30 });
-      kind.outline({ body: once, marks: new RecordingPath() }, g);
-      kind.outline({ body: twice, marks: new RecordingPath() }, g);
+      kind.outline({ body: once, lines: once, marks: new RecordingPath() }, g);
+      kind.outline({ body: twice, lines: twice, marks: new RecordingPath() }, g);
       expect(twice.ops).toEqual(once.ops);
     });
 
-    it("is drawn with its tool: a preview while dragging, then one undo step", () => {
-      const t2 = setup(ALL);
-      let overlays = 0;
-      const session: ToolSession = {
-        environment: t2.env,
-        run: (id, args) => t2.host.commands.execute(id, t2.env(), args),
-        isEnabled: (id, args) => t2.host.commands.isEnabled(id, t2.env(), args),
-        extensions: t2.host,
-        gesture: () => t2.host.commands.beginGesture(t2.env()),
-        scale: () => 1,
-        requestOverlay: () => (overlays += 1),
-        editText: () => {},
-        setCursor: () => {},
-        done: () => {},
-      };
-      const definition = t2.host
-        .tools()
-        .find((r) => r.id === `galatsa.shape/${kind.kind}`)!;
-      const handler = definition.definition.start(session);
-      handler.pointerDown!(pointer(10, 10));
-      handler.pointerMove!(pointer(90, 60));
-      const preview = createRecordingDrawContext();
-      handler.drawOverlay!(preview);
-      expect(preview.calls.length).toBeGreaterThan(0);
-      expect(overlays).toBeGreaterThan(0);
-      expect(t2.undo.undoStack).toHaveLength(0);
-      handler.pointerUp!(pointer(90, 60));
-      expect(t2.undo.undoStack).toHaveLength(1);
-      const id = t2.services.state.selection[0]!;
-      const element = toSnapshot(t2.doc).elements[id] as ExtensionElement;
-      expect(element.type).toBe(SHAPE_TYPE);
-      expect(element.data["kind"]).toBe(kind.kind);
-    });
+    it.skipIf(kind.drawing === "none")(
+      "is drawn with its tool: a preview while dragging, then one undo step",
+      () => {
+        const t2 = setup(ALL);
+        let overlays = 0;
+        const session: ToolSession = {
+          environment: t2.env,
+          run: (id, args) => t2.host.commands.execute(id, t2.env(), args),
+          isEnabled: (id, args) => t2.host.commands.isEnabled(id, t2.env(), args),
+          extensions: t2.host,
+          gesture: () => t2.host.commands.beginGesture(t2.env()),
+          scale: () => 1,
+          requestOverlay: () => (overlays += 1),
+          editText: () => {},
+          setCursor: () => {},
+          done: () => {},
+        };
+        const definition = t2.host
+          .tools()
+          .find((r) => r.id === `galatsa.shape/${kind.kind}`)!;
+        const handler = definition.definition.start(session);
+        handler.pointerDown!(pointer(10, 10));
+        handler.pointerMove!(pointer(90, 60));
+        const preview = createRecordingDrawContext();
+        handler.drawOverlay!(preview);
+        expect(preview.calls.length).toBeGreaterThan(0);
+        expect(overlays).toBeGreaterThan(0);
+        expect(t2.undo.undoStack).toHaveLength(0);
+        handler.pointerUp!(pointer(90, 60));
+        expect(t2.undo.undoStack).toHaveLength(1);
+        const id = t2.services.state.selection[0]!;
+        const element = toSnapshot(t2.doc).elements[id] as ExtensionElement;
+        expect(element.type).toBe(SHAPE_TYPE);
+        expect(element.data["kind"]).toBe(kind.kind);
+      },
+    );
   },
 );
 
@@ -428,7 +444,7 @@ describe("a new kind in a file of its own", () => {
       x: 0,
       y: 0,
       size: { w: 10, h: 10 },
-      data: { kind: "star" },
+      data: { kind: "future-star" },
     });
     const steps = t.undo.undoStack.length;
     for (const id of [rect, unknown])
@@ -440,7 +456,7 @@ describe("a new kind in a file of its own", () => {
     const data = (id: ElementId) =>
       (toSnapshot(t.doc).elements[id] as ExtensionElement).data;
     expect(Object.hasOwn(data(rect), "inset")).toBe(false);
-    expect(data(unknown)).toEqual({ kind: "star" });
+    expect(data(unknown)).toEqual({ kind: "future-star" });
   });
 
   it("writes the new kind's parameters and drops the old kind's when the kind changes", () => {

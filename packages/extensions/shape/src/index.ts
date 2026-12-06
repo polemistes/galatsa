@@ -7,7 +7,7 @@
 
 import { Resolver, type ElementData, type ElementId, type Json } from "@galatsa/core";
 import { dataMap, edit, moveElement, resizeElement, yLookup } from "@galatsa/core/ydoc";
-import { canTarget, isOpenContainer } from "@galatsa/extension-basics";
+import { BASICS, canTarget, isOpenContainer } from "@galatsa/extension-basics";
 import {
   capabilitiesOf,
   defineCommand,
@@ -23,8 +23,13 @@ import {
   type FieldChange,
   type FieldDefinition,
 } from "@galatsa/extension-api/editing";
+import { nodesRewrite, PATH_KIND, toPathRewrite } from "./convert.ts";
 import { shapeLabel, type ShapeKind, type ShapeParam } from "./kind.ts";
 import { SHAPE_KINDS } from "./kinds/index.ts";
+import { NODES_KEY } from "./kinds/path.ts";
+import { nodesToLocal, type NodeBox, type PathNodes } from "./nodes.ts";
+import { penTool, PEN_TOOL_NAME } from "./pen-tool.ts";
+import { pointTool, POINT_TOOL_NAME } from "./point-tool.ts";
 import {
   isValidValue,
   newShapeData,
@@ -62,6 +67,25 @@ export {
 export const SHAPE_INSERT = `${SHAPE_EXTENSION}/insert`;
 /** Changes one data key of shapes: a FieldChange. Every field of the shape type runs it. */
 export const SHAPE_SET = `${SHAPE_EXTENSION}/set-style`;
+/** Makes shapes free shapes (`{ ids }`), keeping each element and where it is (docs/adr/0053). */
+export const SHAPE_TO_PATH = `${SHAPE_EXTENSION}/to-path`;
+/**
+ * Gives a free shape new points (`{ id, nodes }`, the points in the local
+ * units of its box now) and fits its box to them, as one undo step.
+ */
+export const SHAPE_SET_NODES = `${SHAPE_EXTENSION}/set-nodes`;
+/** Closes every open run of free shapes (`{ ids }`). */
+export const SHAPE_CLOSE_PATH = `${SHAPE_EXTENSION}/close-path`;
+/** Opens every closed run of free shapes (`{ ids }`). */
+export const SHAPE_OPEN_PATH = `${SHAPE_EXTENSION}/open-path`;
+/** The pen tool, which draws free shapes. */
+export const SHAPE_PEN_TOOL = `${SHAPE_EXTENSION}/${PEN_TOOL_NAME}`;
+/** The point tool, which edits a free shape's points. */
+export const SHAPE_POINT_TOOL = `${SHAPE_EXTENSION}/${POINT_TOOL_NAME}`;
+
+export { PATH_KIND, nodesRewrite, shapeAsPoints, toPathRewrite } from "./convert.ts";
+export * from "./nodes.ts";
+export { NODES_KEY } from "./kinds/path.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -69,13 +93,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** Insert arguments, checked: a known kind, a finite box of size 0 or more, a valid style. */
+/**
+ * Insert arguments, checked: a known kind, a finite box of size 0 or more, a
+ * valid style, and parameters of the kind with values it allows.
+ */
 function readInsertArgs(
   table: KindTable,
   args: unknown,
-): (InsertShapeArgs & { style: Partial<ShapeStyle> }) | undefined {
+):
+  | (InsertShapeArgs & {
+      style: Partial<ShapeStyle>;
+      params: Readonly<Record<string, Json>>;
+    })
+  | undefined {
   if (!isRecord(args)) return undefined;
-  const { kind, x, y, w, h, rot, parent, style } = args;
+  const { kind, x, y, w, h, rot, parent, style, params } = args;
   if (typeof kind !== "string" || !table.kinds.has(kind)) return undefined;
   if (!finite(x) || !finite(y) || !finite(w) || !finite(h) || w < 0 || h < 0)
     return undefined;
@@ -92,6 +124,11 @@ function readInsertArgs(
       return undefined;
     checked[key] = value;
   }
+  if (params !== undefined && !isRecord(params)) return undefined;
+  const own = table.kinds.get(kind)!.params ?? [];
+  for (const [key, value] of Object.entries(params ?? {}))
+    if (!own.some((p) => p.key === key) || !isValidValue(table, key, value))
+      return undefined;
   return {
     kind,
     x,
@@ -101,7 +138,38 @@ function readInsertArgs(
     rot: normalizeRotation(rot ?? 0),
     parent: parent ?? null,
     style: checked as Partial<ShapeStyle>,
+    params: (params ?? {}) as Readonly<Record<string, Json>>,
   };
+}
+
+/** A shape's box: top-left corner of the unturned box in its parent's space, size, rotation. */
+function boxOf(r: Resolver, id: ElementId): NodeBox | undefined {
+  const element = r.get(id);
+  if (element?.size === undefined) return undefined;
+  const at = r.localPosition(id);
+  return {
+    x: at.x,
+    y: at.y,
+    w: element.size.w,
+    h: element.size.h,
+    rot: element.rot ?? 0,
+  };
+}
+
+/** `{ ids }` arguments, checked. */
+function readIds(args: unknown): ElementId[] | undefined {
+  if (!isRecord(args)) return undefined;
+  const { ids } = args;
+  if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string")) return undefined;
+  return [...new Set(ids as string[])];
+}
+
+/** `{ id, nodes }` arguments, checked for their form only. */
+function readNodesArgs(args: unknown): { id: ElementId; nodes: PathNodes } | undefined {
+  if (!isRecord(args)) return undefined;
+  const { id, nodes } = args;
+  if (typeof id !== "string" || !Array.isArray(nodes)) return undefined;
+  return { id, nodes: nodes as PathNodes };
 }
 
 /** Field arguments, checked. */
@@ -176,6 +244,29 @@ function writesFor(
   return { writes: writes as ElementData, removed };
 }
 
+/** One shape's part of a change: its data writes, keys removed, and a new box (undefined: the same). */
+interface Step {
+  readonly id: ElementId;
+  readonly writes: ElementData;
+  readonly removed: readonly string[];
+  readonly box?:
+    | { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+    | undefined;
+}
+
+/** Writes one shape's part of a change. */
+function apply(ctx: CommandContext, { id, writes, removed, box }: Step): void {
+  updateElementData(ctx, id, writes);
+  if (removed.length > 0)
+    edit(ctx.doc, () => {
+      for (const key of removed) dataMap(ctx.doc, id).delete(key);
+    });
+  if (box !== undefined) {
+    resizeElement(ctx.doc, id, box.w, box.h);
+    moveElement(ctx.doc, id, box.x, box.y);
+  }
+}
+
 /** True if a change would leave the data as it is. */
 function changesNothing(
   data: ElementData,
@@ -221,13 +312,16 @@ function boxFor(
 }
 
 /** The field of a kind parameter, for the kinds that list it. */
-function paramField(table: KindTable, param: ShapeParam): FieldDefinition<ShapeModel> {
+function paramField(
+  table: KindTable,
+  param: Exclude<ShapeParam, { type: "data" }>,
+): FieldDefinition<ShapeModel> {
   const users = table.paramKinds.get(param.key)!;
   const common = {
     key: param.key,
     label: param.label,
     quick: param.quick ?? false,
-    get: (m: ShapeModel) => m.params[param.key] ?? param.default,
+    get: (m: ShapeModel) => (m.params[param.key] ?? param.default) as Json,
     applies: (m: ShapeModel) => users.has(m.kind),
     command: SHAPE_SET,
   };
@@ -255,7 +349,7 @@ function paramField(table: KindTable, param: ShapeParam): FieldDefinition<ShapeM
   }
 }
 
-/** The properties of the shape type: the style, the kind, and each kind parameter once. */
+/** The properties of the shape type: the style, the kind, and each kind parameter once (not data parameters). */
 function shapeFields(table: KindTable): FieldDefinition<ShapeModel>[] {
   const kindOf = (m: ShapeModel): ShapeKind | undefined => table.kinds.get(m.kind);
   return [
@@ -322,7 +416,9 @@ function shapeFields(table: KindTable): FieldDefinition<ShapeModel>[] {
       applies: (m) => kindOf(m) !== undefined,
       command: SHAPE_SET,
     },
-    ...[...table.params.values()].map((param) => paramField(table, param)),
+    ...[...table.params.values()]
+      .filter((param) => param.type !== "data")
+      .map((param) => paramField(table, param)),
   ];
 }
 
@@ -343,7 +439,16 @@ export function createShapeExtension(
 ): ShapeExtensionParts {
   const parts = view;
   const { table } = parts;
-  const editing = defineElementEditing(parts.view, { properties: shapeFields(table) });
+  const free = table.kinds.has(PATH_KIND);
+  const editing = defineElementEditing(parts.view, {
+    properties: shapeFields(table),
+    ...(free
+      ? {
+          actions: [SHAPE_TO_PATH, SHAPE_CLOSE_PATH, SHAPE_OPEN_PATH],
+          openTool: (m: ShapeModel) => (m.kind === PATH_KIND ? SHAPE_POINT_TOOL : null),
+        }
+      : {}),
+  });
 
   const insert = defineCommand<unknown, ElementId>({
     name: "insert",
@@ -366,7 +471,7 @@ export function createShapeExtension(
         y: a.y,
         size: { w: a.w, h: a.h },
         rot: a.rot ?? 0,
-        data: newShapeData(table, a.kind, a.style),
+        data: { ...newShapeData(table, a.kind, a.style), ...a.params },
       });
       ctx.services.selection.set([id]);
       return id;
@@ -382,11 +487,23 @@ export function createShapeExtension(
     const change = readFieldChange(args);
     if (change === undefined || !isValidValue(table, change.key, change.value))
       return undefined;
+    // A data parameter (a free shape's points) has commands of its own.
+    if (table.params.get(change.key)?.type === "data") return undefined;
     const r = resolve(ctx);
     if (!allEditableShapes(ctx, r, change.ids)) return undefined;
-    const steps = [];
+    const steps: Step[] = [];
     for (const id of new Set(change.ids)) {
       const data = readData(ctx, id);
+      if (change.key === "kind" && change.value === PATH_KIND && free) {
+        // Becoming a free shape keeps the outline as it is: the conversion.
+        if (readShape(table, data, () => {}).kind === PATH_KIND) continue;
+        const box = boxOf(r, id);
+        const rewrite = box && toPathRewrite(table, data, box);
+        if (rewrite === undefined || !readsCleanly(table, data, rewrite.writes))
+          return undefined;
+        steps.push({ id, ...rewrite });
+        continue;
+      }
       const planned = writesFor(table, data, change);
       if (planned === undefined || !readsCleanly(table, data, planned.writes))
         return undefined;
@@ -411,26 +528,162 @@ export function createShapeExtension(
     execute(ctx, args) {
       const steps = plan(ctx, args);
       if (steps === undefined) throw new Error("Invalid shape change");
-      for (const { id, writes, removed, box } of steps) {
-        updateElementData(ctx, id, writes);
-        if (removed.length > 0)
-          edit(ctx.doc, () => {
-            for (const key of removed) dataMap(ctx.doc, id).delete(key);
-          });
-        if (box !== undefined) {
-          resizeElement(ctx.doc, id, box.w, box.h);
-          moveElement(ctx.doc, id, box.x, box.y);
-        }
-      }
+      for (const step of steps) apply(ctx, step);
     },
   });
+
+  /** The shapes among `ids` that are free shapes the user may change, with their data and box; undefined if any is not. */
+  const freeShapes = (ctx: CommandContext, ids: readonly ElementId[]) => {
+    const r = resolve(ctx);
+    if (!allEditableShapes(ctx, r, ids)) return undefined;
+    const out: { id: ElementId; data: ElementData; box: NodeBox; nodes: PathNodes }[] =
+      [];
+    for (const id of ids) {
+      const data = readData(ctx, id);
+      const model = readShape(table, data, () => {});
+      const box = boxOf(r, id);
+      if (model.kind !== PATH_KIND || box === undefined) return undefined;
+      out.push({ id, data, box, nodes: model.params[NODES_KEY] as PathNodes });
+    }
+    return out;
+  };
+
+  /** The models of the selected shapes. */
+  const selectedModels = (ctx: CommandContext): ShapeModel[] => {
+    const out: ShapeModel[] = [];
+    for (const id of ctx.services.selection.get()) {
+      try {
+        if (elementFacts(ctx, id).type !== SHAPE_TYPE) continue;
+        out.push(readShape(table, readData(ctx, id), () => {}));
+      } catch {
+        // Not an element.
+      }
+    }
+    return out;
+  };
+
+  const planToPath = (ctx: CommandContext, args: unknown): Step[] | undefined => {
+    const ids = readIds(args);
+    if (ids === undefined) return undefined;
+    const r = resolve(ctx);
+    if (!allEditableShapes(ctx, r, ids)) return undefined;
+    const steps: Step[] = [];
+    for (const id of ids) {
+      const data = readData(ctx, id);
+      // A free shape already is left alone.
+      if (readShape(table, data, () => {}).kind === PATH_KIND) continue;
+      const box = boxOf(r, id);
+      const rewrite = box && toPathRewrite(table, data, box);
+      if (rewrite === undefined || !readsCleanly(table, data, rewrite.writes))
+        return undefined;
+      steps.push({ id, ...rewrite });
+    }
+    return steps.length > 0 ? steps : undefined;
+  };
+
+  const toPath = defineCommand<unknown, void>({
+    name: "to-path",
+    label: shapeLabel("to-path"),
+    description: shapeLabel("to-path.description"),
+    undoLabel: shapeLabel("to-path.step"),
+    quick: false,
+    visible: (ctx) => selectedModels(ctx).some((m) => m.kind !== PATH_KIND),
+    enabled: (ctx, args) => planToPath(ctx, args) !== undefined,
+    execute(ctx, args) {
+      const steps = planToPath(ctx, args);
+      if (steps === undefined) throw new Error("Invalid conversion to a free shape");
+      for (const step of steps) apply(ctx, step);
+    },
+  });
+
+  const planNodes = (ctx: CommandContext, args: unknown): Step | undefined => {
+    const a = readNodesArgs(args);
+    if (a === undefined) return undefined;
+    const [shape] = freeShapes(ctx, [a.id]) ?? [];
+    if (shape === undefined) return undefined;
+    const rewrite = nodesRewrite(a.nodes, shape.box);
+    if (rewrite === undefined || !readsCleanly(table, shape.data, rewrite.writes))
+      return undefined;
+    return { id: a.id, ...rewrite };
+  };
+
+  const setNodes = defineCommand<unknown, void>({
+    name: "set-nodes",
+    label: shapeLabel("set-nodes"),
+    undoLabel: shapeLabel("set-nodes.step"),
+    quick: false,
+    enabled: (ctx, args) => planNodes(ctx, args) !== undefined,
+    execute(ctx, args) {
+      const step = planNodes(ctx, args);
+      if (step === undefined) throw new Error("Invalid points");
+      apply(ctx, step);
+    },
+  });
+
+  /** A command that makes every run of the body (not marks) closed, or open. */
+  const closing = (closed: boolean) => {
+    const name = closed ? "close-path" : "open-path";
+    const wants = (nodes: PathNodes) =>
+      nodes.some(
+        (run) => run.role !== "mark" && run.points.length > 1 && run.closed !== closed,
+      );
+    const planClosing = (ctx: CommandContext, args: unknown): Step[] | undefined => {
+      const ids = readIds(args);
+      const shapes = ids && freeShapes(ctx, ids);
+      if (shapes === undefined) return undefined;
+      const steps: Step[] = [];
+      for (const shape of shapes) {
+        if (!wants(shape.nodes)) continue;
+        const local = nodesToLocal(shape.nodes, shape.box.w, shape.box.h).map((run) =>
+          run.role === "mark" || run.points.length < 2 ? run : { ...run, closed },
+        );
+        const rewrite = nodesRewrite(local, shape.box);
+        if (rewrite === undefined || !readsCleanly(table, shape.data, rewrite.writes))
+          return undefined;
+        steps.push({ id: shape.id, ...rewrite });
+      }
+      return steps.length > 0 ? steps : undefined;
+    };
+    return defineCommand<unknown, void>({
+      name,
+      label: shapeLabel(closed ? "close-path" : "open-path"),
+      undoLabel: shapeLabel(closed ? "close-path.step" : "open-path.step"),
+      quick: false,
+      visible: (ctx) =>
+        selectedModels(ctx).some(
+          (m) => m.kind === PATH_KIND && wants(m.params[NODES_KEY] as PathNodes),
+        ),
+      enabled: (ctx, args) => planClosing(ctx, args) !== undefined,
+      execute(ctx, args) {
+        const steps = planClosing(ctx, args);
+        if (steps === undefined) throw new Error("Nothing to close or open");
+        for (const step of steps) apply(ctx, step);
+      },
+    });
+  };
 
   const editExtension = defineEditExtension({
     view: parts.extension,
     contributes: {
       elementTypes: [editing],
-      commands: [insert, set],
-      tools: kinds.map((kind) => shapeTool(table, SHAPE_TYPE, kind, SHAPE_INSERT)),
+      commands: free
+        ? [insert, set, toPath, setNodes, closing(true), closing(false)]
+        : [insert, set],
+      tools: [
+        ...kinds
+          .filter((kind) => kind.drawing !== "none")
+          .map((kind) => shapeTool(table, SHAPE_TYPE, kind, SHAPE_INSERT)),
+        ...(free
+          ? [
+              penTool(table, SHAPE_TYPE, SHAPE_INSERT),
+              pointTool(table, SHAPE_TYPE, {
+                setNodes: SHAPE_SET_NODES,
+                toPath: SHAPE_TO_PATH,
+                remove: BASICS.delete,
+              }),
+            ]
+          : []),
+      ],
     },
   });
   return { ...parts, editing, editExtension };

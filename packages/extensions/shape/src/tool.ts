@@ -6,7 +6,7 @@
 // shape goes into the frame the drag starts in, and its corners snap to the
 // other elements there, with guides (docs/adr/0025).
 
-import type { ElementId, Point } from "@galatsa/core";
+import type { ElementId, Json, Point } from "@galatsa/core";
 import type {
   ToolDefinition,
   ToolHandler,
@@ -51,6 +51,8 @@ export interface InsertShapeArgs {
   readonly parent?: string | null;
   /** Style values over the defaults. */
   readonly style?: Partial<ShapeStyle>;
+  /** Values of the kind's parameters over their defaults (a free shape's points). */
+  readonly params?: Readonly<Record<string, Json>>;
 }
 
 /** Outline width of a new shape, in screen pixels at the zoom it is drawn at. */
