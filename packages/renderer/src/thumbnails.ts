@@ -233,6 +233,12 @@ export class Thumbnails {
    * is longer would otherwise wait for ever.
    */
   #waitingSince: number | null = null;
+  /**
+   * Rises whenever images arrive. A picture drawn without some of its
+   * images is drawn again if they arrived while it was being finished: it
+   * was not yet known to lack them when they came.
+   */
+  #imageEpoch = 0;
   #disposed = false;
 
   constructor(options: ThumbnailOptions) {
@@ -323,6 +329,17 @@ export class Thumbnails {
     this.#kick(this.#settle);
   }
 
+  /**
+   * Image assets changed: their bytes or reduced versions arrived, as for a
+   * file just imported. What was remembered of them is dropped, and the
+   * pictures drawn without some of their images are drawn again. Without
+   * this, a picture drawn before an image's versions were stored showed it
+   * as missing until something else drew it again.
+   */
+  imagesChanged(assets: Iterable<string>): void {
+    if (!this.#disposed) this.#renderer.imagesChanged(assets);
+  }
+
   /** Something the requests read changed (slides, paths): each is read again. */
   refreshAll(): void {
     if (!this.#disposed) this.#kick(this.#settle);
@@ -347,6 +364,7 @@ export class Thumbnails {
    */
   #imagesChanged(): void {
     if (this.#disposed) return;
+    this.#imageEpoch++;
     let any = false;
     for (const watch of this.#watches)
       if (watch.incomplete) {
@@ -443,6 +461,7 @@ export class Thumbnails {
 
   async #draw(watch: Watch, request: ThumbnailRequest, key: string): Promise<void> {
     this.#hide(request.hidden ?? NOTHING);
+    const images = this.#imageEpoch;
     const start = performance.now();
     let promise: Promise<Uint8Array>;
     try {
@@ -469,8 +488,9 @@ export class Thumbnails {
     }
     this.#onDrawn?.(ms);
     if (watch.disposed || this.#disposed) return;
-    watch.drawn = key;
     watch.incomplete = !this.#renderer.lastRegionComplete;
+    // Images that arrived while it was drawn: drawn again with them.
+    watch.drawn = watch.incomplete && this.#imageEpoch !== images ? null : key;
     this.#give(watch, this.#urls.make(bytes, "image/png"));
   }
 

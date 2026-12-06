@@ -365,4 +365,32 @@ describe("thumbnails", () => {
     await t.schedule.settle();
     expect([shape.length, picture.length]).toEqual([1, 2]);
   });
+
+  it("draws a picture again when its image arrived while the picture was being finished", async () => {
+    const source: ImageSource = { levels: () => undefined, blob: () => new Blob([]) };
+    const t = setup(
+      record([["i", box(IMAGE, 1000, 0, 100, 100, { data: { asset: "sha256-a" } })]]),
+      source,
+    );
+    // The image arrives while the picture is encoded, after it was drawn
+    // without it and before it is known to lack it.
+    const canvas = (globalThis as { OffscreenCanvas?: { prototype: object } })
+      .OffscreenCanvas!.prototype as { convertToBlob: () => Promise<Blob> };
+    const plain = canvas.convertToBlob;
+    let first = true;
+    canvas.convertToBlob = function () {
+      if (first) {
+        first = false;
+        t.thumbnails.imagesChanged(["sha256-a"]);
+      }
+      return plain.call(this);
+    };
+    const picture: (string | null)[] = [];
+    t.thumbnails.watch(
+      () => request(950),
+      (url) => picture.push(url),
+    );
+    await t.schedule.settle();
+    expect(picture).toEqual(["picture:1", "picture:2"]);
+  });
 });

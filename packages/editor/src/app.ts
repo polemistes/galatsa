@@ -447,7 +447,7 @@ export class EditorApp {
     const images = assetImages(
       session.doc,
       session,
-      (assets) => editor?.renderer.imagesChanged(assets),
+      (assets) => editor?.imagesChanged(assets),
       { stats: this.imageStats },
     );
     editor = new Editor({

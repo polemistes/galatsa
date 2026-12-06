@@ -82,7 +82,7 @@ export interface AssetImagesOptions {
 /**
  * An image source over the session's assets and reduced versions.
  * `onArrived` is called with assets whose versions or bytes arrived or
- * changed; pass them to the renderer's `imagesChanged`. Takes a plain asset
+ * changed; pass them to the editor's `imagesChanged`. Takes a plain asset
  * reader too (no reduced versions then).
  */
 export function assetImages(
