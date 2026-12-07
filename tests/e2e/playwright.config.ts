@@ -90,6 +90,7 @@ export default defineConfig({
         "freehand-measure.spec.ts",
         "connectors.spec.ts",
         "media.spec.ts",
+        "media-measure.spec.ts",
         "routes.spec.ts",
         "presentation.spec.ts",
         "images.spec.ts",

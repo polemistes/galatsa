@@ -259,6 +259,11 @@ export class MediaPlayers implements MediaFrames {
     };
   }
 
+  /** The browser's media element of an element, while it has one (for diagnosis and tests). */
+  elementOf(owner: string): HTMLMediaElement | null {
+    return this.#players.get(owner)?.element ?? null;
+  }
+
   /** Plays it from where it is (from its start when it is at the still picture or the end). */
   play(owner: string): void {
     const player = this.#players.get(owner);
