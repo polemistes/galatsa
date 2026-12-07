@@ -33,6 +33,7 @@ import {
   textSizesView,
   type AddedStop,
 } from "./index.ts";
+import { panelTextSizes } from "./text-sizes-panel.ts";
 import {
   equalizing,
   sameSize,
@@ -356,5 +357,22 @@ describe("reading", () => {
       [1, [38.4]],
     ]);
     expect(Y.encodeStateAsUpdate(s.doc)).toEqual(state);
+  });
+
+  it("is read again for the panels only when the document, the path or the format changed", () => {
+    const s = setup();
+    const f = s.frame(0, 0, 1600, 900);
+    s.text({ x: 100, y: 100, style: "title", parent: f });
+    s.slide(f);
+    const first = panelTextSizes(s.context());
+    s.editor.services.selection.set([f]);
+    expect(panelTextSizes(s.context())).toBe(first);
+    s.must(ROUTES.setScreenFormat, { format: "4:3" });
+    const square = panelTextSizes(s.context());
+    expect(square).not.toBe(first);
+    // Shown 1600 wide and 1200 high: 64 / 1200 × 540 = 28.8.
+    expect(square.styles[0]!.usual).toBeCloseTo(28.8, 9);
+    s.text({ x: 100, y: 400, parent: f });
+    expect(panelTextSizes(s.context())).not.toBe(square);
   });
 });

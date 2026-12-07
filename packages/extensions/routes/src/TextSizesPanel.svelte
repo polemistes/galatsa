@@ -12,13 +12,17 @@
   // Types only: the editor's Svelte binding for custom panels.
   import type { PanelProps } from "@galatsa/editor";
   import { styleShownName } from "@galatsa/extension-text";
-  import { ROUTES, routesCommandEnabled } from "./commands.ts";
+  import { ROUTES } from "./commands.ts";
   import { keepFocus, runCommand } from "./run-command.ts";
   import { watchChoice } from "./state.ts";
   import { textSizesView } from "./text-sizes-panel.ts";
   import { translator } from "./translate.ts";
+  import { untrack } from "svelte";
 
   let { context, i18n, focusCanvas }: PanelProps = $props();
+
+  /** How long the document is still before the sizes are read again, in milliseconds. */
+  const SETTLE_MS = 200;
 
   const t = $derived(translator(i18n));
   const doc = $derived(context.doc);
@@ -28,25 +32,40 @@
   let version = $state(0);
   $effect(() => {
     const watched = doc;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const bump = (): void => {
+      clearTimeout(timer);
       version++;
     };
-    watched.on("update", bump);
+    // Not with every key typed into a text: once the document has settled.
+    const later = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(bump, SETTLE_MS);
+    };
+    watched.on("update", later);
     const stop = watchChoice(watched, bump);
     return () => {
-      watched.off("update", bump);
+      clearTimeout(timer);
+      watched.off("update", later);
       stop();
     };
   });
 
-  const view = $derived.by(() => {
-    void version;
-    return textSizesView(context, t, (style) => styleShownName(context, style));
+  // A new selection is read at once (the context is new with every change).
+  let selected = "";
+  $effect(() => {
+    const ids = context.services.selection.get().join("\n");
+    if (ids === selected) return;
+    selected = ids;
+    untrack(() => version++);
   });
 
-  const canEqualize = $derived.by(() => {
+  // Read when the version changes, not with every new context.
+  const view = $derived.by(() => {
     void version;
-    return view.changes > 0 && routesCommandEnabled(context, ROUTES.equalizeTextSizes);
+    return untrack(() =>
+      textSizesView(context, t, (style) => styleShownName(context, style)),
+    );
   });
 
   function equalize(): void {
@@ -120,7 +139,7 @@
       </details>
     {/each}
     <div class="actions">
-      <button type="button" disabled={!canEqualize} onclick={equalize}
+      <button type="button" disabled={view.changes === 0} onclick={equalize}
         >{t("galatsa.routes:equalize-text-sizes")}</button
       >
     </div>

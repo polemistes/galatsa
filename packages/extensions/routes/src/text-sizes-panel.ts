@@ -14,6 +14,42 @@ import { elementName, elementText, readRoutes } from "./model.ts";
 import { slidesOf, type Translate } from "./panel-model.ts";
 import { currentChoice } from "./state.ts";
 import { equalizing, type TextSizes } from "./text-sizes.ts";
+import { aspectOf, screenFormatOf } from "./format.ts";
+import type * as Y from "yjs";
+
+/** The sizes the panels last read, per document, and what they were read for. */
+interface Cached {
+  generation: number;
+  read: { generation: number; key: string; sizes: TextSizes } | null;
+}
+
+const cache = new WeakMap<Y.Doc, Cached>();
+
+/**
+ * The sizes of the texts of a route (the one shown, without `route`), read
+ * again only when the document, the route or the screen format changed
+ * since the last read: the two panels share them, and a change of the
+ * selection reads nothing. For panels only: a command reads anew.
+ */
+export function panelTextSizes(ctx: CommandContext, route?: RouteId | null): TextSizes {
+  let slot = cache.get(ctx.doc);
+  if (slot === undefined) {
+    const made: Cached = { generation: 0, read: null };
+    ctx.doc.on("update", () => {
+      made.generation++;
+    });
+    cache.set(ctx.doc, made);
+    slot = made;
+  }
+  const shown = route ?? currentChoice(ctx.doc, readRoutes(ctx.doc)).route;
+  const key = `${shown ?? ""}\n${aspectOf(screenFormatOf(ctx.doc))}`;
+  const read = slot.read;
+  if (read !== null && read.generation === slot.generation && read.key === key)
+    return read.sizes;
+  const sizes = routeTextSizes(ctx, shown);
+  slot.read = { generation: slot.generation, key, sizes };
+  return sizes;
+}
 
 /** A size as it is shown: in points, to one decimal. */
 export function shownPoints(points: number): number {
@@ -70,7 +106,7 @@ export function textSizesView(
 ): TextSizesView {
   const sr = readRoutes(ctx.doc);
   const route = currentChoice(ctx.doc, sr).route;
-  const found = sizes ?? routeTextSizes(ctx, route);
+  const found = sizes ?? panelTextSizes(ctx, route);
   const slides = slidesOf(ctx.doc, sr, route, t);
   const names = new Map<ElementId, string>();
   const nameOf = (id: ElementId): string => {
@@ -141,7 +177,7 @@ export function screenSizeView(
 ): ScreenSizeView {
   const sr = readRoutes(ctx.doc);
   const route = currentChoice(ctx.doc, sr).route;
-  const found = sizes ?? routeTextSizes(ctx, route);
+  const found = sizes ?? panelTextSizes(ctx, route);
   const slides = slidesOf(ctx.doc, sr, route, t);
   const occurrences = found.byText.get(id) ?? [];
   const byStep = new Map<
