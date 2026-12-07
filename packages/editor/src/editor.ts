@@ -351,6 +351,11 @@ export class Editor {
   readonly #imports = new ImportRuns(() => this.#emit("import"));
   /** The context menu (right click), drawn by the interface. */
   readonly contextMenu = new ContextMenu();
+  /**
+   * Opens the menu of a text being edited at a point of the page (client
+   * pixels), as the page sets it (dom.ts): true where it opened.
+   */
+  textMenu: ((at: { readonly x: number; readonly y: number }) => boolean) | null = null;
   #disposed = false;
   /** Elements to fit again when the fonts have loaded (`fontsLoaded`). */
   readonly #measureAgain = new Set<ElementId>();
@@ -604,6 +609,7 @@ export class Editor {
         services: () => this.services,
         changed: () => this.#emit("text"),
         ended: (id) => this.services.selection.set([id]),
+        contextMenu: (at) => this.textMenu?.(at) ?? false,
         invalidate: () => this.invalidate(),
         // The height and the stored line breaking follow each edit
         // (docs/adr/0032-same-text-everywhere.md).

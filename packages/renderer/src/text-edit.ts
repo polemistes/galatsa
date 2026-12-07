@@ -102,6 +102,12 @@ export interface TextEditOptions {
   onHistory?(kind: "undo" | "redo"): void;
   /** The browser asked for bold, italic or underline (a shortcut the page did not see as a key). */
   onFormat?(kind: "bold" | "italic" | "underline"): void;
+  /**
+   * A right click in the text (or the menu key), at a point of the page
+   * (client pixels): true where the program shows a menu of its own, in
+   * place of the browser's. With Shift held the browser's is shown.
+   */
+  onContextMenu?(at: { readonly x: number; readonly y: number }): boolean;
 }
 
 /** An in-place editing session (CanvasRenderer.beginTextEdit). */
@@ -771,6 +777,11 @@ export class DomTextEditSession implements PlacedTextEditSession {
       }
       const special = e.ctrlKey || e.metaKey || e.altKey || e.key === "Escape";
       if (special && this.#options.onKey?.(keyOf(e))) e.preventDefault();
+    });
+    this.#on("contextmenu", (e) => {
+      if (e.shiftKey) return;
+      if (this.#options.onContextMenu?.({ x: e.clientX, y: e.clientY }))
+        e.preventDefault();
     });
     this.#on("keyup", (e) => e.stopPropagation());
     this.#on("keypress", (e) => e.stopPropagation());

@@ -291,6 +291,11 @@ export interface TextEditHost {
   changed(): void;
   /** Editing of an element ended and the element is still there. */
   ended?(id: ElementId): void;
+  /**
+   * A right click in the text, at a point of the page (client pixels): true
+   * where a menu of the program's opened (docs/adr/0057).
+   */
+  contextMenu?(at: { readonly x: number; readonly y: number }): boolean;
   invalidate(): void;
   /**
    * Fits the element to its text with its type's `fitSize`
@@ -525,6 +530,7 @@ export class TextEditController {
         if (active !== null) this.#edit(active, change);
       },
       onKey: (key) => this.#key(key),
+      onContextMenu: (at) => this.#host.contextMenu?.(at) ?? false,
       onSelection: (selection) => {
         if (active !== null && selection !== null) active.selection = selection;
         this.#host.changed();

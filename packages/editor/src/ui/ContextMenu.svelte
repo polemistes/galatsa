@@ -109,7 +109,7 @@
         aria-checked={entry.checked}
         data-key={entry.key}
         disabled={!entry.enabled}
-        onclick={() => menu.choose(entry)}>{t(entry.label)}</button
+        onclick={() => menu.choose(entry)}>{entry.text ?? t(entry.label)}</button
       >
     {/each}
   </div>

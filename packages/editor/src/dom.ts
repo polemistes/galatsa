@@ -41,7 +41,9 @@ import {
   isMenuKey,
   openContextMenu,
   openKeyboardMenu,
+  openTextMenu,
   type MenuClipboard,
+  type TextMenuClipboard,
 } from "./context-menu.ts";
 import { keyInput, matchShortcut } from "./keymap.ts";
 import { COMMAND_SEARCH, SHELL } from "./shell-commands.ts";
@@ -482,10 +484,60 @@ export function mountEditor(
       menuClipboard,
     );
   });
-  // The canvas takes the keys back when the menu closes.
+  // The menu of a text being edited (a right click in it, docs/adr/0057):
+  // the clipboard through the browser's own commands on the text, which its
+  // editing takes as from the keys; paste reads plain text where the
+  // browser lets the page.
+  const textClipboard: TextMenuClipboard = {
+    cut: () => {
+      editor.textEdit.focus();
+      document.execCommand("cut");
+    },
+    copy: () => {
+      editor.textEdit.focus();
+      document.execCommand("copy");
+    },
+    ...(typeof navigator.clipboard?.readText === "function"
+      ? {
+          paste: () => {
+            void navigator.clipboard.readText().then(
+              (text) => {
+                if (editor.textEdit.id === null || text === "") return;
+                editor.textEdit.focus();
+                document.execCommand("insertText", false, text);
+              },
+              () => {
+                // The browser or the user said no: nothing is pasted.
+              },
+            );
+          },
+        }
+      : {}),
+  };
+  editor.textMenu = (at) => {
+    const rect = surface.getBoundingClientRect();
+    return openTextMenu(
+      editor,
+      { x: at.x - rect.left, y: at.y - rect.top },
+      textClipboard,
+    );
+  };
+  offList.push(() => {
+    editor.textMenu = null;
+  });
+  // The canvas takes the keys back when the menu closes; the text being
+  // edited, when the menu was its own.
+  let textMenuOpen = false;
   const stopMenu = editor.contextMenu.subscribe(() => {
-    if (editor.contextMenu.state === null && surface.isConnected)
-      surface.focus({ preventScroll: true });
+    const state = editor.contextMenu.state;
+    if (state !== null) {
+      textMenuOpen = state.text === true;
+      return;
+    }
+    const wasText = textMenuOpen;
+    textMenuOpen = false;
+    if (wasText && editor.textEdit.id !== null) editor.textEdit.focus();
+    else if (surface.isConnected) surface.focus({ preventScroll: true });
   });
   offList.push(stopMenu);
 
