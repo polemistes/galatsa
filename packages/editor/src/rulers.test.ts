@@ -17,6 +17,7 @@ import {
   ADD_HORIZONTAL_GUIDE,
   ADD_VERTICAL_GUIDE,
   CLEAR_GUIDES,
+  MOVE_GUIDE,
   TOGGLE_GRID,
   TOGGLE_RULERS,
 } from "./background.ts";
@@ -227,6 +228,13 @@ describe("guides dragged out of the rulers", () => {
     drag(editor, { x: 402, y: 600 }, { x: 452, y: 600 });
     expect(guidesOf(editor.doc, null)).toEqual([{ id: guide!.id, axis: "x", at: 450 }]);
     expect(editor.undo.undoStack.length).toBe(steps + 1);
+    // A click on it leaves it where it is, though not on a tick.
+    editor.run(MOVE_GUIDE, { space: null, id: guide!.id, at: 451.5 });
+    editor.pointerDown(pointer(451, 600));
+    editor.pointerMove(pointer(452, 601));
+    editor.pointerUp(pointer(452, 601));
+    expect(guidesOf(editor.doc, null)[0]!.at).toBe(451.5);
+    editor.undo.undo();
     // Back onto its ruler: removed.
     drag(editor, { x: 450, y: 600 }, { x: 8, y: 600 });
     expect(guidesOf(editor.doc, null)).toEqual([]);

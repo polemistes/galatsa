@@ -63,6 +63,8 @@ export const RULER_GUIDE_COLOR = "#0891b2";
 export const GRID_COLOR = "rgba(100, 116, 139, 0.25)";
 /** How near (CSS pixels) a press must be to a guide to take it. */
 export const GUIDE_REACH = 4;
+/** How far (CSS pixels) the pointer goes before a press on a guide moves it: a click leaves it be. */
+const CLICK_SLOP = 3;
 
 /** What the editor gives the rulers. */
 export interface RulerHost {
@@ -134,6 +136,9 @@ interface Drag {
   screen: number | null;
   /** Let go here, it would be removed (or, new, not made). */
   away: boolean;
+  /** Where the press was, and whether the pointer has gone further than a click's slop since. */
+  readonly from: Point;
+  moved: boolean;
 }
 
 function inScreen(p: Point, size: { width: number; height: number }): boolean {
@@ -423,6 +428,8 @@ export class RulerControl {
         at: null,
         screen: guide.screen,
         away: false,
+        from: p,
+        moved: false,
       };
       this.#host.invalidate();
       return true;
@@ -439,6 +446,8 @@ export class RulerControl {
       at: null,
       screen: null,
       away: true,
+      from: p,
+      moved: false,
     };
     this.#setCursor(
       allowed ? (ruler === "top" ? "ns-resize" : "ew-resize") : "not-allowed",
@@ -451,6 +460,10 @@ export class RulerControl {
     if (!this.#pressed) return false;
     const drag = this.#drag;
     if (drag === null || !drag.allowed) return true;
+    if (!drag.moved) {
+      if (Math.hypot(p.x - drag.from.x, p.y - drag.from.y) < CLICK_SLOP) return true;
+      drag.moved = true;
+    }
     const size = this.#host.screen();
     const ruler = this.rulerAt(p);
     drag.away =
