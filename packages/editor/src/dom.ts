@@ -492,7 +492,9 @@ export function mountEditor(
   // Keys that work from the whole page, not only on the canvas
   // (docs/adr/0026): Mod+S saves and Mod+K opens the command search from a
   // field of a panel, the search box or a text being edited, where the
-  // browser would otherwise save the web page or go to its address bar; and
+  // browser would otherwise save the web page or go to its address bar
+  // (in a text being edited, a key its type's commands take for texts comes
+  // first: Mod+K makes a link there, docs/adr/0057); and
   // Shift+F10 or the menu key in a text being edited ends the editing and
   // opens the element's menu. Not while presenting, and not while another
   // dialog holds the keyboard (Mod+S still saves).

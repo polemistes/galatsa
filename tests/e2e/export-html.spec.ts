@@ -6,7 +6,9 @@
 // request that leaves the page blocked and counted. It starts once its fonts
 // are in, plays the path, roams, shows the overview with the canvas's
 // background, and one at a time. A text written to break out of the page
-// ("</script>", an <img> with onerror) stays text. Runs in the "chromium"
+// ("</script>", an <img> with onerror) stays text. A click on a link to a
+// slide goes there, and one on a link to a web address opens it in a new
+// window (docs/adr/0057). Runs in the "chromium"
 // and "editor-firefox" projects (and "editor-webkit" where Playwright's
 // WebKit runs).
 
@@ -140,9 +142,73 @@ async function presentation(page: Page): Promise<void> {
     parent: frames[1],
     style: { fill: COLORS.built, stroke: null },
   })) as string;
-  await run(page, "galatsa.routes/add-stops-from-elements", { ids: frames });
+  const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
+    ids: frames,
+  })) as { stop: string }[];
   await run(page, "galatsa.routes/show-one-at-a-time", { ids: [box] });
+  // Links: to the second slide, and to a web address (docs/adr/0057).
+  for (const [y, link] of [
+    [LINKS.stop.y, { stop: added[1]!.stop }],
+    [LINKS.web.y, { url: "https://example.com/talk" }],
+  ] as const) {
+    const id = (await run(page, "galatsa.text/insert", {
+      x: LINKS.x,
+      y,
+      w: 1200,
+      scale: 1,
+      fontSize: LINKS.size,
+      parent: frames[0],
+      text: "Linked words here",
+    })) as string;
+    await withEditor(
+      page,
+      (editor, [elementId, value]) => {
+        const doc = (
+          editor as unknown as {
+            doc: {
+              transact(fn: () => void): void;
+              getMap(name: string): Map<string, Map<string, unknown>>;
+            };
+          }
+        ).doc;
+        const text = (
+          doc
+            .getMap("elements")
+            .get(elementId as string)!
+            .get("data") as Map<
+            string,
+            { length: number; format(i: number, n: number, a: object): void }
+          >
+        ).get("text")!;
+        doc.transact(() =>
+          text.format(0, text.length - 1, { link: value, underline: true }),
+        );
+      },
+      [id, link] as const,
+    );
+  }
   await withEditor(page, (editor) => editor.services.selection.set([]), null);
+}
+
+/** Where the linked texts stand in the first frame (1600 by 900), and their size. */
+const LINKS = { x: 100, size: 64, stop: { y: 300 }, web: { y: 420 } };
+
+/**
+ * A point of the screen on the start of a linked text of the first frame,
+ * shown at rest: the frame fitted to the player's box, in its middle.
+ */
+async function onLink(
+  page: Page,
+  which: "stop" | "web",
+): Promise<{ x: number; y: number }> {
+  const area = (await page.locator(".galatsa-player").boundingBox())!;
+  const scale = Math.min(area.width / 1600, area.height / 900);
+  const left = area.x + (area.width - 1600 * scale) / 2;
+  const top = area.y + (area.height - 900 * scale) / 2;
+  return {
+    x: left + (LINKS.x + LINKS.size) * scale,
+    y: top + (LINKS[which].y + LINKS.size * 0.6) * scale,
+  };
 }
 
 /** Exports from the menu, checks the size shown, saves, and returns the file. */
@@ -288,8 +354,16 @@ test("a presentation exported as one HTML file plays from disk without a network
     '</script><script>window.__galatsaPwned = 1</script><img src=x onerror="window.__galatsaPwned = 2">',
   );
 
-  // On along the path; one at a time where that was set.
-  await shown.keyboard.press("PageDown");
+  // A click on a link to a web address opens it in a new window, and the
+  // presentation stays; a click on a link to the second slide goes there.
+  const web = await onLink(shown, "web");
+  await shown.mouse.click(web.x, web.y);
+  await expect.poll(() => requests).toContain("https://example.com/talk");
+  expect(requests).toHaveLength(1);
+  requests.length = 0;
+  await atStop(shown, 0, 0);
+  const toSlide = await onLink(shown, "stop");
+  await shown.mouse.click(toSlide.x, toSlide.y);
   await atStop(shown, 1, 0);
   await expect.poll(() => colours(shown)).toContain(COLORS.second);
   expect(await colours(shown)).not.toContain(COLORS.built);

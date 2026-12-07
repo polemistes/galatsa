@@ -472,7 +472,8 @@ export class Presentation {
 
   /**
    * Follows a link to a stop (docs/adr/0057): to its step in the route
-   * being played, the first where it comes more than once, as `goTo` jumps;
+   * being played, the first where it comes more than once, along its
+   * transition, with none of its builds shown, as the route arrives there;
    * to a stop the route does not visit, as a detour, the way it shows it.
    * False where there is no such stop, or it shows nothing.
    */
@@ -480,7 +481,7 @@ export class Presentation {
     this.#settle();
     const index = this.#steps.findIndex((step) => step.stop === stop);
     if (index >= 0) {
-      this.goTo(index);
+      this.#travel(index, 0);
       return true;
     }
     const record = Object.hasOwn(this.#sr.stops, stop) ? this.#sr.stops[stop] : undefined;

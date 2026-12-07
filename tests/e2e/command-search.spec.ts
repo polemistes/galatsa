@@ -328,7 +328,7 @@ async function stubSavePicker(page: Page): Promise<() => Promise<number>> {
   return () => page.evaluate(() => (window as { saveAsked?: number }).saveAsked ?? 0);
 }
 
-test("Ctrl+S and Ctrl+K work from a field of the panel and from a text being edited", async ({
+test("Ctrl+S and Ctrl+K work from a field of the panel; in a text being edited, Ctrl+K makes a link", async ({
   page,
 }) => {
   await open(page);
@@ -367,7 +367,13 @@ test("Ctrl+S and Ctrl+K work from a field of the panel and from a text being edi
   await expect(editing).toBeFocused();
   await page.keyboard.press("Control+s");
   await expect.poll(asked).toBe(3);
+  // Ctrl+K there makes a link (docs/adr/0057); the toolbar's button still
+  // opens the command search.
   await page.keyboard.press("Control+k");
+  await expect(page.locator('[data-panel="galatsa.text/link"]')).toBeVisible();
+  await expect(search(page)).toBeHidden();
+  await editing.focus();
+  await page.locator('.galatsa-toolbar button[data-id="editor.shell/search"]').click();
   await expect(search(page)).toBeVisible();
   // Only what runs while the text is edited: no tools, no Group.
   await page.keyboard.type("rectangle");

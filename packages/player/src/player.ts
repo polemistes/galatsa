@@ -109,7 +109,8 @@ font:14px/1.4 system-ui,sans-serif;outline:none;overflow:hidden;touch-action:non
 user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .gp-mirror{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
 white-space:pre-wrap;pointer-events:none}
-.galatsa-player.gp-idle,.galatsa-player.gp-pointing .gp-stage{cursor:none}
+.gp-stage.gp-link{cursor:pointer}
+.galatsa-player.gp-idle,.galatsa-player.gp-idle .gp-stage,.galatsa-player.gp-pointing .gp-stage{cursor:none}
 .gp-stage,.gp-blank{position:absolute;inset:0}
 .gp-fade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .gp-blank{background:#000}
@@ -1091,7 +1092,7 @@ function start(
       hover = point(e);
       // A hand over a link: a click there goes to it.
       if (pointers.size === 0)
-        surface.style.cursor = !laser && linkAt(hover) !== null ? "pointer" : "";
+        surface.classList.toggle("gp-link", !laser && linkAt(hover) !== null);
     }
     showDot(e);
     const last = pointers.get(e.pointerId);
