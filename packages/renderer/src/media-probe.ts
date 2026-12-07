@@ -71,9 +71,8 @@ export async function probeMedia(
   // From here on the file plays: what goes wrong only costs the still
   // picture or the size.
   try {
-    // A video can give its first data before its picture's size (WebM in
-    // WebKit on macOS, it seems). One with no picture at all (a WebM of
-    // sound only) waits the whole time.
+    // A video can give its first data before its picture's size. One with
+    // no picture at all (a WebM of sound only) waits the whole time.
     if (el instanceof HTMLVideoElement) await sized(el, SIZE_WAIT_MS);
     const duration = Number.isFinite(el.duration) ? el.duration : undefined;
     if (
@@ -124,13 +123,36 @@ export async function probeMedia(
 /** How long a video that plays may take to give its picture's size. */
 const SIZE_WAIT_MS = 3_000;
 
-/** Waits until a video knows its picture's size and has it, or the time runs out. */
+/**
+ * Waits until a video knows its picture's size and has the picture, or the
+ * time runs out. First by itself; then a seek, which decodes a picture; then
+ * a moment of playing, muted (WebKit on macOS gives a WebM's size only once
+ * it plays). It is left paused, wherever it got to.
+ */
 async function sized(el: HTMLVideoElement, ms: number): Promise<void> {
   const end = Date.now() + ms;
-  while (!(el.videoWidth > 0 && el.videoHeight > 0 && el.readyState >= 2)) {
-    if (Date.now() >= end || el.error !== null) return;
-    await new Promise((done) => setTimeout(done, 50));
+  const has = (): boolean =>
+    el.videoWidth > 0 && el.videoHeight > 0 && el.readyState >= 2;
+  const wait = async (until: number): Promise<boolean> => {
+    while (!has()) {
+      if (Date.now() >= Math.min(until, end) || el.error !== null) return false;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    return true;
+  };
+  if (await wait(Date.now() + ms / 6)) return;
+  const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+  if (duration > 0) {
+    el.currentTime = Math.min(0.04, duration / 2);
+    if (await wait(Date.now() + ms / 3)) return;
   }
+  try {
+    await el.play();
+  } catch {
+    return;
+  }
+  await wait(end);
+  el.pause();
 }
 
 /** Lets go of a media element and its file. */
