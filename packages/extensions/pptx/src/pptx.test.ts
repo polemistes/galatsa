@@ -986,14 +986,13 @@ describe("shapes", () => {
       angle: 180,
     });
     expect(gradient!.data["stroke"]).toBe("#000000");
+    // A dashed line is dashed (docs/adr/0059), and nothing is told of it.
+    expect(gradient!.data["strokeDash"]).toBe("dash");
+    expect(styled!.data["strokeDash"]).toBe("solid");
     expect(bare!.data["fill"]).toBe(null);
     expect(bare!.data["stroke"]).toBe(null);
-    expect(keys(notices)).toEqual(
-      expect.arrayContaining([
-        "notice.left-out.gradient-stops",
-        "notice.left-out.dashes",
-      ]),
-    );
+    expect(keys(notices)).toContain("notice.left-out.gradient-stops");
+    expect(keys(notices)).not.toContain("notice.left-out.dashes");
   });
 
   it("draws lines as lines and arrows, and bent connectors as free shapes with their heads", async () => {
