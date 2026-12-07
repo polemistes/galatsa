@@ -373,6 +373,11 @@ await check("pptx", (data) =>
   plain("pptx", data),
 );
 
+await check("media", (data) =>
+  // Videos in the app's web view (docs/adr/0064): which formats play is told.
+  plain("media", data),
+);
+
 if (failures.length > 0) {
   console.error(`Failed: ${failures.join(", ")}`);
   process.exit(1);

@@ -16,8 +16,8 @@ export default {
   "set.step": "playing change",
   "toggle-play": "Play or pause",
   "toggle-play.description": "Plays the selected video or sound, or pauses it",
-  stop: "Stop",
-  "stop.description": "Stops playing and shows the still picture again",
+  stop: "End playing",
+  "stop.description": "Ends playing and shows the still picture again",
   play: "Start",
   "play.arrival": "When the slide is reached",
   "play.click": "On click",
@@ -40,7 +40,7 @@ export default {
   "file-type.flac": "FLAC sound",
   "notice.not-media": "“{name}” is not a video or sound the program knows.",
   "notice.unplayable":
-    "This machine cannot play “{name}”. It is inserted, but shows its still picture only. Saved as MP4 with H.264 it plays almost everywhere.",
+    "This machine cannot play “{name}”. It is inserted, with a message where it stands. Saved as MP4 with H.264 it plays almost everywhere.",
   "notice.not-everywhere":
     "“{name}” plays here, but perhaps not on every machine ({format}). MP4 with H.264 plays almost everywhere.",
 } satisfies Record<keyof typeof nb, string>;

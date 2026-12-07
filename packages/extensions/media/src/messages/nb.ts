@@ -15,8 +15,8 @@ export default {
   "toggle-play": "Spill av eller pause",
   "toggle-play.description":
     "Spiller av den valgte videoen eller lyden, eller setter den på pause",
-  stop: "Stopp",
-  "stop.description": "Stopper avspillinga og viser stillbildet igjen",
+  stop: "Avslutt avspilling",
+  "stop.description": "Avslutter avspillinga og viser stillbildet igjen",
   play: "Start",
   "play.arrival": "Når bildet nås",
   "play.click": "Ved klikk",
@@ -39,7 +39,7 @@ export default {
   "file-type.flac": "FLAC-lyd",
   "notice.not-media": "«{name}» er ikke en video eller lyd programmet kjenner.",
   "notice.unplayable":
-    "«{name}» kan ikke spilles på denne maskina. Den er satt inn, men viser bare stillbildet. Lagre den som MP4 med H.264, så spilles den nesten overalt.",
+    "«{name}» kan ikke spilles på denne maskina. Den er satt inn, med en melding der den står. Lagre den som MP4 med H.264, så spilles den nesten overalt.",
   "notice.not-everywhere":
     "«{name}» spilles her, men kanskje ikke på alle maskiner ({format}). MP4 med H.264 spilles nesten overalt.",
 };

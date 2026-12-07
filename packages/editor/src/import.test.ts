@@ -323,3 +323,48 @@ describe("pasting images from elsewhere", () => {
     });
   });
 });
+
+describe("videos and sounds in the store (docs/adr/0064)", () => {
+  it("take the size the browser shows, keep the still picture as reduced versions, and say whether they play", async () => {
+    const access = memoryAccess();
+    const natural: { width: number; height: number }[] = [];
+    const store = sessionAssetStore(
+      access,
+      async (blob, size) => {
+        natural.push(size);
+        return fakePreviews(blob, size);
+      },
+      undefined,
+      // A phone's video: the header says 1920 by 1080, the browser shows it turned.
+      async () => ({
+        playable: true,
+        width: 1080,
+        height: 1920,
+        duration: 3,
+        still: new Blob([new Uint8Array([1])], { type: "image/png" }),
+      }),
+    );
+    const put = await store.put(new Uint8Array([9, 9, 9]), {
+      mediaType: "video/mp4",
+      width: 1920,
+      height: 1080,
+    });
+    expect(put.info).toMatchObject({ width: 1080, height: 1920, byteLength: 3 });
+    expect(put.media).toEqual({ playable: true });
+    expect(natural).toEqual([{ width: 1080, height: 1920 }]);
+    expect((await access.previewFacts(put.id)).length).toBeGreaterThan(0);
+
+    // One this machine does not play: the header's size, no still picture.
+    const none = sessionAssetStore(access, fakePreviews, undefined, async () => ({
+      playable: false,
+    }));
+    const other = await none.put(new Uint8Array([8]), {
+      mediaType: "video/webm",
+      width: 640,
+      height: 360,
+    });
+    expect(other.info).toMatchObject({ width: 640, height: 360 });
+    expect(other.media).toEqual({ playable: false });
+    expect(await access.previewFacts(other.id)).toEqual([]);
+  });
+});

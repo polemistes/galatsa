@@ -144,7 +144,8 @@ interface ImagePart {
  *   original where the copy would not be smaller. Where the host cannot make
  *   copies, the original if it is within the side, else the stored versions.
  *
- * SVG goes as it is (drawn sharp at any size).
+ * SVG goes as it is (drawn sharp at any size). A video goes as its stored
+ * still pictures only.
  */
 export async function imagePartsFor(
   snapshot: DocumentSnapshot,
@@ -157,6 +158,31 @@ export async function imagePartsFor(
       ? snapshot.assets[asset]
       : undefined;
     if (info === undefined || info.external !== undefined) continue;
+    // A video goes as its still picture, the reduced versions stored beside
+    // it (docs/adr/0064); the video itself is not in the page yet (F3-09b).
+    if (info.mediaType.startsWith("video/")) {
+      let stills: readonly AssetVersion[];
+      try {
+        stills = (await assets.versions?.(asset)) ?? [];
+      } catch {
+        stills = [];
+      }
+      for (const version of [...stills]
+        .filter(
+          (v) => IMAGE_MEDIA_TYPES.includes(v.mediaType) && v.width >= 1 && v.height >= 1,
+        )
+        .sort((a, b) => a.width - b.width))
+        out.push({
+          asset,
+          source: { kind: "version", version },
+          level: {
+            mediaType: version.mediaType,
+            width: version.width,
+            height: version.height,
+          },
+        });
+      continue;
+    }
     if (!IMAGE_MEDIA_TYPES.includes(info.mediaType)) continue;
     const { width, height } = info;
     if (

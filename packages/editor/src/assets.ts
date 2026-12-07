@@ -195,7 +195,7 @@ export function sessionAssetStore(
 
 /**
  * A video or a sound that was stored: whether this machine plays it, its
- * picture's size where the header did not give it, and a video's still
+ * picture's size as the browser shows it, and a video's still
  * picture, kept as reduced versions of the video asset (docs/adr/0064), so
  * the video is drawn before its file is opened. Never throws.
  */
@@ -215,12 +215,11 @@ async function putMedia(
   } catch {
     // Counted as a file this machine does not play.
   }
+  // The size the browser shows goes before the header's: a video filmed on
+  // its side (a phone's) has its turn in the header's matrix, and the
+  // browser shows it turned.
   let facts = given;
-  if (
-    (facts.width === undefined || facts.height === undefined) &&
-    probed.width !== undefined &&
-    probed.height !== undefined
-  )
+  if (probed.width !== undefined && probed.height !== undefined)
     facts = { ...facts, width: probed.width, height: probed.height };
   const { width, height } = facts;
   if (probed.still !== undefined && width !== undefined && height !== undefined) {

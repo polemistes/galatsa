@@ -49,9 +49,9 @@ import {
   type MediaModel,
 } from "./index.ts";
 
-const FIXTURES = new URL("../../../../tests/e2e/fixtures/media/", import.meta.url);
+const FIXTURES = new URL("./fixtures/", import.meta.url);
 const fixture = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(new URL(name, FIXTURES)));
+  new Uint8Array(readFileSync(new URL(`${name}.head`, FIXTURES)));
 
 const ASSET = `sha256-${"a".repeat(64)}` as AssetId;
 const OTHER = `sha256-${"b".repeat(64)}` as AssetId;

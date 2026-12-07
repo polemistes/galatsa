@@ -37,6 +37,9 @@
 // - pptx: a PowerPoint file of two slides imported (docs/adr/0055) is two
 //   frames with their titles and a path through them with the notes: the
 //   reader, loaded on first use, runs under the app's rules.
+// - media: a video in WebM and one in MP4 imported (docs/adr/0064); which
+//   of them the machine plays is told, and one that plays has its still
+//   picture and plays on the canvas.
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
@@ -558,6 +561,136 @@ async function pptx(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
+/**
+ * Two videos of one second, 400 by 226 (large enough for a still picture),
+ * blue with a red quarter, made with FFmpeg from its colour source (so ours):
+ * VP8 in WebM and H.264 in MP4, the two formats docs/adr/0064 recommends.
+ *
+ *   ffmpeg -f lavfi -i "color=c=0x2563eb:size=400x226:rate=10:duration=1,drawbox=x=0:y=0:w=200:h=113:color=0xdc2626:t=fill" -c:v libvpx -b:v 20k -an tiny.webm
+ *   ffmpeg -f lavfi -i "color=…same…" -c:v libx264 -pix_fmt yuv420p -profile:v baseline -an -movflags +faststart tiny.mp4
+ */
+const TINY_VIDEOS = {
+  webm: {
+    type: "video/webm",
+    base64:
+      "GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAARKEU2bdLpNu4tTq4QVSalmU6yBoU" +
+      "27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggE1TbuMU6uEHFO7a1OsggQ07AEAAAAAAABZAAAAAAAAAAAAAAAAAAAA" +
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+      "AAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjMuMTYuMTAwV0GNTGF2ZjYzLjE2LjEwMESJiECPQAAAAAAAFlSua9iu" +
+      "AQAAAAAAAE/XgQFzxYgE6/1lefEGXJyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhAX14QDgkbCCAZC6geKagQJVsI" +
+      "RVuYEBVe6BAOwBAAAAAAAAAgAAElTDZ/xzc6BjwIBnyJpFo4dFTkNPREVSRIeNTGF2ZjYzLjE2LjEwMHNz1mPAi2PF" +
+      "iATr/WV58QZcZ8ihRaOHRU5DT0RFUkSHlExhdmM2My4yNC4xMDAgbGlidnB4Z8ihRaOIRFVSQVRJT05Eh5MwMDowMD" +
+      "owMS4wMDAwMDAwMDAAH0O2dUJ454EAo0E2gQAAgPAbAJ0BKpAB4gAABwiFhYiFhIgCAgLElQv4D+EHKVMR4D+DX6c7" +
+      "iBagf4D+AOKA/wH2/7sB/gIZcqe5D32yYie5D32ych77ZOQ+IDKgWS7Xi5OQ99tIJfS7Xi5OQ99snKHebXi5OQ99sn" +
+      "IfEBlQLJdrxcnIe+2kEvpdrxcnIe+2TlDvNrxcnCkQK430jO6lIrNwT1HIrxrJP6e2TkPfbJyHvtk5D32ych77ZOQ9" +
+      "9snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvtk5D32ych77ZOQ99snIe+2TkPfbJyHvrA/vrDYrncP9" +
+      "2e9dZZWXtT4cTxr6U1o34cr7VNI1lc53TZN7GfGqgoX9YY6f2gedw1lrajhkKcSCJ3RRn4I6DjQADwxhTCm8gAAKOk" +
+      "gQBkAJEDAA8R/AAYABhYL/QXb3/8DCRAgAFX+R1L2ITHxpAAo6WBAMgAMQMADxAQABgAGFgv9AAIgAQCB8b0KEAmPj" +
+      "ehQMIF5AAAo6GBASwAMQMADxAQABgAGFgv5+gIgAEBsYz1g2t5zneMOACjoIEBkAARAwAPEBAAGAAYWC/0AAiABAIH" +
+      "xvRNhOP+RrAAo6CBAfQAEQMADxAQABgAGFgv9AAIgAQCB8b0TYTj/kawAKOggQJYABEDAA8QEAAYABhYL/QACIAEAg" +
+      "fG9E2E4/5GsACjoIECvAARAwAPEBAUYABhYL/QACIAEAgfG9E2E4/5GsAAo6CBAyAAEQMADxAQABgAGFgv9AAIgAQC" +
+      "B8b0TYTj/kawAKOggQOEABEDAA8QEAAYABhYL/QACIAEAgfG9E2E4/5GsAAcU7trkbuPs4EAt4r3gQHxggG28IED",
+  },
+  mp4: {
+    type: "video/mp4",
+    base64:
+      "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAANObW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+" +
+      "gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAA" +
+      "AAAAAAAAAAAAAAAAAgAAAnh0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAA" +
+      "AAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAZAAAADiAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAA" +
+      "AAEAAAPoAAAAAAABAAAAAAHwbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAA" +
+      "AAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABm21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5m" +
+      "AAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAVtzdGJsAAAAu3N0c2QAAAAAAAAAAQAAAKthdmMxAAAAAAAAAA" +
+      "EAAAAAAAAAAAAAAAAAAAAAAZAA4gBIAAAASAAAAAAAAAABFUxhdmM2My4yNC4xMDAgbGlieDI2NAAAAAAAAAAAAAAA" +
+      "GP//AAAAMWF2Y0MBQsAM/+EAGWdCwAzZAZH/iMBEAAADAAQAAAMAUDxQqSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAA" +
+      "EAAAAUYnRydAAAAAAAACPwAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAKAAAEAAAAABRzdHNzAAAAAAAAAAEAAAABAAAA" +
+      "HHN0c2MAAAAAAAAAAQAAAAEAAAAKAAAAAQAAADxzdHN6AAAAAAAAAAAAAAAKAAAEDAAAABoAAAALAAAACwAAAAsAAA" +
+      "ALAAAACwAAAAsAAAALAAAACwAAABRzdGNvAAAAAAAAAAEAAAN+AAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAA" +
+      "AAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2My4xNi4xMD" +
+      "AAAAAIZnJlZQAABIZtZGF0AAACcQYF//9t3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NSByMzIyMiBiMzU2" +
+      "MDVhIC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyNSAtIGh0dHA6Ly93d3cudmlkZW" +
+      "9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4" +
+      "MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPT" +
+      "E2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEg" +
+      "Y2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTcgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG" +
+      "5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZy" +
+      "YW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49MTAgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD" +
+      "0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4" +
+      "PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAGTZYiED/EYoAAk0xwABEzjgACexJycnJycnJ" +
+      "ycnJycRBMDq4gAAgSgACAREAAEDQAAQGYiCcUAAnRwycnJycnJycnJycnXXXXXXXXXXXXT09dddddddddddddddddd" +
+      "dddddPT1111111111111111111111109PXXXXXXXXXXXXXXXXXXXXXXXT09dddddddddddddddddddddddPT111111" +
+      "1111111111111111109PXXXXXXXXXXXFQSCmIAATAAEEhCAAFgABBnQHAEOfLDgCHPl+BwAgwqWHACDCpftVa2tra2" +
+      "tra2traxaPCABEawIACFcTA4AEDBEvwOAATAKHy+ofrrrrrrrrrrrrFAAJV1111111111111111111111111111111" +
+      "111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111" +
+      "11111111111111111111111111111111111111111111111111114AAAABZBmjgf4CXP5/P5/P5/P5/P5/P5+A1oAA" +
+      "AAB0GaVAf4BeIAAAAHQZpgP8AvEAAAAAdBmoA/wC8QAAAAB0GaoD/ALxAAAAAHQZrAP8AvEAAAAAdBmuA/wC8QAAAA" +
+      "B0GbADvALxAAAAAHQZsgN8AvEA==",
+  },
+} as const;
+
+/**
+ * Videos in the app's web view (docs/adr/0064): each format comes in, and
+ * says whether this machine plays it; one that plays gets its still picture
+ * and plays on the canvas, its pictures drawn. Which formats play is told:
+ * the engine's media framework decides it (GStreamer's plugins on Linux).
+ */
+async function media(app: EditorApp): Promise<Record<string, unknown>> {
+  if (app.state.editor === null) await app.newPresentation();
+  const editor = await until(() => app.state.editor);
+  const doc = await until(() => app.state.document);
+  const out: Record<string, unknown> = {};
+  let ok = true;
+  let played = 0;
+  for (const [name, video] of Object.entries(TINY_VIDEOS)) {
+    const bytes = Uint8Array.from(atob(video.base64), (c) => c.charCodeAt(0));
+    const before = new Set(editor.live.ids());
+    const pasted = await editor.importFiles([
+      new File([bytes], `tiny.${name}`, { type: video.type }),
+    ]);
+    const id = [...editor.live.ids()].find(
+      (i) => !before.has(i) && editor.scene.element(i)?.type === "galatsa.media/video",
+    );
+    if (!pasted || id === undefined) {
+      out[name] = { imported: false, notice: editor.notice?.message ?? null };
+      ok = false;
+      continue;
+    }
+    type AssetId = Parameters<typeof doc.session.previewFacts>[0];
+    const asset = editor.scene.element(id)!.data["asset"] as AssetId;
+    const stills = (await doc.session.previewFacts(asset)).length;
+    let state: string | undefined;
+    try {
+      state = await until(() => {
+        const s = editor.media.state(id);
+        return s === undefined || s === "loading" ? null : s;
+      }, 20_000);
+    } catch {
+      state = editor.media.state(id) ?? "none";
+    }
+    const found: Record<string, unknown> = { state, stills };
+    if (state === "paused") {
+      editor.services.selection.set([id]);
+      const frames = editor.renderer.stats.frames;
+      editor.run("galatsa.media/toggle-play");
+      let playing = false;
+      try {
+        await until(() => (editor.media.state(id) === "playing" ? true : null), 10_000);
+        playing = true;
+      } catch {
+        // Told below.
+      }
+      await new Promise((done) => setTimeout(done, 500));
+      found["playing"] = playing;
+      found["drawn"] = editor.renderer.stats.frames - frames;
+      editor.run("galatsa.media/stop");
+      if (playing && stills > 0) played += 1;
+      else ok = false;
+    }
+    out[name] = found;
+  }
+  return { ok, played, ...out };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   document.addEventListener("securitypolicyviolation", (event) => {
     refused.push(`${event.effectiveDirective} ${event.blockedURI}`);
@@ -582,6 +715,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "pptx":
         await report(await pptx(app));
+        return;
+      case "media":
+        await report(await media(app));
         return;
       case "mode-kept": {
         if (app.state.editor === null) await app.newPresentation();
