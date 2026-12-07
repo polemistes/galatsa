@@ -18,6 +18,7 @@ import {
   readFrameLook,
   fontIdOf,
   readDocumentFont,
+  dashStyle,
   readPalette,
   resolveColor,
   resolveFill,
@@ -617,7 +618,14 @@ export class CanvasRenderer {
                 state,
                 outline,
                 m,
-                { kind: "stroke", style: { color: look.stroke, width: stroke.width } },
+                {
+                  kind: "stroke",
+                  style: {
+                    color: look.stroke,
+                    width: stroke.width,
+                    ...dashStyle(look.strokeDash, stroke.width),
+                  },
+                },
                 view,
               );
           }

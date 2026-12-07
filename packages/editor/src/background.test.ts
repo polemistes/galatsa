@@ -47,6 +47,7 @@ import {
 import { menuEntries, openContextMenu, type MenuClipboard } from "./context-menu.ts";
 import type { Editor } from "./editor.ts";
 import { loadExtensions } from "./extensions.ts";
+import { elementsReading } from "./scene-source.ts";
 import { drag, pointer, testEditor, testI18n } from "./test-support.ts";
 
 const editors: Editor[] = [];
@@ -211,6 +212,100 @@ describe("the palette", () => {
       get(k: string): unknown;
     };
     expect(data.get("fill")).toBe(DEFAULT_PALETTE[2]);
+  });
+});
+
+describe("colours that follow the palette (docs/adr/0059)", () => {
+  const setFrame = BASICS.setFrame;
+
+  it("keep their place in the palette when it changes, and everything is drawn again", () => {
+    const editor = make();
+    const shape = rect(editor, 0, 0, 10, 10);
+    const frame = must<ElementId>(editor, INSERT_FRAME, { x: 50, y: 0, w: 400, h: 300 });
+    must(editor, "examples.shape/set-style", {
+      ids: [shape],
+      key: "fill",
+      value: "palette:2",
+    });
+    must(editor, setFrame, { ids: [frame], key: "style", value: "rect" });
+    must(editor, setFrame, {
+      ids: [frame],
+      key: "fill",
+      value: {
+        kind: "pattern",
+        pattern: "grid",
+        color: "palette:2",
+        background: "#ffffff",
+        scale: 10,
+        angle: 0,
+      },
+    });
+    must(editor, setFrame, { ids: [frame], key: "stroke", value: "palette:4/80" });
+    must(editor, setFrame, { ids: [frame], key: "strokeDash", value: "dot" });
+    // Every element is drawn again when a colour of the palette changes,
+    // the frame too, though no type says it reads the palette.
+    const reading = elementsReading(editor.doc, editor.live, editor.host, [
+      paletteSetting(2),
+    ]);
+    expect(reading).toEqual(expect.arrayContaining([shape, frame]));
+    const steps = editor.undo.undoStack.length;
+    must(editor, SET_PALETTE_COLOR, { index: 2, color: "#000000" });
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    const data = (id: ElementId) =>
+      (roots(editor.doc).elements.get(id)!.get("data") as Y.Map<unknown>).toJSON();
+    expect(data(shape)["fill"]).toBe("palette:2");
+    expect(data(frame)).toMatchObject({
+      fill: { color: "palette:2" },
+      stroke: "palette:4/80",
+      strokeDash: "dot",
+    });
+    // Other settings draw only what reads them.
+    expect(
+      elementsReading(editor.doc, editor.live, editor.host, ["core.something"]),
+    ).toEqual([]);
+  });
+
+  it("are kept with a change of the palette made at the same time by another user", () => {
+    const editor = make();
+    const shape = rect(editor, 0, 0, 10, 10);
+    const other = new Y.Doc();
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(editor.doc));
+    // Another user changes colour 2 while this one fills the shape with it.
+    setSetting(other, paletteSetting(2), "#222222");
+    must(editor, "examples.shape/set-style", {
+      ids: [shape],
+      key: "fill",
+      value: "palette:2",
+    });
+    Y.applyUpdate(editor.doc, Y.encodeStateAsUpdate(other));
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(editor.doc));
+    for (const doc of [editor.doc, other]) {
+      expect(documentPalette(doc)[2]).toBe("#222222");
+      expect(
+        (roots(doc).elements.get(shape)!.get("data") as Y.Map<unknown>).get("fill"),
+      ).toBe("palette:2");
+    }
+  });
+
+  it("may be the canvas's background, which is never a pattern", () => {
+    const editor = make();
+    must(editor, SET_BACKGROUND, { fill: "palette:1" });
+    expect(editor.background).toBe("palette:1");
+    expect(
+      editor.run(SET_BACKGROUND, {
+        fill: {
+          kind: "pattern",
+          pattern: "dots",
+          color: "#000000",
+          background: null,
+          scale: 8,
+          angle: 0,
+        },
+      }),
+    ).toMatchObject({ ok: false, reason: "disabled" });
+    expect(editor.run(SET_BACKGROUND, { fill: "palette:8" })).toMatchObject({
+      ok: false,
+    });
   });
 });
 

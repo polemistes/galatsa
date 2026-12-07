@@ -2,8 +2,8 @@
 
 // The colour picker's workings (docs/adr/0021): colours to and from hue,
 // saturation and value, typed colour codes, the square's keys, switching
-// between one colour and the gradients, the colour edited at each end, and
-// where the panel stands.
+// between one colour, the gradients and the patterns, the colour edited at
+// each end, colours of the palette, and where the panel stands.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -23,7 +23,15 @@ import {
   withAngle,
   withColor,
   withMode,
+  withPattern,
+  withScale,
+  withoutBackground,
+  followed,
+  DEFAULT_PATTERN_ANGLE,
+  PATTERN_SCALE_MAX,
+  PATTERN_SCALE_MIN,
 } from "./color-picker.ts";
+import { DEFAULT_PATTERN_SCALE } from "@galatsa/extension-api";
 
 describe("colours", () => {
   it("go to hue, saturation and value and back unchanged", () => {
@@ -115,6 +123,72 @@ describe("fills in the picker", () => {
     expect(withColor("#000000", "to", "#ff0000")).toBe("#ff0000");
     expect(withColor(null, "from", "#ff0000")).toBe("#ff0000");
     expect(colorAt(null, "from")).toBeNull();
+  });
+  it("become patterns and back, keeping their colours (docs/adr/0059)", () => {
+    const pattern = withMode("#2563eb", "pattern");
+    expect(pattern).toEqual({
+      kind: "pattern",
+      pattern: "stripes",
+      color: "#2563eb",
+      background: "#ffffff",
+      scale: DEFAULT_PATTERN_SCALE,
+      angle: DEFAULT_PATTERN_ANGLE,
+    });
+    expect(modeOf(pattern)).toBe("pattern");
+    // A gradient's two colours are the pattern's, and back.
+    const gradient = {
+      kind: "linear",
+      from: "#000000",
+      to: "#ff0000",
+      angle: 90,
+    } as const;
+    expect(withMode(gradient, "pattern")).toMatchObject({
+      color: "#000000",
+      background: "#ff0000",
+    });
+    expect(withMode(pattern, "radial")).toEqual({
+      kind: "radial",
+      from: "#2563eb",
+      to: "#ffffff",
+    });
+    expect(withMode(pattern, "solid")).toBe("#2563eb");
+    // Without a background, the gradient's other end stands apart.
+    const bare = withoutBackground(pattern);
+    expect(bare).toMatchObject({ background: null });
+    expect(withMode(bare, "linear")).toMatchObject({ from: "#2563eb", to: "#ffffff" });
+    expect(withoutBackground("#000000")).toBe("#000000");
+  });
+
+  it("edit a pattern's colour and background, kind, angle and spacing", () => {
+    const pattern = withMode("#000000", "pattern");
+    if (typeof pattern === "string" || pattern.kind !== "pattern") throw new Error();
+    expect(colorAt(pattern, "from")).toBe("#000000");
+    expect(colorAt(pattern, "to")).toBe("#ffffff");
+    expect(withColor(pattern, "to", "palette:3")).toMatchObject({
+      background: "palette:3",
+    });
+    expect(withColor(pattern, "from", "#ff0000")).toMatchObject({ color: "#ff0000" });
+    expect(colorAt(withoutBackground(pattern), "to")).toBeNull();
+    expect(withPattern(pattern, "dots").pattern).toBe("dots");
+    expect(withAngle(pattern, -90).angle).toBe(270);
+    expect(withScale(pattern, 7.25).scale).toBe(7.3);
+    expect(withScale(pattern, 0).scale).toBe(PATTERN_SCALE_MIN);
+    expect(withScale(pattern, 1e9).scale).toBe(PATTERN_SCALE_MAX);
+    expect(withScale(pattern, NaN)).toBe(pattern);
+  });
+
+  it("tell the colour of the palette a colour follows, and the colour it stands for", () => {
+    const palette = ["#000000", "#ffffff", "#2563eb"];
+    expect(followed("palette:2", palette)).toEqual({ index: 2, color: "#2563eb" });
+    expect(followed("palette:2/80", palette)).toEqual({ index: 2, color: "#2563eb80" });
+    expect(followed("#2563eb", palette)).toBeNull();
+    expect(followed(null, palette)).toBeNull();
+    // A gradient made from a colour of the palette keeps following it, and
+    // its other end stands apart from the colour it stands for.
+    expect(withMode("palette:1", "linear", palette)).toMatchObject({
+      from: "palette:1",
+      to: "#1e293b",
+    });
   });
 });
 

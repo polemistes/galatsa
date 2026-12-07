@@ -17,16 +17,24 @@ import {
   type Rect,
 } from "@galatsa/core";
 import {
+  DEFAULT_PALETTE,
   EXTENSION_API_VERSION,
   IDENTITY_MATRIX,
+  NO_SETTINGS,
   composeColorMatrix,
   defineElementView,
   defineViewExtension,
-  isFillColor,
+  isColorValue,
   isIdentityMatrix,
+  isPaletteColor,
   messageKey,
+  paletteSetting,
+  readPalette,
+  resolveColor,
   type ColorMatrix,
+  type ColorValue,
   type DataReport,
+  type DocumentSettings,
   type FillColor,
   type ImageState,
   type Label,
@@ -69,8 +77,9 @@ export type ImageFilter = (typeof IMAGE_FILTERS)[number];
  * - `brightness`, `contrast`, `saturation`: -1 to 1, 0 unchanged (since
  *   F3-05, docs/adr/0051). Default 0.
  * - `filter`: "none", "grayscale" or "sepia". Default "none".
- * - `tint`: a colour ("#rrggbb" or "#rrggbbaa", the alpha its strength) the
- *   image is coloured in, or null. Default null.
+ * - `tint`: a colour ("#rrggbb" or "#rrggbbaa", the alpha its strength, or a
+ *   colour of the palette, "palette:<n>", docs/adr/0059) the image is
+ *   coloured in, or null. Default null.
  * - `mask`: the name of a shape kind whose outline the image is clipped to,
  *   or null. Default null.
  * - `maskRadius`: the corner rounding of a mask kind with corners, as a part
@@ -85,7 +94,9 @@ export interface ImageModel {
   readonly saturation: number;
   /** A filter of a later version is read as "none". */
   readonly filter: ImageFilter;
-  readonly tint: FillColor | null;
+  readonly tint: ColorValue | null;
+  /** The document's palette, where the tint is a colour of it (docs/adr/0059). */
+  readonly palette?: readonly FillColor[];
   /**
    * The kind name as stored: a kind this version does not have (a later
    * version's), or one that is not closed, is drawn as a rectangle.
@@ -132,7 +143,11 @@ function own(data: ElementData, key: string): unknown {
  * opacity outside 0 to 1 is drawn as the nearest value in range (lenient for
  * growth, docs/adr/0005 section 3.2). Values of the wrong form are reported.
  */
-export function readImage(data: ElementData, report: DataReport): ImageModel {
+export function readImage(
+  data: ElementData,
+  report: DataReport,
+  settings: DocumentSettings = NO_SETTINGS,
+): ImageModel {
   const asset = own(data, "asset");
   const isAsset = typeof asset === "string" && ASSET_ID_PATTERN.test(asset);
   if (asset !== undefined && !isAsset)
@@ -156,7 +171,7 @@ export function readImage(data: ElementData, report: DataReport): ImageModel {
   if (filter !== undefined && typeof filter !== "string")
     report("filter", "must be a filter name, read as none");
   const tint = own(data, "tint");
-  if (tint !== undefined && tint !== null && !isFillColor(tint))
+  if (tint !== undefined && tint !== null && !isColorValue(tint))
     report("tint", "must be a colour or null, read as null");
   const mask = own(data, "mask");
   const isMask = typeof mask === "string" && KIND_PATTERN.test(mask);
@@ -179,7 +194,8 @@ export function readImage(data: ElementData, report: DataReport): ImageModel {
     filter: (IMAGE_FILTERS as readonly unknown[]).includes(filter)
       ? (filter as ImageFilter)
       : "none",
-    tint: isFillColor(tint) ? tint : null,
+    tint: isColorValue(tint) ? tint : null,
+    ...(isPaletteColor(tint) ? { palette: readPalette(settings) } : {}),
     mask: isMask ? mask : null,
     maskRadius,
   };
@@ -263,7 +279,10 @@ export function tintMatrix(color: FillColor): number[] {
 
 /** The colour matrix of an image's adjustments; null when they change nothing. */
 export function adjustmentMatrix(
-  model: Pick<ImageModel, "brightness" | "contrast" | "saturation" | "filter" | "tint">,
+  model: Pick<
+    ImageModel,
+    "brightness" | "contrast" | "saturation" | "filter" | "tint" | "palette"
+  >,
 ): ColorMatrix | null {
   let m: ColorMatrix = IDENTITY_MATRIX;
   if (model.brightness !== 0)
@@ -273,7 +292,11 @@ export function adjustmentMatrix(
     m = composeColorMatrix(m, saturationMatrix(model.saturation));
   if (model.filter === "grayscale") m = composeColorMatrix(m, saturationMatrix(-1));
   if (model.filter === "sepia") m = composeColorMatrix(m, SEPIA_MATRIX);
-  if (model.tint !== null) m = composeColorMatrix(m, tintMatrix(model.tint));
+  if (model.tint !== null)
+    m = composeColorMatrix(
+      m,
+      tintMatrix(resolveColor(model.tint, model.palette ?? DEFAULT_PALETTE)),
+    );
   return isIdentityMatrix(m) ? null : m;
 }
 
@@ -309,11 +332,17 @@ export function maskOf(
   };
 }
 
+/** The settings of the palette's colours: "core.palette.0" and on. */
+const PALETTE_SETTINGS = paletteSetting(0).slice(0, -1);
+
 export const imageView = defineElementView<ImageModel>({
   name: "image",
   label: imageLabel("name"),
   typeVersion: 1,
-  read: (data, _typeVersion, report) => readImage(data, report),
+  read: (data, _typeVersion, report, settings) => readImage(data, report, settings),
+  // A tint of the palette's colours is drawn in the palette's colour now.
+  settings: [PALETTE_SETTINGS],
+  settingsOf: (model) => (isPaletteColor(model.tint) ? [PALETTE_SETTINGS] : []),
   assets: (model) => (model.asset === null ? [] : [model.asset]),
   // A masked image is hit inside its mask only, so what is behind it can be
   // clicked beside it.

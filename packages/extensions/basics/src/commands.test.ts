@@ -776,7 +776,7 @@ describe("copy and paste", () => {
     refused(t, BASICS.paste, { fragment: junk });
     expect(readFragment(junk).problems).toEqual([
       `elements.${id}.data: clip: must be a boolean`,
-      `elements.${id}.data: fill: must be a colour, a gradient or null`,
+      `elements.${id}.data: fill: must be a colour, a gradient, a pattern or null`,
       `elements.${id}.data: junk: not a key of a frame`,
     ]);
     t.must(BASICS.paste, {
@@ -789,7 +789,7 @@ describe("copy and paste", () => {
       { kind: "linear", from: "#000000", to: "#ffffff" },
     ])
       expect(readFragment(withData({ fill })).problems).toEqual([
-        `elements.${id}.data: fill: must be a colour, a gradient or null`,
+        `elements.${id}.data: fill: must be a colour, a gradient, a pattern or null`,
       ]);
   });
 

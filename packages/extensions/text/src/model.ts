@@ -17,7 +17,7 @@
 // | `fontSize`   | Font size in world units, above 0, at most MAX_SIZE        | the style's × `scale` |
 // | `bold`       | true or false: the whole text                              | the style's           |
 // | `italic`     | true or false: the whole text                              | the style's           |
-// | `color`      | `"#rrggbb"` or `"#rrggbbaa"`                               | the style's           |
+// | `color`      | `"#rrggbb"`, `"#rrggbbaa"` or `"palette:<n>"`              | the style's           |
 // | `align`      | `left`, `center` or `right`                                | the style's           |
 // | `layout`     | The line breaking stored with the text (below)             | laid out where drawn  |
 // | `minHeight`  | The least height of the box, in world units, above 0       | the text's height     |
@@ -59,6 +59,7 @@
 import {
   NO_SETTINGS,
   fontIdOf,
+  isColorValue,
   type Color,
   type DataReport,
   type DocumentSettings,
@@ -167,7 +168,6 @@ export function styleSetting(style: StyleId, key: LookKey | StyleMetaKey): strin
   return `${STYLE_SETTING_PREFIX}${style}.${key}`;
 }
 
-const COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 
 export interface TextModel extends TextLook {
@@ -196,8 +196,12 @@ export interface TextModel extends TextLook {
 
 export const EMPTY_TEXT: YTextValue = { $y: "text", delta: [] };
 
+/**
+ * A colour as text and table data store it: "#rrggbb" or "#rrggbbaa", or a
+ * colour of the palette, "palette:<n>" (docs/adr/0059).
+ */
 export function isTextColor(value: unknown): value is string {
-  return typeof value === "string" && COLOR_PATTERN.test(value);
+  return isColorValue(value);
 }
 
 export function isFontSize(value: unknown): value is number {
@@ -371,7 +375,7 @@ const REPORTS: { readonly [K in LookKey]: string } = {
   fontSize: "must be a number above 0, read as the style's",
   bold: "must be true or false, read as the style's",
   italic: "must be true or false, read as the style's",
-  color: "must be #rrggbb or #rrggbbaa, read as the style's",
+  color: "must be #rrggbb, #rrggbbaa or palette:<n>, read as the style's",
   align: "must be an alignment, read as the style's",
 };
 

@@ -13,11 +13,14 @@
 // the number of characters, and each text is clipped to its share.
 
 import {
+  DEFAULT_PALETTE,
   EXTENSION_API_VERSION,
   defineElementView,
   defineViewExtension,
   messageKey,
+  resolveColor,
   type DrawContext,
+  type FillColor,
   type Label,
 } from "@galatsa/extension-api";
 import type { Rect } from "@galatsa/core";
@@ -158,13 +161,20 @@ function luminance(color: string): number {
 
 /**
  * The colour of text on a fill: white on a dark fill, the chart's text
- * colour on a light one, whichever stands out more.
+ * colour on a light one, whichever stands out more. Colours of the palette
+ * (docs/adr/0059) are looked up in `palette` to tell.
  */
-export function textOn(fill: string, text: string): string {
-  const l = luminance(fill);
+export function textOn(
+  fill: string,
+  text: string,
+  palette: readonly FillColor[] = DEFAULT_PALETTE,
+): string {
+  const l = luminance(resolveColor(fill, palette));
   const contrast = (a: number, b: number) =>
     (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-  return contrast(l, 1) >= contrast(l, luminance(text)) ? "#ffffff" : text;
+  return contrast(l, 1) >= contrast(l, luminance(resolveColor(text, palette)))
+    ? "#ffffff"
+    : text;
 }
 
 /** One line of a label: line breaks in it are spaces. */
@@ -456,7 +466,7 @@ export function chartMarks(model: ChartModel, w: number, h: number): ChartMarks 
       anchor: "center",
       size: valueSize,
       bold: false,
-      color: on === null ? color : textOn(on, color),
+      color: on === null ? color : textOn(on, color, model.palette),
       clip: null,
       part,
     });
@@ -591,7 +601,7 @@ function pieMarks(
         anchor: "center",
         size: label,
         bold: false,
-        color: textOn(s.color, model.look.color),
+        color: textOn(s.color, model.look.color, model.palette),
         clip: null,
         part: `value:${first!.id}:${s.id}`,
       });

@@ -36,7 +36,9 @@ import {
 } from "@galatsa/core";
 import {
   NO_SETTINGS,
-  isFillColor,
+  isColorValue,
+  paletteColor,
+  resolveColor,
   readPalette,
   type DataReport,
   type DocumentSettings,
@@ -143,9 +145,27 @@ export function autoColor(model: Pick<ChartModel, "palette">, n: number): string
   return model.palette[place] ?? "#2563eb";
 }
 
-/** The colour a series is drawn in. */
+/**
+ * The colour a series is drawn in: its own (a colour of the palette looked
+ * up, docs/adr/0059), or the automatic one.
+ */
 export function seriesColor(model: ChartModel, index: number): string {
-  return model.series[index]?.color ?? autoColor(model, index);
+  const own = model.series[index]?.color;
+  return own == null ? autoColor(model, index) : resolveColor(own, model.palette);
+}
+
+/**
+ * A series' colour as its field shows it: its own as stored, or the
+ * automatic one as the colour of the palette it follows.
+ */
+export function seriesColorValue(model: ChartModel, index: number): string {
+  const own = model.series[index]?.color;
+  if (own != null) return own;
+  const place =
+    AUTO_COLORS[
+      ((index % AUTO_COLORS.length) + AUTO_COLORS.length) % AUTO_COLORS.length
+    ]!;
+  return paletteColor(place);
 }
 
 /** The kind the chart is drawn as. */
@@ -292,7 +312,7 @@ function readSeries(
       continue;
     }
     const color = own(entries, "color");
-    const colorFits = color === undefined || color === null || isFillColor(color);
+    const colorFits = color === undefined || color === null || isColorValue(color);
     if (!colorFits)
       report(`${path}.color`, "must be a colour or null, read as automatic");
     const values = new Map<string, number>();

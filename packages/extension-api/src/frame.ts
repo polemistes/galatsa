@@ -13,17 +13,30 @@
 
 import { FRAME_STYLES, type FrameStyle } from "@galatsa/core";
 import type { Path } from "./draw.ts";
-import { isFill, isFillColor, readFill, type Fill, type FillColor } from "./fill.ts";
+import {
+  isColorValue,
+  isFill,
+  readFill,
+  type ColorValue,
+  type Fill,
+  type FillColor,
+} from "./fill.ts";
+import { isStrokeDash, type StrokeDash } from "./stroke-dash.ts";
 
 /** A frame's look, read from its data with the defaults filled in. */
 export interface FrameLook {
   readonly style: FrameStyle;
   /** The fill, or null for none. Drawn only in a visible style. */
   readonly fill: Fill | null;
-  /** The outline's colour, or null for none. Drawn only in a visible style. */
-  readonly stroke: FillColor | null;
+  /**
+   * The outline's colour (a colour of the palette is "palette:<n>",
+   * docs/adr/0059), or null for none. Drawn only in a visible style.
+   */
+  readonly stroke: ColorValue | null;
   /** The outline's width in the frame's units (0 or more). */
   readonly strokeWidth: number;
+  /** Solid, dashed or dotted outline (docs/adr/0059). */
+  readonly strokeDash: StrokeDash;
   /** Whether what is in the frame is drawn only inside its shape. */
   readonly clip: boolean;
 }
@@ -76,11 +89,13 @@ export function readFrameLook(data: DataLike | null | undefined): FrameLook {
   const style = own(d, "style");
   const stroke = own(d, "stroke");
   const width = own(d, "strokeWidth");
+  const dash = own(d, "strokeDash");
   return {
     style: isFrameStyle(style) ? style : "none",
     fill: readFill(own(d, "fill")) ?? null,
-    stroke: isFillColor(stroke) ? stroke : null,
+    stroke: isColorValue(stroke) ? stroke : null,
     strokeWidth: isFrameStrokeWidth(width) ? width : 0,
+    strokeDash: isStrokeDash(dash) ? dash : "solid",
     clip: own(d, "clip") === true,
   };
 }
@@ -98,8 +113,8 @@ export function isFrameStrokeWidth(value: unknown): value is number {
 /**
  * What is wrong with a value for one key of a frame's data, or null when
  * it may be written: `style` a frame style, `clip` a boolean, `fill` a fill
- * or null, `stroke` a colour or null, `strokeWidth` a width. Any other key
- * is not a frame's.
+ * or null, `stroke` a colour or null, `strokeWidth` a width, `strokeDash` a
+ * kind of line. Any other key is not a frame's.
  */
 export function frameValueProblem(key: string, value: unknown): string | null {
   switch (key) {
@@ -112,11 +127,13 @@ export function frameValueProblem(key: string, value: unknown): string | null {
     case "fill":
       return value === null || isFill(value)
         ? null
-        : "fill: must be a colour, a gradient or null";
+        : "fill: must be a colour, a gradient, a pattern or null";
     case "stroke":
-      return value === null || isFillColor(value)
+      return value === null || isColorValue(value)
         ? null
         : "stroke: must be a colour or null";
+    case "strokeDash":
+      return isStrokeDash(value) ? null : 'strokeDash: must be "solid", "dash" or "dot"';
     case "strokeWidth":
       return isFrameStrokeWidth(value)
         ? null

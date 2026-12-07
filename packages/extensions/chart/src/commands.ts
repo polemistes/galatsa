@@ -12,7 +12,7 @@ import {
   documentSettings,
   elementFacts,
   insertElement,
-  isFillColor,
+  isColorValue,
   readData,
   typeSettings,
   updateElementData,
@@ -377,7 +377,7 @@ function readSet(
     const model = modelOf(ctx, id);
     const color = colorIndex(key);
     if (color !== null) {
-      if (!isFillColor(value) || model.series[color] === undefined) return null;
+      if (!isColorValue(value) || model.series[color] === undefined) return null;
     } else if (fieldWrite(model, key, value) === null) return null;
   }
   return { ids: ids as ElementId[], key, value };

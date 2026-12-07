@@ -31,7 +31,7 @@ import {
   setExt,
   yLookup,
 } from "@galatsa/core/ydoc";
-import { BACKGROUND_SLOT, isFillColor } from "@galatsa/extension-api";
+import { BACKGROUND_SLOT, isColorValue } from "@galatsa/extension-api";
 import {
   isMaskKind,
   KIND_PATTERN,
@@ -347,7 +347,7 @@ const STYLE_VALUES: { readonly [key: string]: (value: Json) => boolean } = {
   contrast: (v) => typeof v === "number" && Number.isFinite(v) && v >= -1 && v <= 1,
   saturation: (v) => typeof v === "number" && Number.isFinite(v) && v >= -1 && v <= 1,
   filter: (v) => (IMAGE_FILTERS as readonly Json[]).includes(v),
-  tint: (v) => v === null || isFillColor(v),
+  tint: (v) => v === null || isColorValue(v),
   // Only kinds this version can draw as masks are written.
   mask: (v) =>
     v === null ||
