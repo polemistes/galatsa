@@ -531,7 +531,10 @@ export class RulerControl {
       const last = Math.floor((centre + length / 2 / camera.zoom) / step);
       if (last - first > 2000) return;
       for (let k = first; k <= last; k++) {
-        const s = Math.round((k * step - centre) * camera.zoom + length / 2) + 0.5 * px;
+        const s =
+          (Math.floor(((k * step - centre) * camera.zoom + length / 2) * ctx.scale) +
+            0.5) *
+          px;
         if (x) {
           path.moveTo(s, 0);
           path.lineTo(s, across);
@@ -552,26 +555,30 @@ export class RulerControl {
     const drag = this.#drag;
     if (shown.length === 0 && (drag === null || drag.screen === null)) return;
     const px = 1 / ctx.scale;
+    // On the middle of a device pixel, so that a line one pixel wide is sharp.
+    const sharp = (v: number): number => (Math.floor(v * ctx.scale) + 0.5) * px;
     const path = ctx.createPath();
     for (const g of shown) {
+      const at = sharp(g.screen);
       if (g.axis === "x") {
-        path.moveTo(g.screen, g.from);
-        path.lineTo(g.screen, g.to);
+        path.moveTo(at, g.from);
+        path.lineTo(at, g.to);
       } else {
-        path.moveTo(g.from, g.screen);
-        path.lineTo(g.to, g.screen);
+        path.moveTo(g.from, at);
+        path.lineTo(g.to, at);
       }
     }
     ctx.stroke(path, { color: RULER_GUIDE_COLOR, width: px });
     if (drag !== null && drag.screen !== null) {
       const { width, height } = this.#host.screen();
       const line = ctx.createPath();
+      const at = sharp(drag.screen);
       if (drag.axis === "x") {
-        line.moveTo(drag.screen, 0);
-        line.lineTo(drag.screen, height);
+        line.moveTo(at, 0);
+        line.lineTo(at, height);
       } else {
-        line.moveTo(0, drag.screen);
-        line.lineTo(width, drag.screen);
+        line.moveTo(0, at);
+        line.lineTo(width, at);
       }
       ctx.stroke(line, {
         color: RULER_GUIDE_COLOR,

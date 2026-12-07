@@ -223,7 +223,7 @@ export default {
     "Vis linjaler langs kanten av lerretet, med målene i ramma du ser på. Dra fra en linjal for å lage en hjelpelinje som elementer fester seg til, og dra den tilbake for å fjerne den.",
   grid: "Rutenett",
   "grid.description":
-    "Vis et rutenett som elementer fester seg til. Rutene blir mindre når du zoomer inn.",
+    "Vis et rutenett som elementer fester seg til. Rutenettet blir finere når du zoomer inn.",
   "guide.horizontal": "Ny vannrett hjelpelinje",
   "guide.vertical": "Ny loddrett hjelpelinje",
   "guide.add.step": "ny hjelpelinje",
