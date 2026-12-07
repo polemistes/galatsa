@@ -17,7 +17,7 @@ import {
 import { backgroundOf } from "@galatsa/extension-api";
 import { assetsFromSnapshot, sceneFromSnapshot } from "@galatsa/renderer";
 import { roots, stopsAndRoutesOf } from "@galatsa/core/ydoc";
-import type { PresentationRequest } from "@galatsa/extension-api/editing";
+import { elementLink, type PresentationRequest } from "@galatsa/extension-api/editing";
 import type { I18n } from "@galatsa/i18n";
 import { DEFAULT_COMFORT_PREFERENCES } from "@galatsa/extension-transitions";
 import {
@@ -92,6 +92,8 @@ function start(
         if (record === undefined || typeof record.get !== "function") return "";
         return envelopeField.name(record.get("name"), new Problems(0));
       },
+      // The live resolver's envelopes do not carry `ext` (docs/adr/0057).
+      linkOf: (id) => elementLink({ doc }, id),
     },
     scene: editor.scene,
     ...editor.viewing,

@@ -41,7 +41,9 @@ import {
   isMenuKey,
   openContextMenu,
   openKeyboardMenu,
+  openTextMenu,
   type MenuClipboard,
+  type TextMenuClipboard,
 } from "./context-menu.ts";
 import { keyInput, matchShortcut } from "./keymap.ts";
 import { COMMAND_SEARCH, SHELL } from "./shell-commands.ts";
@@ -482,17 +484,69 @@ export function mountEditor(
       menuClipboard,
     );
   });
-  // The canvas takes the keys back when the menu closes.
+  // The menu of a text being edited (a right click in it, docs/adr/0057):
+  // the clipboard through the browser's own commands on the text, which its
+  // editing takes as from the keys; paste reads plain text where the
+  // browser lets the page.
+  const textClipboard: TextMenuClipboard = {
+    cut: () => {
+      editor.textEdit.focus();
+      document.execCommand("cut");
+    },
+    copy: () => {
+      editor.textEdit.focus();
+      document.execCommand("copy");
+    },
+    ...(typeof navigator.clipboard?.readText === "function"
+      ? {
+          paste: () => {
+            void navigator.clipboard.readText().then(
+              (text) => {
+                if (editor.textEdit.id === null || text === "") return;
+                editor.textEdit.focus();
+                document.execCommand("insertText", false, text);
+              },
+              () => {
+                // The browser or the user said no: nothing is pasted.
+              },
+            );
+          },
+        }
+      : {}),
+  };
+  editor.textMenu = (at) => {
+    const rect = surface.getBoundingClientRect();
+    return openTextMenu(
+      editor,
+      { x: at.x - rect.left, y: at.y - rect.top },
+      textClipboard,
+    );
+  };
+  offList.push(() => {
+    editor.textMenu = null;
+  });
+  // The canvas takes the keys back when the menu closes; the text being
+  // edited, when the menu was its own.
+  let textMenuOpen = false;
   const stopMenu = editor.contextMenu.subscribe(() => {
-    if (editor.contextMenu.state === null && surface.isConnected)
-      surface.focus({ preventScroll: true });
+    const state = editor.contextMenu.state;
+    if (state !== null) {
+      textMenuOpen = state.text === true;
+      return;
+    }
+    const wasText = textMenuOpen;
+    textMenuOpen = false;
+    if (wasText && editor.textEdit.id !== null) editor.textEdit.focus();
+    else if (surface.isConnected) surface.focus({ preventScroll: true });
   });
   offList.push(stopMenu);
 
   // Keys that work from the whole page, not only on the canvas
   // (docs/adr/0026): Mod+S saves and Mod+K opens the command search from a
   // field of a panel, the search box or a text being edited, where the
-  // browser would otherwise save the web page or go to its address bar; and
+  // browser would otherwise save the web page or go to its address bar
+  // (in a text being edited, a key its type's commands take for texts comes
+  // first: Mod+K makes a link there, docs/adr/0057); and
   // Shift+F10 or the menu key in a text being edited ends the editing and
   // opens the element's menu. Not while presenting, and not while another
   // dialog holds the keyboard (Mod+S still saves).
@@ -507,6 +561,17 @@ export function mountEditor(
       keyMenuAt = e.timeStamp;
       openKeyboardMenu(editor, menuClipboard);
       return;
+    }
+    // A key the edited text's own commands take (Ctrl+K makes a link there,
+    // docs/adr/0057) comes before the program's binding of it.
+    if (editor.textEdit.id !== null) {
+      const own = editor.textEdit.textCommand(keyInput(e));
+      if (own !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) editor.runFromShortcut(own);
+        return;
+      }
     }
     const match = matchShortcut(keyInput(e), editor.platform, editor.keymap());
     if (match?.value.kind !== "command") return;

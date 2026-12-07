@@ -127,9 +127,12 @@ export function reachability(host: EditorHost, mode: Mode): Map<ContributionId, 
     add(field.command, { place: "properties (frame)", ...BOTH });
   for (const panel of host.panels(mode)) {
     const content = panel.definition.content;
-    if (content.kind === "fields")
+    if (content.kind === "fields") {
       for (const field of content.fields)
         add(field.command, { place: `panel ${panel.id}`, ...BOTH });
+      for (const id of content.actions ?? [])
+        add(id, { place: `panel ${panel.id} (button)`, ...BOTH });
+    }
     for (const id of panel.definition.commands ?? [])
       add(id, { place: `panel ${panel.id}`, ...BOTH });
   }

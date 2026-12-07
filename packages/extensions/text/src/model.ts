@@ -62,17 +62,29 @@ import {
   type DataReport,
   type DocumentSettings,
 } from "@galatsa/extension-api";
-import type { DataValue, ElementData, YTextValue } from "@galatsa/core";
+import {
+  readLink,
+  type DataValue,
+  type ElementData,
+  type YTextValue,
+} from "@galatsa/core";
 
 export const TEXT_EXTENSION = "galatsa.text";
 export const TEXT_TYPE = `${TEXT_EXTENSION}/text`;
 
 export const FAMILIES = ["sans", "serif", "mono"] as const;
 export const ALIGNS = ["left", "center", "right"] as const;
+/** The styles every presentation has: they cannot be removed. */
 export const STYLES = ["title", "subtitle", "body"] as const;
 export type Family = (typeof FAMILIES)[number];
 export type Align = (typeof ALIGNS)[number];
-export type StyleId = (typeof STYLES)[number];
+/** One of the styles every presentation has. */
+export type BuiltInStyle = (typeof STYLES)[number];
+/**
+ * A style's id: a built-in one, or one the user added (docs/adr/0057), whose
+ * id is made at random and never shown.
+ */
+export type StyleId = string;
 
 /** The keys of a look: what a style sets, and what a text can set over it. */
 export const LOOK_KEYS = [
@@ -106,7 +118,7 @@ export const MIN_SCALE = 2 ** -46;
 export const MAX_SCALE = 2 ** 46;
 
 /** The styles of a new presentation, in world units at scale 1. */
-export const DEFAULT_STYLES: { readonly [S in StyleId]: TextLook } = {
+export const DEFAULT_STYLES: { readonly [S in BuiltInStyle]: TextLook } = {
   title: {
     fontFamily: "sans",
     fontSize: 64,
@@ -136,8 +148,21 @@ export const DEFAULT_STYLES: { readonly [S in StyleId]: TextLook } = {
 /** Where the styles are kept: the document settings under this prefix. */
 export const STYLE_SETTING_PREFIX = `${TEXT_EXTENSION}.style.`;
 
+/**
+ * The keys that describe a style besides its look (docs/adr/0057): `name`,
+ * the name the user gave it (a style the user added has one; a built-in one
+ * has one where the user renamed it); `order`, where it stands in lists; and
+ * `removed`, true where the user removed it. A removed style keeps its look,
+ * so the texts that use it look as they did; it is no longer offered.
+ */
+export const STYLE_META_KEYS = ["name", "order", "removed"] as const;
+export type StyleMetaKey = (typeof STYLE_META_KEYS)[number];
+
+/** The longest name of a style, in characters (UTF-16 code units). */
+export const MAX_STYLE_NAME = 100;
+
 /** The document setting of one key of a style. */
-export function styleSetting(style: StyleId, key: LookKey): string {
+export function styleSetting(style: StyleId, key: LookKey | StyleMetaKey): string {
   return `${STYLE_SETTING_PREFIX}${style}.${key}`;
 }
 
@@ -148,6 +173,8 @@ export interface TextModel extends TextLook {
   readonly text: YTextValue;
   /** As stored: may be a style this version does not know (drawn as body text). */
   readonly style: string;
+  /** The style it is drawn with: the stored one where the document has it, else body text. */
+  readonly styleId: StyleId;
   readonly scale: number;
   /** What the text sets itself, over its style. */
   readonly own: Partial<TextLook>;
@@ -157,6 +184,13 @@ export interface TextModel extends TextLook {
   readonly layout: DataValue | null;
   /** The least height of the box (null: the text's height). */
   readonly minHeight: number | null;
+  /**
+   * The look of each style a paragraph names (docs/adr/0057), by the name it
+   * gives: that style's, at the text's scale, with what the text sets
+   * itself laid over it, as over its own style. Empty where no paragraph
+   * names one.
+   */
+  readonly paragraphStyles: { readonly [name: string]: TextLook };
 }
 
 export const EMPTY_TEXT: YTextValue = { $y: "text", delta: [] };
@@ -220,24 +254,102 @@ function normalized(key: LookKey, value: unknown): TextLook[LookKey] {
   return key === "color" ? (value as string).toLowerCase() : (value as TextLook[LookKey]);
 }
 
-/** The style a model is drawn with: an unknown one as body text. */
-export function styleIdOf(model: Pick<TextModel, "style">): StyleId {
-  return (STYLES as readonly string[]).includes(model.style)
-    ? (model.style as StyleId)
-    : "body";
+/** Whether a value is one of the styles every presentation has. */
+export function isBuiltInStyle(value: unknown): value is BuiltInStyle {
+  return (STYLES as readonly unknown[]).includes(value);
 }
 
-/** A style of the document: each key the document sets, the default's elsewhere. */
+/** Whether a value can be the id of a style (a built-in one, or one a user added). */
+export function isStyleName(value: unknown): value is StyleId {
+  return typeof value === "string" && NAME_PATTERN.test(value);
+}
+
+function setting(settings: DocumentSettings, key: string): unknown {
+  try {
+    return settings(key);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A name a style can have: text of 1 to MAX_STYLE_NAME characters, not only spaces. */
+export function isStyleTitle(value: unknown): value is string {
+  return (
+    typeof value === "string" && value.length <= MAX_STYLE_NAME && value.trim().length > 0
+  );
+}
+
+/** The name the user gave a style, or null (a built-in style is named by the program). */
+export function styleTitle(settings: DocumentSettings, style: StyleId): string | null {
+  const name = setting(settings, styleSetting(style, "name"));
+  return isStyleTitle(name) ? name : null;
+}
+
+/** Whether the document has the style: a built-in one, or one a user added (removed or not). */
+export function styleExists(
+  settings: DocumentSettings,
+  style: unknown,
+): style is StyleId {
+  return (
+    isBuiltInStyle(style) || (isStyleName(style) && styleTitle(settings, style) !== null)
+  );
+}
+
+/** Whether a style the user added was removed (a built-in one never is). */
+export function styleRemoved(settings: DocumentSettings, style: StyleId): boolean {
+  return (
+    !isBuiltInStyle(style) && setting(settings, styleSetting(style, "removed")) === true
+  );
+}
+
+/** Whether a style can be chosen for a text: the document has it, and it is not removed. */
+export function isChoosableStyle(
+  settings: DocumentSettings,
+  style: unknown,
+): style is StyleId {
+  return styleExists(settings, style) && !styleRemoved(settings, style);
+}
+
+/** Where a style stands in lists: the built-in ones first, in their order. */
+export function styleOrder(settings: DocumentSettings, style: StyleId): number {
+  const builtIn = STYLES.indexOf(style as BuiltInStyle);
+  if (builtIn >= 0) return builtIn - STYLES.length;
+  const order = setting(settings, styleSetting(style, "order"));
+  return typeof order === "number" && Number.isFinite(order) ? order : 0;
+}
+
+/**
+ * The style a text is drawn with, by the name it stores: the document's
+ * style of that id, or body text where the document has none (a style of a
+ * later version, or one whose settings have not come yet).
+ */
+export function styleIdOf(
+  model: Pick<TextModel, "style">,
+  settings: DocumentSettings = NO_SETTINGS,
+): StyleId {
+  return styleExists(settings, model.style) ? model.style : "body";
+}
+
+/**
+ * The settings a text of a stored style reads: its style's, and body
+ * text's, which it is drawn with until its style's settings come.
+ */
+export function styleSettingsOf(style: string): string[] {
+  const own = `${STYLE_SETTING_PREFIX}${style}.`;
+  return isBuiltInStyle(style) || !isStyleName(style)
+    ? [isBuiltInStyle(style) ? own : `${STYLE_SETTING_PREFIX}body.`]
+    : [own, `${STYLE_SETTING_PREFIX}body.`];
+}
+
+/**
+ * A style of the document: each key the document sets, the default's
+ * elsewhere. A style the user added starts from body text's defaults.
+ */
 export function readStyle(settings: DocumentSettings, style: StyleId): TextLook {
-  const defaults = DEFAULT_STYLES[style];
+  const defaults = isBuiltInStyle(style) ? DEFAULT_STYLES[style] : DEFAULT_STYLES.body;
   const out: Record<string, unknown> = { ...defaults };
   for (const key of LOOK_KEYS) {
-    let value: unknown;
-    try {
-      value = settings(styleSetting(style, key));
-    } catch {
-      value = undefined;
-    }
+    const value = setting(settings, styleSetting(style, key));
     if (readsAs(key, value)) out[key] = normalized(key, value);
   }
   return out as unknown as TextLook;
@@ -292,21 +404,68 @@ export function readText(
     report("minHeight", "must be a number above 0, read as the text's height");
   const styleName = typeof style === "string" && styleFits ? style : "body";
   const scaleValue = isScale(scale) ? scale : 1;
-  const base = scaledLook(
-    readStyle(settings, styleIdOf({ style: styleName })),
-    scaleValue,
-  );
+  const styleId = styleIdOf({ style: styleName }, settings);
+  const base = scaledLook(readStyle(settings, styleId), scaleValue);
+  const paragraphStyles: Record<string, TextLook> = {};
+  if (isText(text))
+    for (const name of paragraphStyleNames(text))
+      paragraphStyles[name] = {
+        ...scaledLook(
+          readStyle(settings, styleIdOf({ style: name }, settings)),
+          scaleValue,
+        ),
+        ...(mine as Partial<TextLook>),
+      };
   return {
     ...base,
     ...(mine as Partial<TextLook>),
     text: isText(text) ? text : EMPTY_TEXT,
     style: styleName,
+    styleId,
     scale: scaleValue,
     own: mine as Partial<TextLook>,
     base,
     layout: own(data, "layout") ?? null,
     minHeight: isMinHeight(minHeight) ? minHeight : null,
+    paragraphStyles,
   };
+}
+
+/** The most styles of paragraphs one text reads: more than any text needs. */
+const MAX_PARAGRAPH_STYLES = 64;
+
+/**
+ * The styles the paragraphs of a text name: the attribute `style` of a
+ * "\n" (docs/adr/0057), where it can be the id of a style.
+ */
+export function paragraphStyleNames(text: YTextValue): string[] {
+  const names = new Set<string>();
+  for (const op of text.delta as readonly unknown[]) {
+    if (op === null || typeof op !== "object") continue;
+    const { insert, attributes } = op as { insert?: unknown; attributes?: unknown };
+    if (typeof insert !== "string" || !insert.includes("\n")) continue;
+    if (attributes === null || typeof attributes !== "object") continue;
+    const style = (attributes as { style?: unknown }).style;
+    if (isStyleName(style)) names.add(style);
+    if (names.size >= MAX_PARAGRAPH_STYLES) break;
+  }
+  return [...names];
+}
+
+/**
+ * The stops the characters of a text link to (docs/adr/0057), for the
+ * element's `refs`, so a copy that takes a stop along links to its copy.
+ */
+export function linkedStops(text: YTextValue): string[] {
+  const stops = new Set<string>();
+  for (const op of text.delta as readonly unknown[]) {
+    if (op === null || typeof op !== "object") continue;
+    const { attributes } = op as { attributes?: unknown };
+    if (attributes === null || typeof attributes !== "object") continue;
+    const link = readLink((attributes as { link?: unknown }).link);
+    if (link !== null && "stop" in link) stops.add(link.stop);
+  }
+  return [...stops];
 }
 
 /** The alignment drawn: an unknown one as left. */
@@ -340,9 +499,9 @@ export function isLookKey(key: string): key is LookKey {
   return (LOOK_KEYS as readonly string[]).includes(key);
 }
 
-/** Whether a value is a style this version writes. */
-export function isStyleId(value: unknown): value is StyleId {
-  return (STYLES as readonly unknown[]).includes(value);
+/** Whether a value is a built-in style (`isChoosableStyle` also takes the document's own). */
+export function isStyleId(value: unknown): value is BuiltInStyle {
+  return isBuiltInStyle(value);
 }
 
 /** Two values of a look's key are the same (colours in any case). */

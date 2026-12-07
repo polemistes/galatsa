@@ -23,6 +23,7 @@ import {
   type FieldChange,
   type FieldDefinition,
   type Gesture,
+  type TextEditingState,
 } from "@galatsa/extension-api/editing";
 import type { Editor } from "../editor.ts";
 
@@ -99,13 +100,14 @@ export function propertiesModel(editor: Editor): PropertySection[] {
   const editing = editor.services.text.current();
   const selection =
     editor.selection.length === 0 && editing !== null ? [editing.id] : editor.selection;
-  return propertiesOf(editor, selection);
+  return propertiesOf(editor, selection, editing);
 }
 
 /** The sections for these elements: one per element type that has fields or actions. */
 export function propertiesOf(
   editor: Editor,
   selection: readonly ElementId[],
+  editing: TextEditingState | null = null,
 ): PropertySection[] {
   if (selection.length === 0 || selection.length > PROPERTIES_LIMIT) return [];
   const ctx = { doc: editor.doc };
@@ -147,9 +149,12 @@ export function propertiesOf(
         ? FRAME_SECTION_LABEL
         : editor.host.elementType(type)!.view.label;
     const fields: PropertyField[] = [];
+    // The text being edited, where the section is for it alone.
+    const text =
+      editing !== null && ids.length === 1 && ids[0] === editing.id ? editing : null;
     for (const field of editor.host.properties(type, editor.mode)) {
-      const shown = readField(field, models);
-      if (shown !== null) fields.push({ ...describe(field), ids, ...shown });
+      const shown = readField(field, models, text);
+      if (shown !== null) fields.push({ ...describe(field, ctx), ids, ...shown });
     }
     const actions =
       type === FRAME_TYPE
@@ -191,15 +196,33 @@ export function runAction(
   return editor.run(action.command, { ids: [...section.ids] });
 }
 
-function describe(field: FieldDefinition<unknown>) {
+function describe(field: FieldDefinition<unknown>, ctx: { readonly doc: Editor["doc"] }) {
   return {
     key: field.key,
     label: field.label,
-    control: field.control,
+    control: controlOf(field, ctx),
     command: field.command,
     ...(field.section !== undefined ? { section: field.section } : {}),
     ...(field.textToolbar === true ? { textToolbar: true } : {}),
   };
+}
+
+/**
+ * A field's control as it is shown now: a select whose choices are the
+ * document's (`FieldDefinition.options`) with those, and with the control's
+ * own where they cannot be read.
+ */
+export function controlOf(
+  field: Pick<FieldDefinition<unknown>, "control" | "options">,
+  ctx: { readonly doc: Editor["doc"] },
+): Control {
+  if (field.control.kind !== "select" || field.options === undefined)
+    return field.control;
+  try {
+    return { kind: "select", options: field.options(ctx) };
+  } catch {
+    return field.control;
+  }
 }
 
 /** Fields under one heading of a section (or none, for those at the top). */
@@ -241,10 +264,13 @@ export function foldKey(type: string, section: Label | null = null): string {
 function readField(
   field: FieldDefinition<unknown>,
   models: readonly unknown[],
+  text: TextEditingState | null = null,
 ): { value: Json; mixed: boolean } | null {
   try {
     if (field.applies !== undefined && !models.every((m) => field.applies!(m)))
       return null;
+    if (text !== null && field.textValue !== undefined && models.length === 1)
+      return { value: field.textValue(models[0], text), mixed: false };
     const values = models.map((m) => field.get(m));
     const first = values[0] ?? null;
     return { value: first, mixed: values.some((v) => !same(v, first)) };

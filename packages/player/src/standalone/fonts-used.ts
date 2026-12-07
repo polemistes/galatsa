@@ -23,7 +23,7 @@ import type {
   ViewHost,
 } from "@galatsa/extension-api";
 import { createI18n } from "@galatsa/i18n";
-import { BUNDLED_FAMILIES, parseRichText } from "@galatsa/renderer";
+import { BUNDLED_FAMILIES, paragraphStyle, parseRichText } from "@galatsa/renderer";
 import { standaloneViews } from "./views.ts";
 
 /** One face a presentation draws text with, and the characters it draws in it. */
@@ -110,21 +110,18 @@ export function fontsUsed(snapshot: DocumentSnapshot, host?: ViewHost): FontUse[
     } catch {
       return;
     }
-    const baseBold = style.bold === true;
-    const baseItalic = style.italic === true;
     for (const paragraph of rich.paragraphs) {
+      // In its own style, where it names one (docs/adr/0057).
+      const ps = paragraphStyle(style, paragraph);
+      const baseBold = ps.bold === true;
+      const baseItalic = ps.italic === true;
       for (const run of paragraph.runs)
-        add(style, run.bold ?? baseBold, run.italic ?? baseItalic, run.text);
+        add(ps, run.bold ?? baseBold, run.italic ?? baseItalic, run.text);
       if (paragraph.marker !== null) {
         const first = paragraph.runs[0];
-        add(style, baseBold, baseItalic, paragraph.marker);
+        add(ps, baseBold, baseItalic, paragraph.marker);
         if (first !== undefined)
-          add(
-            style,
-            first.bold ?? baseBold,
-            first.italic ?? baseItalic,
-            paragraph.marker,
-          );
+          add(ps, first.bold ?? baseBold, first.italic ?? baseItalic, paragraph.marker);
       }
     }
   };

@@ -81,6 +81,7 @@ export {
   type TextRun,
   type ListKind,
   parseRichText,
+  paragraphStyle,
   contentString,
   PARAGRAPH_ATTRIBUTES,
 } from "./rich-text.ts";

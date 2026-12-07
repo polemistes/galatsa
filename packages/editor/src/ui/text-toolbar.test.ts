@@ -13,6 +13,11 @@ import { TEXT_COMMANDS, textExtension } from "@galatsa/extension-text";
 import type { TextEditOptions, TextEditSession, TextSelection } from "@galatsa/renderer";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
+import {
+  openTextMenu,
+  textMenuEntries,
+  type TextMenuClipboard,
+} from "../context-menu.ts";
 import { loadExtensions } from "../extensions.ts";
 import { testEditor, testI18n } from "../test-support.ts";
 import { changeField } from "./properties.ts";
@@ -45,11 +50,16 @@ function session(id: string, options: TextEditOptions): TextEditSession {
   };
 }
 
-function setup() {
+function setup(mode?: "advanced") {
   const i18n = testI18n();
   const loaded = loadExtensions(i18n, [textExtension, shapeExtension]);
   expect(loaded.problems).toEqual([]);
-  const { editor } = testEditor({ i18n, host: loaded.host, textSessions: session });
+  const { editor } = testEditor({
+    i18n,
+    host: loaded.host,
+    textSessions: session,
+    ...(mode !== undefined ? { mode } : {}),
+  });
   editor.undo.captureTimeout = 0;
   const text = (words: string, args: Record<string, unknown> = {}): ElementId => {
     const made = editor.run<ElementId>(TEXT_COMMANDS.insert, {
@@ -95,11 +105,13 @@ describe("the toolbar over the text being edited", () => {
     expect(content.buttons.map((b) => b.id)).toEqual([
       TEXT_COMMANDS.bold,
       TEXT_COMMANDS.italic,
+      TEXT_COMMANDS.underline,
       TEXT_COMMANDS.bullets,
       TEXT_COMMANDS.numbers,
+      TEXT_COMMANDS.link,
     ]);
     // Each button has an icon of its own and the shortcut that reaches it.
-    expect(new Set(content.buttons.map((b) => b.icon)).size).toBe(4);
+    expect(new Set(content.buttons.map((b) => b.icon)).size).toBe(6);
     expect(content.buttons.every((b) => b.shortcut !== null)).toBe(true);
     editor.textEdit.end();
     expect(textToolbarContent(editor)).toBeNull();
@@ -258,5 +270,126 @@ describe("the toolbar over the text being edited", () => {
       ),
     ).toBeNull();
     expect(placeTextToolbar(geometry, size, { width: 300, height: 800 })).toBeNull();
+  });
+});
+
+describe("the menu of the text being edited (a right click in it)", () => {
+  function clipboard(paste = true) {
+    const calls: string[] = [];
+    const out: TextMenuClipboard = {
+      cut: () => calls.push("cut"),
+      copy: () => calls.push("copy"),
+      ...(paste ? { paste: () => calls.push("paste") } : {}),
+    };
+    return { out, calls };
+  }
+
+  it("is the clipboard, the styles and the buttons over the text, only while a text is edited", () => {
+    const { editor, text } = setup();
+    const id = text("one two");
+    const { out, calls } = clipboard();
+    expect(textMenuEntries(editor, out)).toEqual([]);
+    expect(openTextMenu(editor, { x: 10, y: 10 }, out)).toBe(false);
+    expect(editor.contextMenu.state).toBeNull();
+
+    editor.editText(id);
+    editor.services.text.select(7, 0);
+    const entries = textMenuEntries(editor, out);
+    expect(entries.map((e) => e.key)).toEqual([
+      "cut",
+      "copy",
+      "paste",
+      'style:"title"',
+      'style:"subtitle"',
+      'style:"body"',
+      TEXT_COMMANDS.bold,
+      TEXT_COMMANDS.italic,
+      TEXT_COMMANDS.underline,
+      TEXT_COMMANDS.bullets,
+      TEXT_COMMANDS.numbers,
+      TEXT_COMMANDS.link,
+    ]);
+    expect(entries.map((e) => e.group)).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
+    // Nothing selected: nothing to cut or copy; the box's style is checked.
+    expect(entries.filter((e) => e.group === 0).map((e) => e.enabled)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(entries.filter((e) => e.checked === true).map((e) => e.key)).toEqual([
+      'style:"body"',
+    ]);
+    // The buttons carry their commands' labels.
+    expect(entries.find((e) => e.key === TEXT_COMMANDS.bold)!.label).toBe(
+      editor.host.commands.get(TEXT_COMMANDS.bold)!.definition.label,
+    );
+
+    editor.services.text.select(4, 3);
+    const selected = textMenuEntries(editor, out);
+    expect(selected.find((e) => e.key === "cut")!.enabled).toBe(true);
+    selected.find((e) => e.key === "cut")!.run();
+    selected.find((e) => e.key === "copy")!.run();
+    selected.find((e) => e.key === "paste")!.run();
+    expect(calls).toEqual(["cut", "copy", "paste"]);
+
+    // Opened, it is the text's menu.
+    expect(openTextMenu(editor, { x: 10, y: 20 }, out)).toBe(true);
+    expect(editor.contextMenu.state).toMatchObject({ x: 10, y: 20, text: true });
+    editor.contextMenu.close();
+    // No paste where the page cannot read the clipboard.
+    expect(textMenuEntries(editor, clipboard(false).out).map((e) => e.key)).not.toContain(
+      "paste",
+    );
+  });
+
+  it("a style is the paragraph's, a button acts on the selection, and the editing goes on", () => {
+    const { editor, text, data, delta } = setup();
+    const id = text("one two\nthree");
+    editor.editText(id);
+    const { out } = clipboard();
+    const entry = (key: string) =>
+      textMenuEntries(editor, out).find((e) => e.key === key)!;
+
+    editor.services.text.select(4, 3);
+    entry(TEXT_COMMANDS.bold).run();
+    expect(delta(id)).toEqual([
+      { insert: "one " },
+      { insert: "two", attributes: { bold: true } },
+      { insert: "\nthree\n" },
+    ]);
+    expect(entry(TEXT_COMMANDS.bold).checked).toBe(true);
+    expect(entry(TEXT_COMMANDS.italic).checked).toBe(false);
+
+    // The caret in the second paragraph: Title is that paragraph's alone.
+    editor.services.text.select(9, 0);
+    const steps = editor.undo.undoStack.length;
+    entry('style:"title"').run();
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(delta(id).at(-1)).toEqual({ insert: "\n", attributes: { style: "title" } });
+    expect(data(id, "style")).toBe("body");
+    expect(entry('style:"title"').checked).toBe(true);
+    // The checked style again changes nothing.
+    entry('style:"title"').run();
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(editor.textEdit.id).toBe(id);
+  });
+
+  it("offers the styles the user made by their names, and not removed ones", () => {
+    const { editor, text } = setup("advanced");
+    const made = editor.run<string>(TEXT_COMMANDS.newStyle, {});
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    const id = text("Hello");
+    editor.editText(id);
+    const styles = () =>
+      textMenuEntries(editor, clipboard().out).filter((e) => e.group === 1);
+    const custom = styles().find((e) => e.key === `style:${JSON.stringify(made.value)}`)!;
+    expect(custom).toBeDefined();
+    expect(typeof custom.text).toBe("string");
+    expect(custom.text!.length).toBeGreaterThan(0);
+    // Removed: no longer offered.
+    expect(editor.run(TEXT_COMMANDS.removeStyle, {}).ok).toBe(true);
+    expect(styles().map((e) => e.key)).not.toContain(
+      `style:${JSON.stringify(made.value)}`,
+    );
   });
 });

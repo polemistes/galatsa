@@ -305,6 +305,7 @@ export const OVERRIDES: readonly Override[] = [
   { shortcut: "Mod+g", why: "group, as in drawing programs" },
   { shortcut: "Mod+b", why: "bold, as in word processors" },
   { shortcut: "Mod+i", why: "italic, as in word processors" },
+  { shortcut: "Mod+u", why: "underline, as in word processors" },
   { shortcut: "Mod+k", why: "the command search, as in many programs in a browser" },
   { shortcut: "Mod+s", why: "saves the presentation as a file instead of the web page" },
   ...["Mod+0", "Mod+-", "Mod+=", "Mod++", "Mod+Shift++"].map((shortcut): Override => ({
@@ -965,7 +966,11 @@ export function toolKeyFor(entry: { readonly tool: string }, tool: string): bool
 
 interface Contribution {
   readonly id: string;
-  readonly definition: { readonly shortcuts?: readonly string[] };
+  readonly definition: {
+    readonly shortcuts?: readonly string[];
+    /** Only a command's (docs/adr/0057). */
+    readonly textShortcuts?: readonly string[];
+  };
 }
 
 /**
@@ -1019,10 +1024,20 @@ export function programBindings(
     );
     for (const extension of textExtensions) {
       const text = `text of ${extension} (${mode})`;
+      // The extension's own keys for its texts come before every other
+      // binding of the key there (docs/adr/0057): Ctrl+K makes a link.
+      const own = new Set<string>();
+      for (const command of host.commands.list(mode))
+        if (command.id.startsWith(`${extension}/`))
+          for (const shortcut of command.definition.textShortcuts ?? []) {
+            own.add(normalizeShortcut(shortcut) ?? shortcut);
+            out.push({ shortcut, target: command.id, context: text });
+          }
       for (const command of host.commands.list(mode))
         if (allowedWhileEditing(command.id, extension))
           for (const shortcut of command.definition.shortcuts ?? [])
-            out.push({ shortcut, target: command.id, context: text });
+            if (!own.has(normalizeShortcut(shortcut) ?? shortcut))
+              out.push({ shortcut, target: command.id, context: text });
       for (const key of TEXT_KEYS) out.push({ ...key, context: text });
     }
   }

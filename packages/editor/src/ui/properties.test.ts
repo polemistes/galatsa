@@ -9,7 +9,7 @@ import type { ElementId } from "@galatsa/core";
 import { roots } from "@galatsa/core/ydoc";
 import { SHAPE_INSERT, SHAPE_TYPE, shapeExtension } from "@galatsa/extension-shape";
 import {
-  STYLE_PANELS,
+  STYLES_PANEL,
   TEXT_COMMANDS,
   TEXT_TYPE,
   textExtension,
@@ -272,25 +272,32 @@ describe("a type's commands and panels of fields (docs/adr/0023)", () => {
       (a) => a.command === TEXT_COMMANDS.editStyle,
     )!;
     runAction(editor, propertiesModel(editor)[0]!, edit);
-    const panel = editor.host
-      .panels(editor.mode)
-      .find((p) => p.id === STYLE_PANELS.body)!;
+    const panel = editor.host.panels(editor.mode).find((p) => p.id === STYLES_PANEL)!;
     expect(editor.services.panels.isOpen(panel.id)).toBe(true);
     const context = editor.host.commands.context(editor.environment(), panel.extension);
     const fields = () => panelFields(editor, panel, context);
+    // Quick mode: the style it changes and its keys; the style's choices
+    // are the document's.
     expect(fields().map((f) => [f.key, f.value])).toEqual([
-      ["body.fontFamily", "sans"],
-      ["body.fontSize", 24],
-      ["body.bold", false],
-      ["body.italic", false],
-      ["body.color", "#1e293b"],
-      ["body.align", "left"],
+      ["style", "body"],
+      ["fontFamily", "sans"],
+      ["fontSize", 24],
+      ["bold", false],
+      ["italic", false],
+      ["color", "#1e293b"],
+      ["align", "left"],
+    ]);
+    const choice = fields()[0]!.control;
+    expect(choice.kind === "select" && choice.options.map((o) => o.value)).toEqual([
+      "title",
+      "subtitle",
+      "body",
     ]);
     const steps = editor.undo.undoStack.length;
-    const size = fields().find((f) => f.key === "body.fontSize")!;
+    const size = fields().find((f) => f.key === "fontSize")!;
     expect(changePanelField(editor, size, 30).ok).toBe(true);
     expect(editor.undo.undoStack.length).toBe(steps + 1);
-    expect(fields().find((f) => f.key === "body.fontSize")!.value).toBe(30);
+    expect(fields().find((f) => f.key === "fontSize")!.value).toBe(30);
     // The text follows its style: the size field of its properties shows it.
     const field = propertiesModel(editor)[0]!.fields.find((f) => f.key === "fontSize")!;
     expect(field.value).toBe(30);

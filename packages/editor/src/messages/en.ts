@@ -39,6 +39,8 @@ export default {
   "problems.heading": "Something was not loaded",
   "menu.label": "Actions",
   "menu.cut": "Cut",
+  "menu.copy": "Copy",
+  "menu.paste": "Paste",
   "paste.tooLarge":
     "There is too much on the clipboard to paste at once. Copy fewer elements and try again.",
   "paste.otherVersion":

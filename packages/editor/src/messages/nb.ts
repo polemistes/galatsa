@@ -36,6 +36,8 @@ export default {
   "problems.heading": "Noe ble ikke lastet",
   "menu.label": "Handlinger",
   "menu.cut": "Klipp ut",
+  "menu.copy": "Kopier",
+  "menu.paste": "Lim inn",
   "paste.tooLarge":
     "Det er for mye på utklippstavlen til å lime inn på én gang. Kopier færre elementer og prøv igjen.",
   "paste.otherVersion":

@@ -18,6 +18,7 @@ import {
   type CameraView,
   type DocumentSnapshot,
   type ElementId,
+  type Link,
   type Region,
   type RouteEntryId,
   type RouteId,
@@ -35,6 +36,12 @@ export interface PresentationSource {
   readonly resolver: Resolver;
   /** An element's name ("" for none): a frame stop without a name is called by its frame's. */
   nameOf?(id: ElementId): string;
+  /**
+   * The link of a whole element (its `ext` slot `core.link`,
+   * docs/adr/0057), for a resolver whose envelopes do not carry `ext`.
+   * Without it, the envelope's `ext` is read.
+   */
+  linkOf?(id: ElementId): Link | null;
 }
 
 /** Size of the drawing area in CSS pixels. */

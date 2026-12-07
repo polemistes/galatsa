@@ -85,11 +85,13 @@ describe("reading", () => {
       ...DEFAULT_STYLES.body,
       text: { $y: "text", delta: [] },
       style: "body",
+      styleId: "body",
       scale: 1,
       own: {},
       base: DEFAULT_STYLES.body,
       layout: null,
       minHeight: null,
+      paragraphStyles: {},
     });
     expect(reports).toEqual([]);
   });
@@ -203,6 +205,37 @@ describe("commands", () => {
     const spaced = must<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0, text: "a   b" });
     services.state.text = { id: spaced, key: "text", index: 2, length: 0 };
     expect(run(TEXT_COMMANDS.bold).ok).toBe(false);
+  });
+
+  it("underlines the selected characters, or whole boxes, one step each; reset takes it off", () => {
+    const { must, run, services, text, undo } = setup();
+    const id = must<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0, text: "one two" });
+    services.state.text = { id, key: "text", index: 4, length: 3 };
+    const steps = undo.undoStack.length;
+    must(TEXT_COMMANDS.underline);
+    expect(undo.undoStack.length).toBe(steps + 1);
+    expect(text(id).toDelta()).toEqual([
+      { insert: "one " },
+      { insert: "two", attributes: { underline: true } },
+      { insert: "\n" },
+    ]);
+    // Pressed while the selection is underlined; again takes it off.
+    expect(services.state.text).not.toBeNull();
+    must(TEXT_COMMANDS.underline);
+    expect(text(id).toDelta()).toEqual([{ insert: "one two\n" }]);
+    // Whole boxes, not edited: every character; partly underlined becomes all.
+    services.state.text = null;
+    text(id).format(0, 3, { underline: true });
+    must(TEXT_COMMANDS.underline, { ids: [id] });
+    expect(text(id).toDelta()).toEqual([
+      { insert: "one two", attributes: { underline: true } },
+      { insert: "\n" },
+    ]);
+    must(TEXT_COMMANDS.resetToStyle, { ids: [id] });
+    expect(text(id).toDelta()).toEqual([{ insert: "one two\n" }]);
+    // Nothing but line breaks: nothing to underline.
+    const empty = must<ElementId>(TEXT_COMMANDS.insert, { x: 0, y: 0 });
+    expect(run(TEXT_COMMANDS.underline, { ids: [empty] }).ok).toBe(false);
   });
 
   it("formats whole text boxes that are selected but not edited", () => {

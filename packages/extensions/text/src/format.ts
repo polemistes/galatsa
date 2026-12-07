@@ -214,3 +214,37 @@ export function setLists(
     else if (kind !== null) ytext.insert(p.end, "\n", { list: kind });
   }
 }
+
+/**
+ * The style each paragraph names (the attribute `style` of its terminating
+ * "\n", docs/adr/0057), by the index of that "\n"; null where it names none.
+ */
+export function paragraphStylesOf(ytext: Y.Text): Map<number, string | null> {
+  const out = new Map<number, string | null>();
+  let at = 0;
+  for (const op of ytext.toDelta() as Array<{
+    insert: unknown;
+    attributes?: Record<string, unknown>;
+  }>) {
+    const s = typeof op.insert === "string" ? op.insert : "￼";
+    const style = op.attributes?.["style"];
+    for (let i = 0; i < s.length; i++, at++)
+      if (s[i] === "\n") out.set(at, typeof style === "string" ? style : null);
+  }
+  return out;
+}
+
+/**
+ * Gives the paragraphs a style of their own, or the text's with null. A
+ * last paragraph without a "\n" gets one, which carries the style.
+ */
+export function setParagraphStyles(
+  ytext: Y.Text,
+  paragraphs: readonly ParagraphRange[],
+  style: string | null,
+): void {
+  for (const p of [...paragraphs].sort((a, b) => b.start - a.start)) {
+    if (p.terminated) ytext.format(p.end, 1, { style });
+    else if (style !== null) ytext.insert(p.end, "\n", { style });
+  }
+}

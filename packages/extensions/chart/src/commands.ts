@@ -18,7 +18,12 @@ import {
   updateElementData,
   type CommandContext,
 } from "@galatsa/extension-api/editing";
-import { isStyleId, scaleAt, type StyleId } from "@galatsa/extension-text";
+import {
+  isChoosableStyle,
+  isStyleName,
+  scaleAt,
+  type StyleId,
+} from "@galatsa/extension-text";
 import {
   TABLE_TYPE,
   cellText,
@@ -210,7 +215,7 @@ function readInsert(args: unknown): InsertChartArgs | null {
     return null;
   if (args["kind"] !== undefined && !(KINDS as readonly unknown[]).includes(args["kind"]))
     return null;
-  if (args["style"] !== undefined && !isStyleId(args["style"])) return null;
+  if (args["style"] !== undefined && !isStyleName(args["style"])) return null;
   const parent = args["parent"];
   if (parent !== undefined && parent !== null && typeof parent !== "string") return null;
   if (args["sheet"] !== undefined && !isSheet(args["sheet"])) return null;
@@ -262,7 +267,13 @@ const insert = defineCommand<unknown, ElementId>({
       };
     },
   },
-  enabled: (_ctx, args) => readInsert(args) !== null,
+  enabled(ctx, args) {
+    const a = readInsert(args);
+    return (
+      a !== null &&
+      (a.style === undefined || isChoosableStyle(documentSettings(ctx), a.style))
+    );
+  },
   execute: (ctx, args) => insertChart(ctx, readInsert(args)!),
 });
 
@@ -314,7 +325,8 @@ function fieldWrite(
       return v === undefined ? null : { [key]: v };
     }
     case "style":
-      return isStyleId(value) ? { style: value } : null;
+      // Whether the document has the style is asked by the command (readSet).
+      return isStyleName(value) ? { style: value } : null;
     case "decimal": {
       if (!(DECIMALS as readonly unknown[]).includes(value)) return null;
       const decimal = value as NumberFormat["decimal"];
@@ -360,6 +372,7 @@ function readSet(
   if (ids.length === 0 || !ids.every((id) => editableChart(ctx, id))) return null;
   const key = args["key"];
   const value = args["value"];
+  if (key === "style" && !isChoosableStyle(documentSettings(ctx), value)) return null;
   for (const id of ids as ElementId[]) {
     const model = modelOf(ctx, id);
     const color = colorIndex(key);

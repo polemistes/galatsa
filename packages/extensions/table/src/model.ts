@@ -405,7 +405,7 @@ export function readTable(
     report("scale", "must be a number above 0, read as 1");
   const scaleValue = isScale(scale) ? scale : 1;
   const look = scaledLook(
-    readStyle(settings, styleIdOf({ style: styleName })),
+    readStyle(settings, styleIdOf({ style: styleName }, settings)),
     scaleValue,
   );
 

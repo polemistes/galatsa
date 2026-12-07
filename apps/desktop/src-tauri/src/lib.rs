@@ -633,6 +633,31 @@ fn go_home(window: &tauri::WebviewWindow, shared: &Shared) {
     }
 }
 
+/// Opens an address in the system's browser (or mail program for mailto),
+/// as the user asked with a click on a link in a presentation
+/// (docs/adr/0057). Only http, https and mailto addresses come here, read
+/// by the web view, so the address never starts with a dash. The program
+/// that opens it is waited for in a thread of its own, so it leaves nothing
+/// behind.
+fn open_outside(url: &str) {
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = std::process::Command::new("rundll32");
+        command.arg("url.dll,FileProtocolHandler");
+        command
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(url);
+    std::thread::spawn(move || {
+        if let Ok(mut child) = command.spawn() {
+            let _ = child.wait();
+        }
+    });
+}
+
 /// Where the notes' window opens: on the presenter's screen, a little in
 /// from its corner, in logical pixels.
 fn notes_place(app: &AppHandle) -> Option<(f64, f64)> {
@@ -750,10 +775,16 @@ pub fn run() {
                     .data_directory(data.join("webview"));
             // The presentation's notes (window.open from the page, which
             // draws into it): a window of the system's, related to the
-            // page's web view, so the page can draw into it. Nothing else may
-            // open a window.
+            // page's web view, so the page can draw into it. A link the user
+            // clicked in a presentation (an http, https or mailto address,
+            // docs/adr/0057) opens in the system's browser or mail program,
+            // not in the app. Nothing else may open a window.
             let app_handle = app.handle().clone();
             builder = builder.on_new_window(move |url, features| {
+                if matches!(url.scheme(), "http" | "https" | "mailto") {
+                    open_outside(url.as_str());
+                    return tauri::webview::NewWindowResponse::Deny;
+                }
                 if url.as_str() != "about:blank" {
                     return tauri::webview::NewWindowResponse::Deny;
                 }

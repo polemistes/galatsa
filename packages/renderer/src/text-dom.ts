@@ -21,6 +21,7 @@ import {
   lineText,
   LIST_GAP_EM,
   LIST_INDENT_EM,
+  paragraphStyle,
   paragraphText,
   parseRichText,
   type Paragraph,
@@ -96,25 +97,53 @@ export function styleTextRoot(
 }
 
 /**
+ * Styles a paragraph's block in its own style (docs/adr/0057), relative to
+ * the root's: its family, size, line height, weight, slant, colour and
+ * alignment. A paragraph in the text's style takes them from the root.
+ */
+function styleParagraph(
+  block: HTMLElement,
+  ps: TextStyle,
+  style: TextStyle,
+  families: FontFamilies,
+): void {
+  const k = REFERENCE_SIZE / style.fontSize;
+  Object.assign(block.style, {
+    fontFamily: cssFamily(families, ps.fontFamily),
+    fontSize: `${ps.fontSize * k}px`,
+    lineHeight: `${lineHeightOf(ps) * k}px`,
+    fontWeight: ps.bold ? "700" : "400",
+    fontStyle: ps.italic ? "italic" : "normal",
+    color: ps.color,
+    textAlign: ps.align,
+  });
+}
+
+/**
  * Fills `root` with the paragraphs of `rich`: a block per paragraph, a span
- * per run, a line break in an empty paragraph. List paragraphs are indented,
- * and carry their marker in `data-marker` (the editing element shows it; the
- * canvas draws its own). With `baselines`, each paragraph starts with an
- * empty inline block whose bottom is the first line's baseline.
+ * per run, a line break in an empty paragraph. A paragraph of its own style
+ * is styled as it says. List paragraphs are indented, and carry their marker
+ * in `data-marker` (the editing element shows it; the canvas draws its
+ * own). With `baselines`, each paragraph starts with an empty inline block
+ * whose bottom is the first line's baseline.
  */
 export function fillTextRoot(
   root: HTMLElement,
   rich: RichText,
   style: TextStyle,
   baselines: boolean,
+  families: FontFamilies,
 ): void {
   const doc = root.ownerDocument;
   root.replaceChildren();
   for (const paragraph of rich.paragraphs) {
+    const ps = paragraphStyle(style, paragraph);
     const block = doc.createElement("div");
     block.style.cssText = "display: block; margin: 0; padding: 0; position: relative";
+    if (ps !== style) styleParagraph(block, ps, style, families);
     if (paragraph.list !== null) {
-      block.style.paddingLeft = `${LIST_INDENT_EM * REFERENCE_SIZE}px`;
+      // In em of the paragraph's own size: the root's is REFERENCE_SIZE.
+      block.style.paddingLeft = `${LIST_INDENT_EM}em`;
       block.dataset["marker"] = paragraph.marker ?? "";
     }
     if (baselines) {
@@ -126,10 +155,11 @@ export function fillTextRoot(
     }
     for (const run of paragraph.runs) {
       const span = doc.createElement("span");
-      const prefix = fontPrefix(style, run);
+      const prefix = fontPrefix(ps, run);
       span.style.fontWeight = prefix.includes("700") ? "700" : "400";
       span.style.fontStyle = prefix.startsWith("italic") ? "italic" : "normal";
       if (run.color !== null) span.style.color = run.color;
+      if (run.underline) span.style.textDecoration = "underline";
       // A tab is shown as a space: the canvas draws it as one (fillText), and
       // the browser would widen it to a tab stop.
       span.textContent = run.text.replace(/\t/g, " ");
@@ -145,20 +175,31 @@ export function ensureEditStyles(doc: Document): void {
   if (doc.getElementById("galatsa-text-edit-styles") !== null) return;
   const sheet = doc.createElement("style");
   sheet.id = "galatsa-text-edit-styles";
-  const width = (LIST_INDENT_EM - LIST_GAP_EM) * REFERENCE_SIZE;
+  const width = LIST_INDENT_EM - LIST_GAP_EM;
   sheet.textContent =
     `.${EDIT_CLASS} > div[data-marker]::before { content: attr(data-marker); ` +
-    `position: absolute; left: 0; width: ${width}px; text-align: right; ` +
+    `position: absolute; left: 0; width: ${width}em; text-align: right; ` +
     `font-weight: inherit; font-style: inherit; white-space: pre; }`;
   (doc.head ?? doc.documentElement).append(sheet);
 }
 
 /** The fonts a text needs, as CSS font strings at the reference size. */
-export function fontsOf(rich: RichText, style: TextStyle, family: string): string[] {
-  const prefixes = new Set<string>([fontPrefix(style)]);
-  for (const p of rich.paragraphs)
-    for (const run of p.runs) prefixes.add(fontPrefix(style, run));
-  return [...prefixes].map((prefix) => `${prefix}${REFERENCE_SIZE}px ${family}`);
+export function fontsOf(
+  rich: RichText,
+  style: TextStyle,
+  families: FontFamilies,
+): string[] {
+  const fonts = new Set<string>([
+    `${fontPrefix(style)}${REFERENCE_SIZE}px ${cssFamily(families, style.fontFamily)}`,
+  ]);
+  for (const p of rich.paragraphs) {
+    const ps = paragraphStyle(style, p);
+    const family = cssFamily(families, ps.fontFamily);
+    fonts.add(`${fontPrefix(ps)}${REFERENCE_SIZE}px ${family}`);
+    for (const run of p.runs)
+      fonts.add(`${fontPrefix(ps, run)}${REFERENCE_SIZE}px ${family}`);
+  }
+  return [...fonts];
 }
 
 interface Cluster {
@@ -232,18 +273,16 @@ export class DomTextEngine {
 
   layout(content: TextContent, style: TextStyle, width: number): RichTextLayout {
     const rich = parseRichText(content);
-    const family = cssFamily(this.#families, style.fontFamily);
     let all = "";
     for (const p of rich.paragraphs) all += paragraphText(p);
     const ready = this.#fonts.ready(
-      fontsOf(rich, style, family),
+      fontsOf(rich, style, this.#families),
       all.slice(0, 4096) || " ",
     );
     const root = this.#element();
     styleTextRoot(root, style, width, this.#families);
-    fillTextRoot(root, rich, style, true);
+    fillTextRoot(root, rich, style, true, this.#families);
     const scale = style.fontSize / REFERENCE_SIZE;
-    const lh = (lineHeightOf(style) * REFERENCE_SIZE) / style.fontSize;
     const origin = root.getBoundingClientRect();
     const range = this.#range;
     const rectOf = (c: Cluster): DOMRect => {
@@ -254,6 +293,13 @@ export class DomTextEngine {
     const lines: Line[] = [];
     const blocks = [...root.children] as HTMLElement[];
     rich.paragraphs.forEach((paragraph, p) => {
+      // The paragraph's own style (docs/adr/0057); sizes here are the
+      // root's reference pixels, `ref` per em of the paragraph.
+      const ps = paragraphStyle(style, paragraph);
+      const family = cssFamily(this.#families, ps.fontFamily);
+      const ref = (ps.fontSize * REFERENCE_SIZE) / style.fontSize;
+      const lh = (lineHeightOf(ps) * REFERENCE_SIZE) / style.fontSize;
+      const lineColor = ps === style ? null : ps.color;
       const block = blocks[p]!;
       const box = block.getBoundingClientRect();
       const probe = block.querySelector<HTMLElement>("[data-probe]");
@@ -284,7 +330,7 @@ export class DomTextEngine {
       // Lines are lh apart when the block is as tall as its lines; otherwise
       // (a fallback font made a line taller) follow the clusters' tops.
       const uniform = Math.abs(box.height - starts.length * lh) < 0.5;
-      const indent = paragraph.list !== null ? LIST_INDENT_EM * REFERENCE_SIZE : 0;
+      const indent = paragraph.list !== null ? LIST_INDENT_EM * ref : 0;
       // The cluster that holds a character, for measuring a fragment's ends.
       const clusterAt = (index: number): Cluster => {
         let lo = 0;
@@ -317,9 +363,11 @@ export class DomTextEngine {
             text: range.text,
             x: x0 * scale,
             width: (x1 - x0) * scale,
-            prefix: fontPrefix(style, runStyle),
+            prefix: fontPrefix(ps, runStyle),
             family,
             color: runStyle.color,
+            underline: runStyle.underline,
+            link: runStyle.link,
           });
           left = Math.min(left, x0);
           right = Math.max(right, x1);
@@ -328,7 +376,7 @@ export class DomTextEngine {
         if (!(right > left)) left = right = indent;
         const marker =
           k === 0 && paragraph.marker !== null
-            ? this.#marker(paragraph.marker, style, family, scale)
+            ? this.#marker(paragraph.marker, ps, family, scale, ref)
             : null;
         lines.push({
           start,
@@ -340,6 +388,8 @@ export class DomTextEngine {
           fragments,
           marker,
           text,
+          fontSize: ps.fontSize,
+          color: lineColor,
         });
       });
     });
@@ -355,17 +405,26 @@ export class DomTextEngine {
     });
   }
 
-  /** A list marker, right-aligned in the indent, measured in the browser too. */
-  #marker(text: string, style: TextStyle, family: string, scale: number): LayoutFragment {
+  /**
+   * A list marker, right-aligned in the indent, measured in the browser too:
+   * in its paragraph's style, `ref` reference pixels to the em.
+   */
+  #marker(
+    text: string,
+    style: TextStyle,
+    family: string,
+    scale: number,
+    ref: number,
+  ): LayoutFragment {
     const doc = this.#doc;
     const span = doc.createElement("span");
     const prefix = fontPrefix(style);
-    span.style.cssText = `all: initial; position: absolute; white-space: pre; font: ${prefix}${REFERENCE_SIZE}px ${family}`;
+    span.style.cssText = `all: initial; position: absolute; white-space: pre; font: ${prefix}${ref}px ${family}`;
     span.textContent = text;
     this.#host!.append(span);
     const width = span.getBoundingClientRect().width;
     span.remove();
-    const right = (LIST_INDENT_EM - LIST_GAP_EM) * REFERENCE_SIZE;
+    const right = (LIST_INDENT_EM - LIST_GAP_EM) * ref;
     return {
       text,
       x: (right - width) * scale,
@@ -373,6 +432,8 @@ export class DomTextEngine {
       prefix,
       family,
       color: null,
+      underline: false,
+      link: null,
     };
   }
 

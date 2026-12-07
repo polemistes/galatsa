@@ -21,6 +21,7 @@
 // distinct font strings, however the zoom changes. A new font size on every
 // frame was the slow drawing path in WebKitGTK (docs/adr/0004).
 
+import type { Link } from "@galatsa/core";
 import type { TextContent, TextLayout, TextStyle } from "@galatsa/extension-api";
 import { BUNDLED_FAMILIES, cssFamily, type FontFamilies } from "./fonts.ts";
 import {
@@ -30,6 +31,8 @@ import {
   lineText,
   LIST_GAP_EM,
   LIST_INDENT_EM,
+  paragraphsKey,
+  paragraphStyle,
   parseRichText,
 } from "./rich-text.ts";
 
@@ -103,6 +106,10 @@ export interface LayoutFragment {
    * layout serves a style in another colour unchanged (docs/adr/0023).
    */
   readonly color: string | null;
+  /** Drawn with a line under it (the run is underlined). */
+  readonly underline: boolean;
+  /** Where the run links to (docs/adr/0057), or null. */
+  readonly link: Link | null;
 }
 
 /** One laid-out line. */
@@ -122,6 +129,17 @@ export interface Line {
   readonly marker: LayoutFragment | null;
   /** The line's characters, fragments joined (for tests and accessibility). */
   readonly text: string;
+  /**
+   * The font size of its paragraph's style, in world units: the layout's,
+   * or its paragraph's own (`TextStyle.paragraphs`, docs/adr/0057).
+   */
+  readonly fontSize: number;
+  /**
+   * The colour of its paragraph's own style, or null for the layout's (a
+   * paragraph in the text's style): fragments without a colour of their
+   * own, and the list marker, are drawn in it.
+   */
+  readonly color: string | null;
 }
 
 /** The renderer's text layout. Element types see only the TextLayout fields. */
@@ -208,25 +226,31 @@ export function layoutText(
   boxWidth: number,
 ): RichTextLayout {
   const rich = parseRichText(content);
-  const family = cssFamily(families, style.fontFamily);
-  const scale = style.fontSize / REFERENCE_SIZE;
-  const lh = lineHeightOf(style);
-  // Baseline: half the leading above an ascent of about 0.8 em.
-  const baselineIn = (lh - style.fontSize) / 2 + style.fontSize * 0.8;
   const cache = new Map<string, number>();
-  const w = (prefix: string, s: string): number => {
-    if (s.length === 0) return 0;
-    const key = prefix + "|" + s;
-    let v = cache.get(key);
-    if (v === undefined) {
-      v = measurer.width(`${prefix}${REFERENCE_SIZE}px ${family}`, s) * scale;
-      cache.set(key, v);
-    }
-    return v;
-  };
   const lines: Line[] = [];
+  let y = 0;
   for (const paragraph of rich.paragraphs) {
-    const indent = paragraph.list ? LIST_INDENT_EM * style.fontSize : 0;
+    // The paragraph's own style, where it names one (docs/adr/0057).
+    const ps = paragraphStyle(style, paragraph);
+    const family = cssFamily(families, ps.fontFamily);
+    const scale = ps.fontSize / REFERENCE_SIZE;
+    const lh = lineHeightOf(ps);
+    // Baseline: half the leading above an ascent of about 0.8 em.
+    const baselineIn = (lh - ps.fontSize) / 2 + ps.fontSize * 0.8;
+    // A paragraph of its own style has that style's colour (not the
+    // layout's, which `withColor` changes for the text's own paragraphs).
+    const lineColor = ps === style ? null : ps.color;
+    const w = (prefix: string, s: string): number => {
+      if (s.length === 0) return 0;
+      const key = `${prefix}|${family}|${scale}|${s}`;
+      let v = cache.get(key);
+      if (v === undefined) {
+        v = measurer.width(`${prefix}${REFERENCE_SIZE}px ${family}`, s) * scale;
+        cache.set(key, v);
+      }
+      return v;
+    };
+    const indent = paragraph.list ? LIST_INDENT_EM * ps.fontSize : 0;
     const width = Math.max(0, boxWidth - indent);
     // Words with their style pieces; a word may span runs.
     type Word = { pieces: Piece[]; space: Piece[]; width: number; spaceWidth: number };
@@ -234,7 +258,7 @@ export function layoutText(
     let word: Word = { pieces: [], space: [], width: 0, spaceWidth: 0 };
     let at = paragraph.start;
     for (const run of paragraph.runs) {
-      const prefix = fontPrefix(style, run);
+      const prefix = fontPrefix(ps, run);
       const color = run.color;
       for (const part of run.text.match(/[^ \t]+|[ \t]+/g) ?? []) {
         const isSpace = /^[ \t]/.test(part);
@@ -301,7 +325,7 @@ export function layoutText(
     flush();
     const starts = rows.map((r) => r.pieces[0]?.index ?? paragraph.start);
     const end = paragraph.start + paragraph.length;
-    const prefixes = paragraph.runs.map((run) => fontPrefix(style, run));
+    const prefixes = paragraph.runs.map((run) => fontPrefix(ps, run));
     // Width of the line's characters from `start` up to `at`, run by run.
     const advance = (start: number, at: number): number => {
       let sum = 0;
@@ -320,9 +344,9 @@ export function layoutText(
       const visible = r.width;
       const left =
         indent +
-        (style.align === "center"
+        (ps.align === "center"
           ? (width - visible) / 2
-          : style.align === "right"
+          : ps.align === "right"
             ? width - visible
             : 0);
       const start = starts[i]!;
@@ -335,6 +359,8 @@ export function layoutText(
           prefix: prefixes[range.run]!,
           family,
           color: paragraph.runs[range.run]!.color,
+          underline: paragraph.runs[range.run]!.underline,
+          link: paragraph.runs[range.run]!.link,
         }),
       );
       let x0 = Infinity;
@@ -344,10 +370,11 @@ export function layoutText(
         x1 = Math.max(x1, f.x + f.width);
       }
       if (!(x1 > x0)) x0 = x1 = indent;
-      const top = lines.length * lh;
+      const top = y;
+      y += lh;
       const marker =
         i === 0 && paragraph.marker !== null
-          ? markerFragment(paragraph.marker, style, family, w, indent)
+          ? markerFragment(paragraph.marker, ps, family, w, indent)
           : null;
       lines.push({
         start,
@@ -359,13 +386,15 @@ export function layoutText(
         fragments,
         marker,
         text: lineText(paragraph, start, stop),
+        fontSize: ps.fontSize,
+        color: lineColor,
       });
     });
   }
   return new RichTextLayout({
     lines,
     width: boxWidth,
-    height: lines.length * lh,
+    height: y,
     fontSize: style.fontSize,
     color: style.color,
   });
@@ -388,6 +417,8 @@ export function markerFragment(
     prefix,
     family,
     color: null,
+    underline: false,
+    link: null,
   };
 }
 
@@ -476,7 +507,7 @@ export class LayoutCache {
     owner?: string,
   ): RichTextLayout {
     // Not the colour: a layout serves every colour (`withColor`).
-    const key = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}|${width}`;
+    const key = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}|${width}${paragraphsKey(style)}`;
     let entry = this.#entries.get(content);
     if (entry) entry.used = ++this.#clock;
     let found = entry?.layouts.get(key);

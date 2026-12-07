@@ -9,8 +9,12 @@
 // The attributes the renderer understands:
 //
 // - On characters: `bold` and `italic` (true; or false, regular or upright in
-//   a bold or italic style), `color: "<css colour>"`.
-// - On a paragraph's terminating "\n": `list: "bullet" | "ordered"`.
+//   a bold or italic style), `underline: true`, `color: "<css colour>"`,
+//   `link: {url} | {stop}` (docs/adr/0057; read with core's `readLink`, so
+//   only http, https and mailto addresses are links).
+// - On a paragraph's terminating "\n": `list: "bullet" | "ordered"`, and
+//   `style: "<name>"`, the paragraph's own style, which the text's style
+//   lists in its `paragraphs` (docs/adr/0057).
 //
 // A "\n" ends the paragraph before it and carries that paragraph's attributes.
 // Text that ends with "\n" has no empty paragraph after it; text that does not
@@ -19,6 +23,7 @@
 // attributes are ignored. An embed (a non-string insert) counts as one
 // character, shown as U+FFFC, so indices match the shared text.
 
+import { readLink, sameLink, type Link } from "@galatsa/core";
 import type { TextContent, TextStyle } from "@galatsa/extension-api";
 
 export type ListKind = "bullet" | "ordered";
@@ -32,11 +37,17 @@ export interface TextRun {
   readonly italic: boolean | null;
   /** Colour of this run; null for the box's colour. */
   readonly color: string | null;
+  /** Underlined: drawn with a line under it; does not change the lines. */
+  readonly underline: boolean;
+  /** Where the characters link to (docs/adr/0057), or null. */
+  readonly link: Link | null;
 }
 
 export interface Paragraph {
   readonly runs: readonly TextRun[];
   readonly list: ListKind | null;
+  /** The style it names (`TextStyle.paragraphs`), or null for the text's. */
+  readonly style: string | null;
   /** The list marker ("•", "3."), or null. */
   readonly marker: string | null;
   /** Index of the paragraph's first character in the content. */
@@ -54,7 +65,7 @@ export interface RichText {
 }
 
 /** Attributes that belong to a paragraph (on its "\n"), not to characters. */
-export const PARAGRAPH_ATTRIBUTES: readonly string[] = ["list"];
+export const PARAGRAPH_ATTRIBUTES: readonly string[] = ["list", "style"];
 
 /** Width of the list indent, in em. */
 export const LIST_INDENT_EM = 1.5;
@@ -78,12 +89,48 @@ function runStyle(attributes: Attributes | undefined): Omit<TextRun, "text"> {
     italic: flag(attributes?.["italic"]),
     color:
       typeof color === "string" && color.length > 0 && color.length <= 64 ? color : null,
+    underline: attributes?.["underline"] === true,
+    link: readLink(attributes?.["link"]),
   };
 }
 
 function listOf(attributes: Attributes | undefined): ListKind | null {
   const list = attributes?.["list"];
   return list === "bullet" || list === "ordered" ? list : null;
+}
+
+function styleNameOf(attributes: Attributes | undefined): string | null {
+  const style = attributes?.["style"];
+  return typeof style === "string" && style.length > 0 && style.length <= 64
+    ? style
+    : null;
+}
+
+/**
+ * The style a paragraph is laid out in: the one it names in the text's
+ * `paragraphs`, or the text's own.
+ */
+export function paragraphStyle(style: TextStyle, paragraph: Paragraph): TextStyle {
+  if (paragraph.style === null) return style;
+  const own = style.paragraphs?.[paragraph.style];
+  return own !== undefined && own.fontSize > 0 && Number.isFinite(own.fontSize)
+    ? own
+    : style;
+}
+
+/**
+ * What the paragraphs' styles are, as one string, for the keys of caches of
+ * layouts: empty where the text's style has none.
+ */
+export function paragraphsKey(style: TextStyle): string {
+  const paragraphs = style.paragraphs;
+  if (paragraphs === undefined) return "";
+  let out = "";
+  for (const name of Object.keys(paragraphs).sort()) {
+    const p = paragraphs[name]!;
+    out += `\u0001${name}\u0002${p.fontFamily}|${p.fontSize}|${p.lineHeight ?? ""}|${p.bold ? 1 : 0}${p.italic ? 1 : 0}|${p.align}|${p.color}`;
+  }
+  return out;
 }
 
 /** Plain text of the content, embeds as U+FFFC. */
@@ -112,16 +159,23 @@ export function parseRichText(content: TextContent): RichText {
       last &&
       last.bold === style.bold &&
       last.italic === style.italic &&
-      last.color === style.color
+      last.color === style.color &&
+      last.underline === style.underline &&
+      sameLink(last.link, style.link)
     )
       runs[runs.length - 1] = { ...last, text: last.text + text };
     else runs.push({ text, ...style });
   };
-  const end = (terminated: boolean, list: ListKind | null): void => {
+  const end = (
+    terminated: boolean,
+    list: ListKind | null,
+    style: string | null = null,
+  ): void => {
     ordered = list === "ordered" ? ordered + 1 : 0;
     paragraphs.push({
       runs,
       list,
+      style,
       marker: list === "bullet" ? BULLET : list === "ordered" ? `${ordered}.` : null,
       start,
       length: at - start,
@@ -138,7 +192,7 @@ export function parseRichText(content: TextContent): RichText {
     const parts = op.insert.split("\n");
     parts.forEach((part, i) => {
       if (i > 0) {
-        end(true, listOf(op.attributes));
+        end(true, listOf(op.attributes), styleNameOf(op.attributes));
         at += 1;
         start = at;
       }

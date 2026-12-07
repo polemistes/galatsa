@@ -34,6 +34,14 @@ export type PanelContent =
   | {
       readonly kind: "fields";
       readonly fields: readonly FieldDefinition<CommandContext>[];
+      /**
+       * Since 1.33. Commands shown as buttons under the fields, in the
+       * mode they are offered in, run without arguments; greyed out where
+       * they would be refused. The panel reads its fields again after a
+       * button or a field ran, also where the command changed nothing in
+       * the document (a choice the extension keeps itself).
+       */
+      readonly actions?: readonly ContributionId[];
     }
   | CustomPanelContent;
 

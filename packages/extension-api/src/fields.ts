@@ -6,7 +6,9 @@
 // docs/adr/0005-extension-interface.md, section 3.9.
 
 import type { ElementId, Json } from "@galatsa/core";
+import type { CommandEnvironment } from "./command.ts";
 import type { ContributionId, Label } from "./ids.ts";
+import type { TextEditingState } from "./services.ts";
 
 export interface SelectOption {
   readonly value: Json;
@@ -16,6 +18,17 @@ export interface SelectOption {
    * only while it is the value.
    */
   readonly advanced?: boolean;
+  /**
+   * Since 1.33. Text the user wrote (the name of a text style they added),
+   * shown as it is in place of `label`, which then only stands in where
+   * the text cannot be shown.
+   */
+  readonly text?: string;
+  /**
+   * Since 1.33. Not offered; shown only while it is the value (a style the
+   * user removed, which texts still use).
+   */
+  readonly hidden?: boolean;
 }
 
 /** The control the editor shows for a field. */
@@ -101,6 +114,13 @@ export interface FieldDefinition<S> {
    */
   get(source: S): Json;
   /**
+   * Since 1.33. For a property of a text-like element, while its text is
+   * edited in place and the field is shown for it alone: the value for the
+   * selected text (the style of the paragraphs the caret is in,
+   * docs/adr/0057), in place of `get`.
+   */
+  textValue?(source: S, text: TextEditingState): Json;
+  /**
    * Whether the field applies to this source (since 1.4). An element type with
    * several variants (the shape type's kinds) lists every field once and says
    * here which elements each one is for: corner rounding only for kinds with
@@ -108,6 +128,12 @@ export interface FieldDefinition<S> {
    * every selected element. Without it, the field always applies.
    */
   applies?(source: S): boolean;
+  /**
+   * Since 1.33. For a select whose choices are the document's (the
+   * presentation's text styles): the options now, in place of the
+   * control's, which stand in where this cannot be read.
+   */
+  options?(ctx: Pick<CommandEnvironment, "doc">): readonly SelectOption[];
   /** Command run with a FieldChange when the user changes the value. */
   readonly command: ContributionId;
 }

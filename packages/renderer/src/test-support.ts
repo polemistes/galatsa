@@ -17,6 +17,7 @@ import {
   EXTENSION_API_VERSION,
   ViewHost,
   type Label,
+  type TextContent,
 } from "@galatsa/extension-api";
 import type { Canvas2D } from "./canvas.ts";
 
@@ -355,12 +356,19 @@ export function testHost(): { host: ViewHost; drawn: ElementId[] } {
             h: b.h + model.width,
           }),
         }),
-        defineElementView<{ text: string; size: number }>({
+        defineElementView<{ text: TextContent; size: number }>({
           name: "text",
           label,
           typeVersion: 1,
           read: (data) => ({
-            text: typeof data["text"] === "string" ? data["text"] : "",
+            // Plain text, or rich text in its JSON form.
+            text:
+              typeof data["text"] === "string" ||
+              (typeof data["text"] === "object" &&
+                data["text"] !== null &&
+                (data["text"] as { $y?: unknown }).$y === "text")
+                ? (data["text"] as TextContent)
+                : "",
             size: typeof data["size"] === "number" ? data["size"] : 10,
           }),
           draw(model, ctx, b) {

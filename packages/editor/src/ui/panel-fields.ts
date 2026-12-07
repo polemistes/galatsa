@@ -12,6 +12,7 @@ import type { Json } from "@galatsa/core";
 import type {
   CommandContext,
   CommandOutcome,
+  ContributionId,
   Control,
   FieldChange,
   FieldDefinition,
@@ -21,6 +22,7 @@ import type {
 } from "@galatsa/extension-api/editing";
 import { availableIn } from "@galatsa/extension-api/editing";
 import type { Editor } from "../editor.ts";
+import { controlOf } from "./properties.ts";
 
 /** A field of a panel, with its value now. */
 export interface PanelField {
@@ -57,13 +59,41 @@ export function panelFields(
       out.push({
         key: field.key,
         label: field.label,
-        control: field.control,
+        control: controlOf(field, context),
         command: field.command,
         value: field.get(context),
       });
     } catch {
       // A field that cannot be read now is not shown.
     }
+  }
+  return out;
+}
+
+/** A button under a panel's fields (`actions` of a panel of fields). */
+export interface PanelAction {
+  readonly command: ContributionId;
+  readonly label: Label;
+  readonly enabled: boolean;
+}
+
+/** The buttons of a panel of fields offered in the editor's mode, with their state now. */
+export function panelActions(
+  editor: Editor,
+  panel: Registered<PanelDefinition>,
+): PanelAction[] {
+  const content = panel.definition.content;
+  if (content.kind !== "fields") return [];
+  const env = editor.environment();
+  const out: PanelAction[] = [];
+  for (const command of content.actions ?? []) {
+    const entry = editor.host.commands.get(command);
+    if (entry === undefined || !editor.host.commands.isVisible(command, env)) continue;
+    out.push({
+      command,
+      label: entry.definition.label,
+      enabled: editor.isEnabled(command),
+    });
   }
   return out;
 }

@@ -26,6 +26,8 @@ import {
   fragmentRanges,
   lineText,
   LIST_INDENT_EM,
+  paragraphsKey,
+  paragraphStyle,
   parseRichText,
   type RichText,
 } from "./rich-text.ts";
@@ -73,9 +75,12 @@ function hash53(text: string, seed: number): string {
 /**
  * Everything the lines depend on, as one string: the layout version, the
  * family, the line height, the alignment, the width in font sizes, and per
- * paragraph its list and its runs with their fonts. Not the colour, nor the
- * font size apart from its ratio to the width: a text scaled as a whole, or
- * coloured, keeps its lines.
+ * paragraph its list, its own style where it has one (family, line height
+ * and size to the text's, alignment; docs/adr/0057) and its runs with their
+ * fonts. Not the colour, nor the font size apart from its ratio to the
+ * width: a text scaled as a whole, or coloured, keeps its lines. A paragraph
+ * in the text's style adds nothing, so the key of a text without paragraph
+ * styles is what it was before they were.
  */
 export function layoutBasis(
   rich: RichText,
@@ -93,7 +98,10 @@ export function layoutBasis(
   let out = parts.join("|");
   for (const p of rich.paragraphs) {
     out += `\u0001${p.list ?? ""}`;
-    for (const run of p.runs) out += `\u0002${fontPrefix(style, run)}\u0003${run.text}`;
+    const ps = paragraphStyle(style, p);
+    if (ps !== style)
+      out += `\u0004${cssFamily(families, ps.fontFamily)}|${lineHeightOf(ps) / style.fontSize}|${ps.fontSize / style.fontSize}|${ps.align}`;
+    for (const run of p.runs) out += `\u0002${fontPrefix(ps, run)}\u0003${run.text}`;
   }
   return out;
 }
@@ -162,13 +170,15 @@ export function readStoredLayout(
   const rich = parseRichText(content);
   if (layoutKey(rich, style, width, families) !== key) return null;
   const scale = style.fontSize / REFERENCE_SIZE;
-  const family = cssFamily(families, style.fontFamily);
-  const lh = lineHeightOf(style);
   const out: Line[] = [];
   let i = 0;
   for (const paragraph of rich.paragraphs) {
+    const ps = paragraphStyle(style, paragraph);
+    const family = cssFamily(families, ps.fontFamily);
+    const lh = lineHeightOf(ps);
+    const lineColor = ps === style ? null : ps.color;
     const end = paragraph.start + paragraph.length;
-    const indent = paragraph.list !== null ? LIST_INDENT_EM * style.fontSize : 0;
+    const indent = paragraph.list !== null ? LIST_INDENT_EM * ps.fontSize : 0;
     // The paragraph's lines: the first starts with it, the rest after it.
     const own: (readonly unknown[])[] = [];
     while (i < lines.length) {
@@ -201,9 +211,11 @@ export function readStoredLayout(
           text: paragraph.marker!,
           x,
           width: w,
-          prefix: fontPrefix(style),
+          prefix: fontPrefix(ps),
           family,
           color: null,
+          underline: false,
+          link: null,
         };
       }
       let left = Infinity;
@@ -217,9 +229,11 @@ export function readStoredLayout(
           text: range.text,
           x,
           width: w,
-          prefix: fontPrefix(style, run),
+          prefix: fontPrefix(ps, run),
           family,
           color: run.color,
+          underline: run.underline,
+          link: run.link,
         };
       });
       if (!(right > left)) left = right = indent;
@@ -233,6 +247,8 @@ export function readStoredLayout(
         fragments,
         marker,
         text: lineText(paragraph, start, stop),
+        fontSize: ps.fontSize,
+        color: lineColor,
       });
     }
   }
@@ -294,6 +310,8 @@ export class StoredLayouts {
     let text = "";
     for (const line of layout.lines) {
       if (text.length < 4096) text += line.text;
+      if (line.marker)
+        fonts.add(`${line.marker.prefix}${REFERENCE_SIZE}px ${line.marker.family}`);
       for (const f of line.fragments)
         fonts.add(`${f.prefix}${REFERENCE_SIZE}px ${f.family}`);
     }
@@ -338,7 +356,7 @@ export class StoredLayouts {
   ): RichTextLayout | null {
     if (stored === null || typeof stored !== "object") return null;
     // Not the colour: a stored layout serves every colour.
-    const styleKey = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}`;
+    const styleKey = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}${paragraphsKey(style)}`;
     const known = this.#read.get(stored);
     let layout: RichTextLayout | null;
     if (

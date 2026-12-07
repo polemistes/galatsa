@@ -109,7 +109,7 @@
         aria-checked={entry.checked}
         data-key={entry.key}
         disabled={!entry.enabled}
-        onclick={() => menu.choose(entry)}>{t(entry.label)}</button
+        onclick={() => menu.choose(entry)}>{entry.text ?? t(entry.label)}</button
       >
     {/each}
   </div>
@@ -118,6 +118,8 @@
 <style>
   div {
     position: absolute;
+    /* Over the text being edited, which stands over the canvas (z-index 1). */
+    z-index: 30;
     min-width: 12rem;
     padding: 4px 0;
     background: #fff;

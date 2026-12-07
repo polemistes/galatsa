@@ -10,8 +10,18 @@
 // imports "@galatsa/extension-text/view". See docs/adr/0011-text.md and
 // docs/adr/0023-text-styles.md.
 
-import type { ElementId, Json } from "@galatsa/core";
-import { dataMap, edit, roots, setSetting } from "@galatsa/core/ydoc";
+import {
+  isRemoved,
+  linkUrlOf,
+  liveRoutes,
+  readLink,
+  routeSteps,
+  sameLink,
+  type ElementId,
+  type Json,
+  type Link,
+} from "@galatsa/core";
+import { dataMap, edit, roots, setSetting, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import {
   capabilitiesOf,
   defineCommand,
@@ -19,9 +29,11 @@ import {
   defineElementEditing,
   documentSettings,
   elementFacts,
+  elementLink,
   fitElementSize,
   insertElement,
   readData,
+  setElementLink,
   typeSettings,
   updateElementData,
   type CommandContext,
@@ -31,7 +43,9 @@ import {
   type FieldChange,
   type FieldDefinition,
   type FitCause,
+  type TextEditingState,
   type PanelDefinition,
+  type SelectOption,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
 import {
@@ -42,11 +56,21 @@ import {
   hasCharAttributes,
   paragraphRanges,
   paragraphsIn,
+  paragraphStylesOf,
   setLists,
+  setParagraphStyles,
   wordAt,
   type ListKind,
   type ParagraphRange,
 } from "./format.ts";
+import {
+  chooseStyle,
+  chosenStyle,
+  documentStyles,
+  newStyleId,
+  styleOptions,
+  styleShownName,
+} from "./styles.ts";
 import { textTool } from "./tool.ts";
 import {
   ALIGNS,
@@ -60,13 +84,19 @@ import {
   isLookKey,
   isLookValue,
   isMinHeight,
-  isStyleId,
+  linkedStops,
+  isBuiltInStyle,
+  isChoosableStyle,
+  isStyleName,
+  isStyleTitle,
+  MAX_STYLE_NAME,
   newTextData,
   readStyle,
   sameLookValue,
   scaleAt,
   styleIdOf,
   styleOf,
+  styleRemoved,
   styleSetting,
   textLabel,
   textView,
@@ -80,6 +110,13 @@ import {
 } from "./view.ts";
 
 export * from "./view.ts";
+export {
+  choosableStyles,
+  chosenStyle,
+  documentStyles,
+  styleOptions,
+  styleShownName,
+} from "./styles.ts";
 export {
   allColored,
   allHave,
@@ -99,26 +136,34 @@ export const TEXT_COMMANDS = {
   setStyle: `${TEXT_EXTENSION}/set-style`,
   bold: `${TEXT_EXTENSION}/bold`,
   italic: `${TEXT_EXTENSION}/italic`,
+  underline: `${TEXT_EXTENSION}/underline`,
   bullets: `${TEXT_EXTENSION}/bullets`,
   numbers: `${TEXT_EXTENSION}/numbers`,
   resetToStyle: `${TEXT_EXTENSION}/reset-to-style`,
   editStyle: `${TEXT_EXTENSION}/edit-style`,
   updateStyle: `${TEXT_EXTENSION}/update-style`,
   changeStyle: `${TEXT_EXTENSION}/change-style`,
+  chooseStyle: `${TEXT_EXTENSION}/choose-style`,
+  renameStyle: `${TEXT_EXTENSION}/rename-style`,
+  newStyle: `${TEXT_EXTENSION}/new-style`,
+  duplicateStyle: `${TEXT_EXTENSION}/duplicate-style`,
+  removeStyle: `${TEXT_EXTENSION}/remove-style`,
+  link: `${TEXT_EXTENSION}/link`,
+  setLink: `${TEXT_EXTENSION}/set-link`,
+  removeLink: `${TEXT_EXTENSION}/remove-link`,
 } as const;
 
-/** The panel that changes a style ("Change the style …"), one per style. */
-export const STYLE_PANELS: { readonly [S in StyleId]: ContributionId } = {
-  // i18n-ignore: a panel id, not text
-  title: `${TEXT_EXTENSION}/style-title`,
-  subtitle: `${TEXT_EXTENSION}/style-subtitle`,
-  body: `${TEXT_EXTENSION}/style-body`,
-};
+/**
+ * The panel of the text styles ("Change the style …"): which style it
+ * changes, and that style's keys; in advanced mode also its name, and
+ * buttons that add, duplicate and remove styles (docs/adr/0057).
+ */
+export const STYLES_PANEL: ContributionId = `${TEXT_EXTENSION}/styles`;
 
 /** Width of new text, in font sizes. */
 export const NEW_TEXT_WIDTH = 12;
 /** The character attributes "Reset to the style" takes away. */
-const CHAR_STYLE_ATTRIBUTES = ["bold", "italic", "color"] as const;
+const CHAR_STYLE_ATTRIBUTES = ["bold", "italic", "underline", "color"] as const;
 
 // ---------------------------------------------------------------------------
 // Reading texts and styles
@@ -190,13 +235,22 @@ function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
     if (record.get("purged") === true) continue;
     try {
       if (elementFacts(ctx, id).typeVersion > textView.typeVersion) continue;
-      if (style !== undefined && styleIdOf(modelOf(ctx, id)) !== style) continue;
+      if (style !== undefined && !usesStyle(ctx, modelOf(ctx, id), style)) continue;
     } catch {
       continue;
     }
     out.push(id);
   }
   return out;
+}
+
+/** Whether a text is drawn with a style: its own, or one of its paragraphs' (docs/adr/0057). */
+function usesStyle(ctx: CommandContext, model: TextModel, style: StyleId): boolean {
+  if (model.styleId === style) return true;
+  const settings = documentSettings(ctx);
+  return Object.keys(model.paragraphStyles).some(
+    (name) => styleIdOf({ style: name }, settings) === style,
+  );
 }
 
 /**
@@ -282,6 +336,8 @@ export function leastHeight(
 }
 
 export const textEditing = defineElementEditing(textView, {
+  // The stops its characters link to (docs/adr/0057).
+  references: (model) => linkedStops(model.text),
   textEditing(model, box) {
     return {
       key: "text",
@@ -302,7 +358,11 @@ export const textEditing = defineElementEditing(textView, {
         kind: "select",
         options: STYLES.map((value) => ({ value, label: textLabel(`style.${value}`) })),
       },
+      // The presentation's styles, those the user added too (docs/adr/0057).
+      options: styleOptions,
       get: (m) => m.style,
+      // While the text is edited: the style of the caret's paragraph.
+      textValue: (m, state) => editedParagraphStyle(m, state),
       command: TEXT_COMMANDS.setStyle,
       textToolbar: true,
     },
@@ -450,6 +510,46 @@ function charToggle(name: "bold" | "italic", shortcut: string) {
   });
 }
 
+/**
+ * Underline: a format of characters only, which no style sets. While a text
+ * is edited, on the selected characters (the word at the caret); on whole
+ * boxes, on all their characters. Underlined where every character is, and
+ * taken off then. It does not change the lines.
+ */
+const underline = defineCommand<unknown, void>({
+  name: "underline",
+  label: textLabel("underline"),
+  undoLabel: textLabel("underline.step"),
+  icon: "underline",
+  shortcuts: ["Mod+U"],
+  quick: true,
+  textToolbar: {},
+  enabled: (ctx, args) => targets(ctx, args, true).some(hasChars),
+  active(ctx) {
+    if (ctx.services.text.current() === null) return false;
+    const list = targets(ctx, undefined, true).filter(hasChars);
+    return list.length > 0 && list.every(underlined);
+  },
+  execute(ctx, args) {
+    const list = targets(ctx, args, true).filter(hasChars);
+    const on = !list.every(underlined);
+    edit(ctx.doc, () => {
+      for (const t of list)
+        formatChars(t.text, t.index, t.length, { underline: on ? true : null });
+      // The lines stored with the text are for its characters as they are
+      // formatted (docs/adr/0032): stored anew in this step.
+      fitHeights(
+        ctx,
+        list.map((t) => t.id),
+      );
+    });
+  },
+});
+
+function underlined(t: Target): boolean {
+  return allHave(t.text, t.index, t.length, "underline");
+}
+
 /** Whether a target holds any character (not only line breaks). */
 function hasChars(t: Target): boolean {
   return /[^\n]/.test(t.text.toString().slice(t.index, t.index + t.length));
@@ -459,6 +559,323 @@ function paragraphsOf(t: Target): ParagraphRange[] {
   const text = t.text.toString();
   return t.whole ? paragraphRanges(text) : paragraphsIn(text, t.index, t.length);
 }
+
+// ---------------------------------------------------------------------------
+// Links (docs/adr/0057)
+// ---------------------------------------------------------------------------
+
+/**
+ * What a link is made on: while a text box is edited in place, its selected
+ * characters (with nothing selected, the link at the caret, or the word
+ * there); otherwise the selected elements, each as a whole (a shape or an
+ * image as a button).
+ */
+type LinkTarget =
+  | {
+      readonly kind: "chars";
+      readonly id: ElementId;
+      readonly text: Y.Text;
+      readonly index: number;
+      readonly length: number;
+    }
+  | { readonly kind: "elements"; readonly ids: readonly ElementId[] };
+
+function linkTarget(ctx: CommandContext, args: unknown): LinkTarget | null {
+  const state = ctx.services.text.current();
+  if (state !== null) {
+    // Text in a part of an element (a table's cell) has no links yet.
+    if (state.part !== undefined || state.key !== "text") return null;
+    if (!allEditableText(ctx, [state.id])) return null;
+    const text = sharedText(ctx, state.id, state.key);
+    if (text === null) return null;
+    let { index, length } = state;
+    if (length === 0) {
+      const found = linkedRunAt(text, index) ?? wordAt(text.toString(), index);
+      if (found === null) return null;
+      ({ index, length } = found);
+    }
+    if (!/[^\n]/.test(text.toString().slice(index, index + length))) return null;
+    return { kind: "chars", id: state.id, text, index, length };
+  }
+  const given = idsOf(args);
+  const ids = given.length > 0 ? given : ctx.services.selection.get();
+  if (ids.length === 0) return null;
+  for (const id of ids) {
+    if (typeof id !== "string") return null;
+    try {
+      const facts = elementFacts(ctx, id);
+      if (ctx.extensions.elementType(facts.type) === undefined) return null;
+      if (!capabilitiesOf(ctx, id).editContent) return null;
+    } catch {
+      return null;
+    }
+  }
+  return { kind: "elements", ids: ids as ElementId[] };
+}
+
+/** The characters around `index` that link to one place, or null where none do. */
+function linkedRunAt(
+  text: Y.Text,
+  index: number,
+): { index: number; length: number } | null {
+  const runs: { from: number; to: number; link: Link | null }[] = [];
+  let at = 0;
+  for (const op of text.toDelta() as { insert: unknown; attributes?: object }[]) {
+    const n = typeof op.insert === "string" ? op.insert.length : 1;
+    const link = readLink((op.attributes as { link?: unknown } | undefined)?.link);
+    const last = runs.at(-1);
+    if (last !== undefined && sameLink(last.link, link)) last.to = at + n;
+    else runs.push({ from: at, to: at + n, link });
+    at += n;
+  }
+  // The caret at the end of a link is in it, as where typing would go on.
+  const run =
+    runs.find((r) => r.link !== null && index > r.from && index < r.to) ??
+    runs.find((r) => r.link !== null && index === r.to) ??
+    runs.find((r) => r.link !== null && index === r.from);
+  return run === undefined ? null : { index: run.from, length: run.to - run.from };
+}
+
+/** The link of the target: the one all of it has, or null (none, or several). */
+function linkOf(ctx: CommandContext, target: LinkTarget): Link | null {
+  if (target.kind === "elements") {
+    const links = target.ids.map((id) => elementLink(ctx, id));
+    return links.every((l) => sameLink(l, links[0] ?? null)) ? (links[0] ?? null) : null;
+  }
+  let found: Link | null | undefined;
+  let at = 0;
+  const end = target.index + target.length;
+  for (const op of target.text.toDelta() as { insert: unknown; attributes?: object }[]) {
+    const n = typeof op.insert === "string" ? op.insert.length : 1;
+    const from = Math.max(at, target.index);
+    const to = Math.min(at + n, end);
+    if (from < to) {
+      const part =
+        typeof op.insert === "string" ? op.insert.slice(from - at, to - at) : " ";
+      // Line breaks between paragraphs carry no link.
+      if (/[^\n]/.test(part)) {
+        const link = readLink((op.attributes as { link?: unknown } | undefined)?.link);
+        if (found === undefined) found = link;
+        else if (!sameLink(found, link)) return null;
+      }
+    }
+    at += n;
+  }
+  return found ?? null;
+}
+
+/** Whether any of the target links anywhere. */
+function hasLink(ctx: CommandContext, target: LinkTarget): boolean {
+  if (target.kind === "elements")
+    return target.ids.some((id) => elementLink(ctx, id) !== null);
+  return target.text.toDelta().reduce(
+    (
+      state: { at: number; any: boolean },
+      op: { insert: unknown; attributes?: { link?: unknown } },
+    ) => {
+      const n = typeof op.insert === "string" ? op.insert.length : 1;
+      const overlaps =
+        state.at < target.index + target.length && state.at + n > target.index;
+      return {
+        at: state.at + n,
+        any: state.any || (overlaps && readLink(op.attributes?.link) !== null),
+      };
+    },
+    { at: 0, any: false },
+  ).any;
+}
+
+/**
+ * Writes a link on the target, or takes it off with null. Characters that
+ * become a link are underlined, as links are shown, and the underline goes
+ * with the link; the lines do not change, but are stored anew with the
+ * characters' formats (docs/adr/0032).
+ */
+function writeLink(ctx: CommandContext, target: LinkTarget, link: Link | null): void {
+  edit(ctx.doc, () => {
+    if (target.kind === "elements") {
+      for (const id of target.ids) setElementLink(ctx, id, link);
+      return;
+    }
+    formatChars(target.text, target.index, target.length, {
+      link: link === null ? null : { ...link },
+      underline: link === null ? null : true,
+    });
+    // The stops it links to, in `refs` (through the type's `references`),
+    // and the lines stored anew.
+    updateElementData(ctx, target.id, {});
+    fitHeights(ctx, [target.id]);
+  });
+}
+
+/** The panel where a link is made, changed or taken off: an address, or a stop. */
+export const LINK_PANEL: ContributionId = `${TEXT_EXTENSION}/link`;
+
+/**
+ * "Link …" (Ctrl+K while a text is edited, in the toolbar over the text,
+ * and in the context menu of a selection): opens the link's panel for the
+ * selected characters or elements. Not an undo step: it changes nothing.
+ */
+const linkCommand = defineCommand<unknown, void>({
+  name: "link",
+  label: textLabel("link"),
+  icon: "link",
+  quick: true,
+  undoable: false,
+  textShortcuts: ["Mod+K"],
+  textToolbar: {},
+  selectionMenu: { group: "link" },
+  enabled: (ctx, args) => linkTarget(ctx, args) !== null,
+  active(ctx) {
+    if (ctx.services.text.current() === null) return false;
+    const target = linkTarget(ctx, undefined);
+    return target !== null && linkOf(ctx, target) !== null;
+  },
+  execute(ctx, args) {
+    if (linkTarget(ctx, args) === null) throw new Error("Nothing to link");
+    // Opened anew, so that a panel already open reads the target again.
+    ctx.services.panels.close(LINK_PANEL);
+    ctx.services.panels.open(LINK_PANEL);
+  },
+});
+
+/**
+ * The link's fields: `url` makes the target a link to what the user wrote
+ * (an address without a scheme gets https, an e-mail address mailto; one
+ * that cannot be an http, https or mailto address is refused with a
+ * notice), `stop` a link to that stop. An empty value takes the link off.
+ */
+const setLink = defineCommand<FieldChange, void>({
+  name: "set-link",
+  label: textLabel("set-link"),
+  undoLabel: textLabel("set-link.step"),
+  quick: true,
+  internal: true,
+  enabled(ctx, args) {
+    if (linkTarget(ctx, undefined) === null || args === undefined) return false;
+    if (args.key === "url") return typeof args.value === "string";
+    if (args.key === "stop")
+      return (
+        args.value === "" ||
+        (typeof args.value === "string" && isStopLive(ctx, args.value))
+      );
+    return false;
+  },
+  execute(ctx, args) {
+    const target = linkTarget(ctx, undefined);
+    if (target === null) throw new Error("Nothing to link");
+    const value = args.value as string;
+    let link: Link | null = null;
+    if (value.trim() !== "") {
+      if (args.key === "stop") link = { stop: value };
+      else {
+        const url = linkUrlOf(value);
+        if (url === null) {
+          ctx.services.notices.show(textLabel("link.bad-url"));
+          return;
+        }
+        link = { url };
+      }
+    }
+    if (sameLink(linkOf(ctx, target), link) && (link !== null || !hasLink(ctx, target)))
+      return;
+    writeLink(ctx, target, link);
+  },
+});
+
+/** "Remove the link": takes the link off the selected characters or elements. */
+const removeLink = defineCommand<unknown, void>({
+  name: "remove-link",
+  label: textLabel("remove-link"),
+  undoLabel: textLabel("remove-link.step"),
+  quick: true,
+  enabled(ctx, args) {
+    const target = linkTarget(ctx, args);
+    return target !== null && hasLink(ctx, target);
+  },
+  execute(ctx, args) {
+    const target = linkTarget(ctx, args);
+    if (target === null) throw new Error("Nothing to unlink");
+    writeLink(ctx, target, null);
+  },
+});
+
+/** A stop that exists and is not removed. */
+function isStopLive(ctx: Pick<CommandContext, "doc">, id: string): boolean {
+  const { stops } = stopsAndRoutesOf(ctx.doc);
+  return Object.hasOwn(stops, id) && !isRemoved(id, stops[id]!);
+}
+
+/**
+ * The stops a link can go to, as the routes visit them: "3 · Name" for the
+ * third step, with the route's number first ("2.3 · Name") where there is
+ * more than one route. A stop no route visits is offered only while a link
+ * goes there.
+ */
+function stopOptions(ctx: Pick<CommandContext, "doc">): SelectOption[] {
+  const sr = stopsAndRoutesOf(ctx.doc);
+  const routes = liveRoutes(sr);
+  const out: SelectOption[] = [{ value: "", label: textLabel("link.stop.none") }];
+  const seen = new Set<string>();
+  routes.forEach((route, r) => {
+    routeSteps(sr, route).forEach((step, i) => {
+      if (seen.has(step.stop)) return;
+      seen.add(step.stop);
+      const name = sr.stops[step.stop]?.name ?? "";
+      const place = routes.length > 1 ? `${r + 1}.${i + 1}` : `${i + 1}`;
+      out.push({
+        value: step.stop,
+        label: textLabel("link.stop"),
+        text: name.trim() === "" ? place : `${place} · ${name.trim()}`,
+      });
+    });
+  });
+  for (const id of Object.keys(sr.stops).sort())
+    if (!seen.has(id) && !isRemoved(id, sr.stops[id]!))
+      out.push({ value: id, label: textLabel("link.stop.unvisited"), hidden: true });
+  return out;
+}
+
+const linkPanel: PanelDefinition = {
+  name: "link",
+  label: textLabel("link-panel"),
+  quick: true,
+  location: "side",
+  content: {
+    kind: "fields",
+    fields: [
+      {
+        key: "url",
+        label: textLabel("link.url"),
+        quick: true,
+        control: { kind: "text" },
+        get(ctx) {
+          const target = linkTarget(ctx, undefined);
+          const link = target === null ? null : linkOf(ctx, target);
+          return link !== null && "url" in link ? link.url : "";
+        },
+        command: TEXT_COMMANDS.setLink,
+      },
+      {
+        key: "stop",
+        label: textLabel("link.stop.field"),
+        quick: true,
+        control: {
+          kind: "select",
+          options: [{ value: "", label: textLabel("link.stop.none") }],
+        },
+        options: stopOptions,
+        get(ctx) {
+          const target = linkTarget(ctx, undefined);
+          const link = target === null ? null : linkOf(ctx, target);
+          return link !== null && "stop" in link ? link.stop : "";
+        },
+        command: TEXT_COMMANDS.setLink,
+      },
+    ],
+    actions: [TEXT_COMMANDS.removeLink],
+  },
+};
 
 function listToggle(name: "bullets" | "numbers", kind: ListKind, shortcut: string) {
   return defineCommand<unknown, void>({
@@ -523,13 +940,18 @@ function fieldWrites(
 ): Map<ElementId, Record<string, Json>> | undefined {
   const { key, value } = change;
   if (key === "style") {
-    if (!isStyleId(value)) return undefined;
+    if (!isChoosableStyle(documentSettings(ctx), value)) return undefined;
   } else if (!isLookKey(key) || !isLookValue(key, value)) return undefined;
   if (!allEditableText(ctx, change.ids)) return undefined;
   const out = new Map<ElementId, Record<string, Json>>();
   for (const id of change.ids) {
     if (key === "style") {
-      if (modelOf(ctx, id).style !== value) out.set(id, { style: value });
+      // Also where the box has its style, but paragraphs name others: the
+      // whole box takes the style (`setStyle` clears theirs).
+      const text = sharedText(ctx, id);
+      const named =
+        text !== null && [...paragraphStylesOf(text).values()].some((s) => s !== null);
+      if (modelOf(ctx, id).style !== value || named) out.set(id, { style: value });
       continue;
     }
     const model = modelOf(ctx, id);
@@ -568,10 +990,90 @@ function colorTarget(ctx: CommandContext, change: FieldChange): Target | null {
 }
 
 /**
+ * Where a style chosen for the text being edited goes: the paragraphs the
+ * selection touches (docs/adr/0057), when the field is for that text alone
+ * and they are not all of its paragraphs. Null: the whole box (also for a
+ * text of one paragraph, which so keeps one style, as before).
+ */
+function paragraphTarget(ctx: CommandContext, change: FieldChange): Target | null {
+  if (change.key !== "style" || change.ids.length !== 1) return null;
+  const state = ctx.services.text.current();
+  if (state === null || state.id !== change.ids[0]) return null;
+  if (state.part !== undefined || state.key !== "text") return null;
+  const text = sharedText(ctx, state.id, state.key);
+  if (text === null) return null;
+  const target = {
+    id: state.id,
+    text,
+    index: state.index,
+    length: state.length,
+    whole: false,
+  };
+  const all = paragraphRanges(text.toString()).filter(
+    (p) => p.terminated || p.end > p.start,
+  );
+  return paragraphsOf(target).length >= all.length ? null : target;
+}
+
+/**
+ * What the paragraphs of a target name for a style: null for the box's own
+ * (a paragraph names no style that is the box's).
+ */
+function paragraphWant(ctx: CommandContext, t: Target, style: StyleId): string | null {
+  return modelOf(ctx, t.id).style === style ? null : style;
+}
+
+/** Whether a target's paragraphs already have the style. */
+function paragraphsHave(t: Target, want: string | null): boolean {
+  const named = paragraphStylesOf(t.text);
+  return paragraphsOf(t).every((p) =>
+    p.terminated ? (named.get(p.end) ?? null) === want : want === null,
+  );
+}
+
+/**
+ * The style the caret's paragraph is drawn with in the text being edited:
+ * the one it names where the document has it, or the box's.
+ */
+function editedParagraphStyle(model: TextModel, state: TextEditingState): string {
+  const plain = plainText(model);
+  const [first] = paragraphsIn(plain, state.index, state.length);
+  if (first === undefined || !first.terminated) return model.style;
+  const named = namedAt(model, first.end);
+  return named !== null && Object.hasOwn(model.paragraphStyles, named)
+    ? named
+    : model.style;
+}
+
+/** The characters of a model's text, embeds as one character each. */
+function plainText(model: TextModel): string {
+  let out = "";
+  for (const op of model.text.delta)
+    out += typeof op.insert === "string" ? op.insert : "\ufffc";
+  return out;
+}
+
+/** The style the "\n" at `index` of a model's text names, or null. */
+function namedAt(model: TextModel, index: number): string | null {
+  let at = 0;
+  for (const op of model.text.delta) {
+    const n = typeof op.insert === "string" ? op.insert.length : 1;
+    if (index < at + n) {
+      const style = (op.attributes as { style?: unknown } | undefined)?.style;
+      return typeof style === "string" ? style : null;
+    }
+    at += n;
+  }
+  return null;
+}
+
+/**
  * The fields' command: the style of the given boxes, or a key of their look
  * set over the style (font, size, bold, italic, colour, alignment). A colour
  * chosen while characters of the text being edited are selected is theirs
- * alone. A change that changes nothing is not offered.
+ * alone; a style chosen while a text is edited is its paragraphs'
+ * (docs/adr/0057), and one chosen for whole boxes is all of theirs. A change
+ * that changes nothing is not offered.
  */
 const setStyle = defineCommand<unknown, void>({
   name: "set-style",
@@ -594,11 +1096,27 @@ const setStyle = defineCommand<unknown, void>({
           modelOf(ctx, chars.id).color,
         )
       );
+    const paragraphs = paragraphTarget(ctx, change);
+    if (paragraphs !== null)
+      return (
+        allEditableText(ctx, change.ids) &&
+        isChoosableStyle(documentSettings(ctx), change.value) &&
+        !paragraphsHave(paragraphs, paragraphWant(ctx, paragraphs, change.value))
+      );
     const writes = fieldWrites(ctx, change);
     return writes !== undefined && writes.size > 0;
   },
   execute(ctx, args) {
     const change = readFieldChange(args)!;
+    const paragraphs = paragraphTarget(ctx, change);
+    if (paragraphs !== null) {
+      const want = paragraphWant(ctx, paragraphs, change.value as StyleId);
+      edit(ctx.doc, () => {
+        setParagraphStyles(paragraphs.text, paragraphsOf(paragraphs), want);
+        fitHeights(ctx, [paragraphs.id]);
+      });
+      return;
+    }
     const chars = colorTarget(ctx, change);
     if (chars !== null) {
       // The box's own colour is not set on characters: they follow the box.
@@ -616,7 +1134,13 @@ const setStyle = defineCommand<unknown, void>({
     }
     const writes = fieldWrites(ctx, change)!;
     edit(ctx.doc, () => {
-      for (const [id, data] of writes) updateElementData(ctx, id, data);
+      for (const [id, data] of writes) {
+        updateElementData(ctx, id, data);
+        // The whole box takes the style: its paragraphs name none.
+        const text = change.key === "style" ? sharedText(ctx, id) : null;
+        if (text !== null)
+          setParagraphStyles(text, paragraphRanges(text.toString()), null);
+      }
       if (change.key === "style" || changesLines(change.key))
         fitHeights(ctx, writes.keys());
     });
@@ -655,7 +1179,12 @@ const resetToStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>
         if (Object.keys(clear).length > 0) updateElementData(ctx, id, clear);
         const text = sharedText(ctx, id);
         if (text !== null && hasCharAttributes(text, CHAR_STYLE_ATTRIBUTES))
-          formatChars(text, 0, text.length, { bold: null, italic: null, color: null });
+          formatChars(text, 0, text.length, {
+            bold: null,
+            italic: null,
+            underline: null,
+            color: null,
+          });
       }
       fitHeights(ctx, ids);
     });
@@ -663,29 +1192,46 @@ const resetToStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>
 });
 
 /** The one style of the given text boxes, or null when they have several or none. */
-function oneStyle(ctx: CommandContext, args: unknown): StyleId | null {
+function oneStyle(ctx: CommandContext, args: unknown, paragraph = false): StyleId | null {
   const ids = idsOf(args);
   if (!allEditableText(ctx, ids)) return null;
-  const styles = new Set(ids.map((id) => styleIdOf(modelOf(ctx, id))));
+  // The text being edited: the style of the caret's paragraph (docs/adr/0057).
+  const state = ctx.services.text.current();
+  if (
+    paragraph &&
+    ids.length === 1 &&
+    state !== null &&
+    state.id === ids[0] &&
+    state.key === "text"
+  ) {
+    const model = modelOf(ctx, state.id);
+    return styleIdOf(
+      { style: editedParagraphStyle(model, state) },
+      documentSettings(ctx),
+    );
+  }
+  const styles = new Set(ids.map((id) => modelOf(ctx, id).styleId));
   return styles.size === 1 ? [...styles][0]! : null;
 }
 
 /**
- * "Change the style …": opens the panel of the boxes' style, in which each
- * key of the style is a field. Not an undo step: it changes nothing itself.
+ * "Change the style …": opens the styles' panel on the boxes' style, in
+ * which each key of the style is a field. Not an undo step: it changes
+ * nothing itself.
  */
 const editStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
   name: "edit-style",
   label: textLabel("edit-style"),
   quick: true,
   undoable: false,
-  enabled: (ctx, args) => oneStyle(ctx, args) !== null,
+  enabled: (ctx, args) => oneStyle(ctx, args, true) !== null,
   execute(ctx, args) {
-    const style = oneStyle(ctx, args);
+    const style = oneStyle(ctx, args, true);
     if (style === null) throw new Error("Not text boxes of one style");
-    for (const other of STYLES)
-      if (other !== style) ctx.services.panels.close(STYLE_PANELS[other]);
-    ctx.services.panels.open(STYLE_PANELS[style]);
+    chooseStyle(ctx, style);
+    // Opened anew, so that a panel already open shows this style.
+    ctx.services.panels.close(STYLES_PANEL);
+    ctx.services.panels.open(STYLES_PANEL);
   },
 });
 
@@ -747,16 +1293,22 @@ const updateStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>(
 // The styles themselves
 // ---------------------------------------------------------------------------
 
-/** A style panel's field change, `{ key: "<style>.<key>", value }`, checked. */
+/**
+ * A change of a key of a style, checked: from the styles' panel, a field's
+ * `{ key: "<key>", value }` for the style the panel changes; or `{ key:
+ * "<style>.<key>", value }` for a style given by its id.
+ */
 function readStyleChange(
+  ctx: CommandContext,
   args: unknown,
 ): { style: StyleId; key: LookKey; value: Json } | undefined {
   const change = readFieldChange(args);
   if (change === undefined) return undefined;
-  const dot = change.key.indexOf(".");
-  const style = change.key.slice(0, dot);
+  const dot = change.key.lastIndexOf(".");
+  const style = dot < 0 ? chosenStyle(ctx) : change.key.slice(0, dot);
   const key = change.key.slice(dot + 1);
-  if (dot < 0 || !isStyleId(style) || !isLookKey(key)) return undefined;
+  if (!isChoosableStyle(documentSettings(ctx), style) || !isLookKey(key))
+    return undefined;
   if (!isLookValue(key, change.value)) return undefined;
   const value = key === "color" ? String(change.value).toLowerCase() : change.value;
   return { style, key, value };
@@ -773,7 +1325,7 @@ const changeStyle = defineCommand<FieldChange, void>({
   undoLabel: textLabel("change-style.step"),
   quick: true,
   enabled(ctx, args) {
-    const change = readStyleChange(args);
+    const change = readStyleChange(ctx, args);
     if (change === undefined) return false;
     return !sameLookValue(
       change.key,
@@ -782,7 +1334,7 @@ const changeStyle = defineCommand<FieldChange, void>({
     );
   },
   execute(ctx, args) {
-    const change = readStyleChange(args);
+    const change = readStyleChange(ctx, args);
     if (change === undefined) throw new Error("Not a change of a style");
     edit(ctx.doc, () => {
       setSetting(ctx.doc, styleSetting(change.style, change.key), change.value);
@@ -791,26 +1343,220 @@ const changeStyle = defineCommand<FieldChange, void>({
   },
 });
 
-/** The panel of one style: a field per key, read from the document. */
-function stylePanel(style: StyleId): PanelDefinition {
-  return {
-    name: `style-${style}`,
-    label: textLabel(`style-panel.${style}`),
-    quick: true,
-    location: "side",
-    content: {
-      kind: "fields",
-      fields: FIELD_ORDER.map((key): FieldDefinition<CommandContext> => ({
-        key: `${style}.${key}`,
+/**
+ * The style the styles' panel changes: its field "Style". Not an undo step,
+ * and nothing in the document: the panel shows that style's keys.
+ */
+const chooseStyleCommand = defineCommand<FieldChange, void>({
+  name: "choose-style",
+  label: textLabel("choose-style"),
+  quick: true,
+  undoable: false,
+  enabled(ctx, args) {
+    const change = readFieldChange(args);
+    return change !== undefined && isChoosableStyle(documentSettings(ctx), change.value);
+  },
+  execute(ctx, args) {
+    chooseStyle(ctx, readFieldChange(args)!.value as StyleId);
+  },
+});
+
+/** A name for a style as it is written: trimmed. Null for one that cannot be a name. */
+function styleNameOf(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  return isStyleTitle(name) ? name : null;
+}
+
+/**
+ * Renames the style the styles' panel changes. A built-in style given no
+ * name, or its own, takes the program's name again (in the user's
+ * language); a style the user added must have one. One undo step.
+ */
+const renameStyle = defineCommand<FieldChange, void>({
+  name: "rename-style",
+  label: textLabel("rename-style"),
+  undoLabel: textLabel("rename-style.step"),
+  enabled(ctx, args) {
+    const change = readFieldChange(args);
+    if (change === undefined || typeof change.value !== "string") return false;
+    const style = chosenStyle(ctx);
+    const name = renamed(ctx, style, change.value);
+    if (name === undefined) return false;
+    const now = documentSettings(ctx)(styleSetting(style, "name"));
+    return (now ?? null) !== name;
+  },
+  execute(ctx, args) {
+    const style = chosenStyle(ctx);
+    const name = renamed(ctx, style, readFieldChange(args)!.value as string);
+    setSetting(ctx.doc, styleSetting(style, "name"), name!);
+  },
+});
+
+/** The name a rename writes (null: the program's), or undefined where it is refused. */
+function renamed(
+  ctx: CommandContext,
+  style: StyleId,
+  value: string,
+): string | null | undefined {
+  const name = styleNameOf(value);
+  if (isBuiltInStyle(style)) {
+    if (value.trim() === "") return null;
+    if (name === null) return undefined;
+    return name === ctx.services.language.t(textLabel(`style.${style}`)) ? null : name;
+  }
+  return name ?? undefined;
+}
+
+/** The next free place at the end of the list of styles. */
+function nextOrder(ctx: CommandContext): number {
+  const settings = documentSettings(ctx);
+  let order = 0;
+  for (const id of documentStyles(ctx)) {
+    if (isBuiltInStyle(id)) continue;
+    const value = settings(styleSetting(id, "order"));
+    if (typeof value === "number" && Number.isFinite(value))
+      order = Math.max(order, Math.floor(value) + 1);
+  }
+  return order;
+}
+
+/** A name not taken by another style of the document: `base`, or with a number. */
+function freeName(ctx: CommandContext, base: string): string {
+  const taken = new Set(documentStyles(ctx).map((id) => styleShownName(ctx, id)));
+  const fits = (name: string): string => name.slice(0, MAX_STYLE_NAME);
+  if (!taken.has(base)) return fits(base);
+  for (let n = 2; ; n++) {
+    const name = fits(`${base} ${n}`);
+    if (!taken.has(name)) return name;
+  }
+}
+
+/** Adds a style with a look and a name, at the end of the list, and makes it the chosen one. */
+function addStyle(ctx: CommandContext, look: TextLook, name: string): StyleId {
+  const id = newStyleId(documentSettings(ctx));
+  const order = nextOrder(ctx);
+  edit(ctx.doc, () => {
+    setSetting(ctx.doc, styleSetting(id, "name"), name);
+    setSetting(ctx.doc, styleSetting(id, "order"), order);
+    for (const key of LOOK_KEYS)
+      setSetting(ctx.doc, styleSetting(id, key), look[key] as Json);
+  });
+  chooseStyle(ctx, id);
+  return id;
+}
+
+/**
+ * "New style": a style that looks as body text does now, named "New style"
+ * (with a number where that is taken). The styles' panel changes it next.
+ * One undo step; no text changes.
+ */
+const newStyle = defineCommand<unknown, StyleId>({
+  name: "new-style",
+  label: textLabel("new-style"),
+  undoLabel: textLabel("new-style.step"),
+  execute: (ctx) =>
+    addStyle(
+      ctx,
+      documentStyle(ctx, "body"),
+      freeName(ctx, ctx.services.language.t(textLabel("new-style.name"))),
+    ),
+});
+
+/**
+ * "Duplicate": a copy of the style the styles' panel changes, with its look
+ * and its name and "(copy)". One undo step; no text changes.
+ */
+const duplicateStyle = defineCommand<unknown, StyleId>({
+  name: "duplicate-style",
+  label: textLabel("duplicate-style"),
+  undoLabel: textLabel("duplicate-style.step"),
+  execute(ctx) {
+    const style = chosenStyle(ctx);
+    return addStyle(
+      ctx,
+      documentStyle(ctx, style),
+      freeName(
+        ctx,
+        ctx.services.language.t(textLabel("duplicate-style.name"), {
+          name: styleShownName(ctx, style),
+        }),
+      ),
+    );
+  },
+});
+
+/**
+ * "Remove": the style the styles' panel changes, where the user added it,
+ * is no longer offered. It keeps its look, so the texts that use it look as
+ * before (and can be given another style). One undo step.
+ */
+const removeStyle = defineCommand<unknown, void>({
+  name: "remove-style",
+  label: textLabel("remove-style"),
+  undoLabel: textLabel("remove-style.step"),
+  enabled(ctx) {
+    const style = chosenStyle(ctx);
+    return !isBuiltInStyle(style) && !styleRemoved(documentSettings(ctx), style);
+  },
+  execute(ctx) {
+    setSetting(ctx.doc, styleSetting(chosenStyle(ctx), "removed"), true);
+  },
+});
+
+/**
+ * The panel of the text styles: the style it changes, its name (advanced
+ * mode), and its keys, read from the document; buttons that add, duplicate
+ * and remove styles (advanced mode).
+ */
+const stylesPanel: PanelDefinition = {
+  name: "styles",
+  label: textLabel("styles-panel"),
+  quick: true,
+  location: "side",
+  content: {
+    kind: "fields",
+    fields: [
+      {
+        key: "style",
+        label: textLabel("style"),
+        quick: true,
+        control: {
+          kind: "select",
+          options: STYLES.map((value) => ({ value, label: textLabel(`style.${value}`) })),
+        },
+        options: (ctx) => {
+          const settings = documentSettings(ctx);
+          return styleOptions(ctx).filter(
+            (o) => !styleRemoved(settings, o.value as string),
+          );
+        },
+        get: (ctx) => chosenStyle(ctx),
+        command: TEXT_COMMANDS.chooseStyle,
+      },
+      {
+        key: "name",
+        label: textLabel("style-name"),
+        control: { kind: "text" },
+        get: (ctx) => styleShownName(ctx, chosenStyle(ctx)),
+        command: TEXT_COMMANDS.renameStyle,
+      },
+      ...FIELD_ORDER.map((key): FieldDefinition<CommandContext> => ({
+        key,
         label: LOOK_LABELS[key],
         quick: true,
         control: LOOK_CONTROLS[key],
-        get: (ctx) => documentStyle(ctx, style)[key],
+        get: (ctx) => documentStyle(ctx, chosenStyle(ctx))[key],
         command: TEXT_COMMANDS.changeStyle,
       })),
-    },
-  };
-}
+    ],
+    actions: [
+      TEXT_COMMANDS.newStyle,
+      TEXT_COMMANDS.duplicateStyle,
+      TEXT_COMMANDS.removeStyle,
+    ],
+  },
+};
 
 // ---------------------------------------------------------------------------
 // New text
@@ -855,7 +1601,7 @@ function readInsert(args: unknown): InsertTextArgs | null {
     v === undefined || (typeof v === "number" && Number.isFinite(v) && v > 0);
   if (!positive(a["w"]) || !positive(a["h"]) || !positive(a["scale"])) return null;
   if (a["text"] !== undefined && typeof a["text"] !== "string") return null;
-  if (a["style"] !== undefined && !isStyleId(a["style"])) return null;
+  if (a["style"] !== undefined && !isStyleName(a["style"])) return null;
   for (const key of LOOK_KEYS)
     if (a[key] !== undefined && !isLookValue(key, a[key])) return null;
   if (
@@ -892,7 +1638,13 @@ const insertText = defineCommand<unknown, ElementId>({
     editsText: true,
     doubleClick: true,
   },
-  enabled: (_ctx, args) => readInsert(args) !== null,
+  enabled(ctx, args) {
+    const a = readInsert(args);
+    return (
+      a !== null &&
+      (a.style === undefined || isChoosableStyle(documentSettings(ctx), a.style))
+    );
+  },
   execute(ctx, args) {
     const a = readInsert(args)!;
     const scale = a.scale ?? scaleAt(ctx.services.camera.get().zoom);
@@ -941,14 +1693,23 @@ export const textExtension: EditExtension = defineEditExtension({
       setStyle,
       charToggle("bold", "Mod+B"),
       charToggle("italic", "Mod+I"),
+      underline,
       listToggle("bullets", "bullet", "Mod+Shift+8"),
       listToggle("numbers", "ordered", "Mod+Shift+7"),
       resetToStyle,
       editStyle,
       updateStyle,
       changeStyle,
+      chooseStyleCommand,
+      renameStyle,
+      newStyle,
+      duplicateStyle,
+      removeStyle,
+      linkCommand,
+      setLink,
+      removeLink,
     ],
     tools: [textTool],
-    panels: STYLES.map(stylePanel),
+    panels: [stylesPanel, linkPanel],
   },
 });

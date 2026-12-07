@@ -14,7 +14,7 @@
   import { SET_PALETTE_COLOR } from "../background.ts";
   import type { Editor } from "../editor.ts";
   import FieldControl from "./FieldControl.svelte";
-  import { changePanelField, panelFields } from "./panel-fields.ts";
+  import { changePanelField, panelActions, panelFields } from "./panel-fields.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
 
   let {
@@ -28,14 +28,32 @@
   } = $props();
 
   const t = $derived(translator(editor.i18n));
+  /**
+   * Raised after a field or a button ran: the panel reads its fields again,
+   * also where the command changed nothing in the document (a choice the
+   * extension keeps itself, such as the style being changed).
+   */
+  let ran = $state(0);
   const watched = $derived(
     new Watched(editorChanges(editor), () => ({
       fields: panelFields(editor, panel, context),
+      actions: panelActions(editor, panel),
       palette: editor.palette,
     })),
   );
-  const fields = $derived(watched.current.fields);
-  const colors = $derived(watched.current.palette);
+  const read = $derived.by(() => {
+    void ran;
+    return ran === 0
+      ? watched.current
+      : {
+          fields: panelFields(editor, panel, context),
+          actions: panelActions(editor, panel),
+          palette: watched.current.palette,
+        };
+  });
+  const fields = $derived(read.fields);
+  const actions = $derived(read.actions);
+  const colors = $derived(read.palette);
   const headingId = $derived(idOf("heading"));
 
   function idOf(key: string): string {
@@ -65,13 +83,32 @@
           value={field.value}
           label={t(field.label)}
           palette={colors}
-          onchange={(value) => changePanelField(editor, field, value).ok}
+          onchange={(value) => {
+            const ok = changePanelField(editor, field, value).ok;
+            ran++;
+            return ok;
+          }}
           onpalette={(index, color) => editor.run(SET_PALETTE_COLOR, { index, color })}
           advanced={editor.mode === "advanced"}
         />
       </div>
     </div>
   {/each}
+  {#if actions.length > 0}
+    <div class="actions">
+      {#each actions as action (action.command)}
+        <button
+          type="button"
+          data-command={action.command}
+          disabled={!action.enabled}
+          onclick={() => {
+            editor.run(action.command);
+            ran++;
+          }}>{t(action.label)}</button
+        >
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -113,6 +150,32 @@
     align-items: center;
     gap: 6px;
     margin: 4px 0;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .actions button {
+    font: inherit;
+    padding: 2px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    color: inherit;
+    cursor: pointer;
+  }
+  .actions button:hover:not(:disabled) {
+    background: #f1f5f9;
+  }
+  .actions button:disabled {
+    color: #94a3b8;
+    cursor: default;
+  }
+  .actions button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
   }
   .control {
     display: flex;

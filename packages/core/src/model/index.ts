@@ -14,5 +14,6 @@ export * from "./live.ts";
 export * from "./route.ts";
 export * from "./grammar.ts";
 export * from "./walk.ts";
+export * from "./link.ts";
 export * from "./purge.ts";
 export * from "./fragment.ts";

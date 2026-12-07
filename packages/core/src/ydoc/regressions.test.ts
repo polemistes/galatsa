@@ -501,7 +501,20 @@ describe("tidy up and paste (sections 3.5, 5.8)", () => {
       y: 0,
       size: { w: 1, h: 1 },
       refs: ["X", "Y"],
-      data: { from: "X", to: "Y", label: { $y: "text", delta: [{ insert: "X" }] } },
+      data: {
+        from: "X",
+        to: "Y",
+        label: { $y: "text", delta: [{ insert: "X" }] },
+        // A link in text to a pasted element and to one that was not.
+        linked: {
+          $y: "text",
+          delta: [
+            { insert: "X", attributes: { link: { element: "X" } } },
+            { insert: "Y", attributes: { link: { element: "Y" } } },
+            { insert: { kind: "X" }, attributes: { to: "X" } },
+          ],
+        },
+      },
     });
     const stop = addStop(d, { view: { kind: "element", element: "F", padding: 0 } });
     setVisibility(d, stop, "X", "show");
@@ -519,6 +532,15 @@ describe("tidy up and paste (sections 3.5, 5.8)", () => {
     expect(c2.refs).toEqual([x2, "Y"].sort());
     // Text is user content, never remapped.
     expect(c2.data.label).toEqual({ $y: "text", delta: [{ insert: "X" }] });
+    // Attributes of runs are not text: their references follow the paste.
+    expect(c2.data.linked).toEqual({
+      $y: "text",
+      delta: [
+        { insert: "X", attributes: { link: { element: x2 } } },
+        { insert: "Y", attributes: { link: { element: "Y" } } },
+        { insert: { kind: x2 }, attributes: { to: x2 } },
+      ],
+    });
     const s2 = s.stops[ids.get(stop)!]!;
     expect(s2.view).toEqual({ kind: "element", element: f2, padding: 0 });
     expect(Object.keys(s2.visibility)).toEqual([x2]);

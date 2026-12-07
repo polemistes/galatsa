@@ -29,6 +29,8 @@ import {
 } from "@galatsa/extension-select";
 import type { Editor } from "./editor.ts";
 import { RENAME_FRAME } from "./rename-target.ts";
+import { changeField } from "./ui/properties.ts";
+import { pressTextButton, textToolbarContent } from "./ui/text-toolbar.ts";
 import { selectableFor } from "./services.ts";
 
 /** How far from an element a right click still hits it, in CSS pixels. */
@@ -47,6 +49,8 @@ export interface MenuEntry {
    * shows it pressed. Absent for the others.
    */
   readonly checked?: boolean;
+  /** Text the user wrote (a text style's name), shown as it is in place of `label`. */
+  readonly text?: string;
   run(): void;
 }
 
@@ -55,6 +59,8 @@ export interface MenuState {
   readonly x: number;
   readonly y: number;
   readonly entries: readonly MenuEntry[];
+  /** The menu of a text being edited: the text takes the keys back when it closes. */
+  readonly text?: boolean;
 }
 
 /** The menu: open or closed, and what it offers. Listeners hear every change. */
@@ -66,8 +72,8 @@ export class ContextMenu {
     return this.#state;
   }
 
-  open(x: number, y: number, entries: readonly MenuEntry[]): void {
-    this.#state = { x, y, entries };
+  open(x: number, y: number, entries: readonly MenuEntry[], text = false): void {
+    this.#state = text ? { x, y, entries, text } : { x, y, entries };
     this.#emit();
   }
 
@@ -432,6 +438,96 @@ export function openContextMenu(
   if (hit !== null && !(empty && inside) && !editor.selection.includes(hit))
     editor.services.selection.set([hit]);
   editor.contextMenu.open(point.x, point.y, menuEntries(editor, clipboard));
+}
+
+/** What the menu of a text being edited does with the clipboard: the page's (dom.ts). */
+export interface TextMenuClipboard {
+  cut(): void;
+  copy(): void;
+  /** Pastes plain text; absent where the page cannot read the clipboard. */
+  paste?(): void;
+}
+
+/**
+ * The menu of a text being edited (a right click in it, docs/adr/0057):
+ * cut, copy and paste; the styles the style field over the text offers,
+ * the paragraphs' one checked; and the buttons over the text (bold,
+ * italic, underline, lists, link), each checked where it is on. They act
+ * on the text's selection, as the toolbar over the text does.
+ */
+export function textMenuEntries(
+  editor: Editor,
+  clipboard: TextMenuClipboard,
+): MenuEntry[] {
+  const content = textToolbarContent(editor);
+  if (content === null) return [];
+  const out: MenuEntry[] = [
+    {
+      key: "cut",
+      label: "editor:menu.cut",
+      enabled: content.selected,
+      group: 0,
+      run: () => clipboard.cut(),
+    },
+    {
+      key: "copy",
+      label: "editor:menu.copy",
+      enabled: content.selected,
+      group: 0,
+      run: () => clipboard.copy(),
+    },
+  ];
+  const paste = clipboard.paste;
+  if (paste !== undefined)
+    out.push({
+      key: "paste",
+      label: "editor:menu.paste",
+      enabled: true,
+      group: 0,
+      run: () => paste(),
+    });
+  const style = content.fields.find((f) => f.key === "style");
+  if (style !== undefined && style.control.kind === "select" && style.disabled !== true)
+    for (const option of style.control.options) {
+      const chosen =
+        !style.mixed && JSON.stringify(style.value) === JSON.stringify(option.value);
+      if (option.hidden === true && !chosen) continue;
+      if (option.advanced === true && editor.mode !== "advanced" && !chosen) continue;
+      out.push({
+        key: `style:${JSON.stringify(option.value)}`,
+        label: option.label,
+        ...(option.text !== undefined ? { text: option.text } : {}),
+        enabled: true,
+        group: 1,
+        checked: chosen,
+        run: () => {
+          if (!chosen) changeField(editor, style, option.value);
+        },
+      });
+    }
+  for (const button of content.buttons)
+    out.push({
+      key: button.id,
+      label: editor.host.commands.get(button.id)?.definition.label ?? button.label,
+      enabled: button.enabled,
+      group: 2,
+      ...(button.pressed !== null ? { checked: button.pressed } : {}),
+      run: () => pressTextButton(editor, button),
+    });
+  return out;
+}
+
+/** Opens the menu of the text being edited at a point of the canvas (CSS pixels). */
+export function openTextMenu(
+  editor: Editor,
+  point: Point,
+  clipboard: TextMenuClipboard,
+): boolean {
+  if (!editor.inputEnabled || editor.textEdit.id === null) return false;
+  const entries = textMenuEntries(editor, clipboard);
+  if (entries.length === 0) return false;
+  editor.contextMenu.open(point.x, point.y, entries, true);
+  return true;
 }
 
 /**

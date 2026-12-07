@@ -1698,6 +1698,31 @@ describe("detours", () => {
  * Seeds of the test with random input: 60 by default; GALATSA_PLAYER_SEEDS
  * runs more, once, by hand.
  */
+describe("links to stops", () => {
+  it("go to the stop's step in the route, or to a stop it does not visit as a detour", () => {
+    const doc = document();
+    doc.stops["lone"] = stop(rect(5000, 5000, 800, 450));
+    const { p, run, viewOf } = setup(doc, { route: "side" });
+    run(LONG);
+    // The route "side" visits s6 second.
+    expect(p.goToStop("s6")).toBe(true);
+    run(LONG);
+    expect(p.state.position).toBe(1);
+    expect(single(p.picture())).toEqual(viewOf("s6"));
+    // A stop the route does not visit: a detour there, the route paused.
+    expect(p.goToStop("lone")).toBe(true);
+    run(LONG);
+    expect(p.state.phase).toBe("roaming");
+    expect(p.state.position).toBe(1);
+    expect(single(p.picture())).toEqual(viewOf("lone"));
+    p.back();
+    run(LONG);
+    expect(single(p.picture())).toEqual(viewOf("s6"));
+    // No such stop: nothing happens.
+    expect(p.goToStop("nowhere")).toBe(false);
+  });
+});
+
 const RANDOM_SEEDS = Number(
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
     ?.GALATSA_PLAYER_SEEDS ?? 60,

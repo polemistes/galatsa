@@ -175,8 +175,9 @@
     {/if}
     {#each control.options as option, index (index)}
       <!-- An option for advanced mode only is shown in quick mode while it is the value. -->
-      {#if advanced || option.advanced !== true || chosen === String(index)}
-        <option value={String(index)}>{t(option.label)}</option>
+      <!-- A hidden one (a removed style) only while it is the value. -->
+      {#if chosen === String(index) || ((advanced || option.advanced !== true) && option.hidden !== true)}
+        <option value={String(index)}>{option.text ?? t(option.label)}</option>
       {/if}
     {/each}
   </select>

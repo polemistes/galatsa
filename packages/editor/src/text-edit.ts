@@ -52,7 +52,12 @@ import {
   type TextSelection,
 } from "@galatsa/renderer";
 import * as Y from "yjs";
-import { matchShortcut, type Platform } from "./keymap.ts";
+import {
+  matchShortcut,
+  platformShortcut,
+  type KeyInput,
+  type Platform,
+} from "./keymap.ts";
 import type { EditorScene } from "./scene-source.ts";
 
 /**
@@ -286,6 +291,11 @@ export interface TextEditHost {
   changed(): void;
   /** Editing of an element ended and the element is still there. */
   ended?(id: ElementId): void;
+  /**
+   * A right click in the text, at a point of the page (client pixels): true
+   * where a menu of the program's opened (docs/adr/0057).
+   */
+  contextMenu?(at: { readonly x: number; readonly y: number }): boolean;
   invalidate(): void;
   /**
    * Fits the element to its text with its type's `fitSize`
@@ -520,6 +530,7 @@ export class TextEditController {
         if (active !== null) this.#edit(active, change);
       },
       onKey: (key) => this.#key(key),
+      onContextMenu: (at) => this.#host.contextMenu?.(at) ?? false,
       onSelection: (selection) => {
         if (active !== null && selection !== null) active.selection = selection;
         this.#host.changed();
@@ -694,6 +705,29 @@ export class TextEditController {
     return this.#host.run(found.command, found.args).ok;
   }
 
+  /**
+   * The command a key runs while a text is edited, by the `textShortcuts`
+   * of the commands of the edited type's extension (docs/adr/0057): these
+   * come before every other binding of the key. Null when no text is
+   * edited or none has the key.
+   */
+  textCommand(key: KeyInput): ContributionId | null {
+    const active = this.#active;
+    if (active === null) return null;
+    const mode = this.#host.services().mode.get();
+    const map = new Map<Shortcut, ContributionId>();
+    for (const command of this.#host.host.commands.list(mode)) {
+      if (!command.id.startsWith(`${active.extension}/`)) continue;
+      for (const raw of command.definition.textShortcuts ?? []) {
+        const shortcut = platformShortcut(raw, this.#host.platform);
+        if (shortcut !== undefined && !map.has(shortcut)) map.set(shortcut, command.id);
+      }
+    }
+    return map.size === 0
+      ? null
+      : (matchShortcut(key, this.#host.platform, map)?.value ?? null);
+  }
+
   /** A key with a modifier, or Escape, from the editing element. */
   #key(key: TextEditKey): boolean {
     const active = this.#active;
@@ -702,17 +736,22 @@ export class TextEditController {
       this.end();
       return true;
     }
+    const own = this.textCommand(key);
+    if (own !== null) {
+      this.#host.runFromShortcut(own);
+      return true;
+    }
     const match = matchShortcut(key, this.#host.platform, this.#host.keymap());
     if (match === undefined || match.value.kind !== "command") return false;
     const command = match.value.id;
     if (!this.allows(command)) {
-      // Bold and italic of another extension's text (the text boxes'
-      // shortcuts, in a table's cell): the edited type's own, as when the
+      // Bold, italic and underline of another extension's text (the text
+      // boxes' shortcuts, in a table's cell): the edited type's own, as when the
       // browser asks for them (onFormat). Not every browser asks.
       const name = command.slice(command.indexOf("/") + 1);
       const own = `${active.extension}/${name}`;
       if (
-        (name === "bold" || name === "italic") &&
+        (name === "bold" || name === "italic" || name === "underline") &&
         this.#host.host.commands.get(own) !== undefined
       ) {
         this.#host.runFromShortcut(own);

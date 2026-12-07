@@ -310,3 +310,141 @@ test("the toolbar's buttons make the selection bold and italic and the paragraph
     .toEqual({ insert: "\n", attributes: { list: "bullet" } });
   expect(errors).toEqual([]);
 });
+
+test("the style in the toolbar is the caret's paragraph's: several styles in one text box", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  const id = await clickBox(page, 300, 300);
+  await page.keyboard.type("Heading");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Some body text");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("More");
+  const bar = toolbar(page);
+  const style = bar.locator('[data-field="style"]');
+  const select = (index: number) =>
+    page.evaluate((at) => {
+      const editor = (window as unknown as Dev).galatsaDev.editor() as {
+        services: { text: { select(index: number, length: number): void } };
+      };
+      editor.services.text.select(at, 0);
+    }, index);
+  const lines = (await boxOf(page, id)).h;
+
+  // The caret in the first paragraph: Title is that paragraph's alone.
+  await select(2);
+  const steps = await undoSteps(page);
+  await style.selectOption({ label: "Title" });
+  await expect
+    .poll(async () => JSON.stringify(await delta(page, id)))
+    .toContain('"style":"title"');
+  expect(await undoSteps(page)).toBe(steps + 1);
+  expect((await boxOf(page, id)).data["style"]).toBe("body");
+  await expect(editing(page)).toBeFocused();
+  // Taller: one line of the title's size instead of the body's.
+  await expect
+    .poll(async () => (await boxOf(page, id)).h)
+    .toBeCloseTo(lines + ((64 - 24) * 1.2 * lines) / (3 * 24 * 1.2), 0);
+  // The editing element shows the paragraph in its size.
+  const sizes = await editing(page).evaluate((el) =>
+    [...el.children].map((child) => parseFloat(getComputedStyle(child).fontSize)),
+  );
+  expect(sizes[0]! / sizes[1]!).toBeCloseTo(64 / 24, 2);
+  expect(sizes[1]).toBe(sizes[2]);
+  // The field shows the caret's paragraph's style.
+  await expect(style.locator("option:checked")).toHaveText("Title");
+  await select(12);
+  await expect(style.locator("option:checked")).toHaveText("Body text");
+
+  // The text drawn after the editing: its lines are stored for the
+  // paragraphs' styles, and the box is as tall as they are.
+  await page.keyboard.press("Escape");
+  await frames(page);
+  const drawn = await page.evaluate((elementId) => {
+    const editor = (window as unknown as Dev).galatsaDev.editor() as {
+      doc: { getMap(name: string): { get(id: string): { get(key: string): unknown } } };
+    };
+    const data = editor.doc.getMap("elements").get(elementId).get("data") as {
+      toJSON(): { layout?: { h: number; lines: number[][] } };
+    };
+    return data.toJSON().layout ?? null;
+  }, id);
+  expect(drawn).not.toBeNull();
+  expect(drawn!.lines.length).toBe(3);
+  // Stored in reference pixels of the body's size: the title's line is taller.
+  const tops = drawn!.lines.map((line) => line[1]!);
+  expect(tops[1]! - tops[0]!).toBeCloseTo((64 * 1.2 * 1000) / 24, -1);
+  expect(errors).toEqual([]);
+});
+
+test("a right click in the text being edited gives its menu: the clipboard, the styles and the buttons", async ({
+  page,
+  browserName,
+}) => {
+  const errors = await openEmpty(page);
+  const id = await clickBox(page, 300, 300);
+  await page.keyboard.type("Hello world");
+  const menu = page.locator(".galatsa-context-menu");
+  const item = (key: string) => menu.locator(`[data-key='${key}']`);
+  const openMenu = async () => {
+    const box = (await editing(page).boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {
+      button: "right",
+    });
+    await expect(menu).toBeVisible();
+  };
+
+  // Nothing selected: nothing to cut or copy; Body text is checked.
+  await openMenu();
+  await expect(item("cut")).toBeDisabled();
+  await expect(item('style:"body"')).toHaveAttribute("aria-checked", "true");
+  await expect(item('style:"title"')).toHaveAttribute("aria-checked", "false");
+  await expect(item("galatsa.text/bold")).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  // The text has the keys back, and is still edited.
+  await expect(editing(page)).toBeFocused();
+
+  // All of it selected: bold goes on the characters.
+  await page.keyboard.press("ControlOrMeta+a");
+  await openMenu();
+  await expect(item("cut")).toBeEnabled();
+  await item("galatsa.text/bold").click();
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(() => delta(page, id))
+    .toEqual([{ insert: "Hello world", attributes: { bold: true } }, { insert: "\n" }]);
+  await expect(editing(page)).toBeFocused();
+
+  // A style: the one paragraph is the whole box, so it is the box's.
+  await openMenu();
+  await expect(item("galatsa.text/bold")).toHaveAttribute("aria-checked", "true");
+  await item('style:"title"').click();
+  await expect.poll(async () => (await boxOf(page, id)).data["style"]).toBe("title");
+  await expect(editing(page)).toBeFocused();
+
+  // Cut takes the selection away, and paste brings it back where the
+  // browser lets the page read the clipboard.
+  if (browserName === "chromium")
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.keyboard.press("ControlOrMeta+a");
+  await openMenu();
+  await item("cut").click();
+  await expect.poll(async () => (await textState(page)).texts[0]!.text).toBe("\n");
+  await expect(editing(page)).toBeFocused();
+  if (browserName === "chromium") {
+    await openMenu();
+    await item("paste").click();
+    await expect
+      .poll(async () => (await textState(page)).texts[0]!.text)
+      .toBe("Hello world\n");
+  }
+  // Shift and a right click give the browser's own menu: not the program's.
+  const box = (await editing(page).boundingBox())!;
+  await page.keyboard.down("Shift");
+  await page.mouse.click(box.x + 5, box.y + 5, { button: "right" });
+  await page.keyboard.up("Shift");
+  await expect(menu).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -79,7 +79,8 @@ export function referencedAssets(
 /**
  * Copy of a JSON-form value with every string that is a key of `ids` replaced by
  * its value, also as object keys of plain maps and shared maps. Text of rich
- * text runs is left alone.
+ * text runs is left alone; their attributes are remapped, so a link in text to
+ * a pasted stop or element follows the paste (docs/adr/0057).
  */
 export function remapStrings<T>(value: T, ids: ReadonlyMap<string, string>): T {
   if (ids.size === 0) return value;
@@ -90,11 +91,15 @@ export function remapStrings<T>(value: T, ids: ReadonlyMap<string, string>): T {
     if (!isObject(item)) return item;
     if ((item.$y === "text" || item.$y === "xmlText") && Array.isArray(item.delta)) {
       const out: Record<string, unknown> = { ...item };
-      out.delta = (item.delta as TextRun[]).map((run) =>
-        typeof run.insert === "string"
-          ? run
-          : { ...run, insert: walk(run.insert) as DataValue },
-      );
+      out.delta = (item.delta as TextRun[]).map((run) => {
+        const next: TextRun =
+          typeof run.insert === "string"
+            ? { ...run }
+            : { ...run, insert: walk(run.insert) as DataValue };
+        if (run.attributes)
+          next.attributes = walk(run.attributes) as NonNullable<TextRun["attributes"]>;
+        return next;
+      });
       if (item.attributes) out.attributes = walk(item.attributes);
       return out;
     }

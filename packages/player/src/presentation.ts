@@ -27,6 +27,7 @@
 import {
   defaultElementPadding,
   hiddenAt,
+  isRemoved,
   OVERVIEW_PADDING,
   regionToWorld,
   stopRegion,
@@ -37,6 +38,7 @@ import {
   type Rect,
   type Region,
   type RouteId,
+  type StopId,
   type StopView,
 } from "@galatsa/core";
 import {
@@ -466,6 +468,25 @@ export class Presentation {
       return;
     }
     this.#fly("overview", { kind: "overview", padding: OVERVIEW_PADDING });
+  }
+
+  /**
+   * Follows a link to a stop (docs/adr/0057): to its step in the route
+   * being played, the first where it comes more than once, along its
+   * transition, with none of its builds shown, as the route arrives there;
+   * to a stop the route does not visit, as a detour, the way it shows it.
+   * False where there is no such stop, or it shows nothing.
+   */
+  goToStop(stop: StopId): boolean {
+    this.#settle();
+    const index = this.#steps.findIndex((step) => step.stop === stop);
+    if (index >= 0) {
+      this.#travel(index, 0);
+      return true;
+    }
+    const record = Object.hasOwn(this.#sr.stops, stop) ? this.#sr.stops[stop] : undefined;
+    if (record === undefined || isRemoved(stop, record)) return false;
+    return this.#fly("place", record.view);
   }
 
   /**

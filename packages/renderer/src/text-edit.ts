@@ -100,8 +100,14 @@ export interface TextEditOptions {
   onSelection?(selection: TextSelection | null): void;
   /** The browser asked for undo or redo (its menu, a gesture). */
   onHistory?(kind: "undo" | "redo"): void;
-  /** The browser asked for bold or italic (a shortcut the page did not see as a key). */
-  onFormat?(kind: "bold" | "italic"): void;
+  /** The browser asked for bold, italic or underline (a shortcut the page did not see as a key). */
+  onFormat?(kind: "bold" | "italic" | "underline"): void;
+  /**
+   * A right click in the text, at a point of the page
+   * (client pixels): true where the program shows a menu of its own, in
+   * place of the browser's. With Shift held the browser's is shown.
+   */
+  onContextMenu?(at: { readonly x: number; readonly y: number }): boolean;
 }
 
 /** An in-place editing session (CanvasRenderer.beginTextEdit). */
@@ -296,7 +302,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     el.setAttribute("role", "textbox");
     el.setAttribute("aria-multiline", "true");
     el.setAttribute("autocapitalize", "off");
-    fillTextRoot(el, this.#rich, this.#style, false);
+    fillTextRoot(el, this.#rich, this.#style, false, this.#families);
     container.append(el);
     this.#listen();
     el.focus({ preventScroll: true });
@@ -389,7 +395,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#text = stringOf(this.#rich);
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false);
+      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families);
     } finally {
       this.#rendering = false;
     }
@@ -417,7 +423,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#applyStyle();
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false);
+      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families);
     } finally {
       this.#rendering = false;
     }
@@ -705,7 +711,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
 
   /**
    * Copy and cut: the selected text as plain text, and as plain HTML (bold,
-   * italic, paragraphs) without the element's own sizes and colours, which
+   * italic, underline, paragraphs) without the element's own sizes and colours, which
    * other programs would paste at the reference size.
    */
   #copy(e: ClipboardEvent, cut: boolean): void {
@@ -739,6 +745,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
         const b = Math.min(to, at + run.text.length);
         if (b > a) {
           let t = escape(run.text.slice(a - at, b - at));
+          if (run.underline) t = `<u>${t}</u>`;
           if (run.italic ?? this.#style.italic === true) t = `<i>${t}</i>`;
           if (run.bold ?? this.#style.bold === true) t = `<b>${t}</b>`;
           html += t;
@@ -770,6 +777,11 @@ export class DomTextEditSession implements PlacedTextEditSession {
       }
       const special = e.ctrlKey || e.metaKey || e.altKey || e.key === "Escape";
       if (special && this.#options.onKey?.(keyOf(e))) e.preventDefault();
+    });
+    this.#on("contextmenu", (e) => {
+      if (e.shiftKey) return;
+      if (this.#options.onContextMenu?.({ x: e.clientX, y: e.clientY }))
+        e.preventDefault();
     });
     this.#on("keyup", (e) => e.stopPropagation());
     this.#on("keypress", (e) => e.stopPropagation());
@@ -856,8 +868,15 @@ export class DomTextEditSession implements PlacedTextEditSession {
         return;
       case "formatBold":
       case "formatItalic":
+      case "formatUnderline":
         e.preventDefault();
-        this.#options.onFormat?.(type === "formatBold" ? "bold" : "italic");
+        this.#options.onFormat?.(
+          type === "formatBold"
+            ? "bold"
+            : type === "formatItalic"
+              ? "italic"
+              : "underline",
+        );
         return;
       case "insertText":
       case "insertReplacementText":

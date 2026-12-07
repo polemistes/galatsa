@@ -59,14 +59,30 @@ export interface TestServices extends EditorServices {
 
 /** An estimate: one line per paragraph, as the fake drawing context lays out. */
 function fakeHeight(content: TextContent, style: TextStyle): number {
-  const text =
+  // One line per paragraph, each as tall as its style's (docs/adr/0057).
+  const heights: number[] = [];
+  const lineOf = (s: TextStyle) => s.fontSize * (s.lineHeight ?? 1.2);
+  const delta =
     typeof content === "string"
-      ? content
-      : content.delta
-          .map((op) => (typeof op.insert === "string" ? op.insert : " "))
-          .join("");
-  const lines = text.replace(/\n$/, "").split("\n").length;
-  return lines * style.fontSize * (style.lineHeight ?? 1.2);
+      ? [{ insert: content }]
+      : (content.delta as readonly {
+          insert: unknown;
+          attributes?: { readonly [key: string]: unknown };
+        }[]);
+  let open = false;
+  for (const op of delta) {
+    const text = typeof op.insert === "string" ? op.insert : " ";
+    const name = op.attributes?.["style"];
+    const own = typeof name === "string" ? style.paragraphs?.[name] : undefined;
+    for (const c of text) {
+      if (c === "\n") {
+        heights.push(lineOf(own ?? style));
+        open = false;
+      } else open = true;
+    }
+  }
+  if (open || heights.length === 0) heights.push(lineOf(style));
+  return heights.reduce((a, b) => a + b, 0);
 }
 
 function intersects(a: Rect, b: Rect): boolean {
