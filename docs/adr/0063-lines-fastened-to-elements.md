@@ -15,12 +15,12 @@ Package F3-18 of the plan: the ends of a line or an arrow can be fastened to an 
 
 Four keys in a shape's data, parameters (of the kind "data", without a field) of every kind drawn from point to point: the line, the arrow and the right-angle line. As parameters of those kinds they are removed when a line becomes a rectangle, as other parameters are ([0010](0010-shapes.md)).
 
-| Key      | Value                                                                                                                          | Default |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `fromEl` | The id of the element the start is fastened to, as a whole string, listed in `refs`; or null                                   | null    |
-| `fromAt` | Where on it: `[u, v]`, fractions of its box (turned with it); or null for the middle of the side that faces the other end      | null    |
-| `toEl`   | As `fromEl`, for the end                                                                                                       | null    |
-| `toAt`   | As `fromAt`, for the end                                                                                                       | null    |
+| Key      | Value                                                                                                                     | Default |
+| -------- | ------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `fromEl` | The id of the element the start is fastened to, as a whole string, listed in `refs`; or null                              | null    |
+| `fromAt` | Where on it: `[u, v]`, fractions of its box (turned with it); or null for the middle of the side that faces the other end | null    |
+| `toEl`   | As `fromEl`, for the end                                                                                                  | null    |
+| `toAt`   | As `fromAt`, for the end                                                                                                  | null    |
 
 The reader is total and lenient by the growth rule of [0010](0010-shapes.md): a point far outside the box (beyond 4 boxes, a tripwire against nonsense, E29) is drawn at that reach, and a value of the wrong form is reported. The keys do not change how the line is drawn: its box is written where its ends are, as for any element. A line lists the ids in `refs` (`references`), so copying both a line and what it is fastened to gives the copy new ids, and the line copied alone keeps the old ids ([0001](0001-document-model-and-file-format.md), section 3.5) and then lets go (below). Nothing is hidden: letting go writes null and takes the id out of `refs` in the same command.
 
