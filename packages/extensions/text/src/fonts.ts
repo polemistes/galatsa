@@ -5,7 +5,12 @@
 // fonts the font field offers. The data is in the extension interface
 // (`document-fonts.ts`), since the renderer reads it too.
 
-import { defaultRandomBytes, type AssetId, type AssetInfo, type Json } from "@galatsa/core";
+import {
+  defaultRandomBytes,
+  type AssetId,
+  type AssetInfo,
+  type Json,
+} from "@galatsa/core";
 import { roots } from "@galatsa/core/ydoc";
 import {
   FONT_FACES,
@@ -129,7 +134,10 @@ export function fontOptions(ctx: Pick<CommandEnvironment, "doc">): SelectOption[
 async function browserReads(bytes: Uint8Array): Promise<boolean> {
   const Face = (
     globalThis as {
-      FontFace?: new (family: string, source: ArrayBuffer) => { load(): Promise<unknown> };
+      FontFace?: new (
+        family: string,
+        source: ArrayBuffer,
+      ) => { load(): Promise<unknown> };
     }
   ).FontFace;
   if (Face === undefined) return true;
@@ -165,7 +173,9 @@ export const fontImporter: ImporterDefinition = {
   ],
   sniff: (head) => {
     const t = String.fromCharCode(...head.subarray(0, 4));
-    return ["\u0000\u0001\u0000\u0000", "true", "OTTO", "wOFF", "wOF2", "ttcf"].includes(t);
+    return ["\u0000\u0001\u0000\u0000", "true", "OTTO", "wOFF", "wOF2", "ttcf"].includes(
+      t,
+    );
   },
   async read(source, context): Promise<ImportResult> {
     const empty = buildFragment([]);
@@ -173,13 +183,23 @@ export const fontImporter: ImporterDefinition = {
     const read = await readFontFile(bytes);
     const values = { name: source.name };
     if (!read.ok)
-      return { fragment: empty, notices: [{ message: textLabel(`font.refused.${read.problem}`), values }] };
+      return {
+        fragment: empty,
+        notices: [{ message: textLabel(`font.refused.${read.problem}`), values }],
+      };
     if (!(await browserReads(bytes)))
-      return { fragment: empty, notices: [{ message: textLabel("font.refused.browser"), values }] };
+      return {
+        fragment: empty,
+        notices: [{ message: textLabel("font.refused.browser"), values }],
+      };
     const info = read.info;
-    const name = (info.family ?? baseName(source.name)).slice(0, MAX_FONT_NAME) || source.name;
+    const name =
+      (info.family ?? baseName(source.name)).slice(0, MAX_FONT_NAME) || source.name;
     const face = fontFaceOf(info.bold || (info.weight ?? 400) >= 600, info.italic);
-    const stored = await context.assets.put(bytes, { mediaType: info.mediaType, name: source.name });
+    const stored = await context.assets.put(bytes, {
+      mediaType: info.mediaType,
+      name: source.name,
+    });
     const notices: Notice[] = [
       { message: textLabel(`font.added.${face}`), values: { name } },
     ];
@@ -190,11 +210,20 @@ export const fontImporter: ImporterDefinition = {
     if (face === "400")
       notices.push({ message: textLabel("font.imitated"), values: { name } });
     if (info.license !== null)
-      notices.push({ message: textLabel("font.license"), values: { name, license: info.license } });
+      notices.push({
+        message: textLabel("font.license"),
+        values: { name, license: info.license },
+      });
     if (info.licenseUrl !== null)
-      notices.push({ message: textLabel("font.license-url"), values: { name, url: info.licenseUrl } });
+      notices.push({
+        message: textLabel("font.license-url"),
+        values: { name, url: info.licenseUrl },
+      });
     if (info.license === null && info.licenseUrl === null && info.copyright !== null)
-      notices.push({ message: textLabel("font.copyright"), values: { name, copyright: info.copyright } });
+      notices.push({
+        message: textLabel("font.copyright"),
+        values: { name, copyright: info.copyright },
+      });
     const item: FontAddition = { name, face, asset: stored.id, info: stored.info };
     return {
       fragment: empty,

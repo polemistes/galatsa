@@ -96,7 +96,7 @@ export function isFontName(value: unknown): value is string {
     typeof value === "string" &&
     value.trim().length > 0 &&
     value.length <= MAX_FONT_NAME &&
-    !/[\u0000-\u001f\u007f]/.test(value)
+    ![...value].some((c) => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f)
   );
 }
 
@@ -104,7 +104,10 @@ export function isFontName(value: unknown): value is string {
  * A font of the presentation by its id, or null where it has no face (it
  * was never added here, or it was removed).
  */
-export function readDocumentFont(settings: DocumentSettings, id: string): DocumentFont | null {
+export function readDocumentFont(
+  settings: DocumentSettings,
+  id: string,
+): DocumentFont | null {
   if (!isFontId(id)) return null;
   const faces: Partial<Record<FontFaceName, AssetId>> = {};
   let any = false;

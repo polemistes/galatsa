@@ -76,18 +76,24 @@ export default {
   "font.own": "Skrift i presentasjonen",
   "font-importer": "Skrift",
   "font-file-type": "Skriftfil (TTF, OTF, WOFF)",
-  "font.refused.woff2": "«{name}» er en WOFF2-fil, og den kan ikke leses her: nettleseren gir ikke programmet måten fila er pakket på. Bruk skrifta som TTF-, OTF- eller WOFF-fil. De fleste skrifter kan lastes ned slik.",
-  "font.refused.collection": "«{name}» er en samling av flere skrifter (TTC). Legg til hver skrift som egen TTF- eller OTF-fil.",
+  "font.refused.woff2":
+    "«{name}» er en WOFF2-fil, og den kan ikke leses her: nettleseren gir ikke programmet måten fila er pakket på. Bruk skrifta som TTF-, OTF- eller WOFF-fil. De fleste skrifter kan lastes ned slik.",
+  "font.refused.collection":
+    "«{name}» er en samling av flere skrifter (TTC). Legg til hver skrift som egen TTF- eller OTF-fil.",
   "font.refused.unknown": "«{name}» er ikke en skriftfil programmet kan lese.",
   "font.refused.damaged": "«{name}» er skadet og kan ikke leses.",
-  "font.refused.browser": "Nettleseren kan ikke bruke «{name}» som skrift. Fila kan være skadet.",
+  "font.refused.browser":
+    "Nettleseren kan ikke bruke «{name}» som skrift. Fila kan være skadet.",
   "font.added.400": "Skrifta «{name}» er lagt til presentasjonen (vanlig).",
   "font.added.700": "Skrifta «{name}» er lagt til presentasjonen (fet).",
   "font.added.400-italic": "Skrifta «{name}» er lagt til presentasjonen (kursiv).",
   "font.added.700-italic": "Skrifta «{name}» er lagt til presentasjonen (fet kursiv).",
-  "font.embedding.restricted": "«{name}» sier selv at den ikke kan bygges inn i dokumenter uten tillatelse fra eieren. Skrifta følger med presentasjonsfila og eksportene. Sjekk lisensen før du deler presentasjonen.",
-  "font.embedding.preview": "«{name}» sier selv at den bare kan bygges inn for visning og utskrift, ikke i dokumenter som kan redigeres, og en presentasjon kan redigeres. Sjekk lisensen før du deler presentasjonen.",
-  "font.imitated": "Har ikke «{name}» egne filer for fet og kursiv, lager nettleseren en etterligning. Den ser litt ulik ut i ulike nettlesere, men linjene blir de samme. Legg til fet- og kursivfilene hvis skrifta har dem.",
+  "font.embedding.restricted":
+    "«{name}» sier selv at den ikke kan bygges inn i dokumenter uten tillatelse fra eieren. Skrifta følger med presentasjonsfila og eksportene. Sjekk lisensen før du deler presentasjonen.",
+  "font.embedding.preview":
+    "«{name}» sier selv at den bare kan bygges inn for visning og utskrift, ikke i dokumenter som kan redigeres, og en presentasjon kan redigeres. Sjekk lisensen før du deler presentasjonen.",
+  "font.imitated":
+    "Har ikke «{name}» egne filer for fet og kursiv, lager nettleseren en etterligning. Den ser litt ulik ut i ulike nettlesere, men linjene blir de samme. Legg til fet- og kursivfilene hvis skrifta har dem.",
   "font.license": "Lisensen «{name}» oppgir: {license}",
   "font.license-url": "Lisensen til «{name}» står på {url}",
   "font.copyright": "Opphavsretten «{name}» oppgir: {copyright}",

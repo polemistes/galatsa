@@ -29,6 +29,7 @@ import {
   regionToWorld,
   routeSteps,
   stopRegion,
+  type AssetId,
   type DocumentSnapshot,
   type ElementId,
   type Json,
@@ -720,6 +721,8 @@ export class ExportController {
           host: this.#host.host,
           ...(this.#host.images ? { images: this.#host.images } : {}),
           ...(fonts !== undefined ? { fonts } : {}),
+          // The presentation's own fonts, from what the export may read (docs/adr/0058).
+          fontFiles: (asset) => input.assets.get(asset as AssetId),
           t: (label, values) => this.#host.i18n.t(label, values),
           cancellation,
           ...this.#renderOptions,

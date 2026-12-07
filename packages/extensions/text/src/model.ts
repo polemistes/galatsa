@@ -240,7 +240,10 @@ function readsAs(key: LookKey, value: unknown): boolean {
   switch (key) {
     case "fontFamily":
       // A generic name, or one of the presentation's own fonts (docs/adr/0058).
-      return typeof value === "string" && (NAME_PATTERN.test(value) || fontIdOf(value) !== null);
+      return (
+        typeof value === "string" &&
+        (NAME_PATTERN.test(value) || fontIdOf(value) !== null)
+      );
     case "align":
       return typeof value === "string" && NAME_PATTERN.test(value);
     case "fontSize":

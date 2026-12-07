@@ -37,7 +37,6 @@ import {
   textExtension,
 } from "./index.ts";
 
-
 const FIXTURES = new URL("../../../../tests/e2e/fixtures/fonts/", import.meta.url);
 const bytesOf = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(new URL(name, FIXTURES)));
@@ -57,7 +56,11 @@ function memoryStore() {
 }
 
 function context(store = memoryStore()): ImportContext {
-  return { assets: store, cancellation: { cancelled: false, throwIfCancelled() {} } as never, progress() {} };
+  return {
+    assets: store,
+    cancellation: { cancelled: false, throwIfCancelled() {} } as never,
+    progress() {},
+  };
 }
 
 async function importFont(name: string, store = memoryStore()): Promise<ImportResult> {
@@ -116,7 +119,9 @@ describe("reading a font file", () => {
     // Only a regular face says the browser imitates what is missing.
     expect(messages).not.toContain("galatsa.text:font.imitated");
     const regular = await importFont("GalatsaBoxes-Regular.ttf", store);
-    expect(regular.notices.map((n) => String(n.message))).toContain("galatsa.text:font.imitated");
+    expect(regular.notices.map((n) => String(n.message))).toContain(
+      "galatsa.text:font.imitated",
+    );
   });
 
   it("warns where the font says it must not be embedded, or only to view and print", async () => {
@@ -185,14 +190,30 @@ describe("the presentation's fonts", () => {
   it("gives a text and a style the font, and reads it back", async () => {
     const t = setup();
     const [id] = add(t, await importFont("GalatsaBoxes-Regular.ttf"));
-    const text = t.must<string>(TEXT_COMMANDS.insert, { x: 0, y: 0, scale: 1, text: "Hi" });
-    t.must(TEXT_COMMANDS.setStyle, { ids: [text], key: "fontFamily", value: fontRef(id!) });
+    const text = t.must<string>(TEXT_COMMANDS.insert, {
+      x: 0,
+      y: 0,
+      scale: 1,
+      text: "Hi",
+    });
+    t.must(TEXT_COMMANDS.setStyle, {
+      ids: [text],
+      key: "fontFamily",
+      value: fontRef(id!),
+    });
     expect(dataMap(t.doc, text as never).get("fontFamily")).toBe(fontRef(id!));
-    t.must(TEXT_COMMANDS.changeStyle, { ids: [], key: "fontFamily", value: fontRef(id!) });
+    t.must(TEXT_COMMANDS.changeStyle, {
+      ids: [],
+      key: "fontFamily",
+      value: fontRef(id!),
+    });
     expect(t.settings()(styleSetting("body", "fontFamily"))).toBe(fontRef(id!));
     const reports: string[] = [];
     const model = readText(
-      { text: { $y: "text", delta: [{ insert: "x\n" }] }, fontFamily: fontRef(id!) } as never,
+      {
+        text: { $y: "text", delta: [{ insert: "x\n" }] },
+        fontFamily: fontRef(id!),
+      } as never,
       (key) => reports.push(key),
       t.settings(),
     );
@@ -203,14 +224,27 @@ describe("the presentation's fonts", () => {
   it("removes a font: its settings go, and its texts keep naming it", async () => {
     const t = setup();
     const [id] = add(t, await importFont("GalatsaBoxes-Regular.ttf"));
-    const text = t.must<string>(TEXT_COMMANDS.insert, { x: 0, y: 0, scale: 1, text: "Hi" });
-    t.must(TEXT_COMMANDS.setStyle, { ids: [text], key: "fontFamily", value: fontRef(id!) });
+    const text = t.must<string>(TEXT_COMMANDS.insert, {
+      x: 0,
+      y: 0,
+      scale: 1,
+      text: "Hi",
+    });
+    t.must(TEXT_COMMANDS.setStyle, {
+      ids: [text],
+      key: "fontFamily",
+      value: fontRef(id!),
+    });
     t.must(TEXT_COMMANDS.removeFont, { font: id });
     expect(readDocumentFont(t.settings(), id!)).toBeNull();
     expect(t.settings()(fontNameKey(id!))).toBeNull();
     expect(t.settings()(fontFaceKey(id!, "400"))).toBeNull();
     expect(dataMap(t.doc, text as never).get("fontFamily")).toBe(fontRef(id!));
-    expect(fontOptions({ doc: t.doc }).map((o) => o.value)).toEqual(["sans", "serif", "mono"]);
+    expect(fontOptions({ doc: t.doc }).map((o) => o.value)).toEqual([
+      "sans",
+      "serif",
+      "mono",
+    ]);
   });
 
   it("two users who add faces and remove a font at once end the same", async () => {

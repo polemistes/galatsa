@@ -11,7 +11,7 @@
 // browser lets a page opened from disk keep anything. See
 // docs/adr/0030-the-standalone-player.md.
 
-import { OVERVIEW_PADDING, viewRegion, type RouteId } from "@galatsa/core";
+import { OVERVIEW_PADDING, viewRegion, type AssetId, type RouteId } from "@galatsa/core";
 import { backgroundOf, type ViewHost } from "@galatsa/extension-api";
 import {
   DEFAULT_COMFORT_PREFERENCES,
@@ -304,6 +304,11 @@ export function runStandalone(
       scene: sceneFromSnapshot(snapshot),
       assets: assetsFromSnapshot(snapshot),
       images: embeddedImages(data.images, parts),
+      // The presentation's own fonts, read from the page (docs/adr/0058).
+      fontFiles: (asset) => {
+        const part = data.fontFiles.get(asset as AssetId);
+        return part === undefined ? undefined : (parts(part) ?? undefined);
+      },
       background: backgroundOf(snapshot.settings),
       route: chosen,
       ...(view !== undefined ? { view } : {}),

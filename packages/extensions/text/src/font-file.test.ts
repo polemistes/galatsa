@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { readFontFile, type FontFileInfo } from "@galatsa/extension-api/editing";
 
 const FIXTURES = new URL("../../../../tests/e2e/fixtures/fonts/", import.meta.url);
-const file = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURES)));
+const file = (name: string): Uint8Array =>
+  new Uint8Array(readFileSync(new URL(name, FIXTURES)));
 
 async function info(name: string): Promise<FontFileInfo> {
   const result = await readFontFile(file(name));
@@ -29,7 +30,11 @@ describe("reading a font file", () => {
       licenseUrl: "https://www.gnu.org/licenses/gpl-3.0.html",
     });
     expect(regular.license).toContain("Made for the tests of Galatsa");
-    expect(await info("GalatsaBoxes-Bold.ttf")).toMatchObject({ bold: true, italic: false, weight: 700 });
+    expect(await info("GalatsaBoxes-Bold.ttf")).toMatchObject({
+      bold: true,
+      italic: false,
+      weight: 700,
+    });
   });
 
   it("reads WOFF (compressed tables) and OpenType with CFF", async () => {
@@ -52,7 +57,10 @@ describe("reading a font file", () => {
   });
 
   it("refuses WOFF2, collections and what is not a font", async () => {
-    expect(await readFontFile(file("not-read.woff2"))).toEqual({ ok: false, problem: "woff2" });
+    expect(await readFontFile(file("not-read.woff2"))).toEqual({
+      ok: false,
+      problem: "woff2",
+    });
     expect(await readFontFile(new TextEncoder().encode("ttcf\0\0\0\0"))).toEqual({
       ok: false,
       problem: "collection",
@@ -86,7 +94,9 @@ describe("reading a font file", () => {
       }
       const result = await readFontFile(bytes);
       if (result.ok) {
-        expect(result.info.family === null || typeof result.info.family === "string").toBe(true);
+        expect(
+          result.info.family === null || typeof result.info.family === "string",
+        ).toBe(true);
         expect(result.info.family?.length ?? 0).toBeLessThanOrEqual(4001);
       } else expect(["damaged", "unknown"]).toContain(result.problem);
     }

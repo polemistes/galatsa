@@ -174,7 +174,7 @@ function presentVersion(
   settings: UserSettings,
   version: DocumentSnapshot,
 ): MountedPlayer {
-  const images = editor.viewing.images;
+  const { images, fontFiles } = editor.viewing;
   return mountPlayer(parent, {
     host: editor.host,
     i18n,
@@ -182,6 +182,7 @@ function presentVersion(
     scene: sceneFromSnapshot(version),
     assets: assetsFromSnapshot(version),
     ...(images !== undefined ? { images } : {}),
+    ...(fontFiles !== undefined ? { fontFiles } : {}),
     background: backgroundOf(version.settings),
     ...(request.route !== undefined ? { route: request.route } : {}),
     view: editor.camera,

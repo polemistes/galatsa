@@ -14,8 +14,7 @@
  * undefined where it knows none.
  */
 export type FontFamilies =
-  | Readonly<Record<string, string>>
-  | ((name: string) => string | undefined);
+  Readonly<Record<string, string>> | ((name: string) => string | undefined);
 
 /** The bundled families, by generic name. */
 export const BUNDLED_FAMILIES: Readonly<Record<string, string>> = {

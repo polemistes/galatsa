@@ -74,6 +74,7 @@ export {
   mergeFragments,
   placeFragments,
   readFiles,
+  additionRuns,
   type ImportFile,
   type ImportReport,
   type PlacedFragment,

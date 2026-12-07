@@ -35,12 +35,25 @@ describe("the presentation's fonts as settings", () => {
   });
 
   it("a font without a face is no font", () => {
-    expect(readDocumentFont(settingsOf({ [fontNameKey("fabc")]: "X" }), "fabc")).toBeNull();
+    expect(
+      readDocumentFont(settingsOf({ [fontNameKey("fabc")]: "X" }), "fabc"),
+    ).toBeNull();
     expect(readDocumentFont(settingsOf({}), "fabc")).toBeNull();
   });
 
   it("is total: any value reads as a font or none, without throwing", () => {
-    const values: unknown[] = [null, 1, true, "", "x".repeat(500), "sha256-1", [], {}, { a: A }, A];
+    const values: unknown[] = [
+      null,
+      1,
+      true,
+      "",
+      "x".repeat(500),
+      "sha256-1",
+      [],
+      {},
+      { a: A },
+      A,
+    ];
     for (const name of values)
       for (const face of values) {
         const font = readDocumentFont(
@@ -49,7 +62,8 @@ describe("the presentation's fonts as settings", () => {
         );
         if (face === A) expect(font?.faces["400"]).toBe(A);
         else expect(font).toBeNull();
-        if (font !== null) expect(font.name === null || typeof font.name === "string").toBe(true);
+        if (font !== null)
+          expect(font.name === null || typeof font.name === "string").toBe(true);
       }
     expect(readDocumentFont(settingsOf({}), "../x")).toBeNull();
   });

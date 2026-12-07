@@ -121,7 +121,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 `;
 
 /** The notice, as text for an HTML comment, naming the font families in the file. */
-export function notice(families: readonly string[]): string {
+export function notice(
+  families: readonly string[],
+  ownFonts: readonly string[] = [],
+): string {
   const lines = [
     "",
     "Galatsa presentation",
@@ -147,6 +150,14 @@ export function notice(families: readonly string[]): string {
       FONT_COPYRIGHT,
       "",
       FONT_LICENCE,
+    );
+  // The presentation's own fonts go as their files are, with the copyright
+  // and licence their 'name' tables hold (docs/adr/0058-own-fonts.md).
+  if (ownFonts.length > 0)
+    lines.push(
+      "",
+      `The presentation's own fonts (${ownFonts.join(", ")}) are in this file`,
+      "as their files are, with their copyright and licence in the files.",
     );
   return `${lines.join("\n")}\n`;
 }

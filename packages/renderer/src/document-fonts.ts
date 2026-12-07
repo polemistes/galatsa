@@ -155,7 +155,10 @@ export function pageFontFaces(): DocumentFontFaces | null {
   if (set === undefined || Face === undefined) return null;
   let faces = perSet.get(set);
   if (faces === undefined) {
-    faces = new DocumentFontFaces(set, (family, bytes, descriptors) => new Face(family, bytes, descriptors));
+    faces = new DocumentFontFaces(
+      set,
+      (family, bytes, descriptors) => new Face(family, bytes, descriptors),
+    );
     perSet.set(set, faces);
   }
   return faces;

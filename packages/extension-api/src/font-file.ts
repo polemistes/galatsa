@@ -119,7 +119,9 @@ function sfntTables(bytes: Uint8Array): Tables {
 /** What of the platform's streams inflating uses (browsers, Node 18 and later). */
 const platform = globalThis as unknown as {
   readonly DecompressionStream?: new (format: "deflate") => unknown;
-  readonly Blob?: new (parts: unknown[]) => { stream(): { pipeThrough(t: unknown): unknown } };
+  readonly Blob?: new (parts: unknown[]) => {
+    stream(): { pipeThrough(t: unknown): unknown };
+  };
   readonly Response?: new (body: unknown) => { arrayBuffer(): Promise<ArrayBuffer> };
 };
 
@@ -160,7 +162,8 @@ const MAC_ROMAN =
 
 function utf16be(data: Uint8Array): string {
   let out = "";
-  for (let i = 0; i + 1 < data.length; i += 2) out += String.fromCharCode((data[i]! << 8) | data[i + 1]!);
+  for (let i = 0; i + 1 < data.length; i += 2)
+    out += String.fromCharCode((data[i]! << 8) | data[i + 1]!);
   return out;
 }
 
@@ -172,10 +175,16 @@ function macRoman(data: Uint8Array): string {
 
 /** Text as it is kept: no control characters but line breaks, trimmed, cut where long. */
 function cleanText(text: string): string | null {
-  const clean = text
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0009\u000b-\u001f\u007f￾￿]/g, "")
-    .trim();
+  let kept = "";
+  for (const c of text.replace(/\r\n?/g, "\n")) {
+    const code = c.charCodeAt(0);
+    if (
+      c === "\n" ||
+      (code >= 0x20 && code !== 0x7f && code !== 0xfffe && code !== 0xffff)
+    )
+      kept += c;
+  }
+  const clean = kept.trim();
   if (clean === "") return null;
   return clean.length > MAX_TEXT ? `${clean.slice(0, MAX_TEXT)}…` : clean;
 }
@@ -299,7 +308,10 @@ export async function readFontFile(bytes: Uint8Array): Promise<FontFileResult> {
     if (kind === "woff") {
       return { ok: true, info: infoOf("font/woff", await woffTables(bytes)) };
     }
-    return { ok: true, info: infoOf(kind === "opentype" ? "font/otf" : "font/ttf", sfntTables(bytes)) };
+    return {
+      ok: true,
+      info: infoOf(kind === "opentype" ? "font/otf" : "font/ttf", sfntTables(bytes)),
+    };
   } catch {
     return { ok: false, problem: "damaged" };
   }

@@ -928,7 +928,7 @@ export class CanvasRenderer {
    * "missing" where the presentation has no such font, or a file of it is
    * missing or could not be read; "loading" while its files are read.
    */
-  documentFontState(id: string): DocumentFontState | "missing" {
+  documentFontState(id: string): Exclude<DocumentFontState, "failed"> | "missing" {
     const font = readDocumentFont(this.#settings, id);
     if (font === null) return "missing";
     const faces = this.#documentFaces();
@@ -941,9 +941,11 @@ export class CanvasRenderer {
    * The files of a CSS family of the presentation's own fonts that have
    * loaded, for an export that carries them (SVG); empty for any other.
    */
-  documentFontFiles(
-    family: string,
-  ): readonly { readonly weight: string; readonly style: string; readonly bytes: Uint8Array }[] {
+  documentFontFiles(family: string): readonly {
+    readonly weight: string;
+    readonly style: string;
+    readonly bytes: Uint8Array;
+  }[] {
     return this.#faces?.files(family) ?? [];
   }
 
@@ -958,11 +960,7 @@ export class CanvasRenderer {
     const doc = (globalThis as { document?: Document }).document;
     this.#textEngine =
       this.#options.textLayout !== "simple" && doc?.body
-        ? new DomTextEngine(
-            doc,
-            this.#families,
-            this.#fontWaiter(),
-          )
+        ? new DomTextEngine(doc, this.#families, this.#fontWaiter())
         : null;
     return this.#textEngine;
   }
@@ -982,12 +980,7 @@ export class CanvasRenderer {
       throw new Error(`In-place text editing needs a mounted canvas (element ${id})`);
     this.#edit?.end();
     this.#editPart = options.part;
-    const session = make(
-      id,
-      container,
-      this.#families,
-      options,
-    );
+    const session = make(id, container, this.#families, options);
     this.#edit = session;
     this.#placeEdit();
     // Where the caret goes is known only once the element is over the text.
