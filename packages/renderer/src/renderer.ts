@@ -4,7 +4,13 @@
 // and answers where things are on screen. See docs/adr/0004 for the requirements
 // and the interface.
 
-import type { CameraView, ElementId, Point, Rect } from "@galatsa/core";
+import {
+  type CameraView,
+  type ElementId,
+  type Link,
+  type Point,
+  type Rect,
+} from "@galatsa/core";
 import {
   frameShape,
   frameStroke,
@@ -27,6 +33,7 @@ import {
   detailFor,
   partOwner,
   type FrameCounters,
+  type LinkArea,
 } from "./draw-context.ts";
 import { ImageCache, type ImageCacheOptions, type ImageSource } from "./images.ts";
 import { paintScreen } from "./paint.ts";
@@ -204,6 +211,8 @@ export class CanvasRenderer {
   readonly #options: RendererOptions;
   readonly #images: ImageCache | null;
   readonly #layouts = new LayoutCache();
+  /** The linked text the screen's last frame drew (linkAt). */
+  #links: LinkArea[] = [];
   readonly #stored: StoredLayouts;
   #measurer: TextMeasurer;
   #tree: SceneTree | null = null;
@@ -476,6 +485,9 @@ export class CanvasRenderer {
     images?.beginFrame();
     const settings = this.#settings;
     const assets = this.#options.assets;
+    // The screen's links are those of its last frame (linkAt).
+    const links: LinkArea[] = [];
+    if (target.screen === true) this.#links = links;
     const dc = new CanvasDrawContext(
       {
         state,
@@ -488,6 +500,7 @@ export class CanvasRenderer {
         stored: this.#stored,
         textEngine: this.#engine(),
         t: (label, values) => this.#options.t?.(label, values) ?? label,
+        ...(target.screen === true ? { links } : {}),
       },
       counters,
     );
@@ -622,6 +635,39 @@ export class CanvasRenderer {
    * extension element, or a frame where nothing inside it is hit. Groups are
    * never returned; the editor decides what a click inside a group selects.
    */
+  /**
+   * What a click at a point of the screen (CSS pixels) is on, for links
+   * (docs/adr/0057): the element on top there, as `hitTest` finds it, and
+   * the link of its characters there, as the screen's last frame drew them
+   * (null where they link nowhere). Null where no element is hit. Only
+   * links core reads as links: http, https and mailto addresses, and stops.
+   * A link on the whole element (its `ext` slot `core.link`) is the
+   * caller's to read.
+   */
+  linkAt(
+    x: number,
+    y: number,
+    options: HitTestOptions = {},
+  ): { readonly element: ElementId; readonly link: Link | null } | null {
+    const element = this.hitTest(x, y, options);
+    if (element === null) return null;
+    const dpr = this.#viewport.devicePixelRatio;
+    const links = this.#links;
+    for (let i = links.length - 1; i >= 0; i--) {
+      const area = links[i]!;
+      if (area.owner !== element) continue;
+      const p = invert(area.matrix, x * dpr, y * dpr);
+      if (
+        p.x >= area.x &&
+        p.x <= area.x + area.w &&
+        p.y >= area.y &&
+        p.y <= area.y + area.h
+      )
+        return { element, link: area.link };
+    }
+    return { element, link: null };
+  }
+
   hitTest(x: number, y: number, options: HitTestOptions = {}): ElementId | null {
     const tree = this.#tree;
     if (!tree) return null;

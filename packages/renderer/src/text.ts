@@ -21,6 +21,7 @@
 // distinct font strings, however the zoom changes. A new font size on every
 // frame was the slow drawing path in WebKitGTK (docs/adr/0004).
 
+import type { Link } from "@galatsa/core";
 import type { TextContent, TextLayout, TextStyle } from "@galatsa/extension-api";
 import { BUNDLED_FAMILIES, cssFamily, type FontFamilies } from "./fonts.ts";
 import {
@@ -107,6 +108,8 @@ export interface LayoutFragment {
   readonly color: string | null;
   /** Drawn with a line under it (the run is underlined). */
   readonly underline: boolean;
+  /** Where the run links to (docs/adr/0057), or null. */
+  readonly link: Link | null;
 }
 
 /** One laid-out line. */
@@ -357,6 +360,7 @@ export function layoutText(
           family,
           color: paragraph.runs[range.run]!.color,
           underline: paragraph.runs[range.run]!.underline,
+          link: paragraph.runs[range.run]!.link,
         }),
       );
       let x0 = Infinity;
@@ -414,6 +418,7 @@ export function markerFragment(
     family,
     color: null,
     underline: false,
+    link: null,
   };
 }
 

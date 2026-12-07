@@ -6,7 +6,7 @@
 // geometry before it reaches the canvas, picks image versions and draws text at
 // its size on screen.
 
-import type { Rect } from "@galatsa/core";
+import type { Link, Rect } from "@galatsa/core";
 import { isColorMatrix } from "@galatsa/extension-api";
 import type {
   DetailLevel,
@@ -77,7 +77,26 @@ export interface DrawEnvironment {
   readonly stored: StoredLayouts;
   /** The browser's text layout, where there is a document (text-dom.ts). */
   readonly textEngine?: DomTextEngine | null;
+  /**
+   * Where drawn text links to (docs/adr/0057): each linked fragment drawn is
+   * added, with the element whose drawing drew it. Left out, none are kept.
+   */
+  readonly links?: LinkArea[];
   t(label: Label, values?: MessageValues): string;
+}
+
+/**
+ * A linked piece of drawn text: the rectangle (x, y, w, h) in the local
+ * coordinates of `matrix`, which maps them to device pixels.
+ */
+export interface LinkArea {
+  readonly owner: string;
+  readonly link: Link;
+  readonly matrix: Matrix;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
 }
 
 /** Counters for one frame. */
@@ -353,8 +372,21 @@ export class CanvasDrawContext implements DrawContext {
       cos = (m.a / s) * k;
       sin = (m.b / s) * k;
     };
-    const draw = (f: LayoutFragment, baseline: number): void => {
+    const links = env.links;
+    const owner = this.#owner;
+    const draw = (f: LayoutFragment, line: Line): void => {
+      const baseline = line.baseline;
       if (f.x > view.x + view.w || f.x + f.width < view.x) return;
+      if (f.link !== null && links !== undefined && owner !== undefined)
+        links.push({
+          owner,
+          link: f.link,
+          matrix: m,
+          x: f.x,
+          y: line.top,
+          w: f.width,
+          h: line.height,
+        });
       state.font(`${f.prefix}${drawPx}px ${f.family}`);
       state.fill(f.color ?? lineColor ?? layout.color);
       const fit = this.#fit(f, drawPx, s, k);
@@ -389,8 +421,8 @@ export class CanvasDrawContext implements DrawContext {
         continue;
       }
       if (px !== sizedFor) sized(px);
-      if (line.marker) draw(line.marker, line.baseline);
-      for (const f of line.fragments) draw(f, line.baseline);
+      if (line.marker) draw(line.marker, line);
+      for (const f of line.fragments) draw(f, line);
     }
   }
 

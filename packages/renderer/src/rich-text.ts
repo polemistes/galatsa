@@ -9,7 +9,9 @@
 // The attributes the renderer understands:
 //
 // - On characters: `bold` and `italic` (true; or false, regular or upright in
-//   a bold or italic style), `underline: true`, `color: "<css colour>"`.
+//   a bold or italic style), `underline: true`, `color: "<css colour>"`,
+//   `link: {url} | {stop}` (docs/adr/0057; read with core's `readLink`, so
+//   only http, https and mailto addresses are links).
 // - On a paragraph's terminating "\n": `list: "bullet" | "ordered"`, and
 //   `style: "<name>"`, the paragraph's own style, which the text's style
 //   lists in its `paragraphs` (docs/adr/0057).
@@ -21,6 +23,7 @@
 // attributes are ignored. An embed (a non-string insert) counts as one
 // character, shown as U+FFFC, so indices match the shared text.
 
+import { readLink, sameLink, type Link } from "@galatsa/core";
 import type { TextContent, TextStyle } from "@galatsa/extension-api";
 
 export type ListKind = "bullet" | "ordered";
@@ -36,6 +39,8 @@ export interface TextRun {
   readonly color: string | null;
   /** Underlined: drawn with a line under it; does not change the lines. */
   readonly underline: boolean;
+  /** Where the characters link to (docs/adr/0057), or null. */
+  readonly link: Link | null;
 }
 
 export interface Paragraph {
@@ -85,6 +90,7 @@ function runStyle(attributes: Attributes | undefined): Omit<TextRun, "text"> {
     color:
       typeof color === "string" && color.length > 0 && color.length <= 64 ? color : null,
     underline: attributes?.["underline"] === true,
+    link: readLink(attributes?.["link"]),
   };
 }
 
@@ -154,7 +160,8 @@ export function parseRichText(content: TextContent): RichText {
       last.bold === style.bold &&
       last.italic === style.italic &&
       last.color === style.color &&
-      last.underline === style.underline
+      last.underline === style.underline &&
+      sameLink(last.link, style.link)
     )
       runs[runs.length - 1] = { ...last, text: last.text + text };
     else runs.push({ text, ...style });

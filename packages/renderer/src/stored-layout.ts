@@ -215,6 +215,7 @@ export function readStoredLayout(
           family,
           color: null,
           underline: false,
+          link: null,
         };
       }
       let left = Infinity;
@@ -232,6 +233,7 @@ export function readStoredLayout(
           family,
           color: run.color,
           underline: run.underline,
+          link: run.link,
         };
       });
       if (!(right > left)) left = right = indent;

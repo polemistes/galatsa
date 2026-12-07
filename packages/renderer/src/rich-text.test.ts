@@ -55,8 +55,15 @@ describe("rich text", () => {
       ],
     });
     expect(rich.paragraphs[0]!.runs).toEqual([
-      { text: "a", bold: true, italic: null, color: null, underline: false },
-      { text: "b", bold: true, italic: true, color: "#f00", underline: false },
+      { text: "a", bold: true, italic: null, color: null, underline: false, link: null },
+      {
+        text: "b",
+        bold: true,
+        italic: true,
+        color: "#f00",
+        underline: false,
+        link: null,
+      },
     ]);
     expect(rich.paragraphs.map((p) => p.marker)).toEqual(["1.", "2.", "•", null, "1."]);
   });

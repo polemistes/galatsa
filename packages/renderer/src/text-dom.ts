@@ -367,6 +367,7 @@ export class DomTextEngine {
             family,
             color: runStyle.color,
             underline: runStyle.underline,
+            link: runStyle.link,
           });
           left = Math.min(left, x0);
           right = Math.max(right, x1);
@@ -432,6 +433,7 @@ export class DomTextEngine {
       family,
       color: null,
       underline: false,
+      link: null,
     };
   }
 
