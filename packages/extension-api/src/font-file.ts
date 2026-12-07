@@ -117,22 +117,43 @@ function sfntTables(bytes: Uint8Array): Tables {
 }
 
 /** What of the platform's streams inflating uses (browsers, Node 18 and later). */
+interface ChunkReader {
+  read(): Promise<{ done: boolean; value?: Uint8Array }>;
+  cancel(): Promise<void>;
+}
 const platform = globalThis as unknown as {
   readonly DecompressionStream?: new (format: "deflate") => unknown;
   readonly Blob?: new (parts: unknown[]) => {
-    stream(): { pipeThrough(t: unknown): unknown };
+    stream(): { pipeThrough(t: unknown): { getReader(): ChunkReader } };
   };
-  readonly Response?: new (body: unknown) => { arrayBuffer(): Promise<ArrayBuffer> };
 };
 
-/** Inflates zlib data (a WOFF table) with the platform's own decompression. */
+/**
+ * Inflates zlib data (a WOFF table) with the platform's own decompression,
+ * stopping as soon as it gives more than `length` bytes (a damaged file could
+ * otherwise inflate to a thousand times its size).
+ */
 async function inflate(data: Uint8Array, length: number): Promise<Uint8Array> {
-  const { DecompressionStream: Inflater, Blob: Bytes, Response: Reader } = platform;
-  if (Inflater === undefined || Bytes === undefined || Reader === undefined)
-    throw new Damaged();
-  const stream = new Bytes([data]).stream().pipeThrough(new Inflater("deflate"));
-  const out = new Uint8Array(await new Reader(stream).arrayBuffer());
-  if (out.length !== length) throw new Damaged();
+  const { DecompressionStream: Inflater, Blob: Bytes } = platform;
+  if (Inflater === undefined || Bytes === undefined) throw new Damaged();
+  const reader = new Bytes([data])
+    .stream()
+    .pipeThrough(new Inflater("deflate"))
+    .getReader();
+  const out = new Uint8Array(length);
+  let filled = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value === undefined) continue;
+    if (filled + value.length > length) {
+      await reader.cancel().catch(() => {});
+      throw new Damaged();
+    }
+    out.set(value, filled);
+    filled += value.length;
+  }
+  if (filled !== length) throw new Damaged();
   return out;
 }
 

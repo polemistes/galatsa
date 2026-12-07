@@ -70,7 +70,10 @@ export class DocumentFontFaces {
   ): { readonly family: string; readonly state: DocumentFontState } {
     const family = fontFamilyName(font);
     let entry = this.#entries.get(family);
+    // Without a source this renderer cannot read the files; another one in
+    // the page may, so nothing is kept of the attempt.
     if (entry === undefined) {
+      if (source === null) return { family, state: "failed" };
       const files: Entry["files"] = [];
       const created: Entry = {
         state: "loading",
@@ -89,10 +92,9 @@ export class DocumentFontFaces {
   async #load(
     family: string,
     font: Pick<DocumentFont, "faces">,
-    source: FontFileSource | null,
+    source: FontFileSource,
     files: Entry["files"],
   ): Promise<boolean> {
-    if (source === null) return false;
     let ok = true;
     await Promise.all(
       FONT_FACES.map(async (face) => {

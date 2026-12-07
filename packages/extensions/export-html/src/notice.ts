@@ -120,6 +120,14 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 `;
 
+/**
+ * A font's name as it can stand in an HTML comment: the name comes from the
+ * font's file, and "--", "<" and ">" could end the comment early.
+ */
+function inComment(name: string): string {
+  return name.replace(/[<>]/g, "").replace(/-{2,}/g, "-");
+}
+
 /** The notice, as text for an HTML comment, naming the font families in the file. */
 export function notice(
   families: readonly string[],
@@ -156,7 +164,7 @@ export function notice(
   if (ownFonts.length > 0)
     lines.push(
       "",
-      `The presentation's own fonts (${ownFonts.join(", ")}) are in this file`,
+      `The presentation's own fonts (${ownFonts.map(inComment).join(", ")}) are in this file`,
       "as their files are, with their copyright and licence in the files.",
     );
   return `${lines.join("\n")}\n`;

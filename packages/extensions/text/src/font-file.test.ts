@@ -101,4 +101,23 @@ describe("reading a font file", () => {
       } else expect(["damaged", "unknown"]).toContain(result.problem);
     }
   });
+
+  it("stops inflating a WOFF table that gives more than it says it holds", async () => {
+    const bytes = file("GalatsaBoxes-Italic.woff").slice();
+    const data = new DataView(bytes.buffer);
+    let changed = 0;
+    for (let i = 0; i < data.getUint16(12); i++) {
+      const at = 44 + i * 20;
+      const tag = String.fromCharCode(...bytes.subarray(at, at + 4));
+      const compressed = data.getUint32(at + 8);
+      const length = data.getUint32(at + 12);
+      // The 'name' table, compressed: say it is a byte longer than compressed.
+      if (tag === "name" && compressed < length) {
+        data.setUint32(at + 12, compressed + 1);
+        changed++;
+      }
+    }
+    expect(changed).toBe(1);
+    expect(await readFontFile(bytes)).toEqual({ ok: false, problem: "damaged" });
+  });
 });

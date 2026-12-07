@@ -213,6 +213,14 @@ describe("the fonts' licence and the notice", () => {
     // Without fonts, no font licence.
     expect(notice([])).not.toContain("SIL Open Font License");
   });
+
+  it("names the presentation's own fonts so that a name cannot end the comment", () => {
+    const text = notice([], ["Galatsa Boxes", "Sly-->Font<!--", "A--!>B"]);
+    expect(text).toContain(
+      "The presentation's own fonts (Galatsa Boxes, Sly-Font!-, A-!B)",
+    );
+    expect(() => htmlComment(text)).not.toThrow();
+  });
 });
 
 describe("fonts", () => {
