@@ -631,11 +631,6 @@ export class CanvasRenderer {
   }
 
   /**
-   * The topmost element at a point (CSS pixels in the drawing area): an
-   * extension element, or a frame where nothing inside it is hit. Groups are
-   * never returned; the editor decides what a click inside a group selects.
-   */
-  /**
    * What a click at a point of the screen (CSS pixels) is on, for links
    * (docs/adr/0057): the element on top there, as `hitTest` finds it, and
    * the link of its characters there, as the screen's last frame drew them
@@ -668,6 +663,11 @@ export class CanvasRenderer {
     return { element, link: null };
   }
 
+  /**
+   * The topmost element at a point (CSS pixels in the drawing area): an
+   * extension element, or a frame where nothing inside it is hit. Groups are
+   * never returned; the editor decides what a click inside a group selects.
+   */
   hitTest(x: number, y: number, options: HitTestOptions = {}): ElementId | null {
     const tree = this.#tree;
     if (!tree) return null;
