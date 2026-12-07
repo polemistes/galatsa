@@ -429,6 +429,15 @@ export interface ImportService {
    * another import runs or where the editor cannot import.
    */
   start(work: ImportWork): boolean;
+  /**
+   * Since 1.34. Opens the system's file picker and imports the files picked,
+   * as files dropped in the middle of the view are. Call it while handling
+   * the user's click or key: a browser opens no picker otherwise. `accept`
+   * narrows what the picker offers (".ttf", "font/ttf"); without it, what
+   * the importers read. False, and nothing opens, where the editor cannot
+   * import or another import runs.
+   */
+  chooseFiles?(options?: { readonly accept?: readonly string[] }): boolean;
 }
 
 /**

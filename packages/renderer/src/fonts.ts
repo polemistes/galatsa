@@ -7,11 +7,18 @@
 // files and their licences: docs/adr/0011-text.md. A page loads them with
 // `import "@galatsa/renderer/fonts.css"`.
 
-/** Generic family names and the CSS families they stand for. */
-export type FontFamilies = Readonly<Record<string, string>>;
+/**
+ * Generic family names and the CSS families they stand for: a table, or a
+ * function that gives the CSS family of a name (the renderer's, which also
+ * knows the presentation's own fonts, docs/adr/0058-own-fonts.md) and
+ * undefined where it knows none.
+ */
+export type FontFamilies =
+  | Readonly<Record<string, string>>
+  | ((name: string) => string | undefined);
 
 /** The bundled families, by generic name. */
-export const BUNDLED_FAMILIES: FontFamilies = {
+export const BUNDLED_FAMILIES: Readonly<Record<string, string>> = {
   sans: '"Noto Sans", sans-serif',
   "sans-serif": '"Noto Sans", sans-serif',
   serif: '"Noto Serif", serif',
@@ -21,7 +28,15 @@ export const BUNDLED_FAMILIES: FontFamilies = {
 
 /** The CSS family for a generic name; an unknown name falls back to sans. */
 export function cssFamily(families: FontFamilies, name: string): string {
+  if (typeof families === "function")
+    return families(name) ?? families("sans") ?? BUNDLED_FAMILIES["sans"]!;
   return families[name] ?? families["sans"] ?? "sans-serif";
+}
+
+/** The first family of a CSS font string ("italic 700 16px \"Noto Sans\", sans-serif"). */
+export function fontStringFamily(font: string): string | null {
+  const m = /^(?:italic )?\d+ [\d.]+px\s*("?)([^",]+)\1/.exec(font);
+  return m ? m[2]!.trim() : null;
 }
 
 /**
@@ -162,7 +177,7 @@ export function documentFontWaiter(fonts: FontSet, loaded: () => void): FontWait
 export function bundledFaces(families: FontFamilies = BUNDLED_FAMILIES): string[] {
   const out: string[] = [];
   for (const name of ["sans", "serif", "mono"]) {
-    const family = families[name];
+    const family = typeof families === "function" ? families(name) : families[name];
     if (family === undefined) continue;
     for (const prefix of ["400 ", "700 ", "italic 400 ", "italic 700 "])
       out.push(`${prefix}16px ${family}`);

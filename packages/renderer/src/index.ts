@@ -73,8 +73,16 @@ export {
   type FontWaiter,
   BUNDLED_FAMILIES,
   NO_WAIT,
+  cssFamily,
   documentFontWaiter,
+  fontStringFamily,
 } from "./fonts.ts";
+export {
+  type DocumentFontState,
+  type FontFileSource,
+  DocumentFontFaces,
+  pageFontFaces,
+} from "./document-fonts.ts";
 export {
   type RichText,
   type Paragraph,
