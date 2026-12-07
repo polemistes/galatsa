@@ -285,6 +285,24 @@ async function scene(page: Page): Promise<void> {
     parent: frame,
     text: "Καλημέρα, Galatsa",
   });
+  // A stroke of a pen with pressure (docs/adr/0062): the export draws the
+  // same band the presentation does.
+  await run(page, "galatsa.freehand/insert", {
+    parent: frame,
+    x: 120,
+    y: 620,
+    w: 700,
+    h: 160,
+    points: Array.from({ length: 30 }, (_, i) => [
+      i / 29,
+      0.5 + 0.4 * Math.sin((i / 29) * Math.PI * 2),
+      0.1 + (0.9 * i) / 29,
+    ]).flat(),
+    color: "#7c3aed",
+    width: 14,
+    kind: "pen",
+    smoothing: 0.5,
+  });
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
   // The camera elsewhere, so that the canvas has not drawn the text.
   await withEditor(

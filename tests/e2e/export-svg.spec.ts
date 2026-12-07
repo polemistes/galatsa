@@ -3,6 +3,7 @@
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
 // with a radial fill, one dotted, every kind of shape and two free shapes,
+// a stroke of a pen with pressure and a highlighter,
 // a pattern in a colour of the palette with a dashed outline, a text in serif italic and Greek,
 // a table with a header row and merged cells, a chart, an image file
 // adjusted and masked) and the canvas's gradient background, exported as PNG and
@@ -275,6 +276,33 @@ async function scene(page: Page): Promise<void> {
     },
   });
   await run(page, "galatsa.shape/to-path", { ids: [shapes[kinds.indexOf("arrow")]!] });
+  // Strokes drawn by hand (docs/adr/0062): a pen whose pressure grows along
+  // a wave, drawn as a filled band, and a see-through highlighter across it
+  // in a colour of the palette.
+  const wave = (n: number): number[] =>
+    Array.from({ length: n }, (_, i) => [
+      i / (n - 1),
+      0.5 + 0.4 * Math.sin((i / (n - 1)) * Math.PI * 3),
+      0.1 + (0.9 * i) / (n - 1),
+    ]).flat();
+  for (const stroke of [
+    { y: 700, points: wave(40), color: "#1e3a8a", width: 12, kind: "pen" },
+    {
+      y: 740,
+      points: [0, 0.5, 0.5, 1, 0.5, 0.5],
+      color: "palette:3",
+      width: 36,
+      kind: "highlight",
+    },
+  ])
+    await run(page, "galatsa.freehand/insert", {
+      parent: frame,
+      x: 380,
+      w: 620,
+      h: 140,
+      smoothing: 0.5,
+      ...stroke,
+    });
   await run(page, "galatsa.text/insert", {
     x: 80,
     y: 80,

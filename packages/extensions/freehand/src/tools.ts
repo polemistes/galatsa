@@ -117,9 +117,11 @@ export function drawingTool(
     name: tool,
     label: freehandLabel(tool),
     description: freehandLabel(`${tool}.description`),
+    icon: tool === "pen" ? "freehand" : "highlighter",
     shortcuts: [shortcut],
     quick: true,
     group: DRAWING_GROUP,
+    folded: true,
     cursor: "crosshair",
     commands: [insertCommand],
     start(session: ToolSession): ToolHandler {
@@ -284,9 +286,11 @@ export function eraserTool(eraseCommand: string, shortcut: string): ToolDefiniti
     name: "eraser",
     label: freehandLabel("eraser"),
     description: freehandLabel("eraser.description"),
+    icon: "eraser",
     shortcuts: [shortcut],
     quick: true,
     group: DRAWING_GROUP,
+    folded: true,
     cursor: "crosshair",
     commands: [eraseCommand],
     start(session: ToolSession): ToolHandler {

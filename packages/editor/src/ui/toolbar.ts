@@ -6,7 +6,8 @@
 //
 // - the tools, grouped by their `group`, in activation order; in advanced
 //   mode a group of several tools is one button showing the last one used,
-//   with a menu of them all (docs/adr/0047);
+//   with a menu of them all (docs/adr/0047), and in quick mode too where a
+//   tool of the group asks for it (`folded`, docs/adr/0062);
 // - the Insert menu: the tools that ask for it (`insert`) and inserting a
 //   file, in advanced mode, or in quick mode once a tool of that mode asks
 //   for it (docs/adr/0047);
@@ -99,6 +100,8 @@ export function toolbarModel(
   const advanced = editor.mode === "advanced";
 
   const tools = new Map<string, ToolbarButton[]>();
+  /** Groups that are one button in quick mode too (`ToolDefinition.folded`). */
+  const folded = new Set<string>();
   const insertTools: ToolbarButton[] = [];
   for (const tool of editor.tools.available()) {
     const group = tool.definition.group ?? `tool:${tool.id}`;
@@ -116,6 +119,7 @@ export function toolbarModel(
       insertTools.push(button);
       continue;
     }
+    if (tool.definition.folded === true) folded.add(group);
     const list = tools.get(group);
     if (list === undefined) tools.set(group, [button]);
     else list.push(button);
@@ -162,7 +166,7 @@ export function toolbarModel(
       key: `tools:${key}`,
       buttons,
       shown:
-        advanced && buttons.length > 1
+        (advanced || folded.has(key)) && buttons.length > 1
           ? (buttons.find((b) => b.pressed === true) ??
             buttons.find((b) => b.id === lastTools[`tools:${key}`]) ??
             buttons[0]!)

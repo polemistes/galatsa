@@ -195,6 +195,14 @@ export interface ToolDefinition {
    */
   readonly group?: string;
   /**
+   * Since 1.37. The tool's group is one button with a menu in quick mode
+   * too, as every group of several tools is in advanced mode: for tools
+   * picked one after another while working, such as the pen, the
+   * highlighter and the eraser (docs/adr/0062). One tool of the group that
+   * asks for it is enough.
+   */
+  readonly folded?: boolean;
+  /**
    * Offered in the toolbar's Insert menu instead of as a button of its own:
    * for what is inserted less often, such as a table or a chart (since 1.25,
    * docs/adr/0047).
