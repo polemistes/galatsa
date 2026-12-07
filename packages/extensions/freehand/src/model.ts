@@ -97,13 +97,23 @@ export function readStroke(data: ElementData, report: DataReport): StrokeModel {
     ) {
       const list = raw as number[];
       const n = Math.min(list.length, MAX_POINTS * POINT_VALUES);
-      const out = new Array<number>(n);
-      for (let i = 0; i < n; i += POINT_VALUES) {
-        out[i] = list[i]!;
-        out[i + 1] = list[i + 1]!;
-        out[i + 2] = clamp(list[i + 2]!, 0, 1);
+      let fits = n === list.length;
+      for (let i = 2; fits && i < n; i += POINT_VALUES)
+        fits = list[i]! >= 0 && list[i]! <= 1;
+      if (fits) {
+        // The data's own list, not a copy: a drawing reads a stroke's data
+        // with every frame, and keeps what it worked out from the points
+        // by the list (geometry.ts).
+        points = list;
+      } else {
+        const out = new Array<number>(n);
+        for (let i = 0; i < n; i += POINT_VALUES) {
+          out[i] = list[i]!;
+          out[i + 1] = list[i + 1]!;
+          out[i + 2] = clamp(list[i + 2]!, 0, 1);
+        }
+        points = out;
       }
-      points = out;
     } else report("points", "must be a list of x, y and pressure, finite numbers");
   }
 

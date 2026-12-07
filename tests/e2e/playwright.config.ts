@@ -87,6 +87,7 @@ export default defineConfig({
         "shapes-visual.spec.ts",
         "free-shapes.spec.ts",
         "freehand.spec.ts",
+        "freehand-measure.spec.ts",
         "routes.spec.ts",
         "presentation.spec.ts",
         "images.spec.ts",

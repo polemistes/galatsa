@@ -80,7 +80,7 @@ async function pointerStroke(
     ([pointerType, list]) => {
       const surface = document.querySelector<HTMLElement>(".galatsa-canvas")!;
       const rect = surface.getBoundingClientRect();
-      const send = (kind: string, [x, y, pressure]: number[], buttons: number) =>
+      const send = (kind: string, [x, y, pressure]: readonly number[], buttons: number) =>
         surface.dispatchEvent(
           new PointerEvent(kind, {
             pointerId: pointerType === "pen" ? 21 : 22,
@@ -95,7 +95,7 @@ async function pointerStroke(
             cancelable: true,
           }),
         );
-      const all = list as number[][];
+      const all = list as readonly (readonly number[])[];
       send("pointerdown", all[0]!, 1);
       for (const p of all.slice(1)) send("pointermove", p, 1);
       send("pointerup", all[all.length - 1]!, 0);

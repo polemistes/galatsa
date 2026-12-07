@@ -421,8 +421,9 @@ describe("the pen and the highlighter", () => {
     const { w, h } = t.element(id!).size!;
     const line = cachedLine(t.model(id!), w, h);
     expect(Math.max(...line.rs) / Math.min(...line.rs)).toBeGreaterThan(2);
-    // Drawn as a filled band, not as one line of one width.
-    const ctx = createRecordingDrawContext();
+    // Drawn as a filled band, not as one line of one width (close up; thin
+    // on the screen it is runs of lines, see below).
+    const ctx = createRecordingDrawContext({ scale: 4 });
     strokeView.draw(t.model(id!), ctx, { id: id!, w, h });
     expect(ctx.calls.some((c) => c.op === "fill")).toBe(true);
     expect(ctx.calls.some((c) => c.op === "stroke")).toBe(false);
@@ -537,6 +538,42 @@ describe("the pen and the highlighter", () => {
     t.services.state.camera = { space: null, cx: 0, cy: 0, zoom: 4 };
     draw(t, t.tool(FREEHAND_TOOLS.pen), wave(0, 0, 20, 10));
     expect(t.model(t.strokes()[0]!).width).toBe(SIZES.pen[1] / 4);
+  });
+
+  it("draw a thin line of varying width as runs of one width each, a wide one as one shape", () => {
+    const points: number[] = [];
+    for (let i = 0; i < 60; i++) points.push(i / 59, 0.5 + 0.4 * Math.sin(i / 5), i / 59);
+    const model: StrokeModel = {
+      points,
+      color: "#1e293b",
+      width: 4,
+      kind: "pen",
+      smoothing: 0.5,
+    };
+    const box = { id: "s" as ElementId, w: 150, h: 80 };
+    const ops = (m: StrokeModel, scale: number) => {
+      const ctx = createRecordingDrawContext({ scale });
+      strokeView.draw(m, ctx, box);
+      return ctx.calls;
+    };
+    // Zoomed out: strokes only, in widths that step by at most a quarter of
+    // a pixel on the screen, from thin to thick.
+    const thin = ops(model, 0.3);
+    expect(thin.every((c) => c.op === "stroke")).toBe(true);
+    const widths = thin.map((c) => (c as { style: { width: number } }).style.width * 0.3);
+    expect(widths.length).toBeGreaterThan(3);
+    for (let i = 1; i < widths.length; i++)
+      expect(Math.abs(widths[i]! - widths[i - 1]!)).toBeLessThanOrEqual(
+        2 * 0.25 * 2 + 1e-9,
+      );
+    expect(widths[widths.length - 1]!).toBeGreaterThan(widths[0]! * 2);
+    // Close up: one shape.
+    expect(ops(model, 20).map((c) => c.op)).toEqual(["fill"]);
+    // See-through ink is one shape too, so no two runs overlap where they meet.
+    expect(ops({ ...model, color: "#1e293b80" }, 0.3).map((c) => c.op)).toEqual(["fill"]);
+    expect(ops({ ...model, color: "palette:2/80" }, 0.3).map((c) => c.op)).toEqual([
+      "fill",
+    ]);
   });
 
   it("go into the frame the stroke starts in, exactly at zoom 2^20 far from the root", () => {

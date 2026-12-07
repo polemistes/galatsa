@@ -37,9 +37,6 @@ export const MAX_SAMPLES = 4096;
 /** The smoothed line is simplified to within this part of its width. */
 const SMOOTH_TOLERANCE = 0.01;
 
-/** A joint turning more than this has a circle of its own (below, the gap is under 0.4 % of the radius). */
-const JOINT_COS = Math.cos((10 * Math.PI) / 180);
-
 /** The radius of a stroke of `width` at pressure `p` (a highlighter's is the same everywhere). */
 export function radiusAt(width: number, kind: StrokeKind, p: number): number {
   if (kind === "highlight") return width / 2;
@@ -229,16 +226,83 @@ export function rawLine(
   return out;
 }
 
-/** The line last worked out for a model, and the box it was for (models are read once per change of data). */
-const lines = new WeakMap<StrokeModel, { w: number; h: number; line: Line }>();
+/**
+ * A line is drawn simplified to within this many device pixels for the
+ * size it is shown at: zoomed out, a stroke needs few of its points.
+ */
+export const DETAIL_PX = 0.25;
+
+/**
+ * What was worked out from a stroke's points: the line for a box and a
+ * look, and the line simplified for each level of detail drawn. Kept by
+ * the list of points, which is the data's own (readStroke): a drawing
+ * reads the data with every frame, and the list stays the same until the
+ * stroke changes.
+ */
+interface Worked {
+  readonly w: number;
+  readonly h: number;
+  readonly width: number;
+  readonly kind: StrokeKind;
+  readonly smoothing: number;
+  readonly line: Line;
+  readonly levels: Map<number, Line>;
+}
+
+const worked = new WeakMap<readonly number[], Worked>();
+
+function entryOf(model: StrokeModel, w: number, h: number): Worked {
+  const kept = worked.get(model.points);
+  if (
+    kept !== undefined &&
+    kept.w === w &&
+    kept.h === h &&
+    kept.width === model.width &&
+    kept.kind === model.kind &&
+    kept.smoothing === model.smoothing
+  )
+    return kept;
+  const entry: Worked = {
+    w,
+    h,
+    width: model.width,
+    kind: model.kind,
+    smoothing: model.smoothing,
+    line: strokeLine(model, w, h),
+    levels: new Map(),
+  };
+  worked.set(model.points, entry);
+  return entry;
+}
 
 /** `strokeLine`, kept for the model until it is asked for another box. */
 export function cachedLine(model: StrokeModel, w: number, h: number): Line {
-  const kept = lines.get(model);
-  if (kept !== undefined && kept.w === w && kept.h === h) return kept.line;
-  const line = strokeLine(model, w, h);
-  lines.set(model, { w, h, line });
-  return line;
+  return entryOf(model, w, h).line;
+}
+
+/**
+ * The line to draw at `scale` device pixels per unit, and how far from the
+ * full line it may be (in the box's units): simplified to within DETAIL_PX,
+ * by levels of powers of two, each kept once worked out.
+ */
+export function lineAt(
+  model: StrokeModel,
+  w: number,
+  h: number,
+  scale: number,
+): { line: Line; tolerance: number } {
+  const entry = entryOf(model, w, h);
+  if (!(scale > 0) || !Number.isFinite(scale)) return { line: entry.line, tolerance: 0 };
+  const level = Math.max(-60, Math.min(60, Math.ceil(Math.log2(scale))));
+  const tolerance = DETAIL_PX / 2 ** level;
+  if (tolerance <= model.width * SMOOTH_TOLERANCE || entry.line.xs.length <= 2)
+    return { line: entry.line, tolerance: 0 };
+  let line = entry.levels.get(level);
+  if (line === undefined) {
+    line = pick(entry.line, simplifiedIndices(entry.line, tolerance));
+    entry.levels.set(level, line);
+  }
+  return { line, tolerance };
 }
 
 /** The area a line covers, its radii included; null for none. */
@@ -355,15 +419,82 @@ export function sweepTouches(line: Line, a: Point, b: Point, radius: number): bo
   return false;
 }
 
-/** Whether every radius of the line is the same (a mouse, a highlighter, or no pressure). */
-function evenWidth(line: Line): boolean {
+/** Whether the radii of the line differ by no more than `tolerance` (a mouse, a highlighter, no pressure). */
+function evenWidth(line: Line, tolerance: number): boolean {
   let lo = Infinity;
   let hi = 0;
   for (const r of line.rs) {
     lo = Math.min(lo, r);
     hi = Math.max(hi, r);
   }
-  return hi - lo <= hi * 1e-6;
+  return hi - lo <= Math.max(hi * 1e-6, tolerance);
+}
+
+/**
+ * Up to this radius on the screen, in device pixels, a line of varying
+ * width is drawn as runs of one width each, its width stepping by no more
+ * than DETAIL_PX; above it, as one shape of bands (bandsPath). Measured:
+ * the runs take about a sixth of the time (tests/e2e/freehand-measure.spec.ts),
+ * and a line this thin shows no steps.
+ */
+const RUNS_PX = 4;
+
+/** Whether a colour as a field stores it has no transparency of its own. */
+function opaque(color: string): boolean {
+  const lower = color.toLowerCase();
+  if (lower.startsWith("#")) return lower.length === 7 || lower.endsWith("ff");
+  const slash = lower.indexOf("/");
+  return slash < 0 || lower.endsWith("/ff");
+}
+
+function maxRadius(line: Line): number {
+  let hi = 0;
+  for (const r of line.rs) hi = Math.max(hi, r);
+  return hi;
+}
+
+/**
+ * Draws a line of varying width as runs of polylines, each stroked with
+ * round ends in one width: a segment whose radius changes by more than
+ * `tolerance` is cut into pieces that change by less, and a run ends where
+ * the radius has moved by more than `tolerance` from where it began. Only
+ * for opaque ink: where two runs meet, their ends overlap.
+ */
+function drawRuns(ctx: DrawContext, line: Line, color: string, tolerance: number): void {
+  const { xs, ys, rs } = line;
+  const n = xs.length;
+  let path = ctx.createPath();
+  path.moveTo(xs[0]!, ys[0]!);
+  let lo = rs[0]!;
+  let hi = rs[0]!;
+  const end = (x: number, y: number, r: number): void => {
+    ctx.stroke(path, { color, width: lo + hi, join: "round", cap: "round" });
+    path = ctx.createPath();
+    path.moveTo(x, y);
+    lo = r;
+    hi = r;
+  };
+  for (let i = 1; i < n; i++) {
+    const x0 = xs[i - 1]!;
+    const y0 = ys[i - 1]!;
+    const r0 = rs[i - 1]!;
+    const dr = rs[i]! - r0;
+    const pieces = Math.max(1, Math.ceil(Math.abs(dr) / tolerance));
+    for (let k = 1; k <= pieces; k++) {
+      const t = k / pieces;
+      const x = x0 + t * (xs[i]! - x0);
+      const y = y0 + t * (ys[i]! - y0);
+      const r = r0 + t * dr;
+      if (Math.max(hi, r) - Math.min(lo, r) > tolerance) {
+        const tp = (k - 1) / pieces;
+        end(x0 + tp * (xs[i]! - x0), y0 + tp * (ys[i]! - y0), r0 + tp * dr);
+      }
+      path.lineTo(x, y);
+      lo = Math.min(lo, r);
+      hi = Math.max(hi, r);
+    }
+  }
+  ctx.stroke(path, { color, width: lo + hi, join: "round", cap: "round" });
 }
 
 /** Adds a circle, turning with increasing angle (as every band below). */
@@ -431,13 +562,17 @@ function bandsPath(ctx: DrawContext, line: Line): Path {
         next = { lx, ly, rx, ry };
       }
     }
-    // A circle at the ends, where the line turns, and where a band is missing.
-    const joint =
+    // A circle at every point but where the line goes straight on in one
+    // width: even a slight turn leaves a wedge between two bands' ends, and
+    // a change of width a gap, each seen as a thin line across a thick one.
+    const straight =
       prev !== null &&
       next !== null &&
-      prev.lx * next.lx + prev.ly * next.ly >= JOINT_COS &&
-      prev.rx * next.rx + prev.ry * next.ry >= JOINT_COS;
-    if (!joint) circle(path, x, y, r);
+      prev.lx === next.lx &&
+      prev.ly === next.ly &&
+      prev.rx === next.rx &&
+      prev.ry === next.ry;
+    if (!straight) circle(path, x, y, r);
     prev = next;
   }
   return path;
@@ -449,8 +584,8 @@ export function drawStroke(
   ctx: DrawContext,
   box: { w: number; h: number },
 ): void {
-  const line = cachedLine(model, box.w, box.h);
-  drawLine(ctx, line, model.color, model.kind);
+  const { line, tolerance } = lineAt(model, box.w, box.h, ctx.scale);
+  drawLine(ctx, line, model.color, model.kind, tolerance);
 }
 
 /** Draws a line of a stroke (also the one being drawn, before it is a stroke). */
@@ -459,6 +594,7 @@ export function drawLine(
   line: Line,
   color: string,
   kind: StrokeKind,
+  tolerance = 0,
 ): void {
   const n = line.xs.length;
   if (n === 0) return;
@@ -467,13 +603,26 @@ export function drawLine(
       const path = ctx.createPath();
       circle(path, line.xs[0]!, line.ys[0]!, line.rs[0]!);
       ctx.fill(path, color);
-    } else if (evenWidth(line) || ctx.detail === "box") {
+    } else if (evenWidth(line, tolerance) || ctx.detail === "box") {
+      // One width, or widths within what is not seen at this size.
       const path = ctx.createPath();
       path.moveTo(line.xs[0]!, line.ys[0]!);
       for (let i = 1; i < n; i++) path.lineTo(line.xs[i]!, line.ys[i]!);
-      let width = 0;
-      for (const r of line.rs) width = Math.max(width, 2 * r);
-      ctx.stroke(path, { color, width, join: "round", cap: "round" });
+      let lo = Infinity;
+      let hi = 0;
+      for (const r of line.rs) {
+        lo = Math.min(lo, r);
+        hi = Math.max(hi, r);
+      }
+      ctx.stroke(path, { color, width: lo + hi, join: "round", cap: "round" });
+    } else if (
+      tolerance > 0 &&
+      kind === "pen" &&
+      opaque(color) &&
+      maxRadius(line) <= RUNS_PX * (tolerance / DETAIL_PX)
+    ) {
+      // Thin on the screen: runs of one width each (far cheaper to draw).
+      drawRuns(ctx, line, color, tolerance);
     } else ctx.fill(bandsPath(ctx, line), color);
   };
   if (kind === "highlight") ctx.withOpacity(HIGHLIGHT_OPACITY, ink);
