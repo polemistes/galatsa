@@ -46,8 +46,11 @@
 import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
 import {
+  elementHandles,
   LockedError,
   planScale,
+  type ElementHandles,
+  type HandleDrag,
   type Cursor,
   isBackground,
   type DrawContext,
@@ -163,6 +166,15 @@ interface Frame {
   readonly scale: boolean;
   readonly resize: boolean;
   readonly rotate: boolean;
+  /**
+   * The handles of the single element's own (docs/adr/0063): a line's ends,
+   * with where they stand in root space. Null when it has none.
+   */
+  readonly own: {
+    readonly id: ElementId;
+    readonly handles: ElementHandles;
+    readonly points: readonly Point[];
+  } | null;
 }
 
 export interface Placed {
@@ -252,6 +264,12 @@ type Drag =
       readonly space: DragSpace;
       readonly handle: { readonly u: -1 | 0 | 1; readonly v: -1 | 0 | 1 };
       result: ResizeResult | null;
+    }
+  | {
+      /** A handle of the element's own: the drag is its type's. */
+      readonly kind: "own";
+      readonly start: ToolPointerEvent;
+      readonly handle: HandleDrag;
     }
   | {
       readonly kind: "rotate";
@@ -419,11 +437,13 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     const { box, single } = found;
     const ids = found.items.map((item) => item.id);
     const centre = { x: box.cx, y: box.cy };
+    const move = session.isEnabled(BASICS.move, { ids, dx: 1, dy: 0 });
     return {
       ids,
       box,
       single,
-      move: session.isEnabled(BASICS.move, { ids, dx: 1, dy: 0 }),
+      own: move && single !== null ? ownHandles(single) : null,
+      move,
       scale: session.isEnabled(BASICS.scale, { ids, anchor: centre, factor: 2 }),
       resize:
         single !== null &&
@@ -437,6 +457,44 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         single !== null ? { ids, by: 1 } : { ids, by: 1, about: centre },
       ),
     };
+  };
+
+  /** The single element's own handles, where they stand in root space. */
+  const ownHandles = (single: Placed): Frame["own"] => {
+    const { at } = single;
+    const handles = elementHandles(
+      { doc: env().doc, extensions: session.extensions },
+      single.id,
+      at,
+    );
+    if (handles === null) return null;
+    const c = Math.cos(at.rot);
+    const s = Math.sin(at.rot);
+    const points = handles.points.map((p) => {
+      const dx = p.x - at.w / 2;
+      const dy = p.y - at.h / 2;
+      return {
+        x: at.worldX + at.w / 2 + c * dx - s * dy,
+        y: at.worldY + at.h / 2 + s * dx + c * dy,
+      };
+    });
+    return { id: single.id, handles, points };
+  };
+
+  /** The index of the element's own handle under a point, or -1. */
+  const ownHandleUnder = (f: Frame, p: Point): number => {
+    if (f.own === null) return -1;
+    const reach = HANDLE_REACH / zoom();
+    let best = -1;
+    let nearest = Infinity;
+    f.own.points.forEach((at, i) => {
+      const d = Math.hypot(at.x - p.x, at.y - p.y);
+      if (d <= reach && d < nearest) {
+        best = i;
+        nearest = d;
+      }
+    });
+    return best;
   };
 
   const frame = (): Frame | null => {
@@ -455,6 +513,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   /** The handles a frame offers. */
   const handlesOf = (f: Frame): Handle[] => {
     const out: Handle[] = [];
+    // An element with handles of its own has only those, unless they say so.
+    if (f.own !== null && f.own.handles.box !== true) return out;
     if (f.scale) out.push(...CORNERS);
     // The handle frame is at least HANDLE_FRAME_MIN on screen, so side
     // handles never crowd the corners.
@@ -603,8 +663,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     guides = null;
     lastEvent = null;
     unhold(d);
-    if (d !== null && cancel && d.kind !== "band" && d.kind !== "pan")
-      d.gesture?.cancel();
+    if (d !== null && cancel) {
+      if (d.kind === "own") d.handle.cancel();
+      else if (d.kind !== "band" && d.kind !== "pan") d.gesture?.cancel();
+    }
     session.requestOverlay();
   };
 
@@ -1031,6 +1093,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       return;
     }
     const f = frame();
+    if (f !== null && ownHandleUnder(f, event.world) >= 0) {
+      setCursor("move");
+      return;
+    }
     if (f !== null) {
       const handle = handleUnder(f, event.world);
       if (handle !== null) {
@@ -1084,6 +1150,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       case "rotate":
         rotateTo(d, event);
         return;
+      case "own":
+        d.handle.move(event);
+        session.requestOverlay();
+        return;
     }
   };
 
@@ -1118,7 +1188,19 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       const s = services();
       const selection = s.selection.get();
       const f = frame();
-      // A handle comes first, also with Shift (a free resize from a corner).
+      // A handle comes first, also with Shift (a free resize from a corner);
+      // the element's own before the box's.
+      if (f !== null && f.own !== null) {
+        const index = ownHandleUnder(f, event.world);
+        if (index >= 0) {
+          drag = {
+            kind: "own",
+            start: event,
+            handle: f.own.handles.drag(session, f.own.id, index, event),
+          };
+          return;
+        }
+      }
       if (f !== null) {
         const handle = handleUnder(f, event.world);
         if (handle !== null) {
@@ -1282,6 +1364,9 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           if (d.result === null) d.gesture.cancel();
           else d.gesture.commit(BASICS.resize, resizeArgs(d.result));
           break;
+        case "own":
+          d.handle.end(event);
+          break;
         case "rotate":
           if (d.by === 0) d.gesture.cancel();
           else
@@ -1389,6 +1474,10 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           ctx.stroke(path, { color: COLOR, width: 2 * px });
         }
       }
+      if (drag?.kind === "own") {
+        drag.handle.drawOverlay?.(ctx, inSpace);
+        return;
+      }
       // While a handle or the selection is dragged, the editor's outline
       // follows the preview; the handles come back when it ends.
       if (drag !== null && (drag.kind !== "move" || drag.gesture !== null)) return;
@@ -1424,6 +1513,13 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         ctx.fill(path, HANDLE_FILL);
         ctx.stroke(path, { color: COLOR, width: 1.5 * px });
       }
+      // The element's own handles (a line's ends): discs.
+      for (const at of f.own?.points ?? []) {
+        const path = ctx.createPath();
+        path.arc(at.x, at.y, half * 1.2, 0, 2 * Math.PI);
+        ctx.fill(path, HANDLE_FILL);
+        ctx.stroke(path, { color: COLOR, width: 1.5 * px });
+      }
     },
 
     ownsPress(event) {
@@ -1431,7 +1527,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       if (onPadlock(event.world)) return true;
       const f = frame();
       if (f === null) return false;
-      if (handleUnder(f, event.world) !== null) return true;
+      if (handleUnder(f, event.world) !== null || ownHandleUnder(f, event.world) >= 0)
+        return true;
       // Between the selection's elements, where a drag moves the selection.
       if (!f.move || !insideBox(f.box, event.world)) return false;
       const found = services().scene.elementAt(event.world, PICK / zoom());
@@ -1445,7 +1542,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     stop() {
       padlock = null;
       unhold(drag);
-      if (drag !== null && drag.kind !== "band" && drag.kind !== "pan")
+      if (drag?.kind === "own") drag.handle.cancel();
+      else if (drag !== null && drag.kind !== "band" && drag.kind !== "pan")
         drag.gesture?.cancel();
       drag = null;
       doc.off("update", bump);

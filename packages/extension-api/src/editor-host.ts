@@ -90,6 +90,7 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
         ["element type editing", c.elementTypes ?? []],
         ["tool", c.tools ?? []],
         ["command", c.commands ?? []],
+        ["after command", c.afterCommands ?? []],
         ["importer", c.importers ?? []],
         ["exporter", c.exporters ?? []],
         ["panel", c.panels ?? []],
@@ -165,6 +166,8 @@ export class EditorHost extends ViewHost implements ExtensionLookup {
     offer(this.#overlays, c.overlays);
     for (const command of c.commands ?? [])
       undo.push(this.commands.register(id, command));
+    for (const after of c.afterCommands ?? [])
+      undo.push(this.commands.registerAfter(id, after));
     return undo;
   }
 

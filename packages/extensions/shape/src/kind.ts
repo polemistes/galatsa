@@ -15,6 +15,7 @@ import { messageKey } from "@galatsa/extension-api";
 import type { BundleKey } from "@galatsa/i18n";
 import { shapeMessages } from "./messages/index.ts";
 import type { ShapeStyle } from "./model.ts";
+import type { KindEnds } from "./kinds/ends.ts";
 
 /** A label in the shape extension's own bundle; a typo is a type error. */
 export function shapeLabel(key: BundleKey<typeof shapeMessages>): Label {
@@ -25,7 +26,7 @@ export function shapeLabel(key: BundleKey<typeof shapeMessages>): Label {
  * The value of a kind-specific property: a number, a choice or a toggle, or
  * what a data parameter's reader gives (a free shape's points).
  */
-export type ParamValue = number | string | boolean | object;
+export type ParamValue = number | string | boolean | object | null;
 
 /**
  * A property that only some kinds have (the size of an arrowhead, where a
@@ -85,11 +86,16 @@ export interface DataParam {
    * The value to draw, or undefined for a value of the wrong form (reported,
    * and drawn as the default). Lenient by the growth rule; never throws.
    */
-  read(value: unknown): object | undefined;
+  read(value: unknown): object | string | null | undefined;
   /** True if a command may write the value. */
   allows(value: unknown): boolean;
   /** A value other than the default, for the gallery. */
   readonly sample: Json;
+  /**
+   * False for a parameter that does not change how the shape is drawn (where
+   * a line's end is fastened, docs/adr/0063): the gallery has no case for it.
+   */
+  readonly drawn?: false;
 }
 
 /** What a kind draws its outline from. */
@@ -186,6 +192,12 @@ export interface ShapeKind {
   readonly defaults?: Partial<ShapeStyle>;
   /** Properties only this kind (or a few kinds) has. */
   readonly params?: readonly ShapeParam[];
+  /**
+   * For a kind drawn from point to point (`drawing` "line"): where its ends
+   * are, and the box for two ends (docs/adr/0063). Default: a line along the
+   * middle of the box, turned in its direction (STRAIGHT_ENDS).
+   */
+  readonly ends?: KindEnds;
   /**
    * Adds the outline for `shape` to `out`. A pure function of its argument,
    * drawn in the element's local box; the framework draws it with the shape's

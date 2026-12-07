@@ -622,3 +622,77 @@ describe("settings of extensions", () => {
     expect(host.commands.execute("s/peek", t.env()).ok).toBe(false);
   });
 });
+
+describe("work that ends every command (afterCommands)", () => {
+  function setupAfter(fail = false) {
+    const t = makeDoc("advanced", 2);
+    const seen: ElementId[][] = [];
+    const host = new EditorHost();
+    host.load([
+      {
+        view: { id: "a", version: "1.0.0", api: EXTENSION_API_VERSION },
+        contributes: {
+          commands: [
+            defineCommand<string, void>({
+              name: "title",
+              label: "common:a",
+              execute: (ctx, title) => setTitle(ctx.doc, title),
+            }),
+            defineCommand<number, void>({
+              name: "move",
+              label: "common:a",
+              execute: (ctx, x) => moveElement(ctx.doc, t.frames[0]!, x, 0),
+            }),
+            defineCommand<undefined, void>({
+              name: "two",
+              label: "common:a",
+              execute: (ctx) => {
+                ctx.run("a/move", 3);
+                ctx.run("a/title", "two");
+              },
+            }),
+          ],
+          afterCommands: [
+            {
+              name: "follow",
+              run(ctx, changed) {
+                seen.push([...changed].sort());
+                // The second frame follows the first.
+                if (changed.has(t.frames[0]!))
+                  moveElement(ctx.doc, t.frames[1]!, t.x(0) + 100, 0);
+                if (fail) throw new Error("no");
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    return { t, host, seen };
+  }
+
+  it("runs once after the outermost command, in its step, with the elements it changed", () => {
+    const { t, host, seen } = setupAfter();
+    host.commands.execute("a/title", t.env(), "x");
+    // Nothing changed among the elements: not run.
+    expect(seen).toEqual([]);
+    host.commands.execute("a/two", t.env());
+    expect(seen).toEqual([[t.frames[0]]]);
+    expect(t.x(1)).toBe(103);
+    expect(t.undo.undoStack).toHaveLength(2);
+    t.undo.undo();
+    expect(t.x(0)).toBe(0);
+    expect(t.x(1)).toBe(1);
+    expect(t.title()).toBe("x");
+  });
+
+  it("when it throws, the command is done without it, with a message", () => {
+    const { t, host } = setupAfter(true);
+    expect(host.commands.execute("a/move", t.env(), 7).ok).toBe(true);
+    expect(t.x(0)).toBe(7);
+    expect(t.x(1)).toBe(1);
+    expect(t.undo.undoStack).toHaveLength(1);
+    expect(t.services.state.notices.map((n) => n.message)).toEqual([
+      "extensions:follow-up.failed",
+    ]);
+  });
+});

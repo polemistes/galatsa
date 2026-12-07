@@ -303,6 +303,34 @@ async function scene(page: Page): Promise<void> {
     kind: "pen",
     smoothing: 0.5,
   });
+  // A right-angle line fastened to two shapes (docs/adr/0063), its route
+  // worked out from the sides it leaves.
+  const ends: string[] = [];
+  for (const [x, y] of [
+    [960, 640],
+    [1320, 780],
+  ])
+    ends.push(
+      (await run(page, "galatsa.shape/insert", {
+        kind: "rect",
+        x,
+        y,
+        w: 120,
+        h: 70,
+        parent: frame,
+        style: { fill: "#fde68a", stroke: "#92400e" },
+      })) as string,
+    );
+  await run(page, "galatsa.shape/insert", {
+    kind: "elbow",
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 0,
+    parent: frame,
+    style: { stroke: "#92400e", strokeWidth: 6 },
+    params: { fromEl: ends[0], toEl: ends[1] },
+  });
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
   // The camera elsewhere, so that the canvas has not drawn the text.
   await withEditor(

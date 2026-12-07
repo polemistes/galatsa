@@ -6,7 +6,14 @@
 // docs/adr/0010-shapes.md and README.md.
 
 import { Resolver, type ElementData, type ElementId, type Json } from "@galatsa/core";
-import { dataMap, edit, moveElement, resizeElement, yLookup } from "@galatsa/core/ydoc";
+import {
+  dataMap,
+  edit,
+  moveElement,
+  resizeElement,
+  rotateElement,
+  yLookup,
+} from "@galatsa/core/ydoc";
 import { BASICS, canTarget, isOpenContainer } from "@galatsa/extension-basics";
 import {
   capabilitiesOf,
@@ -42,6 +49,23 @@ import {
   type ShapeStyle,
 } from "./model.ts";
 import { normalizeRotation, shapeTool, type InsertShapeArgs } from "./tool.ts";
+import {
+  boxesOf,
+  endsNow,
+  fastenedIds,
+  isLineShape,
+  lineState,
+  lineWrites,
+  placeLine,
+  planMoveEnd,
+  readMoveEnd,
+  resolveEnds,
+  settleEnds,
+  targetBox,
+  writeLine,
+} from "./connect.ts";
+import { endHandles } from "./end-handles.ts";
+import { endsOf, fastenings } from "./kinds/ends.ts";
 import {
   SHAPE_EXTENSION,
   SHAPE_TYPE,
@@ -79,6 +103,12 @@ export const SHAPE_SET_NODES = `${SHAPE_EXTENSION}/set-nodes`;
 export const SHAPE_CLOSE_PATH = `${SHAPE_EXTENSION}/close-path`;
 /** Opens every closed run of free shapes (`{ ids }`). */
 export const SHAPE_OPEN_PATH = `${SHAPE_EXTENSION}/open-path`;
+/**
+ * Moves one end of a line, and fastens it to an element or lets it go
+ * (MoveEndArgs), as one undo step (docs/adr/0063). Run by the handles on the
+ * ends.
+ */
+export const SHAPE_MOVE_END = `${SHAPE_EXTENSION}/move-end`;
 /** The pen tool, which draws free shapes. */
 export const SHAPE_PEN_TOOL = `${SHAPE_EXTENSION}/${PEN_TOOL_NAME}`;
 /** The point tool, which edits a free shape's points. */
@@ -257,7 +287,13 @@ interface Step {
   readonly writes: ElementData;
   readonly removed: readonly string[];
   readonly box?:
-    | { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+    | {
+        readonly x: number;
+        readonly y: number;
+        readonly w: number;
+        readonly h: number;
+        readonly rot?: number;
+      }
     | undefined;
 }
 
@@ -270,6 +306,7 @@ function apply(ctx: CommandContext, { id, writes, removed, box }: Step): void {
     });
   if (box !== undefined) {
     resizeElement(ctx.doc, id, box.w, box.h);
+    if (box.rot !== undefined) rotateElement(ctx.doc, id, box.rot);
     moveElement(ctx.doc, id, box.x, box.y);
   }
 }
@@ -462,6 +499,8 @@ export function createShapeExtension(
   const free = table.kinds.has(PATH_KIND);
   const editing = defineElementEditing(parts.view, {
     properties: shapeFields(table),
+    references: fastenedIds,
+    handles: endHandles(table, SHAPE_MOVE_END),
     ...(free
       ? {
           actions: [SHAPE_TO_PATH, SHAPE_CLOSE_PATH, SHAPE_OPEN_PATH],
@@ -477,12 +516,20 @@ export function createShapeExtension(
     quick: true,
     enabled: (ctx, args) => {
       const a = readInsertArgs(table, args);
-      return a !== undefined && isOpenContainer(resolve(ctx), a.parent ?? null);
+      const r = resolve(ctx);
+      return (
+        a !== undefined && isOpenContainer(r, a.parent ?? null) && fastensWell(ctx, r, a)
+      );
     },
     execute(ctx, args) {
       const a = readInsertArgs(table, args);
+      const r = resolve(ctx);
       // Into the root or a container the user sees that is not locked.
-      if (a === undefined || !isOpenContainer(resolve(ctx), a.parent ?? null))
+      if (
+        a === undefined ||
+        !isOpenContainer(r, a.parent ?? null) ||
+        !fastensWell(ctx, r, a)
+      )
         throw new Error("Invalid shape insert arguments");
       const id = insertElement(ctx, {
         type: SHAPE_TYPE,
@@ -493,10 +540,98 @@ export function createShapeExtension(
         rot: a.rot ?? 0,
         data: { ...newShapeData(table, a.kind, a.style), ...a.params },
       });
+      // A line drawn with fastened ends stands on what they are fastened to.
+      const fastened = new Resolver(yLookup(ctx.doc));
+      const line = lineState(ctx, fastened, table, id);
+      if (line !== undefined) {
+        const fast = fastenings(line.model.params);
+        if (fast[0] !== null || fast[1] !== null) {
+          const boxes = boxesOf(ctx, fastened, table, line, fast);
+          const now = endsNow(line.kind, line.model, line.box);
+          const resolved = resolveEnds(now, fast, boxes);
+          const place = placeLine(
+            line.kind,
+            line.model.params,
+            line.box,
+            resolved.points,
+            resolved.leaving,
+          );
+          const writes = lineWrites(line, place, fast);
+          if (writes !== undefined) writeLine(ctx, line, writes);
+        }
+      }
       ctx.services.selection.set([id]);
       return id;
     },
   });
+
+  /** True unless the insert fastens an end to something that cannot hold it. */
+  const fastensWell = (
+    ctx: CommandContext,
+    r: Resolver,
+    a: {
+      readonly parent?: string | null;
+      readonly params?: Readonly<Record<string, Json>>;
+    },
+  ): boolean => {
+    for (const key of ["fromEl", "toEl"]) {
+      const el = a.params?.[key];
+      if (typeof el !== "string") continue;
+      const box = targetBox(r, el, a.parent ?? null, "", (id) =>
+        isLineShape(ctx, r, table, id),
+      );
+      if (box === undefined) return false;
+    }
+    return true;
+  };
+
+  /** What moving an end does, or undefined when it may not be done. */
+  const planEnd = (ctx: CommandContext, args: unknown) => {
+    const a = readMoveEnd(args);
+    if (a === undefined) return undefined;
+    const r = resolve(ctx);
+    if (!allEditableShapes(ctx, r, [a.id])) return undefined;
+    const line = lineState(ctx, r, table, a.id);
+    if (line === undefined) return undefined;
+    const planned = planMoveEnd(ctx, r, table, line, a);
+    if (planned === undefined) return undefined;
+    const writes = lineWrites(line, planned.place, planned.fast);
+    if (writes !== undefined && !readsCleanly(table, line.data, writes.data))
+      return undefined;
+    return { line, writes };
+  };
+
+  const moveEnd = defineCommand<unknown, void>({
+    name: "move-end",
+    label: shapeLabel("move-end"),
+    undoLabel: shapeLabel("move-end.step"),
+    quick: true,
+    // Run by the handles on a line's ends, with where the end was let go.
+    internal: true,
+    enabled: (ctx, args) => planEnd(ctx, args) !== undefined,
+    execute(ctx, args) {
+      const planned = planEnd(ctx, args);
+      if (planned === undefined) throw new Error("Invalid move of a line's end");
+      if (planned.writes !== undefined) writeLine(ctx, planned.line, planned.writes);
+    },
+  });
+
+  /**
+   * A line that becomes another kind drawn from point to point keeps its
+   * ends where they are: its new box, rotation and parameters. Undefined
+   * when either kind is not drawn so.
+   */
+  const endsKept = (ctx: CommandContext, r: Resolver, id: ElementId, to: ShapeKind) => {
+    const line = lineState(ctx, r, table, id);
+    if (line === undefined || endsOf(to) === undefined || line.kind === to)
+      return undefined;
+    const points = endsNow(line.kind, line.model, line.box);
+    const place = endsOf(to)!.place(points[0], points[1], { rot: 0, h: 0 });
+    return {
+      box: { x: place.x, y: place.y, w: place.w, h: place.h, rot: place.rot },
+      params: place.params as ElementData,
+    };
+  };
 
   /**
    * What a change does to each shape, checked as a whole: every shape may be
@@ -529,10 +664,17 @@ export function createShapeExtension(
         return undefined;
       // A shape that already has the value is left alone.
       if (changesNothing(data, planned.writes, planned.removed)) continue;
-      const box =
-        change.key === "kind"
-          ? boxFor(r, id, table.kinds.get(change.value as string)!)
-          : undefined;
+      const to =
+        change.key === "kind" ? table.kinds.get(change.value as string)! : undefined;
+      const between = to !== undefined ? endsKept(ctx, r, id, to) : undefined;
+      if (between !== undefined) {
+        // From point to point to point to point: the ends stay where they are.
+        const writes = { ...planned.writes, ...between.params };
+        if (!readsCleanly(table, data, writes)) return undefined;
+        steps.push({ id, writes, removed: planned.removed, box: between.box });
+        continue;
+      }
+      const box = to !== undefined ? boxFor(r, id, to) : undefined;
       steps.push({ id, ...planned, box });
     }
     // A change that changes nothing is not offered, and makes no undo step.
@@ -688,8 +830,14 @@ export function createShapeExtension(
     contributes: {
       elementTypes: [editing],
       commands: free
-        ? [insert, set, toPath, setNodes, closing(true), closing(false)]
-        : [insert, set],
+        ? [insert, set, moveEnd, toPath, setNodes, closing(true), closing(false)]
+        : [insert, set, moveEnd],
+      afterCommands: [
+        {
+          name: "fastened-ends",
+          run: (ctx, moved) => settleEnds(ctx, table, moved),
+        },
+      ],
       tools: [
         ...kinds
           .filter((kind) => kind.drawing !== "none")

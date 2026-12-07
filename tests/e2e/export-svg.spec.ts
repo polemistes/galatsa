@@ -3,7 +3,8 @@
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
 // with a radial fill, one dotted, every kind of shape and two free shapes,
-// a stroke of a pen with pressure and a highlighter,
+// a stroke of a pen with pressure and a highlighter, a right-angle line
+// fastened to two shapes,
 // a pattern in a colour of the palette with a dashed outline, a text in serif italic and Greek,
 // a table with a header row and merged cells, a chart, an image file
 // adjusted and masked) and the canvas's gradient background, exported as PNG and
@@ -276,6 +277,22 @@ async function scene(page: Page): Promise<void> {
     },
   });
   await run(page, "galatsa.shape/to-path", { ids: [shapes[kinds.indexOf("arrow")]!] });
+  // A right-angle line with a head, fastened to the rectangle and the star
+  // (docs/adr/0063).
+  await run(page, "galatsa.shape/insert", {
+    kind: "elbow",
+    x: 0,
+    y: 0,
+    w: 1,
+    h: 0,
+    parent: frame,
+    style: { stroke: "#be123c", strokeWidth: 5 },
+    params: {
+      fromEl: shapes[kinds.indexOf("rect")],
+      toEl: shapes[kinds.indexOf("star")],
+      endHead: "arrow",
+    },
+  });
   // Strokes drawn by hand (docs/adr/0062): a pen whose pressure grows along
   // a wave, drawn as a filled band, and a see-through highlighter across it
   // in a colour of the palette.
