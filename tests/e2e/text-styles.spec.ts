@@ -191,11 +191,14 @@ test("changing a style changes every text of it, with new line breaks, as one un
   const styleField = properties.locator('[data-key="style"] select');
   await expect(styleField.locator("option:checked")).toHaveText("Title");
 
-  // "Change the style…" opens the style's panel.
+  // "Change the style…" opens the styles' panel on the text's style.
   await properties.getByRole("button", { name: "Change the style…" }).click();
-  const panel = page.locator('[data-panel="galatsa.text/style-title"]');
-  await expect(panel.getByRole("heading", { name: "Text style: Title" })).toBeVisible();
-  const size = panel.locator('[data-key="title.fontSize"] input');
+  const panel = page.locator('[data-panel="galatsa.text/styles"]');
+  await expect(panel.getByRole("heading", { name: "Text styles" })).toBeVisible();
+  await expect(panel.locator('[data-key="style"] select option:checked')).toHaveText(
+    "Title",
+  );
+  const size = panel.locator('[data-key="fontSize"] input');
   await expect(size).toHaveValue("64");
 
   const stepsBefore = await steps(page);
@@ -231,9 +234,9 @@ test("changing a style changes every text of it, with new line breaks, as one un
       "galatsa:local",
     );
   });
-  await expect(
-    panel.locator('[data-key="title.fontFamily"] select option:checked'),
-  ).toHaveText("Another value");
+  await expect(panel.locator('[data-key="fontFamily"] select option:checked')).toHaveText(
+    "Another value",
+  );
   await expect(
     properties.locator('[data-key="fontFamily"] select option:checked'),
   ).toHaveText("Another value");
@@ -442,5 +445,64 @@ test("after a change of a style, a text looks the same drawn, edited and present
   }
   await page.keyboard.press("Escape");
   await expect(page.locator(".galatsa-player")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("styles the user adds: made, named and given to a text in the styles' panel, and removed", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  await page.evaluate(() =>
+    (
+      (window as unknown as Dev).galatsaDev.editor() as DevEditor & {
+        services: { mode: { set(mode: string): void } };
+      }
+    ).services.mode.set("advanced"),
+  );
+  const a = await title(page, 0, 0, 600, "Quoted");
+  await select(page, [a]);
+  const properties = page.locator(".galatsa-properties");
+  await properties.getByRole("button", { name: "Change the style…" }).click();
+  const panel = page.locator('[data-panel="galatsa.text/styles"]');
+  await expect(panel.locator('[data-key="name"] input')).toHaveValue("Title");
+
+  // A new style, named and changed in the panel: one step each.
+  const before = await steps(page);
+  await panel.getByRole("button", { name: "New style" }).click();
+  await expect.poll(() => steps(page)).toBe(before + 1);
+  await expect(panel.locator('[data-key="style"] select option:checked')).toHaveText(
+    "New style",
+  );
+  const name = panel.locator('[data-key="name"] input');
+  await name.fill("Quote");
+  await name.press("Enter");
+  await expect(panel.locator('[data-key="style"] select option:checked')).toHaveText(
+    "Quote",
+  );
+  const size = panel.locator('[data-key="fontSize"] input');
+  await size.fill("30");
+  await size.press("Enter");
+
+  // Given to the text from its properties, where it is listed by its name.
+  const styleField = properties.locator('[data-key="style"] select');
+  await styleField.selectOption({ label: "Quote" });
+  await expect.poll(async () => (await shown(page, a)).fontSize).toBe(30);
+  await size.fill("36");
+  await size.press("Enter");
+  await expect.poll(async () => (await shown(page, a)).fontSize).toBe(36);
+
+  // Removed: the text keeps its look; the style is offered no more, but
+  // still named where it is the text's.
+  await panel.getByRole("button", { name: "Remove the style" }).click();
+  await expect(panel.locator('[data-key="style"] select option:checked')).toHaveText(
+    "Body text",
+  );
+  await expect(panel.locator('[data-key="style"] select option')).toHaveText([
+    "Title",
+    "Subtitle",
+    "Body text",
+  ]);
+  expect((await shown(page, a)).fontSize).toBe(36);
+  await expect(styleField.locator("option:checked")).toHaveText("Quote");
   expect(errors).toEqual([]);
 });

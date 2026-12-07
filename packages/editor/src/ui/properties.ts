@@ -149,7 +149,7 @@ export function propertiesOf(
     const fields: PropertyField[] = [];
     for (const field of editor.host.properties(type, editor.mode)) {
       const shown = readField(field, models);
-      if (shown !== null) fields.push({ ...describe(field), ids, ...shown });
+      if (shown !== null) fields.push({ ...describe(field, ctx), ids, ...shown });
     }
     const actions =
       type === FRAME_TYPE
@@ -191,15 +191,33 @@ export function runAction(
   return editor.run(action.command, { ids: [...section.ids] });
 }
 
-function describe(field: FieldDefinition<unknown>) {
+function describe(field: FieldDefinition<unknown>, ctx: { readonly doc: Editor["doc"] }) {
   return {
     key: field.key,
     label: field.label,
-    control: field.control,
+    control: controlOf(field, ctx),
     command: field.command,
     ...(field.section !== undefined ? { section: field.section } : {}),
     ...(field.textToolbar === true ? { textToolbar: true } : {}),
   };
+}
+
+/**
+ * A field's control as it is shown now: a select whose choices are the
+ * document's (`FieldDefinition.options`) with those, and with the control's
+ * own where they cannot be read.
+ */
+export function controlOf(
+  field: Pick<FieldDefinition<unknown>, "control" | "options">,
+  ctx: { readonly doc: Editor["doc"] },
+): Control {
+  if (field.control.kind !== "select" || field.options === undefined)
+    return field.control;
+  try {
+    return { kind: "select", options: field.options(ctx) };
+  } catch {
+    return field.control;
+  }
 }
 
 /** Fields under one heading of a section (or none, for those at the top). */

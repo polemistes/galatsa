@@ -18,7 +18,7 @@ import type { BundleKey } from "@galatsa/i18n";
 import {
   LINE_HEIGHT,
   STYLE_SETTING_PREFIX,
-  styleIdOf,
+  styleSettingsOf,
   styleOf,
 } from "@galatsa/extension-text/view";
 import { tableMessages } from "./messages/index.ts";
@@ -288,7 +288,7 @@ export const tableView = defineElementView<TableModel>({
   typeVersion: 1,
   // The cells use the presentation's text styles (docs/adr/0023).
   settings: [STYLE_SETTING_PREFIX],
-  settingsOf: (model) => [`${STYLE_SETTING_PREFIX}${styleIdOf(model)}.`],
+  settingsOf: (model) => styleSettingsOf(model.style),
   read: (data, _typeVersion, report, settings) => readTable(data, report, settings),
   draw(model, ctx, box) {
     drawTable(model, ctx, box.w, box.h);

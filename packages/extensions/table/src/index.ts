@@ -28,9 +28,11 @@ import {
   TEXT_EXTENSION,
   allHave,
   formatChars,
-  isStyleId,
+  isChoosableStyle,
+  isStyleName,
   isTextColor,
   scaleAt,
+  styleOptions,
   textLabel,
   wordAt,
   type StyleId,
@@ -181,6 +183,8 @@ const SHOWN_FIELDS: readonly FieldDefinition<TableModel>[] = [
       kind: "select",
       options: STYLES.map((value) => ({ value, label: textLabel(`style.${value}`) })),
     },
+    // The presentation's styles, those the user added too (docs/adr/0057).
+    options: styleOptions,
     get: (m) => m.style,
     command: TABLE_COMMANDS.set,
   },
@@ -386,7 +390,7 @@ function readInsert(args: unknown): InsertTableArgs | null {
     v === undefined ||
     (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_LINES);
   if (!count(a["rows"]) || !count(a["cols"])) return null;
-  if (a["style"] !== undefined && !isStyleId(a["style"])) return null;
+  if (a["style"] !== undefined && !isStyleName(a["style"])) return null;
   if (a["headerRow"] !== undefined && typeof a["headerRow"] !== "boolean") return null;
   if (
     a["parent"] !== undefined &&
@@ -425,7 +429,13 @@ const insertTable = defineCommand<unknown, ElementId>({
       };
     },
   },
-  enabled: (_ctx, args) => readInsert(args) !== null,
+  enabled(ctx, args) {
+    const a = readInsert(args);
+    return (
+      a !== null &&
+      (a.style === undefined || isChoosableStyle(documentSettings(ctx), a.style))
+    );
+  },
   execute(ctx, args) {
     const a = readInsert(args)!;
     const scale = a.scale ?? scaleAt(ctx.services.camera.get().zoom);
@@ -823,7 +833,8 @@ function fieldWrites(
     case "headerRow":
       return typeof value === "boolean" ? { headerRow: value } : null;
     case "style":
-      return isStyleId(value) ? { style: value } : null;
+      // Whether the document has the style is asked by the command.
+      return isStyleName(value) ? { style: value } : null;
     case "fill":
       return value === null || isTextColor(value)
         ? { fill: value === null ? null : (value as string).toLowerCase() }
@@ -867,6 +878,7 @@ const setField = defineCommand<unknown, void>({
     const change = readFieldChange(ctx, args);
     return (
       change !== null &&
+      (change.key !== "style" || isChoosableStyle(documentSettings(ctx), change.value)) &&
       change.ids.every(
         (id) => fieldWrites(modelOf(ctx, id), change.key, change.value) !== null,
       )

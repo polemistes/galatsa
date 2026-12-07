@@ -40,7 +40,7 @@ import {
   textView,
   type Align,
   type Family,
-  type StyleId,
+  type BuiltInStyle,
 } from "@galatsa/extension-text";
 import {
   fitNodes,
@@ -191,7 +191,7 @@ function textNode(
     paragraphs.pop();
   const runs = paragraphs.flatMap((p) => p.runs).filter((r) => r.text !== "\n");
   if (runs.length === 0) return null;
-  const style: StyleId =
+  const style: BuiltInStyle =
     item.role === "title" ? "title" : item.role === "subtitle" ? "subtitle" : "body";
   const base = DEFAULT_STYLES[style];
   const sizePt = mostCommon(runs, (r) => r.size) ?? 18;

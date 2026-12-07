@@ -25,7 +25,7 @@ import type { BundleKey } from "@galatsa/i18n";
 import {
   LINE_HEIGHT,
   STYLE_SETTING_PREFIX,
-  styleIdOf,
+  styleSettingsOf,
   styleOf,
 } from "@galatsa/extension-text/view";
 import { chartMessages } from "./messages/index.ts";
@@ -694,10 +694,7 @@ export const chartView = defineElementView<ChartModel>({
   // The texts use the presentation's text styles (docs/adr/0023), and the
   // automatic colours its palette.
   settings: [STYLE_SETTING_PREFIX, PALETTE_SETTING_PREFIX],
-  settingsOf: (model) => [
-    `${STYLE_SETTING_PREFIX}${styleIdOf(model)}.`,
-    PALETTE_SETTING_PREFIX,
-  ],
+  settingsOf: (model) => [...styleSettingsOf(model.style), PALETTE_SETTING_PREFIX],
   read: (data, _typeVersion, report, settings) => readChart(data, report, settings),
   draw(model, ctx, box) {
     drawMarks(model, chartMarks(model, box.w, box.h).marks, ctx);

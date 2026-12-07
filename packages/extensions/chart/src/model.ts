@@ -374,7 +374,10 @@ export function readChart(
       : DEFAULT_NUMBER_FORMAT,
     style: styleName,
     scale: scaleValue,
-    look: scaledLook(readStyle(settings, styleIdOf({ style: styleName })), scaleValue),
+    look: scaledLook(
+      readStyle(settings, styleIdOf({ style: styleName }, settings)),
+      scaleValue,
+    ),
     palette: readPalette((key) => {
       try {
         return settings(key);

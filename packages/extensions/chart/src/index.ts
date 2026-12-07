@@ -15,7 +15,7 @@ import {
   type FieldDefinition,
   type PanelContent,
 } from "@galatsa/extension-api/editing";
-import { STYLES, TEXT_EXTENSION, textLabel } from "@galatsa/extension-text";
+import { STYLES, TEXT_EXTENSION, styleOptions, textLabel } from "@galatsa/extension-text";
 import { CHART_COMMANDS, COLOR_FIELDS, chartCommands } from "./commands.ts";
 import DataSheet from "./DataSheet.svelte";
 import { editableChart } from "./data.ts";
@@ -112,6 +112,8 @@ const FIELDS: readonly FieldDefinition<ChartModel>[] = [
       kind: "select",
       options: STYLES.map((value) => ({ value, label: textLabel(`style.${value}`) })),
     },
+    // The presentation's styles, those the user added too (docs/adr/0057).
+    options: styleOptions,
     get: (m) => m.style,
     command: CHART_COMMANDS.set,
   },

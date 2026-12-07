@@ -70,6 +70,7 @@ describe("the program's commands", () => {
       // Bold, italic and lists while a text is edited: no bar for them yet.
       "galatsa.text/bold",
       "galatsa.text/italic",
+      "galatsa.text/underline",
       "galatsa.text/bullets",
       "galatsa.text/numbers",
       // Folding the path panel: with the mouse, the edge of the panel.

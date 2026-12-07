@@ -6,6 +6,7 @@
 // docs/adr/0005-extension-interface.md, section 3.9.
 
 import type { ElementId, Json } from "@galatsa/core";
+import type { CommandEnvironment } from "./command.ts";
 import type { ContributionId, Label } from "./ids.ts";
 
 export interface SelectOption {
@@ -16,6 +17,17 @@ export interface SelectOption {
    * only while it is the value.
    */
   readonly advanced?: boolean;
+  /**
+   * Since 1.33. Text the user wrote (the name of a text style they added),
+   * shown as it is in place of `label`, which then only stands in where
+   * the text cannot be shown.
+   */
+  readonly text?: string;
+  /**
+   * Since 1.33. Not offered; shown only while it is the value (a style the
+   * user removed, which texts still use).
+   */
+  readonly hidden?: boolean;
 }
 
 /** The control the editor shows for a field. */
@@ -108,6 +120,12 @@ export interface FieldDefinition<S> {
    * every selected element. Without it, the field always applies.
    */
   applies?(source: S): boolean;
+  /**
+   * Since 1.33. For a select whose choices are the document's (the
+   * presentation's text styles): the options now, in place of the
+   * control's, which stand in where this cannot be read.
+   */
+  options?(ctx: Pick<CommandEnvironment, "doc">): readonly SelectOption[];
   /** Command run with a FieldChange when the user changes the value. */
   readonly command: ContributionId;
 }

@@ -162,8 +162,8 @@
               <option value="" disabled>{t("editor:properties.unknown")}</option>
             {/if}
             {#each field.control.options as option, index (index)}
-              {#if advanced.current || option.advanced !== true || at === String(index)}
-                <option value={String(index)}>{t(option.label)}</option>
+              {#if at === String(index) || ((advanced.current || option.advanced !== true) && option.hidden !== true)}
+                <option value={String(index)}>{option.text ?? t(option.label)}</option>
               {/if}
             {/each}
           </select>

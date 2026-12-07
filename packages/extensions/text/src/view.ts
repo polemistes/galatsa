@@ -18,7 +18,7 @@ import {
   LINE_HEIGHT,
   STYLE_SETTING_PREFIX,
   drawnAlign,
-  styleIdOf,
+  styleSettingsOf,
   readText,
   type TextLook,
   type TextModel,
@@ -51,7 +51,7 @@ export const textView = defineElementView<TextModel>({
   // The styles are the document's (docs/adr/0023): a change of a style
   // draws the texts of that style again: each reads its own style only.
   settings: [STYLE_SETTING_PREFIX],
-  settingsOf: (model) => [`${STYLE_SETTING_PREFIX}${styleIdOf(model)}.`],
+  settingsOf: (model) => styleSettingsOf(model.style),
   read: (data, _typeVersion, report, settings) => readText(data, report, settings),
   draw(model, ctx, box) {
     if (ctx.detail === "box") {

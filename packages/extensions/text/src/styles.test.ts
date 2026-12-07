@@ -36,7 +36,7 @@ import {
   DEFAULT_STYLES,
   LINE_HEIGHT,
   MAX_SIZE,
-  STYLE_PANELS,
+  STYLES_PANEL,
   TEXT_COMMANDS,
   TEXT_TYPE,
   readText,
@@ -259,7 +259,7 @@ describe("changing a style", () => {
       ["subtitle.fontSize", 0],
       ["quote.fontSize", 10],
       ["subtitle.weight", 700],
-      ["fontSize", 10],
+      ["weight", 700],
     ] as const)
       expect(run(TEXT_COMMANDS.changeStyle, { ids: [], key, value }).ok).toBe(false);
   });
@@ -273,29 +273,46 @@ describe("changing a style", () => {
     expect(model(id).color).toBe("#abcdef");
   });
 
-  it("the style's panel has its keys as fields, read from the document", () => {
+  it("the styles' panel has the chosen style's keys as fields, read from the document", () => {
     const { host, doc, services, must, insert } = setup();
-    const panel = host.panels("quick").find((p) => p.id === STYLE_PANELS.title)!;
+    const panel = host.panels("quick").find((p) => p.id === STYLES_PANEL)!;
     expect(panel.definition.content.kind).toBe("fields");
     const content = panel.definition.content as unknown as {
-      fields: { key: string; get(ctx: unknown): unknown }[];
+      fields: { key: string; quick?: boolean; get(ctx: unknown): unknown }[];
     };
     expect(content.fields.map((f) => f.key)).toEqual([
-      "title.fontFamily",
-      "title.fontSize",
-      "title.bold",
-      "title.italic",
-      "title.color",
-      "title.align",
+      "style",
+      "name",
+      "fontFamily",
+      "fontSize",
+      "bold",
+      "italic",
+      "color",
+      "align",
     ]);
+    // The name is for advanced mode.
+    expect(content.fields.filter((f) => f.quick !== true).map((f) => f.key)).toEqual([
+      "name",
+    ]);
+    const field = (key: string) => content.fields.find((f) => f.key === key)!;
+    const ctx = { doc, services };
     setSetting(doc, styleSetting("title", "fontSize"), 70);
-    const size = content.fields.find((f) => f.key === "title.fontSize")!;
-    expect(size.get({ doc })).toBe(70);
-    // "Change the style…" opens the panel of the text's style, and only it.
-    const id = insert({ style: "subtitle" });
-    services.state.openPanels.add(STYLE_PANELS.title);
+    expect(field("style").get(ctx)).toBe("body");
+    expect(field("fontSize").get(ctx)).toBe(DEFAULT_STYLES.body.fontSize);
+    // "Change the style…" opens the panel on the text's style.
+    const id = insert({ style: "title" });
     must(TEXT_COMMANDS.editStyle, { ids: [id] });
-    expect([...services.state.openPanels]).toEqual([STYLE_PANELS.subtitle]);
+    expect([...services.state.openPanels]).toEqual([STYLES_PANEL]);
+    expect(field("style").get(ctx)).toBe("title");
+    expect(field("fontSize").get(ctx)).toBe(70);
+    // Its fields change the chosen style.
+    must(TEXT_COMMANDS.changeStyle, { ids: [], key: "fontSize", value: 72 });
+    expect(doc.getMap("settings").get(styleSetting("title", "fontSize"))).toBe(72);
+    // Choosing another style is no step and no change of the document.
+    const before = Y.encodeStateVector(doc);
+    must(TEXT_COMMANDS.chooseStyle, { ids: [], key: "style", value: "subtitle" });
+    expect(Y.encodeStateVector(doc)).toEqual(before);
+    expect(field("style").get(ctx)).toBe("subtitle");
   });
 });
 

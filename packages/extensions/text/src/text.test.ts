@@ -85,6 +85,7 @@ describe("reading", () => {
       ...DEFAULT_STYLES.body,
       text: { $y: "text", delta: [] },
       style: "body",
+      styleId: "body",
       scale: 1,
       own: {},
       base: DEFAULT_STYLES.body,

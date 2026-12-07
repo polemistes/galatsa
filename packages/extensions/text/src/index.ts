@@ -47,6 +47,14 @@ import {
   type ListKind,
   type ParagraphRange,
 } from "./format.ts";
+import {
+  chooseStyle,
+  chosenStyle,
+  documentStyles,
+  newStyleId,
+  styleOptions,
+  styleShownName,
+} from "./styles.ts";
 import { textTool } from "./tool.ts";
 import {
   ALIGNS,
@@ -60,13 +68,17 @@ import {
   isLookKey,
   isLookValue,
   isMinHeight,
-  isStyleId,
+  isBuiltInStyle,
+  isChoosableStyle,
+  isStyleName,
+  isStyleTitle,
+  MAX_STYLE_NAME,
   newTextData,
   readStyle,
   sameLookValue,
   scaleAt,
-  styleIdOf,
   styleOf,
+  styleRemoved,
   styleSetting,
   textLabel,
   textView,
@@ -80,6 +92,13 @@ import {
 } from "./view.ts";
 
 export * from "./view.ts";
+export {
+  choosableStyles,
+  chosenStyle,
+  documentStyles,
+  styleOptions,
+  styleShownName,
+} from "./styles.ts";
 export {
   allColored,
   allHave,
@@ -106,15 +125,19 @@ export const TEXT_COMMANDS = {
   editStyle: `${TEXT_EXTENSION}/edit-style`,
   updateStyle: `${TEXT_EXTENSION}/update-style`,
   changeStyle: `${TEXT_EXTENSION}/change-style`,
+  chooseStyle: `${TEXT_EXTENSION}/choose-style`,
+  renameStyle: `${TEXT_EXTENSION}/rename-style`,
+  newStyle: `${TEXT_EXTENSION}/new-style`,
+  duplicateStyle: `${TEXT_EXTENSION}/duplicate-style`,
+  removeStyle: `${TEXT_EXTENSION}/remove-style`,
 } as const;
 
-/** The panel that changes a style ("Change the style …"), one per style. */
-export const STYLE_PANELS: { readonly [S in StyleId]: ContributionId } = {
-  // i18n-ignore: a panel id, not text
-  title: `${TEXT_EXTENSION}/style-title`,
-  subtitle: `${TEXT_EXTENSION}/style-subtitle`,
-  body: `${TEXT_EXTENSION}/style-body`,
-};
+/**
+ * The panel of the text styles ("Change the style …"): which style it
+ * changes, and that style's keys; in advanced mode also its name, and
+ * buttons that add, duplicate and remove styles (docs/adr/0057).
+ */
+export const STYLES_PANEL: ContributionId = `${TEXT_EXTENSION}/styles`;
 
 /** Width of new text, in font sizes. */
 export const NEW_TEXT_WIDTH = 12;
@@ -191,7 +214,7 @@ function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
     if (record.get("purged") === true) continue;
     try {
       if (elementFacts(ctx, id).typeVersion > textView.typeVersion) continue;
-      if (style !== undefined && styleIdOf(modelOf(ctx, id)) !== style) continue;
+      if (style !== undefined && modelOf(ctx, id).styleId !== style) continue;
     } catch {
       continue;
     }
@@ -303,6 +326,8 @@ export const textEditing = defineElementEditing(textView, {
         kind: "select",
         options: STYLES.map((value) => ({ value, label: textLabel(`style.${value}`) })),
       },
+      // The presentation's styles, those the user added too (docs/adr/0057).
+      options: styleOptions,
       get: (m) => m.style,
       command: TEXT_COMMANDS.setStyle,
       textToolbar: true,
@@ -564,7 +589,7 @@ function fieldWrites(
 ): Map<ElementId, Record<string, Json>> | undefined {
   const { key, value } = change;
   if (key === "style") {
-    if (!isStyleId(value)) return undefined;
+    if (!isChoosableStyle(documentSettings(ctx), value)) return undefined;
   } else if (!isLookKey(key) || !isLookValue(key, value)) return undefined;
   if (!allEditableText(ctx, change.ids)) return undefined;
   const out = new Map<ElementId, Record<string, Json>>();
@@ -712,13 +737,14 @@ const resetToStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>
 function oneStyle(ctx: CommandContext, args: unknown): StyleId | null {
   const ids = idsOf(args);
   if (!allEditableText(ctx, ids)) return null;
-  const styles = new Set(ids.map((id) => styleIdOf(modelOf(ctx, id))));
+  const styles = new Set(ids.map((id) => modelOf(ctx, id).styleId));
   return styles.size === 1 ? [...styles][0]! : null;
 }
 
 /**
- * "Change the style …": opens the panel of the boxes' style, in which each
- * key of the style is a field. Not an undo step: it changes nothing itself.
+ * "Change the style …": opens the styles' panel on the boxes' style, in
+ * which each key of the style is a field. Not an undo step: it changes
+ * nothing itself.
  */
 const editStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
   name: "edit-style",
@@ -729,9 +755,10 @@ const editStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
   execute(ctx, args) {
     const style = oneStyle(ctx, args);
     if (style === null) throw new Error("Not text boxes of one style");
-    for (const other of STYLES)
-      if (other !== style) ctx.services.panels.close(STYLE_PANELS[other]);
-    ctx.services.panels.open(STYLE_PANELS[style]);
+    chooseStyle(ctx, style);
+    // Opened anew, so that a panel already open shows this style.
+    ctx.services.panels.close(STYLES_PANEL);
+    ctx.services.panels.open(STYLES_PANEL);
   },
 });
 
@@ -793,16 +820,22 @@ const updateStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>(
 // The styles themselves
 // ---------------------------------------------------------------------------
 
-/** A style panel's field change, `{ key: "<style>.<key>", value }`, checked. */
+/**
+ * A change of a key of a style, checked: from the styles' panel, a field's
+ * `{ key: "<key>", value }` for the style the panel changes; or `{ key:
+ * "<style>.<key>", value }` for a style given by its id.
+ */
 function readStyleChange(
+  ctx: CommandContext,
   args: unknown,
 ): { style: StyleId; key: LookKey; value: Json } | undefined {
   const change = readFieldChange(args);
   if (change === undefined) return undefined;
-  const dot = change.key.indexOf(".");
-  const style = change.key.slice(0, dot);
+  const dot = change.key.lastIndexOf(".");
+  const style = dot < 0 ? chosenStyle(ctx) : change.key.slice(0, dot);
   const key = change.key.slice(dot + 1);
-  if (dot < 0 || !isStyleId(style) || !isLookKey(key)) return undefined;
+  if (!isChoosableStyle(documentSettings(ctx), style) || !isLookKey(key))
+    return undefined;
   if (!isLookValue(key, change.value)) return undefined;
   const value = key === "color" ? String(change.value).toLowerCase() : change.value;
   return { style, key, value };
@@ -819,7 +852,7 @@ const changeStyle = defineCommand<FieldChange, void>({
   undoLabel: textLabel("change-style.step"),
   quick: true,
   enabled(ctx, args) {
-    const change = readStyleChange(args);
+    const change = readStyleChange(ctx, args);
     if (change === undefined) return false;
     return !sameLookValue(
       change.key,
@@ -828,7 +861,7 @@ const changeStyle = defineCommand<FieldChange, void>({
     );
   },
   execute(ctx, args) {
-    const change = readStyleChange(args);
+    const change = readStyleChange(ctx, args);
     if (change === undefined) throw new Error("Not a change of a style");
     edit(ctx.doc, () => {
       setSetting(ctx.doc, styleSetting(change.style, change.key), change.value);
@@ -837,26 +870,220 @@ const changeStyle = defineCommand<FieldChange, void>({
   },
 });
 
-/** The panel of one style: a field per key, read from the document. */
-function stylePanel(style: StyleId): PanelDefinition {
-  return {
-    name: `style-${style}`,
-    label: textLabel(`style-panel.${style}`),
-    quick: true,
-    location: "side",
-    content: {
-      kind: "fields",
-      fields: FIELD_ORDER.map((key): FieldDefinition<CommandContext> => ({
-        key: `${style}.${key}`,
+/**
+ * The style the styles' panel changes: its field "Style". Not an undo step,
+ * and nothing in the document: the panel shows that style's keys.
+ */
+const chooseStyleCommand = defineCommand<FieldChange, void>({
+  name: "choose-style",
+  label: textLabel("choose-style"),
+  quick: true,
+  undoable: false,
+  enabled(ctx, args) {
+    const change = readFieldChange(args);
+    return change !== undefined && isChoosableStyle(documentSettings(ctx), change.value);
+  },
+  execute(ctx, args) {
+    chooseStyle(ctx, readFieldChange(args)!.value as StyleId);
+  },
+});
+
+/** A name for a style as it is written: trimmed. Null for one that cannot be a name. */
+function styleNameOf(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  return isStyleTitle(name) ? name : null;
+}
+
+/**
+ * Renames the style the styles' panel changes. A built-in style given no
+ * name, or its own, takes the program's name again (in the user's
+ * language); a style the user added must have one. One undo step.
+ */
+const renameStyle = defineCommand<FieldChange, void>({
+  name: "rename-style",
+  label: textLabel("rename-style"),
+  undoLabel: textLabel("rename-style.step"),
+  enabled(ctx, args) {
+    const change = readFieldChange(args);
+    if (change === undefined || typeof change.value !== "string") return false;
+    const style = chosenStyle(ctx);
+    const name = renamed(ctx, style, change.value);
+    if (name === undefined) return false;
+    const now = documentSettings(ctx)(styleSetting(style, "name"));
+    return (now ?? null) !== name;
+  },
+  execute(ctx, args) {
+    const style = chosenStyle(ctx);
+    const name = renamed(ctx, style, readFieldChange(args)!.value as string);
+    setSetting(ctx.doc, styleSetting(style, "name"), name!);
+  },
+});
+
+/** The name a rename writes (null: the program's), or undefined where it is refused. */
+function renamed(
+  ctx: CommandContext,
+  style: StyleId,
+  value: string,
+): string | null | undefined {
+  const name = styleNameOf(value);
+  if (isBuiltInStyle(style)) {
+    if (value.trim() === "") return null;
+    if (name === null) return undefined;
+    return name === ctx.services.language.t(textLabel(`style.${style}`)) ? null : name;
+  }
+  return name ?? undefined;
+}
+
+/** The next free place at the end of the list of styles. */
+function nextOrder(ctx: CommandContext): number {
+  const settings = documentSettings(ctx);
+  let order = 0;
+  for (const id of documentStyles(ctx)) {
+    if (isBuiltInStyle(id)) continue;
+    const value = settings(styleSetting(id, "order"));
+    if (typeof value === "number" && Number.isFinite(value))
+      order = Math.max(order, Math.floor(value) + 1);
+  }
+  return order;
+}
+
+/** A name not taken by another style of the document: `base`, or with a number. */
+function freeName(ctx: CommandContext, base: string): string {
+  const taken = new Set(documentStyles(ctx).map((id) => styleShownName(ctx, id)));
+  const fits = (name: string): string => name.slice(0, MAX_STYLE_NAME);
+  if (!taken.has(base)) return fits(base);
+  for (let n = 2; ; n++) {
+    const name = fits(`${base} ${n}`);
+    if (!taken.has(name)) return name;
+  }
+}
+
+/** Adds a style with a look and a name, at the end of the list, and makes it the chosen one. */
+function addStyle(ctx: CommandContext, look: TextLook, name: string): StyleId {
+  const id = newStyleId(documentSettings(ctx));
+  const order = nextOrder(ctx);
+  edit(ctx.doc, () => {
+    setSetting(ctx.doc, styleSetting(id, "name"), name);
+    setSetting(ctx.doc, styleSetting(id, "order"), order);
+    for (const key of LOOK_KEYS)
+      setSetting(ctx.doc, styleSetting(id, key), look[key] as Json);
+  });
+  chooseStyle(ctx, id);
+  return id;
+}
+
+/**
+ * "New style": a style that looks as body text does now, named "New style"
+ * (with a number where that is taken). The styles' panel changes it next.
+ * One undo step; no text changes.
+ */
+const newStyle = defineCommand<unknown, StyleId>({
+  name: "new-style",
+  label: textLabel("new-style"),
+  undoLabel: textLabel("new-style.step"),
+  execute: (ctx) =>
+    addStyle(
+      ctx,
+      documentStyle(ctx, "body"),
+      freeName(ctx, ctx.services.language.t(textLabel("new-style.name"))),
+    ),
+});
+
+/**
+ * "Duplicate": a copy of the style the styles' panel changes, with its look
+ * and its name and "(copy)". One undo step; no text changes.
+ */
+const duplicateStyle = defineCommand<unknown, StyleId>({
+  name: "duplicate-style",
+  label: textLabel("duplicate-style"),
+  undoLabel: textLabel("duplicate-style.step"),
+  execute(ctx) {
+    const style = chosenStyle(ctx);
+    return addStyle(
+      ctx,
+      documentStyle(ctx, style),
+      freeName(
+        ctx,
+        ctx.services.language.t(textLabel("duplicate-style.name"), {
+          name: styleShownName(ctx, style),
+        }),
+      ),
+    );
+  },
+});
+
+/**
+ * "Remove": the style the styles' panel changes, where the user added it,
+ * is no longer offered. It keeps its look, so the texts that use it look as
+ * before (and can be given another style). One undo step.
+ */
+const removeStyle = defineCommand<unknown, void>({
+  name: "remove-style",
+  label: textLabel("remove-style"),
+  undoLabel: textLabel("remove-style.step"),
+  enabled(ctx) {
+    const style = chosenStyle(ctx);
+    return !isBuiltInStyle(style) && !styleRemoved(documentSettings(ctx), style);
+  },
+  execute(ctx) {
+    setSetting(ctx.doc, styleSetting(chosenStyle(ctx), "removed"), true);
+  },
+});
+
+/**
+ * The panel of the text styles: the style it changes, its name (advanced
+ * mode), and its keys, read from the document; buttons that add, duplicate
+ * and remove styles (advanced mode).
+ */
+const stylesPanel: PanelDefinition = {
+  name: "styles",
+  label: textLabel("styles-panel"),
+  quick: true,
+  location: "side",
+  content: {
+    kind: "fields",
+    fields: [
+      {
+        key: "style",
+        label: textLabel("style"),
+        quick: true,
+        control: {
+          kind: "select",
+          options: STYLES.map((value) => ({ value, label: textLabel(`style.${value}`) })),
+        },
+        options: (ctx) => {
+          const settings = documentSettings(ctx);
+          return styleOptions(ctx).filter(
+            (o) => !styleRemoved(settings, o.value as string),
+          );
+        },
+        get: (ctx) => chosenStyle(ctx),
+        command: TEXT_COMMANDS.chooseStyle,
+      },
+      {
+        key: "name",
+        label: textLabel("style-name"),
+        control: { kind: "text" },
+        get: (ctx) => styleShownName(ctx, chosenStyle(ctx)),
+        command: TEXT_COMMANDS.renameStyle,
+      },
+      ...FIELD_ORDER.map((key): FieldDefinition<CommandContext> => ({
+        key,
         label: LOOK_LABELS[key],
         quick: true,
         control: LOOK_CONTROLS[key],
-        get: (ctx) => documentStyle(ctx, style)[key],
+        get: (ctx) => documentStyle(ctx, chosenStyle(ctx))[key],
         command: TEXT_COMMANDS.changeStyle,
       })),
-    },
-  };
-}
+    ],
+    actions: [
+      TEXT_COMMANDS.newStyle,
+      TEXT_COMMANDS.duplicateStyle,
+      TEXT_COMMANDS.removeStyle,
+    ],
+  },
+};
 
 // ---------------------------------------------------------------------------
 // New text
@@ -901,7 +1128,7 @@ function readInsert(args: unknown): InsertTextArgs | null {
     v === undefined || (typeof v === "number" && Number.isFinite(v) && v > 0);
   if (!positive(a["w"]) || !positive(a["h"]) || !positive(a["scale"])) return null;
   if (a["text"] !== undefined && typeof a["text"] !== "string") return null;
-  if (a["style"] !== undefined && !isStyleId(a["style"])) return null;
+  if (a["style"] !== undefined && !isStyleName(a["style"])) return null;
   for (const key of LOOK_KEYS)
     if (a[key] !== undefined && !isLookValue(key, a[key])) return null;
   if (
@@ -938,7 +1165,13 @@ const insertText = defineCommand<unknown, ElementId>({
     editsText: true,
     doubleClick: true,
   },
-  enabled: (_ctx, args) => readInsert(args) !== null,
+  enabled(ctx, args) {
+    const a = readInsert(args);
+    return (
+      a !== null &&
+      (a.style === undefined || isChoosableStyle(documentSettings(ctx), a.style))
+    );
+  },
   execute(ctx, args) {
     const a = readInsert(args)!;
     const scale = a.scale ?? scaleAt(ctx.services.camera.get().zoom);
@@ -994,8 +1227,13 @@ export const textExtension: EditExtension = defineEditExtension({
       editStyle,
       updateStyle,
       changeStyle,
+      chooseStyleCommand,
+      renameStyle,
+      newStyle,
+      duplicateStyle,
+      removeStyle,
     ],
     tools: [textTool],
-    panels: STYLES.map(stylePanel),
+    panels: [stylesPanel],
   },
 });
