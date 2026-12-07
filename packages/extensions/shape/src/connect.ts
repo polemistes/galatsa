@@ -330,14 +330,14 @@ function near(a: Point, b: Point, tol: number): boolean {
   return Math.abs(a.x - b.x) <= tol && Math.abs(a.y - b.y) <= tol;
 }
 
-/** True if `id` or a container it is in is among `changed`. */
-function touched(r: Resolver, id: ElementId, changed: ReadonlySet<ElementId>): boolean {
+/** True if `id` or a container it is in is among `moved`. */
+function touched(r: Resolver, id: ElementId, moved: ReadonlySet<ElementId>): boolean {
   for (
     let at: ElementId | null = id, n = 0;
     at !== null && n < 1024;
     at = r.parentOf(at), n++
   )
-    if (changed.has(at)) return true;
+    if (moved.has(at)) return true;
   return false;
 }
 
@@ -354,10 +354,10 @@ function withReferences(doc: Y.Doc): ElementId[] {
 
 /**
  * Puts the fastened ends of lines back on what they are fastened to, after a
- * command changed `changed`:
- * - an end whose element (or a container it is in) changed goes to its
+ * command moved `moved` (`AfterCommand`):
+ * - an end whose element (or a container it is in) moved goes to its
  *   fastening point again;
- * - a line that changed (or a container it is in) while what an end is
+ * - a line that moved (or a container it is in) while what an end is
  *   fastened to did not, lets go of it where the end no longer stands on it
  *   (the user moved the line, or that end);
  * - an end fastened to something gone stays where it is, still fastened, so
@@ -367,7 +367,7 @@ function withReferences(doc: Y.Doc): ElementId[] {
 export function settleEnds(
   ctx: CommandContext,
   table: KindTable,
-  changed: ReadonlySet<ElementId>,
+  moved: ReadonlySet<ElementId>,
 ): void {
   const r = new Resolver(yLookup(ctx.doc));
   for (const id of withReferences(ctx.doc)) {
@@ -378,9 +378,9 @@ export function settleEnds(
     if (fast[0] === null && fast[1] === null) continue;
     let boxes = boxesOf(ctx, r, table, line, fast);
     if (boxes[0] === undefined && boxes[1] === undefined) continue;
-    const lineMoved = touched(r, id, changed);
+    const lineMoved = touched(r, id, moved);
     const targetMoved = fast.map(
-      (f, e) => f !== null && boxes[e] !== undefined && touched(r, f.el, changed),
+      (f, e) => f !== null && boxes[e] !== undefined && touched(r, f.el, moved),
     );
     if (!lineMoved && !targetMoved[0] && !targetMoved[1]) continue;
     if (!capabilitiesOf(ctx, id).editContent) continue;

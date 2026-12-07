@@ -67,7 +67,9 @@ interface Unplaced {
 
 /** The cases for one kind, in a fixed order, unplaced. */
 function galleryCases(table: KindTable, kind: ShapeKind): Unplaced[] {
-  const line = kind.drawing === "line";
+  // A line along the middle of its box is drawn turned, as it is made; a
+  // kind with ends of its own (a right-angle line) in a box, as it is made.
+  const line = kind.drawing === "line" && kind.ends === undefined;
   const base = line ? { w: 84, h: 0 } : { w: 80, h: 80 };
   const shape = (
     name: string,

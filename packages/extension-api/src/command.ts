@@ -294,9 +294,10 @@ export interface FollowUpArgs<A = unknown, R = unknown> {
  * (docs/adr/0063): a line whose end is fastened to an element is put back on
  * it after a command moved the element, so that one undo takes back both.
  * It runs once after each outermost command that is an undo step (after the
- * command's follow-ups), with the ids of the elements whose records that
- * command changed in any way: moved, resized, turned, put in another
- * container, deleted, restored, created, or their data or slots changed. It
+ * command's follow-ups), with the ids of the elements that command moved:
+ * whose position, size or rotation it changed, that it put in another
+ * container, created, deleted or restored. Not for a change of their data
+ * alone (a colour), nor when it moved none. It
  * writes through the operations a command uses; what it writes is not given
  * to it or to the others again. If it throws, the command is done again
  * without it, as when a follow-up fails (`FollowUpError`).
@@ -304,7 +305,7 @@ export interface FollowUpArgs<A = unknown, R = unknown> {
 export interface AfterCommand {
   /** Its name; its id is "<extension id>/<name>". */
   readonly name: string;
-  run(ctx: CommandContext, changed: ReadonlySet<ElementId>): void;
+  run(ctx: CommandContext, moved: ReadonlySet<ElementId>): void;
 }
 
 /** A follow-up that cannot work as written (`CommandRegistry.followProblems`). */
@@ -387,6 +388,20 @@ export interface ShortcutConflict {
   readonly kept: ContributionId;
   readonly ignored: ContributionId;
 }
+
+/**
+ * The keys of an element record that say where it is, or whether it is
+ * there: a command that writes one of them moved the element (`AfterCommand`).
+ */
+const PLACE_KEYS: ReadonlySet<string> = new Set([
+  "parent",
+  "pos",
+  "rebase",
+  "size",
+  "rot",
+  "dissolved",
+  "purged",
+]);
 
 /** Key of a step's command and label in the meta map of a Yjs stack item. */
 const STEP_META = "galatsa:step";
@@ -661,7 +676,7 @@ export class CommandRegistry {
   }
 
   /**
-   * Runs an outermost command, noting the elements it changes, then what
+   * Runs an outermost command, noting the elements it moves, then what
    * ends every command (`AfterCommand`) with them, in the same undo step.
    */
   #settled<R>(env: CommandEnvironment, execute: () => R): R {
@@ -670,12 +685,16 @@ export class CommandRegistry {
     const changed = new Set<ElementId>();
     const note = (events: Y.YEvent<Y.AbstractType<unknown>>[]): void => {
       for (const event of events) {
+        const [id, key] = event.path;
         if (event.target === elements)
-          for (const key of (event as Y.YMapEvent<unknown>).keysChanged) changed.add(key);
-        else {
-          const id = event.path[0];
-          if (typeof id === "string") changed.add(id);
-        }
+          for (const made of (event as Y.YMapEvent<unknown>).keysChanged)
+            changed.add(made);
+        else if (typeof id !== "string") continue;
+        else if (key === undefined) {
+          // The element's own keys: those of where it is.
+          for (const k of (event as Y.YMapEvent<unknown>).keysChanged)
+            if (PLACE_KEYS.has(k)) changed.add(id);
+        } else if (key === "deleted") changed.add(id);
       }
     };
     elements.observeDeep(note);

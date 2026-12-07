@@ -835,7 +835,7 @@ export function createShapeExtension(
       afterCommands: [
         {
           name: "fastened-ends",
-          run: (ctx, changed) => settleEnds(ctx, table, changed),
+          run: (ctx, moved) => settleEnds(ctx, table, moved),
         },
       ],
       tools: [

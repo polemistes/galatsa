@@ -16,6 +16,8 @@ export const ICONS: { readonly [name: string]: string } = {
   triangle: "M12 4l9 15H3Z",
   line: "M5 19L19 5",
   arrow: "M5 19L19 5M10 5h9v9",
+  // A right-angle line with a head: across, down, across (docs/adr/0063).
+  elbow: "M3 5h8v14h8M16 16l3 3-3 3",
   "speech-bubble": "M4 5h16v10h-9l-5 4v-4H4Z",
   bracket: "M10 4H6v16h4",
   "block-arrow": "M3 9h10V5l8 7-8 7v-4H3Z",
