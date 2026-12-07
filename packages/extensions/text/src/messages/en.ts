@@ -58,4 +58,18 @@ export default {
   "duplicate-style.name": "{name} (copy)",
   "remove-style": "Remove the style",
   "remove-style.step": "style removal",
+  // Links (docs/adr/0057)
+  link: "Link …",
+  "link-panel": "Link",
+  "set-link": "Set link",
+  "set-link.step": "link",
+  "remove-link": "Remove the link",
+  "remove-link.step": "link removal",
+  "link.url": "Web address",
+  "link.stop.field": "Slide",
+  "link.stop": "Slide",
+  "link.stop.none": "None",
+  "link.stop.unvisited": "Slide no path shows",
+  "link.bad-url":
+    "That is not an address a link can go to. Write a web address (http or https) or an e-mail address.",
 };

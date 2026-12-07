@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Save and open give the same document with what F3-08 adds to text
-// (docs/adr/0057): underlined characters, and text styles the user added
-// (one removed), with a text that uses each. The format needs nothing new
+// (docs/adr/0057): underlined characters, text styles the user added (one
+// removed), with a text that uses each, and links on characters and on a
+// whole element. A file for sharing has no stop that was removed, nor a
+// reference to one. The format needs nothing new
 // for them: attributes of shared text and settings are kept as they are
 // (docs/adr/0001).
 
 import { buildSampleDocument } from "@galatsa/core/testing";
-import { addElement, dataMap, edit, setSetting, toSnapshot } from "@galatsa/core/ydoc";
+import {
+  addElement,
+  addStop,
+  dataMap,
+  edit,
+  removeStop,
+  setExt,
+  setSetting,
+  toSnapshot,
+} from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { readGalatsaFile, writeGalatsaFile as writeFile } from "./file.ts";
@@ -89,5 +100,52 @@ describe("text formats", () => {
     expect(read.snapshot.settings["galatsa.text.style.sgone123456.removed"]).toBe(true);
     expect(read.snapshot.settings["galatsa.text.style.title.name"]).toBe("Heading");
     expect(read.snapshot.elements["quoted"]!.data["style"]).toBe("squote12345");
+  });
+
+  it("keeps links on characters and on whole elements; sharing drops removed stops", async () => {
+    const doc = buildSampleDocument(new Y.Doc(), 1);
+    const kept = addStop(doc, { view: { kind: "overview", padding: 0 }, name: "Kept" });
+    const gone = addStop(doc, { view: { kind: "overview", padding: 0 }, name: "Gone" });
+    addElement(doc, {
+      id: "words",
+      type: "galatsa.text/text",
+      x: 0,
+      y: 0,
+      size: { w: 600, h: 40 },
+      refs: [kept, gone],
+      data: {
+        text: {
+          $y: "text",
+          delta: [
+            {
+              insert: "web",
+              attributes: { link: { url: "https://example.com" }, underline: true },
+            },
+            { insert: " " },
+            { insert: "kept", attributes: { link: { stop: kept }, underline: true } },
+            { insert: " " },
+            { insert: "gone", attributes: { link: { stop: gone }, underline: true } },
+            { insert: "\n" },
+          ],
+        },
+        style: "body",
+        scale: 1,
+      },
+    });
+    setExt(doc, "words", "core.link", { url: "mailto:someone@example.com" });
+    const read = await roundTrip(doc);
+    const words = read.snapshot.elements["words"]!;
+    expect(words.ext["core.link"]).toEqual({ url: "mailto:someone@example.com" });
+    expect((words.data["text"] as { delta: unknown[] }).delta[2]).toEqual({
+      insert: "kept",
+      attributes: { link: { stop: kept }, underline: true },
+    });
+    expect(words.refs).toEqual([kept, gone].sort());
+    removeStop(doc, gone);
+    const shared = await readGalatsaFile(
+      writeFile(doc, () => undefined, { forSharing: true }).bytes,
+    );
+    expect(Object.keys(shared.snapshot.stops)).not.toContain(gone);
+    expect(shared.snapshot.elements["words"]!.refs).toEqual([kept]);
   });
 });

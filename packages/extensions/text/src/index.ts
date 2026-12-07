@@ -10,8 +10,18 @@
 // imports "@galatsa/extension-text/view". See docs/adr/0011-text.md and
 // docs/adr/0023-text-styles.md.
 
-import type { ElementId, Json } from "@galatsa/core";
-import { dataMap, edit, roots, setSetting } from "@galatsa/core/ydoc";
+import {
+  isRemoved,
+  linkUrlOf,
+  liveRoutes,
+  readLink,
+  routeSteps,
+  sameLink,
+  type ElementId,
+  type Json,
+  type Link,
+} from "@galatsa/core";
+import { dataMap, edit, roots, setSetting, stopsAndRoutesOf } from "@galatsa/core/ydoc";
 import {
   capabilitiesOf,
   defineCommand,
@@ -19,9 +29,11 @@ import {
   defineElementEditing,
   documentSettings,
   elementFacts,
+  elementLink,
   fitElementSize,
   insertElement,
   readData,
+  setElementLink,
   typeSettings,
   updateElementData,
   type CommandContext,
@@ -33,6 +45,7 @@ import {
   type FitCause,
   type TextEditingState,
   type PanelDefinition,
+  type SelectOption,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
 import {
@@ -71,6 +84,7 @@ import {
   isLookKey,
   isLookValue,
   isMinHeight,
+  linkedStops,
   isBuiltInStyle,
   isChoosableStyle,
   isStyleName,
@@ -134,6 +148,9 @@ export const TEXT_COMMANDS = {
   newStyle: `${TEXT_EXTENSION}/new-style`,
   duplicateStyle: `${TEXT_EXTENSION}/duplicate-style`,
   removeStyle: `${TEXT_EXTENSION}/remove-style`,
+  link: `${TEXT_EXTENSION}/link`,
+  setLink: `${TEXT_EXTENSION}/set-link`,
+  removeLink: `${TEXT_EXTENSION}/remove-link`,
 } as const;
 
 /**
@@ -319,6 +336,8 @@ export function leastHeight(
 }
 
 export const textEditing = defineElementEditing(textView, {
+  // The stops its characters link to (docs/adr/0057).
+  references: (model) => linkedStops(model.text),
   textEditing(model, box) {
     return {
       key: "text",
@@ -540,6 +559,323 @@ function paragraphsOf(t: Target): ParagraphRange[] {
   const text = t.text.toString();
   return t.whole ? paragraphRanges(text) : paragraphsIn(text, t.index, t.length);
 }
+
+// ---------------------------------------------------------------------------
+// Links (docs/adr/0057)
+// ---------------------------------------------------------------------------
+
+/**
+ * What a link is made on: while a text box is edited in place, its selected
+ * characters (with nothing selected, the link at the caret, or the word
+ * there); otherwise the selected elements, each as a whole (a shape or an
+ * image as a button).
+ */
+type LinkTarget =
+  | {
+      readonly kind: "chars";
+      readonly id: ElementId;
+      readonly text: Y.Text;
+      readonly index: number;
+      readonly length: number;
+    }
+  | { readonly kind: "elements"; readonly ids: readonly ElementId[] };
+
+function linkTarget(ctx: CommandContext, args: unknown): LinkTarget | null {
+  const state = ctx.services.text.current();
+  if (state !== null) {
+    // Text in a part of an element (a table's cell) has no links yet.
+    if (state.part !== undefined || state.key !== "text") return null;
+    if (!allEditableText(ctx, [state.id])) return null;
+    const text = sharedText(ctx, state.id, state.key);
+    if (text === null) return null;
+    let { index, length } = state;
+    if (length === 0) {
+      const found = linkedRunAt(text, index) ?? wordAt(text.toString(), index);
+      if (found === null) return null;
+      ({ index, length } = found);
+    }
+    if (!/[^\n]/.test(text.toString().slice(index, index + length))) return null;
+    return { kind: "chars", id: state.id, text, index, length };
+  }
+  const given = idsOf(args);
+  const ids = given.length > 0 ? given : ctx.services.selection.get();
+  if (ids.length === 0) return null;
+  for (const id of ids) {
+    if (typeof id !== "string") return null;
+    try {
+      const facts = elementFacts(ctx, id);
+      if (ctx.extensions.elementType(facts.type) === undefined) return null;
+      if (!capabilitiesOf(ctx, id).editContent) return null;
+    } catch {
+      return null;
+    }
+  }
+  return { kind: "elements", ids: ids as ElementId[] };
+}
+
+/** The characters around `index` that link to one place, or null where none do. */
+function linkedRunAt(
+  text: Y.Text,
+  index: number,
+): { index: number; length: number } | null {
+  const runs: { from: number; to: number; link: Link | null }[] = [];
+  let at = 0;
+  for (const op of text.toDelta() as { insert: unknown; attributes?: object }[]) {
+    const n = typeof op.insert === "string" ? op.insert.length : 1;
+    const link = readLink((op.attributes as { link?: unknown } | undefined)?.link);
+    const last = runs.at(-1);
+    if (last !== undefined && sameLink(last.link, link)) last.to = at + n;
+    else runs.push({ from: at, to: at + n, link });
+    at += n;
+  }
+  // The caret at the end of a link is in it, as where typing would go on.
+  const run =
+    runs.find((r) => r.link !== null && index > r.from && index < r.to) ??
+    runs.find((r) => r.link !== null && index === r.to) ??
+    runs.find((r) => r.link !== null && index === r.from);
+  return run === undefined ? null : { index: run.from, length: run.to - run.from };
+}
+
+/** The link of the target: the one all of it has, or null (none, or several). */
+function linkOf(ctx: CommandContext, target: LinkTarget): Link | null {
+  if (target.kind === "elements") {
+    const links = target.ids.map((id) => elementLink(ctx, id));
+    return links.every((l) => sameLink(l, links[0] ?? null)) ? (links[0] ?? null) : null;
+  }
+  let found: Link | null | undefined;
+  let at = 0;
+  const end = target.index + target.length;
+  for (const op of target.text.toDelta() as { insert: unknown; attributes?: object }[]) {
+    const n = typeof op.insert === "string" ? op.insert.length : 1;
+    const from = Math.max(at, target.index);
+    const to = Math.min(at + n, end);
+    if (from < to) {
+      const part =
+        typeof op.insert === "string" ? op.insert.slice(from - at, to - at) : " ";
+      // Line breaks between paragraphs carry no link.
+      if (/[^\n]/.test(part)) {
+        const link = readLink((op.attributes as { link?: unknown } | undefined)?.link);
+        if (found === undefined) found = link;
+        else if (!sameLink(found, link)) return null;
+      }
+    }
+    at += n;
+  }
+  return found ?? null;
+}
+
+/** Whether any of the target links anywhere. */
+function hasLink(ctx: CommandContext, target: LinkTarget): boolean {
+  if (target.kind === "elements")
+    return target.ids.some((id) => elementLink(ctx, id) !== null);
+  return target.text.toDelta().reduce(
+    (
+      state: { at: number; any: boolean },
+      op: { insert: unknown; attributes?: { link?: unknown } },
+    ) => {
+      const n = typeof op.insert === "string" ? op.insert.length : 1;
+      const overlaps =
+        state.at < target.index + target.length && state.at + n > target.index;
+      return {
+        at: state.at + n,
+        any: state.any || (overlaps && readLink(op.attributes?.link) !== null),
+      };
+    },
+    { at: 0, any: false },
+  ).any;
+}
+
+/**
+ * Writes a link on the target, or takes it off with null. Characters that
+ * become a link are underlined, as links are shown, and the underline goes
+ * with the link; the lines do not change, but are stored anew with the
+ * characters' formats (docs/adr/0032).
+ */
+function writeLink(ctx: CommandContext, target: LinkTarget, link: Link | null): void {
+  edit(ctx.doc, () => {
+    if (target.kind === "elements") {
+      for (const id of target.ids) setElementLink(ctx, id, link);
+      return;
+    }
+    formatChars(target.text, target.index, target.length, {
+      link: link === null ? null : { ...link },
+      underline: link === null ? null : true,
+    });
+    // The stops it links to, in `refs` (through the type's `references`),
+    // and the lines stored anew.
+    updateElementData(ctx, target.id, {});
+    fitHeights(ctx, [target.id]);
+  });
+}
+
+/** The panel where a link is made, changed or taken off: an address, or a stop. */
+export const LINK_PANEL: ContributionId = `${TEXT_EXTENSION}/link`;
+
+/**
+ * "Link …" (Ctrl+K while a text is edited, in the toolbar over the text,
+ * and in the context menu of a selection): opens the link's panel for the
+ * selected characters or elements. Not an undo step: it changes nothing.
+ */
+const linkCommand = defineCommand<unknown, void>({
+  name: "link",
+  label: textLabel("link"),
+  icon: "link",
+  quick: true,
+  undoable: false,
+  textShortcuts: ["Mod+K"],
+  textToolbar: {},
+  selectionMenu: { group: "link" },
+  enabled: (ctx, args) => linkTarget(ctx, args) !== null,
+  active(ctx) {
+    if (ctx.services.text.current() === null) return false;
+    const target = linkTarget(ctx, undefined);
+    return target !== null && linkOf(ctx, target) !== null;
+  },
+  execute(ctx, args) {
+    if (linkTarget(ctx, args) === null) throw new Error("Nothing to link");
+    // Opened anew, so that a panel already open reads the target again.
+    ctx.services.panels.close(LINK_PANEL);
+    ctx.services.panels.open(LINK_PANEL);
+  },
+});
+
+/**
+ * The link's fields: `url` makes the target a link to what the user wrote
+ * (an address without a scheme gets https, an e-mail address mailto; one
+ * that cannot be an http, https or mailto address is refused with a
+ * notice), `stop` a link to that stop. An empty value takes the link off.
+ */
+const setLink = defineCommand<FieldChange, void>({
+  name: "set-link",
+  label: textLabel("set-link"),
+  undoLabel: textLabel("set-link.step"),
+  quick: true,
+  internal: true,
+  enabled(ctx, args) {
+    if (linkTarget(ctx, undefined) === null || args === undefined) return false;
+    if (args.key === "url") return typeof args.value === "string";
+    if (args.key === "stop")
+      return (
+        args.value === "" ||
+        (typeof args.value === "string" && isStopLive(ctx, args.value))
+      );
+    return false;
+  },
+  execute(ctx, args) {
+    const target = linkTarget(ctx, undefined);
+    if (target === null) throw new Error("Nothing to link");
+    const value = args.value as string;
+    let link: Link | null = null;
+    if (value.trim() !== "") {
+      if (args.key === "stop") link = { stop: value };
+      else {
+        const url = linkUrlOf(value);
+        if (url === null) {
+          ctx.services.notices.show(textLabel("link.bad-url"));
+          return;
+        }
+        link = { url };
+      }
+    }
+    if (sameLink(linkOf(ctx, target), link) && (link !== null || !hasLink(ctx, target)))
+      return;
+    writeLink(ctx, target, link);
+  },
+});
+
+/** "Remove the link": takes the link off the selected characters or elements. */
+const removeLink = defineCommand<unknown, void>({
+  name: "remove-link",
+  label: textLabel("remove-link"),
+  undoLabel: textLabel("remove-link.step"),
+  quick: true,
+  enabled(ctx, args) {
+    const target = linkTarget(ctx, args);
+    return target !== null && hasLink(ctx, target);
+  },
+  execute(ctx, args) {
+    const target = linkTarget(ctx, args);
+    if (target === null) throw new Error("Nothing to unlink");
+    writeLink(ctx, target, null);
+  },
+});
+
+/** A stop that exists and is not removed. */
+function isStopLive(ctx: Pick<CommandContext, "doc">, id: string): boolean {
+  const { stops } = stopsAndRoutesOf(ctx.doc);
+  return Object.hasOwn(stops, id) && !isRemoved(id, stops[id]!);
+}
+
+/**
+ * The stops a link can go to, as the routes visit them: "3 · Name" for the
+ * third step, with the route's number first ("2.3 · Name") where there is
+ * more than one route. A stop no route visits is offered only while a link
+ * goes there.
+ */
+function stopOptions(ctx: Pick<CommandContext, "doc">): SelectOption[] {
+  const sr = stopsAndRoutesOf(ctx.doc);
+  const routes = liveRoutes(sr);
+  const out: SelectOption[] = [{ value: "", label: textLabel("link.stop.none") }];
+  const seen = new Set<string>();
+  routes.forEach((route, r) => {
+    routeSteps(sr, route).forEach((step, i) => {
+      if (seen.has(step.stop)) return;
+      seen.add(step.stop);
+      const name = sr.stops[step.stop]?.name ?? "";
+      const place = routes.length > 1 ? `${r + 1}.${i + 1}` : `${i + 1}`;
+      out.push({
+        value: step.stop,
+        label: textLabel("link.stop"),
+        text: name.trim() === "" ? place : `${place} · ${name.trim()}`,
+      });
+    });
+  });
+  for (const id of Object.keys(sr.stops).sort())
+    if (!seen.has(id) && !isRemoved(id, sr.stops[id]!))
+      out.push({ value: id, label: textLabel("link.stop.unvisited"), hidden: true });
+  return out;
+}
+
+const linkPanel: PanelDefinition = {
+  name: "link",
+  label: textLabel("link-panel"),
+  quick: true,
+  location: "side",
+  content: {
+    kind: "fields",
+    fields: [
+      {
+        key: "url",
+        label: textLabel("link.url"),
+        quick: true,
+        control: { kind: "text" },
+        get(ctx) {
+          const target = linkTarget(ctx, undefined);
+          const link = target === null ? null : linkOf(ctx, target);
+          return link !== null && "url" in link ? link.url : "";
+        },
+        command: TEXT_COMMANDS.setLink,
+      },
+      {
+        key: "stop",
+        label: textLabel("link.stop.field"),
+        quick: true,
+        control: {
+          kind: "select",
+          options: [{ value: "", label: textLabel("link.stop.none") }],
+        },
+        options: stopOptions,
+        get(ctx) {
+          const target = linkTarget(ctx, undefined);
+          const link = target === null ? null : linkOf(ctx, target);
+          return link !== null && "stop" in link ? link.stop : "";
+        },
+        command: TEXT_COMMANDS.setLink,
+      },
+    ],
+    actions: [TEXT_COMMANDS.removeLink],
+  },
+};
 
 function listToggle(name: "bullets" | "numbers", kind: ListKind, shortcut: string) {
   return defineCommand<unknown, void>({
@@ -1369,8 +1705,11 @@ export const textExtension: EditExtension = defineEditExtension({
       newStyle,
       duplicateStyle,
       removeStyle,
+      linkCommand,
+      setLink,
+      removeLink,
     ],
     tools: [textTool],
-    panels: [stylesPanel],
+    panels: [stylesPanel, linkPanel],
   },
 });

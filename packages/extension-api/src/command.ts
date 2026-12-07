@@ -110,6 +110,15 @@ export interface CommandDefinition<A = unknown, R = unknown> {
   /** An icon of the program's icon set; the toolbar falls back to the command's name. */
   readonly icon?: IconRef;
   readonly shortcuts?: readonly Shortcut[];
+  /**
+   * Since 1.33. Shortcuts that hold only while a text of the command's own
+   * extension's element type is edited in place (docs/adr/0057): there they
+   * come before every other binding of the key, the program's too (Ctrl+K
+   * makes a link while a text is edited, and is the command search
+   * elsewhere). The command runs the way a shortcut runs it and finds the
+   * text through the `text` service.
+   */
+  readonly textShortcuts?: readonly Shortcut[];
   /** Offered in quick mode too. Every command is offered in advanced mode. */
   readonly quick?: boolean;
   /**

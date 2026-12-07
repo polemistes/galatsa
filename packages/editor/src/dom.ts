@@ -508,6 +508,17 @@ export function mountEditor(
       openKeyboardMenu(editor, menuClipboard);
       return;
     }
+    // A key the edited text's own commands take (Ctrl+K makes a link there,
+    // docs/adr/0057) comes before the program's binding of it.
+    if (editor.textEdit.id !== null) {
+      const own = editor.textEdit.textCommand(keyInput(e));
+      if (own !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) editor.runFromShortcut(own);
+        return;
+      }
+    }
     const match = matchShortcut(keyInput(e), editor.platform, editor.keymap());
     if (match?.value.kind !== "command") return;
     const id = match.value.id;

@@ -27,6 +27,7 @@ import type { ElementId, Point, Rect } from "@galatsa/core";
 import type { ContributionId, Shortcut } from "@galatsa/extension-api";
 import { selectionBox } from "@galatsa/extension-select";
 import type { Editor } from "../editor.ts";
+import { platformShortcut } from "../keymap.ts";
 import { iconPath } from "./icons.ts";
 import { propertiesOf, type PropertyField } from "./properties.ts";
 import {
@@ -85,6 +86,18 @@ function shortcutsOf(editor: Editor): Map<ContributionId, Shortcut> {
   return out;
 }
 
+/** The first of a command's `textShortcuts` that is a shortcut on this platform. */
+function textShortcut(
+  list: readonly string[] | undefined,
+  editor: Editor,
+): Shortcut | null {
+  for (const raw of list ?? []) {
+    const shortcut = platformShortcut(raw, editor.platform);
+    if (shortcut !== undefined) return shortcut;
+  }
+  return null;
+}
+
 function buttons(editor: Editor, extension: string): SelectionButton[] {
   const env = editor.environment();
   const commands = editor.host.commands;
@@ -98,7 +111,11 @@ function buttons(editor: Editor, extension: string): SelectionButton[] {
       id: entry.id,
       label: button.label ?? entry.definition.description ?? entry.definition.label,
       icon: iconPath(entry.definition.icon, entry.id),
-      shortcut: shortcuts.get(entry.id) ?? null,
+      // A shortcut that holds while the text is edited comes first (docs/adr/0057).
+      shortcut:
+        textShortcut(entry.definition.textShortcuts, editor) ??
+        shortcuts.get(entry.id) ??
+        null,
       enabled: editor.isEnabled(entry.id),
       pressed:
         entry.definition.active === undefined ? null : commands.isActive(entry.id, env),

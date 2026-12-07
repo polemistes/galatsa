@@ -8,13 +8,16 @@
 
 import {
   InvalidDocumentError,
+  LINK_SLOT,
   Problems,
   Resolver,
   envelopeField,
+  readLink,
   type DataValue,
   type ElementData,
   type ElementId,
   type Json,
+  type Link,
   type Point,
 } from "@galatsa/core";
 import {
@@ -26,6 +29,7 @@ import {
   resizeElement,
   roots,
   setData,
+  setExt,
   setRefs,
   setTypeVersion,
   valueFromY,
@@ -110,6 +114,63 @@ export function isBackground(ctx: Pick<CommandContext, "doc">, id: ElementId): b
         ? (ext as Record<string, unknown>)[BACKGROUND_SLOT]
         : undefined;
   return value === true;
+}
+
+/**
+ * The link of a whole element (docs/adr/0057): its `ext` slot `core.link`,
+ * read as core reads links; null where it has none, or none that is a link.
+ */
+export function elementLink(
+  ctx: Pick<CommandContext, "doc">,
+  id: ElementId,
+): Link | null {
+  const map = roots(ctx.doc).elements.get(id);
+  if (!(map instanceof Y.Map)) return null;
+  const ext: unknown = map.get("ext");
+  if (!(ext instanceof Y.Map)) return null;
+  const value: unknown = ext.get(LINK_SLOT);
+  return readLink(value instanceof Y.AbstractType ? null : value);
+}
+
+/** The stops an element's own link (`core.link`) refers to, for its `refs`. */
+function linkRefs(ctx: Pick<CommandContext, "doc">, id: ElementId): string[] {
+  const link = elementLink(ctx, id);
+  return link !== null && "stop" in link ? [link.stop] : [];
+}
+
+/**
+ * Makes a whole element a link (docs/adr/0057), or no link with null: its
+ * `ext` slot `core.link`, with the stop it goes to in `refs` beside what
+ * the type's data refers to, so a copy that takes the stop along links to
+ * the copy of it. Refused for an element of a type that is not loaded, as a
+ * content edit is, and for a frame or a group.
+ */
+export function setElementLink(
+  ctx: CommandContext,
+  id: ElementId,
+  link: Link | null,
+): void {
+  const facts = elementFacts(ctx, id);
+  const type = ctx.extensions.elementType(facts.type);
+  if (type === undefined) throw new Error(`Element ${id} has no loaded type`);
+  const value: Link | null =
+    link === null ? null : "url" in link ? { url: link.url } : { stop: link.stop };
+  if (value !== null && readLink(value) === null) throw new Error("Not a link");
+  const own = referencesOf(type, readData(ctx, id));
+  const before = linkRefs(ctx, id);
+  edit(ctx.doc, () => {
+    setExt(ctx.doc, id, LINK_SLOT, value);
+    const refs = new Set(own ?? currentRefs(ctx, id));
+    if (own === undefined) for (const ref of before) refs.delete(ref);
+    if (value !== null && "stop" in value) refs.add(value.stop);
+    setRefs(ctx.doc, id, [...refs]);
+  });
+}
+
+/** The ids in an element's `refs` now. */
+function currentRefs(ctx: Pick<CommandContext, "doc">, id: ElementId): string[] {
+  const refs: unknown = roots(ctx.doc).elements.get(id)?.get("refs");
+  return refs instanceof Y.Map ? [...(refs as Y.Map<unknown>).keys()] : [];
 }
 
 /** What the user may do to an element of the document. */
@@ -310,7 +371,8 @@ export function updateElementData(
   }
   edit(ctx.doc, () => {
     for (const [key, value] of Object.entries(changes)) setData(ctx.doc, id, key, value);
-    if (refs !== undefined) setRefs(ctx.doc, id, refs);
+    // The element's own link keeps its stop among the references (docs/adr/0057).
+    if (refs !== undefined) setRefs(ctx.doc, id, [...refs, ...linkRefs(ctx, id)]);
   });
 }
 

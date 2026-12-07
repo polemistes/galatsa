@@ -62,7 +62,12 @@ import {
   type DataReport,
   type DocumentSettings,
 } from "@galatsa/extension-api";
-import type { DataValue, ElementData, YTextValue } from "@galatsa/core";
+import {
+  readLink,
+  type DataValue,
+  type ElementData,
+  type YTextValue,
+} from "@galatsa/core";
 
 export const TEXT_EXTENSION = "galatsa.text";
 export const TEXT_TYPE = `${TEXT_EXTENSION}/text`;
@@ -445,6 +450,22 @@ export function paragraphStyleNames(text: YTextValue): string[] {
     if (names.size >= MAX_PARAGRAPH_STYLES) break;
   }
   return [...names];
+}
+
+/**
+ * The stops the characters of a text link to (docs/adr/0057), for the
+ * element's `refs`, so a copy that takes a stop along links to its copy.
+ */
+export function linkedStops(text: YTextValue): string[] {
+  const stops = new Set<string>();
+  for (const op of text.delta as readonly unknown[]) {
+    if (op === null || typeof op !== "object") continue;
+    const { attributes } = op as { attributes?: unknown };
+    if (attributes === null || typeof attributes !== "object") continue;
+    const link = readLink((attributes as { link?: unknown }).link);
+    if (link !== null && "stop" in link) stops.add(link.stop);
+  }
+  return [...stops];
 }
 
 /** The alignment drawn: an unknown one as left. */

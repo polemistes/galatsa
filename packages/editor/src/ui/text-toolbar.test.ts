@@ -98,9 +98,10 @@ describe("the toolbar over the text being edited", () => {
       TEXT_COMMANDS.underline,
       TEXT_COMMANDS.bullets,
       TEXT_COMMANDS.numbers,
+      TEXT_COMMANDS.link,
     ]);
     // Each button has an icon of its own and the shortcut that reaches it.
-    expect(new Set(content.buttons.map((b) => b.icon)).size).toBe(5);
+    expect(new Set(content.buttons.map((b) => b.icon)).size).toBe(6);
     expect(content.buttons.every((b) => b.shortcut !== null)).toBe(true);
     editor.textEdit.end();
     expect(textToolbarContent(editor)).toBeNull();

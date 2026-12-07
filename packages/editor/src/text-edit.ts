@@ -52,7 +52,12 @@ import {
   type TextSelection,
 } from "@galatsa/renderer";
 import * as Y from "yjs";
-import { matchShortcut, type Platform } from "./keymap.ts";
+import {
+  matchShortcut,
+  platformShortcut,
+  type KeyInput,
+  type Platform,
+} from "./keymap.ts";
 import type { EditorScene } from "./scene-source.ts";
 
 /**
@@ -694,12 +699,40 @@ export class TextEditController {
     return this.#host.run(found.command, found.args).ok;
   }
 
+  /**
+   * The command a key runs while a text is edited, by the `textShortcuts`
+   * of the commands of the edited type's extension (docs/adr/0057): these
+   * come before every other binding of the key. Null when no text is
+   * edited or none has the key.
+   */
+  textCommand(key: KeyInput): ContributionId | null {
+    const active = this.#active;
+    if (active === null) return null;
+    const mode = this.#host.services().mode.get();
+    const map = new Map<Shortcut, ContributionId>();
+    for (const command of this.#host.host.commands.list(mode)) {
+      if (!command.id.startsWith(`${active.extension}/`)) continue;
+      for (const raw of command.definition.textShortcuts ?? []) {
+        const shortcut = platformShortcut(raw, this.#host.platform);
+        if (shortcut !== undefined && !map.has(shortcut)) map.set(shortcut, command.id);
+      }
+    }
+    return map.size === 0
+      ? null
+      : (matchShortcut(key, this.#host.platform, map)?.value ?? null);
+  }
+
   /** A key with a modifier, or Escape, from the editing element. */
   #key(key: TextEditKey): boolean {
     const active = this.#active;
     if (active === null) return false;
     if (key.key === "Escape" && !key.ctrlKey && !key.metaKey && !key.altKey) {
       this.end();
+      return true;
+    }
+    const own = this.textCommand(key);
+    if (own !== null) {
+      this.#host.runFromShortcut(own);
       return true;
     }
     const match = matchShortcut(key, this.#host.platform, this.#host.keymap());

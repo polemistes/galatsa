@@ -71,6 +71,8 @@ export const ICONS: { readonly [name: string]: string } = {
   bold: "M7 5h6a3.5 3.5 0 0 1 0 7H7ZM7 12h7a3.5 3.5 0 0 1 0 7H7Z",
   italic: "M10 5h7M7 19h7M14 5l-4 14",
   underline: "M7 4v7a5 5 0 0 0 10 0V4M5 20h14",
+  // Two links of a chain: a link (docs/adr/0057).
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
   bullets: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   numbers:
     "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4.5M3.8 14.6a1.3 1.3 0 0 1 2.4.7c0 1-2.4 2-2.4 3.3h2.6",

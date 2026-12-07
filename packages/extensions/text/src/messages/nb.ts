@@ -58,4 +58,18 @@ export default {
   "duplicate-style.name": "{name} (kopi)",
   "remove-style": "Fjern stilen",
   "remove-style.step": "fjerning av stilen",
+  // Links (docs/adr/0057)
+  link: "Lenke …",
+  "link-panel": "Lenke",
+  "set-link": "Sett lenke",
+  "set-link.step": "lenke",
+  "remove-link": "Fjern lenka",
+  "remove-link.step": "fjerning av lenka",
+  "link.url": "Nettadresse",
+  "link.stop.field": "Bilde",
+  "link.stop": "Bilde",
+  "link.stop.none": "Ingen",
+  "link.stop.unvisited": "Bilde som ingen sti viser",
+  "link.bad-url":
+    "Det er ikke en adresse en lenke kan gå til. Skriv en nettadresse (http eller https) eller en e-postadresse.",
 };
