@@ -377,3 +377,74 @@ test("the style in the toolbar is the caret's paragraph's: several styles in one
   expect(tops[1]! - tops[0]!).toBeCloseTo((64 * 1.2 * 1000) / 24, -1);
   expect(errors).toEqual([]);
 });
+
+test("a right click in the text being edited gives its menu: the clipboard, the styles and the buttons", async ({
+  page,
+  browserName,
+}) => {
+  const errors = await openEmpty(page);
+  const id = await clickBox(page, 300, 300);
+  await page.keyboard.type("Hello world");
+  const menu = page.locator(".galatsa-context-menu");
+  const item = (key: string) => menu.locator(`[data-key='${key}']`);
+  const openMenu = async () => {
+    const box = (await editing(page).boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {
+      button: "right",
+    });
+    await expect(menu).toBeVisible();
+  };
+
+  // Nothing selected: nothing to cut or copy; Body text is checked.
+  await openMenu();
+  await expect(item("cut")).toBeDisabled();
+  await expect(item('style:"body"')).toHaveAttribute("aria-checked", "true");
+  await expect(item('style:"title"')).toHaveAttribute("aria-checked", "false");
+  await expect(item("galatsa.text/bold")).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  // The text has the keys back, and is still edited.
+  await expect(editing(page)).toBeFocused();
+
+  // All of it selected: bold goes on the characters.
+  await page.keyboard.press("ControlOrMeta+a");
+  await openMenu();
+  await expect(item("cut")).toBeEnabled();
+  await item("galatsa.text/bold").click();
+  await expect(menu).toHaveCount(0);
+  await expect
+    .poll(() => delta(page, id))
+    .toEqual([{ insert: "Hello world", attributes: { bold: true } }, { insert: "\n" }]);
+  await expect(editing(page)).toBeFocused();
+
+  // A style: the one paragraph is the whole box, so it is the box's.
+  await openMenu();
+  await expect(item("galatsa.text/bold")).toHaveAttribute("aria-checked", "true");
+  await item('style:"title"').click();
+  await expect.poll(async () => (await boxOf(page, id)).data["style"]).toBe("title");
+  await expect(editing(page)).toBeFocused();
+
+  // Cut takes the selection away, and paste brings it back where the
+  // browser lets the page read the clipboard.
+  if (browserName === "chromium")
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.keyboard.press("ControlOrMeta+a");
+  await openMenu();
+  await item("cut").click();
+  await expect.poll(async () => (await textState(page)).texts[0]!.text).toBe("\n");
+  await expect(editing(page)).toBeFocused();
+  if (browserName === "chromium") {
+    await openMenu();
+    await item("paste").click();
+    await expect
+      .poll(async () => (await textState(page)).texts[0]!.text)
+      .toBe("Hello world\n");
+  }
+  // Shift and a right click give the browser's own menu: not the program's.
+  const box = (await editing(page).boundingBox())!;
+  await page.keyboard.down("Shift");
+  await page.mouse.click(box.x + 5, box.y + 5, { button: "right" });
+  await page.keyboard.up("Shift");
+  await expect(menu).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
