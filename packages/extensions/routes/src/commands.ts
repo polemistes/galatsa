@@ -51,9 +51,15 @@ import {
 import { messageKey, type Label } from "@galatsa/extension-api";
 import {
   defineCommand,
+  documentSettings,
+  elementFacts,
+  fitElementSize,
+  readData,
+  updateElementData,
   type CommandContext,
   type FollowUpArgs,
 } from "@galatsa/extension-api/editing";
+import { readText } from "@galatsa/extension-text/view";
 import type { BundleKey } from "@galatsa/i18n";
 import { jumpTo, type JumpEnvironment } from "./jump.ts";
 import { routesMessages } from "./messages/index.ts";
@@ -80,6 +86,7 @@ import {
   type ScreenFormat,
 } from "./format.ts";
 import { choose, currentChoice } from "./state.ts";
+import { equalizing, scaledTextData, textSizes, type TextSizes } from "./text-sizes.ts";
 
 export { ROUTES_EXTENSION };
 
@@ -116,6 +123,8 @@ export const ROUTES = {
   presentFromHere: `${ROUTES_EXTENSION}/present-from-here`,
   presentWithNotes: `${ROUTES_EXTENSION}/present-with-notes`,
   setScreenFormat: `${ROUTES_EXTENSION}/set-screen-format`,
+  toggleTextSizes: `${ROUTES_EXTENSION}/toggle-text-sizes`,
+  equalizeTextSizes: `${ROUTES_EXTENSION}/equalize-text-sizes`,
 } as const;
 
 /** The toolbar group of the ways to present: the editor's "Present" button and its menu. */
@@ -126,6 +135,12 @@ export const ROUTES_PANEL = `${ROUTES_EXTENSION}/routes`;
 
 /** The id of the chosen slide's panel, in the properties column. */
 export const STOP_PANEL = `${ROUTES_EXTENSION}/slide`;
+
+/** The panel "Text sizes" (docs/adr/0061), in the properties column while open. */
+export const TEXT_SIZES_PANEL = `${ROUTES_EXTENSION}/text-sizes`;
+
+/** How large the selected text is on the screen, under its properties (docs/adr/0061). */
+export const SCREEN_SIZE_PANEL = `${ROUTES_EXTENSION}/screen-size`;
 
 /** A frame stop shows the frame with this margin, as a share of its larger side. */
 export const FRAME_STOP_PADDING = defaultElementPadding(FRAME_TYPE);
@@ -1281,6 +1296,76 @@ const setScreenFormat = defineCommand<ScreenFormatArgs, void>({
   },
 });
 
+const toggleTextSizes = defineCommand<unknown, void>({
+  name: "toggle-text-sizes",
+  label: label("toggle-text-sizes"),
+  undoable: false,
+  active: (ctx) => ctx.services.panels.isOpen(TEXT_SIZES_PANEL),
+  execute(ctx) {
+    const panels = ctx.services.panels;
+    if (panels.isOpen(TEXT_SIZES_PANEL)) panels.close(TEXT_SIZES_PANEL);
+    else panels.open(TEXT_SIZES_PANEL);
+  },
+});
+
+/** The sizes of the texts of a route (the one shown, without `route`) now. */
+export function routeTextSizes(ctx: CommandContext, route?: unknown): TextSizes {
+  const sr = readRoutes(ctx.doc);
+  const chosen = isLiveRoute(sr, route) ? route : currentChoice(ctx.doc, sr).route;
+  return textSizes(
+    ctx.doc,
+    sr,
+    chosen,
+    aspectOf(screenFormatOf(ctx.doc)),
+    new Resolver(yLookup(ctx.doc)),
+  );
+}
+
+/** The changes "Make equal" makes to a route's texts now, those it can write. */
+function equalizeChanges(
+  ctx: CommandContext,
+  args: unknown,
+): { id: ElementId; data: { fontSize: number } | { scale: number } }[] {
+  const route = isRecord(args) ? args.route : undefined;
+  const settings = documentSettings(ctx);
+  const out: { id: ElementId; data: { fontSize: number } | { scale: number } }[] = [];
+  for (const change of equalizing(routeTextSizes(ctx, route)).changes) {
+    if (!ctx.extensions.capabilities(elementFacts(ctx, change.id)).editContent) continue;
+    const model = readText(readData(ctx, change.id), () => {}, settings);
+    const data = scaledTextData(model, change.factor);
+    if (data !== null) out.push({ id: change.id, data });
+  }
+  return out;
+}
+
+export interface EqualizeArgs {
+  /** Without it, the route shown. */
+  readonly route?: RouteId;
+}
+
+/**
+ * "Make equal" (docs/adr/0061): every text of the route whose style is seen
+ * at another size than the style's usual size gets it, where it is seen
+ * largest; its own size where it sets one, else its scale. One undo step.
+ */
+const equalizeTextSizes = defineCommand<EqualizeArgs | undefined, number>({
+  name: "equalize-text-sizes",
+  label: label("equalize-text-sizes"),
+  undoLabel: label("equalize-text-sizes.step"),
+  description: label("equalize-text-sizes.description"),
+  enabled: (ctx, args) =>
+    (args === undefined || (isRecord(args) && optionalString(args.route))) &&
+    equalizeChanges(ctx, args).length > 0,
+  execute(ctx, args) {
+    const changes = equalizeChanges(ctx, args);
+    for (const { id, data } of changes) {
+      updateElementData(ctx, id, data);
+      fitElementSize(ctx, id);
+    }
+    return changes.length;
+  },
+});
+
 const togglePanel = defineCommand<unknown, void>({
   name: "toggle-panel",
   label: label("toggle-panel"),
@@ -1330,6 +1415,8 @@ export const routesCommands = [
   presentFromHere,
   presentWithNotes,
   setScreenFormat,
+  toggleTextSizes,
+  equalizeTextSizes,
 ];
 
 /** The commands by id, so the panel can ask whether one would run (as a menu greys out entries). */

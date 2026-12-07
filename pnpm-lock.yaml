@@ -745,6 +745,9 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../../extension-api
+      '@galatsa/extension-text':
+        specifier: workspace:*
+        version: link:../text
       '@galatsa/extension-transitions':
         specifier: workspace:*
         version: link:../transitions
@@ -767,9 +770,6 @@ importers:
       '@galatsa/extension-select':
         specifier: workspace:*
         version: link:../select
-      '@galatsa/extension-text':
-        specifier: workspace:*
-        version: link:../text
       '@galatsa/player':
         specifier: workspace:*
         version: link:../../player

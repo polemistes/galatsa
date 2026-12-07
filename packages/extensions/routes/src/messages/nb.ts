@@ -143,4 +143,31 @@ export default {
   builds: "Vises ett om gangen",
   "builds.hint":
     "Alt+Pil opp og Alt+Pil ned flytter elementet i rekkefølgen, Delete tar det ut av lista.",
+
+  // Tekststørrelser på skjermen (docs/adr/0061).
+  "toggle-text-sizes": "Tekststørrelser",
+  "text-sizes": "Tekststørrelser",
+  "text-sizes.intro":
+    "Hvor store tekstene blir på skjermen i bildene i stien, regnet om til punkt i PowerPoint.",
+  "text-sizes.no-route": "Lag en sti, så vises tekststørrelsene her.",
+  "text-sizes.none": "Ingen tekst vises i bildene i stien.",
+  "text-sizes.usual": "Vanlig størrelse {points} pt",
+  "text-sizes.differing":
+    "{count, plural, one {# tekst har en annen størrelse} other {# tekster har en annen størrelse}}",
+  "text-sizes.all-same": "Alle like",
+  "text-sizes.points": "{points} pt",
+  "text-sizes.differs": "Annen størrelse enn de andre tekstene med samme stil",
+  "text-sizes.smaller": "Teksten vises større i et annet bilde, så den sammenlignes der",
+  "text-sizes.show": "Gå til bilde {n} og velg teksten",
+  "text-sizes.left":
+    "{count, plural, one {# tekst blir ikke endret: stilene i den trenger ulik endring.} other {# tekster blir ikke endret: stilene i dem trenger ulik endring.}}",
+  "equalize-text-sizes": "Gjør lik",
+  "equalize-text-sizes.step": "like tekststørrelser",
+  "equalize-text-sizes.description":
+    "Gir de merkede tekstene den vanlige størrelsen for stilen sin, der de vises størst",
+  "screen-size": "På skjermen",
+  "screen-size.intro": "Som punkt i PowerPoint, i bildene i stien:",
+  "screen-size.row": "Bilde {n}",
+  "screen-size.not-shown": "Teksten vises ikke i noe bilde i stien.",
+  "screen-size.usual": "Andre tekster med stilen {style}: {points} pt",
 };
