@@ -225,6 +225,16 @@ export interface PointerInput {
   readonly pointerType: "mouse" | "pen" | "touch";
   readonly button: number;
   readonly pressure: number;
+  /**
+   * The positions the pointer passed since the last move, oldest first,
+   * without this one (the browser's coalesced events), in CSS pixels of
+   * the drawing area, as `x` and `y`.
+   */
+  readonly coalesced?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly pressure: number;
+  }[];
   readonly shiftKey: boolean;
   readonly altKey: boolean;
   readonly ctrlKey: boolean;
@@ -1139,6 +1149,18 @@ export class Editor {
     const screen = { x: e.x, y: e.y };
     const world = this.screenToWorld(screen);
     this.#view.notePointer(screen, world);
+    const samples =
+      e.coalesced !== undefined && e.coalesced.length > 0
+        ? e.coalesced.map((c) => {
+            const at = { x: c.x, y: c.y };
+            return {
+              screen: at,
+              world: this.screenToWorld(at),
+              local: this.#view.pointAt(at),
+              pressure: c.pressure,
+            };
+          })
+        : undefined;
     return {
       screen,
       world,
@@ -1147,6 +1169,7 @@ export class Editor {
       button: e.button,
       pressure: e.pressure,
       modifiers: this.#modifiers(e),
+      ...(samples !== undefined ? { samples } : {}),
     };
   }
 

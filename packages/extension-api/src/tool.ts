@@ -47,6 +47,24 @@ export interface ToolPointerEvent {
   /** 0 to 1; 0.5 for devices without pressure. */
   readonly pressure: number;
   readonly modifiers: Modifiers;
+  /**
+   * Since 1.37. The positions the pointer passed since the last event the
+   * tool was given, oldest first, without this one: a browser gives one
+   * move event per frame and folds the others into it (coalesced events),
+   * so a fast stroke of a pen has gaps without them (docs/adr/0062). A tool
+   * that draws a line through every position reads them; others need not.
+   * Absent or empty when there were none.
+   */
+  readonly samples?: readonly ToolPointerSample[];
+}
+
+/** Since 1.37. A position the pointer passed between two events (`ToolPointerEvent.samples`). */
+export interface ToolPointerSample {
+  readonly screen: Point;
+  readonly world: Point;
+  /** As `ToolPointerEvent.local`. */
+  readonly local?: SpacePoint;
+  readonly pressure: number;
 }
 
 /** A point in the local space of a container (or the root, `space` null). */
