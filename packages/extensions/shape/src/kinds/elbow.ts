@@ -113,6 +113,9 @@ export const elbow = defineShapeKind({
   kind: "elbow",
   label: shapeLabel("kind.elbow"),
   shortcut: "j",
+  // Advanced mode only, so that quick mode's toolbar keeps its width
+  // (docs/adr/0063).
+  quick: false,
   closed: false,
   drawing: "line",
   join: "miter",

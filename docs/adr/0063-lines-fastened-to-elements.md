@@ -62,7 +62,7 @@ A line that becomes another kind drawn from point to point keeps its ends where 
 - Let go within 10 screen pixels of the middle of a side, the end is fastened there; elsewhere on the element, to the middle of the side facing the other end, which may change as things move. Any point of the box (`fromAt`) is in the format, for an importer, but not offered with the mouse.
 - Moving a line on its own lets go of what it is fastened to, as in presentation programs; moving it with what it is fastened to keeps it fastened.
 - A line's handles are its two ends only: no box, no rotation handle. A line is turned and lengthened by its ends.
-- The right-angle line has the key J and the arrow's heads; its direction and the place of its bend are fields in advanced mode.
+- The right-angle line has the key J and the arrow's heads; its direction and the place of its bend are fields in advanced mode. Its drawing tool is in advanced mode only, so that quick mode's toolbar is no wider (with one more button, Settings went into the toolbar's More menu at 1280 pixels); lines and arrows are fastened in quick mode too.
 - What an end is fastened to cannot be seen in the properties panel. The marking shows while an end is dragged.
 
 ## Known limitations
