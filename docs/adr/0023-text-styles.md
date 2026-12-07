@@ -19,7 +19,7 @@ A text box uses one style and stores only what the user set over it:
 | Key          | Value                                               | Missing or null       |
 | ------------ | --------------------------------------------------- | --------------------- |
 | `text`       | Shared rich text (`Y.Text`), as in 0011             | empty                 |
-| `style`      | `title`, `subtitle` or `body`                       | `"body"`              |
+| `style`      | `title`, `subtitle`, `body` or one of the user's    | `"body"`              |
 | `scale`      | The style's size is multiplied by it; above 0       | `1`                   |
 | `fontFamily` | `sans`, `serif`, `mono`                             | the style's           |
 | `fontSize`   | Font size in world units, above 0, at most 2⁴⁶      | the style's × `scale` |
@@ -98,7 +98,7 @@ These were decided by Claude, not by the users, and can be changed when they hav
 - **The style's panel** writes a colour once it is let go; it shows no preview while a colour is dragged in the picker, as the properties of elements do.
 - **Sizes in the panel** are the style's at scale 1; a text made zoomed in shows a smaller size in its own properties.
 - **A change of a style lays out every text of the style** in the command, to fit their heights; the drawing after it uses those layouts. Measured with 500 texts, 250 of them titles, on a machine with other work (headless, the development page): a change of the title's size took 74–76 ms in Chromium and 99–110 ms in Firefox, and the two frames after it 14–17 ms (Chromium) and 22–23 ms (Firefox; 120 ms the first time); a change of its colour 6–10 ms with frames of 23–27 ms; of its alignment 6–8 ms, with frames of 59–78 ms, since the lines stand elsewhere and are laid out again when drawn. Two frames with no change took 15–32 ms.
-- **Custom styles**, more than three, columns and links are later work.
+- **Styles of the user's own**, a style per paragraph, and links came in [0057](0057-text-styles-and-links.md), which also put the three style panels into one. Columns were left out.
 
 ## Tests
 

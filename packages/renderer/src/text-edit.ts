@@ -103,7 +103,7 @@ export interface TextEditOptions {
   /** The browser asked for bold, italic or underline (a shortcut the page did not see as a key). */
   onFormat?(kind: "bold" | "italic" | "underline"): void;
   /**
-   * A right click in the text (or the menu key), at a point of the page
+   * A right click in the text, at a point of the page
    * (client pixels): true where the program shows a menu of its own, in
    * place of the browser's. With Shift held the browser's is shown.
    */
