@@ -47,6 +47,7 @@ import { macMenuReady } from "./integration.ts";
 import { useFilePickers } from "@galatsa/storage";
 import { checkBackendContract } from "@galatsa/storage/testing";
 import { writeZip } from "@galatsa/format";
+import { probeMedia } from "@galatsa/renderer";
 import { desktopBackend, pathTarget } from "./platform.ts";
 
 /**
@@ -667,7 +668,19 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
     } catch {
       state = editor.media.state(id) ?? "none";
     }
-    const found: Record<string, unknown> = { state, stills };
+    // What the probe finds by itself, so that a missing still picture
+    // says where it stopped.
+    const probed = await probeMedia(new Blob([bytes], { type: video.type }));
+    const found: Record<string, unknown> = {
+      state,
+      stills,
+      probe: {
+        playable: probed.playable,
+        width: probed.width ?? null,
+        height: probed.height ?? null,
+        still: probed.still?.size ?? null,
+      },
+    };
     if (state === "paused") {
       editor.services.selection.set([id]);
       const frames = editor.renderer.stats.frames;

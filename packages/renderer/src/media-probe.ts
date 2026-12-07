@@ -41,6 +41,7 @@ export async function probeMedia(
   const el = doc.createElement(video ? "video" : "audio");
   el.muted = true;
   el.preload = "auto";
+  if (el instanceof HTMLVideoElement) el.playsInline = true;
   const url = URL.createObjectURL(blob);
   const timeout = options.timeoutMs ?? PROBE_TIMEOUT_MS;
   /** Waits for one of `events`, or fails on an error or the time running out. */
@@ -63,6 +64,17 @@ export async function probeMedia(
     const opened = until(["loadeddata"]);
     el.src = url;
     await opened;
+  } catch {
+    release(el, url);
+    return { playable: false };
+  }
+  // From here on the file plays: what goes wrong only costs the still
+  // picture or the size.
+  try {
+    // A video can give its first data before its picture's size (WebM in
+    // WebKit on macOS, it seems). One with no picture at all (a WebM of
+    // sound only) waits the whole time.
+    if (el instanceof HTMLVideoElement) await sized(el, SIZE_WAIT_MS);
     const duration = Number.isFinite(el.duration) ? el.duration : undefined;
     if (
       !(el instanceof HTMLVideoElement) ||
@@ -100,14 +112,34 @@ export async function probeMedia(
     );
     return still === null ? base : { ...base, still };
   } catch {
-    return { playable: false };
+    return {
+      playable: true,
+      ...(Number.isFinite(el.duration) ? { duration: el.duration } : {}),
+    };
   } finally {
-    el.removeAttribute("src");
-    try {
-      el.load();
-    } catch {
-      // Let go of anyway.
-    }
-    URL.revokeObjectURL(url);
+    release(el, url);
   }
+}
+
+/** How long a video that plays may take to give its picture's size. */
+const SIZE_WAIT_MS = 3_000;
+
+/** Waits until a video knows its picture's size and has it, or the time runs out. */
+async function sized(el: HTMLVideoElement, ms: number): Promise<void> {
+  const end = Date.now() + ms;
+  while (!(el.videoWidth > 0 && el.videoHeight > 0 && el.readyState >= 2)) {
+    if (Date.now() >= end || el.error !== null) return;
+    await new Promise((done) => setTimeout(done, 50));
+  }
+}
+
+/** Lets go of a media element and its file. */
+function release(el: HTMLMediaElement, url: string): void {
+  el.removeAttribute("src");
+  try {
+    el.load();
+  } catch {
+    // Let go of anyway.
+  }
+  URL.revokeObjectURL(url);
 }
