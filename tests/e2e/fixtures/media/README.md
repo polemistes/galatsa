@@ -3,13 +3,15 @@
 Made for the tests with FFmpeg from its own test sources (a test picture and a
 sine tone), so they are ours (GPL-3.0-or-later, as the rest of the tests):
 
-    ffmpeg -f lavfi -i "testsrc2=size=320x180:rate=30:duration=2" -f lavfi -i "sine=frequency=440:duration=2" -c:v libvpx -b:v 120k -c:a libopus -b:a 24k -shortest clip.webm
+    ffmpeg -f lavfi -i "testsrc2=size=640x360:rate=30:duration=2" -f lavfi -i "sine=frequency=440:duration=2" -c:v libvpx -b:v 150k -c:a libopus -b:a 24k -shortest clip.webm
     ffmpeg -f lavfi -i "testsrc2=size=320x180:rate=30:duration=2" -f lavfi -i "sine=frequency=440:duration=2" -c:v libx264 -pix_fmt yuv420p -profile:v baseline -b:v 120k -c:a aac -b:a 24k -movflags +faststart -shortest clip.mp4
     ffmpeg -f lavfi -i "sine=frequency=660:duration=2" -c:a libopus -b:a 24k tone.ogg
     ffmpeg -f lavfi -i "sine=frequency=660:duration=2" -c:a libmp3lame -b:a 32k tone.mp3
     ffmpeg -f lavfi -i "sine=frequency=660:duration=1" -ar 8000 -ac 1 -c:a pcm_u8 tone.wav
 
-- `clip.webm`: VP8 and Opus, which every engine the tests run in plays.
+- `clip.webm`: VP8 and Opus, which every engine the tests run in plays; 640 by
+  360, so that it gets a still picture (a reduced version is made from a long
+  side of 384 pixels, as for images).
 - `clip.mp4`: H.264 and AAC, which the Chromium of the tests does not play
   (it is built without them), so it shows the message for a format this
   machine cannot play.

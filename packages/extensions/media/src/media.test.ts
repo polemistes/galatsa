@@ -417,8 +417,8 @@ describe("the headers of real files", () => {
     expect(mediaFacts(fixture("clip.webm"))).toEqual({
       kind: "video",
       mediaType: "video/webm",
-      width: 320,
-      height: 180,
+      width: 640,
+      height: 360,
       format: "WebM (VP8)",
       everywhere: false,
     });

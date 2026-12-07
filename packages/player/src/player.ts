@@ -109,6 +109,8 @@ export interface MountedPlayer {
   readonly element: HTMLElement;
   readonly presentation: Presentation;
   readonly stage: Stage;
+  /** The videos and sounds on the stage; null without `PlayerOptions.media`. */
+  readonly media: MediaPlayers | null;
   /** Ends the presentation and removes it from the page. */
   exit(): void;
 }
@@ -1357,5 +1359,5 @@ function start(
   root.focus({ preventScroll: true });
   kick();
 
-  return { element: root, presentation, stage, exit };
+  return { element: root, presentation, stage, media, exit };
 }
