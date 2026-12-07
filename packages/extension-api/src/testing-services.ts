@@ -300,6 +300,13 @@ export function createTestServices(
         return true;
       },
     },
+    // Nothing plays in tests of commands.
+    media: {
+      state: () => undefined,
+      toggle: () => {},
+      stop: () => {},
+      subscribe: () => () => {},
+    },
     // The message's key, with its values, as the test messages are read.
     language: {
       locale: () => initial.locale ?? "en",

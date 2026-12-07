@@ -40,6 +40,7 @@
     "@galatsa/extension-chart": "workspace:*",
     "@galatsa/extension-freehand": "workspace:*",
     "@galatsa/extension-image": "workspace:*",
+    "@galatsa/extension-media": "workspace:*",
     "@galatsa/extension-shape": "workspace:*",
     "@galatsa/extension-table": "workspace:*",
     "@galatsa/extension-text": "workspace:*",

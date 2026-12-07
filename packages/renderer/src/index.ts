@@ -33,6 +33,14 @@ export {
   imageBudgetFor,
 } from "./images.ts";
 export {
+  type MediaFrame,
+  type MediaFrames,
+  type MediaPlayersOptions,
+  type MediaSource,
+  MediaPlayers,
+  MediaUrls,
+} from "./media.ts";
+export {
   type MadePreview,
   type PreviewOptions,
   type ReduceOptions,

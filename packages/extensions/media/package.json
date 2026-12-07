@@ -1,0 +1,39 @@
+{
+  "name": "@galatsa/extension-media",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in media extension: video and sound elements that refer to assets, import of video and sound files, playing on the canvas and in a presentation",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./view": {
+      "@galatsa/source": "./src/view.ts",
+      "types": "./dist/view.d.ts",
+      "default": "./dist/view.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@galatsa/core": "workspace:*",
+    "@galatsa/extension-api": "workspace:*",
+    "@galatsa/i18n": "workspace:*",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "vitest": "catalog:"
+  },
+  "sideEffects": false
+}

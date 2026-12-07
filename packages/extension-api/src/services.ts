@@ -16,7 +16,7 @@ import type {
   RouteId,
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
-import type { TextContent, TextStyle } from "./draw.ts";
+import type { MediaState, TextContent, TextStyle } from "./draw.ts";
 import type { ContributionId, ExtensionId, Label, Mode } from "./ids.ts";
 import type { ExportScopeKind, ImportContext, Notice } from "./transfer.ts";
 import type { MotionPreference } from "./transition.ts";
@@ -476,6 +476,23 @@ export interface ImportService {
 }
 
 /**
+ * Since 1.39. The videos and sounds on the editor's canvas
+ * (docs/adr/0064-video-and-sound.md). They play only when the user asks: a
+ * click on the play button, or the command. Nothing here writes to the
+ * document.
+ */
+export interface MediaService {
+  /** Where an element's media stands; undefined until it has been drawn. */
+  state(id: ElementId): MediaState | undefined;
+  /** Plays it if it does not play, pauses it if it does. */
+  toggle(id: ElementId): void;
+  /** Stops it and shows its still picture. */
+  stop(id: ElementId): void;
+  /** Called when the state of one changes. Returns how to stop. */
+  subscribe(listener: () => void): () => void;
+}
+
+/**
  * The editor's services. An open interface: the editor may add more by
  * declaration merging,
  *
@@ -509,6 +526,8 @@ export interface EditorServices {
   readonly language: LanguageService;
   /** Since 1.32. */
   readonly imports: ImportService;
+  /** Since 1.39. */
+  readonly media: MediaService;
 }
 
 /**

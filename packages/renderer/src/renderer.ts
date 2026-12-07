@@ -42,6 +42,7 @@ import {
   type LinkArea,
 } from "./draw-context.ts";
 import { ImageCache, type ImageCacheOptions, type ImageSource } from "./images.ts";
+import type { MediaFrames } from "./media.ts";
 import { paintScreen } from "./paint.ts";
 import { RecordedPath, paintPath } from "./path.ts";
 import type { SceneAssets, SceneSource } from "./scene.ts";
@@ -138,6 +139,11 @@ export interface RendererOptions {
   readonly imageOptions?: Omit<ImageCacheOptions, "onChange">;
   /** Natural pixel sizes of image assets (the document's asset descriptions). */
   readonly assets?: SceneAssets;
+  /**
+   * The videos and sounds of the screen (docs/adr/0064). Without it, videos
+   * show their still picture. Frames on screen only, never `renderRegion`.
+   */
+  readonly media?: MediaFrames;
   /** Looks up text that elements draw themselves (placeholders, "missing image"). */
   readonly t?: (label: Label, values?: MessageValues) => string;
   /**
@@ -523,6 +529,8 @@ export class CanvasRenderer {
     };
     const images = this.#images;
     images?.beginFrame();
+    const media = target.screen === true ? this.#options.media : undefined;
+    media?.beginFrame();
     const settings = this.#settings;
     const assets = this.#options.assets;
     // The screen's links are those of its last frame (linkAt).
@@ -541,6 +549,7 @@ export class CanvasRenderer {
         textEngine: this.#engine(),
         t: (label, values) => this.#options.t?.(label, values) ?? label,
         ...(target.screen === true ? { links } : {}),
+        ...(media !== undefined ? { media } : {}),
       },
       counters,
     );
@@ -650,6 +659,7 @@ export class CanvasRenderer {
       }
     }
     images?.endFrame();
+    media?.endFrame();
     state.identity();
     stats.fillText = counters.fillText;
     stats.textBars = counters.textBars;

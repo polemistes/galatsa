@@ -30,6 +30,7 @@ import type {
   GuideService,
   ImportService,
   LanguageService,
+  MediaService,
   MotionPreference,
   PartSelection,
   PresentationRequest,
@@ -93,6 +94,8 @@ export interface ServiceHost {
   readonly settings: UserSettingsService;
   /** The program's language (since 1.28). */
   readonly language: LanguageService;
+  /** The videos and sounds of the canvas (since 1.39, docs/adr/0064). */
+  readonly media: MediaService;
   /** The user's own guides and the grid that elements snap to (docs/adr/0060). */
   readonly rulers?: Pick<GuideService, "lines" | "grid">;
 }
@@ -344,6 +347,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
     tools: host.tools,
     settings: host.settings,
     language: host.language,
+    media: host.media,
     // The program's setting (user-settings.ts), switched by the command of
     // the editor's canvas extension (background.ts), read by every tool.
     guides: {
