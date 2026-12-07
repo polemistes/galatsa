@@ -94,7 +94,10 @@ function readInsert(args: unknown): InsertStrokeArgs | null {
   for (let i = 2; i < points.length; i += 3)
     if (points[i]! < 0 || points[i]! > 1) return null;
   if (!isColorValue(color) || checkedValue("width", width) === null) return null;
-  if (checkedValue("kind", kind) === null || checkedValue("smoothing", smoothing) === null)
+  if (
+    checkedValue("kind", kind) === null ||
+    checkedValue("smoothing", smoothing) === null
+  )
     return null;
   return args as unknown as InsertStrokeArgs;
 }
@@ -169,7 +172,9 @@ const erase = defineCommand<unknown, void>({
     if (ids === null) throw new Error("Invalid erase arguments");
     deleteElements(ctx.doc, ids);
     const r = resolve(ctx);
-    ctx.services.selection.set(ctx.services.selection.get().filter((id) => !r.isGone(id)));
+    ctx.services.selection.set(
+      ctx.services.selection.get().filter((id) => !r.isGone(id)),
+    );
   },
 });
 
@@ -282,28 +287,27 @@ const TOOL_FIELDS: readonly FieldDefinition<CommandContext>[] = [
     label: freehandLabel("color"),
     quick: true,
     control: { kind: "color" },
-    get: (ctx) => toolOptions(ctx.services.settings, currentDrawingTool(ctx) ?? "pen").color,
+    get: (ctx) =>
+      toolOptions(ctx.services.settings, currentDrawingTool(ctx) ?? "pen").color,
     applies: (ctx) => currentDrawingTool(ctx) !== "eraser",
     command: FREEHAND_COMMANDS.setToolOption,
   },
   // Each tool's own three widths.
-  ...DRAWING_TOOLS.map(
-    (tool): FieldDefinition<CommandContext> => ({
-      key: `size.${tool}`,
-      label: freehandLabel("size"),
-      quick: true,
-      control: {
-        kind: "select",
-        options: SIZES[tool].map((value, i) => ({
-          value,
-          label: freehandLabel(SIZE_LABELS[i]!),
-        })),
-      },
-      get: (ctx) => toolOptions(ctx.services.settings, tool).width,
-      applies: (ctx) => currentDrawingTool(ctx) === tool,
-      command: FREEHAND_COMMANDS.setToolOption,
-    }),
-  ),
+  ...DRAWING_TOOLS.map((tool): FieldDefinition<CommandContext> => ({
+    key: `size.${tool}`,
+    label: freehandLabel("size"),
+    quick: true,
+    control: {
+      kind: "select",
+      options: SIZES[tool].map((value, i) => ({
+        value,
+        label: freehandLabel(SIZE_LABELS[i]!),
+      })),
+    },
+    get: (ctx) => toolOptions(ctx.services.settings, tool).width,
+    applies: (ctx) => currentDrawingTool(ctx) === tool,
+    command: FREEHAND_COMMANDS.setToolOption,
+  })),
   {
     key: "width",
     label: freehandLabel("width"),
@@ -314,7 +318,8 @@ const TOOL_FIELDS: readonly FieldDefinition<CommandContext>[] = [
       step: 0.5,
       unit: freehandLabel("width.unit"),
     },
-    get: (ctx) => toolOptions(ctx.services.settings, currentDrawingTool(ctx) ?? "pen").width,
+    get: (ctx) =>
+      toolOptions(ctx.services.settings, currentDrawingTool(ctx) ?? "pen").width,
     command: FREEHAND_COMMANDS.setToolOption,
   },
   {
@@ -360,4 +365,3 @@ export const freehandExtension: EditExtension = defineEditExtension({
     ],
   },
 });
-

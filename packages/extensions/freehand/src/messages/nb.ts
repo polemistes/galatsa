@@ -6,7 +6,8 @@
 export default {
   stroke: "Strøk",
   pen: "Penn",
-  "pen.description": "Tegn for hånd. En penn på et tegnebrett tegner; en finger flytter da lerretet",
+  "pen.description":
+    "Tegn for hånd. En penn på et tegnebrett tegner; en finger flytter da lerretet",
   highlighter: "Utheving",
   "highlighter.description": "Tegn en gjennomsiktig strek over det som skal tre fram",
   eraser: "Viskelær",

@@ -132,7 +132,11 @@ describe("PointerTracker", () => {
     expect(kinds(t.down(finger(8), true))).toEqual([]);
     expect(t.active).toBe(3);
     // A pen was seen, so the finger drags the canvas (docs/adr/0062).
-    expect(kinds(t.down(finger(9), false))).toEqual(["release", "tool-cancel", "capture"]);
+    expect(kinds(t.down(finger(9), false))).toEqual([
+      "release",
+      "tool-cancel",
+      "capture",
+    ]);
     expect(t.active).toBe(9);
   });
 

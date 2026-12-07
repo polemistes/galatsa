@@ -72,7 +72,9 @@ export function toolOptions(
         : DEFAULT_COLOR,
     width: isWidthPx(width) ? width : SIZES[tool][DEFAULT_SIZE],
     smoothing:
-      finite(smoothing) && smoothing >= 0 && smoothing <= 1 ? smoothing : DEFAULT_SMOOTHING,
+      finite(smoothing) && smoothing >= 0 && smoothing <= 1
+        ? smoothing
+        : DEFAULT_SMOOTHING,
     pressure: settings.get(PRESSURE_SETTING) !== false,
   };
 }

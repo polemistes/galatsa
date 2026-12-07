@@ -119,7 +119,8 @@ function resample(line: Line, step: number): Line {
   const { xs, ys, rs } = line;
   const n = xs.length;
   let length = 0;
-  for (let i = 1; i < n; i++) length += Math.hypot(xs[i]! - xs[i - 1]!, ys[i]! - ys[i - 1]!);
+  for (let i = 1; i < n; i++)
+    length += Math.hypot(xs[i]! - xs[i - 1]!, ys[i]! - ys[i - 1]!);
   const count = Math.max(2, Math.ceil(length / step) + 1);
   const spacing = length / (count - 1);
   const out = lineOf(count);
@@ -161,7 +162,8 @@ export function smoothLine(line: Line, sigma: number): Line {
   const m = even.xs.length;
   const reach = Math.max(1, Math.ceil((3 * sigma) / step));
   const weights = new Float64Array(reach + 1);
-  for (let j = 0; j <= reach; j++) weights[j] = Math.exp(-((j * step) ** 2) / (2 * sigma * sigma));
+  for (let j = 0; j <= reach; j++)
+    weights[j] = Math.exp(-((j * step) ** 2) / (2 * sigma * sigma));
   const out = lineOf(m);
   for (let i = 0; i < m; i++) {
     const k = Math.min(reach, i, m - 1 - i);
@@ -292,7 +294,8 @@ function toSegment(
 export function lineHit(line: Line, point: Point, tolerance: number): boolean {
   const { xs, ys, rs } = line;
   const n = xs.length;
-  if (n === 1) return Math.hypot(point.x - xs[0]!, point.y - ys[0]!) <= rs[0]! + tolerance;
+  if (n === 1)
+    return Math.hypot(point.x - xs[0]!, point.y - ys[0]!) <= rs[0]! + tolerance;
   for (let i = 1; i < n; i++) {
     const { d, t } = toSegment(point.x, point.y, xs[i - 1]!, ys[i - 1]!, xs[i]!, ys[i]!);
     if (d <= rs[i - 1]! + t * (rs[i]! - rs[i - 1]!) + tolerance) return true;
@@ -319,7 +322,10 @@ export function segmentDistance(a: Point, b: Point, c: Point, d: Point): number 
   const d2 = cross(a, b, d);
   const d3 = cross(c, d, a);
   const d4 = cross(c, d, b);
-  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0)))
+  if (
+    ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
+    ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
+  )
     return 0;
   return Math.min(
     toSegment(a.x, a.y, c.x, c.y, d.x, d.y).d,
@@ -405,7 +411,11 @@ function bandsPath(ctx: DrawContext, line: Line): Path {
         const qx = x + r * rx;
         const qy = y + r * ry;
         const area =
-          (ax * by - bx * ay) + (bx * cy - cx * by) + (cx * qy - qx * cy) + (qx * ay - ax * qy);
+          ax * by -
+          bx * ay +
+          (bx * cy - cx * by) +
+          (cx * qy - qx * cy) +
+          (qx * ay - ax * qy);
         if (area >= 0) {
           path.moveTo(ax, ay);
           path.lineTo(bx, by);
@@ -490,7 +500,10 @@ const PRESSURE_DECIMALS = 1e3;
  * with the ink in it (`radius`: the largest radius of the line), and its
  * points as fractions of that box. Null for no points.
  */
-export function fitStroke(points: readonly number[], radius: number): FittedStroke | null {
+export function fitStroke(
+  points: readonly number[],
+  radius: number,
+): FittedStroke | null {
   const n = Math.floor(points.length / POINT_VALUES);
   if (n === 0 || n > MAX_POINTS) return null;
   let x0 = Infinity;
@@ -513,12 +526,14 @@ export function fitStroke(points: readonly number[], radius: number): FittedStro
   if (!(w > 0) || !(h > 0) || !Number.isFinite(w) || !Number.isFinite(h)) return null;
   const out = new Array<number>(n * POINT_VALUES);
   for (let i = 0; i < n; i++) {
-    out[i * POINT_VALUES] = Math.round(((points[i * POINT_VALUES]! - x) / w) * DECIMALS) / DECIMALS;
+    out[i * POINT_VALUES] =
+      Math.round(((points[i * POINT_VALUES]! - x) / w) * DECIMALS) / DECIMALS;
     out[i * POINT_VALUES + 1] =
       Math.round(((points[i * POINT_VALUES + 1]! - y) / h) * DECIMALS) / DECIMALS;
     out[i * POINT_VALUES + 2] =
-      Math.round(Math.min(1, Math.max(0, points[i * POINT_VALUES + 2]!)) * PRESSURE_DECIMALS) /
-      PRESSURE_DECIMALS;
+      Math.round(
+        Math.min(1, Math.max(0, points[i * POINT_VALUES + 2]!)) * PRESSURE_DECIMALS,
+      ) / PRESSURE_DECIMALS;
   }
   return { x, y, w, h, points: out };
 }

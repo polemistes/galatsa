@@ -65,7 +65,8 @@ export interface StrokeModel {
 }
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+const clamp = (v: number, lo: number, hi: number): number =>
+  Math.min(hi, Math.max(lo, v));
 
 /** True if `value` is a list of points as `points` stores them, of at least one point. */
 export function isPoints(value: unknown): value is number[] {

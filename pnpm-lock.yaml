@@ -296,6 +296,9 @@ importers:
       '@galatsa/extension-export-pdf':
         specifier: workspace:*
         version: link:../../packages/extensions/export-pdf
+      '@galatsa/extension-freehand':
+        specifier: workspace:*
+        version: link:../../packages/extensions/freehand
       '@galatsa/extension-image':
         specifier: workspace:*
         version: link:../../packages/extensions/image
@@ -1022,6 +1025,9 @@ importers:
       '@galatsa/extension-chart':
         specifier: workspace:*
         version: link:../extensions/chart
+      '@galatsa/extension-freehand':
+        specifier: workspace:*
+        version: link:../extensions/freehand
       '@galatsa/extension-image':
         specifier: workspace:*
         version: link:../extensions/image

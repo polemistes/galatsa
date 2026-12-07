@@ -8,7 +8,8 @@ import type nb from "./nb.ts";
 export default {
   stroke: "Stroke",
   pen: "Pen",
-  "pen.description": "Draw by hand. A pen on a tablet draws; a finger then moves the canvas",
+  "pen.description":
+    "Draw by hand. A pen on a tablet draws; a finger then moves the canvas",
   highlighter: "Highlighter",
   "highlighter.description": "Draw a see-through line over what is to stand out",
   eraser: "Eraser",

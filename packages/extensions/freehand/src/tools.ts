@@ -212,7 +212,9 @@ export function drawingTool(
             style.smoothing,
           );
           const scene = session.environment().services.scene;
-          contextIn(ctx, inSpace, scene, parent, (c) => drawLine(c, line, style.color, kind));
+          contextIn(ctx, inSpace, scene, parent, (c) =>
+            drawLine(c, line, style.color, kind),
+          );
         },
         stop: reset,
       };
@@ -246,7 +248,10 @@ function inBox(c: Candidate, p: Point): Point {
 }
 
 /** The strokes on screen the user may remove, read once per press. */
-function candidates(env: CommandEnvironment, extensions: ToolSession["extensions"]): Candidate[] {
+function candidates(
+  env: CommandEnvironment,
+  extensions: ToolSession["extensions"],
+): Candidate[] {
   const out: Candidate[] = [];
   const ctx = { doc: env.doc, extensions };
   for (const id of env.services.scene.visible()) {
