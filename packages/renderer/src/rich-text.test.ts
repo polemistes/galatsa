@@ -55,8 +55,8 @@ describe("rich text", () => {
       ],
     });
     expect(rich.paragraphs[0]!.runs).toEqual([
-      { text: "a", bold: true, italic: null, color: null },
-      { text: "b", bold: true, italic: true, color: "#f00" },
+      { text: "a", bold: true, italic: null, color: null, underline: false },
+      { text: "b", bold: true, italic: true, color: "#f00", underline: false },
     ]);
     expect(rich.paragraphs.map((p) => p.marker)).toEqual(["1.", "2.", "•", null, "1."]);
   });
@@ -81,6 +81,60 @@ describe("rich text", () => {
     expect(fontPrefix(style, a)).toBe("italic 700 ");
     expect(fontPrefix(style, b)).toBe("400 ");
     expect(fontPrefix({ ...style, bold: false, italic: false }, a)).toBe("400 ");
+  });
+});
+
+describe("underline", () => {
+  it("reads underline: true on characters, anything else as not underlined", () => {
+    const rich = parseRichText({
+      $y: "text",
+      delta: [
+        { insert: "a", attributes: { underline: true } },
+        { insert: "b", attributes: { underline: "yes" } },
+        { insert: "c", attributes: { underline: false } },
+      ],
+    });
+    const runs = rich.paragraphs[0]!.runs;
+    expect(runs.map((r) => [r.text, r.underline])).toEqual([
+      ["a", true],
+      ["bc", false],
+    ]);
+  });
+
+  it("keeps underlined runs apart as fragments, and draws a line under them", () => {
+    const content = {
+      $y: "text" as const,
+      delta: [{ insert: "ab", attributes: { underline: true } }, { insert: "cd\n" }],
+    };
+    const layout = layoutText(estimateMeasurer, DEFAULT_FAMILIES, content, STYLE, 200);
+    expect(layout.lines[0]!.fragments.map((f) => [f.text, f.underline])).toEqual([
+      ["ab", true],
+      ["cd", false],
+    ]);
+    const ctx = new RecordingContext();
+    const dc = new CanvasDrawContext(
+      {
+        state: new CanvasState(ctx),
+        view: [0, 0, 1000, 1000],
+        images: null,
+        imageSize: () => undefined,
+        measurer: estimateMeasurer,
+        families: DEFAULT_FAMILIES,
+        layouts: new LayoutCache(),
+        stored: new StoredLayouts(DEFAULT_FAMILIES),
+        t: (label) => label,
+      },
+      { fillText: 0, textBars: 0, images: 0, imagesIncomplete: false },
+    );
+    dc.begin({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }, 1, "full");
+    dc.drawText(dc.layoutText(content, { ...STYLE, fontSize: 64 }, 1000), 0, 0);
+    const rects = ctx.calls.filter((c) => c.name === "fillRect");
+    expect(rects).toHaveLength(1);
+    const [x, y, w, h] = rects[0]!.args as number[];
+    expect(x).toBe(0);
+    expect(y).toBeGreaterThan(0);
+    expect(w).toBeGreaterThan(0);
+    expect(h).toBeGreaterThan(0);
   });
 });
 

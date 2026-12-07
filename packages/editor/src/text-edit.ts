@@ -706,13 +706,13 @@ export class TextEditController {
     if (match === undefined || match.value.kind !== "command") return false;
     const command = match.value.id;
     if (!this.allows(command)) {
-      // Bold and italic of another extension's text (the text boxes'
-      // shortcuts, in a table's cell): the edited type's own, as when the
+      // Bold, italic and underline of another extension's text (the text
+      // boxes' shortcuts, in a table's cell): the edited type's own, as when the
       // browser asks for them (onFormat). Not every browser asks.
       const name = command.slice(command.indexOf("/") + 1);
       const own = `${active.extension}/${name}`;
       if (
-        (name === "bold" || name === "italic") &&
+        (name === "bold" || name === "italic" || name === "underline") &&
         this.#host.host.commands.get(own) !== undefined
       ) {
         this.#host.runFromShortcut(own);

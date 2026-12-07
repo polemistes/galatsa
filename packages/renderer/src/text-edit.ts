@@ -100,8 +100,8 @@ export interface TextEditOptions {
   onSelection?(selection: TextSelection | null): void;
   /** The browser asked for undo or redo (its menu, a gesture). */
   onHistory?(kind: "undo" | "redo"): void;
-  /** The browser asked for bold or italic (a shortcut the page did not see as a key). */
-  onFormat?(kind: "bold" | "italic"): void;
+  /** The browser asked for bold, italic or underline (a shortcut the page did not see as a key). */
+  onFormat?(kind: "bold" | "italic" | "underline"): void;
 }
 
 /** An in-place editing session (CanvasRenderer.beginTextEdit). */
@@ -705,7 +705,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
 
   /**
    * Copy and cut: the selected text as plain text, and as plain HTML (bold,
-   * italic, paragraphs) without the element's own sizes and colours, which
+   * italic, underline, paragraphs) without the element's own sizes and colours, which
    * other programs would paste at the reference size.
    */
   #copy(e: ClipboardEvent, cut: boolean): void {
@@ -739,6 +739,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
         const b = Math.min(to, at + run.text.length);
         if (b > a) {
           let t = escape(run.text.slice(a - at, b - at));
+          if (run.underline) t = `<u>${t}</u>`;
           if (run.italic ?? this.#style.italic === true) t = `<i>${t}</i>`;
           if (run.bold ?? this.#style.bold === true) t = `<b>${t}</b>`;
           html += t;
@@ -856,8 +857,11 @@ export class DomTextEditSession implements PlacedTextEditSession {
         return;
       case "formatBold":
       case "formatItalic":
+      case "formatUnderline":
         e.preventDefault();
-        this.#options.onFormat?.(type === "formatBold" ? "bold" : "italic");
+        this.#options.onFormat?.(
+          type === "formatBold" ? "bold" : type === "formatItalic" ? "italic" : "underline",
+        );
         return;
       case "insertText":
       case "insertReplacementText":

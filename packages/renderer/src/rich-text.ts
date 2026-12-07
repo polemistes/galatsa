@@ -9,7 +9,7 @@
 // The attributes the renderer understands:
 //
 // - On characters: `bold` and `italic` (true; or false, regular or upright in
-//   a bold or italic style), `color: "<css colour>"`.
+//   a bold or italic style), `underline: true`, `color: "<css colour>"`.
 // - On a paragraph's terminating "\n": `list: "bullet" | "ordered"`.
 //
 // A "\n" ends the paragraph before it and carries that paragraph's attributes.
@@ -32,6 +32,8 @@ export interface TextRun {
   readonly italic: boolean | null;
   /** Colour of this run; null for the box's colour. */
   readonly color: string | null;
+  /** Underlined: drawn with a line under it; does not change the lines. */
+  readonly underline: boolean;
 }
 
 export interface Paragraph {
@@ -78,6 +80,7 @@ function runStyle(attributes: Attributes | undefined): Omit<TextRun, "text"> {
     italic: flag(attributes?.["italic"]),
     color:
       typeof color === "string" && color.length > 0 && color.length <= 64 ? color : null,
+    underline: attributes?.["underline"] === true,
   };
 }
 
@@ -112,7 +115,8 @@ export function parseRichText(content: TextContent): RichText {
       last &&
       last.bold === style.bold &&
       last.italic === style.italic &&
-      last.color === style.color
+      last.color === style.color &&
+      last.underline === style.underline
     )
       runs[runs.length - 1] = { ...last, text: last.text + text };
     else runs.push({ text, ...style });

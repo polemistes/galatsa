@@ -48,6 +48,10 @@ const fits = new WeakMap<
 
 /** Elements smaller than this many device pixels get detail "box". */
 export const BOX_BELOW_PX = 4;
+/** Where an underline stands, below the baseline, in font sizes. */
+export const UNDERLINE_OFFSET = 0.1;
+/** How thick an underline is, in font sizes. */
+export const UNDERLINE_THICKNESS = 0.06;
 /** Elements smaller than this many device pixels get detail "reduced". */
 export const REDUCED_BELOW_PX = 16;
 
@@ -350,6 +354,16 @@ export class CanvasDrawContext implements DrawContext {
       );
       ctx.fillText(f.text, 0, 0);
       this.counters.fillText++;
+      // A line under it, a little below the baseline, as wide as the
+      // fragment is laid out: through the canvas's own rectangle, so the
+      // exports (SVG, PDF) draw it too. One device pixel at the least.
+      if (f.underline)
+        ctx.fillRect(
+          0,
+          drawPx * UNDERLINE_OFFSET,
+          (f.width * s) / (k * fit),
+          Math.max(drawPx * UNDERLINE_THICKNESS, 1 / k),
+        );
     };
     for (const line of layout.lines) {
       if (line.top > view.y + view.h || line.top + line.height < view.y) continue;

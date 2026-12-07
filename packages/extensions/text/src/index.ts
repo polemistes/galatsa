@@ -99,6 +99,7 @@ export const TEXT_COMMANDS = {
   setStyle: `${TEXT_EXTENSION}/set-style`,
   bold: `${TEXT_EXTENSION}/bold`,
   italic: `${TEXT_EXTENSION}/italic`,
+  underline: `${TEXT_EXTENSION}/underline`,
   bullets: `${TEXT_EXTENSION}/bullets`,
   numbers: `${TEXT_EXTENSION}/numbers`,
   resetToStyle: `${TEXT_EXTENSION}/reset-to-style`,
@@ -118,7 +119,7 @@ export const STYLE_PANELS: { readonly [S in StyleId]: ContributionId } = {
 /** Width of new text, in font sizes. */
 export const NEW_TEXT_WIDTH = 12;
 /** The character attributes "Reset to the style" takes away. */
-const CHAR_STYLE_ATTRIBUTES = ["bold", "italic", "color"] as const;
+const CHAR_STYLE_ATTRIBUTES = ["bold", "italic", "underline", "color"] as const;
 
 // ---------------------------------------------------------------------------
 // Reading texts and styles
@@ -450,6 +451,46 @@ function charToggle(name: "bold" | "italic", shortcut: string) {
   });
 }
 
+/**
+ * Underline: a format of characters only, which no style sets. While a text
+ * is edited, on the selected characters (the word at the caret); on whole
+ * boxes, on all their characters. Underlined where every character is, and
+ * taken off then. It does not change the lines.
+ */
+const underline = defineCommand<unknown, void>({
+  name: "underline",
+  label: textLabel("underline"),
+  undoLabel: textLabel("underline.step"),
+  icon: "underline",
+  shortcuts: ["Mod+U"],
+  quick: true,
+  textToolbar: {},
+  enabled: (ctx, args) => targets(ctx, args, true).some(hasChars),
+  active(ctx) {
+    if (ctx.services.text.current() === null) return false;
+    const list = targets(ctx, undefined, true).filter(hasChars);
+    return list.length > 0 && list.every(underlined);
+  },
+  execute(ctx, args) {
+    const list = targets(ctx, args, true).filter(hasChars);
+    const on = !list.every(underlined);
+    edit(ctx.doc, () => {
+      for (const t of list)
+        formatChars(t.text, t.index, t.length, { underline: on ? true : null });
+      // The lines stored with the text are for its characters as they are
+      // formatted (docs/adr/0032): stored anew in this step.
+      fitHeights(
+        ctx,
+        list.map((t) => t.id),
+      );
+    });
+  },
+});
+
+function underlined(t: Target): boolean {
+  return allHave(t.text, t.index, t.length, "underline");
+}
+
 /** Whether a target holds any character (not only line breaks). */
 function hasChars(t: Target): boolean {
   return /[^\n]/.test(t.text.toString().slice(t.index, t.index + t.length));
@@ -655,7 +696,12 @@ const resetToStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>
         if (Object.keys(clear).length > 0) updateElementData(ctx, id, clear);
         const text = sharedText(ctx, id);
         if (text !== null && hasCharAttributes(text, CHAR_STYLE_ATTRIBUTES))
-          formatChars(text, 0, text.length, { bold: null, italic: null, color: null });
+          formatChars(text, 0, text.length, {
+            bold: null,
+            italic: null,
+            underline: null,
+            color: null,
+          });
       }
       fitHeights(ctx, ids);
     });
@@ -941,6 +987,7 @@ export const textExtension: EditExtension = defineEditExtension({
       setStyle,
       charToggle("bold", "Mod+B"),
       charToggle("italic", "Mod+I"),
+      underline,
       listToggle("bullets", "bullet", "Mod+Shift+8"),
       listToggle("numbers", "ordered", "Mod+Shift+7"),
       resetToStyle,

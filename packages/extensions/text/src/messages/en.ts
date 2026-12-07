@@ -15,6 +15,8 @@ export default {
   "bold.step": "bold",
   italic: "Italic",
   "italic.step": "italic",
+  underline: "Underline",
+  "underline.step": "underline",
   bullets: "Bulleted list",
   "bullets.step": "bulleted list",
   numbers: "Numbered list",

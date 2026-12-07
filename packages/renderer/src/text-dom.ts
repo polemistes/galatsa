@@ -130,6 +130,7 @@ export function fillTextRoot(
       span.style.fontWeight = prefix.includes("700") ? "700" : "400";
       span.style.fontStyle = prefix.startsWith("italic") ? "italic" : "normal";
       if (run.color !== null) span.style.color = run.color;
+      if (run.underline) span.style.textDecoration = "underline";
       // A tab is shown as a space: the canvas draws it as one (fillText), and
       // the browser would widen it to a tab stop.
       span.textContent = run.text.replace(/\t/g, " ");
@@ -320,6 +321,7 @@ export class DomTextEngine {
             prefix: fontPrefix(style, runStyle),
             family,
             color: runStyle.color,
+            underline: runStyle.underline,
           });
           left = Math.min(left, x0);
           right = Math.max(right, x1);
@@ -373,6 +375,7 @@ export class DomTextEngine {
       prefix,
       family,
       color: null,
+      underline: false,
     };
   }
 

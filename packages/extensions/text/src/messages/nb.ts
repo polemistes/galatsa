@@ -15,6 +15,8 @@ export default {
   "bold.step": "fet skrift",
   italic: "Kursiv",
   "italic.step": "kursiv",
+  underline: "Understreking",
+  "underline.step": "understreking",
   bullets: "Punktliste",
   "bullets.step": "punktliste",
   numbers: "Nummerert liste",

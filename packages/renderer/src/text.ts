@@ -103,6 +103,8 @@ export interface LayoutFragment {
    * layout serves a style in another colour unchanged (docs/adr/0023).
    */
   readonly color: string | null;
+  /** Drawn with a line under it (the run is underlined). */
+  readonly underline: boolean;
 }
 
 /** One laid-out line. */
@@ -335,6 +337,7 @@ export function layoutText(
           prefix: prefixes[range.run]!,
           family,
           color: paragraph.runs[range.run]!.color,
+          underline: paragraph.runs[range.run]!.underline,
         }),
       );
       let x0 = Infinity;
@@ -388,6 +391,7 @@ export function markerFragment(
     prefix,
     family,
     color: null,
+    underline: false,
   };
 }
 
