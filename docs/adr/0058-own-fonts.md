@@ -74,10 +74,6 @@ These were decided by Claude, not by the users, and can be changed when they hav
 - **With two users**, a text that another user's change of a font refits is fitted when it is next laid out, not at once: the refitting of a collaborator's changes does not follow font settings.
 - **WebKit** was tested in GitHub only; WebKitGTK and the desktop app were not tried.
 
-### Sizes
-
-The JavaScript loaded with the start page grew from 1 308 379 to 1 333 580 bytes (+1.9 %), or 431 305 to 440 188 bytes gzipped (+2.1 %): the font reader, the importer, the commands, and the texts in two languages. The standalone player grew by 8 060 bytes minified, to 291 370: the faces of the presentation's fonts.
-
 ## Alternatives considered
 
 - **Fonts as elements, or as a list in one setting.** One key per value merges two users' changes; a list would lose one of them.

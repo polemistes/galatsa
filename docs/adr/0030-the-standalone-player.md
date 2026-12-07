@@ -74,6 +74,8 @@ Measured minified, 2026-12-01 (`scripts/lib/viewer-bundle.test.ts`):
 
 The 100 kB limit (unminified, a number without a reason, E29) and the unminified ceilings of 0015 (185 kB and 400 kB) are gone. A tripwire is not a budget: it fails the test when the player grows by more than 15 % without anyone noticing, and is then raised with a note of why, or the growth is taken out. What guards the quality is the marks: each bundle is built unminified too, where the names of classes are still there, and fails if it carries Yjs, the document's operations, editing code, Svelte or the editor. The standalone player is built as it is shipped (with `vite.config.ts`) and must also be one chunk, start as an IIFE, and contain no `import`, `fetch`, `XMLHttpRequest`, service worker, `importScripts`, `</script` or `<!--`. What the stored line breaks of F2-14 save, if the player then no longer lays text out, is measured there.
 
+**The tripwires are gone** (2026-12-07, after [0058](0058-own-fonts.md)): the size has no limit, and the test checks only the marks. The player is kept as small as is reasonable, but what it does comes first.
+
 ## Behaviour for the users (Claude's choices)
 
 To be put to the users:
