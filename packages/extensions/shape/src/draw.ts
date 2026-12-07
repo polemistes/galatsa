@@ -4,6 +4,7 @@
 
 import type { ElementId, Rect } from "@galatsa/core";
 import {
+  dashStyle,
   drawPlaceholder,
   placeholderLabel,
   type DrawContext,
@@ -82,7 +83,12 @@ export function drawShape(
   const ends = strokeEndsOf(kind, model.params);
   ctx.withOpacity(model.opacity, () => {
     if (filled) ctx.fill(body, model.fill!, { x: 0, y: 0, w: box.w, h: box.h });
-    const style = { color: model.stroke!, width: model.strokeWidth, ...ends };
+    const style = {
+      color: model.stroke!,
+      width: model.strokeWidth,
+      ...ends,
+      ...dashStyle(model.strokeDash, model.strokeWidth),
+    };
     // A filled shape a few pixels across is drawn as its fill alone.
     if (stroked && !(filled && ctx.detail === "box")) ctx.stroke(body, style);
     if (stroked && lines !== null) ctx.stroke(lines, style);

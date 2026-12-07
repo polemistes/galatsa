@@ -50,11 +50,18 @@ export function referenceWidth(style: TextStyle, width: number): number {
  * layout is set explicitly, so page styles cannot change it, and the hidden
  * layout element and the editing element get the same.
  */
+/** A colour shown as it is. */
+function plainColor(color: string): string {
+  return color;
+}
+
 export function styleTextRoot(
   root: HTMLElement,
   style: TextStyle,
   width: number,
   families: FontFamilies,
+  /** The colour to show for a colour of the text: a colour of the palette looked up (docs/adr/0059). */
+  color: (color: string) => string = plainColor,
 ): void {
   const lh = (lineHeightOf(style) * REFERENCE_SIZE) / style.fontSize;
   const s = root.style;
@@ -74,7 +81,7 @@ export function styleTextRoot(
     fontWeight: style.bold ? "700" : "400",
     fontStyle: style.italic ? "italic" : "normal",
     lineHeight: `${lh}px`,
-    color: style.color,
+    color: color(style.color),
     textAlign: style.align,
     whiteSpace: "pre-wrap",
     overflowWrap: "break-word",
@@ -106,6 +113,7 @@ function styleParagraph(
   ps: TextStyle,
   style: TextStyle,
   families: FontFamilies,
+  color: (color: string) => string,
 ): void {
   const k = REFERENCE_SIZE / style.fontSize;
   Object.assign(block.style, {
@@ -114,7 +122,7 @@ function styleParagraph(
     lineHeight: `${lineHeightOf(ps) * k}px`,
     fontWeight: ps.bold ? "700" : "400",
     fontStyle: ps.italic ? "italic" : "normal",
-    color: ps.color,
+    color: color(ps.color),
     textAlign: ps.align,
   });
 }
@@ -133,6 +141,8 @@ export function fillTextRoot(
   style: TextStyle,
   baselines: boolean,
   families: FontFamilies,
+  /** As for `styleTextRoot`. */
+  color: (color: string) => string = plainColor,
 ): void {
   const doc = root.ownerDocument;
   root.replaceChildren();
@@ -140,7 +150,7 @@ export function fillTextRoot(
     const ps = paragraphStyle(style, paragraph);
     const block = doc.createElement("div");
     block.style.cssText = "display: block; margin: 0; padding: 0; position: relative";
-    if (ps !== style) styleParagraph(block, ps, style, families);
+    if (ps !== style) styleParagraph(block, ps, style, families, color);
     if (paragraph.list !== null) {
       // In em of the paragraph's own size: the root's is REFERENCE_SIZE.
       block.style.paddingLeft = `${LIST_INDENT_EM}em`;
@@ -158,7 +168,7 @@ export function fillTextRoot(
       const prefix = fontPrefix(ps, run);
       span.style.fontWeight = prefix.includes("700") ? "700" : "400";
       span.style.fontStyle = prefix.startsWith("italic") ? "italic" : "normal";
-      if (run.color !== null) span.style.color = run.color;
+      if (run.color !== null) span.style.color = color(run.color);
       if (run.underline) span.style.textDecoration = "underline";
       // A tab is shown as a space: the canvas draws it as one (fillText), and
       // the browser would widen it to a tab stop.

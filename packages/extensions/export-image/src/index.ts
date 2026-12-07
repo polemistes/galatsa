@@ -44,6 +44,8 @@ import {
   backgroundOf,
   defineViewExtension,
   messageKey,
+  readPalette,
+  resolveFill,
 } from "@galatsa/extension-api";
 import {
   defineEditExtension,
@@ -161,9 +163,17 @@ function opaqueColor(color: string): boolean {
  * alpha channel.
  */
 export function backgroundIsOpaque(settings: DocumentSnapshot["settings"]): boolean {
-  const fill = backgroundOf(settings);
-  if (fill === null) return true;
+  const stored = backgroundOf(settings);
+  if (stored === null) return true;
+  const palette = readPalette((key) =>
+    Object.hasOwn(settings, key) ? settings[key] : undefined,
+  );
+  const fill = resolveFill(stored, palette);
   if (typeof fill === "string") return opaqueColor(fill);
+  if (fill.kind === "pattern")
+    return (
+      fill.background !== null && opaqueColor(fill.color) && opaqueColor(fill.background)
+    );
   return opaqueColor(fill.from) && opaqueColor(fill.to);
 }
 

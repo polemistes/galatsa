@@ -178,6 +178,7 @@
             compact
             dataId="color"
             kind={field.control.kind === "fill" ? "fill" : "color"}
+            patterns={field.control.kind === "fill"}
             value={fillOf(field)}
             mixed={field.mixed}
             allowNone={field.control.kind === "color" || field.control.kind === "fill"

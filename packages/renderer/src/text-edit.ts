@@ -249,17 +249,20 @@ export type TextEditFactory = (
   container: HTMLElement,
   families: FontFamilies,
   options: TextEditOptions,
+  /** The colour to show for a colour of the text: a colour of the palette looked up (docs/adr/0059). */
+  color?: (color: string) => string,
 ) => PlacedTextEditSession;
 
 /** In-place editing with an editable browser element over the text. */
-export const domTextEditing: TextEditFactory = (id, container, families, options) =>
-  new DomTextEditSession(id, container, families, options);
+export const domTextEditing: TextEditFactory = (id, container, families, options, color) =>
+  new DomTextEditSession(id, container, families, options, color);
 
 export class DomTextEditSession implements PlacedTextEditSession {
   readonly id: string;
   readonly element: HTMLElement;
   readonly #container: HTMLElement;
   readonly #families: FontFamilies;
+  readonly #color: (color: string) => string;
   readonly #options: TextEditOptions;
   readonly #off: Array<() => void> = [];
   #style: TextStyle;
@@ -282,10 +285,12 @@ export class DomTextEditSession implements PlacedTextEditSession {
     container: HTMLElement,
     families: FontFamilies,
     options: TextEditOptions,
+    color: (color: string) => string = (c) => c,
   ) {
     this.id = id;
     this.#container = container;
     this.#families = families;
+    this.#color = color;
     this.#options = options;
     this.#style = options.style;
     this.#box = options.box;
@@ -302,7 +307,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     el.setAttribute("role", "textbox");
     el.setAttribute("aria-multiline", "true");
     el.setAttribute("autocapitalize", "off");
-    fillTextRoot(el, this.#rich, this.#style, false, this.#families);
+    fillTextRoot(el, this.#rich, this.#style, false, this.#families, this.#color);
     container.append(el);
     this.#listen();
     el.focus({ preventScroll: true });
@@ -329,13 +334,13 @@ export class DomTextEditSession implements PlacedTextEditSession {
   #applyStyle(): void {
     const el = this.element;
     const transform = el.style.transform;
-    styleTextRoot(el, this.#style, this.#box.w, this.#families);
+    styleTextRoot(el, this.#style, this.#box.w, this.#families, this.#color);
     Object.assign(el.style, {
       outline: "none",
       cursor: "text",
       userSelect: "text",
       webkitUserSelect: "text",
-      caretColor: this.#style.color,
+      caretColor: this.#color(this.#style.color),
       pointerEvents: "auto",
       zIndex: "1",
       transform,
@@ -395,7 +400,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#text = stringOf(this.#rich);
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families);
+      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families, this.#color);
     } finally {
       this.#rendering = false;
     }
@@ -423,7 +428,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#applyStyle();
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families);
+      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families, this.#color);
     } finally {
       this.#rendering = false;
     }

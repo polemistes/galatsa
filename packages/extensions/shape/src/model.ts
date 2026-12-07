@@ -15,11 +15,15 @@
 
 import { PRECISION_BUDGET, type DataValue, type ElementData } from "@galatsa/core";
 import {
+  isColorValue,
   isFill,
+  isStrokeDash,
   normalizeFill,
   readFill,
+  type ColorValue,
   type DataReport,
   type Fill,
+  type StrokeDash,
 } from "@galatsa/extension-api";
 import {
   KIND_PATTERN,
@@ -28,14 +32,15 @@ import {
   type ShapeParam,
 } from "./kind.ts";
 
-/** A colour as the data stores it: "#rrggbb" or "#rrggbbaa", hexadecimal. */
-export type ShapeColor = string;
-
-const COLOR_PATTERN = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+/**
+ * A colour as the data stores it: "#rrggbb" or "#rrggbbaa", hexadecimal, or a
+ * colour of the palette, "palette:<n>" (docs/adr/0059).
+ */
+export type ShapeColor = ColorValue;
 
 /** True if `value` is a colour as shape data stores it (either case). */
 export function isShapeColor(value: unknown): value is ShapeColor {
-  return typeof value === "string" && COLOR_PATTERN.test(value);
+  return isColorValue(value);
 }
 
 /**
@@ -68,6 +73,8 @@ export interface ShapeStyle {
   readonly stroke: ShapeColor | null;
   /** Outline width in world units, 0 to MAX_LENGTH, centred on the outline. */
   readonly strokeWidth: number;
+  /** Solid, dashed or dotted outline (docs/adr/0059). */
+  readonly strokeDash: StrokeDash;
   /** Corner radius in world units, 0 to MAX_LENGTH; drawn at most half the shorter side. */
   readonly cornerRadius: number;
   /** 0 (invisible) to 1 (opaque), for fill and outline alike. */
@@ -90,6 +97,7 @@ export const STYLE_KEYS = [
   "fill",
   "stroke",
   "strokeWidth",
+  "strokeDash",
   "cornerRadius",
   "opacity",
 ] as const;
@@ -105,6 +113,7 @@ export const DEFAULT_STYLE: ShapeStyle = {
   fill: "#93c5fd",
   stroke: "#1e3a8a",
   strokeWidth: 2,
+  strokeDash: "solid",
   cornerRadius: 0,
   opacity: 1,
 };
@@ -132,13 +141,19 @@ interface ValueRule<T> {
 const COLOR: ValueRule<ShapeColor | null> = {
   read: (v) => (v === null ? null : isShapeColor(v) ? v : undefined),
   allows: (v) => v === null || isShapeColor(v),
-  problem: 'must be a colour "#rrggbb" or "#rrggbbaa", or null',
+  problem: 'must be a colour "#rrggbb", "#rrggbbaa" or "palette:<n>", or null',
+};
+
+const DASH: ValueRule<StrokeDash> = {
+  read: (v) => (isStrokeDash(v) ? v : undefined),
+  allows: isStrokeDash,
+  problem: 'must be "solid", "dash" or "dot"',
 };
 
 const FILL: ValueRule<Fill | null> = {
   read: (v) => (v === null ? null : readFill(v)),
   allows: (v) => v === null || isFill(v),
-  problem: 'must be a colour "#rrggbb" or "#rrggbbaa", a gradient, or null',
+  problem: 'must be a colour "#rrggbb", "#rrggbbaa" or "palette:<n>", a gradient, a pattern, or null',
 };
 
 function range(min: number, max: number): ValueRule<number> {
@@ -153,6 +168,7 @@ const STYLE_RULES: { readonly [K in StyleKey]: ValueRule<ShapeStyle[K]> } = {
   fill: FILL,
   stroke: COLOR,
   strokeWidth: range(0, MAX_LENGTH),
+  strokeDash: DASH,
   cornerRadius: range(0, MAX_LENGTH),
   opacity: range(0, 1),
 };

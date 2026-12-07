@@ -11,6 +11,7 @@
 // written into the file. It is built in here, as LibreOffice has it
 // (oox/source/drawingml/table/predefined-table-styles.cxx).
 
+import { fillColor } from "@galatsa/extension-api";
 import { parseXml, type XmlElement } from "@galatsa/extension-svg/xml";
 import { attr, boolAttr, child, children, intAttr, local } from "./package.ts";
 import { readFill, readLine, readStyleRef, type StyleLoss } from "./style.ts";
@@ -163,9 +164,7 @@ function partLook(
       look.fill =
         read.fill === null
           ? null
-          : typeof read.fill === "string"
-            ? read.fill
-            : read.fill.from;
+          : fillColor(read.fill);
   } else {
     const ref = readStyleRef(child(style, "fillRef"), colors);
     if (ref !== null) look.fill = ref.color ?? null;
@@ -256,9 +255,7 @@ export function readTable(
       let fill: string | null =
         tableFill == null
           ? null
-          : typeof tableFill === "string"
-            ? tableFill
-            : tableFill.from;
+          : fillColor(tableFill);
       const borders: Partial<Record<Side, TableBorder | null>> = {};
       for (const name of parts) {
         const look = partLook(child(style, name), edges, colors, lose);
@@ -270,7 +267,7 @@ export function readTable(
       const tcPr = child(tc, "tcPr");
       const own = readFill(tcPr, colors, lose).fill;
       if (own !== undefined)
-        fill = own === null ? null : typeof own === "string" ? own : own.from;
+        fill = own === null ? null : fillColor(own);
       for (const [side, name] of [
         ["left", "lnL"],
         ["right", "lnR"],

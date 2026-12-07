@@ -18,6 +18,9 @@ import {
   readFrameLook,
   fontIdOf,
   readDocumentFont,
+  readPalette,
+  resolveColor,
+  resolveFill,
   type DocumentSettings,
   type DrawContext,
   type ElementBox,
@@ -491,8 +494,13 @@ export class CanvasRenderer {
     const widthPx = Math.max(1, Math.round(viewport.width * viewport.devicePixelRatio));
     const heightPx = Math.max(1, Math.round(viewport.height * viewport.devicePixelRatio));
     state.reset();
+    // Colours of the palette (docs/adr/0059) are drawn as the palette is now.
+    state.palette = readPalette(this.#settings);
     const ctx = state.ctx;
-    const background = target.transparent === true ? null : this.#background;
+    const background =
+      target.transparent === true || this.#background === null
+        ? null
+        : resolveFill(this.#background, state.palette);
     if (target.matte !== undefined) {
       state.fill(target.matte);
       ctx.fillRect(0, 0, widthPx, heightPx);
@@ -980,7 +988,9 @@ export class CanvasRenderer {
       throw new Error(`In-place text editing needs a mounted canvas (element ${id})`);
     this.#edit?.end();
     this.#editPart = options.part;
-    const session = make(id, container, this.#families, options);
+    const session = make(id, container, this.#families, options, (color) =>
+      resolveColor(color, readPalette(this.#settings)),
+    );
     this.#edit = session;
     this.#placeEdit();
     // Where the caret goes is known only once the element is over the text.

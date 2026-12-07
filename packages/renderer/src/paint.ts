@@ -28,9 +28,12 @@
 
 import {
   linearGradientLine,
+  patternCoverage,
   radialGradientEllipse,
+  resolveFill,
   type Fill,
   type FillColor,
+  type PatternFill,
 } from "@galatsa/extension-api";
 import type { Rect } from "@galatsa/core";
 import type { CanvasState } from "./canvas.ts";
@@ -52,11 +55,15 @@ interface Point {
  */
 export function setFill(
   state: CanvasState,
-  fill: Fill,
+  stored: Fill,
   box: Rect,
   m: Matrix,
   view: readonly number[],
 ): void {
+  // Colours of the palette are looked up; a pattern here is its average colour
+  // (patterns are drawn by pattern.ts, which calls this for that colour).
+  const plain = resolveFill(stored, state.palette);
+  const fill = typeof plain !== "string" && plain.kind === "pattern" ? averageColor(plain) : plain;
   if (typeof fill === "string") {
     state.identity();
     state.fill(fill);
@@ -252,6 +259,14 @@ export function mix(from: FillColor, to: FillColor, share: number): FillColor {
       .padStart(2, "0");
   const rgb = `#${hex(channel(0))}${hex(channel(1))}${hex(channel(2))}`;
   return alpha >= 1 ? rgb : `${rgb}${hex(alpha * 255)}`;
+}
+
+/**
+ * The colour a pattern averages to (its colours plain): what it looks like
+ * from far away, drawn where its repeats are smaller than the pixels.
+ */
+export function averageColor(fill: PatternFill): FillColor {
+  return mix(fill.background ?? "#00000000", fill.color, patternCoverage(fill.pattern));
 }
 
 function finite(...values: number[]): boolean {

@@ -6,7 +6,7 @@
 // reference gives). A fill is a colour or a gradient between two colours;
 // a picture or a pattern as fill, and dashes, are told to the report.
 
-import type { Fill } from "@galatsa/extension-api";
+import { fillColor, type Fill } from "@galatsa/extension-api";
 import type { XmlElement } from "@galatsa/extension-svg/xml";
 import { attr, child, children, intAttr, local, relAttr } from "./package.ts";
 import { readColor, type ColorContext } from "./theme.ts";
@@ -195,9 +195,7 @@ export function readLine(
   const color =
     fill === null || fill === undefined
       ? null
-      : typeof fill === "string"
-        ? fill
-        : fill.from;
+      : fillColor(fill);
   const width = intAttr(own, "w") ?? intAttr(themed, "w") ?? DEFAULT_LINE_WIDTH;
   const dash =
     attr(child(own, "prstDash"), "val") ?? attr(child(themed, "prstDash"), "val");
