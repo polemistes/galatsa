@@ -356,7 +356,10 @@ export class StoredLayouts {
   ): RichTextLayout | null {
     if (stored === null || typeof stored !== "object") return null;
     // Not the colour: a stored layout serves every colour.
-    const styleKey = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}${paragraphsKey(style)}`;
+    // The families as the page knows them: a font of the presentation's own
+    // is named after its files (docs/adr/0058-own-fonts.md).
+    const family = (name: string): string => cssFamily(this.#families, name);
+    const styleKey = `${family(style.fontFamily)}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}${paragraphsKey(style, family)}`;
     const known = this.#read.get(stored);
     let layout: RichTextLayout | null;
     if (

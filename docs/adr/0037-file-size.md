@@ -30,7 +30,7 @@ An exporter of its own, "A copy to share (.galatsa)", with the same choice, the 
 
 ### The image files in the presentation
 
-"Image files in the presentation …" (the export menu, the command search): each file's name, size, pixels and how many elements show it, largest first, with the total; files no element shows are marked "not used". "Tidy up …" asks first, then runs `tidyUp` (0001 section 5.8: deleted content and the descriptions nothing refers to are removed for good) and clears the undo history, since an undo step could point at what was removed; it says what it removed.
+"Image files in the presentation …" (the export menu, the command search; since [0058](0058-own-fonts.md) "Files in the presentation …", with the fonts too): each file's name, size, pixels and how many elements show it, largest first, with the total; files no element shows are marked "not used". "Tidy up …" asks first, then runs `tidyUp` (0001 section 5.8: deleted content and the descriptions nothing refers to are removed for good) and clears the undo history, since an undo step could point at what was removed; it says what it removed.
 
 ### Size shown before saving
 

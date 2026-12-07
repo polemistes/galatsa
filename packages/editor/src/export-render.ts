@@ -34,6 +34,7 @@ import {
   CanvasRenderer,
   sceneFromSnapshot,
   type ImageSource,
+  type FontFileSource,
   type SceneAssets,
   type SceneSource,
 } from "@galatsa/renderer";
@@ -242,6 +243,8 @@ export interface ExportRenderOptions {
   readonly snapshot: DocumentSnapshot;
   readonly host: ViewHost;
   readonly images?: ImageSource;
+  /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
+  readonly fontFiles?: FontFileSource;
   readonly t: (label: Label, values?: MessageValues) => string;
   readonly cancellation: Cancellation;
   /** The program's fonts, embedded in an SVG for the text it has (docs/adr/0045). */
@@ -290,6 +293,39 @@ export async function svgFontFaces(
   return rules.join("");
 }
 
+/**
+ * The `@font-face` rules for the presentation's own fonts that text in an
+ * SVG is in (docs/adr/0058-own-fonts.md): each face's file as it is, as a
+ * data URL, under the family the renderer named it by.
+ */
+export function documentFontFaces(
+  families: Iterable<string>,
+  files: (family: string) => readonly {
+    readonly weight: string;
+    readonly style: string;
+    readonly bytes: Uint8Array;
+  }[],
+): string {
+  const rules: string[] = [];
+  // Each as CSS lists it: the font's own family first, then the fallbacks.
+  const first = new Set(
+    [...families].map((list) =>
+      (list.split(",")[0] ?? "").trim().replace(/^["']|["']$/g, ""),
+    ),
+  );
+  for (const family of first) {
+    for (const file of files(family)) {
+      let binary = "";
+      for (let i = 0; i < file.bytes.length; i += 0x8000)
+        binary += String.fromCharCode(...file.bytes.subarray(i, i + 0x8000));
+      rules.push(
+        `@font-face{font-family:"${family}";font-weight:${file.weight};font-style:${file.style};src:url(data:font/sfnt;base64,${btoa(binary)});}`,
+      );
+    }
+  }
+  return rules.join("");
+}
+
 function checkSize(width: number, height: number, limits: RenderLimits): void {
   if (
     !Number.isInteger(width) ||
@@ -321,6 +357,7 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
       renderer = new CanvasRenderer({
         host: options.host,
         ...(options.images ? { images: options.images } : {}),
+        ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
         assets: snapshotAssets(options.snapshot),
         t: options.t,
         // As on the canvas: white where the document sets no background.
@@ -417,7 +454,10 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
       transparent: picture.transparent === true,
     });
     throwIfCancelled(options.cancellation);
-    const fontFaces = await svgFontFaces(svg.families, options.fonts);
+    const drawn = prepared(request.hidden);
+    const fontFaces =
+      (await svgFontFaces(svg.families, options.fonts)) +
+      documentFontFaces(svg.families, (family) => drawn.documentFontFiles(family));
     throwIfCancelled(options.cancellation);
     return svg.finish({ fontFaces });
   };

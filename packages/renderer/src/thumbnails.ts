@@ -62,7 +62,14 @@ export interface PictureUrls {
 
 export interface ThumbnailOptions extends Pick<
   RendererOptions,
-  "host" | "images" | "imageOptions" | "assets" | "t" | "background" | "families"
+  | "host"
+  | "images"
+  | "imageOptions"
+  | "assets"
+  | "t"
+  | "background"
+  | "families"
+  | "fontFiles"
 > {
   /** The document as it is (not a preview of a gesture). */
   readonly scene: SceneSource;
@@ -251,6 +258,7 @@ export class Thumbnails {
       ...(options.assets ? { assets: options.assets } : {}),
       ...(options.t ? { t: options.t } : {}),
       ...(options.families ? { families: options.families } : {}),
+      ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
       background: options.background === undefined ? "#ffffff" : options.background,
       // An image that arrived later: the pictures that lacked it are drawn again.
       onInvalidate: () => this.#imagesChanged(),

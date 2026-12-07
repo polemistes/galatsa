@@ -549,11 +549,11 @@ export default {
     "The presentation is what it was {when}. The version from just before is at the top of the list.",
   "versions.failed": "That did not work. The presentation has not been changed.",
   "versions.close": "Close",
-  "assets.open": "Image files in the presentation …",
+  "assets.open": "Files in the presentation …",
   "assets.open.description":
     "See what takes room in the file, and tidy away what is not used",
-  "assets.title": "Image files in the presentation",
-  "assets.empty": "The presentation has no image files.",
+  "assets.title": "Files in the presentation",
+  "assets.empty": "The presentation has no image files or fonts.",
   "assets.total": "{count, plural, one {# file} other {# files}}, {size} in all.",
   "assets.column.name": "File",
   "assets.column.size": "Size",
@@ -569,4 +569,19 @@ export default {
   "assets.tidy.done":
     "{assets, plural, =0 {No image files} one {# image file} other {# image files}} and {elements, plural, =0 {no deleted elements} one {# deleted element} other {# deleted elements}} were removed.",
   "assets.close": "Close",
+  "assets.fontFile": "{name} ({face})",
+  "assets.face.regular": "regular",
+  "assets.face.bold": "bold",
+  "assets.face.italic": "italic",
+  "assets.face.boldItalic": "bold italic",
+  "assets.fonts": "Fonts",
+  "assets.fontUsed":
+    "{count, plural, =0 {not used} one {used in # element} other {used in # elements}}",
+  "assets.fontLicense": "Licence",
+  "assets.fontNoLicense": "The font file says nothing of its licence.",
+  "assets.fontRemove": "Remove the font",
+  "fonts.missing":
+    "Text in the presentation uses a font the presentation does not have. It is shown in Noto Sans and marked with a red line. Add the font in advanced mode (Text styles, “Add a font …”).",
+  "fonts.missingNamed":
+    "The font “{name}” is missing or cannot be read. Text in it is shown in Noto Sans and marked with a red line.",
 };

@@ -10,6 +10,12 @@
 
 import { referencedAssets, type AssetId, type DocumentSnapshot } from "@galatsa/core";
 import {
+  FONT_FACES,
+  fontIdOfKey,
+  readDocumentFont,
+  type DocumentFont,
+} from "@galatsa/extension-api";
+import {
   IMAGE_QUALITY_LEVELS,
   throwIfCancelled,
   type AssetVersion,
@@ -91,6 +97,26 @@ export function fontFilesFor(
         use.style === file.style &&
         covers(file, use.text),
     ),
+  );
+}
+
+/** The presentation's own fonts (docs/adr/0058-own-fonts.md), as its settings say. */
+function ownFonts(snapshot: DocumentSnapshot): DocumentFont[] {
+  const settings = (key: string) =>
+    Object.hasOwn(snapshot.settings, key) ? snapshot.settings[key] : undefined;
+  const ids = new Set<string>();
+  for (const key of Object.keys(snapshot.settings)) {
+    const id = fontIdOfKey(key);
+    if (id !== null) ids.add(id);
+  }
+  return [...ids].sort().flatMap((id) => readDocumentFont(settings, id) ?? []);
+}
+
+/** Whether an asset is kept beside the presentation, not in it (docs/adr/0001, section 8.4). */
+function isExternal(snapshot: DocumentSnapshot, asset: AssetId): boolean {
+  return (
+    Object.hasOwn(snapshot.assets, asset) &&
+    snapshot.assets[asset]!.external !== undefined
   );
 }
 
@@ -259,6 +285,12 @@ export async function writePresentation(
   throwIfCancelled(cancellation);
   const images = await imagePartsFor(snapshot, input.assets, input.quality);
   throwIfCancelled(cancellation);
+  const own = ownFonts(snapshot);
+  const ownFiles = [
+    ...new Set(own.flatMap((font) => FONT_FACES.map((face) => font.faces[face]))),
+  ].filter(
+    (asset): asset is AssetId => asset !== undefined && !isExternal(snapshot, asset),
+  );
 
   let part = 0;
   const fonts: EmbeddedFont[] = fontFiles.map((file) => ({
@@ -272,18 +304,29 @@ export async function writePresentation(
   for (const image of images)
     (levels[image.asset] ??= []).push({ part: part++, ...image.level });
 
+  const fontFileParts: Record<string, number> = {};
+  for (const asset of ownFiles) fontFileParts[asset] = part++;
+
   const families = [...new Set(fontFiles.map((f) => f.family))].sort();
+  const ownNames = [...new Set(own.map((f) => f.name).filter((n) => n !== null))].sort();
   const frame = await pageFrame({
     title: snapshot.title,
     script: input.script,
-    head: htmlComment(notice(families)),
+    head: htmlComment(notice(families, ownNames)),
   });
   const total = part + 1;
   let done = 0;
   const step = (): void => input.progress(++done / total);
 
   await text(frame.start);
-  await text(`${dataElement({ document: snapshot, images: levels, fonts })}\n`);
+  await text(
+    `${dataElement({
+      document: snapshot,
+      images: levels,
+      fonts,
+      ...(ownFiles.length > 0 ? { fontFiles: fontFileParts } : {}),
+    })}\n`,
+  );
   let missing = 0;
   let fontsMissing = 0;
   const writePart = async (
@@ -328,6 +371,12 @@ export async function writePresentation(
     );
     await writePart(fontFiles.length + i, bytes, true);
   }
+  for (const asset of ownFiles)
+    await writePart(
+      fontFileParts[asset]!,
+      await read(() => input.assets.get(asset)),
+      false,
+    );
   throwIfCancelled(cancellation);
   await text(frame.end);
   step();

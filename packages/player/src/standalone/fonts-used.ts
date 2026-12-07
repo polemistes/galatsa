@@ -12,10 +12,11 @@
 // them: the family the generic name stands for (`BUNDLED_FAMILIES`), weight
 // 700 for bold and 400 otherwise, italic or normal, per run of the text.
 
-import type { DocumentSnapshot, ElementId, Json } from "@galatsa/core";
+import type { DocumentSnapshot, ElementData, ElementId, Json } from "@galatsa/core";
 import type {
   DocumentSettings,
   DrawContext,
+  ElementFacts,
   Path,
   TextContent,
   TextLayout,
@@ -151,4 +152,48 @@ export function fontsUsed(snapshot: DocumentSnapshot, host?: ViewHost): FontUse[
       `${b.family}|${b.weight}|${b.style}`,
     ),
   );
+}
+
+/** An element as an element type draws it. */
+type Drawable = ElementFacts & {
+  readonly data: ElementData;
+  readonly size?: { w: number; h: number } | undefined;
+};
+
+/**
+ * The family names each element's text is drawn in (`TextStyle.fontFamily`,
+ * the generic names and `font:<id>`, docs/adr/0058-own-fonts.md), its
+ * paragraphs' styles too: by family, the elements that use it. For the
+ * editor, which tells of the presentation's own fonts that are missing.
+ */
+export function familiesByElement(
+  elements: Iterable<readonly [ElementId, Drawable]>,
+  settings: DocumentSettings,
+  host: ViewHost,
+): Map<string, Set<ElementId>> {
+  const out = new Map<string, Set<ElementId>>();
+  let current: ElementId | null = null;
+  const add = (family: string): void => {
+    if (current === null) return;
+    let ids = out.get(family);
+    if (ids === undefined) out.set(family, (ids = new Set()));
+    ids.add(current);
+  };
+  const ctx = recordingContext(
+    (_content, style) => {
+      add(style.fontFamily);
+      for (const paragraph of Object.values(style.paragraphs ?? {}))
+        add(paragraph.fontFamily);
+    },
+    (label) => String(label),
+  );
+  for (const [id, element] of elements) {
+    current = id;
+    try {
+      host.drawElement(ctx, element, id, settings);
+    } catch {
+      // An element type that fails to draw shows no text.
+    }
+  }
+  return out;
 }

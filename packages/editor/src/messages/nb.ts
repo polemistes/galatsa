@@ -547,11 +547,11 @@ export default {
     "Presentasjonen er slik den var {when}. Utgaven fra like før ligger øverst i lista.",
   "versions.failed": "Det gikk ikke. Presentasjonen er ikke endret.",
   "versions.close": "Lukk",
-  "assets.open": "Bildefiler i presentasjonen …",
+  "assets.open": "Filer i presentasjonen …",
   "assets.open.description":
     "Se hva som tar plass i fila, og rydd bort det som ikke brukes",
-  "assets.title": "Bildefiler i presentasjonen",
-  "assets.empty": "Presentasjonen har ingen bildefiler.",
+  "assets.title": "Filer i presentasjonen",
+  "assets.empty": "Presentasjonen har ingen bildefiler eller skrifter.",
   "assets.total": "{count, plural, one {# fil} other {# filer}}, {size} til sammen.",
   "assets.column.name": "Fil",
   "assets.column.size": "Størrelse",
@@ -567,4 +567,19 @@ export default {
   "assets.tidy.done":
     "{assets, plural, =0 {Ingen bildefiler} one {# bildefil} other {# bildefiler}} og {elements, plural, =0 {ingen slettede elementer} one {# slettet element} other {# slettede elementer}} ble fjernet.",
   "assets.close": "Lukk",
+  "assets.fontFile": "{name} ({face})",
+  "assets.face.regular": "vanlig",
+  "assets.face.bold": "fet",
+  "assets.face.italic": "kursiv",
+  "assets.face.boldItalic": "fet kursiv",
+  "assets.fonts": "Skrifter",
+  "assets.fontUsed":
+    "{count, plural, =0 {brukes ikke} one {brukt i # element} other {brukt i # elementer}}",
+  "assets.fontLicense": "Lisens",
+  "assets.fontNoLicense": "Skriftfila sier ikke noe om lisensen.",
+  "assets.fontRemove": "Fjern skrifta",
+  "fonts.missing":
+    "Tekst i presentasjonen bruker en skrift som presentasjonen ikke har. Den vises med Noto Sans og er merket med rød strek. Legg til skrifta i avansert modus (Tekststiler, «Legg til skrift …»).",
+  "fonts.missingNamed":
+    "Skrifta «{name}» mangler eller kan ikke leses. Tekst i den vises med Noto Sans og er merket med rød strek.",
 };

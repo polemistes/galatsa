@@ -16,6 +16,8 @@ import {
   frameStroke,
   insideFrameShape,
   readFrameLook,
+  fontIdOf,
+  readDocumentFont,
   type DocumentSettings,
   type DrawContext,
   type ElementBox,
@@ -40,7 +42,20 @@ import { paintScreen } from "./paint.ts";
 import { RecordedPath, paintPath } from "./path.ts";
 import type { SceneAssets, SceneSource } from "./scene.ts";
 import { SceneTree, type Container, type SceneNode } from "./scene-tree.ts";
-import { bundledFaces, documentFontWaiter, NO_WAIT, type FontWaiter } from "./fonts.ts";
+import {
+  bundledFaces,
+  cssFamily,
+  documentFontWaiter,
+  fontStringFamily,
+  NO_WAIT,
+  type FontWaiter,
+} from "./fonts.ts";
+import {
+  pageFontFaces,
+  type DocumentFontFaces,
+  type DocumentFontState,
+  type FontFileSource,
+} from "./document-fonts.ts";
 import {
   canvasMeasurer,
   DEFAULT_FAMILIES,
@@ -129,6 +144,12 @@ export interface RendererOptions {
   readonly background?: Fill | null;
   readonly families?: FontFamilies;
   /**
+   * The bytes of an asset, for the presentation's own fonts
+   * (docs/adr/0058-own-fonts.md). Without it, a text in one of them is drawn
+   * in the program's sans serif, as a font that is missing.
+   */
+  readonly fontFiles?: FontFileSource;
+  /**
    * Text measurement for the simple layout; default the canvas, or an
    * estimate where there is none.
    */
@@ -210,7 +231,17 @@ export class CanvasRenderer {
   readonly #host: ViewHost;
   readonly #options: RendererOptions;
   readonly #images: ImageCache | null;
-  readonly #layouts = new LayoutCache();
+  readonly #layouts = new LayoutCache(20000, (name) =>
+    fontIdOf(name) === null ? name : cssFamily(this.#families, name),
+  );
+  /**
+   * The CSS family of a family name: the generic ones as `options.families`
+   * says, the presentation's own fonts by their files.
+   */
+  readonly #families: FontFamilies = (name) => this.#resolveFamily(name);
+  /** The page's faces of the presentation's fonts, once one was asked for. */
+  #faces: DocumentFontFaces | null = null;
+  #stopFaces: (() => void) | null = null;
   /** The linked text the screen's last frame drew (linkAt). */
   #links: LinkArea[] = [];
   readonly #stored: StoredLayouts;
@@ -244,7 +275,7 @@ export class CanvasRenderer {
     this.#host = options.host;
     this.#options = options;
     this.#measurer = options.measurer ?? estimateMeasurer;
-    this.#stored = new StoredLayouts(options.families ?? DEFAULT_FAMILIES, () =>
+    this.#stored = new StoredLayouts(this.#families, () =>
       this.#options.textLayout === "simple" ? null : this.#fontWaiter(),
     );
     this.#background = options.background === undefined ? "#ffffff" : options.background;
@@ -495,7 +526,7 @@ export class CanvasRenderer {
         images,
         imageSize: (asset) => assets?.imageSize(asset) ?? this.#naturalSize(asset),
         measurer: this.#measurer,
-        families: this.#options.families ?? DEFAULT_FAMILIES,
+        families: this.#families,
         layouts: this.#layouts,
         stored: this.#stored,
         textEngine: this.#engine(),
@@ -834,7 +865,7 @@ export class CanvasRenderer {
   #fontWaiter(): FontWaiter {
     if (this.#fonts !== null) return this.#fonts;
     const fonts = (globalThis as { document?: Document }).document?.fonts;
-    this.#fonts =
+    const base =
       this.#options.fonts ??
       (fonts
         ? documentFontWaiter(fonts, () => {
@@ -842,7 +873,80 @@ export class CanvasRenderer {
             this.#options.onFontsLoaded?.();
           })
         : NO_WAIT);
+    // A font of the presentation's own is not ready while its files are
+    // read: before that the page does not know its family at all, and the
+    // browser would lay the text out in a fallback.
+    this.#fonts = {
+      ready: (list, text) => {
+        let ready = base.ready(list, text);
+        const faces = this.#faces;
+        if (faces !== null)
+          for (const font of list) {
+            const family = fontStringFamily(font);
+            if (family !== null && faces.state(family) === "loading") ready = false;
+          }
+        return ready;
+      },
+      settled: () => {
+        const waiting = [base.settled?.() ?? null, this.#faces?.settled() ?? null].filter(
+          (p) => p !== null,
+        );
+        return waiting.length === 0 ? null : Promise.all(waiting).then(() => {});
+      },
+    };
     return this.#fonts;
+  }
+
+  /** The page's faces of the presentation's fonts; null where there is no page. */
+  #documentFaces(): DocumentFontFaces | null {
+    if (this.#faces !== null) return this.#faces;
+    const faces = pageFontFaces();
+    if (faces === null) return null;
+    this.#faces = faces;
+    this.#stopFaces = faces.onChange(() => {
+      this.#options.onInvalidate?.();
+      this.#options.onFontsLoaded?.();
+    });
+    return faces;
+  }
+
+  #resolveFamily(name: string): string | undefined {
+    const base = this.#options.families ?? DEFAULT_FAMILIES;
+    const id = fontIdOf(name);
+    if (id === null) return typeof base === "function" ? base(name) : base[name];
+    // A font the presentation does not have (removed, or the text came from
+    // another presentation) is drawn in sans serif, and the editor says so.
+    const font = readDocumentFont(this.#settings, id);
+    const faces = font === null ? null : this.#documentFaces();
+    if (font === null || faces === null) return undefined;
+    const { family } = faces.ensure(font, this.#options.fontFiles ?? null);
+    return `"${family}", ${cssFamily(base, "sans")}`;
+  }
+
+  /**
+   * How one of the presentation's fonts is here (docs/adr/0058-own-fonts.md):
+   * "missing" where the presentation has no such font, or a file of it is
+   * missing or could not be read; "loading" while its files are read.
+   */
+  documentFontState(id: string): Exclude<DocumentFontState, "failed"> | "missing" {
+    const font = readDocumentFont(this.#settings, id);
+    if (font === null) return "missing";
+    const faces = this.#documentFaces();
+    if (faces === null) return "missing";
+    const state = faces.ensure(font, this.#options.fontFiles ?? null).state;
+    return state === "failed" ? "missing" : state;
+  }
+
+  /**
+   * The files of a CSS family of the presentation's own fonts that have
+   * loaded, for an export that carries them (SVG); empty for any other.
+   */
+  documentFontFiles(family: string): readonly {
+    readonly weight: string;
+    readonly style: string;
+    readonly bytes: Uint8Array;
+  }[] {
+    return this.#faces?.files(family) ?? [];
   }
 
   /** Settles when the fonts text has asked for have loaded; null when none are loading. */
@@ -856,11 +960,7 @@ export class CanvasRenderer {
     const doc = (globalThis as { document?: Document }).document;
     this.#textEngine =
       this.#options.textLayout !== "simple" && doc?.body
-        ? new DomTextEngine(
-            doc,
-            this.#options.families ?? DEFAULT_FAMILIES,
-            this.#fontWaiter(),
-          )
+        ? new DomTextEngine(doc, this.#families, this.#fontWaiter())
         : null;
     return this.#textEngine;
   }
@@ -880,12 +980,7 @@ export class CanvasRenderer {
       throw new Error(`In-place text editing needs a mounted canvas (element ${id})`);
     this.#edit?.end();
     this.#editPart = options.part;
-    const session = make(
-      id,
-      container,
-      this.#options.families ?? DEFAULT_FAMILIES,
-      options,
-    );
+    const session = make(id, container, this.#families, options);
     this.#edit = session;
     this.#placeEdit();
     // Where the caret goes is known only once the element is over the text.
@@ -948,7 +1043,7 @@ export class CanvasRenderer {
     if (!(style.fontSize > 0) || !Number.isFinite(style.fontSize))
       return { height: 0, provisional: false, stored: null };
     const engine = this.#engine();
-    const families = this.#options.families ?? DEFAULT_FAMILIES;
+    const families = this.#families;
     // Kept in the layout cache (not when provisional), where the drawing of
     // the same text finds it, from whichever object holds that text.
     const layout = this.#layouts.get(
@@ -1024,7 +1119,7 @@ export class CanvasRenderer {
   #preloadFonts(): void {
     const fonts = (globalThis as { document?: Document }).document?.fonts;
     if (!fonts || this.#options.textLayout === "simple") return;
-    for (const face of bundledFaces(this.#options.families ?? DEFAULT_FAMILIES))
+    for (const face of bundledFaces(this.#families))
       fonts.load(face, "Aa").then(
         () => this.#options.onInvalidate?.(),
         () => {},
@@ -1223,6 +1318,8 @@ export class CanvasRenderer {
   }
 
   dispose(): void {
+    this.#stopFaces?.();
+    this.#stopFaces = null;
     this.#edit?.end();
     this.#edit = null;
     this.#textEngine?.dispose();

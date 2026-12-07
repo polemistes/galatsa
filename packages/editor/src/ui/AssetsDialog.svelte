@@ -1,13 +1,21 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The presentation's image files (docs/adr/0037-file-size.md): each file's
-  name, size, pixels and how many elements show it, largest first, with the
-  total; "Tidy up …" asks first, since it removes deleted content and the
+  The presentation's files (docs/adr/0037-file-size.md): each file's name,
+  size, pixels and how many elements show it, largest first, with the total;
+  its own fonts, with how many texts are in each, the licence each font's
+  file gives, and a way to remove one (docs/adr/0058-own-fonts.md);
+  "Tidy up …" asks first, since it removes deleted content and the
   files nothing uses for good (D2), and then says what it removed. A modal
   dialog: Escape or "Close" closes it, and the canvas gets the keyboard back.
 -->
 <script lang="ts">
-  import { assetRows, tidyAssets } from "../assets-panel.ts";
+  import {
+    assetRows,
+    fontLicense,
+    fontRows,
+    REMOVE_FONT,
+    tidyAssets,
+  } from "../assets-panel.ts";
   import type { Editor } from "../editor.ts";
   import { sizeText } from "../export.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
@@ -18,6 +26,40 @@
   const rows = $derived(new Watched(editorChanges(editor), () => assetRows(editor)));
   const list = $derived(rows.current);
   const total = $derived(list.reduce((sum, row) => sum + row.byteLength, 0));
+  const fonts = $derived(new Watched(editorChanges(editor), () => fontRows(editor)));
+  const fontList = $derived(fonts.current);
+  const canRemoveFont = $derived(editor.host.commands.get(REMOVE_FONT) !== undefined);
+
+  /** The licence shown, per font id: its text, or null where the file gives none. */
+  let licenses = $state<Record<string, { text: string | null } | undefined>>({});
+
+  async function toggleLicense(id: string): Promise<void> {
+    if (licenses[id] !== undefined) {
+      licenses = { ...licenses, [id]: undefined };
+      return;
+    }
+    const read = await fontLicense(editor, id);
+    const parts =
+      read === null
+        ? []
+        : [read.copyright, read.license, read.url].filter((p): p is string => p !== null);
+    licenses = {
+      ...licenses,
+      [id]: { text: parts.length > 0 ? parts.join("\n\n") : null },
+    };
+  }
+
+  function removeFont(id: string): void {
+    editor.run(REMOVE_FONT, { font: id });
+    editor.invalidate();
+  }
+
+  const FACE_KEYS = {
+    "400": "editor:assets.face.regular",
+    "700": "editor:assets.face.bold",
+    "400-italic": "editor:assets.face.italic",
+    "700-italic": "editor:assets.face.boldItalic",
+  } as const;
 
   let dialog: HTMLDialogElement | undefined = $state();
   let asking = $state(false);
@@ -67,7 +109,16 @@
         <tbody>
           {#each list as row (row.id)}
             <tr class:unused={row.used === 0} data-asset={row.id}>
-              <td>{row.name !== "" ? row.name : t("editor:assets.unnamed")}</td>
+              <td>
+                {row.font !== null
+                  ? t("editor:assets.fontFile", {
+                      name: row.font.name ?? t("editor:assets.unnamed"),
+                      face: t(FACE_KEYS[row.font.face]),
+                    })
+                  : row.name !== ""
+                    ? row.name
+                    : t("editor:assets.unnamed")}
+              </td>
               <td>{sizeText(row.byteLength, editor.i18n)}</td>
               <td>
                 {row.width !== null && row.height !== null
@@ -80,6 +131,45 @@
         </tbody>
       </table>
     </div>
+  {/if}
+  {#if fontList.length > 0}
+    <h3>{t("editor:assets.fonts")}</h3>
+    <ul class="fonts" data-id="assets-fonts">
+      {#each fontList as font (font.id)}
+        <li data-font={font.id}>
+          <div class="font">
+            <span class="name">{font.name ?? t("editor:assets.unnamed")}</span>
+            <span class="facts">
+              {font.faces.map((face) => t(FACE_KEYS[face])).join(", ")} ·
+              {sizeText(font.byteLength, editor.i18n)} ·
+              {t("editor:assets.fontUsed", { count: font.used })}
+            </span>
+            <button
+              type="button"
+              data-action="font-license"
+              aria-expanded={licenses[font.id] !== undefined}
+              onclick={() => void toggleLicense(font.id)}
+            >
+              {t("editor:assets.fontLicense")}
+            </button>
+            {#if canRemoveFont}
+              <button
+                type="button"
+                data-action="font-remove"
+                onclick={() => removeFont(font.id)}
+              >
+                {t("editor:assets.fontRemove")}
+              </button>
+            {/if}
+          </div>
+          {#if licenses[font.id] !== undefined}
+            <p class="license" data-id="font-license">
+              {licenses[font.id]!.text ?? t("editor:assets.fontNoLicense")}
+            </p>
+          {/if}
+        </li>
+      {/each}
+    </ul>
   {/if}
   {#if done !== null}
     <p role="status" data-id="assets-done">{done}</p>
@@ -126,6 +216,40 @@
   h2 {
     margin: 0 0 8px;
     font-size: 18px;
+  }
+  h3 {
+    margin: 12px 0 4px;
+    font-size: 15px;
+  }
+  .fonts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+  }
+  .fonts li {
+    padding: 4px 0;
+    border-bottom: 1px solid var(--galatsa-border, #e2e8f0);
+  }
+  .font {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+  }
+  .font .name {
+    font-weight: 600;
+  }
+  .font .facts {
+    flex: 1;
+    color: var(--galatsa-muted, #64748b);
+  }
+  .license {
+    max-height: 10rem;
+    overflow: auto;
+    margin: 4px 0 0;
+    white-space: pre-wrap;
+    color: var(--galatsa-muted, #475569);
   }
   .table {
     max-height: 50vh;

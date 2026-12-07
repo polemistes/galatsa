@@ -31,6 +31,8 @@ import {
   type DocumentUndoManager,
 } from "@galatsa/core/ydoc";
 import {
+  FONT_SETTING_PREFIX,
+  readDocumentFont,
   sameFill,
   type ContributionId,
   type Fill,
@@ -87,6 +89,7 @@ import {
   spaceMap,
   type Canvas2D,
   type ImageSource,
+  type FontFileSource,
   type SceneAssets,
   type ThumbnailScheduler,
   type Viewport,
@@ -132,6 +135,7 @@ import { TextEditController, type TextSessionFactory } from "./text-edit.ts";
 import { ExportController, type ExportHost } from "./export.ts";
 import { editorThumbnails, type EditorThumbnails } from "./thumbnails.ts";
 import { ToolController } from "./tools.ts";
+import { missingFonts, NO_MISSING_FONTS, type MissingFonts } from "./missing-fonts.ts";
 import { rawSetting, UserSettings } from "./user-settings.ts";
 import {
   IMPORT_CASCADE,
@@ -140,6 +144,7 @@ import {
   mergeFragments,
   placeFragments,
   readFiles,
+  additionRuns,
   type ImportFile,
   type ImportProgress,
   type ImportReport,
@@ -233,7 +238,9 @@ export type EditorChange =
   /** A pointer went down on the canvas for the tool, or came up (`pointerActive`). */
   | "pointer"
   /** The drawing area changed size (`screen`): a window, a panel made wider. */
-  | "screen";
+  | "screen"
+  /** The presentation's own fonts that are missing changed (`missingFonts`). */
+  | "fonts";
 
 /**
  * Presents the editor's document: starts the player and returns how to end
@@ -289,6 +296,15 @@ export type ShortcutResult =
     };
 
 const SELECTION_COLOR = "#2563eb";
+/** The mark around text in a font that is missing (docs/adr/0058). */
+const MISSING_FONT_COLOR = "#dc2626";
+/** How long after a change the editor looks for missing fonts, in milliseconds. */
+const FONT_CHECK_DELAY = 200;
+/** What the editor says of fonts that are missing (namespace "editor"). */
+const FONT_NOTICES = {
+  missing: "editor:fonts.missing",
+  missingNamed: "editor:fonts.missingNamed",
+} as const;
 
 function defaultScheduler(): FrameScheduler {
   const raf = (globalThis as { requestAnimationFrame?: (cb: () => void) => number })
@@ -317,7 +333,12 @@ export class Editor {
   readonly scene: EditorScene;
   readonly renderer: CanvasRenderer;
   /** What a second view of the document (the player, when presenting) draws images from. */
-  readonly viewing: { readonly images?: ImageSource; readonly assets: SceneAssets };
+  readonly viewing: {
+    readonly images?: ImageSource;
+    readonly assets: SceneAssets;
+    /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
+    readonly fontFiles?: FontFileSource;
+  };
   readonly services: EditorServices;
   /** The pictures of the path panel's slides (thumbnails.ts, docs/adr/0018). */
   readonly thumbnails: EditorThumbnails;
@@ -349,6 +370,11 @@ export class Editor {
   readonly #adoptAssets: ((ids: readonly AssetId[]) => Promise<AssetId[]>) | null;
   /** Imports still running (`importFiles`, `importBackground`, the imports service). */
   readonly #imports = new ImportRuns(() => this.#emit("import"));
+  /** The presentation's own fonts that are missing (missing-fonts.ts). */
+  #missingFonts: MissingFonts = NO_MISSING_FONTS;
+  #fontCheck: ReturnType<typeof setTimeout> | null = null;
+  /** The page's file picker (`setFilePicker`). */
+  #filePicker: ((accept?: readonly string[]) => void) | null = null;
   /** The context menu (right click), drawn by the interface. */
   readonly contextMenu = new ContextMenu();
   /**
@@ -428,6 +454,7 @@ export class Editor {
     this.viewing = {
       ...(options.images ? { images: options.images } : {}),
       assets: options.assets ?? documentAssets(doc),
+      fontFiles: (asset) => this.#assetStore?.get(asset as AssetId),
     };
     this.renderer = new CanvasRenderer({
       host: options.host,
@@ -473,6 +500,7 @@ export class Editor {
     this.#cleanup.push(() => this.exports.dispose());
     this.#defaultBackground = options.background ?? "#ffffff";
     this.#syncBackground();
+    this.#scheduleFontCheck();
     this.renderer.setOverlay((ctx) => this.#drawOverlay(ctx));
     this.#cleanup.push(
       this.live.subscribe((changes) => {
@@ -482,6 +510,7 @@ export class Editor {
         this.#pruneSelection();
         this.#view.documentChanged();
         this.invalidate();
+        this.#scheduleFontCheck();
       }),
     );
     // Elements whose look the document's settings define (the text styles,
@@ -494,6 +523,12 @@ export class Editor {
         this.renderer.applyChanges(ids);
         this.textEdit?.documentChanged(ids);
         this.invalidate();
+      }
+      // The presentation's own fonts (docs/adr/0058): text in one is drawn
+      // with its files as they are now, and one that went is told.
+      if ([...event.keysChanged].some((key) => key.startsWith(FONT_SETTING_PREFIX))) {
+        this.invalidate();
+        this.#scheduleFontCheck();
       }
       // A change from another user: the elements here that it reaches are
       // fitted to how they look now (a text made or moved to a style here
@@ -554,6 +589,13 @@ export class Editor {
         imports: {
           running: () => this.#imports.running,
           start: (work) => this.#startImportWork(work),
+          chooseFiles: (options) => {
+            const pick = this.#filePicker;
+            if (pick === null || this.#assetStore === null || this.#imports.running)
+              return false;
+            pick(options?.accept);
+            return true;
+          },
         },
         tools: {
           current: () => this.tools.current,
@@ -895,6 +937,22 @@ export class Editor {
       }
     }
     const px = 1 / ctx.scale;
+    // Text in a font that is missing (docs/adr/0058).
+    for (const id of this.#missingFonts.elements) {
+      const rect = this.renderer.screenBounds(id);
+      if (rect === null) continue;
+      const path = ctx.createPath();
+      rect.corners.forEach((corner, i) => {
+        if (i === 0) path.moveTo(corner.x, corner.y);
+        else path.lineTo(corner.x, corner.y);
+      });
+      path.closePath();
+      ctx.stroke(path, {
+        color: MISSING_FONT_COLOR,
+        width: 2 * px,
+        dash: [6 * px, 4 * px],
+      });
+    }
     const edited = this.textEdit?.id ?? null;
     const outline = edited === null ? null : this.renderer.screenBounds(edited);
     if (outline !== null) {
@@ -1718,11 +1776,59 @@ export class Editor {
   }
 
   /**
+   * The presentation's own fonts that text uses and that are missing, and
+   * the elements whose text is in one (docs/adr/0058-own-fonts.md): marked
+   * on the canvas, and told once when a font goes missing.
+   */
+  get missingFonts(): MissingFonts {
+    return this.#missingFonts;
+  }
+
+  /** Looks for missing fonts soon: after a change, once the change has settled. */
+  #scheduleFontCheck(): void {
+    if (this.#disposed || this.#fontCheck !== null) return;
+    this.#fontCheck = setTimeout(() => {
+      this.#fontCheck = null;
+      this.#checkFonts();
+    }, FONT_CHECK_DELAY);
+  }
+
+  #checkFonts(): void {
+    if (this.#disposed) return;
+    const before = this.#missingFonts;
+    const now = missingFonts({
+      doc: this.doc,
+      live: this.live,
+      host: this.host,
+      element: (id) => this.scene.element(id),
+      state: (font) => this.renderer.documentFontState(font),
+    });
+    if (
+      now.fonts.join() === before.fonts.join() &&
+      now.elements.size === before.elements.size &&
+      [...now.elements].every((id) => before.elements.has(id))
+    )
+      return;
+    this.#missingFonts = now;
+    const added = now.fonts.filter((id) => !before.fonts.includes(id));
+    if (added.length > 0) {
+      const settings = documentSettings({ doc: this.doc });
+      const name = added.map((id) => readDocumentFont(settings, id)?.name).find((n) => n);
+      if (name !== undefined && name !== null)
+        this.#notify(FONT_NOTICES.missingNamed, { name });
+      else this.#notify(FONT_NOTICES.missing);
+    }
+    this.#emit("fonts");
+    this.invalidate();
+  }
+
+  /**
    * The renderer's fonts have loaded: the elements whose text was measured
    * before they had (a fit of a text in a font not loaded yet) are fitted
    * again with them, not as an undo step (docs/adr/0023).
    */
   fontsLoaded(): void {
+    this.#scheduleFontCheck();
     if (this.#disposed || this.#measureAgain.size === 0) return;
     const ids = [...this.#measureAgain];
     this.#measureAgain.clear();
@@ -1760,6 +1866,11 @@ export class Editor {
       this.invalidate();
     }
     if (changed) this.thumbnails.setBackground(stored ?? this.#defaultBackground);
+  }
+
+  /** The bytes of an asset, from the asset store; undefined where there are none. */
+  async assetBytes(id: string): Promise<Uint8Array | undefined> {
+    return this.#assetStore?.get(id as AssetId);
   }
 
   /** Whether files can be imported (an asset store was given). */
@@ -1900,6 +2011,11 @@ export class Editor {
       const outcome = this.run(BASICS.paste, { fragment, parent: null, dx, dy });
       if (outcome.ok) pasted = true;
     }
+    // What the files add that is not content (a font, docs/adr/0058).
+    for (const { command, args } of additionRuns(report.additions)) {
+      const outcome = this.run(command, args);
+      if (outcome.ok) pasted = true;
+    }
     this.#tellImport(report.notices, pasted);
     if (pasted) this.invalidate();
     return pasted;
@@ -1953,6 +2069,15 @@ export class Editor {
    */
   focusCanvas(): void {
     this.#focusCanvas?.();
+  }
+
+  /**
+   * How to open the file picker and import what is picked, with what it
+   * accepts (the importers' file types where undefined); set by the page
+   * that mounts the canvas (`mountEditor`).
+   */
+  setFilePicker(pick: ((accept?: readonly string[]) => void) | null): void {
+    this.#filePicker = pick;
   }
 
   /** How to focus the canvas; set by the page that mounts it (`mountEditor`). */
@@ -2071,6 +2196,8 @@ export class Editor {
 
   dispose(): void {
     if (this.#disposed) return;
+    if (this.#fontCheck !== null) clearTimeout(this.#fontCheck);
+    this.#fontCheck = null;
     this.textEdit.end();
     this.#presenting?.exit();
     this.tools.dispose();

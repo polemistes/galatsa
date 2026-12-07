@@ -54,6 +54,8 @@ export interface TestServices extends EditorServices {
     parts: PartSelection | null;
     /** Work started through the imports service (since 1.32), oldest first. */
     imports: ImportWork[];
+    /** File pickers opened (since 1.34), with what each accepted. */
+    chosen: (readonly string[])[];
   };
 }
 
@@ -129,6 +131,7 @@ export function createTestServices(
     guides: true,
     exports: [],
     imports: [],
+    chosen: [],
     parts: null,
   };
   const resolver = (): Resolver => new Resolver(yLookup(doc));
@@ -288,6 +291,10 @@ export function createTestServices(
       running: () => false,
       start: (work) => {
         state.imports.push(work);
+        return true;
+      },
+      chooseFiles: (options) => {
+        state.chosen.push(options?.accept ?? []);
         return true;
       },
     },

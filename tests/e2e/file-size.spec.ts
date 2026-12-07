@@ -304,8 +304,8 @@ test("the list of image files shows what is not used, and tidy up removes it aft
     editor.run("galatsa.basics/delete", { ids: [image] });
   });
   await page.locator('[data-id="editor/export-menu"]').click();
-  await page.getByRole("menuitem", { name: "Image files in the presentation …" }).click();
-  const box = page.getByRole("dialog", { name: "Image files in the presentation" });
+  await page.getByRole("menuitem", { name: "Files in the presentation …" }).click();
+  const box = page.getByRole("dialog", { name: "Files in the presentation" });
   await expect(box).toBeVisible();
   await expect(box.locator("tbody tr")).toHaveCount(3);
   await expect(box.locator("tbody tr.unused")).toHaveCount(1);

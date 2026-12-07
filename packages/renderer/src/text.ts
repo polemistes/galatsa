@@ -88,7 +88,7 @@ export const estimateMeasurer: TextMeasurer = {
 };
 
 /** The default family map: the bundled fonts. */
-export const DEFAULT_FAMILIES: FontFamilies = BUNDLED_FAMILIES;
+export const DEFAULT_FAMILIES: Readonly<Record<string, string>> = BUNDLED_FAMILIES;
 
 /** Text drawn in one font and colour, on one line. */
 export interface LayoutFragment {
@@ -469,6 +469,7 @@ export class LayoutCache {
   #size = 0;
   #clock = 0;
   readonly #limit: number;
+  readonly #family: (name: string) => string;
 
   /**
    * Keeps at most `limit` layouts. When it is full, the quarter of the contents
@@ -476,8 +477,9 @@ export class LayoutCache {
    * limit still keeps what the current frames draw. Provisional layouts (made
    * before their fonts loaded) are never kept.
    */
-  constructor(limit = 20000) {
+  constructor(limit = 20000, family: (name: string) => string = (name) => name) {
     this.#limit = Math.max(1, limit);
+    this.#family = family;
   }
 
   get size(): number {
@@ -507,7 +509,10 @@ export class LayoutCache {
     owner?: string,
   ): RichTextLayout {
     // Not the colour: a layout serves every colour (`withColor`).
-    const key = `${style.fontFamily}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}|${width}${paragraphsKey(style)}`;
+    // The family as the page knows it: a font of the presentation's own is
+    // named after its files, so a layout in its old files is not found.
+    const family = this.#family;
+    const key = `${family(style.fontFamily)}|${style.fontSize}|${style.lineHeight ?? ""}|${style.bold ? 1 : 0}${style.italic ? 1 : 0}|${style.align}|${width}${paragraphsKey(style, family)}`;
     let entry = this.#entries.get(content);
     if (entry) entry.used = ++this.#clock;
     let found = entry?.layouts.get(key);

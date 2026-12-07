@@ -9,10 +9,13 @@
 // images is one undo step. The asset store the importers put bytes into also
 // makes the reduced versions of images (assets.ts).
 
-import type { Fragment, Point } from "@galatsa/core";
+import type { Fragment, Json, Point } from "@galatsa/core";
 import type {
   Cancellation,
+  ContributionId,
   EditorHost,
+  ImportAddition,
+  ImportAdditionArgs,
   ImporterDefinition,
   ImportResult,
   ImportSource,
@@ -168,6 +171,11 @@ export interface ImportReport {
   readonly results: ImportResult[];
   /** Notices of the importers, and for files no importer takes. */
   readonly notices: Notice[];
+  /**
+   * What the files add that is not content (since 1.34, a font), in the
+   * order the files came: run after the fragments are pasted.
+   */
+  readonly additions: ImportAddition[];
 }
 
 /** Notice keys of the editor's own (namespace "editor"). */
@@ -188,6 +196,7 @@ export async function readFiles(
 ): Promise<ImportReport> {
   const results: ImportResult[] = [];
   const notices: Notice[] = [];
+  const additions: ImportAddition[] = [];
   const taken = Math.min(files.length, MAX_IMPORT_FILES);
   let index = 0;
   // Each file's progress is its share of the whole import.
@@ -229,13 +238,30 @@ export async function readFiles(
       if (context.cancellation.cancelled) break;
       notices.push(...result.notices);
       if (result.fragment.roots.length > 0) results.push(result);
+      additions.push(...(result.additions ?? []));
     } catch (error) {
       if (context.cancellation.cancelled) break;
       console.error(error);
       notices.push({ message: IMPORT_NOTICES.failed, values: { name: file.name } });
     }
   }
-  return { results, notices };
+  return { results, notices, additions };
+}
+
+/**
+ * The commands additions are run by, each once with `{ items }`: the items
+ * given for it, in order (`ImportResult.additions`).
+ */
+export function additionRuns(
+  additions: readonly ImportAddition[],
+): { readonly command: ContributionId; readonly args: ImportAdditionArgs }[] {
+  const items = new Map<ContributionId, Json[]>();
+  for (const addition of additions) {
+    let list = items.get(addition.command);
+    if (list === undefined) items.set(addition.command, (list = []));
+    list.push(addition.item);
+  }
+  return [...items].map(([command, list]) => ({ command, args: { items: list } }));
 }
 
 /** One line of an import's report: a notice, and how many times it was given. */

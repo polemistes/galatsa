@@ -399,11 +399,11 @@ export function mountEditor(
 
   // Picking files (the context menu's "Insert a file"): a file input that is
   // never shown, accepting what the importers read.
-  const chooseFiles = (at?: Point): void => {
+  const chooseFiles = (at?: Point, accept?: readonly string[]): void => {
     const picker = document.createElement("input");
     picker.type = "file";
     picker.multiple = true;
-    picker.accept = acceptFor(editor);
+    picker.accept = accept !== undefined ? accept.join(",") : acceptFor(editor);
     picker.style.display = "none";
     picker.addEventListener("change", () => {
       const files = picker.files ? [...picker.files] : [];
@@ -590,6 +590,11 @@ export function mountEditor(
   offList.push(() => window.removeEventListener("keydown", pageKey, true));
   offList.push(() => editor.contextMenu.close());
   offList.push(() => editor.setCanvasFocus(null));
+  // The imports service's file picker (a command's "Add a font …").
+  if (editor.canImport) {
+    editor.setFilePicker((accept) => chooseFiles(undefined, accept));
+    offList.push(() => editor.setFilePicker(null));
+  }
   offList.push(() => editor.setPresenter(null));
   // A middle click would start the browser's autoscroll.
   on("auxclick", (e) => e.preventDefault());

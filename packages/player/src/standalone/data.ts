@@ -74,6 +74,11 @@ export interface PlayerDataJson {
   /** Per image asset, the versions in the page, smallest first. */
   readonly images?: { readonly [asset: string]: readonly EmbeddedImageLevel[] };
   readonly fonts?: readonly EmbeddedFont[];
+  /**
+   * The files of the presentation's own fonts (docs/adr/0058-own-fonts.md):
+   * per asset, the part that holds it as it is.
+   */
+  readonly fontFiles?: { readonly [asset: string]: number };
 }
 
 /** What the player has read from a page. */
@@ -81,6 +86,8 @@ export interface PlayerData {
   readonly document: DocumentSnapshot;
   readonly images: ReadonlyMap<AssetId, readonly EmbeddedImageLevel[]>;
   readonly fonts: readonly EmbeddedFont[];
+  /** The part of each file of the presentation's own fonts. */
+  readonly fontFiles: ReadonlyMap<AssetId, number>;
   /** How many things did not fit and were left out or read as defaults (for developers). */
   readonly problems: number;
 }
@@ -219,7 +226,15 @@ export function readPlayerData(text: string | null): PlayerData {
       else fonts.push(font);
     }
   } else if (rawFonts !== undefined) problems += 1;
-  return { document, images, fonts, problems };
+  const fontFiles = new Map<AssetId, number>();
+  const rawFiles = raw["fontFiles"];
+  if (isObject(rawFiles)) {
+    for (const [asset, part] of Object.entries(rawFiles)) {
+      if (!ASSET_ID_PATTERN.test(asset) || !isPart(part)) problems += 1;
+      else fontFiles.set(asset as AssetId, part);
+    }
+  } else if (rawFiles !== undefined) problems += 1;
+  return { document, images, fonts, fontFiles, problems };
 }
 
 /**

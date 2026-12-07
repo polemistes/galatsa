@@ -122,13 +122,16 @@ export function paragraphStyle(style: TextStyle, paragraph: Paragraph): TextStyl
  * What the paragraphs' styles are, as one string, for the keys of caches of
  * layouts: empty where the text's style has none.
  */
-export function paragraphsKey(style: TextStyle): string {
+export function paragraphsKey(
+  style: TextStyle,
+  family: (name: string) => string = (name) => name,
+): string {
   const paragraphs = style.paragraphs;
   if (paragraphs === undefined) return "";
   let out = "";
   for (const name of Object.keys(paragraphs).sort()) {
     const p = paragraphs[name]!;
-    out += `\u0001${name}\u0002${p.fontFamily}|${p.fontSize}|${p.lineHeight ?? ""}|${p.bold ? 1 : 0}${p.italic ? 1 : 0}|${p.align}|${p.color}`;
+    out += `\u0001${name}\u0002${family(p.fontFamily)}|${p.fontSize}|${p.lineHeight ?? ""}|${p.bold ? 1 : 0}${p.italic ? 1 : 0}|${p.align}|${p.color}`;
   }
   return out;
 }

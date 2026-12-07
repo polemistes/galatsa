@@ -18,7 +18,7 @@ import type {
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
 import type { Control } from "./fields.ts";
-import type { IconRef, Label } from "./ids.ts";
+import type { ContributionId, IconRef, Label } from "./ids.ts";
 
 /** A kind of file, for file pickers, drag and drop and "save as". */
 export interface FileType {
@@ -124,6 +124,25 @@ export interface ImportContext extends TransferContext {
 export interface ImportResult {
   readonly fragment: Fragment;
   readonly notices: readonly Notice[];
+  /**
+   * Since 1.34. What the import adds to the document that is not content to
+   * paste (a font, docs/adr/0058-own-fonts.md). After the fragments are
+   * pasted, the editor runs each command named here once, as one undo step,
+   * with `{ items }`: the `item` of every addition for it, in the order the
+   * files came. A result may have additions and an empty fragment.
+   */
+  readonly additions?: readonly ImportAddition[];
+}
+
+/** Since 1.34. One thing an import adds by a command (`ImportResult.additions`). */
+export interface ImportAddition {
+  readonly command: ContributionId;
+  readonly item: Json;
+}
+
+/** Since 1.34. What a command an import adds by gets (`ImportResult.additions`). */
+export interface ImportAdditionArgs {
+  readonly items: readonly Json[];
 }
 
 /**

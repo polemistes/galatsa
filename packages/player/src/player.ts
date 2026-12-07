@@ -28,6 +28,7 @@ import type { I18n } from "@galatsa/i18n";
 import {
   Thumbnails,
   type ImageSource,
+  type FontFileSource,
   type SceneAssets,
   type SceneSource,
 } from "@galatsa/renderer";
@@ -50,6 +51,8 @@ export interface PlayerOptions {
   /** The resolved document as the renderer reads it. */
   readonly scene: SceneSource;
   readonly images?: ImageSource;
+  /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
+  readonly fontFiles?: FontFileSource;
   readonly assets?: SceneAssets;
   /**
    * For a document that may change while it is presented: calls `changed`
@@ -258,6 +261,7 @@ function start(
     host: options.host,
     scene: options.scene,
     ...(options.images ? { images: options.images } : {}),
+    ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
     ...(options.assets ? { assets: options.assets } : {}),
     t: (label, values) => i18n.t(label, values),
     background: backgroundNow(),
@@ -682,6 +686,8 @@ function start(
         host: options.host,
         scene: options.scene,
         ...(options.images ? { images: options.images } : {}),
+        ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
+        ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
         ...(options.assets ? { assets: options.assets } : {}),
         t: (label, values) => i18n.t(label, values),
         background: backgroundNow(),
