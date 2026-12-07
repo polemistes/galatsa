@@ -2,7 +2,8 @@
 
 // The SVG export (docs/adr/0045-export-to-svg.md): a slide with every
 // element type and frame style (frames of the three styles, one clipping
-// with a radial fill, every kind of shape and two free shapes, a text in serif italic and Greek,
+// with a radial fill, one dotted, every kind of shape and two free shapes,
+// a pattern in a colour of the palette with a dashed outline, a text in serif italic and Greek,
 // a table with a header row and merged cells, a chart, an image file
 // adjusted and masked) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
@@ -188,6 +189,8 @@ async function scene(page: Page): Promise<void> {
   })) as string;
   await set(brackets, "stroke", "#7c3aed");
   await set(brackets, "strokeWidth", 10);
+  // Dotted (docs/adr/0059).
+  await set(brackets, "strokeDash", "dot");
   const kinds = [
     "rect",
     "ellipse",
@@ -217,6 +220,30 @@ async function scene(page: Page): Promise<void> {
       })) as string,
     );
   }
+  // A pattern in a colour of the palette, and a dashed outline in another
+  // (docs/adr/0059), in the free place at the end of the second row.
+  await run(page, "editor.canvas/set-palette-color", { index: 5, color: "#0e7490" });
+  await run(page, "galatsa.shape/insert", {
+    kind: "rect",
+    x: 80 + 6 * 140,
+    y: 560,
+    w: 110,
+    h: 100,
+    parent: frame,
+    style: {
+      fill: {
+        kind: "pattern",
+        pattern: "stripes",
+        color: "palette:5",
+        background: "#fef3c7",
+        scale: 20,
+        angle: 0,
+      },
+      stroke: "palette:6",
+      strokeWidth: 6,
+      strokeDash: "dash",
+    },
+  });
   // Free shapes (docs/adr/0053): one drawn with a curve and an open run
   // beside a closed one, and the arrow made a free shape, its head a mark.
   await run(page, "galatsa.shape/insert", {

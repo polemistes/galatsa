@@ -99,12 +99,20 @@ async function openEditor(page: Page): Promise<string[]> {
 /**
  * Two frames with a slide each, the second showing a yellow box one at a
  * time, a dark background, and texts: bold, italic, Greek, and one that tries
- * to become markup.
+ * to become markup. The background and the first frame are colours of the
+ * palette.
  */
 async function presentation(page: Page): Promise<void> {
-  await run(page, "editor.canvas/set-background", { fill: COLORS.background });
+  // The background and the first frame in colours of the palette
+  // (docs/adr/0059): the file draws them as its palette has them.
+  await run(page, "editor.canvas/set-palette-color", {
+    index: 7,
+    color: COLORS.background,
+  });
+  await run(page, "editor.canvas/set-palette-color", { index: 6, color: COLORS.first });
+  await run(page, "editor.canvas/set-background", { fill: "palette:7" });
   const frames: string[] = [];
-  for (const [i, fill] of [COLORS.first, COLORS.second].entries()) {
+  for (const [i, fill] of ["palette:6", COLORS.second].entries()) {
     const id = (await run(page, "galatsa.basics/frame", {
       rect: { x: i * 2000, y: 0, w: 1600, h: 900 },
       style: "rect",
