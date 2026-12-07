@@ -38,6 +38,7 @@ import {
   DEFAULT_STYLE,
   MAX_LENGTH,
   SHAPE_INSERT,
+  SHAPE_MOVE_END,
   SHAPE_KINDS,
   SHAPE_SET,
   SHAPE_CLOSE_PATH,
@@ -136,10 +137,12 @@ describe("loading", () => {
     expect(t.host.commands.list("quick").map((c) => c.id)).toEqual([
       SHAPE_INSERT,
       SHAPE_SET,
+      SHAPE_MOVE_END,
     ]);
     expect(t.host.commands.list("advanced").map((c) => c.id)).toEqual([
       SHAPE_INSERT,
       SHAPE_SET,
+      SHAPE_MOVE_END,
       SHAPE_TO_PATH,
       SHAPE_SET_NODES,
       SHAPE_CLOSE_PATH,

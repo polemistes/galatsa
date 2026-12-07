@@ -251,9 +251,13 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
       elementAt(point, tolerance, options) {
         const screen = host.toScreen(point);
         const locked = options?.locked === true;
+        const except = options?.except ?? [];
         const hit = renderer.hitTest(screen.x, screen.y, {
           tolerance: tolerance * state.camera.zoom,
-          accept: (id) => (locked || !live.isLocked(id)) && !background(id),
+          accept: (id) =>
+            (locked || !live.isLocked(id)) &&
+            !background(id) &&
+            !except.some((other) => id === other || live.isWithin(id, other)),
         });
         return hit === null ? null : selectableFor(live, hit);
       },

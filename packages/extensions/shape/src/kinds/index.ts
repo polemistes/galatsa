@@ -9,6 +9,7 @@ import { blockArrow } from "./block-arrow.ts";
 import { bracket } from "./bracket.ts";
 import { cloud } from "./cloud.ts";
 import { cross } from "./cross.ts";
+import { elbow } from "./elbow.ts";
 import { ellipse } from "./ellipse.ts";
 import { line } from "./line.ts";
 import { parallelogram } from "./parallelogram.ts";
@@ -25,6 +26,7 @@ export const SHAPE_KINDS: readonly ShapeKind[] = [
   triangle,
   line,
   arrow,
+  elbow,
   bracket,
   speechBubble,
   blockArrow,

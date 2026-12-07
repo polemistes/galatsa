@@ -4,11 +4,12 @@
 // viewing part by name and shares its model type. See
 // docs/adr/0005-extension-interface.md, section 3.
 
-import type { ElementData, Json, Point, Rect, Size } from "@galatsa/core";
+import type { ElementData, ElementId, Json, Point, Rect, Size } from "@galatsa/core";
 import type { ElementBox, ElementTypeView } from "./element-type.ts";
-import type { TextStyle } from "./draw.ts";
+import type { DrawContext, TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
 import type { ContributionId, ExtensionId } from "./ids.ts";
+import type { ToolPointerEvent, ToolSession } from "./tool.ts";
 import type { EditorServices } from "./services.ts";
 import type { PastedContent } from "./transfer.ts";
 
@@ -159,6 +160,13 @@ export interface ElementTypeEditing<M> {
    */
   openTool?(model: M): ContributionId | null;
 
+  /**
+   * Since 1.38. Handles of the element's own, which the selection tool shows
+   * when it is the only element selected (docs/adr/0063): the two ends of a
+   * line. Null or absent: none. Asked each time the selection tool draws.
+   */
+  handles?(model: M, box: ElementBox): ElementHandles | null;
+
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
 
@@ -243,4 +251,40 @@ export interface RegisteredElementType {
   readonly extension: ExtensionId;
   readonly view: ElementTypeView<unknown>;
   readonly editing: AnyElementEditing | undefined;
+}
+
+/** Since 1.38. Handles of an element's own (`ElementTypeEditing.handles`). */
+export interface ElementHandles {
+  /** Where they stand, in the element's local box (unturned, origin at its top-left corner). */
+  readonly points: readonly Point[];
+  /**
+   * The selection box's handles (corners, sides, the rotation handle) are
+   * shown too. Default false: these are the element's only handles.
+   */
+  readonly box?: boolean;
+  /**
+   * A press on handle `index`: the drag is the type's from here to the
+   * release. It previews through a gesture of `session` and ends in a
+   * command, as a tool does. `id` is the element.
+   */
+  drag(
+    session: ToolSession,
+    id: ElementId,
+    index: number,
+    event: ToolPointerEvent,
+  ): HandleDrag;
+}
+
+/** Since 1.38. A drag of an element's own handle (`ElementHandles.drag`). */
+export interface HandleDrag {
+  move(event: ToolPointerEvent): void;
+  /** The handle was let go; `event` is where. */
+  end(event: ToolPointerEvent): void;
+  /** Escape, or the pointer was taken: nothing changes. */
+  cancel(): void;
+  /** Draws over the canvas while the drag lasts, as a tool's overlay. */
+  drawOverlay?(
+    ctx: DrawContext,
+    inSpace?: (space: ElementId | null) => DrawContext,
+  ): void;
 }

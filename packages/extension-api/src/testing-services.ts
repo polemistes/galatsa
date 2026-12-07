@@ -171,8 +171,9 @@ export function createTestServices(
       },
     },
     scene: {
-      elementAt(point, tolerance) {
+      elementAt(point, tolerance, options) {
         const r = resolver();
+        const except = options?.except ?? [];
         const probe = {
           x: point.x - tolerance,
           y: point.y - tolerance,
@@ -180,6 +181,7 @@ export function createTestServices(
           h: 2 * tolerance,
         };
         const hits = selectable(r).filter((id) => {
+          if (except.includes(id)) return false;
           const b = r.bounds(id);
           return b !== null && intersects(b, probe);
         });

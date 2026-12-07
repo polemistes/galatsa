@@ -75,7 +75,14 @@ export interface SceneQuery {
   elementAt(
     point: Point,
     tolerance: number,
-    options?: { readonly locked?: boolean },
+    options?: {
+      readonly locked?: boolean;
+      /**
+       * Since 1.38. Elements passed over as if they were not there, with
+       * what is in them: the line whose end is dragged (docs/adr/0063).
+       */
+      readonly except?: readonly ElementId[];
+    },
   ): ElementId | null;
   /**
    * Selectable elements in a rectangle in root space (a rubber band): wholly

@@ -6,6 +6,7 @@
 // line's direction and the box's width its length.
 
 import { defineShapeKind, shapeLabel } from "../kind.ts";
+import { END_PARAMS } from "./ends.ts";
 
 export const line = defineShapeKind({
   kind: "line",
@@ -13,6 +14,7 @@ export const line = defineShapeKind({
   shortcut: "l",
   closed: false,
   drawing: "line",
+  params: END_PARAMS,
   outline({ body }, { w, h }) {
     body.moveTo(0, h / 2);
     body.lineTo(w, h / 2);

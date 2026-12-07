@@ -5,7 +5,7 @@
 // none of the editing code. See docs/adr/0005-extension-interface.md, section 9.
 
 import type { MessageBundle } from "@galatsa/i18n";
-import type { CommandDefinition } from "./command.ts";
+import type { AfterCommand, CommandDefinition } from "./command.ts";
 import type { AnyElementEditing } from "./element-editing.ts";
 import type {
   ActivationContext,
@@ -26,6 +26,8 @@ export interface EditContributions {
   readonly tools?: readonly ToolDefinition[];
   /** Commands of any argument and result types (their methods are checked bivariantly). */
   readonly commands?: readonly CommandDefinition[];
+  /** Since 1.38. Work that ends every command, inside its undo step (`AfterCommand`). */
+  readonly afterCommands?: readonly AfterCommand[];
   readonly importers?: readonly ImporterDefinition[];
   readonly exporters?: readonly ExporterDefinition[];
   readonly panels?: readonly PanelDefinition[];

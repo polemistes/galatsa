@@ -4,7 +4,7 @@
 // goes through a command, and one command is one undo step. See
 // docs/adr/0005-extension-interface.md, section 4.
 
-import type { DocumentUndoManager } from "@galatsa/core/ydoc";
+import { roots, type DocumentUndoManager } from "@galatsa/core/ydoc";
 import type { ElementId, Point } from "@galatsa/core";
 import type * as Y from "yjs";
 import type { ElementCapabilities, RegisteredElementType } from "./element-editing.ts";
@@ -289,6 +289,24 @@ export interface FollowUpArgs<A = unknown, R = unknown> {
   readonly result: R;
 }
 
+/**
+ * Since 1.38. Work that ends every command, inside its undo step
+ * (docs/adr/0063): a line whose end is fastened to an element is put back on
+ * it after a command moved the element, so that one undo takes back both.
+ * It runs once after each outermost command that is an undo step (after the
+ * command's follow-ups), with the ids of the elements whose records that
+ * command changed in any way: moved, resized, turned, put in another
+ * container, deleted, restored, created, or their data or slots changed. It
+ * writes through the operations a command uses; what it writes is not given
+ * to it or to the others again. If it throws, the command is done again
+ * without it, as when a follow-up fails (`FollowUpError`).
+ */
+export interface AfterCommand {
+  /** Its name; its id is "<extension id>/<name>". */
+  readonly name: string;
+  run(ctx: CommandContext, changed: ReadonlySet<ElementId>): void;
+}
+
 /** A follow-up that cannot work as written (`CommandRegistry.followProblems`). */
 export interface FollowProblem {
   readonly command: ContributionId;
@@ -424,6 +442,11 @@ export class CommandRegistry {
   readonly #followUpsOff = new Set<DocumentUndoManager>();
   /** The running gesture of each undo manager (each document). */
   readonly #gestures = new WeakMap<DocumentUndoManager, Gesture>();
+  /** What ends every command (`AfterCommand`), in registration order. */
+  readonly #after = new Map<
+    ContributionId,
+    { extension: ExtensionId; definition: AfterCommand }
+  >();
 
   constructor(lookup: ExtensionLookup) {
     this.#lookup = lookup;
@@ -437,6 +460,17 @@ export class CommandRegistry {
     this.#commands.set(id, entry);
     return () => {
       if (this.#commands.get(id) === entry) this.#commands.delete(id);
+    };
+  }
+
+  /** Adds work that ends every command (`AfterCommand`). Returns a function that removes it. */
+  registerAfter(extension: ExtensionId, definition: AfterCommand): () => void {
+    const id = `${extension}/${definition.name}`;
+    if (this.#after.has(id)) throw new Error(`${id} is registered already`);
+    const entry = { extension, definition };
+    this.#after.set(id, entry);
+    return () => {
+      if (this.#after.get(id) === entry) this.#after.delete(id);
     };
   }
 
@@ -605,7 +639,7 @@ export class CommandRegistry {
     const redo = undo.redoStack.slice();
     this.#open.add(undo);
     try {
-      const result = undo.group(execute);
+      const result = undo.group(() => this.#settled(env, execute));
       // group() starts a new step, so a new top item is this command's step. A
       // command that changed nothing tracked made none.
       const made = undo.undoStack[undo.undoStack.length - 1];
@@ -624,6 +658,42 @@ export class CommandRegistry {
     } finally {
       this.#open.delete(undo);
     }
+  }
+
+  /**
+   * Runs an outermost command, noting the elements it changes, then what
+   * ends every command (`AfterCommand`) with them, in the same undo step.
+   */
+  #settled<R>(env: CommandEnvironment, execute: () => R): R {
+    if (this.#after.size === 0 || this.#followUpsOff.has(env.undo)) return execute();
+    const elements = roots(env.doc).elements;
+    const changed = new Set<ElementId>();
+    const note = (events: Y.YEvent<Y.AbstractType<unknown>>[]): void => {
+      for (const event of events) {
+        if (event.target === elements)
+          for (const key of (event as Y.YMapEvent<unknown>).keysChanged) changed.add(key);
+        else {
+          const id = event.path[0];
+          if (typeof id === "string") changed.add(id);
+        }
+      }
+    };
+    elements.observeDeep(note);
+    let result: R;
+    try {
+      result = execute();
+    } finally {
+      elements.unobserveDeep(note);
+    }
+    if (changed.size === 0) return result;
+    for (const [id, { extension, definition }] of this.#after) {
+      try {
+        definition.run(this.context(env, extension), changed);
+      } catch (error) {
+        throw new FollowUpError(id, error);
+      }
+    }
+    return result;
   }
 
   /**

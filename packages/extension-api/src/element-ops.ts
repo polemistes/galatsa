@@ -47,6 +47,7 @@ import {
 } from "./element-type.ts";
 import type {
   ElementCapabilities,
+  ElementHandles,
   FitCause,
   FittedSize,
   RegisteredElementType,
@@ -179,6 +180,35 @@ export function capabilitiesOf(
   id: ElementId,
 ): ElementCapabilities {
   return ctx.extensions.capabilities(elementFacts(ctx, id));
+}
+
+/**
+ * Since 1.38. The handles of an element's own (`ElementTypeEditing.handles`,
+ * docs/adr/0063), for a box of size `box`, or null: none, its type is not
+ * loaded or older than it, or its content may not be edited.
+ */
+export function elementHandles(
+  env: Pick<CommandContext, "doc" | "extensions">,
+  id: ElementId,
+  box: { readonly w: number; readonly h: number },
+): ElementHandles | null {
+  try {
+    const facts = elementFacts(env, id);
+    const type = env.extensions.elementType(facts.type);
+    const handles = type?.editing?.handles;
+    if (type === undefined || handles === undefined) return null;
+    if (facts.typeVersion > type.view.typeVersion) return null;
+    if (!env.extensions.capabilities(facts).editContent) return null;
+    const model = type.view.read(
+      readData(env, id),
+      facts.typeVersion,
+      () => {},
+      typeSettings(type.view, documentSettings(env)),
+    );
+    return handles.call(type.editing, model, { id, w: box.w, h: box.h });
+  } catch {
+    return null;
+  }
 }
 
 /** An element's data in its JSON form. */

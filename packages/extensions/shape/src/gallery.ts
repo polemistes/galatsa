@@ -112,7 +112,8 @@ function galleryCases(table: KindTable, kind: ShapeKind): Unplaced[] {
         cornerRadius: 22,
       }),
     );
-  for (const param of kind.params ?? [])
+  for (const param of kind.params ?? []) {
+    if (param.type === "data" && param.drawn === false) continue;
     cases.push(
       shape(
         `${param.key} changed`,
@@ -120,6 +121,7 @@ function galleryCases(table: KindTable, kind: ShapeKind): Unplaced[] {
         { params: { [param.key]: otherValue(param) } },
       ),
     );
+  }
   return cases;
 }
 

@@ -27,7 +27,12 @@ import {
   type Guide,
   type SnapTargets,
 } from "@galatsa/extension-select";
+import { Resolver } from "@galatsa/core";
+import { yLookup } from "@galatsa/core/ydoc";
+import { resolveEnds } from "./connect.ts";
 import { drawShape, placedContext } from "./draw.ts";
+import { drawFastening, fasteningUnder, type Over } from "./end-handles.ts";
+import { endsOf, fastenWrites, type Fastening } from "./kinds/ends.ts";
 import type { ShapeKind } from "./kind.ts";
 import {
   MAX_LENGTH,
@@ -152,6 +157,9 @@ function zoomOf(session: ToolSession): number {
  */
 interface Drag {
   readonly start: ToolPointerEvent;
+  /** What the line's start is fastened to, and its end (kinds drawn from point to point). */
+  readonly fromOver: Over | null;
+  toOver: Over | null;
   readonly parent: ElementId | null;
   /** What the corners snap to (docs/adr/0025); null with guides off. */
   readonly targets: SnapTargets | null;
@@ -186,9 +194,52 @@ export function shapeTool(
       const services = () => session.environment().services;
       let drag: Drag | null = null;
 
-      const placed = (d: Drag): Placed => {
+      const ends = endsOf(kind);
+      /** The box, and for a line the parameters of its fastened ends and of its kind. */
+      const placed = (d: Drag): Placed & { params?: Readonly<Record<string, Json>> } => {
         const { shift, alt } = d.current.modifiers;
-        return line ? dragLine(d.from, d.to, shift) : dragBox(d.from, d.to, shift, alt);
+        if (!line || ends === undefined) return dragBox(d.from, d.to, shift, alt);
+        const drawn = dragLine(d.from, d.to, shift);
+        if (d.fromOver === null && d.toOver === null && kind.ends === undefined)
+          return drawn;
+        // The end of the drag, with the angle kept to steps when Shift is held.
+        const c = Math.cos(drawn.rot ?? 0);
+        const sn = Math.sin(drawn.rot ?? 0);
+        const to = { x: d.from.x + c * drawn.w, y: d.from.y + sn * drawn.w };
+        const over = [d.fromOver, d.toOver] as const;
+        const fast = over.map((o) => (o === null ? null : { el: o.id, at: o.at })) as [
+          Fastening | null,
+          Fastening | null,
+        ];
+        const resolved = resolveEnds([d.from, to], fast, [
+          d.fromOver?.box,
+          d.toOver?.box,
+        ]);
+        const p = ends.place(resolved.points[0], resolved.points[1], { rot: 0, h: 0 });
+        return {
+          x: p.x,
+          y: p.y,
+          w: p.w,
+          h: p.h,
+          rot: p.rot,
+          params: {
+            ...p.params,
+            ...fastenWrites(0, fast[0]),
+            ...fastenWrites(1, fast[1]),
+          },
+        };
+      };
+      /** What an end of a line being drawn would be fastened to at a pointer event. */
+      const overAt = (event: ToolPointerEvent, parent: ElementId | null): Over | null => {
+        if (!line || ends === undefined) return null;
+        const env = session.environment();
+        return fasteningUnder(
+          session,
+          table,
+          { id: "", parent },
+          event,
+          new Resolver(yLookup(env.doc)),
+        );
       };
 
       const moved = (d: Drag): number =>
@@ -200,6 +251,7 @@ export function shapeTool(
       /** Follows the pointer: the far corner (or the line's end) snaps where guides allow. */
       const follow = (d: Drag, event: ToolPointerEvent): void => {
         d.current = event;
+        d.toOver = overAt(event, d.parent);
         const s = services();
         let to = pointIn(s.scene, event, d.parent);
         let guides: Guide[] = [];
@@ -262,6 +314,8 @@ export function shapeTool(
           }
           drag = {
             start: event,
+            fromOver: overAt(event, parent),
+            toOver: null,
             parent,
             targets,
             from,
@@ -281,12 +335,15 @@ export function shapeTool(
           follow(d, event);
           reset();
           const zoom = zoomOf(session);
-          const box = moved(d) < CLICK_SLOP ? clickShape(kind, d.from, zoom) : placed(d);
+          const made: Placed & { params?: Readonly<Record<string, Json>> } =
+            moved(d) < CLICK_SLOP ? clickShape(kind, d.from, zoom) : placed(d);
+          const { params, ...box } = made;
           session.run(insertCommand, {
             kind: kind.kind,
             ...box,
             parent: d.parent,
             style: newStyleAt(kind, zoom),
+            ...(params !== undefined ? { params } : {}),
           } satisfies InsertShapeArgs);
           session.done();
         },
@@ -316,8 +373,19 @@ export function shapeTool(
               dx: cx - (cos * p.w) / 2 + (sin * p.h) / 2,
               dy: cy - (sin * p.w) / 2 - (cos * p.h) / 2,
             });
-            drawShape(table, typeId, modelAt(zoom), placedCtx, { w: p.w, h: p.h });
+            const model = modelAt(zoom);
+            drawShape(
+              table,
+              typeId,
+              p.params !== undefined
+                ? { ...model, params: { ...model.params, ...p.params } }
+                : model,
+              placedCtx,
+              { w: p.w, h: p.h },
+            );
             drawGuides(c, d.guides, zoom);
+            if (d.fromOver !== null) drawFastening(c, d.fromOver, zoom);
+            if (d.toOver !== null) drawFastening(c, d.toOver, zoom);
           });
         },
         stop: reset,
