@@ -32,7 +32,7 @@ import type { Color } from "./draw.ts";
 export type FillColor = Color;
 
 /**
- * A colour of the presentation's palette, which follows it when the palette
+ * Since 1.35. A colour of the presentation's palette, which follows it when the palette
  * changes (docs/adr/0059): "palette:<n>", n from 0 to 7, or
  * "palette:<n>/<aa>" with a transparency of its own (two hexadecimal digits,
  * as the last two of "#rrggbbaa").
@@ -61,13 +61,13 @@ export type RadialGradient = {
 
 export type Gradient = LinearGradient | RadialGradient;
 
-/** The patterns a pattern fill draws (docs/adr/0059). */
+/** Since 1.35. The patterns a pattern fill draws (docs/adr/0059). */
 export type PatternKind = "stripes" | "dots" | "grid" | "hatch";
 /** Every pattern, in the order they are offered. */
 export const PATTERNS: readonly PatternKind[] = ["stripes", "dots", "grid", "hatch"];
 
 /**
- * A pattern repeated over the area: `color` drawn over `background` (null:
+ * Since 1.35. A pattern repeated over the area: `color` drawn over `background` (null:
  * nothing behind it). One repeat is `scale` units of the element across
  * (more than 0); the pattern is turned by `angle` degrees clockwise, kept
  * within [0, 360). Its lines and dots are placed from the element's own

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
-// How a line or an outline is drawn: solid, dashed or dotted
-// (docs/adr/0059). Stored as a word in a shape's or a frame's data
+// How a line or an outline is drawn: solid, dashed or dotted (since 1.35,
+// docs/adr/0059). Stored as a word in a shape's or a frame's data
 // (`strokeDash`); the dashes are worked out from the line's width when it is
 // drawn, so they keep their proportions whatever the width.
 
