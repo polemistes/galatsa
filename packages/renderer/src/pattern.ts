@@ -171,7 +171,7 @@ function cut(
     const vp = value(p);
     const vq = value(q);
     if (vp >= 0) out.push(p);
-    if ((vp >= 0) !== (vq >= 0)) {
+    if (vp >= 0 !== vq >= 0) {
       const t = vp / (vp - vq);
       out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
     }

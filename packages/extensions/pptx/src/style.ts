@@ -88,7 +88,8 @@ export function readFill(
       }
       case "pattFill": {
         lose("pattern-fill");
-        // The pattern's foreground colour stands in for it until patterns come (F3-16).
+        // The pattern's foreground colour stands in for it: PowerPoint's
+        // patterns are not read as ours yet (docs/adr/0059).
         const fg = child(element, "fgClr");
         const color = fg === null ? undefined : readColor(children(fg)[0], colors);
         return { fill: color === undefined ? null : color.color };
@@ -226,10 +227,7 @@ export function readLine(
         : themed !== null
           ? (ref?.color ?? null)
           : null;
-  const color =
-    fill === null || fill === undefined
-      ? null
-      : fillColor(fill);
+  const color = fill === null || fill === undefined ? null : fillColor(fill);
   const width = intAttr(own, "w") ?? intAttr(themed, "w") ?? DEFAULT_LINE_WIDTH;
   const dash =
     attr(child(own, "prstDash"), "val") ?? attr(child(themed, "prstDash"), "val");

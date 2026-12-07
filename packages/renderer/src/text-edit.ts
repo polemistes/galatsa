@@ -254,8 +254,13 @@ export type TextEditFactory = (
 ) => PlacedTextEditSession;
 
 /** In-place editing with an editable browser element over the text. */
-export const domTextEditing: TextEditFactory = (id, container, families, options, color) =>
-  new DomTextEditSession(id, container, families, options, color);
+export const domTextEditing: TextEditFactory = (
+  id,
+  container,
+  families,
+  options,
+  color,
+) => new DomTextEditSession(id, container, families, options, color);
 
 export class DomTextEditSession implements PlacedTextEditSession {
   readonly id: string;
@@ -400,7 +405,14 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#text = stringOf(this.#rich);
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families, this.#color);
+      fillTextRoot(
+        this.element,
+        this.#rich,
+        this.#style,
+        false,
+        this.#families,
+        this.#color,
+      );
     } finally {
       this.#rendering = false;
     }
@@ -428,7 +440,14 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#applyStyle();
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families, this.#color);
+      fillTextRoot(
+        this.element,
+        this.#rich,
+        this.#style,
+        false,
+        this.#families,
+        this.#color,
+      );
     } finally {
       this.#rendering = false;
     }

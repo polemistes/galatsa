@@ -63,7 +63,8 @@ export function setFill(
   // Colours of the palette are looked up; a pattern here is its average colour
   // (patterns are drawn by pattern.ts, which calls this for that colour).
   const plain = resolveFill(stored, state.palette);
-  const fill = typeof plain !== "string" && plain.kind === "pattern" ? averageColor(plain) : plain;
+  const fill =
+    typeof plain !== "string" && plain.kind === "pattern" ? averageColor(plain) : plain;
   if (typeof fill === "string") {
     state.identity();
     state.fill(fill);

@@ -101,10 +101,7 @@ export function withMode(
 ): Fill {
   const first = colorAt(fill, "from") ?? "#000000";
   if (mode === "solid") return first;
-  const second =
-    fill !== null && typeof fill !== "string"
-      ? colorAt(fill, "to")
-      : null;
+  const second = fill !== null && typeof fill !== "string" ? colorAt(fill, "to") : null;
   const to = second ?? contrasting(opaque(resolveColor(first, palette)));
   if (mode === "pattern") {
     if (fill !== null && typeof fill !== "string" && fill.kind === "pattern") return fill;
@@ -131,7 +128,10 @@ export function withMode(
 }
 
 /** A straight gradient or a pattern at another angle (whole degrees within [0, 360)). */
-export function withAngle<F extends LinearGradient | PatternFill>(fill: F, angle: number): F {
+export function withAngle<F extends LinearGradient | PatternFill>(
+  fill: F,
+  angle: number,
+): F {
   if (!Number.isFinite(angle)) return fill;
   return { ...fill, angle: normalizeAngle(Math.round(angle)) };
 }

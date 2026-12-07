@@ -161,10 +161,7 @@ function partLook(
   if (fillHolder !== null) {
     const read = readFill(fillHolder, colors, lose);
     if (read.fill !== undefined)
-      look.fill =
-        read.fill === null
-          ? null
-          : fillColor(read.fill);
+      look.fill = read.fill === null ? null : fillColor(read.fill);
   } else {
     const ref = readStyleRef(child(style, "fillRef"), colors);
     if (ref !== null) look.fill = ref.color ?? null;
@@ -252,10 +249,7 @@ export function readTable(
       if (lastRow && r === rowCount - 1) parts.push("lastRow");
       if (firstRow && r === 0) parts.push("firstRow");
       const text: { -readonly [K in keyof LevelStyle]: LevelStyle[K] } = {};
-      let fill: string | null =
-        tableFill == null
-          ? null
-          : fillColor(tableFill);
+      let fill: string | null = tableFill == null ? null : fillColor(tableFill);
       const borders: Partial<Record<Side, TableBorder | null>> = {};
       for (const name of parts) {
         const look = partLook(child(style, name), edges, colors, lose);
@@ -266,8 +260,7 @@ export function readTable(
       }
       const tcPr = child(tc, "tcPr");
       const own = readFill(tcPr, colors, lose).fill;
-      if (own !== undefined)
-        fill = own === null ? null : fillColor(own);
+      if (own !== undefined) fill = own === null ? null : fillColor(own);
       for (const [side, name] of [
         ["left", "lnL"],
         ["right", "lnR"],

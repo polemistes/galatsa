@@ -153,7 +153,8 @@ const DASH: ValueRule<StrokeDash> = {
 const FILL: ValueRule<Fill | null> = {
   read: (v) => (v === null ? null : readFill(v)),
   allows: (v) => v === null || isFill(v),
-  problem: 'must be a colour "#rrggbb", "#rrggbbaa" or "palette:<n>", a gradient, a pattern, or null',
+  problem:
+    'must be a colour "#rrggbb", "#rrggbbaa" or "palette:<n>", a gradient, a pattern, or null',
 };
 
 function range(min: number, max: number): ValueRule<number> {

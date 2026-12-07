@@ -696,7 +696,10 @@
               <span
                 class="dot"
                 class:none={colorAt(draft, which) === null}
-                style:background={resolveColor(colorAt(draft, which) ?? "transparent", palette)}
+                style:background={resolveColor(
+                  colorAt(draft, which) ?? "transparent",
+                  palette,
+                )}
               ></span>
               {stopLabel(which)}
             </button>
