@@ -11,15 +11,16 @@ import { addAsset, addElement, toSnapshot } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { readGalatsaFile, writeGalatsaFile as writeFile } from "./file.ts";
+import { assetIdOf } from "./hash.ts";
 
 describe("videos and sounds", () => {
   it("are read back as they were saved, with their files, and saved again the same", async () => {
     const doc = buildSampleDocument(new Y.Doc(), 4);
     const video = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]);
     const sound = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0]);
-    const { createHash } = await import("node:crypto");
-    const idOf = (b: Uint8Array) =>
-      `sha256-${createHash("sha256").update(b).digest("hex")}` as const;
+    const videoId = await assetIdOf(video);
+    const soundId = await assetIdOf(sound);
+    const idOf = (b: Uint8Array) => (b === video ? videoId : soundId);
     const files = new Map([
       [idOf(video), video],
       [idOf(sound), sound],

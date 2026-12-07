@@ -2243,6 +2243,8 @@ export class Editor {
     // taken away.
     this.pointerCancel();
     this.textEdit.end();
+    // What plays on the canvas stops: the presentation plays its own (docs/adr/0064).
+    this.media.stopAll();
     // Told once that it is over, also if that happens before the presenter returns.
     let over = false;
     let running: { exit(): void } | null;
