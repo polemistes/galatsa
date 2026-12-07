@@ -1,8 +1,10 @@
 {
-  // Environment-agnostic, like the extension interface it is written against.
+  // Environment-agnostic, like the extension interface it is written against;
+  // the tests run in Node and read their font files from disk.
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node"]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.mts", "src/**/*.cts"]
 }

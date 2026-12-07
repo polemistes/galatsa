@@ -12,8 +12,8 @@ import {
 } from "./document-fonts.ts";
 import type { DocumentSettings } from "./element-type.ts";
 
-const A = `sha256-${"a".repeat(64)}`;
-const B = `sha256-${"b".repeat(64)}`;
+const A = `sha256-${"a".repeat(64)}` as const;
+const B = `sha256-${"b".repeat(64)}` as const;
 
 const settingsOf =
   (values: Record<string, unknown>): DocumentSettings =>

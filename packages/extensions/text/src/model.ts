@@ -13,7 +13,7 @@
 // | `text`       | Shared rich text (Y.Text); attributes below                | empty                 |
 // | `style`      | `title`, `subtitle` or `body`                              | `"body"`              |
 // | `scale`      | The style's size is multiplied by it; above 0              | `1`                   |
-// | `fontFamily` | A generic family name: `sans`, `serif`, `mono`             | the style's           |
+// | `fontFamily` | `sans`, `serif`, `mono`, or `font:<id>` (docs/adr/0058)     | the style's           |
 // | `fontSize`   | Font size in world units, above 0, at most MAX_SIZE        | the style's × `scale` |
 // | `bold`       | true or false: the whole text                              | the style's           |
 // | `italic`     | true or false: the whole text                              | the style's           |
@@ -58,6 +58,7 @@
 
 import {
   NO_SETTINGS,
+  fontIdOf,
   type Color,
   type DataReport,
   type DocumentSettings,
@@ -238,6 +239,8 @@ function own(data: ElementData, key: string): DataValue | undefined {
 function readsAs(key: LookKey, value: unknown): boolean {
   switch (key) {
     case "fontFamily":
+      // A generic name, or one of the presentation's own fonts (docs/adr/0058).
+      return typeof value === "string" && (NAME_PATTERN.test(value) || fontIdOf(value) !== null);
     case "align":
       return typeof value === "string" && NAME_PATTERN.test(value);
     case "fontSize":
@@ -479,7 +482,7 @@ export function drawnAlign(model: Pick<TextLook, "align">): Align {
 export function isLookValue(key: string, value: unknown): boolean {
   switch (key) {
     case "fontFamily":
-      return (FAMILIES as readonly unknown[]).includes(value);
+      return (FAMILIES as readonly unknown[]).includes(value) || fontIdOf(value) !== null;
     case "align":
       return (ALIGNS as readonly unknown[]).includes(value);
     case "fontSize":

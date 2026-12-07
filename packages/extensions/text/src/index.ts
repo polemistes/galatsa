@@ -21,7 +21,14 @@ import {
   type Json,
   type Link,
 } from "@galatsa/core";
-import { dataMap, edit, roots, setSetting, stopsAndRoutesOf } from "@galatsa/core/ydoc";
+import {
+  addAsset,
+  dataMap,
+  edit,
+  roots,
+  setSetting,
+  stopsAndRoutesOf,
+} from "@galatsa/core/ydoc";
 import {
   capabilitiesOf,
   defineCommand,
@@ -29,6 +36,12 @@ import {
   defineElementEditing,
   documentSettings,
   elementFacts,
+  FONT_FACES,
+  fontFaceKey,
+  fontNameKey,
+  fontRef,
+  readDocumentFont,
+  type ImportAdditionArgs,
   elementLink,
   fitElementSize,
   insertElement,
@@ -72,6 +85,15 @@ import {
   styleShownName,
 } from "./styles.ts";
 import { textTool } from "./tool.ts";
+import {
+  ADD_FONTS,
+  FONT_FILE_ACCEPT,
+  fontImporter,
+  fontNamed,
+  fontOptions,
+  newFontId,
+  readFontAddition,
+} from "./fonts.ts";
 import {
   ALIGNS,
   FAMILIES,
@@ -118,6 +140,15 @@ export {
   styleShownName,
 } from "./styles.ts";
 export {
+  ADD_FONTS,
+  FONT_FILE_ACCEPT,
+  documentFonts,
+  fontImporter,
+  fontOptions,
+  readFontAddition,
+  type FontAddition,
+} from "./fonts.ts";
+export {
   allColored,
   allHave,
   allLists,
@@ -151,6 +182,9 @@ export const TEXT_COMMANDS = {
   link: `${TEXT_EXTENSION}/link`,
   setLink: `${TEXT_EXTENSION}/set-link`,
   removeLink: `${TEXT_EXTENSION}/remove-link`,
+  addFonts: ADD_FONTS,
+  addFontFile: `${TEXT_EXTENSION}/add-font-file`,
+  removeFont: `${TEXT_EXTENSION}/remove-font`,
 } as const;
 
 /**
@@ -371,6 +405,8 @@ export const textEditing = defineElementEditing(textView, {
       label: LOOK_LABELS[key],
       quick: true,
       control: LOOK_CONTROLS[key],
+      // The presentation's own fonts first (docs/adr/0058).
+      ...(key === "fontFamily" ? { options: fontOptions } : {}),
       get: (m) => m[key],
       command: TEXT_COMMANDS.setStyle,
       // Over the text while it is edited (docs/adr/0052): all but bold and
@@ -1546,6 +1582,7 @@ const stylesPanel: PanelDefinition = {
         label: LOOK_LABELS[key],
         quick: true,
         control: LOOK_CONTROLS[key],
+        ...(key === "fontFamily" ? { options: fontOptions } : {}),
         get: (ctx) => documentStyle(ctx, chosenStyle(ctx))[key],
         command: TEXT_COMMANDS.changeStyle,
       })),
@@ -1554,9 +1591,101 @@ const stylesPanel: PanelDefinition = {
       TEXT_COMMANDS.newStyle,
       TEXT_COMMANDS.duplicateStyle,
       TEXT_COMMANDS.removeStyle,
+      TEXT_COMMANDS.addFontFile,
     ],
   },
 };
+
+// ---------------------------------------------------------------------------
+// The presentation's own fonts (docs/adr/0058-own-fonts.md)
+// ---------------------------------------------------------------------------
+
+/** The texts drawn in a font: their own, their style's, or a paragraph's style's. */
+function textsInFont(ctx: CommandContext, id: string): ElementId[] {
+  const ref = fontRef(id);
+  return textsOf(ctx).filter((text) => {
+    try {
+      const model = modelOf(ctx, text);
+      return (
+        model.fontFamily === ref ||
+        Object.values(model.paragraphStyles).some((look) => look.fontFamily === ref)
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * Adds the faces font files gave (`ImportResult.additions` of the font
+ * importer): each to the font of its name, a new one where the presentation
+ * has none by that name; a face the font had is replaced. The texts in a
+ * font that changed are fitted to it. One undo step. Returns the fonts'
+ * ids.
+ */
+const addFonts = defineCommand<ImportAdditionArgs, string[]>({
+  name: "add-fonts",
+  label: textLabel("add-fonts"),
+  undoLabel: textLabel("add-fonts.step"),
+  enabled: (_ctx, args) =>
+    Array.isArray(args?.items) && args.items.some((i) => readFontAddition(i) !== null),
+  execute(ctx, args) {
+    const items = (args?.items ?? []).map(readFontAddition).filter((i) => i !== null);
+    const ids: string[] = [];
+    edit(ctx.doc, () => {
+      for (const item of items) {
+        const id = fontNamed(ctx, item.name)?.id ?? newFontId(documentSettings(ctx));
+        addAsset(ctx.doc, item.asset, item.info);
+        setSetting(ctx.doc, fontNameKey(id), item.name);
+        setSetting(ctx.doc, fontFaceKey(id, item.face), item.asset);
+        if (!ids.includes(id)) ids.push(id);
+      }
+      for (const id of ids) fitHeights(ctx, textsInFont(ctx, id));
+    });
+    return ids;
+  },
+});
+
+/** "Add a font …" (advanced mode): the file picker, for font files. */
+const addFontFile = defineCommand<unknown, void>({
+  name: "add-font-file",
+  label: textLabel("add-font-file"),
+  undoable: false,
+  enabled: (ctx) =>
+    ctx.services.imports.chooseFiles !== undefined && !ctx.services.imports.running(),
+  execute(ctx) {
+    ctx.services.imports.chooseFiles?.({ accept: FONT_FILE_ACCEPT });
+  },
+});
+
+/** Reads `{ font }`: one of the presentation's fonts. */
+function readFontArgs(ctx: CommandContext, args: unknown): string | undefined {
+  const id = (args as { font?: unknown } | undefined)?.font;
+  return typeof id === "string" && readDocumentFont(documentSettings(ctx), id) !== null
+    ? id
+    : undefined;
+}
+
+/**
+ * Removes one of the presentation's fonts (`{ font }`): its settings go, so
+ * its files are no longer used and are left out of a copy to share. The
+ * texts in it keep naming it, are drawn in sans serif, and the editor says
+ * the font is missing. One undo step.
+ */
+const removeFont = defineCommand<{ readonly font: string }, void>({
+  name: "remove-font",
+  label: textLabel("remove-font"),
+  undoLabel: textLabel("remove-font.step"),
+  enabled: (ctx, args) => readFontArgs(ctx, args) !== undefined,
+  execute(ctx, args) {
+    const id = readFontArgs(ctx, args);
+    if (id === undefined) throw new Error("Not a font of the presentation");
+    edit(ctx.doc, () => {
+      setSetting(ctx.doc, fontNameKey(id), null);
+      for (const face of FONT_FACES) setSetting(ctx.doc, fontFaceKey(id, face), null);
+    });
+  },
+});
 
 // ---------------------------------------------------------------------------
 // New text
@@ -1708,7 +1837,11 @@ export const textExtension: EditExtension = defineEditExtension({
       linkCommand,
       setLink,
       removeLink,
+      addFonts,
+      addFontFile,
+      removeFont,
     ],
+    importers: [fontImporter],
     tools: [textTool],
     panels: [stylesPanel, linkPanel],
   },

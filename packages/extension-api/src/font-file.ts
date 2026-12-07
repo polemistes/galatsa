@@ -116,12 +116,20 @@ function sfntTables(bytes: Uint8Array): Tables {
   return tables;
 }
 
-/** Inflates zlib data (a WOFF table) with the browser's own decompression. */
+/** What of the platform's streams inflating uses (browsers, Node 18 and later). */
+const platform = globalThis as unknown as {
+  readonly DecompressionStream?: new (format: "deflate") => unknown;
+  readonly Blob?: new (parts: unknown[]) => { stream(): { pipeThrough(t: unknown): unknown } };
+  readonly Response?: new (body: unknown) => { arrayBuffer(): Promise<ArrayBuffer> };
+};
+
+/** Inflates zlib data (a WOFF table) with the platform's own decompression. */
 async function inflate(data: Uint8Array, length: number): Promise<Uint8Array> {
-  const stream = new Blob([data as BlobPart])
-    .stream()
-    .pipeThrough(new DecompressionStream("deflate"));
-  const out = new Uint8Array(await new Response(stream).arrayBuffer());
+  const { DecompressionStream: Inflater, Blob: Bytes, Response: Reader } = platform;
+  if (Inflater === undefined || Bytes === undefined || Reader === undefined)
+    throw new Damaged();
+  const stream = new Bytes([data]).stream().pipeThrough(new Inflater("deflate"));
+  const out = new Uint8Array(await new Reader(stream).arrayBuffer());
   if (out.length !== length) throw new Damaged();
   return out;
 }

@@ -2,9 +2,9 @@
 
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readFontFile, type FontFileInfo } from "./font-file.ts";
+import { readFontFile, type FontFileInfo } from "@galatsa/extension-api/editing";
 
-const FIXTURES = new URL("../../../tests/e2e/fixtures/fonts/", import.meta.url);
+const FIXTURES = new URL("../../../../tests/e2e/fixtures/fonts/", import.meta.url);
 const file = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, FIXTURES)));
 
 async function info(name: string): Promise<FontFileInfo> {
