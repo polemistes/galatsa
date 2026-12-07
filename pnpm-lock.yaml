@@ -700,6 +700,12 @@ importers:
         specifier: 13.6.33
         version: 13.6.33
     devDependencies:
+      '@galatsa/extension-basics':
+        specifier: workspace:*
+        version: link:../basics
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))

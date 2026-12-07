@@ -33,6 +33,8 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
+    "@galatsa/extension-basics": "workspace:*",
+    "@types/node": "catalog:",
     "vitest": "catalog:"
   },
   "sideEffects": false

@@ -35,9 +35,7 @@ const u32 = (b: Uint8Array, at: number): number =>
     : 0;
 
 /** The container a file's first bytes say it is in, or null. */
-export function sniffMedia(
-  head: Uint8Array,
-): {
+export function sniffMedia(head: Uint8Array): {
   readonly container:
     "mp4" | "mov" | "m4a" | "webm" | "ogg" | "mp3" | "aac" | "wav" | "flac";
 } | null {
