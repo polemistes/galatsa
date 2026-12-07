@@ -234,7 +234,8 @@ test("the colour picker: the palette first, gradients, the keyboard, one step ea
   await expect(picker.locator('[data-palette="2"]')).toBeFocused();
   let before = await steps(page);
   await page.keyboard.press("Enter");
-  await expect.poll(() => stored(page, shape, "data", "fill")).toBe(palette[2]);
+  // A colour of the palette follows it (docs/adr/0059).
+  await expect.poll(() => stored(page, shape, "data", "fill")).toBe("palette:2");
   expect(await steps(page)).toBe(before + 1);
   await expect(picker).toHaveCount(0);
   await expect(swatch).toBeFocused();
@@ -245,7 +246,7 @@ test("the colour picker: the palette first, gradients, the keyboard, one step ea
   await picker.getByRole("radio", { name: "Straight gradient" }).check();
   await expect
     .poll(() => stored(page, shape, "data", "fill"))
-    .toEqual({ kind: "linear", from: palette[2], to: "#ffffff", angle: 180 });
+    .toEqual({ kind: "linear", from: "palette:2", to: "#ffffff", angle: 180 });
   expect(await steps(page)).toBe(before + 1);
   await picker.locator("[data-angle]").fill("90");
   await picker.locator("[data-angle]").press("Enter");
@@ -278,7 +279,7 @@ test("the colour picker: the palette first, gradients, the keyboard, one step ea
   // The swatch says what it shows.
   await expect(swatch).toHaveAttribute(
     "aria-label",
-    "Fill: straight gradient from " + palette[2] + " to #112233, 90 degrees",
+    `Fill: straight gradient from palette colour 3 (${palette[2]}) to #112233, 90 degrees`,
   );
 
   // The hue slider moved away and back, and let go: a slider back where it
@@ -322,7 +323,8 @@ test("the colour picker: the palette first, gradients, the keyboard, one step ea
   await expect(swatch).toBeFocused();
   await page.locator(".galatsa-canvas").focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press("ControlOrMeta+z");
-  await expect.poll(() => stored(page, shape, "data", "fill")).toBe(palette[2]);
+  // A colour of the palette follows it (docs/adr/0059).
+  await expect.poll(() => stored(page, shape, "data", "fill")).toBe("palette:2");
 
   // None, from the toolbar over the selection's picker.
   const bar = page.getByRole("toolbar", { name: "Selection tools" });
@@ -392,13 +394,13 @@ test("the canvas's background: from the canvas's menu, at every zoom, in the pre
   const picker = page.locator(".galatsa-color-panel");
   const before = await steps(page);
   await picker.locator('[data-palette="0"]').click();
-  await expect.poll(() => background(page)).toBe("#1e293b");
+  await expect.poll(() => background(page)).toBe("palette:0");
   expect(await steps(page)).toBe(before + 1);
   await dialog.locator('[data-id="background-fill"]').click();
   await picker.getByRole("radio", { name: "Straight gradient" }).check();
   await expect
     .poll(() => background(page))
-    .toEqual({ kind: "linear", from: "#1e293b", to: "#ffffff", angle: 180 });
+    .toEqual({ kind: "linear", from: "palette:0", to: "#ffffff", angle: 180 });
   expect(await steps(page)).toBe(before + 2);
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Close" }).click();
@@ -474,7 +476,7 @@ test("the canvas's background: from the canvas's menu, at every zoom, in the pre
   await expect(page.locator(".galatsa-player")).toHaveCount(0);
   await page.locator(".galatsa-canvas").focus();
   await page.keyboard.press("ControlOrMeta+z");
-  await expect.poll(() => background(page)).toBe("#1e293b");
+  await expect.poll(() => background(page)).toBe("palette:0");
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => background(page)).toBe(null);
   expect(near(await pixel(page, EDITOR_CANVAS, 0.5, 0.01), [255, 255, 255], 2)).toBe(

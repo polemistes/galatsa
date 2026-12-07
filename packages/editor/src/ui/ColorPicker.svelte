@@ -478,6 +478,8 @@
     draft = fill;
     stop = "from";
     oncommit(fill);
+    // Its controls change its height: it stands where it fits again.
+    void tick().then(position);
   }
 
   function chooseStop(next: Stop): void {
@@ -956,6 +958,9 @@
     z-index: 60;
     box-sizing: border-box;
     width: 248px;
+    /* Taller than the window (a pattern's controls in a small one): it scrolls. */
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
     padding: 10px;
     display: flex;
     flex-direction: column;
@@ -973,6 +978,9 @@
   }
   .unplaced {
     visibility: hidden;
+  }
+  .galatsa-color-panel > :global(*) {
+    flex-shrink: 0;
   }
   .modes {
     display: flex;

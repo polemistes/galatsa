@@ -156,9 +156,6 @@ test("a frame's style, fill, outline and clipping from the properties panel, wit
   await expect(panel.locator('[data-key="stroke"]')).toHaveCount(1);
 
   // The fill from the palette with the keyboard: Enter, two to the right, Enter.
-  const palette = await page.evaluate(() => [
-    ...(window as unknown as Dev).galatsaDev.editor()!.palette,
-  ]);
   const swatch = panel.locator('[data-key="fill"] [data-galatsa-color-picker]');
   await swatch.focus();
   await page.keyboard.press("Enter");
@@ -167,7 +164,7 @@ test("a frame's style, fill, outline and clipping from the properties panel, wit
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await data(page, frame))["fill"]).toBe(palette[2]);
+  await expect.poll(async () => (await data(page, frame))["fill"]).toBe("palette:2");
   expect(await steps(page)).toBe(start + 2);
   await expect(picker).toHaveCount(0);
 

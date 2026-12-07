@@ -226,7 +226,7 @@ test("the toolbar over the text changes the style, the font, the size, the colou
     attributes?: { color?: string };
   }[];
   expect(colored[0]!.insert).toBe("Hello");
-  expect(colored[0]!.attributes?.color).toMatch(/^#[0-9a-f]{6,8}$/);
+  expect(colored[0]!.attributes?.color).toBe("palette:5");
   expect(colored[0]!.attributes?.color).not.toBe(boxColor);
   expect(colored[1]).toEqual({ insert: " world!\n" });
   expect((await boxOf(page, id)).data["color"]).toBe(boxColor);

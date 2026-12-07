@@ -318,8 +318,9 @@ test.describe("quick and advanced mode", () => {
     expect(after - before).toBeLessThanOrEqual(5);
     // Another colour keeps the transparency.
     await page.locator('.galatsa-color-panel [data-palette="2"]').click();
+    // A colour of the palette, followed, with the transparency of its own.
     await expect
-      .poll(async () => ((await shapes(page))[0]!["fill"] as string).slice(7))
-      .toBe(fill.slice(7));
+      .poll(async () => (await shapes(page))[0]!["fill"])
+      .toBe(`palette:2/${fill.slice(7)}`);
   });
 });
