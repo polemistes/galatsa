@@ -71,6 +71,7 @@ describe("a frame's look", () => {
       fill: null,
       stroke: null,
       strokeWidth: 0,
+      strokeDash: "solid",
       clip: false,
     });
     expect(
@@ -79,6 +80,7 @@ describe("a frame's look", () => {
         fill: { kind: "radial", from: "#000000", to: "#ffffff" },
         stroke: "#112233",
         strokeWidth: 3,
+        strokeDash: "dash",
         clip: true,
       }),
     ).toEqual({
@@ -86,10 +88,43 @@ describe("a frame's look", () => {
       fill: { kind: "radial", from: "#000000", to: "#ffffff" },
       stroke: "#112233",
       strokeWidth: 3,
+      strokeDash: "dash",
       clip: true,
     });
+    // Colours of the palette (docs/adr/0059), in the fill and the outline.
     expect(
-      readFrameLook({ style: "round", fill: "red", stroke: 4, strokeWidth: -1, clip: 1 }),
+      readFrameLook({
+        style: "rect",
+        fill: {
+          kind: "pattern",
+          pattern: "hatch",
+          color: "palette:2",
+          background: null,
+          scale: 8,
+          angle: 45,
+        },
+        stroke: "palette:0/80",
+      }),
+    ).toMatchObject({
+      fill: {
+        kind: "pattern",
+        pattern: "hatch",
+        color: "palette:2",
+        background: null,
+        scale: 8,
+        angle: 45,
+      },
+      stroke: "palette:0/80",
+    });
+    expect(
+      readFrameLook({
+        style: "round",
+        fill: "red",
+        stroke: 4,
+        strokeWidth: -1,
+        strokeDash: "wavy",
+        clip: 1,
+      }),
     ).toEqual(readFrameLook({}));
   });
 
@@ -108,6 +143,10 @@ describe("a frame's look", () => {
     expect(frameValueProblem("strokeWidth", Infinity)).toMatch(/^strokeWidth/);
     expect(frameValueProblem("fill", { kind: "conic" })).toMatch(/^fill/);
     expect(frameValueProblem("clip", "yes")).toMatch(/^clip/);
+    expect(frameValueProblem("strokeDash", "wavy")).toMatch(/^strokeDash/);
+    expect(frameValueProblem("strokeDash", "dot")).toBeNull();
+    expect(frameValueProblem("stroke", "palette:8")).toMatch(/^stroke/);
+    expect(frameValueProblem("stroke", "palette:7")).toBeNull();
     expect(frameDataProblems({ background: "#ffffff" })).toEqual([
       "background: not a key of a frame",
     ]);

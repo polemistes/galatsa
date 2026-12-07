@@ -17,9 +17,15 @@
 // its dash phase. Joins and caps at the cuts lie outside the visible area.
 
 import type { Rect } from "@galatsa/core";
-import type { Fill, Path as PathInterface, StrokeStyle } from "@galatsa/extension-api";
+import {
+  resolveFill,
+  type Fill,
+  type Path as PathInterface,
+  type StrokeStyle,
+} from "@galatsa/extension-api";
 import type { CanvasState } from "./canvas.ts";
 import { setFill } from "./paint.ts";
+import { fillPattern } from "./pattern.ts";
 import type { Matrix } from "./transform.ts";
 
 const IDENTITY: Matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -817,7 +823,20 @@ function finish(
 ): void {
   if (paint.kind === "fill") {
     if (typeof paint.fill === "string") state.fill(paint.fill);
-    else setFill(state, paint.fill, paint.box ?? localBounds(path), m, view);
+    else if (paint.fill.kind === "pattern") {
+      // The part of the screen the path covers, a pixel wider for its edge.
+      const [x0, y0, x1, y1] = deviceBounds(path, m);
+      const region = [
+        Math.max(view[0]!, x0 - 1),
+        Math.max(view[1]!, y0 - 1),
+        Math.min(view[2]!, x1 + 1),
+        Math.min(view[3]!, y1 + 1),
+      ];
+      const fill = resolveFill(paint.fill, state.palette);
+      if (typeof fill !== "string" && fill.kind === "pattern")
+        fillPattern(state, fill, m, region);
+      return;
+    } else setFill(state, paint.fill, paint.box ?? localBounds(path), m, view);
     state.ctx.fill();
   } else if (paint.kind === "stroke") state.ctx.stroke();
   else state.ctx.clip();

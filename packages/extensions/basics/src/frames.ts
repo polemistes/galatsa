@@ -34,6 +34,7 @@ import {
   DEFAULT_FRAME_STROKE,
   FRAME_STROKE_PIXELS,
   MAX_FRAME_STROKE_WIDTH,
+  STROKE_DASHES,
   defineCommand,
   frameDrawsNothing,
   frameValueProblem,
@@ -536,7 +537,7 @@ function planFrameChange(
 
 /**
  * Changes one key of frames' data (a FieldChange: `{ ids, key, value }`):
- * `style`, `fill`, `stroke`, `strokeWidth` or `clip`. Every field of a frame
+ * `style`, `fill`, `stroke`, `strokeWidth`, `strokeDash` or `clip`. Every field of a frame
  * runs it. One undo step. A style chosen is remembered for the next frame
  * the user makes (FRAME_STYLE_SETTING); that is not part of the step.
  */
@@ -606,6 +607,20 @@ export const frameFields: readonly FieldDefinition<FrameLook>[] = [
     quick: true,
     control: { kind: "number", min: 0, max: MAX_FRAME_STROKE_WIDTH },
     get: (look) => look.strokeWidth,
+    applies: visible,
+    command: SET_FRAME,
+  },
+  {
+    key: "strokeDash",
+    label: label("frame.stroke-dash"),
+    control: {
+      kind: "select",
+      options: STROKE_DASHES.map((dash) => ({
+        value: dash,
+        label: label(`frame.stroke-dash.${dash}`),
+      })),
+    },
+    get: (look) => look.strokeDash,
     applies: visible,
     command: SET_FRAME,
   },

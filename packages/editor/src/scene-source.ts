@@ -28,6 +28,7 @@ import {
   type PreviewChanges,
 } from "@galatsa/extension-api/editing";
 import {
+  paletteSetting,
   readsSetting,
   settingValue,
   typeSettings,
@@ -161,6 +162,9 @@ export class EditorScene implements SceneSource {
   }
 }
 
+/** The document settings of the palette's colours, "core.palette.0" to "core.palette.7". */
+const PALETTE_SETTING_PREFIX = paletteSetting(0).slice(0, -1);
+
 /**
  * The elements that read any of these document settings, as their types say
  * (`ElementTypeView.settings`, and `settingsOf` for each element, docs/adr/0023):
@@ -176,6 +180,19 @@ export function elementsReading(
   options: { readonly gone?: boolean } = {},
 ): ElementId[] {
   const changed = [...keys];
+  // A colour of the palette (docs/adr/0059) may be in any element, a frame's
+  // fill and outline too, and is looked up as it is drawn: all of them are
+  // drawn again.
+  if (changed.some((key) => key.startsWith(PALETTE_SETTING_PREFIX))) {
+    const out: ElementId[] = [];
+    for (const [id, map] of roots(doc).elements.entries()) {
+      if (!(map instanceof Y.Map)) continue;
+      if (live.get(id) === undefined || map.get("purged") === true) continue;
+      if (live.isGone(id) && options.gone !== true) continue;
+      out.push(id);
+    }
+    return out;
+  }
   const types = new Set<string>();
   for (const registered of host.elementViews()) {
     const reads = registered.definition.settings;

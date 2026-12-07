@@ -31,7 +31,7 @@ import {
   chartViewExtension,
   drawnKind,
   formatNumber,
-  seriesColor,
+  seriesColorValue,
   type ChartModel,
 } from "./view.ts";
 
@@ -208,7 +208,7 @@ const FIELDS: readonly FieldDefinition<ChartModel>[] = [
     label: chartLabel(`color.${(i + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`),
     section: chartLabel("section.colors"),
     control: { kind: "color" },
-    get: (m) => seriesColor(m, i),
+    get: (m) => seriesColorValue(m, i),
     applies: (m) => notPie(m) && m.series.length > i,
     command: CHART_COMMANDS.set,
   })),

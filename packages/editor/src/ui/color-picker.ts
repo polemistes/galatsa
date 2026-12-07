@@ -1,26 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The program's colour picker (docs/adr/0021), as plain TypeScript, tested in
-// Node; ColorPicker.svelte draws it. The picker edits a fill: one colour, or a
-// gradient between two (straight, at an angle, or round), and for a field
-// that allows it, none. It edits one colour at a time: the fill's own, or one
-// end of a gradient ("from" or "to"), through the palette, a square of
-// saturation and brightness, a hue slider and a colour code.
+// Node; ColorPicker.svelte draws it. The picker edits a fill: one colour, a
+// gradient between two (straight, at an angle, or round), or a pattern in one
+// colour over another (docs/adr/0059), and for a field that allows it, none.
+// It edits one colour at a time: the fill's own, one end of a gradient
+// ("from" or "to"), or a pattern's colour ("from") or background ("to"),
+// through the palette, a square of saturation and brightness, a hue slider
+// and a colour code. A colour chosen from the palette follows the palette
+// ("palette:<n>", docs/adr/0059) until it is detached.
 
 import {
+  DEFAULT_PATTERN_SCALE,
   normalizeAngle,
+  paletteColor,
+  paletteRef,
+  resolveColor,
+  type ColorValue,
   type Fill,
   type FillColor,
-  type Gradient,
+  type LinearGradient,
+  type PatternFill,
+  type PatternKind,
 } from "@galatsa/extension-api";
 
-/** What a picker edits: a colour only, or a fill (a colour or a gradient). */
+/** What a picker edits: a colour only, or a fill (a colour, a gradient or a pattern). */
 export type PickerKind = "color" | "fill";
 
-/** How a fill fills: one colour, or a gradient. */
-export type FillMode = "solid" | "linear" | "radial";
+/** How a fill fills: one colour, a gradient, or a pattern. */
+export type FillMode = "solid" | "linear" | "radial" | "pattern";
 
-/** Which colour of the fill is being edited. */
+/** Which colour of the fill is being edited: a gradient's ends, a pattern's colour ("from") and background ("to"). */
 export type Stop = "from" | "to";
 
 /** Hue in degrees [0, 360), saturation and value in [0, 1]. */
@@ -39,17 +49,34 @@ export function modeOf(fill: Fill | null): FillMode {
   return fill.kind;
 }
 
-/** The colour being edited: the fill's own, or one end of a gradient. */
-export function colorAt(fill: Fill | null, stop: Stop): FillColor | null {
+/** The angle a new pattern gets: stripes leaning to the right. */
+export const DEFAULT_PATTERN_ANGLE = 45;
+
+/**
+ * The colour being edited, as stored (a colour of the palette is
+ * "palette:<n>"): the fill's own, one end of a gradient, or a pattern's
+ * colour or background. Null for none (a pattern without a background).
+ */
+export function colorAt(fill: Fill | null, stop: Stop): ColorValue | null {
   if (fill === null) return null;
   if (typeof fill === "string") return fill;
+  if (fill.kind === "pattern") return stop === "from" ? fill.color : fill.background;
   return stop === "from" ? fill.from : fill.to;
 }
 
 /** The fill with the colour being edited replaced. */
-export function withColor(fill: Fill | null, stop: Stop, color: FillColor): Fill {
+export function withColor(fill: Fill | null, stop: Stop, color: ColorValue): Fill {
   if (fill === null || typeof fill === "string") return color;
+  if (fill.kind === "pattern")
+    return stop === "from" ? { ...fill, color } : { ...fill, background: color };
   return stop === "from" ? { ...fill, from: color } : { ...fill, to: color };
+}
+
+/** A pattern without a background (null), or a fill as it was. */
+export function withoutBackground(fill: Fill): Fill {
+  return typeof fill !== "string" && fill.kind === "pattern"
+    ? { ...fill, background: null }
+    : fill;
 }
 
 /** A colour that stands apart from `color`, for the other end of a new gradient. */
@@ -60,33 +87,94 @@ function contrasting(color: FillColor): FillColor {
 
 /**
  * The fill in another mode: a colour becomes a gradient from it to a colour
- * that stands apart from it (white, or dark for a light colour), a gradient
- * becomes its first colour, and a gradient of the other kind keeps both
- * colours. A straight gradient keeps its angle, or gets the default one.
+ * that stands apart from it (white, or dark for a light colour), or stripes
+ * of it over that colour; a gradient or a pattern becomes its first colour;
+ * a gradient of the other kind keeps both colours, and so does a pattern
+ * made from a gradient, or a gradient from a pattern with a background. A
+ * straight gradient keeps its angle, or gets the default one. `palette`
+ * looks up a colour of the palette, to find the one that stands apart.
  */
-export function withMode(fill: Fill | null, mode: FillMode): Fill {
+export function withMode(
+  fill: Fill | null,
+  mode: FillMode,
+  palette: readonly FillColor[] = [],
+): Fill {
   const first = colorAt(fill, "from") ?? "#000000";
   if (mode === "solid") return first;
-  if (fill === null || typeof fill === "string") {
-    const to = contrasting(first);
-    return mode === "linear"
-      ? { kind: "linear", from: first, to, angle: DEFAULT_ANGLE }
-      : { kind: "radial", from: first, to };
+  const second = fill !== null && typeof fill !== "string" ? colorAt(fill, "to") : null;
+  const to = second ?? contrasting(opaque(resolveColor(first, palette)));
+  if (mode === "pattern") {
+    if (fill !== null && typeof fill !== "string" && fill.kind === "pattern") return fill;
+    return {
+      kind: "pattern",
+      pattern: "stripes",
+      color: first,
+      background: to,
+      scale: DEFAULT_PATTERN_SCALE,
+      angle: DEFAULT_PATTERN_ANGLE,
+    };
   }
   if (mode === "linear")
     return {
       kind: "linear",
-      from: fill.from,
-      to: fill.to,
-      angle: fill.kind === "linear" ? fill.angle : DEFAULT_ANGLE,
+      from: first,
+      to,
+      angle:
+        fill !== null && typeof fill !== "string" && fill.kind === "linear"
+          ? fill.angle
+          : DEFAULT_ANGLE,
     };
-  return { kind: "radial", from: fill.from, to: fill.to };
+  return { kind: "radial", from: first, to };
 }
 
-/** A straight gradient at another angle (whole degrees within [0, 360)). */
-export function withAngle(fill: Gradient, angle: number): Gradient {
-  if (fill.kind !== "linear" || !Number.isFinite(angle)) return fill;
+/** A straight gradient or a pattern at another angle (whole degrees within [0, 360)). */
+export function withAngle<F extends LinearGradient | PatternFill>(
+  fill: F,
+  angle: number,
+): F {
+  if (!Number.isFinite(angle)) return fill;
   return { ...fill, angle: normalizeAngle(Math.round(angle)) };
+}
+
+/** A pattern of another kind. */
+export function withPattern(fill: PatternFill, pattern: PatternKind): PatternFill {
+  return { ...fill, pattern };
+}
+
+/** The smallest and largest repeat the picker offers, in the element's units. */
+export const PATTERN_SCALE_MIN = 2;
+export const PATTERN_SCALE_MAX = 200;
+
+/**
+ * A pattern repeated at another distance, kept within what the picker
+ * offers and rounded to a tenth; the pattern as it was for a number that is
+ * not one.
+ */
+export function withScale(fill: PatternFill, scale: number): PatternFill {
+  if (!Number.isFinite(scale)) return fill;
+  const kept = Math.min(PATTERN_SCALE_MAX, Math.max(PATTERN_SCALE_MIN, scale));
+  return { ...fill, scale: Math.round(kept * 10) / 10 };
+}
+
+/**
+ * The colour of the palette a stored colour follows, and the colour it stands
+ * for now: null where it is a plain colour.
+ */
+export function followed(
+  color: ColorValue | null,
+  palette: readonly FillColor[],
+): { readonly index: number; readonly color: FillColor } | null {
+  const ref = paletteRef(color);
+  if (ref === null || color === null) return null;
+  return { index: ref.index, color: resolveColor(color, palette) };
+}
+
+/**
+ * A palette colour chosen for a colour that has a transparency (0 to 1):
+ * the palette colour, followed, with that transparency.
+ */
+export function chosenFromPalette(index: number, alpha: number): ColorValue {
+  return paletteColor(index, alpha);
 }
 
 const HEX_LONG = /^#?([0-9a-f]{6}|[0-9a-f]{8})$/i;

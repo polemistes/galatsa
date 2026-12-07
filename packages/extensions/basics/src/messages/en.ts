@@ -64,5 +64,9 @@ export default {
   "frame.fill": "Fill",
   "frame.stroke": "Outline",
   "frame.stroke-width": "Outline width",
+  "frame.stroke-dash": "Line style",
+  "frame.stroke-dash.solid": "Solid",
+  "frame.stroke-dash.dash": "Dashed",
+  "frame.stroke-dash.dot": "Dotted",
   "frame.clip": "Hide what is outside the frame",
 };

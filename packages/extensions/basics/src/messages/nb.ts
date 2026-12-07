@@ -64,5 +64,9 @@ export default {
   "frame.fill": "Fyll",
   "frame.stroke": "Strek",
   "frame.stroke-width": "Strektykkelse",
+  "frame.stroke-dash": "Strektype",
+  "frame.stroke-dash.solid": "Hel",
+  "frame.stroke-dash.dash": "Stiplet",
+  "frame.stroke-dash.dot": "Prikket",
   "frame.clip": "Skjul det som er utenfor rammen",
 };

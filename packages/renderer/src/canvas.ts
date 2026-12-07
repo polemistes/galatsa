@@ -3,6 +3,8 @@
 // The part of the Canvas 2D API the renderer uses. CanvasRenderingContext2D and
 // OffscreenCanvasRenderingContext2D both have it; tests use a recording stand-in.
 
+import { DEFAULT_PALETTE, resolveColor, type FillColor } from "@galatsa/extension-api";
+
 export interface Canvas2D {
   globalAlpha: number;
   fillStyle: string | CanvasGradient | CanvasPattern;
@@ -90,6 +92,11 @@ export interface Canvas2D {
  */
 export class CanvasState {
   readonly ctx: Canvas2D;
+  /**
+   * The presentation's palette, which colours of the palette ("palette:<n>",
+   * docs/adr/0059) are drawn in. The renderer sets it for each frame.
+   */
+  palette: readonly FillColor[] = DEFAULT_PALETTE;
   #fill = "";
   #stroke = "";
   #alpha = 1;
@@ -127,7 +134,14 @@ export class CanvasState {
     this.#stack.length = 0;
   }
 
+  /** The colour to draw for `color`: a colour of the palette looked up, any other as it is. */
+  color(color: string): string {
+    // "p": only a palette colour needs looking up.
+    return color.charCodeAt(0) === 112 ? resolveColor(color, this.palette) : color;
+  }
+
   fill(color: string): void {
+    color = this.color(color);
     if (color !== this.#fill) {
       this.ctx.fillStyle = color;
       this.#fill = color;
@@ -144,6 +158,7 @@ export class CanvasState {
   }
 
   stroke(color: string): void {
+    color = this.color(color);
     if (color !== this.#stroke) {
       this.ctx.strokeStyle = color;
       this.#stroke = color;

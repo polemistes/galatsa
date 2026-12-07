@@ -221,7 +221,7 @@ test("a presentation made with the mouse is saved as a file and opened again", a
         (await contents(page)).elements.find((e) => e.type === "galatsa.shape/shape")!
           .data,
     )
-    .toContain('"fill":"#dc2626"');
+    .toContain('"fill":"palette:6"');
   expect((await contents(page)).undoSteps).toBe(steps + 1);
 
   // An image from a file, through the toolbar's Insert menu and the file chooser.

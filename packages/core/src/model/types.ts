@@ -320,9 +320,10 @@ export interface FrameElement extends ElementBase {
 }
 
 /**
- * A fill (docs/adr/0021): a colour "#rrggbb" or "#rrggbbaa", or a gradient
- * between two such colours, straight (angle in degrees, 0 up, clockwise) or
- * round. The extension interface reads and checks it (`readFill`, `Fill`).
+ * A fill (docs/adr/0021, 0059): a colour "#rrggbb" or "#rrggbbaa" or a colour
+ * of the palette "palette:<n>", a gradient between two such colours,
+ * straight (angle in degrees, 0 up, clockwise) or round, or a pattern. The
+ * extension interface reads and checks it (`readFill`, `Fill`).
  */
 export type FillValue =
   | string
@@ -332,7 +333,15 @@ export type FillValue =
       readonly to: string;
       readonly angle: number;
     }
-  | { readonly kind: "radial"; readonly from: string; readonly to: string };
+  | { readonly kind: "radial"; readonly from: string; readonly to: string }
+  | {
+      readonly kind: "pattern";
+      readonly pattern: "stripes" | "dots" | "grid" | "hatch";
+      readonly color: string;
+      readonly background: string | null;
+      readonly scale: number;
+      readonly angle: number;
+    };
 
 /**
  * How a frame looks on the canvas and in the presentation: not at all
@@ -361,10 +370,12 @@ export interface FrameData {
   clip?: boolean;
   /** The background: a fill, or null for none. */
   fill?: FillValue | null;
-  /** Colour of the outline ("#rrggbb" or "#rrggbbaa"), or null for none. */
+  /** Colour of the outline ("#rrggbb", "#rrggbbaa" or "palette:<n>"), or null for none. */
   stroke?: string | null;
   /** Width of the outline in the frame's units, 0 or more; it lies inside the box. */
   strokeWidth?: number;
+  /** Solid, dashed or dotted outline; absent: "solid". */
+  strokeDash?: "solid" | "dash" | "dot";
 }
 
 /** A group: an invisible container whose bounds are the union of its children. */

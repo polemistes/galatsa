@@ -11,6 +11,7 @@ export * from "./ids.ts";
 export * from "./draw.ts";
 export * from "./color-matrix.ts";
 export * from "./fill.ts";
+export * from "./stroke-dash.ts";
 export * from "./document-fonts.ts";
 export * from "./frame.ts";
 export * from "./element-type.ts";

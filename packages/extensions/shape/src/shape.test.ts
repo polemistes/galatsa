@@ -158,6 +158,7 @@ describe("loading", () => {
       "fill",
       "stroke",
       "strokeWidth",
+      "strokeDash",
       "cornerRadius",
       "opacity",
       "kind",
@@ -216,6 +217,7 @@ describe("reading data", () => {
         fill: null,
         stroke: "#AABBCC80",
         strokeWidth: 0,
+        strokeDash: "dot",
         cornerRadius: 3,
         opacity: 0,
       }),
@@ -225,6 +227,7 @@ describe("reading data", () => {
         fill: null,
         stroke: "#AABBCC80",
         strokeWidth: 0,
+        strokeDash: "dot",
         cornerRadius: 3,
         opacity: 0,
         params: paramsOf("line"),
@@ -711,6 +714,7 @@ describe("fields", () => {
       ["fill", null],
       ["stroke", "#00ff00"],
       ["strokeWidth", 12],
+      ["strokeDash", "dash"],
       ["cornerRadius", 4],
       ["opacity", 0.25],
       ["kind", "ellipse"],
@@ -718,12 +722,13 @@ describe("fields", () => {
       const field = t.host.properties(SHAPE_TYPE, "advanced").find((f) => f.key === key)!;
       t.must(field.command, { ids: [a], key, value });
     }
-    expect(t.undo.undoStack.length).toBe(steps + 6);
+    expect(t.undo.undoStack.length).toBe(steps + 7);
     expect(t.element(a).data).toEqual({
       kind: "ellipse",
       fill: null,
       stroke: "#00ff00",
       strokeWidth: 12,
+      strokeDash: "dash",
       cornerRadius: 4,
       opacity: 0.25,
       ...paramsOf("ellipse"),

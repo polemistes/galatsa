@@ -148,6 +148,7 @@
     {id}
     {t}
     kind={control.kind}
+    patterns={control.kind === "fill"}
     value={fillOf(value)}
     {mixed}
     allowNone={control.allowNone ?? false}

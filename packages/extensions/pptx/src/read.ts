@@ -371,6 +371,7 @@ function shapeStyle(
     fill: item.fill,
     stroke: item.line.color,
     strokeWidth: Math.min(MAX_LENGTH, Math.max(0, width)),
+    strokeDash: item.line.dash,
     cornerRadius: Math.min(MAX_LENGTH, Math.max(0, cornerRadius * scale)),
     opacity: 1,
   };

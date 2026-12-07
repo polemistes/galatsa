@@ -4,9 +4,10 @@
 // properties (spPr) where it sets them, else the theme's fill and line its
 // style refers to (p:style, fillRef and lnRef, drawn in the colour the
 // reference gives). A fill is a colour or a gradient between two colours;
-// a picture or a pattern as fill, and dashes, are told to the report.
+// a picture or a pattern as fill, and dashes we have no kind of line for
+// (dash-dot, a dash of the file's own), are told to the report.
 
-import type { Fill } from "@galatsa/extension-api";
+import { fillColor, type Fill, type StrokeDash } from "@galatsa/extension-api";
 import type { XmlElement } from "@galatsa/extension-svg/xml";
 import { attr, child, children, intAttr, local, relAttr } from "./package.ts";
 import { readColor, type ColorContext } from "./theme.ts";
@@ -87,7 +88,8 @@ export function readFill(
       }
       case "pattFill": {
         lose("pattern-fill");
-        // The pattern's foreground colour stands in for it until patterns come (F3-16).
+        // The pattern's foreground colour stands in for it: PowerPoint's
+        // patterns are not read as ours yet (docs/adr/0059).
         const fg = child(element, "fgClr");
         const color = fg === null ? undefined : readColor(children(fg)[0], colors);
         return { fill: color === undefined ? null : color.color };
@@ -157,6 +159,39 @@ export interface ReadLine {
   readonly tail: LineEnd;
   /** "sm", "med" or "lg": the size of the arrowheads. */
   readonly size: string;
+  /** Solid, dashed or dotted (docs/adr/0059). */
+  readonly dash: StrokeDash;
+}
+
+/**
+ * Our kind of line for a preset dash of DrawingML (ST_PresetLineDashVal,
+ * ECMA-376 Part 1, 20.1.10.48): dots as dots, the rest as dashes; a dash
+ * with dots in it is told to the report as not quite what it was.
+ */
+function dashOf(
+  preset: string | undefined,
+  custom: boolean,
+  lose: (loss: StyleLoss) => void,
+): StrokeDash {
+  if (custom) {
+    lose("dashes");
+    return "dash";
+  }
+  switch (preset) {
+    case undefined:
+    case "solid":
+      return "solid";
+    case "dot":
+    case "sysDot":
+      return "dot";
+    case "dash":
+    case "lgDash":
+    case "sysDash":
+      return "dash";
+    default:
+      lose("dashes");
+      return "dash";
+  }
 }
 
 /** The width of a line that gives none, in EMU: 0.75 pt, PowerPoint's thinnest usual line. */
@@ -192,17 +227,14 @@ export function readLine(
         : themed !== null
           ? (ref?.color ?? null)
           : null;
-  const color =
-    fill === null || fill === undefined
-      ? null
-      : typeof fill === "string"
-        ? fill
-        : fill.from;
+  const color = fill === null || fill === undefined ? null : fillColor(fill);
   const width = intAttr(own, "w") ?? intAttr(themed, "w") ?? DEFAULT_LINE_WIDTH;
   const dash =
     attr(child(own, "prstDash"), "val") ?? attr(child(themed, "prstDash"), "val");
-  if (color !== null && dash !== undefined && dash !== "solid") lose("dashes");
-  if (color !== null && child(own, "custDash") !== null) lose("dashes");
+  const kind =
+    color === null
+      ? "solid"
+      : dashOf(dash, child(own, "custDash") !== null && dash === undefined, lose);
   const headElement = child(own, "headEnd") ?? child(themed, "headEnd");
   const tailElement = child(own, "tailEnd") ?? child(themed, "tailEnd");
   return {
@@ -211,5 +243,6 @@ export function readLine(
     head: lineEnd(headElement) ?? "none",
     tail: lineEnd(tailElement) ?? "none",
     size: attr(tailElement, "len") ?? attr(headElement, "len") ?? "med",
+    dash: kind,
   };
 }

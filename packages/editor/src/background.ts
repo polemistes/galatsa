@@ -203,7 +203,12 @@ function readBackgroundArgs(args: unknown): Fill | null | undefined {
   if (!isRecord(args) || !("fill" in args)) return undefined;
   const fill = args["fill"];
   if (fill === null) return null;
-  return isFill(fill) ? normalizeFill(fill) : undefined;
+  // A pattern belongs to an area, not to the screen (docs/adr/0059).
+  return isFill(fill) && !isPattern(fill) ? normalizeFill(fill) : undefined;
+}
+
+function isPattern(fill: Fill): boolean {
+  return typeof fill !== "string" && fill.kind === "pattern";
 }
 
 /** Sets the canvas's background. One undo step; none when it is the same. */

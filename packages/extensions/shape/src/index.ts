@@ -23,6 +23,7 @@ import {
   type FieldChange,
   type FieldDefinition,
 } from "@galatsa/extension-api/editing";
+import { STROKE_DASHES } from "@galatsa/extension-api";
 import { nodesEditable, nodesRewrite, PATH_KIND, toPathRewrite } from "./convert.ts";
 import { fillsOf, shapeLabel, type ShapeKind, type ShapeParam } from "./kind.ts";
 import { SHAPE_KINDS } from "./kinds/index.ts";
@@ -386,6 +387,19 @@ function shapeFields(table: KindTable): FieldDefinition<ShapeModel>[] {
       quick: true,
       control: { kind: "number", min: 0, max: 200, step: 1 },
       get: (m) => m.strokeWidth,
+      command: SHAPE_SET,
+    },
+    {
+      key: "strokeDash",
+      label: shapeLabel("stroke-dash"),
+      control: {
+        kind: "select",
+        options: STROKE_DASHES.map((dash) => ({
+          value: dash,
+          label: shapeLabel(`stroke-dash.${dash}`),
+        })),
+      },
+      get: (m) => m.strokeDash,
       command: SHAPE_SET,
     },
     {

@@ -5,9 +5,16 @@
   palette first, then any colour (a square of saturation and brightness, a
   hue slider and a colour code), and "None" where the field allows it. For a
   fill it also offers a straight or round gradient between two colours, each
-  end edited the same way, and the straight one's angle. In advanced mode
+  end edited the same way, and the straight one's angle; where `patterns`
+  says so, also a pattern (docs/adr/0059) in one colour over another, its
+  kind, its angle and how far apart it repeats. In advanced mode
   (docs/adr/0047) a slider sets how transparent the colour is; a colour
   keeps its transparency when another one is picked, in either mode.
+
+  A colour chosen from the palette follows it ("palette:<n>",
+  docs/adr/0059): its swatch is marked, and "Detach from the palette" makes
+  it a plain colour. A colour changed in the square, on the slider or with
+  a code is a plain colour.
 
   Every choice is told once (`oncommit`: one undo step); a colour being
   dragged in the square or on the slider is told as a preview first
@@ -22,11 +29,21 @@
   to the swatch. A press outside closes it.
 -->
 <script lang="ts">
-  import { fillCss, type Fill, type FillColor } from "@galatsa/extension-api";
+  import {
+    PATTERNS,
+    fillCss,
+    paletteColor,
+    resolveColor,
+    type ColorValue,
+    type Fill,
+    type FillColor,
+    type PatternKind,
+  } from "@galatsa/extension-api";
   import { tick, untrack } from "svelte";
   import {
     alphaOf,
     colorAt,
+    followed,
     hexToHsv,
     hsvFor,
     hsvToHex,
@@ -37,10 +54,15 @@
     placePopup,
     shadeAt,
     shadeKey,
+    PATTERN_SCALE_MAX,
+    PATTERN_SCALE_MIN,
     withAngle,
     withColor,
     withAlpha,
     withMode,
+    withPattern,
+    withScale,
+    withoutBackground,
     type FillMode,
     type Hsv,
     type PickerKind,
@@ -66,6 +88,7 @@
     onpalette,
     onclose,
     advanced = false,
+    patterns = false,
   }: {
     /** The value shown (the first element's when they differ); null for none. */
     value: Fill | null;
@@ -99,6 +122,8 @@
     onclose?: (pointer: boolean) => void;
     /** Advanced mode: the transparency slider is shown. */
     advanced?: boolean;
+    /** A fill may be a pattern (an area's fill; not the canvas's background), offered in advanced mode. */
+    patterns?: boolean;
   } = $props();
 
   let open = $state(false);
@@ -133,26 +158,50 @@
   const uid = Math.random().toString(36).slice(2, 9);
 
   const mode = $derived(modeOf(draft));
-  /** The colour the square, the slider and the code edit now. */
-  const target = $derived<FillColor>(
+  /** The colour edited, as stored: a colour of the palette is "palette:<n>". */
+  const stored = $derived<ColorValue>(
     editingPalette && slot !== null
       ? (slotDraft ?? palette[slot] ?? "#000000")
-      : (colorAt(draft, stop) ?? noneColor),
+      : (colorAt(draft, stop) ?? (mode === "pattern" ? "#ffffff" : noneColor)),
   );
+  /** The colour the square, the slider and the code edit now (a colour of the palette looked up). */
+  const target = $derived<FillColor>(resolveColor(stored, palette));
+  /** The colour of the palette the colour edited follows, if it does. */
+  const follows = $derived(editingPalette ? null : followed(stored, palette));
   const shownHex = $derived(withAlpha(hsvToHex(hsv), editingPalette ? 1 : alpha));
   /** What the swatch shows, in words, for its tooltip and a screen reader. */
   const valueText = $derived.by(() => {
     if (mixed) return t("editor:colors.mixed");
     if (value === null) return t("editor:colors.none");
-    if (typeof value === "string") return value;
+    if (typeof value === "string") return colorText(value);
     if (value.kind === "linear")
       return t("editor:colors.linear", {
-        from: value.from,
-        to: value.to,
+        from: colorText(value.from),
+        to: colorText(value.to),
         angle: value.angle,
       });
-    return t("editor:colors.radial", { from: value.from, to: value.to });
+    if (value.kind === "pattern")
+      return t("editor:colors.pattern.value", {
+        pattern: t(`editor:colors.pattern.${value.pattern}`),
+        color: colorText(value.color),
+        background:
+          value.background === null
+            ? t("editor:colors.none")
+            : colorText(value.background),
+      });
+    return t("editor:colors.radial", {
+      from: colorText(value.from),
+      to: colorText(value.to),
+    });
   });
+
+  /** A colour in words: a colour of the palette by its number, else its code. */
+  function colorText(color: ColorValue): string {
+    const ref = followed(color, palette);
+    return ref === null
+      ? color
+      : t("editor:colors.followed", { number: ref.index + 1, color: ref.color });
+  }
 
   // The value changed outside (another user, undo) while nothing is dragged:
   // the panel follows it.
@@ -174,7 +223,7 @@
   });
 
   function swatchCss(fill: Fill | null): string {
-    return fill === null ? "transparent" : fillCss(fill);
+    return fill === null ? "transparent" : fillCss(fill, palette);
   }
 
   async function openPanel(): Promise<void> {
@@ -184,11 +233,14 @@
     editingPalette = false;
     slot = null;
     slotDraft = null;
-    const color = colorAt(value, "from") ?? noneColor;
+    const first = colorAt(value, "from") ?? noneColor;
+    const color = resolveColor(first, palette);
     hsv = hexToHsv(color);
     alpha = alphaOf(color);
     code = color.toLowerCase();
-    const index = palette.findIndex((p) => opaque(p) === opaque(color));
+    const index =
+      followed(first, palette)?.index ??
+      palette.findIndex((p) => opaque(p) === opaque(color));
     paletteFocus = index < 0 ? 0 : index;
     place = null;
     open = true;
@@ -231,7 +283,7 @@
    * in the square, on the slider or in the palette the transparency kept):
    * shown at once, told as a preview or a choice.
    */
-  function setColor(color: FillColor, how: "preview" | "commit"): void {
+  function setColor(color: ColorValue, how: "preview" | "commit"): void {
     if (editingPalette) {
       color = opaque(color);
       if (slot === null) return;
@@ -266,9 +318,9 @@
       slotDraft = null;
       return;
     }
-    const color = palette[index];
-    if (color === undefined) return;
-    setColor(tinted(color), "commit");
+    if (palette[index] === undefined) return;
+    // Followed: it changes with the palette (docs/adr/0059).
+    setColor(paletteColor(index, alpha), "commit");
     // One colour chosen: done. A gradient's ends are chosen one after the other.
     if (mode === "solid") close(!byPointer);
   }
@@ -364,7 +416,21 @@
     if (alphaFrom === null) alphaFrom = alpha;
     dragging = true;
     alpha = 1 - Number((event.currentTarget as HTMLInputElement).value) / 100;
-    setColor(withAlpha(target, alpha), "preview");
+    setColor(seeThrough(alpha), "preview");
+  }
+
+  /** The colour edited with another transparency: a colour of the palette stays followed. */
+  function seeThrough(to: number): ColorValue {
+    return follows !== null
+      ? paletteColor(follows.index, to * alphaOf(palette[follows.index] ?? "#000000"))
+      : withAlpha(target, to);
+  }
+
+  /** "Detach from the palette": the colour edited becomes the plain colour it stands for. */
+  function detach(event: MouseEvent): void {
+    byPointer = event.detail > 0;
+    if (follows === null) return;
+    setColor(target, "commit");
   }
 
   /** The transparency slider let go: one undo step, or nothing where it started. */
@@ -373,8 +439,8 @@
     const from = alphaFrom;
     alphaFrom = null;
     dragging = false;
-    const color = withAlpha(target, alpha);
-    if (withAlpha(target, from) === color) dropPreview();
+    const color = seeThrough(alpha);
+    if (seeThrough(from) === color) dropPreview();
     else setColor(color, "commit");
   }
 
@@ -408,10 +474,12 @@
 
   function chooseMode(next: FillMode): void {
     if (next === mode) return;
-    const fill = withMode(draft ?? noneColor, next);
+    const fill = withMode(draft ?? noneColor, next, palette);
     draft = fill;
     stop = "from";
     oncommit(fill);
+    // Its controls change its height: it stands where it fits again.
+    void tick().then(position);
   }
 
   function chooseStop(next: Stop): void {
@@ -421,7 +489,7 @@
   }
 
   function angleChange(event: Event): void {
-    if (draft === null || typeof draft === "string" || draft.kind !== "linear") return;
+    if (draft === null || typeof draft === "string" || draft.kind === "radial") return;
     const input = event.currentTarget as HTMLInputElement;
     // An emptied field changes nothing: the angle it had comes back.
     const angle = input.value.trim() === "" ? NaN : Number(input.value);
@@ -430,8 +498,37 @@
       return;
     }
     const next = withAngle(draft, angle);
-    if (next.kind === "linear" && next.angle === draft.angle) return;
+    if (next.angle === draft.angle) return;
     draft = next;
+    oncommit(next);
+  }
+
+  function choosePattern(next: PatternKind): void {
+    if (draft === null || typeof draft === "string" || draft.kind !== "pattern") return;
+    if (draft.pattern === next) return;
+    const fill = withPattern(draft, next);
+    draft = fill;
+    oncommit(fill);
+  }
+
+  function scaleChange(event: Event): void {
+    if (draft === null || typeof draft === "string" || draft.kind !== "pattern") return;
+    const input = event.currentTarget as HTMLInputElement;
+    const scale = input.value.trim() === "" ? NaN : Number(input.value);
+    const next = withScale(draft, scale);
+    input.value = String(next.scale);
+    if (next.scale === draft.scale) return;
+    draft = next;
+    oncommit(next);
+  }
+
+  /** A pattern's background taken away: only its colour is drawn. */
+  function noBackground(event: MouseEvent): void {
+    byPointer = event.detail > 0;
+    if (draft === null) return;
+    const next = withoutBackground(draft);
+    draft = next;
+    previewing = false;
     oncommit(next);
   }
 
@@ -495,8 +592,18 @@
   }
 
   const stopLabel = (which: Stop): string =>
-    t(mode === "radial" ? `editor:colors.${which}.radial` : `editor:colors.${which}`);
-  const MODES: readonly FillMode[] = ["solid", "linear", "radial"];
+    t(
+      mode === "radial"
+        ? `editor:colors.${which}.radial`
+        : mode === "pattern"
+          ? `editor:colors.${which}.pattern`
+          : `editor:colors.${which}`,
+    );
+  const MODES = $derived<readonly FillMode[]>(
+    (patterns && advanced) || mode === "pattern"
+      ? ["solid", "linear", "radial", "pattern"]
+      : ["solid", "linear", "radial"],
+  );
 </script>
 
 <button
@@ -549,7 +656,34 @@
         {/each}
       </div>
       {#if mode !== "solid" && draft !== null && typeof draft !== "string"}
-        <div class="preview" style:background={fillCss(draft)} aria-hidden="true"></div>
+        <div
+          class="preview"
+          style:background={fillCss(draft, palette, 12)}
+          aria-hidden="true"
+        ></div>
+        {#if draft.kind === "pattern"}
+          {@const current = draft.pattern}
+          <div class="patterns" role="radiogroup" aria-label={t("editor:colors.pattern")}>
+            {#each PATTERNS as each (each)}
+              <label class="pattern" class:chosen={current === each}>
+                <input
+                  type="radio"
+                  name="galatsa-pattern-{uid}"
+                  value={each}
+                  checked={current === each}
+                  data-pattern={each}
+                  onchange={() => choosePattern(each)}
+                />
+                <span
+                  class="sample"
+                  aria-hidden="true"
+                  style:background={fillCss({ ...draft, pattern: each }, palette, 6)}
+                ></span>
+                <span>{t(`editor:colors.pattern.${each}`)}</span>
+              </label>
+            {/each}
+          </div>
+        {/if}
         <div class="stops">
           {#each ["from", "to"] as const as which (which)}
             <button
@@ -559,11 +693,32 @@
               aria-pressed={!editingPalette && stop === which}
               onclick={() => chooseStop(which)}
             >
-              <span class="dot" style:background={colorAt(draft, which)}></span>
+              <span
+                class="dot"
+                class:none={colorAt(draft, which) === null}
+                style:background={resolveColor(
+                  colorAt(draft, which) ?? "transparent",
+                  palette,
+                )}
+              ></span>
               {stopLabel(which)}
             </button>
           {/each}
-          {#if draft.kind === "linear"}
+          {#if draft.kind === "pattern"}
+            <label class="angle">
+              <span>{t("editor:colors.pattern.scale")}</span>
+              <input
+                type="number"
+                min={PATTERN_SCALE_MIN}
+                max={PATTERN_SCALE_MAX}
+                step="1"
+                value={draft.scale}
+                data-scale=""
+                onchange={scaleChange}
+              />
+            </label>
+          {/if}
+          {#if draft.kind === "linear" || draft.kind === "pattern"}
             <label class="angle">
               <span>{t("editor:colors.angle")}</span>
               <input
@@ -609,9 +764,8 @@
           style:background={shown}
           title="{t('editor:colors.paletteColor', { number: index + 1 })}: {shown}"
           aria-label="{t('editor:colors.paletteColor', { number: index + 1 })}: {shown}"
-          aria-pressed={editingPalette
-            ? slot === index
-            : opaque(color) === opaque(target) && draft !== null}
+          class:followed={follows?.index === index}
+          aria-pressed={editingPalette ? slot === index : follows?.index === index}
           onkeydown={paletteKeys}
           onclick={(event) => choosePalette(index, event)}
         ></button>
@@ -619,6 +773,13 @@
     </div>
     {#if editingPalette}
       <p class="hint">{t("editor:colors.editPalette.hint")}</p>
+    {:else if follows !== null}
+      <p class="follows">
+        <span>{t("editor:colors.follows", { number: follows.index + 1 })}</span>
+        <button type="button" class="link" data-detach="" onclick={detach}>
+          {t("editor:colors.detach")}
+        </button>
+      </p>
     {/if}
 
     <div
@@ -709,6 +870,11 @@
       >
     </div>
     <div class="row end">
+      {#if mode === "pattern" && stop === "to" && !editingPalette}
+        <button type="button" data-no-background="" onclick={noBackground}>
+          {t("editor:colors.pattern.noBackground")}
+        </button>
+      {/if}
       {#if allowNone}
         <button type="button" data-none="" onclick={chooseNone}>
           {t("editor:colors.none")}
@@ -795,6 +961,9 @@
     z-index: 60;
     box-sizing: border-box;
     width: 248px;
+    /* Taller than the window (a pattern's controls in a small one): it scrolls. */
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
     padding: 10px;
     display: flex;
     flex-direction: column;
@@ -812,6 +981,9 @@
   }
   .unplaced {
     visibility: hidden;
+  }
+  .galatsa-color-panel > :global(*) {
+    flex-shrink: 0;
   }
   .modes {
     display: flex;
@@ -935,6 +1107,60 @@
     margin: 0;
     color: #64748b;
     font-size: 12px;
+  }
+  .follows {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 0;
+    color: #475569;
+    font-size: 12px;
+  }
+  .dot.none {
+    background: linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      #dc2626 calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    );
+  }
+  .patterns {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .pattern {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 2px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .pattern input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .pattern.chosen {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 1px #2563eb;
+  }
+  .pattern:has(input:focus-visible) {
+    outline: 2px solid #2563eb;
+  }
+  .sample {
+    width: 100%;
+    height: 18px;
+    border-radius: 3px;
+    border: 1px solid rgba(15, 23, 42, 0.15);
   }
   .shade {
     position: relative;
