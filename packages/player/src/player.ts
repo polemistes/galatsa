@@ -10,9 +10,13 @@
 // docs/adr/0015-presentation.md.
 
 import {
+  followableUrl,
   isBackgroundEnvelope,
+  LINK_SLOT,
+  readLink,
   type CameraView,
   type ElementId,
+  type Link,
   type RouteId,
 } from "@galatsa/core";
 import { DEFAULT_BACKGROUND, type Fill, type ViewHost } from "@galatsa/extension-api";
@@ -1010,19 +1014,52 @@ function start(
   let hover: { x: number; y: number } | null = null;
   /** The press that may still be a tap: where it began, and whether it moved or became a pinch. */
   let press: { x: number; y: number; moved: boolean } | null = null;
+  /** Elements a click can be on: not a background (as the zoom to one). */
+  const notBackground = (id: ElementId): boolean => {
+    const element = options.source.resolver.get(id);
+    return element !== undefined && !isBackgroundEnvelope(element);
+  };
   /**
    * Zooms to the frame or the element at a point of the stage, as a detour
    * from the route. Nothing on empty canvas, or on a background.
    */
   const zoomTo = (at: { x: number; y: number }): void => {
-    const resolver = options.source.resolver;
-    const hit = stage.renderer.hitTest(at.x, at.y, {
-      accept: (id) => {
-        const element = resolver.get(id);
-        return element !== undefined && !isBackgroundEnvelope(element);
-      },
-    });
+    const hit = stage.renderer.hitTest(at.x, at.y, { accept: notBackground });
     if (hit !== null && presentation.zoomTo(hit)) kick();
+  };
+
+  /**
+   * The link at a point of the stage (docs/adr/0057): of the characters
+   * there, else of the element there as a whole; null where none. A link
+   * to a stop that is gone, or to an address that is not http, https or
+   * mailto, is none.
+   */
+  const linkAt = (at: { x: number; y: number }): Link | null => {
+    const found = stage.renderer.linkAt(at.x, at.y, { accept: notBackground });
+    if (found === null) return null;
+    const source = options.source;
+    const link =
+      found.link ??
+      (source.linkOf !== undefined
+        ? source.linkOf(found.element)
+        : readLink(source.resolver.get(found.element)?.ext?.[LINK_SLOT]));
+    if (link === null) return null;
+    if ("url" in link) return followableUrl(link) === null ? null : link;
+    const stops = source.stopsAndRoutes().stops;
+    return Object.hasOwn(stops, link.stop) ? link : null;
+  };
+  /**
+   * Follows a link: an address opens in a new window of the browser (the
+   * app's own opens the system's browser), with no way back to this page;
+   * a stop is gone to.
+   */
+  const follow = (link: Link): void => {
+    if ("url" in link) {
+      const url = followableUrl(link);
+      if (url !== null) win.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (presentation.goToStop(link.stop)) kick();
   };
 
   const showDot = (e: PointerEvent): void => {
@@ -1052,6 +1089,9 @@ function start(
     if (e.pointerType === "mouse") {
       wake();
       hover = point(e);
+      // A hand over a link: a click there goes to it.
+      if (pointers.size === 0)
+        surface.style.cursor = !laser && linkAt(hover) !== null ? "pointer" : "";
     }
     showDot(e);
     const last = pointers.get(e.pointerId);
@@ -1092,6 +1132,15 @@ function start(
     if (pointers.size === 0) press = null;
     if (!tap || pressed === null || pressed.moved || pointers.size > 0) return;
     const { width, height } = stage.screen;
+    // A click or tap on a link goes there, not on in the route, and a second
+    // click in the limit of a double click does nothing (docs/adr/0057).
+    // Not with the laser pointer out, nor behind a black screen.
+    const link = laser || !blank.hidden ? null : linkAt(pressed);
+    if (link !== null) {
+      clicks.spend(pressed);
+      follow(link);
+      return;
+    }
     if (e.pointerType === "touch") {
       // The lower edge brings the controls; the left quarter goes back.
       if (pressed.y > height * 0.85) wake();
