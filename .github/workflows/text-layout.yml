@@ -3,13 +3,16 @@
 # Lays the test set of texts (bench/src/text-samples.ts) out in Chromium,
 # Firefox and WebKit on Linux, macOS and Windows, and keeps what each made
 # as an artifact (text-layout-<system>), for bench/src/text-compare.ts
-# (docs/adr/0032-same-text-everywhere.md). For information.
+# (docs/adr/0032-same-text-everywhere.md). For information. On main by
+# itself; on a branch it is started by hand, when a change touches how text
+# is broken or measured.
 
 name: text-layout
 
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - bench/src/text-*.ts
       - packages/renderer/src/text*.ts
