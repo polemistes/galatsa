@@ -362,6 +362,34 @@ export interface UserSettingsService {
  */
 export interface GuideService {
   enabled(): boolean;
+  /**
+   * Since 1.36. The user's own guides (docs/adr/0060) that elements in the
+   * container `space` (null for the root) snap to, in its local units: the
+   * guides of the frame it is in, or of the canvas. `x` lists the places
+   * of vertical guides along x, `y` of horizontal ones along y. Empty while
+   * they are not shown (quick mode, or the rulers turned off), and while
+   * guides are off (`enabled`).
+   */
+  lines?(space: ElementId | null): GuideLines;
+  /**
+   * Since 1.36. The grid (docs/adr/0060) in the local units of `space`:
+   * lines at `x + k × step` and `y + k × step` for every integer k. Its
+   * step follows the zoom. Null while the grid is not shown.
+   */
+  grid?(space: ElementId | null): GuideGrid | null;
+}
+
+/** Since 1.36. The places of the user's own guides in a container's space. */
+export interface GuideLines {
+  readonly x: readonly number[];
+  readonly y: readonly number[];
+}
+
+/** Since 1.36. The grid in a container's space. */
+export interface GuideGrid {
+  readonly step: number;
+  readonly x: number;
+  readonly y: number;
 }
 
 /**

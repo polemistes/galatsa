@@ -180,6 +180,60 @@ describe("guidesFor", () => {
   });
 });
 
+describe("the user's own guides and the grid (docs/adr/0060)", () => {
+  for (const u of [1, 2 ** -20, 2 ** 20]) {
+    it(`snap to a guide within the distance, not beyond it (unit ${u})`, () => {
+      const t: SnapTargets = { rects: [], frame: null, lines: { x: [300 * u], y: [] } };
+      const tol = 6 * u;
+      // Right edge 6 px left of the guide: snaps; 7 px: not.
+      expect(snapMove(rect(254 * u, 0, 40 * u, 40 * u), t, tol).dx).toBeCloseTo(6 * u, 9);
+      expect(snapMove(rect(253 * u, 0, 40 * u, 40 * u), t, tol).dx).toBe(0);
+      // Only along x: a horizontal move is free.
+      expect(snapMove(rect(254 * u, 3 * u, 40 * u, 40 * u), t, tol).dy).toBe(0);
+      // A guide shows as a line where the box meets it.
+      const on = rect(260 * u, 0, 40 * u, 40 * u);
+      expect(guidesFor(on, t, 1e-3 * u)).toEqual([
+        { kind: "line", axis: "x", at: 300 * u, from: 0, to: 40 * u },
+      ]);
+    });
+
+    it(`snap to the nearest line of the grid (unit ${u})`, () => {
+      const t: SnapTargets = {
+        rects: [],
+        frame: null,
+        grid: { step: 20 * u, x: 5 * u, y: 0 },
+      };
+      const tol = 6 * u;
+      // Lines at 5, 25, 45 …: a box at 23 moves to 25, one at 36 (centre 46) to 35.
+      expect(snapMove(rect(23 * u, 0, 10 * u, 10 * u), t, tol).dx).toBeCloseTo(2 * u, 9);
+      expect(snapMove(rect(36 * u, 0, 20 * u, 20 * u), t, tol).dx).toBeCloseTo(-1 * u, 9);
+      // A dragged edge, and a scaling that puts the far edge on a line.
+      expect(snapValue(67 * u, "x", t, tol)).toBeCloseTo(-2 * u, 9);
+      const f = snapScale(
+        rect(5 * u, 0, 20 * u, 20 * u),
+        { x: 5 * u, y: 0 },
+        1.95,
+        t,
+        tol,
+        0,
+      );
+      expect(f).toBeCloseTo(2, 9);
+      // No guide is drawn for the grid.
+      expect(guidesFor(rect(25 * u, 0, 10 * u, 10 * u), t, 1e-3 * u)).toEqual([]);
+    });
+  }
+
+  it("prefer what is nearer: an element's edge over a line of the grid further away", () => {
+    const t: SnapTargets = {
+      rects: [rect(0, 100, 31, 10)],
+      frame: null,
+      grid: { step: 20, x: 0, y: 0 },
+    };
+    // Left edge at 32: 1 from the element's edge (31), 8 from the grid (40).
+    expect(snapMove(rect(32, 0, 5, 5), t, 6).dx).toBeCloseTo(-1, 9);
+  });
+});
+
 describe("cost", () => {
   it("snaps a box among 2,000 targets quickly", () => {
     const rects: Rect[] = [];

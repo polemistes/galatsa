@@ -108,6 +108,19 @@ export const MODE_SETTING = choiceSetting<Mode>(
 export const GUIDES_SETTING = booleanSetting("editor.canvas.guides", true);
 
 /**
+ * Whether the rulers show along the top and left of the canvas, and with
+ * them the guides the user drags out of them (docs/adr/0060). Only in
+ * advanced mode. Switched by the canvas extension's command (guide-commands.ts).
+ */
+export const RULERS_SETTING = booleanSetting("editor.canvas.rulers", true);
+
+/**
+ * Whether the grid shows, and elements snap to it (docs/adr/0060). Only in
+ * advanced mode.
+ */
+export const GRID_SETTING = booleanSetting("editor.canvas.grid", false);
+
+/**
  * Whether an empty canvas offers the quick guide (docs/adr/0029). Set to
  * false once the user has opened the guide or turned the offer down.
  */

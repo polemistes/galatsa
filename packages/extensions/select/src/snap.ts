@@ -12,7 +12,9 @@
 // - an equal spacing: midway between its neighbours in a row (or a column),
 //   or as far from a neighbour as that neighbour is from the next;
 // - while its size changes (a resize, a scaling, a drawing), the width or
-//   height of another element.
+//   height of another element;
+// - the user's own guides (docs/adr/0060), as places like an edge;
+// - the grid, when it is shown: its nearest line, as a place.
 
 import type { Rect } from "@galatsa/core";
 
@@ -24,6 +26,14 @@ export interface SnapTargets {
   readonly rects: readonly Rect[];
   /** The box of the frame the elements are in, whose edges and centre are targets too. */
   readonly frame: Rect | null;
+  /** The user's own guides (docs/adr/0060): places along x (vertical lines) and y. */
+  readonly lines?: { readonly x: readonly number[]; readonly y: readonly number[] };
+  /** The grid: lines at `x + k × step` and `y + k × step`. */
+  readonly grid?: {
+    readonly step: number;
+    readonly x: number;
+    readonly y: number;
+  } | null;
 }
 
 /**
@@ -77,8 +87,12 @@ function indexOf(targets: SnapTargets): Index {
   let index = indexes.get(targets);
   if (index !== undefined) return index;
   const placesAlong = (a: Axis): Float64Array => {
-    const out = new Float64Array(targets.rects.length * 3 + (targets.frame ? 3 : 0));
+    const lines = targets.lines?.[a] ?? [];
+    const out = new Float64Array(
+      targets.rects.length * 3 + (targets.frame ? 3 : 0) + lines.length,
+    );
     let i = 0;
+    for (const v of lines) out[i++] = v;
     for (const r of targets.rects) {
       out[i++] = lo(r, a);
       out[i++] = mid(r, a);
@@ -111,6 +125,20 @@ function nearest(sorted: Float64Array, v: number): number {
   if (Number.isNaN(after)) return before;
   if (Number.isNaN(before)) return after;
   return v - before <= after - v ? before : after;
+}
+
+/**
+ * The place nearest to `v` along an axis: of the targets' edges, centres and
+ * guides, or a line of the grid; NaN when there is none.
+ */
+function nearestPlace(targets: SnapTargets, index: Index, axis: Axis, v: number): number {
+  const place = nearest(index.places[axis], v);
+  const grid = targets.grid;
+  if (grid === null || grid === undefined || !(grid.step > 0)) return place;
+  const origin = grid[axis];
+  const line = origin + Math.round((v - origin) / grid.step) * grid.step;
+  if (!Number.isFinite(line)) return place;
+  return Number.isNaN(place) || Math.abs(line - v) < Math.abs(place - v) ? line : place;
 }
 
 /** Whether two rectangles overlap across the axis (they stand in one row for axis "x"). */
@@ -222,7 +250,7 @@ export function snapMove(
   const along = (axis: Axis): number => {
     let best = Infinity;
     for (const m of places(box, axis)) {
-      const d = nearest(index.places[axis], m) - m;
+      const d = nearestPlace(targets, index, axis, m) - m;
       if (Math.abs(d) <= tolerance && Math.abs(d) < Math.abs(best)) best = d;
     }
     for (const start of spacingStarts(box, targets.rects, axis, tolerance)) {
@@ -254,7 +282,7 @@ export function snapValue(
     const d = t - value;
     if (Math.abs(d) <= tolerance && Math.abs(d) < Math.abs(best)) best = d;
   };
-  consider(nearest(index.places[axis], value));
+  consider(nearestPlace(targets, index, axis, value));
   if (sized !== undefined && sized.scale > 0) {
     // The size nearest to the length now gives the nearest edge.
     const sign = value >= sized.from ? 1 : -1;
@@ -297,7 +325,7 @@ export function snapScale(
     if (own.length === 0) continue;
     for (const e0 of own) {
       const now = a + factor * (e0 - a);
-      const t = nearest(index.places[axis], now);
+      const t = nearestPlace(targets, index, axis, now);
       consider((t - a) / (e0 - a), Math.abs(t - now));
     }
     const length = size(box, axis);

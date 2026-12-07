@@ -48,6 +48,7 @@ import {
 import { keyInput, matchShortcut } from "./keymap.ts";
 import { COMMAND_SEARCH, SHELL } from "./shell-commands.ts";
 import { editorPresenter } from "./present.ts";
+import { mountRulers } from "./ruler-view.ts";
 import {
   isLongPressMenu,
   PointerTracker,
@@ -162,6 +163,9 @@ export function mountEditor(
   });
   container.append(surface);
   editor.mountCanvas(surface);
+  // The rulers over the canvas's edges (docs/adr/0060).
+  const rulers = mountRulers(surface);
+  editor.setRulerPainter(rulers.paint);
   editor.setCanvasFocus(() => {
     if (surface.isConnected) surface.focus({ preventScroll: true });
   });
@@ -606,6 +610,8 @@ export function mountEditor(
 
   return () => {
     stopCursor();
+    editor.setRulerPainter(null);
+    rulers.remove();
     for (const off of offList.splice(0)) off();
     surface.remove();
   };
