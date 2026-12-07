@@ -25,6 +25,11 @@ export const ICONS: { readonly [name: string]: string } = {
   cross: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z",
   cloud: "M7 18a4 4 0 0 1-.7-7.9A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 0 9.5Z",
   pen: "M5 19l2-7 7-7 5 5-7 7ZM5 19l5-5",
+  // Drawing by hand (docs/adr/0062): a line drawn by hand, a marker over a
+  // line, an eraser.
+  freehand: "M3 15c2.5-5 4.5-5 6 0s3.5 5 6 0 3.5-5 6 0",
+  highlighter: "M9 14l6-10 4 2.5-6 10ZM9 14l-1 3 3 1.5 2-2M4 21h16",
+  eraser: "M8 20l-4-4 10-10 6 6-10 10ZM8 20h12M9 11l5 5",
   points: "M4 18C7 6 17 6 20 18M3 17h2v2H3ZM19 17h2v2h-2ZM11 7h2v2h-2ZM6 8h12",
   crop: "M6 2v16h16M2 6h16v16",
   table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14M15 5v14",

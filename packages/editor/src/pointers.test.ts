@@ -131,13 +131,51 @@ describe("PointerTracker", () => {
     t.down(pen, false);
     expect(kinds(t.down(finger(8), true))).toEqual([]);
     expect(t.active).toBe(3);
+    // A pen was seen, so the finger drags the canvas (docs/adr/0062).
     expect(kinds(t.down(finger(9), false))).toEqual([
       "release",
       "tool-cancel",
       "capture",
-      "tool-down",
     ]);
     expect(t.active).toBe(9);
+  });
+
+  it("lets a finger drag the canvas once a pen is seen, and gives a pen the press over a finger", () => {
+    const t = new PointerTracker();
+    const finger = (id: number, x = 0, y = 0, buttons = 1): PointerFacts => ({
+      id,
+      type: "touch",
+      button: 0,
+      buttons,
+      x,
+      y,
+    });
+    const pen = (x = 0, y = 0): PointerFacts => ({
+      id: 3,
+      type: "pen",
+      button: 0,
+      buttons: 1,
+      x,
+      y,
+    });
+    // Before a pen: a finger is the tool's.
+    expect(kinds(t.down(finger(5), false))).toEqual(["capture", "tool-down"]);
+    t.up(finger(5, 0, 0, 0));
+    expect(t.penSeen).toBe(false);
+    t.down(pen(), false);
+    expect(t.penSeen).toBe(true);
+    t.up({ ...pen(), buttons: 0 });
+    // Now a finger drags the canvas.
+    expect(kinds(t.down(finger(6), false))).toEqual(["capture"]);
+    expect(t.move(finger(6, 4, 5))).toEqual([{ kind: "pan", dx: 4, dy: 5 }]);
+    // A pen coming down while the finger is down takes the press.
+    expect(kinds(t.down(pen(10, 10), true))).toEqual(["release", "capture", "tool-down"]);
+    expect(t.active).toBe(3);
+    // Two fingers still pinch.
+    t.up({ ...pen(), buttons: 0 });
+    t.down(finger(7), false);
+    expect(kinds(t.down(finger(8, 10, 0), true))).toEqual(["capture"]);
+    expect(t.pinching).toBe(true);
   });
 
   it("drags the canvas with the middle button, and ends a press with its pointerup", () => {

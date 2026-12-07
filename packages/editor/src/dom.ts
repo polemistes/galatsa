@@ -186,15 +186,32 @@ export function mountEditor(
     );
   };
 
-  const input = (e: PointerEvent): PointerInput => {
+  // Mice report 0.5 while a button is down and 0 otherwise.
+  const pressureOf = (e: PointerEvent): number =>
+    e.pointerType === "mouse" ? 0.5 : e.pressure;
+  const input = (e: PointerEvent, withCoalesced = false): PointerInput => {
     const rect = surface.getBoundingClientRect();
+    // The positions the browser folded into this move (docs/adr/0062): all
+    // but the last, which is this event's own. Not every browser has them.
+    const folded =
+      withCoalesced && typeof e.getCoalescedEvents === "function"
+        ? e.getCoalescedEvents().slice(0, -1)
+        : [];
     return {
       x: e.clientX - rect.left,
       y: e.clientY - rect.top,
       pointerType: pointerType(e.pointerType),
       button: e.button,
-      // Mice report 0.5 while a button is down and 0 otherwise.
-      pressure: e.pointerType === "mouse" ? 0.5 : e.pressure,
+      pressure: pressureOf(e),
+      ...(folded.length > 0
+        ? {
+            coalesced: folded.map((c) => ({
+              x: c.clientX - rect.left,
+              y: c.clientY - rect.top,
+              pressure: pressureOf(c),
+            })),
+          }
+        : {}),
       shiftKey: e.shiftKey,
       altKey: e.altKey,
       ctrlKey: e.ctrlKey,
@@ -231,6 +248,8 @@ export function mountEditor(
           editor.pointerDown(input(e));
           break;
         case "tool-move":
+          editor.pointerMove(input(e, true));
+          break;
         case "hover":
           editor.pointerMove(input(e));
           break;

@@ -251,6 +251,32 @@ describe("the toolbar in advanced mode (docs/adr/0047)", () => {
     expect(toolbarModel(editor).tools[0]!.shown).toBeNull();
   });
 
+  it("shows a group as one button in quick mode too where a tool of it asks to be folded (docs/adr/0062)", () => {
+    const editor = setup();
+    const folded: EditExtension = {
+      view: { id: "test.draw", version: "0.0.0", api: EXTENSION_API_VERSION },
+      contributes: {
+        tools: ["one", "two"].map((name) => ({
+          name,
+          label: "common:action.ok",
+          quick: true,
+          group: "drawing",
+          folded: true,
+          start: () => ({}),
+        })),
+      },
+    };
+    expect(editor.host.load([folded])).toEqual([]);
+    const group = () =>
+      toolbarModel(editor).tools.find((g) => g.key === "tools:drawing")!;
+    expect(group().buttons).toHaveLength(2);
+    expect(group().shown!.id).toBe("test.draw/one");
+    // The shapes are still buttons of their own in quick mode.
+    expect(
+      toolbarModel(editor).tools.find((g) => g.key === "tools:shapes")!.shown,
+    ).toBeNull();
+  });
+
   it("has an Insert menu in advanced mode, and in quick mode once a tool of that mode asks for it", () => {
     const plain = setup();
     expect(toolbarModel(plain).insert).toBeNull();

@@ -19,6 +19,9 @@
 //   canvas until it is lifted too; a third finger is ignored. Touch pointers
 //   are not checked for a lost capture, because browsers end them with
 //   pointercancel.
+// - Once a pen has been seen, the pen draws and a finger drags the canvas
+//   (docs/adr/0062): a hand resting on a tablet is not a press of the tool.
+//   A pen that goes down while a finger is down takes over from the finger.
 
 import type { Point } from "@galatsa/core";
 
@@ -81,6 +84,13 @@ export class PointerTracker {
   #active: Active | null = null;
   /** The two fingers of a pinch, while there is one. */
   #pinch: [Finger, Finger] | null = null;
+  /** A pen has been seen: from then on a finger drags the canvas. */
+  #penSeen = false;
+
+  /** Whether a pen has been seen, so that fingers drag the canvas. */
+  get penSeen(): boolean {
+    return this.#penSeen;
+  }
 
   /** The pointer followed now, if any (the first finger of a pinch). */
   get active(): number | null {
@@ -128,11 +138,14 @@ export class PointerTracker {
       ];
     }
     const out: PointerAction[] = [];
+    if (e.type === "pen") this.#penSeen = true;
     if (active !== null) {
-      if (active.id !== e.id && activeCaptured) return []; // another pointer
+      // A pen takes over from a finger (a hand that came down first).
+      const penOverFinger = e.type === "pen" && active.type === "touch";
+      if (active.id !== e.id && activeCaptured && !penOverFinger) return []; // another pointer
       out.push(...this.#drop());
     }
-    const pan = e.button === 1;
+    const pan = e.button === 1 || (this.#penSeen && e.type === "touch" && e.button === 0);
     if (!pan && e.button !== 0) return out;
     // The same pointer is captured again at once: releasing it first would
     // send a lostpointercapture that ends the new press.

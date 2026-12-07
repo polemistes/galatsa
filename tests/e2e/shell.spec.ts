@@ -237,7 +237,8 @@ test("a presentation made with the mouse is saved as a file and opened again", a
     .toBe(3);
 
   // One frame button, the frame tool: "Put a frame around" is in the context
-  // menu. No two buttons in the toolbar look the same.
+  // menu. No two buttons in the toolbar look the same, but for the arrows
+  // that open a menu.
   await expect(toolbar.locator('button[data-id="galatsa.basics/frame"]')).toHaveCount(0);
   await expect(button("galatsa.select/frame")).toHaveAttribute(
     "title",
@@ -251,7 +252,12 @@ test("a presentation made with the mouse is saved as a file and opened again", a
           `${b.getAttribute("data-id")} ${b.querySelector("svg path")?.getAttribute("d") ?? ""}`,
       ),
     );
-  const shapes = icons.map((entry) => entry.slice(entry.indexOf(" ") + 1));
+  // The small arrow of a button with a menu (a group of tools, Present) is
+  // the same on each: it is half of the button beside it.
+  const MENU_ARROW = "M7 10l5 5 5-5";
+  const shapes = icons
+    .map((entry) => entry.slice(entry.indexOf(" ") + 1))
+    .filter((d) => d !== MENU_ARROW);
   expect(icons.length).toBeGreaterThan(10);
   expect(new Set(shapes).size, icons.join("\n")).toBe(shapes.length);
 

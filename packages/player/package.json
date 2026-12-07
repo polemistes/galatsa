@@ -38,6 +38,7 @@
     "@galatsa/core": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
     "@galatsa/extension-chart": "workspace:*",
+    "@galatsa/extension-freehand": "workspace:*",
     "@galatsa/extension-image": "workspace:*",
     "@galatsa/extension-shape": "workspace:*",
     "@galatsa/extension-table": "workspace:*",
