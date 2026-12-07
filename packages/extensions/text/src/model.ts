@@ -179,6 +179,13 @@ export interface TextModel extends TextLook {
   readonly layout: DataValue | null;
   /** The least height of the box (null: the text's height). */
   readonly minHeight: number | null;
+  /**
+   * The look of each style a paragraph names (docs/adr/0057), by the name it
+   * gives: that style's, at the text's scale, with what the text sets
+   * itself laid over it, as over its own style. Empty where no paragraph
+   * names one.
+   */
+  readonly paragraphStyles: { readonly [name: string]: TextLook };
 }
 
 export const EMPTY_TEXT: YTextValue = { $y: "text", delta: [] };
@@ -394,6 +401,16 @@ export function readText(
   const scaleValue = isScale(scale) ? scale : 1;
   const styleId = styleIdOf({ style: styleName }, settings);
   const base = scaledLook(readStyle(settings, styleId), scaleValue);
+  const paragraphStyles: Record<string, TextLook> = {};
+  if (isText(text))
+    for (const name of paragraphStyleNames(text))
+      paragraphStyles[name] = {
+        ...scaledLook(
+          readStyle(settings, styleIdOf({ style: name }, settings)),
+          scaleValue,
+        ),
+        ...(mine as Partial<TextLook>),
+      };
   return {
     ...base,
     ...(mine as Partial<TextLook>),
@@ -405,7 +422,29 @@ export function readText(
     base,
     layout: own(data, "layout") ?? null,
     minHeight: isMinHeight(minHeight) ? minHeight : null,
+    paragraphStyles,
   };
+}
+
+/** The most styles of paragraphs one text reads: more than any text needs. */
+const MAX_PARAGRAPH_STYLES = 64;
+
+/**
+ * The styles the paragraphs of a text name: the attribute `style` of a
+ * "\n" (docs/adr/0057), where it can be the id of a style.
+ */
+export function paragraphStyleNames(text: YTextValue): string[] {
+  const names = new Set<string>();
+  for (const op of text.delta as readonly unknown[]) {
+    if (op === null || typeof op !== "object") continue;
+    const { insert, attributes } = op as { insert?: unknown; attributes?: unknown };
+    if (typeof insert !== "string" || !insert.includes("\n")) continue;
+    if (attributes === null || typeof attributes !== "object") continue;
+    const style = (attributes as { style?: unknown }).style;
+    if (isStyleName(style)) names.add(style);
+    if (names.size >= MAX_PARAGRAPH_STYLES) break;
+  }
+  return [...names];
 }
 
 /** The alignment drawn: an unknown one as left. */

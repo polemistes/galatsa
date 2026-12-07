@@ -102,6 +102,14 @@ export interface TextStyle {
   readonly lineHeight?: number;
   readonly bold?: boolean;
   readonly italic?: boolean;
+  /**
+   * Since 1.33. The styles of paragraphs that name one (the attribute
+   * `style` on the "\n" that ends a paragraph, docs/adr/0057), by the name
+   * they give. A paragraph that names none, or one not here, is laid out in
+   * this style. Their own `paragraphs` are not read. Sizes are world units,
+   * as this style's.
+   */
+  readonly paragraphs?: { readonly [name: string]: TextStyle };
 }
 
 /**

@@ -69,7 +69,7 @@ export function textToolbarContent(editor: Editor): TextToolbarContent | null {
   const extension =
     type === undefined ? undefined : editor.host.elementType(type)?.extension;
   if (extension === undefined) return null;
-  const fields = propertiesOf(editor, [state.id]).flatMap((section) =>
+  const fields = propertiesOf(editor, [state.id], state).flatMap((section) =>
     section.fields.filter((field) => field.textToolbar === true),
   );
   const found = buttons(editor, extension);

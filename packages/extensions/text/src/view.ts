@@ -31,9 +31,14 @@ export function textLabel(key: BundleKey<typeof textMessages>): Label {
   return messageKey(textMessages, key);
 }
 
-/** The style the renderer lays a text box out with: the same in the editor and the player. */
-export function styleOf(look: TextLook): TextStyle {
-  return {
+/**
+ * The style the renderer lays a text box out with: the same in the editor
+ * and the player. With the styles its paragraphs name (docs/adr/0057).
+ */
+export function styleOf(
+  look: TextLook & { readonly paragraphStyles?: TextModel["paragraphStyles"] },
+): TextStyle {
+  const style: TextStyle = {
     fontFamily: look.fontFamily,
     fontSize: look.fontSize,
     color: look.color,
@@ -42,6 +47,11 @@ export function styleOf(look: TextLook): TextStyle {
     bold: look.bold,
     italic: look.italic,
   };
+  const names = Object.keys(look.paragraphStyles ?? {});
+  if (names.length === 0) return style;
+  const paragraphs: Record<string, TextStyle> = {};
+  for (const name of names) paragraphs[name] = styleOf(look.paragraphStyles![name]!);
+  return { ...style, paragraphs };
 }
 
 export const textView = defineElementView<TextModel>({
@@ -51,7 +61,11 @@ export const textView = defineElementView<TextModel>({
   // The styles are the document's (docs/adr/0023): a change of a style
   // draws the texts of that style again: each reads its own style only.
   settings: [STYLE_SETTING_PREFIX],
-  settingsOf: (model) => styleSettingsOf(model.style),
+  // A text whose paragraphs name styles reads all of them.
+  settingsOf: (model) =>
+    Object.keys(model.paragraphStyles).length > 0
+      ? [STYLE_SETTING_PREFIX]
+      : styleSettingsOf(model.style),
   read: (data, _typeVersion, report, settings) => readText(data, report, settings),
   draw(model, ctx, box) {
     if (ctx.detail === "box") {

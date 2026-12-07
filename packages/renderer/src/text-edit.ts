@@ -296,7 +296,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     el.setAttribute("role", "textbox");
     el.setAttribute("aria-multiline", "true");
     el.setAttribute("autocapitalize", "off");
-    fillTextRoot(el, this.#rich, this.#style, false);
+    fillTextRoot(el, this.#rich, this.#style, false, this.#families);
     container.append(el);
     this.#listen();
     el.focus({ preventScroll: true });
@@ -389,7 +389,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#text = stringOf(this.#rich);
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false);
+      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families);
     } finally {
       this.#rendering = false;
     }
@@ -417,7 +417,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#applyStyle();
     this.#rendering = true;
     try {
-      fillTextRoot(this.element, this.#rich, this.#style, false);
+      fillTextRoot(this.element, this.#rich, this.#style, false, this.#families);
     } finally {
       this.#rendering = false;
     }
@@ -860,7 +860,11 @@ export class DomTextEditSession implements PlacedTextEditSession {
       case "formatUnderline":
         e.preventDefault();
         this.#options.onFormat?.(
-          type === "formatBold" ? "bold" : type === "formatItalic" ? "italic" : "underline",
+          type === "formatBold"
+            ? "bold"
+            : type === "formatItalic"
+              ? "italic"
+              : "underline",
         );
         return;
       case "insertText":

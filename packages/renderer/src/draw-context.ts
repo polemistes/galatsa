@@ -36,6 +36,7 @@ import {
   type FontFamilies,
   type LayoutCache,
   type LayoutFragment,
+  type Line,
   type TextMeasurer,
 } from "./text.ts";
 import { intersection, localBoundsOf, translate, type Matrix } from "./transform.ts";
@@ -324,7 +325,11 @@ export class CanvasDrawContext implements DrawContext {
     const ctx = state.ctx;
     const m = translate(this.#matrix, x, y);
     const s = this.#scale;
-    const fontPx = layout.fontSize * s;
+    // Paragraphs of their own style have lines of their own size
+    // (docs/adr/0057): the largest decides whether the text is read at all.
+    let largest = 0;
+    for (const line of layout.lines) largest = Math.max(largest, line.fontSize);
+    const fontPx = (largest > 0 ? largest : layout.fontSize) * s;
     if (fontPx < BAR_BELOW_PX) {
       this.#drawBars(layout, m);
       return;
@@ -335,14 +340,23 @@ export class CanvasDrawContext implements DrawContext {
     const view = this.#localView(fontPx);
     this.#matrix = before;
     // A font from the ladder; the rest of the scale goes into the matrix.
-    const drawPx = ladderSize(fontPx);
-    const k = fontPx / drawPx;
-    const cos = (m.a / s) * k;
-    const sin = (m.b / s) * k;
+    let sizedFor = 0;
+    let drawPx = 0;
+    let k = 1;
+    let cos = 0;
+    let sin = 0;
+    let lineColor: string | null = null;
+    const sized = (px: number): void => {
+      sizedFor = px;
+      drawPx = ladderSize(px);
+      k = px / drawPx;
+      cos = (m.a / s) * k;
+      sin = (m.b / s) * k;
+    };
     const draw = (f: LayoutFragment, baseline: number): void => {
       if (f.x > view.x + view.w || f.x + f.width < view.x) return;
       state.font(`${f.prefix}${drawPx}px ${f.family}`);
-      state.fill(f.color ?? layout.color);
+      state.fill(f.color ?? lineColor ?? layout.color);
       const fit = this.#fit(f, drawPx, s, k);
       state.transform(
         cos * fit,
@@ -367,9 +381,35 @@ export class CanvasDrawContext implements DrawContext {
     };
     for (const line of layout.lines) {
       if (line.top > view.y + view.h || line.top + line.height < view.y) continue;
+      const px = line.fontSize * s;
+      lineColor = line.color;
+      if (px < BAR_BELOW_PX) {
+        // Too small to read beside larger lines: a bar where it is.
+        this.#drawLineBar(line, m, line.color ?? layout.color);
+        continue;
+      }
+      if (px !== sizedFor) sized(px);
       if (line.marker) draw(line.marker, line.baseline);
       for (const f of line.fragments) draw(f, line.baseline);
     }
+  }
+
+  /** One line too small to read, among lines that are not: a faint bar. */
+  #drawLineBar(line: Line, m: Matrix, color: string): void {
+    if (!(line.width > 0)) return;
+    const state = this.#env.state;
+    this.counters.textBars++;
+    state.fill(color);
+    state.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    const alpha = state.alpha;
+    state.setAlpha(alpha * 0.35);
+    state.ctx.fillRect(
+      line.x,
+      line.top + line.height * 0.3,
+      line.width,
+      line.height * 0.4,
+    );
+    state.setAlpha(alpha);
   }
 
   /**
@@ -406,7 +446,8 @@ export class CanvasDrawContext implements DrawContext {
     state.fill(layout.color);
     state.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     const alpha = state.alpha;
-    const lh = layout.lines[0]?.height ?? 0;
+    let lh = 0;
+    for (const line of layout.lines) lh = Math.max(lh, line.height);
     if (lh * s < 2) {
       let left = Infinity;
       let right = -Infinity;
@@ -422,13 +463,16 @@ export class CanvasDrawContext implements DrawContext {
     } else {
       state.setAlpha(alpha * 0.35);
       for (const line of layout.lines)
-        if (line.width > 0)
+        if (line.width > 0) {
+          if (line.color !== null) state.fill(line.color);
+          else state.fill(layout.color);
           ctx.fillRect(
             line.x,
             line.top + line.height * 0.3,
             line.width,
             line.height * 0.4,
           );
+        }
     }
     state.setAlpha(alpha);
   }

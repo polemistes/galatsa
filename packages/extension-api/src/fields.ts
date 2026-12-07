@@ -8,6 +8,7 @@
 import type { ElementId, Json } from "@galatsa/core";
 import type { CommandEnvironment } from "./command.ts";
 import type { ContributionId, Label } from "./ids.ts";
+import type { TextEditingState } from "./services.ts";
 
 export interface SelectOption {
   readonly value: Json;
@@ -112,6 +113,13 @@ export interface FieldDefinition<S> {
    * shows a mixed state when they differ.
    */
   get(source: S): Json;
+  /**
+   * Since 1.33. For a property of a text-like element, while its text is
+   * edited in place and the field is shown for it alone: the value for the
+   * selected text (the style of the paragraphs the caret is in,
+   * docs/adr/0057), in place of `get`.
+   */
+  textValue?(source: S, text: TextEditingState): Json;
   /**
    * Whether the field applies to this source (since 1.4). An element type with
    * several variants (the shape type's kinds) lists every field once and says

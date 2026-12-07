@@ -91,6 +91,7 @@ describe("reading", () => {
       base: DEFAULT_STYLES.body,
       layout: null,
       minHeight: null,
+      paragraphStyles: {},
     });
     expect(reports).toEqual([]);
   });

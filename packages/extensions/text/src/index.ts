@@ -31,6 +31,7 @@ import {
   type FieldChange,
   type FieldDefinition,
   type FitCause,
+  type TextEditingState,
   type PanelDefinition,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
@@ -42,7 +43,9 @@ import {
   hasCharAttributes,
   paragraphRanges,
   paragraphsIn,
+  paragraphStylesOf,
   setLists,
+  setParagraphStyles,
   wordAt,
   type ListKind,
   type ParagraphRange,
@@ -77,6 +80,7 @@ import {
   readStyle,
   sameLookValue,
   scaleAt,
+  styleIdOf,
   styleOf,
   styleRemoved,
   styleSetting,
@@ -214,13 +218,22 @@ function textsOf(ctx: CommandContext, style?: StyleId): ElementId[] {
     if (record.get("purged") === true) continue;
     try {
       if (elementFacts(ctx, id).typeVersion > textView.typeVersion) continue;
-      if (style !== undefined && modelOf(ctx, id).styleId !== style) continue;
+      if (style !== undefined && !usesStyle(ctx, modelOf(ctx, id), style)) continue;
     } catch {
       continue;
     }
     out.push(id);
   }
   return out;
+}
+
+/** Whether a text is drawn with a style: its own, or one of its paragraphs' (docs/adr/0057). */
+function usesStyle(ctx: CommandContext, model: TextModel, style: StyleId): boolean {
+  if (model.styleId === style) return true;
+  const settings = documentSettings(ctx);
+  return Object.keys(model.paragraphStyles).some(
+    (name) => styleIdOf({ style: name }, settings) === style,
+  );
 }
 
 /**
@@ -329,6 +342,8 @@ export const textEditing = defineElementEditing(textView, {
       // The presentation's styles, those the user added too (docs/adr/0057).
       options: styleOptions,
       get: (m) => m.style,
+      // While the text is edited: the style of the caret's paragraph.
+      textValue: (m, state) => editedParagraphStyle(m, state),
       command: TEXT_COMMANDS.setStyle,
       textToolbar: true,
     },
@@ -595,7 +610,12 @@ function fieldWrites(
   const out = new Map<ElementId, Record<string, Json>>();
   for (const id of change.ids) {
     if (key === "style") {
-      if (modelOf(ctx, id).style !== value) out.set(id, { style: value });
+      // Also where the box has its style, but paragraphs name others: the
+      // whole box takes the style (`setStyle` clears theirs).
+      const text = sharedText(ctx, id);
+      const named =
+        text !== null && [...paragraphStylesOf(text).values()].some((s) => s !== null);
+      if (modelOf(ctx, id).style !== value || named) out.set(id, { style: value });
       continue;
     }
     const model = modelOf(ctx, id);
@@ -634,10 +654,90 @@ function colorTarget(ctx: CommandContext, change: FieldChange): Target | null {
 }
 
 /**
+ * Where a style chosen for the text being edited goes: the paragraphs the
+ * selection touches (docs/adr/0057), when the field is for that text alone
+ * and they are not all of its paragraphs. Null: the whole box (also for a
+ * text of one paragraph, which so keeps one style, as before).
+ */
+function paragraphTarget(ctx: CommandContext, change: FieldChange): Target | null {
+  if (change.key !== "style" || change.ids.length !== 1) return null;
+  const state = ctx.services.text.current();
+  if (state === null || state.id !== change.ids[0]) return null;
+  if (state.part !== undefined || state.key !== "text") return null;
+  const text = sharedText(ctx, state.id, state.key);
+  if (text === null) return null;
+  const target = {
+    id: state.id,
+    text,
+    index: state.index,
+    length: state.length,
+    whole: false,
+  };
+  const all = paragraphRanges(text.toString()).filter(
+    (p) => p.terminated || p.end > p.start,
+  );
+  return paragraphsOf(target).length >= all.length ? null : target;
+}
+
+/**
+ * What the paragraphs of a target name for a style: null for the box's own
+ * (a paragraph names no style that is the box's).
+ */
+function paragraphWant(ctx: CommandContext, t: Target, style: StyleId): string | null {
+  return modelOf(ctx, t.id).style === style ? null : style;
+}
+
+/** Whether a target's paragraphs already have the style. */
+function paragraphsHave(t: Target, want: string | null): boolean {
+  const named = paragraphStylesOf(t.text);
+  return paragraphsOf(t).every((p) =>
+    p.terminated ? (named.get(p.end) ?? null) === want : want === null,
+  );
+}
+
+/**
+ * The style the caret's paragraph is drawn with in the text being edited:
+ * the one it names where the document has it, or the box's.
+ */
+function editedParagraphStyle(model: TextModel, state: TextEditingState): string {
+  const plain = plainText(model);
+  const [first] = paragraphsIn(plain, state.index, state.length);
+  if (first === undefined || !first.terminated) return model.style;
+  const named = namedAt(model, first.end);
+  return named !== null && Object.hasOwn(model.paragraphStyles, named)
+    ? named
+    : model.style;
+}
+
+/** The characters of a model's text, embeds as one character each. */
+function plainText(model: TextModel): string {
+  let out = "";
+  for (const op of model.text.delta)
+    out += typeof op.insert === "string" ? op.insert : "\ufffc";
+  return out;
+}
+
+/** The style the "\n" at `index` of a model's text names, or null. */
+function namedAt(model: TextModel, index: number): string | null {
+  let at = 0;
+  for (const op of model.text.delta) {
+    const n = typeof op.insert === "string" ? op.insert.length : 1;
+    if (index < at + n) {
+      const style = (op.attributes as { style?: unknown } | undefined)?.style;
+      return typeof style === "string" ? style : null;
+    }
+    at += n;
+  }
+  return null;
+}
+
+/**
  * The fields' command: the style of the given boxes, or a key of their look
  * set over the style (font, size, bold, italic, colour, alignment). A colour
  * chosen while characters of the text being edited are selected is theirs
- * alone. A change that changes nothing is not offered.
+ * alone; a style chosen while a text is edited is its paragraphs'
+ * (docs/adr/0057), and one chosen for whole boxes is all of theirs. A change
+ * that changes nothing is not offered.
  */
 const setStyle = defineCommand<unknown, void>({
   name: "set-style",
@@ -660,11 +760,27 @@ const setStyle = defineCommand<unknown, void>({
           modelOf(ctx, chars.id).color,
         )
       );
+    const paragraphs = paragraphTarget(ctx, change);
+    if (paragraphs !== null)
+      return (
+        allEditableText(ctx, change.ids) &&
+        isChoosableStyle(documentSettings(ctx), change.value) &&
+        !paragraphsHave(paragraphs, paragraphWant(ctx, paragraphs, change.value))
+      );
     const writes = fieldWrites(ctx, change);
     return writes !== undefined && writes.size > 0;
   },
   execute(ctx, args) {
     const change = readFieldChange(args)!;
+    const paragraphs = paragraphTarget(ctx, change);
+    if (paragraphs !== null) {
+      const want = paragraphWant(ctx, paragraphs, change.value as StyleId);
+      edit(ctx.doc, () => {
+        setParagraphStyles(paragraphs.text, paragraphsOf(paragraphs), want);
+        fitHeights(ctx, [paragraphs.id]);
+      });
+      return;
+    }
     const chars = colorTarget(ctx, change);
     if (chars !== null) {
       // The box's own colour is not set on characters: they follow the box.
@@ -682,7 +798,13 @@ const setStyle = defineCommand<unknown, void>({
     }
     const writes = fieldWrites(ctx, change)!;
     edit(ctx.doc, () => {
-      for (const [id, data] of writes) updateElementData(ctx, id, data);
+      for (const [id, data] of writes) {
+        updateElementData(ctx, id, data);
+        // The whole box takes the style: its paragraphs name none.
+        const text = change.key === "style" ? sharedText(ctx, id) : null;
+        if (text !== null)
+          setParagraphStyles(text, paragraphRanges(text.toString()), null);
+      }
       if (change.key === "style" || changesLines(change.key))
         fitHeights(ctx, writes.keys());
     });
@@ -734,9 +856,24 @@ const resetToStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>
 });
 
 /** The one style of the given text boxes, or null when they have several or none. */
-function oneStyle(ctx: CommandContext, args: unknown): StyleId | null {
+function oneStyle(ctx: CommandContext, args: unknown, paragraph = false): StyleId | null {
   const ids = idsOf(args);
   if (!allEditableText(ctx, ids)) return null;
+  // The text being edited: the style of the caret's paragraph (docs/adr/0057).
+  const state = ctx.services.text.current();
+  if (
+    paragraph &&
+    ids.length === 1 &&
+    state !== null &&
+    state.id === ids[0] &&
+    state.key === "text"
+  ) {
+    const model = modelOf(ctx, state.id);
+    return styleIdOf(
+      { style: editedParagraphStyle(model, state) },
+      documentSettings(ctx),
+    );
+  }
   const styles = new Set(ids.map((id) => modelOf(ctx, id).styleId));
   return styles.size === 1 ? [...styles][0]! : null;
 }
@@ -751,9 +888,9 @@ const editStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>({
   label: textLabel("edit-style"),
   quick: true,
   undoable: false,
-  enabled: (ctx, args) => oneStyle(ctx, args) !== null,
+  enabled: (ctx, args) => oneStyle(ctx, args, true) !== null,
   execute(ctx, args) {
-    const style = oneStyle(ctx, args);
+    const style = oneStyle(ctx, args, true);
     if (style === null) throw new Error("Not text boxes of one style");
     chooseStyle(ctx, style);
     // Opened anew, so that a panel already open shows this style.
