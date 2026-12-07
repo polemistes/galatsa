@@ -7,7 +7,9 @@ fontTools (https://github.com/fonttools/fonttools, MIT):
 
     python3 tests/e2e/fixtures/fonts/make_fonts.py
 
-The files are written next to this script and checked in.
+The files are written next to this script, and for the text extension's
+unit tests into packages/extensions/text/test-fonts/ (a package's tests read
+only files of their own package), and checked in.
 """
 
 from pathlib import Path
@@ -17,6 +19,7 @@ from fontTools.pens.t2CharStringPen import T2CharStringPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 HERE = Path(__file__).parent
+OUT = [HERE, HERE.parents[3] / "packages" / "extensions" / "text" / "test-fonts"]
 CHARS = [chr(c) for c in range(0x21, 0x7F)] + list("æøåÆØÅéü–’")
 UPM = 1000
 LICENSE = "Made for the tests of Galatsa. GPL-3.0-or-later, like the program."
@@ -95,7 +98,9 @@ def build(path, family, style, *, bold=False, italic=False, fs_type=0, cff=False
     fb.setupPost()
     if flavor:
         fb.font.flavor = flavor
-    fb.save(HERE / path)
+    for out in OUT:
+        out.mkdir(exist_ok=True)
+        fb.save(out / path)
 
 
 build("GalatsaBoxes-Regular.ttf", "Galatsa Boxes", "Regular")
@@ -105,4 +110,5 @@ build("GalatsaBoxes-BoldItalic.otf", "Galatsa Boxes", "Bold Italic", bold=True, 
 build("GalatsaRestricted-Regular.ttf", "Galatsa Restricted", "Regular", fs_type=0x2)
 build("GalatsaPreview-Regular.otf", "Galatsa Preview", "Regular", fs_type=0x4, cff=True)
 # Not a font: a WOFF2 header and nothing else, for the refusal.
-(HERE / "not-read.woff2").write_bytes(b"wOF2\x00\x01\x00\x00" + bytes(40))
+for out in OUT:
+    (out / "not-read.woff2").write_bytes(b"wOF2\x00\x01\x00\x00" + bytes(40))

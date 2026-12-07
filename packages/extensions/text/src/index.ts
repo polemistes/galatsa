@@ -1626,8 +1626,10 @@ function textsInFont(ctx: CommandContext, id: string): ElementId[] {
 const addFonts = defineCommand<ImportAdditionArgs, string[]>({
   name: "add-fonts",
   label: textLabel("add-fonts"),
-  // Run by an import of font files, not offered by itself.
+  // Run by an import of font files, not offered by itself; font files
+  // can be dropped in quick mode too.
   internal: true,
+  quick: true,
   undoLabel: textLabel("add-fonts.step"),
   enabled: (_ctx, args) =>
     Array.isArray(args?.items) && args.items.some((i) => readFontAddition(i) !== null),
@@ -1679,6 +1681,7 @@ const removeFont = defineCommand<{ readonly font: string }, void>({
   label: textLabel("remove-font"),
   // Offered for each font in the list of the presentation's files.
   internal: true,
+  quick: true,
   undoLabel: textLabel("remove-font.step"),
   enabled: (ctx, args) => readFontArgs(ctx, args) !== undefined,
   execute(ctx, args) {

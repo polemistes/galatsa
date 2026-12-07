@@ -164,6 +164,9 @@ function baseName(name: string): string {
 export const fontImporter: ImporterDefinition = {
   name: "fonts",
   label: textLabel("font-importer"),
+  // A font file dropped or pasted is taken in both modes; "Add a font …" is
+  // in advanced mode.
+  quick: true,
   fileTypes: [
     {
       label: textLabel("font-file-type"),

@@ -37,7 +37,7 @@ import {
   textExtension,
 } from "./index.ts";
 
-const FIXTURES = new URL("../../../../tests/e2e/fixtures/fonts/", import.meta.url);
+const FIXTURES = new URL("../test-fonts/", import.meta.url);
 const bytesOf = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(new URL(name, FIXTURES)));
 
