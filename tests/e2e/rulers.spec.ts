@@ -14,7 +14,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { WEB_PORT } from "./playwright.config.ts";
 
-const URL = `http://localhost:${WEB_PORT}/?lang=en&scene=empty&mode=advanced`;
+const PAGE = `http://localhost:${WEB_PORT}/?lang=en&scene=empty&mode=advanced`;
 
 interface DevEditor {
   run(command: string, args?: unknown): { ok: boolean; value?: unknown };
@@ -56,7 +56,7 @@ function saveOverPrivateFiles(): void {
 async function open(page: Page): Promise<{ x: number; y: number }> {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.addInitScript(saveOverPrivateFiles);
-  await page.goto(URL);
+  await page.goto(PAGE);
   await page.waitForFunction(
     () => Boolean((window as unknown as Partial<Dev>).galatsaDev?.editor()),
     null,
