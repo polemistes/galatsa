@@ -27,6 +27,7 @@ import type {
   EditorServices,
   ElementPlacement,
   ExportService,
+  GuideService,
   ImportService,
   LanguageService,
   MotionPreference,
@@ -92,6 +93,8 @@ export interface ServiceHost {
   readonly settings: UserSettingsService;
   /** The program's language (since 1.28). */
   readonly language: LanguageService;
+  /** The user's own guides and the grid that elements snap to (docs/adr/0060). */
+  readonly rulers?: Pick<GuideService, "lines" | "grid">;
 }
 
 export type StateChange = "selection" | "camera" | "mode" | "panels" | "parts";
@@ -343,6 +346,8 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
       enabled: () =>
         GUIDES_SETTING.read(host.settings.get(GUIDES_SETTING.key)) ??
         GUIDES_SETTING.fallback,
+      lines: (space) => host.rulers?.lines?.(space) ?? { x: [], y: [] },
+      grid: (space) => host.rulers?.grid?.(space) ?? null,
     },
   };
 }

@@ -83,11 +83,11 @@ export function decimalsOf(step: number): number {
   return Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
 }
 
-/** Writes the numbers of a ruler in the user's language. */
+/** Writes the numbers of a ruler in the user's language, with no more decimals than its step has. */
 export function numberWriter(locale: string, step: number): (value: number) => string {
   const digits = decimalsOf(step);
   const format = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: digits,
+    minimumFractionDigits: 0,
     maximumFractionDigits: digits,
   });
   return (value) => format.format(Math.abs(value) < step / 2 ? 0 : value);
@@ -103,8 +103,7 @@ export function rulerSteps(
   zoom: number,
   from: number,
   to: number,
-  write: (step: number) => (value: number) => string = (step) =>
-    numberWriter("en", step),
+  write: (step: number) => (value: number) => string = (step) => numberWriter("en", step),
 ): RulerSteps {
   let major = niceStep(LABEL_GAP_MIN / zoom);
   for (let tries = 0; tries < 12; tries++) {

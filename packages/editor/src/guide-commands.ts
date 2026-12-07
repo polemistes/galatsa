@@ -221,21 +221,22 @@ function readClear(ctx: CommandContext, args: unknown): ElementId | null | undef
  * Removes the guides of a frame or of the canvas: where the menu of empty
  * canvas was opened, a space given (`{ space }`), or the frame the camera is in.
  */
-const clearGuides = defineCommand<{ readonly space: ElementId | null } | CanvasPlace, void>(
-  {
-    name: "clear-guides",
-    label: label("guides.clear"),
-    description: label("guides.clear.description"),
-    undoLabel: label("guides.clear.step"),
-    canvas: { group: "guides" },
-    enabled: (ctx, args) => rulersShown(ctx) && readClear(ctx, args) !== undefined,
-    execute(ctx, args) {
-      const space = readClear(ctx, args);
-      if (space === undefined) throw new Error("No guides to remove here");
-      for (const guide of guidesOf(ctx.doc, space)) removeGuide(ctx.doc, space, guide.id);
-    },
+const clearGuides = defineCommand<
+  { readonly space: ElementId | null } | CanvasPlace,
+  void
+>({
+  name: "clear-guides",
+  label: label("guides.clear"),
+  description: label("guides.clear.description"),
+  undoLabel: label("guides.clear.step"),
+  canvas: { group: "guides" },
+  enabled: (ctx, args) => rulersShown(ctx) && readClear(ctx, args) !== undefined,
+  execute(ctx, args) {
+    const space = readClear(ctx, args);
+    if (space === undefined) throw new Error("No guides to remove here");
+    for (const guide of guidesOf(ctx.doc, space)) removeGuide(ctx.doc, space, guide.id);
   },
-);
+});
 
 /** The commands, for the canvas extension's contributions. */
 export const guideCommands = [

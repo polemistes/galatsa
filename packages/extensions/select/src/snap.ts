@@ -29,7 +29,11 @@ export interface SnapTargets {
   /** The user's own guides (docs/adr/0060): places along x (vertical lines) and y. */
   readonly lines?: { readonly x: readonly number[]; readonly y: readonly number[] };
   /** The grid: lines at `x + k × step` and `y + k × step`. */
-  readonly grid?: { readonly step: number; readonly x: number; readonly y: number } | null;
+  readonly grid?: {
+    readonly step: number;
+    readonly x: number;
+    readonly y: number;
+  } | null;
 }
 
 /**
@@ -127,12 +131,7 @@ function nearest(sorted: Float64Array, v: number): number {
  * The place nearest to `v` along an axis: of the targets' edges, centres and
  * guides, or a line of the grid; NaN when there is none.
  */
-function nearestPlace(
-  targets: SnapTargets,
-  index: Index,
-  axis: Axis,
-  v: number,
-): number {
+function nearestPlace(targets: SnapTargets, index: Index, axis: Axis, v: number): number {
   const place = nearest(index.places[axis], v);
   const grid = targets.grid;
   if (grid === null || grid === undefined || !(grid.step > 0)) return place;

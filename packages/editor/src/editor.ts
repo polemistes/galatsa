@@ -124,6 +124,7 @@ import {
   type Platform,
 } from "./keymap.ts";
 import { projectedContext, type Projection } from "./overlay.ts";
+import { RulerControl, type RulerModel } from "./ruler-control.ts";
 import { EditorScene, elementsReading } from "./scene-source.ts";
 import {
   createServices,
@@ -136,7 +137,12 @@ import { ExportController, type ExportHost } from "./export.ts";
 import { editorThumbnails, type EditorThumbnails } from "./thumbnails.ts";
 import { ToolController } from "./tools.ts";
 import { missingFonts, NO_MISSING_FONTS, type MissingFonts } from "./missing-fonts.ts";
-import { rawSetting, UserSettings } from "./user-settings.ts";
+import {
+  GRID_SETTING,
+  RULERS_SETTING,
+  rawSetting,
+  UserSettings,
+} from "./user-settings.ts";
 import {
   IMPORT_CASCADE,
   IMPORT_NOTICES,
@@ -349,6 +355,8 @@ export class Editor {
   readonly settings: UserSettings;
   /** In-place text editing (text-edit.ts, docs/adr/0011). */
   readonly textEdit: TextEditController;
+  /** The rulers, the user's own guides and the grid (ruler-control.ts, docs/adr/0060). */
+  readonly rulers: RulerControl;
   readonly platform: Platform;
   readonly #state: EditorState;
   readonly #schedule: FrameScheduler;
@@ -566,6 +574,8 @@ export class Editor {
           }
           // An overlay may be shown only while a panel is open, or per mode.
           if (what === "mode" || what === "panels") this.#overlaysChanged();
+          // The rulers, the guides and the grid are only in advanced mode.
+          if (what === "mode") this.invalidate();
           // Picking parts (a table's cells) ends the text being edited.
           if (what === "parts" && this.services.parts.get() !== null) this.textEdit.end();
           this.#emit(what);
@@ -612,9 +622,35 @@ export class Editor {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),
         },
+        rulers: {
+          lines: (space) => this.rulers.lines(space),
+          grid: (space) => this.rulers.grid(space),
+        },
       },
       this.#state,
     );
+    this.rulers = new RulerControl({
+      doc,
+      live: this.live,
+      rulersShown: () =>
+        this.#state.mode === "advanced" && this.settings.get(RULERS_SETTING),
+      gridShown: () => this.#state.mode === "advanced" && this.settings.get(GRID_SETTING),
+      snapping: () => this.services.guides.enabled(),
+      camera: () => this.#state.camera,
+      screen: () => this.screen,
+      offset: (from, to) => this.scene.offset(from, to),
+      pointAt: (screen) => this.#view.pointAt(screen),
+      boundsIn: (id, space) => this.services.scene.boundsIn(id, space),
+      selection: () => this.#state.selection,
+      selecting: () => this.tools.current === SELECT_TOOL,
+      run: (command, args) => this.run(command, args),
+      invalidate: () => this.invalidate(),
+      cursorChanged: () => this.#emit("cursor"),
+      locale: () => this.i18n.locale,
+    });
+    this.#cleanup.push(() => this.rulers.dispose());
+    // The rulers, the guides and the grid follow the user's settings.
+    this.#cleanup.push(this.settings.subscribe(() => this.invalidate()));
     this.tools = new ToolController(
       {
         host: this.host,
@@ -756,7 +792,7 @@ export class Editor {
   }
 
   get cursor(): Cursor {
-    return this.#view.handCursor ?? this.#cursor;
+    return this.#view.handCursor ?? this.rulers.cursor ?? this.#cursor;
   }
 
   /**
@@ -923,6 +959,9 @@ export class Editor {
    * also in root space.
    */
   #drawOverlay(ctx: DrawContext): void {
+    // The grid under everything else of the overlay, then the user's guides (docs/adr/0060).
+    this.rulers.drawGrid(ctx);
+    this.rulers.drawGuides(ctx);
     const overlays = this.host.overlays(this.#state.mode);
     if (overlays.length > 0) {
       const context = this.host.commands.context(this.environment());
@@ -978,6 +1017,19 @@ export class Editor {
     this.tools.drawOverlay(projectedContext(ctx, this.projection(null)), (space) =>
       projectedContext(ctx, this.projection(space)),
     );
+    // The rulers follow every frame the canvas draws.
+    this.#paintRulers?.(this.rulers.model());
+  }
+
+  #paintRulers: ((model: RulerModel | null) => void) | null = null;
+
+  /**
+   * Who paints the rulers (ruler-view.ts): called with their model each
+   * time the canvas is drawn, null while they are hidden.
+   */
+  setRulerPainter(paint: ((model: RulerModel | null) => void) | null): void {
+    this.#paintRulers = paint;
+    this.invalidate();
   }
 
   /**
@@ -1136,6 +1188,11 @@ export class Editor {
     // A press on the canvas ends text editing (presses inside the editing
     // element never reach the canvas).
     this.textEdit.end();
+    // A press on a ruler, or on a guide with the selection tool (docs/adr/0060).
+    if (this.rulers.down({ x: e.x, y: e.y }, e.button)) {
+      this.#lastPress = null;
+      return;
+    }
     if (this.#doubleClickEdit(e)) return;
     this.#setToolPointer(true);
     const stack = this.undo.undoStack;
@@ -1151,13 +1208,16 @@ export class Editor {
   pointerMove(e: PointerInput): void {
     if (!this.#inputEnabled) return;
     if (this.#view.handMove({ x: e.x, y: e.y })) return;
+    if (this.rulers.move({ x: e.x, y: e.y }, this.#modifiers(e))) return;
     if (this.#swallow) return;
+    if (!this.#toolPointer) this.rulers.hover({ x: e.x, y: e.y });
     this.tools.pointerMove(this.#toolEvent(e));
   }
 
   pointerUp(e: PointerInput): void {
     if (!this.#inputEnabled) return;
     if (this.#view.handUp({ x: e.x, y: e.y })) return;
+    if (this.rulers.up({ x: e.x, y: e.y }, this.#modifiers(e))) return;
     if (this.#swallow) {
       this.#swallow = false;
       return;
@@ -1175,6 +1235,7 @@ export class Editor {
 
   pointerCancel(): void {
     if (this.#view.handUp(null)) return;
+    if (this.rulers.cancel()) return;
     this.#swallow = false;
     this.#setToolPointer(false);
     this.tools.pointerCancel();
@@ -1192,6 +1253,7 @@ export class Editor {
    */
   pointerWithdraw(): void {
     if (this.#view.handUp(null)) return;
+    if (this.rulers.cancel()) return;
     const press = this.#press;
     if (!this.#toolPointer || press === null) return;
     this.pointerCancel();

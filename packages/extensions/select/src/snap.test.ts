@@ -209,7 +209,14 @@ describe("the user's own guides and the grid (docs/adr/0060)", () => {
       expect(snapMove(rect(36 * u, 0, 20 * u, 20 * u), t, tol).dx).toBeCloseTo(-1 * u, 9);
       // A dragged edge, and a scaling that puts the far edge on a line.
       expect(snapValue(67 * u, "x", t, tol)).toBeCloseTo(-2 * u, 9);
-      const f = snapScale(rect(5 * u, 0, 20 * u, 20 * u), { x: 5 * u, y: 0 }, 1.95, t, tol, 0);
+      const f = snapScale(
+        rect(5 * u, 0, 20 * u, 20 * u),
+        { x: 5 * u, y: 0 },
+        1.95,
+        t,
+        tol,
+        0,
+      );
       expect(f).toBeCloseTo(2, 9);
       // No guide is drawn for the grid.
       expect(guidesFor(rect(25 * u, 0, 10 * u, 10 * u), t, 1e-3 * u)).toEqual([]);
