@@ -218,6 +218,23 @@ export default {
   guides: "Hjelpelinjer",
   "guides.description":
     "Vis hjelpelinjer og fest til andre elementer når du flytter, endrer størrelse eller tegner. Hold Ctrl (Cmd på Mac) mens du drar for å slå dem av et øyeblikk.",
+  rulers: "Linjaler",
+  "rulers.description":
+    "Vis linjaler langs kanten av lerretet, med målene i ramma du ser på. Dra fra en linjal for å lage en hjelpelinje som elementer fester seg til, og dra den tilbake for å fjerne den.",
+  grid: "Rutenett",
+  "grid.description":
+    "Vis et rutenett som elementer fester seg til. Rutene blir mindre når du zoomer inn.",
+  "guide.horizontal": "Ny vannrett hjelpelinje",
+  "guide.vertical": "Ny loddrett hjelpelinje",
+  "guide.add.step": "ny hjelpelinje",
+  "guide.move": "Flytt hjelpelinja",
+  "guide.move.step": "flytting av hjelpelinja",
+  "guide.remove": "Fjern hjelpelinja",
+  "guide.remove.step": "fjerning av hjelpelinja",
+  "guides.clear": "Fjern hjelpelinjene her",
+  "guides.clear.description":
+    "Fjern hjelpelinjene som er dratt ut fra linjalene, i ramma eller på lerretet",
+  "guides.clear.step": "fjerning av hjelpelinjer",
   "background.set": "Endre bakgrunnen",
   "background.set.step": "endring av bakgrunnen",
   "background.heading": "Bakgrunn",

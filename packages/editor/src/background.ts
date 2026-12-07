@@ -58,6 +58,7 @@ import { BASICS, canTarget, type PasteOutcome } from "@galatsa/extension-basics"
 import type { BundleKey } from "@galatsa/i18n";
 import type * as Y from "yjs";
 import { editorMessages } from "./messages/index.ts";
+import { guideCommands } from "./guide-commands.ts";
 import { GUIDES_SETTING } from "./user-settings.ts";
 
 export const CANVAS_EXTENSION = "editor.canvas";
@@ -69,6 +70,20 @@ export const SET_PALETTE_COLOR = `${CANVAS_EXTENSION}/set-palette-color`;
 export const CHANGE_BACKGROUND = `${CANVAS_EXTENSION}/change-background`;
 /** Turns guides and snapping on or off (docs/adr/0025). */
 export const TOGGLE_GUIDES = `${CANVAS_EXTENSION}/guides`;
+/** Shows the rulers and the user's own guides, or hides them (docs/adr/0060). */
+export const TOGGLE_RULERS = `${CANVAS_EXTENSION}/rulers`;
+/** Shows the grid, or hides it (docs/adr/0060). */
+export const TOGGLE_GRID = `${CANVAS_EXTENSION}/grid`;
+/** A new horizontal guide: a place of the canvas's menu, `{ space, at }`, or nothing (the middle of the view). */
+export const ADD_HORIZONTAL_GUIDE = `${CANVAS_EXTENSION}/horizontal-guide`;
+/** A new vertical guide, as `ADD_HORIZONTAL_GUIDE`. */
+export const ADD_VERTICAL_GUIDE = `${CANVAS_EXTENSION}/vertical-guide`;
+/** Moves a guide: `{ space, id, at }`, `at` in the space's local units. */
+export const MOVE_GUIDE = `${CANVAS_EXTENSION}/move-guide`;
+/** Removes a guide: `{ space, id }`. */
+export const REMOVE_GUIDE = `${CANVAS_EXTENSION}/remove-guide`;
+/** Removes the guides of a frame or the canvas: a place of the canvas's menu, `{ space }`, or nothing (the camera's frame). */
+export const CLEAR_GUIDES = `${CANVAS_EXTENSION}/clear-guides`;
 /** Pastes an imported image as a background filling a rectangle: `{ fragment, rect }`. */
 export const ADD_BACKGROUND_IMAGE = `${CANVAS_EXTENSION}/add-background-image`;
 /** Makes background elements ordinary elements again: `{ ids }`. */
@@ -416,6 +431,7 @@ export const canvasExtension: EditExtension = defineEditExtension({
       addBackgroundImage,
       detachBackground,
       toggleGuides,
+      ...guideCommands,
     ],
   },
 });

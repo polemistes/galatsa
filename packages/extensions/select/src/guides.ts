@@ -159,7 +159,8 @@ function intersects(a: Rect, b: Rect): boolean {
  * elements in it (as the user sees them: a group is one) that are on screen,
  * and the box of the frame when `space` is one (a group, the only other
  * container, has no box of its own); not backgrounds, which count as empty
- * canvas. `exclude`: the dragged elements.
+ * canvas. Then the user's own guides and the grid, as the editor gives them
+ * (docs/adr/0060). `exclude`: the dragged elements.
  */
 export function snapTargets(
   doc: Y.Doc,
@@ -180,7 +181,10 @@ export function snapTargets(
   const at = space === null ? null : scene.placement(space);
   const frame =
     at !== null && at.w > 0 && at.h > 0 ? { x: 0, y: 0, w: at.w, h: at.h } : null;
-  return { rects, frame };
+  // The user's own guides and the grid (docs/adr/0060), where the editor has them.
+  const lines = services.guides.lines?.(space);
+  const grid = services.guides.grid?.(space) ?? null;
+  return { rects, frame, ...(lines === undefined ? {} : { lines }), grid };
 }
 
 /**

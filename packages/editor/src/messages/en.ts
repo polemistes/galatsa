@@ -221,6 +221,23 @@ export default {
   guides: "Guides",
   "guides.description":
     "Show guides and snap to other elements while moving, resizing or drawing. Hold Ctrl (Cmd on a Mac) while dragging to turn them off for a moment.",
+  rulers: "Rulers",
+  "rulers.description":
+    "Show rulers along the edge of the canvas, measuring the frame you are looking at. Drag from a ruler to make a guide that elements snap to, and drag it back to remove it.",
+  grid: "Grid",
+  "grid.description":
+    "Show a grid that elements snap to. Its squares get smaller as you zoom in.",
+  "guide.horizontal": "New horizontal guide",
+  "guide.vertical": "New vertical guide",
+  "guide.add.step": "new guide",
+  "guide.move": "Move the guide",
+  "guide.move.step": "guide move",
+  "guide.remove": "Remove the guide",
+  "guide.remove.step": "guide removal",
+  "guides.clear": "Remove the guides here",
+  "guides.clear.description":
+    "Remove the guides dragged out of the rulers, in the frame or on the canvas",
+  "guides.clear.step": "guides removal",
   "background.set": "Change the background",
   "background.set.step": "background change",
   "background.heading": "Background",
