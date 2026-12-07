@@ -26,6 +26,7 @@
     PATH_TOOL,
     ROUTES,
     ROUTES_PANEL,
+    TEXT_SIZES_PANEL,
     routesCommandEnabled,
   } from "./commands.ts";
   import DraftField from "./DraftField.svelte";
@@ -947,6 +948,14 @@
               {/each}
             </select>
           </div>
+          {#if context.services.mode.get() === "advanced"}
+            <button
+              type="button"
+              aria-pressed={services.panels.isOpen(TEXT_SIZES_PANEL)}
+              onclick={act(() => more(() => run(ROUTES.toggleTextSizes)))}
+              >{t("galatsa.routes:toggle-text-sizes")}</button
+            >
+          {/if}
         </div>
       {/if}
     </div>

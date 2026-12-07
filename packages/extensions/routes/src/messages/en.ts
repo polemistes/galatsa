@@ -144,4 +144,32 @@ export default {
   builds: "Shown one at a time",
   "builds.hint":
     "Alt+Up and Alt+Down move the element in the order, Delete takes it out of the list.",
+
+  // Text sizes on the screen (docs/adr/0061).
+  "toggle-text-sizes": "Text sizes",
+  "text-sizes": "Text sizes",
+  "text-sizes.intro":
+    "How large the texts are on the screen in the slides of the path, as points in PowerPoint.",
+  "text-sizes.no-route": "Make a path, and the text sizes are shown here.",
+  "text-sizes.none": "No text is shown in the slides of the path.",
+  "text-sizes.usual": "Usual size {points} pt",
+  "text-sizes.differing":
+    "{count, plural, one {# text has another size} other {# texts have another size}}",
+  "text-sizes.all-same": "All the same",
+  "text-sizes.points": "{points} pt",
+  "text-sizes.differs": "Another size than the other texts of the same style",
+  "text-sizes.smaller":
+    "The text is shown larger in another slide, so it is compared there",
+  "text-sizes.show": "Go to slide {n} and select the text",
+  "text-sizes.left":
+    "{count, plural, one {# text is not changed: its styles need different changes.} other {# texts are not changed: their styles need different changes.}}",
+  "equalize-text-sizes": "Make equal",
+  "equalize-text-sizes.step": "equal text sizes",
+  "equalize-text-sizes.description":
+    "Gives the marked texts their style's usual size, where they are shown largest",
+  "screen-size": "On the screen",
+  "screen-size.intro": "As points in PowerPoint, in the slides of the path:",
+  "screen-size.row": "Slide {n}",
+  "screen-size.not-shown": "The text is not shown in any slide of the path.",
+  "screen-size.usual": "Other texts of the style {style}: {points} pt",
 };

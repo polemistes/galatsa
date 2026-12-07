@@ -73,9 +73,9 @@ const on = (options: ExportOptionValues, key: string, fallback: boolean): boolea
   typeof options[key] === "boolean" ? (options[key] as boolean) : fallback;
 
 /** The presentation's screen format, width over height (16:9 unless set). */
-function aspectOf(snapshot: DocumentSnapshot): number {
+export function aspectOf(snapshot: DocumentSnapshot): number {
   const format = (snapshot.settings as Record<string, unknown>)[
-    "galatsa.routes/screen-format"
+    "galatsa.routes.screenFormat"
   ];
   if (typeof format === "string") {
     const m = /^(\d+):(\d+)$/.exec(format);
