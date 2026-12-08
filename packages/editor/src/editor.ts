@@ -85,6 +85,8 @@ import {
 import type { I18n, MessageValues } from "@galatsa/i18n";
 import {
   CanvasRenderer,
+  MediaPlayers,
+  MediaUrls,
   domTextEditing,
   spaceMap,
   type Canvas2D,
@@ -114,7 +116,7 @@ import { ContextMenu } from "./context-menu.ts";
 import { pasteTarget, type PasteInput, type PasteTarget } from "./paste-target.ts";
 import { CameraControl } from "./camera-control.ts";
 import { screenToWorld, type ScreenSize } from "./camera.ts";
-import { documentAssets } from "./images.ts";
+import { assetMediaType, documentAssets } from "./images.ts";
 import {
   detectPlatform,
   isClipboardKey,
@@ -354,7 +356,14 @@ export class Editor {
     readonly assets: SceneAssets;
     /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
     readonly fontFiles?: FontFileSource;
+    /**
+     * The files of videos and sounds, as URLs shared with the presentations
+     * started from here (docs/adr/0064), so a file is opened once.
+     */
+    readonly mediaUrls?: MediaUrls;
   };
+  /** The videos and sounds on the canvas (docs/adr/0064). */
+  readonly media: MediaPlayers;
   readonly services: EditorServices;
   /** The pictures of the path panel's slides (thumbnails.ts, docs/adr/0018). */
   readonly thumbnails: EditorThumbnails;
@@ -388,6 +397,8 @@ export class Editor {
   readonly #adoptAssets: ((ids: readonly AssetId[]) => Promise<AssetId[]>) | null;
   /** Imports still running (`importFiles`, `importBackground`, the imports service). */
   readonly #imports = new ImportRuns(() => this.#emit("import"));
+  /** Told when the state of a video or a sound changes (`services.media`). */
+  readonly #mediaListeners = new Set<() => void>();
   /** The presentation's own fonts that are missing (missing-fonts.ts). */
   #missingFonts: MissingFonts = NO_MISSING_FONTS;
   #fontCheck: ReturnType<typeof setTimeout> | null = null;
@@ -469,14 +480,38 @@ export class Editor {
       openPanels: new Set(),
       parts: null,
     };
+    // A video's or a sound's file is read when it is first drawn, and made
+    // a Blob of its media type once (docs/adr/0064).
+    const mediaUrls = new MediaUrls(async (asset) => {
+      const bytes = await this.#assetStore?.get(asset as AssetId);
+      if (bytes === undefined) return undefined;
+      return new Blob([bytes as Uint8Array<ArrayBuffer>], {
+        type: assetMediaType(doc, asset),
+      });
+    });
     this.viewing = {
       ...(options.images ? { images: options.images } : {}),
       assets: options.assets ?? documentAssets(doc),
       fontFiles: (asset) => this.#assetStore?.get(asset as AssetId),
+      mediaUrls,
     };
+    const mediaListeners = this.#mediaListeners;
+    this.media = new MediaPlayers({
+      urls: mediaUrls,
+      onChange: () => this.invalidate(),
+      onState: () => {
+        for (const listener of [...mediaListeners]) listener();
+      },
+    });
+    this.#cleanup.push(() => {
+      this.media.dispose();
+      mediaUrls.dispose();
+    });
+    const { mediaUrls: _urls, ...drawing } = this.viewing;
     this.renderer = new CanvasRenderer({
       host: options.host,
-      ...this.viewing,
+      ...drawing,
+      media: this.media,
       t: (label: Label, values?: MessageValues) => this.i18n.t(label, values),
       background: options.background ?? "#ffffff",
       onInvalidate: () => {
@@ -600,6 +635,15 @@ export class Editor {
         language: {
           locale: () => this.i18n.locale,
           t: (label: Label, values?: MessageValues) => this.i18n.t(label, values),
+        },
+        media: {
+          state: (id) => this.media.state(id),
+          toggle: (id) => this.media.toggle(id),
+          stop: (id) => this.media.stop(id),
+          subscribe: (listener) => {
+            this.#mediaListeners.add(listener);
+            return () => this.#mediaListeners.delete(listener);
+          },
         },
         thumbnails: this.thumbnails.service,
         exports: {
@@ -2199,6 +2243,8 @@ export class Editor {
     // taken away.
     this.pointerCancel();
     this.textEdit.end();
+    // What plays on the canvas stops: the presentation plays its own (docs/adr/0064).
+    this.media.stopAll();
     // Told once that it is over, also if that happens before the presenter returns.
     let over = false;
     let running: { exit(): void } | null;

@@ -92,6 +92,46 @@ export interface ImageDrawOptions {
   readonly colorMatrix?: ColorMatrix;
 }
 
+/**
+ * Since 1.39. How a video or a sound is played (docs/adr/0064-video-and-sound.md):
+ * what `DrawContext.drawMedia` is asked to show. Times are in seconds of the
+ * file.
+ */
+export interface MediaDrawRequest {
+  readonly kind: "video" | "audio";
+  readonly asset: AssetId;
+  /** Where playing starts (the trim's start). */
+  readonly start: number;
+  /** Where it stops, or null for the end of the file. */
+  readonly end: number | null;
+  readonly loop: boolean;
+  /** 0 to 1. */
+  readonly volume: number;
+  /** The moment shown while it does not play (the still picture). */
+  readonly poster: number;
+  /** When a presentation starts it: as its slide is reached, or at a click. */
+  readonly play: "arrival" | "click";
+}
+
+/**
+ * Since 1.39. Where a video or a sound stands (`DrawContext.drawMedia`):
+ * - "loading": its file is being read or opened;
+ * - "paused": ready, not playing;
+ * - "playing";
+ * - "blocked": the browser would not start it without a press of the user's;
+ * - "unsupported": this machine cannot play its format;
+ * - "missing": its file is not there.
+ */
+export type MediaState =
+  "loading" | "paused" | "playing" | "blocked" | "unsupported" | "missing";
+
+/** Since 1.39. What `DrawContext.drawMedia` did. */
+export interface MediaDrawn {
+  readonly state: MediaState;
+  /** A picture of the video was drawn into the box (never for a sound). */
+  readonly picture: boolean;
+}
+
 export interface TextStyle {
   readonly fontFamily: string;
   /** Font size in world units. The renderer draws text at its final size on screen. */
@@ -181,6 +221,14 @@ export interface DrawContext {
    * stand-in; the renderer redraws when a loading image arrives.
    */
   drawImage(asset: AssetId, dest: Rect, options?: ImageDrawOptions): ImageState;
+  /**
+   * Since 1.39. Plays the element's video or sound where the context can
+   * (the screen of an editor or a presentation), and draws a video's picture
+   * of the moment into `dest`. Absent (or undefined returned) where media
+   * are not played: pictures, PDF, SVG, thumbnails; the element type then
+   * draws its still picture (docs/adr/0064-video-and-sound.md).
+   */
+  drawMedia?(media: MediaDrawRequest, dest: Rect): MediaDrawn | undefined;
   /**
    * Lays text out at `width` with the renderer's text engine, or by the
    * stored line breaking in `options` where that is for this text (since

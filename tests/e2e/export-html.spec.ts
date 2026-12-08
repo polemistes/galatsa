@@ -8,7 +8,8 @@
 // background, and one at a time. A text written to break out of the page
 // ("</script>", an <img> with onerror) stays text. A click on a link to a
 // slide goes there, and one on a link to a web address opens it in a new
-// window (docs/adr/0057). Runs in the "chromium"
+// window (docs/adr/0057). A video shows its still picture (docs/adr/0064).
+// Runs in the "chromium"
 // and "editor-firefox" projects (and "editor-webkit" where Playwright's
 // WebKit runs).
 
@@ -150,6 +151,9 @@ async function presentation(page: Page): Promise<void> {
     parent: frames[1],
     style: { fill: COLORS.built, stroke: null },
   })) as string;
+  // A video beside the box, which the file shows by its still picture
+  // (docs/adr/0064; the video itself goes into the file with F3-09b).
+  await insertVideo(page, frames[1]!, VIDEO);
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as { stop: string }[];
@@ -196,6 +200,101 @@ async function presentation(page: Page): Promise<void> {
     );
   }
   await withEditor(page, (editor) => editor.services.selection.set([]), null);
+}
+
+/** Where the video stands in the second frame (1600 by 900). */
+const VIDEO = { x: 1200, y: 80, w: 320, h: 180 };
+
+/**
+ * Imports the test video (fixtures/media) and puts it at a place in a frame:
+ * the import's element, sized to the view, goes, and one of the same asset
+ * is inserted where asked.
+ */
+async function insertVideo(
+  page: Page,
+  parent: string,
+  rect: { x: number; y: number; w: number; h: number },
+): Promise<void> {
+  const bytes = [
+    ...readFileSync(new globalThis.URL("./fixtures/media/clip.webm", import.meta.url)),
+  ];
+  await page.evaluate(
+    async ([b, p, r]) => {
+      const editor = (
+        window as unknown as {
+          galatsaDev: {
+            editor(): DevEditor & {
+              importing: boolean;
+              importFiles(files: File[]): Promise<boolean>;
+              live: {
+                ids(): Iterable<string>;
+                get(id: string): { type: string } | undefined;
+              };
+              scene: {
+                element(id: string): { data: Record<string, unknown> } | undefined;
+              };
+              doc: { getMap(name: string): { get(key: string): unknown } };
+            };
+          };
+        }
+      ).galatsaDev.editor();
+      const before = new Set(editor.live.ids());
+      await editor.importFiles([
+        new File([new Uint8Array(b as number[])], "clip.webm", { type: "video/webm" }),
+      ]);
+      for (let i = 0; i < 200 && editor.importing; i++)
+        await new Promise((done) => setTimeout(done, 50));
+      const imported = [...editor.live.ids()].find(
+        (i) => !before.has(i) && editor.live.get(i)?.type === "galatsa.media/video",
+      );
+      if (imported === undefined) throw new Error("No video imported");
+      const asset = editor.scene.element(imported)!.data["asset"] as string;
+      const placed = editor.run("galatsa.media/insert", {
+        kind: "video",
+        asset,
+        info: editor.doc.getMap("assets").get(asset),
+        parent: p,
+        ...(r as object),
+      });
+      if (!placed.ok) throw new Error("No video inserted");
+      if (!editor.run("galatsa.basics/delete", { ids: [imported] }).ok)
+        throw new Error("Not deleted");
+    },
+    [bytes, parent, rect] as const,
+  );
+}
+
+/**
+ * The colours of the stage on a grid of 5 by 5 inside the video of the
+ * second frame, shown at rest (the frame fitted to the player's box).
+ */
+async function videoColours(page: Page): Promise<string[]> {
+  const area = (await player(page).boundingBox())!;
+  const scale = Math.min(area.width / 1600, area.height / 900);
+  const left = (area.width - 1600 * scale) / 2;
+  const top = (area.height - 900 * scale) / 2;
+  const points: { x: number; y: number }[] = [];
+  for (let i = 1; i <= 5; i++)
+    for (let j = 1; j <= 5; j++)
+      points.push({
+        x: left + (VIDEO.x + (VIDEO.w * i) / 6) * scale,
+        y: top + (VIDEO.y + (VIDEO.h * j) / 6) * scale,
+      });
+  return page.evaluate((at) => {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      ".galatsa-player .gp-stage canvas",
+    )!;
+    const k = canvas.width / canvas.getBoundingClientRect().width;
+    const ctx = canvas.getContext("2d")!;
+    const out = new Set<string>();
+    for (const p of at) {
+      const d = ctx.getImageData(Math.floor(p.x * k), Math.floor(p.y * k), 1, 1).data;
+      out.add(
+        `#${[d[0]!, d[1]!, d[2]!].map((v) => v.toString(16).padStart(2, "0")).join("")}`,
+      );
+    }
+    return [...out];
+  }, points);
 }
 
 /** Where the linked texts stand in the first frame (1600 by 900), and their size. */
@@ -375,6 +474,9 @@ test("a presentation exported as one HTML file plays from disk without a network
   await atStop(shown, 1, 0);
   await expect.poll(() => colours(shown)).toContain(COLORS.second);
   expect(await colours(shown)).not.toContain(COLORS.built);
+  // The video's still picture, a test picture of many colours, not the
+  // film strip that stands for a video without one.
+  expect(new Set(await videoColours(shown)).size).toBeGreaterThanOrEqual(6);
   await shown.keyboard.press("PageDown");
   await atStop(shown, 1, 1);
   await expect.poll(() => colours(shown)).toContain(COLORS.built);

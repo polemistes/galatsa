@@ -15,6 +15,8 @@ import type {
   ImageDrawOptions,
   ImageState,
   Label,
+  MediaDrawn,
+  MediaDrawRequest,
   Path,
   StrokeStyle,
   TextContent,
@@ -25,6 +27,7 @@ import type {
 import type { MessageValues } from "@galatsa/i18n";
 import type { CanvasState } from "./canvas.ts";
 import type { ImageCache } from "./images.ts";
+import type { MediaFrames } from "./media.ts";
 import { paintPath, RecordedPath } from "./path.ts";
 import type { StoredLayouts } from "./stored-layout.ts";
 import type { DomTextEngine } from "./text-dom.ts";
@@ -82,6 +85,11 @@ export interface DrawEnvironment {
    * added, with the element whose drawing drew it. Left out, none are kept.
    */
   readonly links?: LinkArea[];
+  /**
+   * The videos and sounds played on this screen (docs/adr/0064); left out
+   * where none are (pictures, thumbnails).
+   */
+  readonly media?: MediaFrames;
   t(label: Label, values?: MessageValues): string;
 }
 
@@ -276,6 +284,32 @@ export class CanvasDrawContext implements DrawContext {
     env.state.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     env.state.ctx.drawImage(d.image, sx, sy, sw, sh, 0, 0, visible.w, visible.h);
     return "drawn";
+  }
+
+  drawMedia(media: MediaDrawRequest, dest: Rect): MediaDrawn | undefined {
+    const env = this.#env;
+    if (env.media === undefined || this.#owner === undefined) return undefined;
+    const f = env.media.frame(this.#owner, media);
+    if (f.image === null || !(dest.w > 0) || !(dest.h > 0) || !(f.width > 0))
+      return { state: f.state, picture: false };
+    // Only the part of the destination that can be seen, as for images.
+    const visible = intersection(dest, this.#localView(2));
+    if (!visible || !(visible.w > 0) || !(visible.h > 0))
+      return { state: f.state, picture: true };
+    const sx = ((visible.x - dest.x) / dest.w) * f.width;
+    const sy = ((visible.y - dest.y) / dest.h) * f.height;
+    const sw = (visible.w / dest.w) * f.width;
+    const sh = (visible.h / dest.h) * f.height;
+    if (!(sw > 0) || !(sh > 0)) return { state: f.state, picture: true };
+    const m = translate(this.#matrix, visible.x, visible.y);
+    env.state.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    try {
+      env.state.ctx.drawImage(f.image, sx, sy, sw, sh, 0, 0, visible.w, visible.h);
+    } catch {
+      // A picture the browser will not draw yet: the still picture stays.
+      return { state: f.state, picture: false };
+    }
+    return { state: f.state, picture: true };
   }
 
   layoutText(

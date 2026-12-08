@@ -18,6 +18,7 @@ import {
   CanvasRenderer,
   type ImageSource,
   type FontFileSource,
+  type MediaFrames,
   type SceneAssets,
   type SceneSource,
 } from "@galatsa/renderer";
@@ -39,6 +40,8 @@ export interface StageOptions {
   readonly background?: Fill;
   /** Something changed outside `draw` (the size, an image that arrived): draw again. */
   readonly onInvalidate: () => void;
+  /** The videos and sounds of the presentation (docs/adr/0064); without it, still pictures. */
+  readonly media?: MediaFrames;
 }
 
 const NOTHING: ReadonlySet<ElementId> = new Set();
@@ -109,6 +112,7 @@ export class Stage {
       ...(options.images ? { images: options.images } : {}),
       ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
       ...(options.assets ? { assets: options.assets } : {}),
+      ...(options.media ? { media: options.media } : {}),
       t: options.t,
       background: options.background ?? "#ffffff",
       onInvalidate: () => {

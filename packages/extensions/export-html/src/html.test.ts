@@ -291,6 +291,43 @@ describe("the page", () => {
     expect(plain.data.images.get(SMALL)!.map((l) => l.width)).toEqual([100]);
   });
 
+  it("carries a video as its stored still pictures, never the video itself", async () => {
+    const VIDEO = `sha256-${"ef".repeat(32)}` as AssetId;
+    const snapshot = presentation();
+    const withVideo = {
+      ...snapshot,
+      elements: {
+        ...snapshot.elements,
+        v: base("galatsa.media/video", { asset: VIDEO }),
+      },
+      assets: {
+        ...snapshot.assets,
+        [VIDEO]: { mediaType: "video/mp4", byteLength: 4, width: 1920, height: 1080 },
+      },
+    } as DocumentSnapshot;
+    const stills: AssetVersion[] = [
+      { width: 512, height: 288, mediaType: "image/webp" },
+      { width: 256, height: 144, mediaType: "image/webp" },
+    ];
+    const read0 = assets();
+    for (const quality of ["optimized", "full"] as const) {
+      const { page } = await write(withVideo, {
+        quality,
+        assets: {
+          ...read0,
+          get: (id) => (id === VIDEO ? Promise.reject(new Error("read")) : read0.get(id)),
+          versions: (id) =>
+            id === VIDEO ? Promise.resolve(stills) : read0.versions!(id),
+        },
+      });
+      const levels = read(page).data.images.get(VIDEO)!;
+      expect(levels.map((l) => [l.width, l.mediaType])).toEqual([
+        [256, "image/webp"],
+        [512, "image/webp"],
+      ]);
+    }
+  });
+
   it("keeps the originals too with full quality", async () => {
     const { page } = await write(presentation(), { quality: "full" });
     const { data, part } = read(page);

@@ -35,6 +35,11 @@ export type KeyAction =
   | "fullscreen"
   | "zoom-in"
   | "zoom-out"
+  /**
+   * Plays the videos and sounds on the screen, or pauses them if one plays
+   * (docs/adr/0064): a key of its own, since Space goes on.
+   */
+  | "media"
   /** Ends the presentation. */
   | "exit"
   /** A digit of a stop's number; Enter then jumps to it. */
@@ -66,6 +71,8 @@ const BY_KEY: { readonly [key: string]: KeyAction } = {
   "+": "zoom-in",
   "=": "zoom-in",
   "-": "zoom-out",
+  k: "media",
+  MediaPlayPause: "media",
   Escape: "exit",
 };
 

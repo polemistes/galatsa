@@ -34,6 +34,7 @@ export default {
     "Bevegelsesfri modus er på fordi systemet ber om redusert bevegelse. {key} slår den av.",
   "status.laser.on": "Laserpekeren er på",
   "status.laser.off": "Laserpekeren er av",
+  "status.media.none": "Ingen video eller lyd på skjermen",
   "status.goto": "Gå til bilde {number}: trykk Enter",
   "notes.title": "Notater for presentasjonen",
   "notes.none": "Ingen notater til dette bildet.",

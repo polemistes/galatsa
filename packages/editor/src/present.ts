@@ -96,7 +96,7 @@ function start(
       linkOf: (id) => elementLink({ doc }, id),
     },
     scene: editor.scene,
-    ...editor.viewing,
+    ...viewingFor(editor),
     // The canvas's background as the document has it, read again after
     // every change (docs/adr/0021).
     background: () => documentBackground(doc),
@@ -111,6 +111,12 @@ function start(
     mac: editor.platform.mac,
     onExit: ended,
   });
+}
+
+/** What the player draws with, from the editor's: the videos' files shared (docs/adr/0064). */
+function viewingFor(editor: Editor) {
+  const { mediaUrls, ...viewing } = editor.viewing;
+  return { ...viewing, ...(mediaUrls !== undefined ? { media: mediaUrls } : {}) };
 }
 
 /**
@@ -174,7 +180,7 @@ function presentVersion(
   settings: UserSettings,
   version: DocumentSnapshot,
 ): MountedPlayer {
-  const { images, fontFiles } = editor.viewing;
+  const { images, fontFiles, mediaUrls } = editor.viewing;
   return mountPlayer(parent, {
     host: editor.host,
     i18n,
@@ -183,6 +189,7 @@ function presentVersion(
     assets: assetsFromSnapshot(version),
     ...(images !== undefined ? { images } : {}),
     ...(fontFiles !== undefined ? { fontFiles } : {}),
+    ...(mediaUrls !== undefined ? { media: mediaUrls } : {}),
     background: backgroundOf(version.settings),
     ...(request.route !== undefined ? { route: request.route } : {}),
     view: editor.camera,

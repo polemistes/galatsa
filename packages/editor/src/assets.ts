@@ -17,7 +17,9 @@ import {
   makeImagePreviews,
   measureImage,
   previewSizes,
+  probeMedia,
   reduceImage,
+  type MediaProbe,
 } from "@galatsa/renderer";
 
 /** What the editor needs of the storage session for assets. */
@@ -108,6 +110,14 @@ export async function ensurePreviews(
   }
 }
 
+/** True for the media types of videos and sounds. */
+function isAvType(mediaType: string): boolean {
+  return mediaType.startsWith("video/") || mediaType.startsWith("audio/");
+}
+
+/** Tries whether this machine plays a video or a sound (the renderer's, by default). */
+export type MediaProber = (blob: Blob) => Promise<MediaProbe>;
+
 /** Finds an image's pixel size by decoding it (the renderer's, by default). */
 export type ImageMeasurer = (blob: Blob) => Promise<{ width: number; height: number }>;
 
@@ -121,10 +131,13 @@ export function sessionAssetStore(
   access: AssetAccess,
   make?: PreviewMaker,
   measure: ImageMeasurer = measureImage,
+  probe: MediaProber = probeMedia,
 ): AssetStore & Required<Pick<ExportAssets, "versions" | "version" | "reduced">> {
   return {
     async put(bytes, given) {
       const id = await access.putAsset(bytes);
+      if (isAvType(given.mediaType))
+        return putMedia(access, id, bytes, given, make, probe);
       let facts = given;
       if (
         isImageType(facts.mediaType) &&
@@ -177,5 +190,52 @@ export function sessionAssetStore(
         mediaType: type satisfies PreviewMediaType,
       });
     },
+  };
+}
+
+/**
+ * A video or a sound that was stored: whether this machine plays it, its
+ * picture's size as the browser shows it, and a video's still
+ * picture, kept as reduced versions of the video asset (docs/adr/0064), so
+ * the video is drawn before its file is opened. Never throws.
+ */
+async function putMedia(
+  access: AssetAccess,
+  id: AssetId,
+  bytes: Uint8Array,
+  given: Omit<AssetInfo, "byteLength" | "external">,
+  make: PreviewMaker = makeImagePreviews,
+  probe: MediaProber,
+): Promise<{ id: AssetId; info: AssetInfo; media: { playable: boolean } }> {
+  let probed: MediaProbe = { playable: false };
+  try {
+    probed = await probe(
+      new Blob([bytes as Uint8Array<ArrayBuffer>], { type: given.mediaType }),
+    );
+  } catch {
+    // Counted as a file this machine does not play.
+  }
+  // The size the browser shows goes before the header's: a video filmed on
+  // its side (a phone's) has its turn in the header's matrix, and the
+  // browser shows it turned.
+  let facts = given;
+  if (probed.width !== undefined && probed.height !== undefined)
+    facts = { ...facts, width: probed.width, height: probed.height };
+  const { width, height } = facts;
+  if (probed.still !== undefined && width !== undefined && height !== undefined) {
+    try {
+      const stored = await access.previewFacts(id);
+      if (missingPreviews({ width, height }, stored).length > 0) {
+        const previews = await make(probed.still, { width, height });
+        if (previews.length > 0) await access.putPreviews(id, previews);
+      }
+    } catch {
+      // Drawn as a film strip until it plays.
+    }
+  }
+  return {
+    id,
+    info: { ...facts, byteLength: bytes.length },
+    media: { playable: probed.playable },
   };
 }

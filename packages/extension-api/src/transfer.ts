@@ -83,7 +83,17 @@ export interface AssetStore {
   put(
     bytes: Uint8Array,
     facts: Omit<AssetInfo, "byteLength" | "external">,
-  ): Promise<{ readonly id: AssetId; readonly info: AssetInfo }>;
+  ): Promise<{
+    readonly id: AssetId;
+    readonly info: AssetInfo;
+    /**
+     * Since 1.39. For a video or a sound, where the host could try: whether
+     * this machine plays it (docs/adr/0064-video-and-sound.md). The host
+     * also makes a video's still picture then, and gives its picture size in
+     * `info` where `facts` had none.
+     */
+    readonly media?: { readonly playable: boolean };
+  }>;
   get(id: AssetId): Promise<Uint8Array | undefined>;
 }
 

@@ -7,7 +7,7 @@
 // fastened to two shapes,
 // a pattern in a colour of the palette with a dashed outline, a text in serif italic and Greek,
 // a table with a header row and merged cells, a chart, an image file
-// adjusted and masked) and the canvas's gradient background, exported as PNG and
+// adjusted and masked, a video's still picture) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
 // a threshold, and its text is text. Runs in the "chromium",
 // "editor-firefox" and "editor-webkit" projects.
@@ -400,7 +400,65 @@ async function scene(page: Page): Promise<void> {
     ["mask", "ellipse"],
   ] as const)
     await run(page, "galatsa.image/set-style", { ids: [image], key, value });
+  // A video (docs/adr/0064), shown by its still picture, stored as reduced
+  // versions when it came in: the SVG embeds that picture as the PNG draws it.
+  await insertVideo(page, frame, { x: 1180, y: 640, w: 320, h: 180 });
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
+}
+
+/**
+ * Imports the test video (fixtures/media) and puts it at a place in a frame:
+ * the import's element, sized to the view, goes, and one of the same asset
+ * is inserted where asked.
+ */
+async function insertVideo(
+  page: Page,
+  parent: string,
+  rect: { x: number; y: number; w: number; h: number },
+): Promise<string> {
+  const bytes = [...readFileSync(new URL("./fixtures/media/clip.webm", import.meta.url))];
+  return page.evaluate(
+    async ([b, p, r]) => {
+      const editor = (
+        window as unknown as {
+          galatsaDev: {
+            editor(): DevEditor & {
+              importing: boolean;
+              live: { get(id: string): { type: string } | undefined };
+              scene: {
+                element(id: string): { data: Record<string, unknown> } | undefined;
+              };
+              doc: { getMap(name: string): { get(key: string): unknown } };
+            };
+          };
+        }
+      ).galatsaDev.editor();
+      const before = new Set(editor.live.ids());
+      await editor.importFiles([
+        new File([new Uint8Array(b as number[])], "clip.webm", { type: "video/webm" }),
+      ]);
+      for (let i = 0; i < 200 && editor.importing; i++)
+        await new Promise((done) => setTimeout(done, 50));
+      const imported = [...editor.live.ids()].find(
+        (i) => !before.has(i) && editor.live.get(i)?.type === "galatsa.media/video",
+      );
+      if (imported === undefined) throw new Error("No video imported");
+      const asset = editor.scene.element(imported)!.data["asset"] as string;
+      const info = editor.doc.getMap("assets").get(asset);
+      const placed = editor.run("galatsa.media/insert", {
+        kind: "video",
+        asset,
+        info,
+        parent: p,
+        ...(r as object),
+      });
+      if (!placed.ok) throw new Error("No video inserted");
+      if (!editor.run("galatsa.basics/delete", { ids: [imported] }).ok)
+        throw new Error("Not deleted");
+      return placed.value as string;
+    },
+    [bytes, parent, rect] as const,
+  );
 }
 
 test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
@@ -438,6 +496,8 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(text).toContain("Sommer");
   expect(text).toContain("@font-face");
   expect(text).toContain("data:image/png;base64,");
+  // The image file and the video's still picture.
+  expect(text.match(/<image\b/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
 
   const a = await pixels(page, png, "image/png", size);
   const b = await pixels(page, svg, "image/svg+xml", size);

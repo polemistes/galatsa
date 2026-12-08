@@ -57,6 +57,17 @@ function sizeOf(d: Description | undefined): Size | undefined {
     : undefined;
 }
 
+/** An asset's media type as the document describes it, or "" where it does not. */
+export function assetMediaType(doc: Y.Doc, asset: string): string {
+  const type = describe(doc, asset)?.mediaType;
+  return typeof type === "string" ? type : "";
+}
+
+/** True for the media types of videos and sounds, which are not drawn as images. */
+export function isMediaType(mediaType: string): boolean {
+  return mediaType.startsWith("video/") || mediaType.startsWith("audio/");
+}
+
 /** Natural pixel sizes from the document's asset descriptions. */
 export function documentAssets(doc: Y.Doc): SceneAssets {
   return { imageSize: (asset) => sizeOf(describe(doc, asset)) };
@@ -177,6 +188,14 @@ export function assetImages(
             ? await full.previewFacts(asset as AssetId).catch(() => [])
             : []
         ).filter((p) => fitsOriginal(p, natural));
+        // A video's still picture is only its reduced versions: the
+        // original is no picture, and may be large (docs/adr/0064).
+        if (isMediaType(typeOf(asset))) {
+          if (previews.length === 0) return;
+          known.set(asset, { previews, original: null });
+          onArrived([asset]);
+          return;
+        }
         // Without reduced versions, the original must be there to draw at all.
         const original = previews.length === 0 ? await readOriginal(asset) : null;
         if (previews.length === 0 && original === undefined) return;
@@ -196,6 +215,7 @@ export function assetImages(
     })();
   };
   return {
+    busy: () => asking.size > 0,
     levels(asset) {
       const size = sizeOf(describe(doc, asset));
       if (size === undefined) return undefined;
@@ -204,6 +224,9 @@ export function assetImages(
         learn(asset);
         return undefined;
       }
+      // A video's largest still picture stands in for the original.
+      if (isMediaType(typeOf(asset)))
+        return entry.previews.map((p) => ({ width: p.width, height: p.height }));
       const original: ImageLevel =
         typeOf(asset) === SVG_TYPE
           ? { width: size.w, height: size.h, scalable: true }
@@ -217,7 +240,12 @@ export function assetImages(
       // A stored version that does not decode: the set is made again over it,
       // once. The renderer draws another version meanwhile.
       const entry = known.get(asset);
-      if (entry === undefined || level >= entry.previews.length || remade.has(asset))
+      if (
+        entry === undefined ||
+        level >= entry.previews.length ||
+        remade.has(asset) ||
+        isMediaType(typeOf(asset))
+      )
         return;
       remade.add(asset);
       remake.add(asset);
@@ -233,6 +261,8 @@ export function assetImages(
         return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: preview.mediaType });
       }
       if (entry.original !== null) return entry.original;
+      if (isMediaType(typeOf(asset)))
+        throw new Error(`No still picture ${level} of ${asset}`);
       const blob = await readOriginal(asset);
       if (blob === undefined) throw new Error(`No bytes for ${asset}`);
       // Kept: the renderer decodes it again at other sizes as the zoom changes.

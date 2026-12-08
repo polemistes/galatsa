@@ -26,7 +26,9 @@ import {
 } from "@galatsa/extension-transitions";
 import type { I18n } from "@galatsa/i18n";
 import {
+  MediaPlayers,
   Thumbnails,
+  type MediaUrls,
   type ImageSource,
   type FontFileSource,
   type SceneAssets,
@@ -54,6 +56,12 @@ export interface PlayerOptions {
   /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
   readonly fontFiles?: FontFileSource;
   readonly assets?: SceneAssets;
+  /**
+   * The files of videos and sounds (docs/adr/0064), shared with the editor
+   * the presentation was started from. Without it, videos show their still
+   * picture and nothing plays.
+   */
+  readonly media?: MediaUrls;
   /**
    * For a document that may change while it is presented: calls `changed`
    * after each change with the elements to read again (as the renderer's
@@ -101,6 +109,8 @@ export interface MountedPlayer {
   readonly element: HTMLElement;
   readonly presentation: Presentation;
   readonly stage: Stage;
+  /** The videos and sounds on the stage; null without `PlayerOptions.media`. */
+  readonly media: MediaPlayers | null;
   /** Ends the presentation and removes it from the page. */
   exit(): void;
 }
@@ -257,9 +267,25 @@ function start(
     if (!disposed && frame === 0) frame = win.requestAnimationFrame(tick);
   };
 
+  // Videos and sounds play on the stage (docs/adr/0064): a new picture of a
+  // video draws the stage again.
+  let stageRef: Stage | null = null;
+  const media =
+    options.media === undefined
+      ? null
+      : new MediaPlayers({
+          urls: options.media,
+          document: doc,
+          onChange: () => {
+            stageRef?.invalidate();
+            kick();
+          },
+        });
+  if (media !== null) undo.push(() => media.dispose());
   const stage = new Stage(root, {
     host: options.host,
     scene: options.scene,
+    ...(media !== null ? { media } : {}),
     ...(options.images ? { images: options.images } : {}),
     ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
     ...(options.assets ? { assets: options.assets } : {}),
@@ -268,6 +294,7 @@ function start(
     onInvalidate: () => kick(),
   });
   undo.push(() => stage.dispose());
+  stageRef = stage;
   const surface = stage.element;
 
   const motion = watchSystemReducedMotion(
@@ -297,8 +324,51 @@ function start(
     // still gets the frame that shows where it ended (and tells that it did).
     const moving = presentation.moving;
     stage.draw(presentation.picture());
+    if (!moving) settleMedia();
     if (moving) kick();
   }
+
+  /**
+   * The videos and sounds the stop shows (docs/adr/0064): those drawn on the
+   * screen once the camera is there. One that comes into view starts if it
+   * plays on arrival; one that left it stops and shows its still picture
+   * again. One that stays on screen from one stop to the next plays on.
+   * Nothing starts or stops while the presenter roams.
+   */
+  const onScreen = new Set<ElementId>();
+  function settleMedia(): void {
+    if (media === null || presentation.state.phase !== "stop") return;
+    const drawn = media.drawn;
+    for (const id of drawn) {
+      if (onScreen.has(id)) continue;
+      onScreen.add(id);
+      if (media.request(id)?.play === "arrival") media.play(id);
+    }
+    for (const id of [...onScreen])
+      if (!drawn.has(id)) {
+        onScreen.delete(id);
+        media.stop(id);
+      }
+  }
+
+  /** The video or sound at a point of the stage, if it is on top there. */
+  const mediaAt = (at: { x: number; y: number }): ElementId | null => {
+    if (media === null) return null;
+    const hit = stage.renderer.hitTest(at.x, at.y, { accept: notBackground });
+    return hit !== null && media.drawn.has(hit) ? hit : null;
+  };
+
+  /** The play key: plays what is on screen, or pauses it if something plays. */
+  const toggleMedia = (): void => {
+    if (media === null || media.drawn.size === 0) {
+      say(t("status.media.none"));
+      return;
+    }
+    const shown = [...media.drawn];
+    if (shown.some((id) => media.state(id) === "playing"))
+      for (const id of shown) media.pause(id);
+    else for (const id of shown) media.play(id);
+  };
 
   // ---------------------------------------------------------------------------
   // What lies over the stage
@@ -878,6 +948,9 @@ function start(
       case "fullscreen":
         toggleFullscreen();
         break;
+      case "media":
+        toggleMedia();
+        break;
       case "zoom-in":
       case "zoom-out": {
         const { width, height } = stage.screen;
@@ -1098,7 +1171,10 @@ function start(
       hover = point(e);
       // A hand over a link: a click there goes to it.
       if (pointers.size === 0)
-        surface.classList.toggle("gp-link", !laser && linkAt(hover) !== null);
+        surface.classList.toggle(
+          "gp-link",
+          !laser && (linkAt(hover) !== null || mediaAt(hover) !== null),
+        );
     }
     showDot(e);
     const last = pointers.get(e.pointerId);
@@ -1146,6 +1222,14 @@ function start(
     if (link !== null) {
       clicks.spend(pressed);
       follow(link);
+      return;
+    }
+    // A click on a video or a sound plays or pauses it, and does not go on
+    // (docs/adr/0064). Not with the laser pointer out.
+    const played = laser || !blank.hidden ? null : mediaAt(pressed);
+    if (played !== null) {
+      clicks.spend(pressed);
+      media?.toggle(played);
       return;
     }
     if (e.pointerType === "touch") {
@@ -1275,5 +1359,5 @@ function start(
   root.focus({ preventScroll: true });
   kick();
 
-  return { element: root, presentation, stage, exit };
+  return { element: root, presentation, stage, media, exit };
 }

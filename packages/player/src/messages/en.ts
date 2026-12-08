@@ -34,6 +34,7 @@ export default {
     "Reduced motion is on because the system asks for reduced motion. {key} turns it off.",
   "status.laser.on": "The laser pointer is on",
   "status.laser.off": "The laser pointer is off",
+  "status.media.none": "No video or sound on the screen",
   "status.goto": "Go to slide {number}: press Enter",
   "notes.title": "Presenter notes",
   "notes.none": "No notes for this slide.",
