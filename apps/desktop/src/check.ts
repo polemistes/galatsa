@@ -720,12 +720,12 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
  * Whether the canvas shows the test video where it stands: its red quarter
  * and its blue among 25 points inside it (a few tries over a second). A film
  * strip, or nothing drawn (an engine that draws no pictures from the video),
- * has neither.
+ * has neither. The error, if the canvas may not be read.
  */
 async function showsVideo(
   editor: EditorApp["state"]["editor"] & object,
   id: string,
-): Promise<boolean> {
+): Promise<boolean | string> {
   for (let n = 0; n < 10; n++) {
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const b = editor.renderer.screenBounds(id);
@@ -741,6 +741,12 @@ async function showsVideo(
     const k = el.width / el.getBoundingClientRect().width;
     let red = false;
     let blue = false;
+    try {
+      ctx.getImageData(0, 0, 1, 1);
+    } catch (error) {
+      // A canvas the engine counts as tainted by the video: said, not thrown.
+      return String(error);
+    }
     for (let a = 1; a <= 5; a++)
       for (let c = 1; c <= 5; c++) {
         const [r, g, bl] = ctx.getImageData(

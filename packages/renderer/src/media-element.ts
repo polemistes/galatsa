@@ -6,10 +6,15 @@
  * (the Linux app's engine) draws a video's pictures into a canvas only from
  * an element laid out on the screen; from one outside the page, hidden with
  * display: none or placed off the screen, every point comes out see-through
- * (docs/adr/0064, "Measurements"). Sounds need no place.
+ * (docs/adr/0064, "Measurements"). Sounds need no place. Called before the
+ * element gets its source.
  */
 export function placeUnseen(el: HTMLMediaElement, doc: Document): void {
   if (!(el instanceof HTMLVideoElement)) return;
+  // Its pictures may be read back from a canvas (the still picture): asked
+  // for as CORS, so that WebKit on macOS counts a Blob URL of the page as
+  // the page's own and does not mark the canvas as tainted.
+  el.crossOrigin = "anonymous";
   const s = el.style;
   s.position = "fixed";
   s.left = "0";
