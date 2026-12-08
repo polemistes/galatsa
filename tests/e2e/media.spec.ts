@@ -135,6 +135,46 @@ async function middleOf(
   return { x: box.x + at.x, y: box.y + at.y };
 }
 
+/**
+ * How many colours a canvas shows on a grid of 25 points inside an element:
+ * the test video's pictures (and its still picture) have many, the film strip
+ * that stands for a video without a picture two, and a picture that was not
+ * drawn none but the background.
+ */
+async function coloursIn(page: Page, id: string, canvas: string): Promise<number> {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  return page.evaluate(
+    ([i, selector]) => {
+      const editor = (window as unknown as Dev).galatsaDev.editor() as MediaEditor;
+      const c = editor.renderer.screenBounds(i as string)!.corners;
+      const xs = c.map((p) => p.x);
+      const ys = c.map((p) => p.y);
+      const x0 = Math.min(...xs);
+      const y0 = Math.min(...ys);
+      const w = Math.max(...xs) - x0;
+      const h = Math.max(...ys) - y0;
+      const el = document.querySelector<HTMLCanvasElement>(selector as string)!;
+      const k = el.width / el.getBoundingClientRect().width;
+      const ctx = el.getContext("2d")!;
+      const out = new Set<string>();
+      for (let a = 1; a <= 5; a++)
+        for (let b = 1; b <= 5; b++) {
+          const d = ctx.getImageData(
+            Math.floor((x0 + (w * a) / 6) * k),
+            Math.floor((y0 + (h * b) / 6) * k),
+            1,
+            1,
+          ).data;
+          out.add(`${d[0]},${d[1]},${d[2]},${d[3]}`);
+        }
+      return out.size;
+    },
+    [id, canvas] as const,
+  );
+}
+
 /** The colours of a row of pixels across the middle of a canvas, as one string. */
 async function pixels(
   page: Page,
@@ -184,8 +224,13 @@ test("a video comes in with its still picture, plays and pauses on the canvas, a
     const stills = await app.state.document!.session.previewFacts(asset);
     return { stills: stills.length };
   }, id);
-  // Its still picture is stored as reduced versions of the video.
+  // Its still picture is stored as reduced versions of the video, and the
+  // canvas shows a picture of it, not an empty box (WebKitGTK drew none from
+  // a video outside the page).
   expect(facts.stills).toBeGreaterThan(0);
+  await expect
+    .poll(() => coloursIn(page, id, ".galatsa-canvas canvas"))
+    .toBeGreaterThanOrEqual(6);
   // Selected after the import: the panel's button plays it.
   const panel = page.locator(".galatsa-ui");
   await panel.getByRole("button", { name: "Play or pause" }).click();
@@ -196,6 +241,7 @@ test("a video comes in with its still picture, plays and pauses on the canvas, a
   await expect
     .poll(() => pixels(page, ".galatsa-canvas canvas", where), { timeout: 5_000 })
     .not.toBe(first);
+  expect(await coloursIn(page, id, ".galatsa-canvas canvas")).toBeGreaterThanOrEqual(6);
   await panel.getByRole("button", { name: "Play or pause" }).click();
   await expect.poll(() => state(page, id)).toBe("paused");
   await panel.getByRole("button", { name: "Play or pause" }).click();

@@ -4,7 +4,8 @@
 // element that is drawn gets a media element of the browser's own, made the
 // first time it is drawn: a <video> whose picture of the moment the renderer
 // draws into the canvas (so order, clipping in frames, zoom and rotation work
-// as for everything else), or an <audio>. They are never in the page. While a
+// as for everything else), or an <audio>. A <video> is in the page unseen,
+// one pixel (WebKitGTK draws pictures only from one laid out there). While a
 // video plays, the screen is drawn again at each new picture
 // (requestVideoFrameCallback where there is one, otherwise each animation
 // frame).
@@ -14,6 +15,7 @@
 // Media elements not drawn for a while and not playing are let go of, so a
 // presentation with many videos does not hold them all.
 
+import { placeUnseen } from "./media-element.ts";
 import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
 
 /** Where the bytes of a media asset come from, with its media type. Undefined: missing. */
@@ -431,6 +433,7 @@ export class MediaPlayers implements MediaFrames {
         el.playsInline = true;
         el.disablePictureInPicture = true;
       }
+      placeUnseen(el, doc);
       el.volume = clampVolume(player.request.volume);
       player.element = el;
       const ready = (): void => {
@@ -556,6 +559,7 @@ export class MediaPlayers implements MediaFrames {
       } catch {
         // Gone anyway.
       }
+      el.remove();
     }
     player.element = null;
     if (player.held !== null) this.#options.urls.release(player.held);

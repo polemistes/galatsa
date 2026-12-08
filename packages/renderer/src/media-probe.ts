@@ -3,7 +3,9 @@
 // What this machine makes of a video or a sound file (docs/adr/0064): whether
 // it plays it (its first picture or sound decodes), the picture's size, its
 // length, and a video's still picture at a moment, as a PNG for the reduced
-// versions. Tried in a media element of the browser's own, out of the page.
+// versions. Tried in a media element of the browser's own, unseen in the page.
+
+import { placeUnseen } from "./media-element.ts";
 
 /** What a try at playing a file found. */
 export interface MediaProbe {
@@ -42,6 +44,7 @@ export async function probeMedia(
   el.muted = true;
   el.preload = "auto";
   if (el instanceof HTMLVideoElement) el.playsInline = true;
+  placeUnseen(el, doc);
   const url = URL.createObjectURL(blob);
   const timeout = options.timeoutMs ?? PROBE_TIMEOUT_MS;
   /** Waits for one of `events`, or fails on an error or the time running out. */
@@ -95,17 +98,32 @@ export async function probeMedia(
       Math.max(0, options.at ?? 0),
       Math.max(0, (duration ?? 0) - 0.001),
     );
-    if (Math.abs(el.currentTime - at) > 0.001) {
+    const seek = async (t: number): Promise<void> => {
+      if (Math.abs(el.currentTime - t) <= 0.001) return;
       const seeked = until(["seeked"]);
-      el.currentTime = at;
+      el.currentTime = t;
       await seeked;
-    }
+    };
+    await seek(at);
     const canvas = doc.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (ctx === null) return base;
-    ctx.drawImage(el, 0, 0, width, height);
+    const drawn = (): boolean => {
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(el, 0, 0, width, height);
+      return painted(ctx, width, height);
+    };
+    // A paused video can give nothing to draw (WebKit, before it has played
+    // and in the first moments after a seek): a still picture that would be
+    // empty is tried again, then after a moment of playing. A video with
+    // see-through pictures, empty where the points are, gets none.
+    if (!(await retry(drawn, STILL_WAIT_MS / 4))) {
+      await playAMoment(el, STILL_WAIT_MS / 2);
+      await seek(at);
+      if (!(await retry(drawn, STILL_WAIT_MS / 4))) return base;
+    }
     const still = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/png"),
     );
@@ -122,6 +140,45 @@ export async function probeMedia(
 
 /** How long a video that plays may take to give its picture's size. */
 const SIZE_WAIT_MS = 3_000;
+
+/** How long a video that plays may take to give a picture to draw. */
+const STILL_WAIT_MS = 4_000;
+
+/**
+ * Whether anything was drawn: a video's pictures cover their whole size, so
+ * a few points of it tell.
+ */
+function painted(ctx: CanvasRenderingContext2D, width: number, height: number): boolean {
+  for (let i = 1; i <= 4; i++)
+    for (let j = 1; j <= 4; j++) {
+      const x = Math.min(width - 1, Math.floor((width * i) / 5));
+      const y = Math.min(height - 1, Math.floor((height * j) / 5));
+      if (ctx.getImageData(x, y, 1, 1).data[3]! > 0) return true;
+    }
+  return false;
+}
+
+/** Tries `done` until it holds or the time runs out. */
+async function retry(done: () => boolean, ms: number): Promise<boolean> {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (done()) return true;
+    if (Date.now() >= end) return false;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/** Plays a video muted until it has moved on, or the time runs out; then pauses it. */
+async function playAMoment(el: HTMLVideoElement, ms: number): Promise<void> {
+  const from = el.currentTime;
+  try {
+    await el.play();
+  } catch {
+    return;
+  }
+  await retry(() => el.currentTime > from || el.ended || el.error !== null, ms);
+  el.pause();
+}
 
 /**
  * Waits until a video knows its picture's size and has the picture, or the
@@ -157,6 +214,7 @@ async function sized(el: HTMLVideoElement, ms: number): Promise<void> {
 
 /** Lets go of a media element and its file. */
 function release(el: HTMLMediaElement, url: string): void {
+  el.remove();
   el.removeAttribute("src");
   try {
     el.load();

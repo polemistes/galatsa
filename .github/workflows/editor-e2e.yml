@@ -114,6 +114,17 @@ jobs:
       - name: Install the browsers and their system libraries
         run: pnpm --filter @galatsa/e2e exec playwright install --with-deps chromium firefox webkit
 
+      # Firefox plays no sound file without a way out for the sound
+      # (NS_ERROR_DOM_MEDIA_MEDIASINK_ERR): a sound server whose speaker goes
+      # nowhere, for the media tests.
+      - name: Start a sound server without speakers (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=nowhere
+          pactl set-default-sink nowhere
+
       # The editor's projects, without the web edition without a network
       # (the "editor" job runs it) and without comparing stored pictures.
       - name: Run every editor test

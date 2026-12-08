@@ -4,8 +4,9 @@
 The engine of the Linux desktop app plays media through GStreamer. Steps
 from tests/e2e/media.spec.ts: the test video (tests/e2e/fixtures/media,
 VP8 and Opus in WebM) comes in through the editor's import with its still
-picture stored, plays on the canvas with its pictures drawn into it, and
-pauses. Then the measurement F3-09a starts with (docs/adr/0064): with
+picture stored, plays on the canvas with its pictures drawn into it (many
+colours where it stands, not an empty box), and pauses. Then the measurement
+F3-09a starts with (docs/adr/0064): with
 MEDIA_MEASURE_FILE naming a 1080p30 video inside the repository (a file of
 the measurement, not checked in; .mp4 or .webm), it is played filling the
 canvas for eight seconds, and the canvas's draws per second, the time of a
@@ -105,6 +106,23 @@ PROBE = """
     })();
   }
   const id = s.result.import && s.result.import.id;
+  // How many colours the canvas shows on 25 points inside the video: the
+  // test picture has many, a film strip two, a picture not drawn one.
+  const colours = (() => {
+    const b = id && editor.renderer.screenBounds(id);
+    const el = document.querySelector(".galatsa-canvas canvas");
+    if (!b || !el) return null;
+    const xs = b.corners.map((p) => p.x), ys = b.corners.map((p) => p.y);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    const w = Math.max(...xs) - x0, h = Math.max(...ys) - y0;
+    const k = el.width / el.getBoundingClientRect().width;
+    const ctx = el.getContext("2d");
+    const out = new Set();
+    for (let a = 1; a <= 5; a++)
+      for (let c = 1; c <= 5; c++)
+        out.add(ctx.getImageData(Math.floor((x0 + (w * a) / 6) * k), Math.floor((y0 + (h * c) / 6) * k), 1, 1).data.join(","));
+    return out.size;
+  })();
   const hd = s.result["import-hd"] && s.result["import-hd"].id;
   const el = hd ? editor.media.elementOf(hd) : null;
   return JSON.stringify({
@@ -114,6 +132,7 @@ PROBE = """
     hdError: el && el.error ? el.error.code + " " + el.error.message : null,
     hdReady: el ? el.readyState : null,
     frames: editor.renderer.stats.frames,
+    colours,
   });
 })()
 """
@@ -154,12 +173,16 @@ def scenario():
     assert state["result"]["import"]["stills"] > 0, state
     vid = state["result"]["import"]["id"]
     state = yield from until(lambda s: s["state"] == "paused")
+    # A picture of the video on the canvas, not an empty box: the engine drew
+    # none from a video outside the page.
+    state = yield from until(lambda s: (s["colours"] or 0) >= 6, 5000)
     yield from do("toggle-1")
     state = yield from until(lambda s: s["state"] == "playing")
     frames = state["frames"]
     yield ("wait", 1000)
     state = yield ("probe",)
     assert state["frames"] > frames + 10, ("pictures drawn while playing", frames, state)
+    assert (state["colours"] or 0) >= 6, ("the video's pictures on the canvas", state)
     yield from do("toggle-2")
     yield from until(lambda s: s["state"] == "paused")
     if MEASURE:

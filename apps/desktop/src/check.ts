@@ -683,6 +683,15 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
     };
     if (state === "paused") {
       editor.services.selection.set([id]);
+      const placed = editor.live.get(id);
+      if (placed?.size !== undefined)
+        editor.fit({
+          x: placed.pos.x,
+          y: placed.pos.y,
+          w: placed.size.w,
+          h: placed.size.h,
+        });
+      found["still"] = await showsVideo(editor, id);
       const frames = editor.renderer.stats.frames;
       editor.run("galatsa.media/toggle-play");
       let playing = false;
@@ -695,13 +704,58 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
       await new Promise((done) => setTimeout(done, 500));
       found["playing"] = playing;
       found["drawn"] = editor.renderer.stats.frames - frames;
+      found["pictures"] = await showsVideo(editor, id);
       editor.run("galatsa.media/stop");
-      if (playing && stills > 0) played += 1;
+      // Its picture where it stands, paused and playing, not an empty box.
+      const seen = found["still"] === true && found["pictures"] === true;
+      if (playing && stills > 0 && seen) played += 1;
       else ok = false;
     }
     out[name] = found;
   }
   return { ok, played, ...out };
+}
+
+/**
+ * Whether the canvas shows the test video where it stands: its red quarter
+ * and its blue among 25 points inside it (a few tries over a second). A film
+ * strip, or nothing drawn (an engine that draws no pictures from the video),
+ * has neither.
+ */
+async function showsVideo(
+  editor: EditorApp["state"]["editor"] & object,
+  id: string,
+): Promise<boolean> {
+  for (let n = 0; n < 10; n++) {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const b = editor.renderer.screenBounds(id);
+    const el = document.querySelector<HTMLCanvasElement>(".galatsa-canvas canvas");
+    const ctx = el?.getContext("2d");
+    if (!b || !el || !ctx) return false;
+    const xs = b.corners.map((p) => p.x);
+    const ys = b.corners.map((p) => p.y);
+    const x0 = Math.min(...xs);
+    const y0 = Math.min(...ys);
+    const w = Math.max(...xs) - x0;
+    const h = Math.max(...ys) - y0;
+    const k = el.width / el.getBoundingClientRect().width;
+    let red = false;
+    let blue = false;
+    for (let a = 1; a <= 5; a++)
+      for (let c = 1; c <= 5; c++) {
+        const [r, g, bl] = ctx.getImageData(
+          Math.floor((x0 + (w * a) / 6) * k),
+          Math.floor((y0 + (h * c) / 6) * k),
+          1,
+          1,
+        ).data;
+        if (r! > 160 && g! < 90 && bl! < 90) red = true;
+        if (bl! > 160 && r! < 90) blue = true;
+      }
+    if (red && blue) return true;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return false;
 }
 
 export async function runCheck(app: EditorApp, check: string): Promise<void> {

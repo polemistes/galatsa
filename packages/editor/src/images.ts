@@ -215,6 +215,7 @@ export function assetImages(
     })();
   };
   return {
+    busy: () => asking.size > 0,
     levels(asset) {
       const size = sizeOf(describe(doc, asset));
       if (size === undefined) return undefined;

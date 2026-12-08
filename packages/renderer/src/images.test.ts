@@ -101,6 +101,31 @@ describe("ImageCache", () => {
     expect(decoded.at(-1)).toEqual({ level: 0, width: 256, height: 192 });
   });
 
+  it("waits while the source finds out an asset's versions, then asks for it again at once", async () => {
+    // A video's still picture, looked up only when an export draws it.
+    const { decode, decoded } = fake();
+    let known = false;
+    const source: ImageSource = {
+      levels: (asset) => (asset === "sha256-v" && known ? LEVELS : undefined),
+      blob: (asset, level) => new Blob([`${asset}:${level}`]),
+      busy: () => !known,
+    };
+    setTimeout(() => (known = true), 30);
+    const cache = new ImageCache(source, { decode });
+    cache.beginFrame();
+    expect(cache.pick("sha256-v", 600).state).toBe("missing");
+    cache.endFrame();
+    expect(cache.busy).toBe(true);
+    await cache.settle();
+    expect(known).toBe(true);
+    // Not left waiting a second as a missing asset is.
+    cache.beginFrame();
+    expect(cache.pick("sha256-v", 600).state).toBe("loading");
+    cache.endFrame();
+    await cache.settle();
+    expect(decoded).toEqual([{ level: 2, width: 1024, height: 768 }]);
+  });
+
   it("closes the least recently drawn versions beyond the budget, never the smallest", async () => {
     const { source, decode } = fake();
     const closed: number[] = [];

@@ -66,6 +66,13 @@ export interface ImageSource {
    * `imagesChanged`.
    */
   failed?(asset: string, level: number): void;
+  /**
+   * True while it is finding out which versions an asset has (`levels` gave
+   * undefined for it meanwhile). A picture drawn for an export waits for it
+   * and asks again (docs/adr/0064: a video's still picture is looked up
+   * only when the video itself cannot be drawn).
+   */
+  busy?(): boolean;
 }
 
 /** A decoded image the canvas can draw. */
@@ -1335,13 +1342,14 @@ export class ImageCache {
     return this.#adjusterKind();
   }
 
-  /** True while decodes or colour matrices run or wait. */
+  /** True while decodes or colour matrices run or wait, or the source finds out versions. */
   get busy(): boolean {
     return (
       this.#inFlight > 0 ||
       this.#wants.size > 0 ||
       this.#adjustInFlight > 0 ||
-      this.#adjustWants.size > 0
+      this.#adjustWants.size > 0 ||
+      this.#source.busy?.() === true
     );
   }
 
@@ -1359,12 +1367,19 @@ export class ImageCache {
     await Promise.all(Array.from({ length: concurrency }, run));
   }
 
-  /** Resolves when no decode is running or waiting. */
+  /** Resolves when no decode is running or waiting and the source is not busy. */
   async settle(): Promise<void> {
+    let learning = false;
     while (this.busy && !this.#disposed) {
+      if (this.#source.busy?.() === true) learning = true;
       this.endFrame();
       await new Promise((r) => setTimeout(r, 10));
     }
+    // Assets the source found out about meanwhile are asked for again at
+    // once, not after the wait of one that is missing.
+    if (learning)
+      for (const [asset, entry] of this.#entries)
+        if ("missing" in entry) this.#entries.delete(asset);
   }
 
   async #load(entry: Entry, index: number): Promise<void> {
