@@ -642,7 +642,10 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   let ok = true;
   let played = 0;
-  for (const [name, video] of Object.entries(TINY_VIDEOS)) {
+  // MP4 first: a WebM drawn into the canvas on macOS taints it (below), and
+  // no colours can be read from it after that.
+  for (const name of ["mp4", "webm"] as const) {
+    const video = TINY_VIDEOS[name];
     const bytes = Uint8Array.from(atob(video.base64), (c) => c.charCodeAt(0));
     const before = new Set(editor.live.ids());
     const pasted = await editor.importFiles([
@@ -707,8 +710,16 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
       found["pictures"] = await showsVideo(editor, id);
       editor.run("galatsa.media/stop");
       // Its picture where it stands, paused and playing, not an empty box.
-      const seen = found["still"] === true && found["pictures"] === true;
-      if (playing && stills > 0 && seen) played += 1;
+      // Known (docs/adr/0064): WebKit on macOS gives a WebM no picture size
+      // and taints the canvas it is drawn into, so it has no still picture
+      // and its colours cannot be read; that it plays is all that is checked.
+      const macWebm =
+        name === "webm" &&
+        navigator.userAgent.includes("Mac") &&
+        String(found["still"]).startsWith("SecurityError");
+      if (macWebm) found["known"] = "macOS: WebM taints the canvas, no still picture";
+      const seen = macWebm || (found["still"] === true && found["pictures"] === true);
+      if (playing && (stills > 0 || macWebm) && seen) played += 1;
       else ok = false;
     }
     out[name] = found;

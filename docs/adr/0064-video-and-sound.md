@@ -25,19 +25,19 @@ Way A holds: no picture dropped, and a draw takes well under a picture's 33 ms. 
 
 Which formats the app plays, from the check `media` in the app (`apps/desktop/src/check.ts`, a small VP8 file in WebM and an H.264 file in MP4), 2026-12-07 and 2026-12-08:
 
-| System                                                  | WebM (VP8) | MP4 (H.264)   |
-| ------------------------------------------------------- | ---------- | ------------- |
-| Linux, this machine (Arch, WebKitGTK 2.54.4, GStreamer) | plays      | plays         |
-| Linux, GitHub's Ubuntu (no extra GStreamer plugins)     | plays      | does not play |
-| macOS, GitHub's (WKWebView)                             | plays      | plays         |
-| Windows, GitHub's (WebView2)                            | plays      | plays         |
+| System                                                  | WebM (VP8)               | MP4 (H.264)   |
+| ------------------------------------------------------- | ------------------------ | ------------- |
+| Linux, this machine (Arch, WebKitGTK 2.54.4, GStreamer) | plays                    | plays         |
+| Linux, GitHub's Ubuntu (no extra GStreamer plugins)     | plays                    | does not play |
+| macOS, GitHub's (WKWebView)                             | plays (no still picture) | plays         |
+| Windows, GitHub's (WebView2)                            | plays                    | plays         |
 
-On Linux MP4 depends on the GStreamer plugins installed (`gst-libav` or `gst-plugins-bad`); F3-09b makes them dependencies of the packages.
+On Linux MP4 depends on the GStreamer plugins installed: on this machine H.264 is decoded by `avdec_h264` from `gst-libav` (`gst-inspect-1.0`); F3-09b makes the plugins dependencies of the packages.
 
 Three things the engines do that the first version did not handle, found by the checks in the app and in GitHub:
 
 - **WebKitGTK draws a video's pictures into a canvas only from a video element laid out in the page.** From one outside the page, hidden with `display: none` or placed off the screen, every point comes out see-through, while playing too; one pixel in the page's corner, see-through (`opacity: 0`), draws (measured in WebKitGTK 2.54.4 under Xvfb, WebM and MP4). The first checks counted the canvas's draws and not what was drawn, so they passed while the video was invisible on the Linux app's canvas, and its still picture was empty.
-- **WebKit on macOS gave a WebM's first data (`loadeddata`) without its picture's size**, while the canvas played it: the still picture was not made.
+- **WebKit on macOS gives a WebM no picture size in the import's try** (not after 3 s, a seek or a moment of playing), while the canvas plays it, **and taints a canvas a WebM is drawn into** ("SecurityError: The operation is insecure." on reading it), also with the element asking for its Blob URL as CORS. So a WebM gets no still picture on macOS; MP4 does.
 - **Firefox plays no sound file where the machine has no way out for sound** (`NS_ERROR_DOM_MEDIA_MEDIASINK_ERR`, GitHub's Ubuntu); a video with sound plays. The tests there get a sound server whose speaker goes nowhere.
 
 The memory a file of 250 MB takes (VP8, 50 s; just under the import limit of 256 MiB, [0012](0012-images-and-assets.md)), as the resident memory of the browser's processes, added through the import and then presented:
@@ -132,6 +132,7 @@ Quick mode: insert (the importer), play and pause, end playing, and when it star
 - **The HTML file shows a video's still picture only**; F3-09b puts the video in it.
 - **No volume or mute in the presentation's controls**; the element's `volume` holds.
 - **A video playing goes on while the presenter roams**, heard also when it is out of the picture, until the path goes to a slide.
+- **A WebM on macOS has no still picture**: WebKit gives the import's try no picture size and taints a canvas a WebM is drawn into, so its picture cannot be read back (above). It plays and shows on the canvas; thumbnails, exports and the HTML file show the film strip. Its import waits about 3 s for the size first. The app's check verifies only that it plays. MP4 has its still picture there.
 - **A video with see-through pictures** (WebM with alpha) that is empty at the 16 points tried gets no still picture.
 - **A machine without a way out for sound**: Firefox will not play a sound file there, and the program says the machine does not play it.
 - The speed was measured on one machine only (above); Playwright's WebKit is not measured, nor the app on macOS and Windows. The users try their own videos there (the plan).

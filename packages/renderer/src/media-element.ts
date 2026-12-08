@@ -11,9 +11,10 @@
  */
 export function placeUnseen(el: HTMLMediaElement, doc: Document): void {
   if (!(el instanceof HTMLVideoElement)) return;
-  // Its pictures may be read back from a canvas (the still picture): asked
-  // for as CORS, so that WebKit on macOS counts a Blob URL of the page as
-  // the page's own and does not mark the canvas as tainted.
+  // Its pictures are read back from a canvas (the still picture): asked for
+  // as CORS, so that the page's own Blob URL counts as readable however an
+  // engine classes it. WebKit on macOS taints the canvas a WebM is drawn
+  // into all the same (docs/adr/0064, "Known limitations").
   el.crossOrigin = "anonymous";
   const s = el.style;
   s.position = "fixed";
