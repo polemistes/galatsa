@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { StorageSession } from "./session.ts";
 import type { OpenResult } from "./storage.ts";
-import { addBox, machine, nudge, program, type Machine } from "./test-helpers.ts";
+import { addBox, blobOf, machine, nudge, program, type Machine } from "./test-helpers.ts";
 import {
   AUTO_VERSION_MS,
   versionKeys,
@@ -244,7 +244,7 @@ describe("room", () => {
       const bytes = new Uint8Array(20_000);
       for (let b = 0; b < bytes.length; b++) bytes[b] = (b * 31 + i * 17) & 0xff;
       bytes[0] = 0x89; // not a real picture: the store keeps bytes, whatever they are
-      const id = await s.putAsset(bytes);
+      const id = await s.putAsset(blobOf(bytes));
       addAsset(s.doc, id, {
         mediaType: "application/octet-stream",
         byteLength: bytes.length,

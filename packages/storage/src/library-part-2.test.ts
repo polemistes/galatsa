@@ -8,7 +8,7 @@ import { lineageOf, roots } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import type { StorageSession } from "./session.ts";
 import type { OpenResult } from "./storage.ts";
-import { addBox, machine, program } from "./test-helpers.ts";
+import { addBox, blobOf, bytesOf, machine, program } from "./test-helpers.ts";
 
 function opened(result: OpenResult): StorageSession {
   if (!result.ok) throw new Error(`open failed: ${result.problem.code}`);
@@ -106,7 +106,7 @@ describe("reusables", () => {
     const kept = await p.storage.addReusable({
       name: " Logo ",
       fragment,
-      assets: new Map([[id, bytes]]),
+      assets: new Map([[id, blobOf(bytes)]]),
       picture: new Uint8Array([9]),
     });
     expect(kept).toMatchObject({ name: "Logo" });
@@ -116,7 +116,7 @@ describe("reusables", () => {
     expect([...read!.assets.keys()]).toEqual([id]);
     expect(await p.storage.reusablePicture(kept!.id)).toEqual(new Uint8Array([9]));
     // A paste of it finds its image there.
-    expect((await p.storage.findAsset(id))?.bytes).toEqual(bytes);
+    expect(await bytesOf((await p.storage.findAsset(id))?.blob)).toEqual(bytes);
     expect(await p.storage.renameReusable(kept!.id, "Logo, blue")).toBe(true);
     expect((await p.storage.reusables())[0]!.name).toBe("Logo, blue");
     expect(await p.storage.deleteReusable(kept!.id)).toBe(true);
@@ -132,16 +132,16 @@ describe("reusables", () => {
     await p.storage.addReusable({
       name: "Picture",
       fragment: {},
-      assets: new Map([[id, bytes]]),
+      assets: new Map([[id, blobOf(bytes)]]),
       picture: null,
     });
     for (const title of ["One", "Two"]) {
       const s = await p.storage.create({ title });
       for (let i = 0; i < 2; i++) {
         // What the editor does after a paste: bytes it does not have are found and kept.
-        if ((await s.getAsset(id)) === undefined) {
+        if (!(await s.hasAsset(id))) {
           const found = await p.storage.findAsset(id, s.slot);
-          await s.putAsset(found!.bytes);
+          await s.putAsset(found!.blob);
         }
       }
       await s.close();

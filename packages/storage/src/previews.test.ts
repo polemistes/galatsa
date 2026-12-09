@@ -12,7 +12,7 @@ import { memoryFile } from "./files.ts";
 import { keys } from "./layout.ts";
 import type { StorageSession } from "./session.ts";
 import type { OpenResult } from "./storage.ts";
-import { machine, program } from "./test-helpers.ts";
+import { blobOf, bytesOf, machine, program } from "./test-helpers.ts";
 
 function opened(result: OpenResult): StorageSession {
   if (!result.ok) throw new Error(`not opened: ${result.problem.code}`);
@@ -26,7 +26,7 @@ function preview(width: number, height: number, fill: number): AssetPreview {
 }
 
 async function withImage(session: StorageSession): Promise<AssetId> {
-  const id = await session.putAsset(ORIGINAL);
+  const id = await session.putAsset(blobOf(ORIGINAL));
   addAsset(session.doc, id, {
     mediaType: "image/png",
     byteLength: ORIGINAL.length,
@@ -143,7 +143,7 @@ describe("assets between stored documents", () => {
     await a.putPreviews(id, [preview(256, 171, 1)]);
     const b = await p.storage.create();
     const found = await p.storage.findAsset(id, b.slot);
-    expect(found?.bytes).toEqual(ORIGINAL);
+    expect(await bytesOf(found?.blob)).toEqual(ORIGINAL);
     expect(found?.previews.map((v) => v.width)).toEqual([256]);
     // Not in the slot that asks, and not where the bytes are damaged.
     expect(await p.storage.findAsset(id, a.slot)).toBeNull();

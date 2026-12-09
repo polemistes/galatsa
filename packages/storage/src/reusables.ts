@@ -8,15 +8,17 @@
 //   lib/r/<id>/info          name and time (JSON); the reusable exists once this does
 //   lib/r/<id>/fragment      what was copied (the clipboard's fragment, JSON)
 //   lib/r/<id>/picture       a small picture of it (JPEG), when there is one
-//   lib/r/<id>/a/<asset id>  the bytes of its images, by content address
+//   lib/r/<id>/a/<asset id>  its images, by content address (a Blob in IndexedDB)
+//   lib/r/<id>/af/<asset id> their sizes and CRC-32 (assets.ts)
 //
 // The fragment, the images and the picture are written first and the
 // description last (`create`); removing takes the description first.
 
 import type { AssetId } from "@galatsa/core";
 import { ASSET_ID_PATTERN } from "@galatsa/core";
-import { assetIdOf } from "@galatsa/format";
+import { checkedBlob, storeAsset, type AssetKeys } from "./assets.ts";
 import type { StorageBackend } from "./backend.ts";
+import { digestBlob } from "./digest.ts";
 import { encodeJson, libraryName, randomId } from "./layout.ts";
 
 export const REUSABLES_PREFIX = "lib/r/";
@@ -35,10 +37,18 @@ export interface Reusable {
   createdAt: number;
 }
 
-/** What a reusable holds: the fragment as stored (unchecked JSON) and its images' bytes. */
+/** What a reusable holds: the fragment as stored (unchecked JSON) and its images. */
 export interface ReusableContent {
   fragment: unknown;
-  assets: Map<AssetId, Uint8Array>;
+  assets: Map<AssetId, Blob>;
+}
+
+/** Where one image of a reusable and its facts are kept. */
+function assetKeysOf(id: string, asset: string): AssetKeys {
+  return {
+    asset: reusableKeys.asset(id, asset),
+    facts: `${REUSABLES_PREFIX}${id}/af/${asset}`,
+  };
 }
 
 const decoder = new TextDecoder();
@@ -80,14 +90,18 @@ export async function addReusable(
   input: {
     name: string;
     fragment: unknown;
-    assets: ReadonlyMap<AssetId, Uint8Array>;
+    assets: ReadonlyMap<AssetId, Blob>;
     picture: Uint8Array | null;
     now: number;
   },
 ): Promise<Reusable> {
   const id = randomId();
-  for (const [asset, bytes] of input.assets)
-    await backend.write(reusableKeys.asset(id, asset), bytes);
+  for (const [asset, blob] of input.assets) {
+    const digest = await digestBlob(blob);
+    // One that does not read as its id is not kept: the reusable shows it missing.
+    if (digest.id === asset)
+      await storeAsset(backend, assetKeysOf(id, asset), blob, digest);
+  }
   await backend.write(reusableKeys.fragment(id), encodeJson(input.fragment));
   if (input.picture !== null && input.picture.length > 0)
     await backend.write(reusableKeys.picture(id), input.picture);
@@ -111,7 +125,7 @@ export async function readReusable(
   } catch {
     return null;
   }
-  const assets = new Map<AssetId, Uint8Array>();
+  const assets = new Map<AssetId, Blob>();
   const prefix = `${REUSABLES_PREFIX}${id}/a/`;
   for (const key of await backend.list(prefix)) {
     const asset = key.slice(prefix.length);
@@ -121,23 +135,23 @@ export async function readReusable(
   return { fragment, assets };
 }
 
-/** A reusable's image, checked against its id. */
+/** A reusable's image, checked against its id (see `checkedBlob`). */
 async function readReusableAsset(
   backend: StorageBackend,
   id: string,
   asset: string,
-): Promise<Uint8Array | undefined> {
+): Promise<Blob | undefined> {
   if (!ASSET_ID_PATTERN.test(asset)) return undefined;
-  const bytes = await backend.read(reusableKeys.asset(id, asset)).catch(() => undefined);
-  if (bytes === undefined) return undefined;
-  return (await assetIdOf(bytes)) === asset ? bytes : undefined;
+  return checkedBlob(backend, assetKeysOf(id, asset), asset as AssetId).catch(
+    () => undefined,
+  );
 }
 
-/** The bytes of an image from any reusable that has it; undefined if none. */
+/** An image from any reusable that has it; undefined if none. */
 export async function findReusableAsset(
   backend: StorageBackend,
   asset: AssetId,
-): Promise<Uint8Array | undefined> {
+): Promise<Blob | undefined> {
   const suffix = `/a/${asset}`;
   for (const key of await backend.list(REUSABLES_PREFIX)) {
     if (!key.endsWith(suffix)) continue;

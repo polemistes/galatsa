@@ -58,6 +58,10 @@ export default {
     "The file was saved, but without the history that lets it be merged with other copies.",
   "notice.save-without-previews":
     "The file was saved without the smaller copies of its images, because it would have been too large with them. It opens more slowly; nothing of the presentation is missing.",
+  "notice.save-assets-left-out":
+    "{count, plural, one {The file was saved without “{name}”, because Galatsa no longer has it, or it was damaged.} other {The file was saved without these files, because Galatsa no longer has them, or they were damaged: {name}.}}",
+  "notice.save-out-of-memory":
+    "“{name}” could not be saved, because the computer did not have enough memory for it. The file you had is unchanged, and your work is kept in Galatsa. Close other programs and try again.",
   "notice.version-unreadable":
     "This version of the presentation could not be read. It may be damaged. The presentation has not been changed.",
   "notice.version-not-saved":

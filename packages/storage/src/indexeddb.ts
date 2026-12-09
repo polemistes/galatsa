@@ -56,6 +56,48 @@ function toBytes(value: unknown): Uint8Array | undefined {
 }
 
 /**
+ * A stored value as a Blob. Assets are stored as Blobs, which the browser
+ * keeps in files of their own; values stored as bytes (everything else, and
+ * the assets of documents stored before assets were Blobs) are made a Blob
+ * in memory.
+ */
+function toBlob(value: unknown): Blob | undefined {
+  if (value === undefined) return undefined;
+  if (value instanceof Blob) return value;
+  return new Blob([toBytes(value) as Uint8Array<ArrayBuffer>]);
+}
+
+/** A stored value's bytes, whether it was stored as bytes or as a Blob. */
+async function valueBytes(value: unknown): Promise<Uint8Array | undefined> {
+  if (value instanceof Blob) {
+    try {
+      return new Uint8Array(await value.arrayBuffer());
+    } catch (error) {
+      throw new StorageError("failed", "IndexedDB could not read a stored Blob", {
+        cause: error,
+      });
+    }
+  }
+  return toBytes(value);
+}
+
+/**
+ * True for errors that say the browser will not store a Blob in IndexedDB
+ * (Safari's private browsing refuses them), as opposed to a full or broken
+ * store. Which names the engines give is from memory, so the refusal is
+ * also recognised by its message.
+ */
+function refusesBlobs(error: unknown): boolean {
+  const name = (error as { name?: unknown } | null)?.name;
+  const message = String((error as { message?: unknown } | null)?.message ?? "");
+  return (
+    name === "DataCloneError" ||
+    name === "NotSupportedError" ||
+    (name === "UnknownError" && /blob/i.test(message))
+  );
+}
+
+/**
  * Opens (and creates if needed) the IndexedDB database. Rejects with a
  * StorageError of kind "unavailable" where IndexedDB cannot be used (some private
  * modes, blocked storage).
@@ -103,6 +145,11 @@ export async function indexedDbBackend(
   };
   let db: IDBDatabase | null = await connect();
   let closed = false;
+  /** The browser refused to store a Blob once: content goes as bytes. */
+  let blobsRefused = false;
+  /** The value under a key, as stored. */
+  const get = (what: string, key: string) =>
+    run(what, "readonly", async (t) => request<unknown>(t.objectStore(STORE).get(key)));
 
   /**
    * Runs one transaction, on a new connection if the old one was closed. A
@@ -138,8 +185,10 @@ export async function indexedDbBackend(
     name: `indexeddb:${name}`,
     async read(key) {
       checkKey(key);
-      return run("read", "readonly", async (t) =>
-        toBytes(await request(t.objectStore(STORE).get(key))),
+      return valueBytes(
+        await run("read", "readonly", async (t) =>
+          request<unknown>(t.objectStore(STORE).get(key)),
+        ),
       );
     },
     async list(prefix) {
@@ -181,6 +230,76 @@ export async function indexedDbBackend(
         for (const key of keys) store.delete(key);
         await done(t);
       });
+    },
+    blobHandles: true,
+    async readBlob(key) {
+      checkKey(key);
+      return toBlob(await get("readBlob", key));
+    },
+    async createBlob(key, blob) {
+      checkKey(key);
+      // The Blob itself goes into the store: the browser copies its content
+      // to a file of its own when the transaction commits, without it passing
+      // through this page's memory (measured in docs/adr/0006, section 4.4).
+      // Where the browser refuses Blobs, the content is stored as bytes.
+      const add = (value: Blob | Uint8Array) =>
+        run("createBlob", "readwrite", async (t) => {
+          const store = t.objectStore(STORE);
+          let created = false;
+          // Checking and adding in one transaction is atomic.
+          const count = store.count(key);
+          count.onsuccess = () => {
+            if (count.result === 0) {
+              store.add(value, key);
+              created = true;
+            }
+          };
+          await done(t);
+          return created;
+        });
+      if (!blobsRefused) {
+        try {
+          return await add(blob);
+        } catch (error) {
+          const cause = error instanceof StorageError ? error.cause : error;
+          if (!refusesBlobs(cause)) throw error;
+          blobsRefused = true;
+        }
+      }
+      let bytes: Uint8Array;
+      try {
+        bytes = new Uint8Array(await blob.arrayBuffer());
+      } catch (error) {
+        throw new StorageError("failed", "A Blob could not be read to store it", {
+          cause: error,
+        });
+      }
+      return add(bytes);
+    },
+    async size(key) {
+      checkKey(key);
+      const value = await get("size", key);
+      if (value === undefined) return undefined;
+      return value instanceof Blob ? value.size : toBytes(value)!.length;
+    },
+    async readRange(key, start, end) {
+      checkKey(key);
+      const value = await get("readRange", key);
+      if (value === undefined) return undefined;
+      const from = Math.max(0, start);
+      if (value instanceof Blob) {
+        try {
+          return new Uint8Array(
+            await value.slice(from, Math.max(from, end)).arrayBuffer(),
+          );
+        } catch (error) {
+          throw new StorageError("failed", "IndexedDB could not read a stored Blob", {
+            cause: error,
+          });
+        }
+      }
+      const bytes = toBytes(value)!;
+      return bytes.slice(from, Math.max(from, Math.min(end, bytes.length)));
     },
     close() {
       closed = true;

@@ -13,13 +13,16 @@ import {
   trackWork,
 } from "@galatsa/core/ydoc";
 import {
+  assetIdOf,
   assetsToWrite,
   readGalatsaFile,
   writeGalatsaFile,
   type AssetPreview,
 } from "@galatsa/format";
 import * as Y from "yjs";
+import { checkedBlob, storeAsset } from "./assets.ts";
 import type { StorageBackend } from "./backend.ts";
+import { digestBlob } from "./digest.ts";
 import {
   encodeCheckpoint,
   encodeCheckpointFile,
@@ -68,8 +71,8 @@ import {
   StorageSession,
   applyStored,
   dropPending,
+  assetKeys,
   openChannel,
-  readAsset,
   type AutosaveTiming,
   type OpenChannel,
   type SessionContext,
@@ -298,13 +301,12 @@ export class DocumentStorage implements PresentationLibrary {
         }
       }
     }
-    const slot = await this.#newSlot(
-      read.doc,
-      name,
-      read.assets,
-      read.previews,
-      fileHash,
-    );
+    // The file's assets as Blobs, for the store; the file is in memory
+    // already (it is read whole).
+    const assets = new Map<AssetId, Blob>();
+    for (const [id, data] of read.assets)
+      assets.set(id, new Blob([data as Uint8Array<ArrayBuffer>]));
+    const slot = await this.#newSlot(read.doc, name, assets, read.previews, fileHash);
     const session = await this.#start(slot.start);
     const notices = fileNotices(read.warnings);
     if (session.status.problem) notices.push(session.status.problem);
@@ -551,17 +553,19 @@ export class DocumentStorage implements PresentationLibrary {
       return null;
     }
     try {
-      const assets = new Map<AssetId, Uint8Array>();
+      const assets = new Map<AssetId, Blob>();
       const previews = new Map<AssetId, AssetPreview[]>();
       for (const id of Object.keys(snapshot.assets) as AssetId[]) {
-        const bytes = await readAsset(this.backend, slot, id).catch(() => undefined);
-        if (bytes) assets.set(id, bytes);
+        const blob = await this.backend
+          .readBlob(keys.asset(slot, id))
+          .catch(() => undefined);
+        if (blob) assets.set(id, blob);
         const list = await readPreviews(this.backend, slot, id).catch(() => []);
         if (list.length > 0) previews.set(id, list);
       }
       const made = await this.#newSlot(copy, null, assets, previews, null);
       const to = made.start.slot;
-      if (made.start.generation === 0 || (made.start.unstoredAssets?.size ?? 0) > 0) {
+      if (made.start.generation === 0 || (made.start.assets?.size ?? 0) > 0) {
         await this.backend.remove(await this.backend.list(keys.slot(to))).catch(() => {});
         return null;
       }
@@ -660,8 +664,11 @@ export class DocumentStorage implements PresentationLibrary {
       const assets = new Map<AssetId, Uint8Array>();
       const previews = new Map<AssetId, AssetPreview[]>();
       for (const id of assetsToWrite(toSnapshot(loaded.doc))) {
-        const bytes = await readAsset(this.backend, slot, id).catch(() => undefined);
-        if (bytes) assets.set(id, bytes);
+        const bytes = await this.backend
+          .read(keys.asset(slot, id))
+          .catch(() => undefined);
+        // Checked against its id as it is written; a damaged copy is left out.
+        if (bytes && (await assetIdOf(bytes)) === id) assets.set(id, bytes);
         const list = await readPreviews(this.backend, slot, id).catch(() => []);
         if (list.length > 0) previews.set(id, list);
       }
@@ -675,28 +682,30 @@ export class DocumentStorage implements PresentationLibrary {
   }
 
   /**
-   * The bytes of an asset, and its reduced versions, from any stored document
-   * that has them (checked against the id), other than `except`; null if none
-   * has. For pasting between documents of the program: the clipboard carries
-   * an asset's description, not its bytes.
+   * A handle to an asset, and its reduced versions, from any stored document
+   * that has a copy checked against the id, other than `except`; null if
+   * none has. For pasting between documents of the program: the clipboard
+   * carries an asset's description, not its content.
    */
   async findAsset(
     id: AssetId,
     except?: string,
-  ): Promise<{ bytes: Uint8Array; previews: AssetPreview[] } | null> {
+  ): Promise<{ blob: Blob; previews: AssetPreview[] } | null> {
     const suffix = `/a/${id}`;
     for (const key of await this.backend.list(DOC_PREFIX)) {
       if (!key.endsWith(suffix)) continue;
       const slot = key.slice(DOC_PREFIX.length, key.length - suffix.length);
       if (slot === except || slot.includes("/")) continue;
-      const bytes = await readAsset(this.backend, slot, id).catch(() => undefined);
-      if (bytes === undefined) continue;
+      const blob = await checkedBlob(this.backend, assetKeys(slot, id), id).catch(
+        () => undefined,
+      );
+      if (blob === undefined) continue;
       const previews = await readPreviews(this.backend, slot, id).catch(() => []);
-      return { bytes, previews };
+      return { blob, previews };
     }
     // A reusable's images (docs/adr/0044-library-part-2.md).
-    const bytes = await findReusableAsset(this.backend, id).catch(() => undefined);
-    return bytes !== undefined ? { bytes, previews: [] } : null;
+    const blob = await findReusableAsset(this.backend, id).catch(() => undefined);
+    return blob !== undefined ? { blob, previews: [] } : null;
   }
 
   /**
@@ -723,11 +732,11 @@ export class DocumentStorage implements PresentationLibrary {
     return listReusables(this.backend);
   }
 
-  /** Keeps elements and frames as a reusable, with the bytes of their images. */
+  /** Keeps elements and frames as a reusable, with the content of their images. */
   async addReusable(input: {
     name: string;
     fragment: unknown;
-    assets: ReadonlyMap<AssetId, Uint8Array>;
+    assets: ReadonlyMap<AssetId, Blob>;
     picture: Uint8Array | null;
   }): Promise<Reusable | null> {
     try {
@@ -771,7 +780,7 @@ export class DocumentStorage implements PresentationLibrary {
   async #newSlot(
     doc: Y.Doc,
     fileName: string | null,
-    assets: ReadonlyMap<AssetId, Uint8Array>,
+    assets: ReadonlyMap<AssetId, Blob>,
     previews: ReadonlyMap<AssetId, readonly AssetPreview[]>,
     fileHash: string | null = null,
   ): Promise<{ start: SessionStart }> {
@@ -792,12 +801,17 @@ export class DocumentStorage implements PresentationLibrary {
       empty: isEmptyDoc(doc),
     };
     let problem: Notice | null = null;
-    const unstored = new Set<AssetId>();
-    for (const [id, bytes] of assets) {
+    // What the store does not take is kept, as the Blob it came as, by the
+    // session, which writes it later.
+    const unstored = new Map<AssetId, Blob>();
+    for (const [id, blob] of assets) {
+      const digest = await digestBlob(blob).catch(() => null);
+      // A copy that does not read, or not as its id (damaged), is left out.
+      if (digest === null || digest.id !== id) continue;
       try {
-        await this.backend.create(keys.asset(slot, id), bytes);
+        await storeAsset(this.backend, assetKeys(slot, id), blob, digest);
       } catch (error) {
-        unstored.add(id);
+        unstored.set(id, blob);
         problem ??= autosaveProblem(error);
       }
     }
@@ -844,8 +858,7 @@ export class DocumentStorage implements PresentationLibrary {
         info,
         unsavedToFile: false,
         needsCheckpoint: generation < 2,
-        assets,
-        unstoredAssets: unstored,
+        assets: unstored,
         previews,
         unstoredPreviews,
         problem,

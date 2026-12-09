@@ -19,7 +19,7 @@ import { keys } from "./layout.ts";
 import { memoryRecentFiles, RECENT_FILES_KEPT } from "./recent.ts";
 import type { StorageSession } from "./session.ts";
 import { DocumentStorage, type OpenResult } from "./storage.ts";
-import { addBox, machine, program } from "./test-helpers.ts";
+import { addBox, blobOf, bytesOf, machine, program } from "./test-helpers.ts";
 
 function opened(result: OpenResult): StorageSession {
   if (!result.ok) throw new Error(`open failed: ${result.problem.code}`);
@@ -40,6 +40,17 @@ function recording(backend: StorageBackend): StorageBackend & { reads: string[] 
     write: (key, bytes) => backend.write(key, bytes),
     create: (key, bytes) => backend.create(key, bytes),
     remove: (list) => backend.remove(list),
+    blobHandles: backend.blobHandles,
+    readBlob: (key) => {
+      reads.push(key);
+      return backend.readBlob(key);
+    },
+    createBlob: (key, blob) => backend.createBlob(key, blob),
+    size: (key) => backend.size(key),
+    readRange: (key, start, end) => {
+      reads.push(key);
+      return backend.readRange(key, start, end);
+    },
   };
 }
 
@@ -128,7 +139,7 @@ describe("duplicating", () => {
     const session = await p.storage.create({ title: "Original" });
     const box = addBox(session.doc);
     const bytes = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
-    const asset = await session.putAsset(bytes);
+    const asset = await session.putAsset(blobOf(bytes));
     addAsset(session.doc, asset, { mediaType: "image/png", byteLength: bytes.length });
     await session.putThumbnail(new Uint8Array([9, 9, 9]));
     await session.flush();
@@ -146,7 +157,7 @@ describe("duplicating", () => {
     expect(canMerge(copy.doc, session.doc)).toBe(false);
     expect(() => syncDocs(copy.doc, session.doc)).toThrow(MergeIdentityError);
     // Its own bytes: the original's can go.
-    expect(await copy.getAsset(asset)).toEqual(bytes);
+    expect(await bytesOf(await copy.getAsset(asset))).toEqual(bytes);
     expect(await p.storage.thumbnail(copySlot!)).toEqual(new Uint8Array([9, 9, 9]));
 
     // Changes to one never reach the other.
@@ -159,7 +170,7 @@ describe("duplicating", () => {
     const reopened = opened(await p.storage.open(copySlot!));
     expect(roots(reopened.doc).elements.has(added)).toBe(true);
     expect(roots(reopened.doc).elements.size).toBe(2);
-    expect(await reopened.getAsset(asset)).toEqual(bytes);
+    expect(await bytesOf(await reopened.getAsset(asset))).toEqual(bytes);
     await reopened.close();
   });
 });

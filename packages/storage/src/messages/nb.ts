@@ -58,6 +58,10 @@ export default {
     "Fila ble lagret, men uten historikken som gjør at den kan slås sammen med andre kopier.",
   "notice.save-without-previews":
     "Fila ble lagret uten de små kopiene av bildefilene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
+  "notice.save-assets-left-out":
+    "{count, plural, one {Fila ble lagret uten «{name}», fordi Galatsa ikke lenger har den, eller den var skadet.} other {Fila ble lagret uten disse filene, fordi Galatsa ikke lenger har dem, eller de var skadet: {name}.}}",
+  "notice.save-out-of-memory":
+    "«{name}» kunne ikke lagres, fordi maskina ikke hadde nok minne til det. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa. Lukk andre programmer og prøv igjen.",
   "notice.version-unreadable":
     "Denne utgaven av presentasjonen kunne ikke leses. Den kan være skadet. Presentasjonen er ikke endret.",
   "notice.version-not-saved":
