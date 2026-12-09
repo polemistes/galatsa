@@ -16,7 +16,7 @@ export default {
   "toggle-play.description":
     "Spiller av den valgte videoen eller lyden, eller setter den på pause",
   stop: "Avslutt avspilling",
-  "stop.description": "Avslutter avspillinga og viser stillbildet igjen",
+  "stop.description": "Avslutter avspillingen og viser stillbildet igjen",
   play: "Start",
   "play.arrival": "Når bildet nås",
   "play.click": "Ved klikk",

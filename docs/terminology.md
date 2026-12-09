@@ -23,10 +23,19 @@ What stays as it is in the code:
 | frame                      | ramme                        | `core/frame`                                                       | A container on the canvas that groups its contents. A slide can follow it, as any element (`ElementView`, `kind: "element"`).      |
 | shown one at a time        | vises ett om gangen          | `builds`, `BuildStep`, `stopBuilds` (`show-one-at-a-time`)         | The elements a slide shows by itself, one for each press of "next" in a presentation, before the path goes on.                     |
 | reduced motion             | bevegelsesfri modus          | `reducedMotion`, `ComfortSettings`                                 | The camera does not move: transitions cut or cross-fade. It follows the system's setting unless the user or the presenter chooses. |
+| slide of a PowerPoint file | lysbilde                     | `slide` in `packages/extensions/pptx`                              | A slide of an imported `.pptx` file. It becomes a frame, and a slide of the path follows it; only the file's own are "lysbilder".  |
+| still picture              | stillbilde                   | `poster`, the reduced version of a video                           | The picture a video or sound shows while it does not play, in thumbnails and in exports.                                           |
 
 ## Where the words are kept
 
 - Every user-visible text is in the message files, `src/messages/nb.ts` and `src/messages/en.ts` of each package ([0003](adr/0003-translations.md)).
 - The English word "area" is written once in each English message file that uses it, as a constant (`AREA`), so that it can be changed in one place per file.
-- `scripts/lib/terminology.test.ts` checks every message file for the older words: "rute" and "stopp" in Norwegian, "route", "stop" and "view" in English, and "bilde" in Norwegian where the English text says "image".
+- `scripts/lib/terminology.test.ts` checks every message file for the older words: "rute" and "stopp" in Norwegian, "route", "stop" and "view" in English, and "bilde" in Norwegian where the English text says "image". It also checks the endings of Norwegian nouns, by the rule below.
 - The notes in `docs/adr/` were written before the change and use the older words (route, stop, view) as the code does.
+
+## The endings of Norwegian nouns
+
+Feminine nouns take the a-ending where no reader stops at it, and the en-ending where the a-ending reads as unusual in bokmål. Nouns on neither list are not checked.
+
+- With the a-ending, also at the end of a compound: fila (bildefila, presentasjonsfila, mediefila, skriftfila), mappa, lista, klokka, ramma, linja (verktøylinja, hjelpelinja), tida, pila, maskina, lenka, cella, utklippstavla.
+- With the en-ending: formen, skriften, and every noun in -ing (lagringen, meldingen, tegningen, åpningen, innsettingen, avspillingen, endringen).

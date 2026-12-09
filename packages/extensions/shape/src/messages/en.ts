@@ -90,7 +90,7 @@ export default {
   "close-path.step": "closing",
   "open-path": "Open the shape",
   "open-path.step": "opening",
-  pen: "Pen",
+  pen: "Shape pen",
   "pen.description":
     "Draw a free shape: click for a corner, drag for a curve, click the first point to close it, Enter to finish",
   points: "Edit points",

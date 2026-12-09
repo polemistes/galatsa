@@ -91,7 +91,7 @@ export default {
   "close-path.step": "lukking",
   "open-path": "Åpne formen",
   "open-path.step": "åpning",
-  pen: "Penn",
+  pen: "Formpenn",
   "pen.description":
     "Tegn en fri form: klikk for et hjørne, dra for en kurve, klikk på første punkt for å lukke, Enter for å avslutte",
   points: "Endre punkter",

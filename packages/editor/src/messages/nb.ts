@@ -15,9 +15,9 @@ export default {
   "status.closed": "Presentasjonen er lukket.",
   "status.savingFile": "Lagrer som fil …",
   "status.savingFileProgress": "Lagrer som fil … {percent} %",
-  "action.cancelSave": "Avbryt lagringa",
+  "action.cancelSave": "Avbryt lagringen",
   "status.openingFile": "Åpner «{name}» … {percent} %",
-  "action.cancelOpen": "Avbryt åpninga",
+  "action.cancelOpen": "Avbryt åpningen",
   "status.notStored": "Ikke lagret – lagre som fil",
   "status.noStorage":
     "Nettleserens lager kan ikke brukes. Arbeidet ditt lagres ikke automatisk; lagre presentasjonen som fil.",
@@ -43,11 +43,11 @@ export default {
   "menu.copy": "Kopier",
   "menu.paste": "Lim inn",
   "paste.tooLarge":
-    "Det er for mye på utklippstavlen til å lime inn på én gang. Kopier færre elementer og prøv igjen.",
+    "Det er for mye på utklippstavla til å lime inn på én gang. Kopier færre elementer og prøv igjen.",
   "paste.otherVersion":
     "Dette ble kopiert fra en annen versjon av Galatsa og kan ikke limes inn her.",
   "paste.damaged":
-    "Innholdet på utklippstavlen kunne ikke limes inn fordi det er skadet eller ufullstendig.",
+    "Innholdet på utklippstavla kunne ikke limes inn fordi det er skadet eller ufullstendig.",
   "import.clipboardName": "Innlimt bildefil {number}",
   "import.choose": "Sett inn fra fil …",
   "import.unsupported":
@@ -107,6 +107,7 @@ export default {
   "key.right": "Pil høyre",
   "key.up": "Pil opp",
   "key.down": "Pil ned",
+  "key.tab": "Tab",
   "open.heading": "Åpne en annen presentasjon?",
   "open.detail":
     "Denne presentasjonen har endringer som ikke er lagret til en fil. Lagre den som fil først hvis du vil kunne åpne den igjen senere.",
@@ -120,8 +121,8 @@ export default {
   "properties.mixed": "Ulike verdier",
   "properties.none": "Ingen",
   "properties.hint": "Velg noe på lerretet for å se og endre egenskapene.",
-  "frames.rename": "Gi rammen nytt navn …",
-  "frames.panel": "Navn på rammen",
+  "frames.rename": "Gi ramma nytt navn …",
+  "frames.panel": "Navn på ramma",
   "frames.name": "Rammens navn",
   "frames.save": "Lagre",
   "frames.cancel": "Avbryt",
@@ -252,7 +253,7 @@ export default {
     "Bildefiler brukt som bakgrunn zoomer og flyttes med lerretet, men kan ikke velges der. Høyreklikk på en bildefil og velg «Bruk som bakgrunn» for å legge den til.",
   "background.images.none": "Ingen bildefiler er brukt som bakgrunn.",
   "background.image.onCanvas": "På lerretet",
-  "background.image.inFrame": "I rammen «{name}»",
+  "background.image.inFrame": "I ramma «{name}»",
   "background.image.unnamed": "Bildefil {number}",
   "background.detach": "Løs fra bakgrunnen",
   "background.detach.step": "løsning av bildefila fra bakgrunnen",
@@ -264,7 +265,7 @@ export default {
     "«{name}» er ikke en bildefil, så den ble ikke brukt som bakgrunn.",
   "background.close": "Lukk",
   "background.lockedFrame":
-    "Det går ikke: rammen «{name}» er låst. Lås den opp først (høyreklikk på rammen og velg «Lås opp»).",
+    "Det går ikke: ramma «{name}» er låst. Lås den opp først (høyreklikk på ramma og velg «Lås opp»).",
   "background.refused": "Det kunne ikke gjøres.",
   // Panels of fields (docs/adr/0023)
   "panel.close": "Lukk",
@@ -305,10 +306,10 @@ export default {
   // The quick guide (docs/adr/0029). Placeholders in {} are keys, which the
   // program fills in from its keyboard map, or names of buttons and settings.
   "guide.open": "Kort veiledning",
-  "guide.open.description": "Les om lerretet, stier og presentasjon på noen minutter",
+  "guide.open.description": "Les om lerretet, stier, presentasjon og verktøyene",
   "guide.heading": "Kort veiledning",
   "guide.intro":
-    "Galatsa er et lerret uten kanter. Du legger innholdet der du vil, og lager en sti av bilder. Når du presenterer, flyr kameraet fra bilde til bilde langs stien.",
+    "Galatsa er et lerret uten kanter. Du legger innholdet der du vil, og lager en sti av bilder. Når du presenterer, flyr kameraet fra bilde til bilde langs stien. De tre første delene er det grunnleggende. Resten forteller om verktøyene, og kan leses når du trenger dem.",
   "guide.close": "Lukk",
   "guide.canvas": "Lerretet",
   "guide.canvas.navigation.mouse":
@@ -333,8 +334,6 @@ export default {
     "Former: velg en form i verktøylinja, og dra på lerretet for å tegne den.",
   "guide.canvas.images":
     "Bildefiler: trykk «Sett inn fra fil» i verktøylinja, dra fila inn på lerretet, eller lim inn med {paste}.",
-  "guide.canvas.slides":
-    "PowerPoint og PDF: sett inn fila på samme måte. Hvert lysbilde eller hver side blir en ramme, og du får en sti gjennom dem. Etterpå får du vite hva som ikke kunne tas med.",
   "guide.canvas.frames":
     "Rammer holder innhold sammen. Velg Ramme ({tool}) og dra rundt det som skal være med. Du kan også høyreklikke på noe du har valgt, og velge «Lag ramme rundt».",
   "guide.canvas.undo": "Angre med {undo}, og gjør om med {redo}.",
@@ -368,7 +367,127 @@ export default {
     "{overview} viser alt innholdet. Trykk en gang til for å komme tilbake.",
   "guide.present.exit":
     "Avslutt med {exit}. I fullskjerm går det første trykket ut av fullskjerm, og det neste avslutter.",
-  // Between keys that do the same thing: "A, B or C".
+  // The parts on the tools (F3-20). Names in {} are buttons and menus, as
+  // the interface names them; the rest are keys.
+  "guide.contents": "Innhold",
+  "guide.advanced": "Hurtig og avansert modus",
+  "guide.advanced.what":
+    "Galatsa har to modus. Hurtigmodus viser de grunnleggende verktøyene, og det er nok til de fleste presentasjoner. Avansert modus viser alle verktøy og innstillinger.",
+  "guide.advanced.switch":
+    "Bytt modus med knappen «{advanced}» ved siden av knappen for {settings} i verktøylinja. Du kan også velge modus under {settings}, eller søke etter den i kommandosøket. Galatsa husker valget.",
+  "guide.advanced.keep":
+    "Det du har satt i avansert modus, blir stående når du går tilbake til hurtigmodus. Bare knappene skjules.",
+  "guide.advanced.insert":
+    "Det du setter inn sjeldnere, som tabeller, grafer og filer, ligger i menyen «{insert}» i verktøylinja.",
+  "guide.advanced.more":
+    "Er vinduet smalt, havner det som ikke får plass, i menyen «{more}» ytterst i verktøylinja.",
+  "guide.advanced.panel":
+    "I avansert modus kan du folde sammen delene av egenskapspanelet. Klikk på en overskrift for å folde den sammen eller ut igjen.",
+  "guide.advanced.transparency":
+    "I avansert modus har fargevelgeren en glider for gjennomsiktighet.",
+  "guide.tables": "Tabeller og grafer",
+  "guide.tables.insert":
+    "Tabell: velg «{table}» i menyen «{insert}», og dra en boks på lerretet. Du får en tabell med tre rader og tre kolonner.",
+  "guide.tables.type":
+    "Dobbeltklikk i en celle og skriv. {tab} går til neste celle. I den siste cella lager {tab} en ny rad.",
+  "guide.tables.rows":
+    "Høyreklikk i en celle for å sette inn eller slette rader og kolonner. «{headerRow}» slår du på i egenskapspanelet.",
+  "guide.tables.paste":
+    "Kopier celler i et regneark, og lim dem inn i en celle: tabellen vokser når det trengs. Limer du dem inn på et tomt sted, blir de en ny tabell. En CSV-fil blir også en tabell når du setter den inn.",
+  "guide.tables.merge":
+    "I avansert modus kan du slå sammen celler: dra over cellene, høyreklikk og velg «{merge}». «{split}» deler dem igjen.",
+  "guide.tables.chart":
+    "Graf: velg «{chart}» i menyen «{insert}», og dra en boks. Under «{kind}» i egenskapspanelet velger du søyler, linjer eller kake.",
+  "guide.tables.sheet":
+    "Tallene skriver du i «{sheet}» under egenskapspanelet. Der kan du også lime inn tall fra et regneark, eller velge «{csv}».",
+  "guide.tables.fromTable":
+    "Har du en tabell med tall, høyreklikk på den og velg «{fromTable}». Grafen får en kopi av tallene, og endres ikke når tabellen endres.",
+  "guide.drawing": "Bildefiler, former og tegning",
+  "guide.drawing.adjust":
+    "Velg en bildefil for å endre lysstyrke, kontrast og farger, eller for å gi den en maske, for eksempel en sirkel. Det gjør du i egenskapspanelet. I hurtigmodus finner du svart-hvitt og de runde maskene, i avansert modus alt. «{reset}» setter alt tilbake. Selve fila blir aldri endret.",
+  "guide.drawing.crop":
+    "«{crop}» ({tool}) velger hvilken del av bildefila som vises. Hold {shift} for å beholde forholdet mellom bredde og høyde, og dra i bildefila for å flytte den under utsnittet.",
+  "guide.drawing.shapes":
+    "I avansert modus er formene samlet bak én knapp, som viser den du brukte sist. Pila ved siden av viser alle formene, også blokkpil, stjerne, mangekant, parallellogram, kryss og sky.",
+  "guide.drawing.pen":
+    "Frie former (avansert modus): velg «{pen}» ({tool}). Klikk for et hjørne, og dra for en kurve. Klikk på det første punktet for å lukke formen.",
+  "guide.drawing.points":
+    "Med «{points}» ({tool}) flytter du punktene i en form. Klikk på en kant for å legge til et punkt. Du kan også dobbeltklikke på en fri form. Brukt på en annen form, gjør verktøyet den om til en fri form først.",
+  "guide.drawing.connect":
+    "Linjer og piler kan festes til elementer: slipp enden på et element, så følger linja med når elementet flyttes. Hold {mod} når du slipper, hvis enden ikke skal festes.",
+  "guide.drawing.elbow":
+    "«{elbow}» ({tool}) i avansert modus går i rette vinkler mellom to elementer.",
+  "guide.drawing.freehand":
+    "Tegn for hånd med «{pen}» ({penKey}), «{highlighter}» ({highlighterKey}) og «{eraser}» ({eraserKey}). De ligger bak samme knapp i verktøylinja. Farge og bredde velger du i panelet «{panel}» til høyre. Viskelæret fjerner hele strøk.",
+  "guide.drawing.pressure":
+    "Med en penn på et tegnebrett blir streken tykkere når du trykker hardere. Da flytter en finger lerretet i stedet for å tegne.",
+  "guide.text": "Tekst, skrifter og farger",
+  "guide.text.styles":
+    "Tekststiler: velg en tekst og trykk «{editStyle}» i egenskapspanelet. Da åpnes «{panel}». Endrer du en stil der, endres alle tekster som bruker den.",
+  "guide.text.newStyle":
+    "I avansert modus kan du lage egne stiler der med «{newStyle}», og gi dem navn.",
+  "guide.text.paragraphs":
+    "Hvert avsnitt kan ha sin egen stil. Sett markøren i avsnittet, og velg stil i verktøylinja over teksten.",
+  "guide.text.format":
+    "Mens du skriver, gir {underline} understreking. Høyreklikk i teksten for stil, fet, kursiv, understreking, lister og lenke.",
+  "guide.text.links":
+    "Lenker: marker noen ord mens du skriver, og trykk {link}. Skriv en nettadresse, eller velg et bilde i presentasjonen. Når du presenterer, går et klikk på lenka dit.",
+  "guide.text.linkElements":
+    "Også en form eller en bildefil kan være en lenke: høyreklikk på den og velg «{linkMenu}».",
+  "guide.text.fonts":
+    "Egne skrifter: dra en skriftfil (TTF, OTF eller WOFF) inn på lerretet. Skriften følger med presentasjonen, og står først i skriftvelgeren. I avansert modus finner du også «{addFont}» i «{panel}».",
+  "guide.text.fontFiles":
+    "«{files}» under {export} viser skriftene, hvor de brukes, og lisensen deres. Sjekk lisensen før du deler en presentasjon med en skrift du har kjøpt.",
+  "guide.text.palette":
+    "En farge du velger fra paletten, følger paletten: endrer du palettfargen, endres alt som bruker den. «{detach}» i fargevelgeren gjør den til en vanlig farge.",
+  "guide.text.patterns":
+    "I avansert modus kan du velge «{pattern}» som fyll i fargevelgeren: striper, prikker, rutenett eller skravur. Streken kan også være stiplet eller prikket.",
+  "guide.layout": "Linjaler og tekststørrelser",
+  "guide.layout.rulers":
+    "I avansert modus står det linjaler langs kanten av lerretet. De viser målene i ramma du ser på.",
+  "guide.layout.guides":
+    "Dra fra en linjal for å lage en hjelpelinje. Elementer fester seg til den, og den følger ramma. Dra den tilbake til linjalen for å fjerne den.",
+  "guide.layout.grid":
+    "Høyreklikk på et tomt sted på lerretet for å slå «{rulers}» av eller på, eller for å slå på «{grid}».",
+  "guide.layout.onScreen":
+    "Velg en tekst, så viser «{onScreen}» i egenskapspanelet hvor stor teksten blir i hvert bilde. Størrelsen står som punkt i PowerPoint.",
+  "guide.layout.textSizes":
+    "I avansert modus viser «{textSizes}» under «{more}» i stipanelet om titler og andre tekster har ulik størrelse i ulike bilder. «{equalize}» gjør dem like.",
+  "guide.media": "Video og lyd",
+  "guide.media.insert":
+    "Sett inn en video eller en lydfil slik du setter inn en bildefil: med «{insertFile}», ved å dra fila inn på lerretet, eller ved å lime den inn.",
+  "guide.media.formats":
+    "MP4-video med H.264 kan spilles nesten overalt. Kan ikke denne maskina spille fila, sier Galatsa fra.",
+  "guide.media.play":
+    "Velg videoen, og velg i egenskapspanelet om den skal starte «{arrival}» eller «{click}». Der kan du også spille den av mens du arbeider.",
+  "guide.media.present":
+    "Når du presenterer, spiller og pauser du med {media} eller med et klikk på videoen. Et klikk på videoen går ikke til neste bilde.",
+  "guide.media.more":
+    "I avansert modus kan du klippe start og slutt, gjenta, endre lydstyrken og velge stillbildet. Der kan du også la lyden spille videre over de neste bildene, som bakgrunnslyd.",
+  "guide.media.beside":
+    "Video gjør presentasjonsfila stor, og hver lagring skriver hele fila på nytt. I «{files}» under {export} kan du velge å legge bildefiler, video, lyd og skrifter i en mappe ved siden av fila. Da går lagring raskt. Galatsa spør også selv når en lagring har tatt lang tid.",
+  "guide.media.copy":
+    "Viktig: ligger mediene i en mappe ved siden av fila, må du kopiere fila og mappa sammen. Kopierer du bare presentasjonsfila, for eksempel til en minnepinne, mangler video og lyd når du skal presentere. «{pack}» lager én fil med alt i, som er trygg å sende og flytte.",
+  "guide.media.missing":
+    "Mangler mappa når du åpner presentasjonen, sier Galatsa hvilke filer som mangler, og viser stillbilder der. Trykk «{pointOut}» for å vise Galatsa hvor mappa er.",
+  "guide.media.browsers":
+    "Mappa ved siden av fila finnes i appen, og i Chrome og Edge. Firefox og Safari lagrer alltid alt i én fil.",
+  "guide.import": "Fra andre programmer",
+  "guide.import.slides":
+    "PowerPoint og PDF: sett inn fila slik du setter inn en bildefil. Hvert lysbilde eller hver side blir en ramme, og du får en sti gjennom dem. Etterpå får du vite hva som ikke kunne tas med.",
+  "guide.import.pptx":
+    "Fra PowerPoint kommer tekst, bildefiler, former, tabeller, farger og notater med. Animasjoner og overganger kommer ikke med. Grafer og SmartArt blir merkede bokser, så du ser hva som manglet.",
+  "guide.import.old":
+    "En eldre PowerPoint-fil (.ppt) må først lagres som .pptx, i PowerPoint eller LibreOffice.",
+  "guide.import.svg":
+    "En SVG-tegning settes inn som bildefil. Høyreklikk på den og velg «{toShapes}», så kan du endre hver del for seg.",
+  "guide.prezi": "Fra Prezi",
+  "guide.prezi.what":
+    "Galatsa kan ikke lese Prezi-filer direkte. Men Prezi kan lagre en presentasjon som PowerPoint-fil («Download PPTX») og som PDF, med et betalt abonnement (PDF krever Plus eller høyere). Begge kan settes inn i Galatsa.",
+  "guide.prezi.order":
+    "Prøv PowerPoint-fila først. Hvert lysbilde blir en ramme, og du får en sti gjennom dem. Ser det ikke riktig ut, prøv PDF-fila: da blir hver side en bildefil i en ramme. Den ser ut som i Prezi, men teksten kan ikke endres.",
+  "guide.share.media":
+    "Video og lyd blir med i HTML-fila. Er de store, legges de i en mappe ved siden av HTML-fila. Da må du sende og flytte hele mappa.",
   "guide.share": "Ta med og del",
   "guide.share.html":
     "{export} gir presentasjonen som én HTML-fil. Den spilles av i en hvilken som helst nettleser, uten Galatsa og uten nett.",
@@ -395,6 +514,7 @@ export default {
   "guide.app.screenName": "Publikums skjerm",
   "guide.app.portable":
     "Den bærbare utgaven kan ligge på en minnepinne. Den har presentasjonene i mappa ved siden av programmet, og lar ingenting ligge igjen på maskina.",
+  // Between keys that do the same thing: "A, B or C".
   "guide.and": ", ",
   "guide.or": " eller ",
   "guide.offer.label": "Tips",
@@ -623,7 +743,7 @@ export default {
     "Valget «Liten» ved eksport gjør bare bildefiler mindre. Video og lyd blir med i full størrelse.",
   "media.packedName": "{name} (én fil)",
   "media.offer":
-    "Lagringa tok {seconds} sekunder. Vil du legge bildefiler, video, lyd og skrifter i en mappe ved siden av fila? Da går lagring raskt, men fila og mappa må flyttes og sendes sammen.",
+    "Lagringen tok {seconds} sekunder. Vil du legge bildefiler, video, lyd og skrifter i en mappe ved siden av fila? Da går lagring raskt, men fila og mappa må flyttes og sendes sammen.",
   "media.offer.yes": "Legg dem i en mappe",
   "media.offer.no": "Nei takk",
   "media.goOn": "Fortsett uten dem",
@@ -639,9 +759,9 @@ export default {
     "{count, plural, =0 {brukes ikke} one {brukt i # element} other {brukt i # elementer}}",
   "assets.fontLicense": "Lisens",
   "assets.fontNoLicense": "Skriftfila sier ikke noe om lisensen.",
-  "assets.fontRemove": "Fjern skrifta",
+  "assets.fontRemove": "Fjern skriften",
   "fonts.missing":
-    "Tekst i presentasjonen bruker en skrift som presentasjonen ikke har. Den vises med Noto Sans og er merket med rød strek. Legg til skrifta i avansert modus (Tekststiler, «Legg til skrift …»).",
+    "Tekst i presentasjonen bruker en skrift som presentasjonen ikke har. Den vises med Noto Sans og er merket med rød strek. Legg til skriften i avansert modus (Tekststiler, «Legg til skrift …»).",
   "fonts.missingNamed":
-    "Skrifta «{name}» mangler eller kan ikke leses. Tekst i den vises med Noto Sans og er merket med rød strek.",
+    "Skriften «{name}» mangler eller kan ikke leses. Tekst i den vises med Noto Sans og er merket med rød strek.",
 };

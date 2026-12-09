@@ -110,6 +110,7 @@ export default {
   "key.right": "Right arrow",
   "key.up": "Up arrow",
   "key.down": "Down arrow",
+  "key.tab": "Tab",
   "open.heading": "Open another presentation?",
   "open.detail":
     "This presentation has changes that are not saved to a file. Save it as a file first if you want to be able to open it again later.",
@@ -308,11 +309,10 @@ export default {
   // The quick guide (docs/adr/0029). Placeholders in {} are keys, which the
   // program fills in from its keyboard map, or names of buttons and settings.
   "guide.open": "Quick guide",
-  "guide.open.description":
-    "Read about the canvas, paths and presenting in a few minutes",
+  "guide.open.description": "Read about the canvas, paths, presenting and the tools",
   "guide.heading": "Quick guide",
   "guide.intro":
-    "Galatsa is a canvas without edges. You put your content wherever you like, and make a path of slides. When you present, the camera flies from slide to slide along the path.",
+    "Galatsa is a canvas without edges. You put your content wherever you like, and make a path of slides. When you present, the camera flies from slide to slide along the path. The first three parts are the basics. The rest tells of the tools, and can be read when you need them.",
   "guide.close": "Close",
   "guide.canvas": "The canvas",
   "guide.canvas.navigation.mouse":
@@ -337,8 +337,6 @@ export default {
     "Shapes: choose a shape in the toolbar, and drag on the canvas to draw it.",
   "guide.canvas.images":
     "Images: press “Insert from a file” in the toolbar, drag the file onto the canvas, or paste with {paste}.",
-  "guide.canvas.slides":
-    "PowerPoint and PDF: insert the file the same way. Each slide or page becomes a frame, and you get a path through them. Afterwards you are told what could not be brought along.",
   "guide.canvas.frames":
     "Frames hold content together. Choose Frame ({tool}) and drag around what it should hold. You can also right-click something you have selected and choose “Put a frame around”.",
   "guide.canvas.undo": "Undo with {undo}, and redo with {redo}.",
@@ -370,7 +368,126 @@ export default {
     "{overview} shows everything on the canvas. Press it again to come back.",
   "guide.present.exit":
     "End with {exit}. In full screen, the first press leaves full screen, and the next one ends the presentation.",
-  // Between keys that do the same thing: "A, B or C".
+  // The parts on the tools (F3-20). Names in {} are buttons and menus, as
+  // the interface names them; the rest are keys.
+  "guide.contents": "Contents",
+  "guide.advanced": "Quick and advanced mode",
+  "guide.advanced.what":
+    "Galatsa has two modes. Quick mode shows the basic tools, which is enough for most presentations. Advanced mode shows every tool and setting.",
+  "guide.advanced.switch":
+    "Change the mode with the button “{advanced}” beside the button for {settings} in the toolbar. You can also choose it in {settings}, or search for it in the command search. Galatsa remembers your choice.",
+  "guide.advanced.keep":
+    "What you set in advanced mode stays when you go back to quick mode. Only the buttons are hidden.",
+  "guide.advanced.insert":
+    "What you insert less often, such as tables, charts and files, is in the menu “{insert}” in the toolbar.",
+  "guide.advanced.more":
+    "When the window is narrow, what does not fit goes into the menu “{more}” at the end of the toolbar.",
+  "guide.advanced.panel":
+    "In advanced mode you can fold the parts of the properties panel. Click a heading to fold it or open it again.",
+  "guide.advanced.transparency":
+    "In advanced mode the colour picker has a slider for transparency.",
+  "guide.tables": "Tables and charts",
+  "guide.tables.insert":
+    "Table: choose “{table}” in the menu “{insert}”, and drag a box on the canvas. You get a table of three rows and three columns.",
+  "guide.tables.type":
+    "Double-click a cell and type. {tab} goes to the next cell. In the last cell, {tab} makes a new row.",
+  "guide.tables.rows":
+    "Right-click a cell to insert or delete rows and columns. Turn on “{headerRow}” in the properties panel.",
+  "guide.tables.paste":
+    "Copy cells in a spreadsheet, and paste them into a cell: the table grows as needed. Pasted on an empty place, they become a new table. A CSV file becomes a table too when you insert it.",
+  "guide.tables.merge":
+    "In advanced mode you can merge cells: drag over the cells, right-click and choose “{merge}”. “{split}” splits them again.",
+  "guide.tables.chart":
+    "Chart: choose “{chart}” in the menu “{insert}”, and drag a box. Under “{kind}” in the properties panel you choose bars, lines or a pie.",
+  "guide.tables.sheet":
+    "Type the numbers in the “{sheet}” under the properties panel. There you can also paste numbers from a spreadsheet, or choose “{csv}”.",
+  "guide.tables.fromTable":
+    "If you have a table of numbers, right-click it and choose “{fromTable}”. The chart gets a copy of the numbers, and does not change when the table changes.",
+  "guide.drawing": "Images, shapes and drawing",
+  "guide.drawing.adjust":
+    "Select an image to change its brightness, contrast and colours, or to give it a mask, such as a circle. You do it in the properties panel. Quick mode has black and white and the round masks, advanced mode everything. “{reset}” puts it all back. The file itself is never changed.",
+  "guide.drawing.crop": `“{crop}” ({tool}) chooses which part of the image is shown. Hold {shift} to keep the width and height in proportion, and drag the image to move it under the ${AREA}.`,
+  "guide.drawing.shapes":
+    "In advanced mode the shapes are gathered behind one button, which shows the one you used last. The arrow beside it shows every shape, also the block arrow, star, polygon, parallelogram, cross and cloud.",
+  "guide.drawing.pen":
+    "Free shapes (advanced mode): choose “{pen}” ({tool}). Click for a corner, and drag for a curve. Click the first point to close the shape.",
+  "guide.drawing.points":
+    "With “{points}” ({tool}) you move the points of a shape. Click an edge to add a point. You can also double-click a free shape. Used on another shape, the tool first turns it into a free shape.",
+  "guide.drawing.connect":
+    "Lines and arrows can be fastened to elements: let go of the end on an element, and the line follows when the element is moved. Hold {mod} as you let go if the end should not be fastened.",
+  "guide.drawing.elbow":
+    "The “{elbow}” ({tool}) in advanced mode goes at right angles between two elements.",
+  "guide.drawing.freehand":
+    "Draw by hand with “{pen}” ({penKey}), “{highlighter}” ({highlighterKey}) and “{eraser}” ({eraserKey}). They are behind one button in the toolbar. Choose the colour and width in the panel “{panel}” on the right. The eraser removes whole strokes.",
+  "guide.drawing.pressure":
+    "With a pen on a tablet the line gets wider as you press harder. A finger then moves the canvas instead of drawing.",
+  "guide.text": "Text, fonts and colours",
+  "guide.text.styles":
+    "Text styles: select a text and press “{editStyle}” in the properties panel. This opens “{panel}”. Change a style there, and every text that uses it changes.",
+  "guide.text.newStyle":
+    "In advanced mode you can make styles of your own there with “{newStyle}”, and name them.",
+  "guide.text.paragraphs":
+    "Each paragraph can have a style of its own. Put the caret in the paragraph, and choose the style in the toolbar over the text.",
+  "guide.text.format":
+    "While you type, {underline} underlines. Right-click the text for the style, bold, italic, underline, lists and link.",
+  "guide.text.links":
+    "Links: select some words while you type, and press {link}. Write a web address, or choose a slide of the presentation. When you present, a click on the link goes there.",
+  "guide.text.linkElements":
+    "A shape or an image can be a link too: right-click it and choose “{linkMenu}”.",
+  "guide.text.fonts":
+    "Fonts of your own: drag a font file (TTF, OTF or WOFF) onto the canvas. The font goes with the presentation, and comes first in the font list. In advanced mode you also find “{addFont}” in “{panel}”.",
+  "guide.text.fontFiles":
+    "“{files}” under {export} shows the fonts, where they are used, and their licences. Check the licence before you share a presentation with a font you have bought.",
+  "guide.text.palette":
+    "A colour you choose from the palette follows the palette: change the palette colour, and everything that uses it changes. “{detach}” in the colour picker makes it a plain colour.",
+  "guide.text.patterns":
+    "In advanced mode you can choose “{pattern}” as a fill in the colour picker: stripes, dots, a grid or hatching. Lines can also be dashed or dotted.",
+  "guide.layout": "Rulers and text sizes",
+  "guide.layout.rulers":
+    "In advanced mode there are rulers along the edge of the canvas. They measure the frame you are looking at.",
+  "guide.layout.guides":
+    "Drag from a ruler to make a guide. Elements snap to it, and it follows its frame. Drag it back onto the ruler to remove it.",
+  "guide.layout.grid":
+    "Right-click an empty place on the canvas to turn “{rulers}” off or on, or to turn on the “{grid}”.",
+  "guide.layout.onScreen":
+    "Select a text, and “{onScreen}” in the properties panel shows how large it is in each slide, as points in PowerPoint.",
+  "guide.layout.textSizes":
+    "In advanced mode, “{textSizes}” under “{more}” in the path panel shows whether titles and other texts have different sizes in different slides. “{equalize}” makes them equal.",
+  "guide.media": "Video and sound",
+  "guide.media.insert":
+    "Insert a video or a sound file the way you insert an image: with “{insertFile}”, by dragging the file onto the canvas, or by pasting it.",
+  "guide.media.formats":
+    "MP4 video with H.264 plays almost everywhere. If this machine cannot play the file, Galatsa tells you.",
+  "guide.media.play":
+    "Select the video, and choose in the properties panel whether it starts “{arrival}” or “{click}”. There you can also play it while you work.",
+  "guide.media.present":
+    "When you present, {media} or a click on the video plays and pauses it. A click on the video does not go to the next slide.",
+  "guide.media.more":
+    "In advanced mode you can trim the start and the end, repeat, change the volume and choose the still picture. There you can also let a sound play on over the next slides, as background sound.",
+  "guide.media.beside":
+    "Video makes the presentation file large, and every save writes the whole file again. In “{files}” under {export} you can choose to keep the image files, video, sound and fonts in a folder beside the file. Saving is then quick. Galatsa also asks by itself when a save has taken long.",
+  "guide.media.copy":
+    "Important: when the media are in a folder beside the file, copy the file and the folder together. If you copy only the presentation file, to a USB stick for example, the video and sound are missing when you present. “{pack}” makes one file with everything in it, safe to send and move.",
+  "guide.media.missing":
+    "If the folder is missing when you open the presentation, Galatsa says which files are missing, and shows still pictures in their place. Press “{pointOut}” to show Galatsa where the folder is.",
+  "guide.media.browsers":
+    "The folder beside the file is in the app, and in Chrome and Edge. Firefox and Safari always save everything in one file.",
+  "guide.import": "From other programs",
+  "guide.import.slides":
+    "PowerPoint and PDF: insert the file the way you insert an image. Each slide or page becomes a frame, and you get a path through them. Afterwards you are told what could not be brought along.",
+  "guide.import.pptx":
+    "From PowerPoint come the text, images, shapes, tables, colours and notes. Animations and transitions do not come along. Charts and SmartArt become marked boxes, so you see what was missing.",
+  "guide.import.old":
+    "An older PowerPoint file (.ppt) must first be saved as .pptx, in PowerPoint or LibreOffice.",
+  "guide.import.svg":
+    "An SVG drawing is inserted as an image. Right-click it and choose “{toShapes}”, and you can change each part on its own.",
+  "guide.prezi": "From Prezi",
+  "guide.prezi.what":
+    "Galatsa cannot read Prezi's files directly. But Prezi can save a presentation as a PowerPoint file (“Download PPTX”) and as a PDF, with a paid plan (PDF needs Plus or higher). Both can be inserted into Galatsa.",
+  "guide.prezi.order":
+    "Try the PowerPoint file first. Each slide becomes a frame, and you get a path through them. If it does not look right, try the PDF: each page then becomes an image in a frame. It looks as it did in Prezi, but its text cannot be changed.",
+  "guide.share.media":
+    "Video and sound go into the HTML file. When they are large, they are put in a folder beside the HTML file. Then send and move the whole folder.",
   "guide.share": "Taking it along and sharing it",
   "guide.share.html":
     "{export} gives the presentation as one HTML file. It plays in any browser, without Galatsa and without a network.",
@@ -397,6 +514,7 @@ export default {
   "guide.app.screenName": "The audience's screen",
   "guide.app.portable":
     "The portable edition can be on a memory stick. It keeps the presentations in the folder beside the program, and leaves nothing behind on the machine.",
+  // Between keys that do the same thing: "A, B or C".
   "guide.and": ", ",
   "guide.or": " or ",
   "guide.offer.label": "Tip",

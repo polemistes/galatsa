@@ -29,7 +29,7 @@ export default {
   "notice.skewed": "Skjeve eller speilvendte tekster og bildefiler er rettet opp.",
   "notice.stroke-uneven":
     "Omriss som var tykkere på langs enn på tvers, har fått én tykkelse.",
-  "notice.font": "Skrifta «{font}» er erstattet med en av programmets skrifter.",
+  "notice.font": "Skriften «{font}» er erstattet med en av programmets skrifter.",
   "notice.css": "{count} stilregler kunne ikke brukes.",
   "notice.group-opacity":
     "Gjennomsiktighet på grupper er lagt på hver del, så overlapp kan se annerledes ut.",

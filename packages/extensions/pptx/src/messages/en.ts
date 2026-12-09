@@ -39,9 +39,9 @@ export default {
   "notice.left-out.diagrams":
     "SmartArt graphics in “{name}” were not kept. They are marked boxes with their names (slide {slides}).",
   "notice.left-out.objects":
-    "Embedded objects in “{name}” were inserted as their pictures, or as marked boxes where the file has no picture of them (slide {slides}).",
+    "Embedded objects in “{name}” were inserted as the images that show them, or as marked boxes where the file has no such image (slide {slides}).",
   "notice.left-out.media":
-    "Video and audio in “{name}” were not kept. The picture shown before playing is (slide {slides}).",
+    "Video and sound in “{name}” were not kept. The still picture shown before playing is kept (slide {slides}).",
   "notice.left-out.animations": "Animations in “{name}” were not kept (slide {slides}).",
   "notice.left-out.transitions":
     "The transitions between the slides of “{name}” were not kept (slide {slides}).",
@@ -64,7 +64,7 @@ export default {
   "notice.left-out.table-cut":
     "Tables in “{name}” with more than {limit} cells got only their first rows (slide {slides}).",
   "notice.left-out.picture-fill":
-    "Shapes filled with a picture in “{name}” were inserted without the picture (slide {slides}).",
+    "Shapes filled with an image in “{name}” were inserted without the image (slide {slides}).",
   "notice.left-out.pattern-fill":
     "Patterns in “{name}” were inserted as one colour (slide {slides}).",
   "notice.left-out.gradient-stops":

@@ -48,7 +48,7 @@ export default {
   "notes.clock": "Klokka er",
   "notes.elapsed": "Tid brukt",
   "notes.map": "Kart over lerretet. Klikk for å gå dit.",
-  "notes.reset": "Nullstill tiden",
+  "notes.reset": "Nullstill tida",
   "notes.blocked":
     "Nettleseren åpnet ikke et eget vindu, så notatene vises her. Tillat popup-vinduer for å få dem i et eget vindu.",
   "mirror.heading": "{position}: {name}",

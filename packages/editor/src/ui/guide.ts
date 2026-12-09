@@ -12,9 +12,17 @@
 //   canvas), a modifier with the mouse, and the path panel's Alt and an arrow.
 //
 // A line whose command or tool is not there (its extension is not loaded)
-// is left out, rather than naming a key that does nothing. What moves the
-// canvas and what zooms depends on the user's setting "Navigation" (E25),
-// so the lines for that follow it.
+// is left out, rather than naming a key that does nothing. A tool of
+// advanced mode is named with its key in quick mode too, from the keyboard
+// map of advanced mode: the guide tells what advanced mode has. What moves
+// the canvas and what zooms depends on the user's setting "Navigation"
+// (E25), so the lines for that follow it.
+//
+// After the first three parts, one part for each kind of tool of phase 3
+// (F3-20): advanced mode, tables and charts, images, shapes and drawing,
+// text, fonts and colours, rulers and text sizes, video and sound, other
+// programs and Prezi. They name buttons and menus by the messages that the
+// interface shows, so a renamed button is renamed here too.
 //
 // Plain TypeScript over the editor, tested in Node; GuideDialog.svelte draws it.
 
@@ -25,7 +33,7 @@ import { NAVIGATION } from "../navigation.ts";
 import { SHELL } from "../shell-commands.ts";
 import { NAVIGATION_SETTING } from "../user-settings.ts";
 import { shortcutText } from "./toolbar.ts";
-import type { Platform } from "../keymap.ts";
+import { platformShortcut, type Platform } from "../keymap.ts";
 
 /** One line of the guide: a message, and the keys its placeholders name. */
 export interface GuideLine {
@@ -38,7 +46,21 @@ export interface GuideLine {
 }
 
 export interface GuideSection {
-  readonly id: "canvas" | "paths" | "present" | "share" | "library" | "app";
+  readonly id:
+    | "canvas"
+    | "paths"
+    | "present"
+    | "advanced"
+    | "tables"
+    | "drawing"
+    | "text"
+    | "layout"
+    | "media"
+    | "import"
+    | "prezi"
+    | "share"
+    | "library"
+    | "app";
   readonly heading: string;
   readonly lines: readonly GuideLine[];
 }
@@ -62,6 +84,22 @@ const IDS = {
   undo: "galatsa.basics/undo",
   redo: "galatsa.basics/redo",
   paste: "galatsa.basics/paste",
+  table: "galatsa.table/table",
+  chart: "galatsa.chart/chart",
+  fromTable: "galatsa.chart/from-table",
+  image: "galatsa.image/crop-tool",
+  shapePen: "galatsa.shape/pen",
+  shapePoints: "galatsa.shape/points",
+  elbow: "galatsa.shape/elbow",
+  pen: "galatsa.freehand/pen",
+  highlighter: "galatsa.freehand/highlighter",
+  eraser: "galatsa.freehand/eraser",
+  editStyle: "galatsa.text/edit-style",
+  link: "galatsa.text/link",
+  underline: "galatsa.text/underline",
+  textSizes: "galatsa.routes/toggle-text-sizes",
+  media: "galatsa.media/insert",
+  toShapes: "galatsa.svg/replace",
 } as const;
 
 /** Space held moves the canvas: the editor's own key (`EDITOR_KEYS`, "editor:hand"). */
@@ -72,6 +110,14 @@ const HAND_KEY = "Space";
  */
 const PANEL_MOVE_UP = "Alt+ArrowUp";
 const PANEL_MOVE_DOWN = "Alt+ArrowDown";
+/** Tab goes to the next cell of a table being edited (docs/adr/0048): the table's own key. */
+const TABLE_NEXT_CELL = "Tab";
+/**
+ * Ctrl+K (⌘K) makes a link while a text is edited: the link command's key in
+ * a text (`textShortcuts`, docs/adr/0057), not in the keyboard map, where
+ * the same key opens the command search.
+ */
+const LINK_KEY = "Mod+K";
 
 /**
  * The player's keys the guide names for each action, in the order it names
@@ -83,6 +129,7 @@ const PLAYER_CHOICES: { readonly [action: string]: readonly string[] } = {
   back: ["Backspace", "r"],
   overview: ["o"],
   exit: ["Escape"],
+  media: ["k"],
 };
 
 /** The keys of the player that do `action`, of those the guide names. */
@@ -110,6 +157,27 @@ function shortcutsOf(editor: Editor): Map<ContributionId, Shortcut> {
   return out;
 }
 
+/**
+ * The first shortcut of each command and tool in the keyboard map of
+ * advanced mode, made as the editor makes its map (commands first): for the
+ * tools that quick mode does not have.
+ */
+function advancedShortcutsOf(editor: Editor): Map<ContributionId, Shortcut> {
+  const out = new Map<ContributionId, Shortcut>();
+  const taken = new Set<Shortcut>();
+  const add = (raw: Shortcut, id: ContributionId) => {
+    const key = platformShortcut(raw, editor.platform);
+    if (key === undefined || taken.has(key)) return;
+    taken.add(key);
+    if (!out.has(id)) out.set(id, key);
+  };
+  for (const [shortcut, id] of editor.host.commands.shortcuts("advanced").map)
+    add(shortcut, id);
+  for (const tool of editor.host.tools("advanced"))
+    for (const raw of tool.definition.shortcuts ?? []) add(raw, tool.id);
+  return out;
+}
+
 /** A key of the player or of the editor, as a shortcut `shortcutText` reads. */
 function asShortcut(key: string): string {
   if (key === " " || key === "Space") return " ";
@@ -124,6 +192,7 @@ function asShortcut(key: string): string {
 export function guideModel(editor: Editor, t: (key: string) => string): GuideModel {
   const navigation = editor.settings.get(NAVIGATION_SETTING);
   const shortcuts = shortcutsOf(editor);
+  let advancedShortcuts: Map<ContributionId, Shortcut> | null = null;
   const platform: Platform = editor.platform;
   const mark = (shortcut: string): string =>
     shortcutText(asShortcut(shortcut), platform, (key) => t(key));
@@ -132,6 +201,18 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     const shortcut = shortcuts.get(id);
     return shortcut === undefined ? undefined : [mark(shortcut)];
   };
+  /** The key of a command or tool in this mode, or else in advanced mode. */
+  const anyMode = (id: string): string[] | undefined => {
+    const now = command(id);
+    if (now !== undefined) return now;
+    advancedShortcuts ??= advancedShortcutsOf(editor);
+    const shortcut = advancedShortcuts.get(id);
+    return shortcut === undefined ? undefined : [mark(shortcut)];
+  };
+  /** Whether a command or tool is loaded, in either mode. */
+  const loaded = (id: string): boolean =>
+    editor.host.commands.get(id) !== undefined ||
+    editor.host.tools().some((tool) => tool.id === id);
   const player = (
     action: Exclude<KeyAction, { digit: number }>,
   ): string[] | undefined => {
@@ -220,7 +301,6 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     line("guide.canvas.text", { tool: command(IDS.textTool) }),
     line("guide.canvas.shapes"),
     line("guide.canvas.images", { paste: command(IDS.paste) }),
-    line("guide.canvas.slides"),
     line("guide.canvas.frames", { tool: command(IDS.frameTool) }),
     line("guide.canvas.undo", { undo: command(IDS.undo), redo: command(IDS.redo) }),
     line("guide.canvas.search", { search: command(SHELL.search) }),
@@ -253,10 +333,228 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     line("guide.present.exit", { exit: player("exit") }),
   );
 
+  /**
+   * A line that needs commands or tools of an extension, made only when they
+   * are all loaded (in either mode): its names come from that extension's
+   * messages.
+   */
+  const when = (
+    ids: readonly string[],
+    make: () => GuideLine | null,
+  ): GuideLine | null => (ids.every(loaded) ? make() : null);
+
+  // Advanced mode (F3-02): where the switch is, and what it gives.
+  const insert = t("editor:toolbar.insert");
+  const advanced = lines(
+    line("guide.advanced.what"),
+    line(
+      "guide.advanced.switch",
+      {},
+      { advanced: t("editor:mode.advanced.short"), settings: names.settings },
+    ),
+    line("guide.advanced.keep"),
+    line("guide.advanced.insert", {}, { insert }),
+    line("guide.advanced.more", {}, { more: t("editor:toolbar.more") }),
+    line("guide.advanced.panel"),
+    line("guide.advanced.transparency"),
+  );
+
+  // Tables and charts (F3-06a, F3-06b, F3-07).
+  const tables = lines(
+    when([IDS.table], () =>
+      line("guide.tables.insert", {}, { insert, table: t("galatsa.table:tool") }),
+    ),
+    when([IDS.table], () => line("guide.tables.type", { tab: [mark(TABLE_NEXT_CELL)] })),
+    when([IDS.table], () =>
+      line("guide.tables.rows", {}, { headerRow: t("galatsa.table:header-row") }),
+    ),
+    when([IDS.table], () => line("guide.tables.paste")),
+    when([IDS.table], () =>
+      line(
+        "guide.tables.merge",
+        {},
+        { merge: t("galatsa.table:merge"), split: t("galatsa.table:split") },
+      ),
+    ),
+    when([IDS.chart], () =>
+      line(
+        "guide.tables.chart",
+        {},
+        { insert, chart: t("galatsa.chart:tool"), kind: t("galatsa.chart:kind") },
+      ),
+    ),
+    when([IDS.chart], () =>
+      line(
+        "guide.tables.sheet",
+        {},
+        { sheet: t("galatsa.chart:sheet"), csv: t("galatsa.chart:replace") },
+      ),
+    ),
+    when([IDS.fromTable], () =>
+      line("guide.tables.fromTable", {}, { fromTable: t("galatsa.chart:from-table") }),
+    ),
+  );
+
+  // Images, shapes and drawing (F3-05, F3-03, F3-18, F3-04).
+  const drawing = lines(
+    when([IDS.image], () =>
+      line("guide.drawing.adjust", {}, { reset: t("galatsa.image:reset-adjustments") }),
+    ),
+    when([IDS.image], () =>
+      line(
+        "guide.drawing.crop",
+        { tool: anyMode(IDS.image), shift: [modifier("Shift")] },
+        { crop: t("galatsa.image:crop-tool") },
+      ),
+    ),
+    when([IDS.shapePen], () => line("guide.drawing.shapes")),
+    when([IDS.shapePen], () =>
+      line(
+        "guide.drawing.pen",
+        { tool: anyMode(IDS.shapePen) },
+        { pen: t("galatsa.shape:pen") },
+      ),
+    ),
+    when([IDS.shapePoints], () =>
+      line(
+        "guide.drawing.points",
+        { tool: anyMode(IDS.shapePoints) },
+        { points: t("galatsa.shape:points") },
+      ),
+    ),
+    when([IDS.elbow], () => line("guide.drawing.connect", { mod: [modifier("Mod")] })),
+    when([IDS.elbow], () =>
+      line(
+        "guide.drawing.elbow",
+        { tool: anyMode(IDS.elbow) },
+        { elbow: t("galatsa.shape:kind.elbow") },
+      ),
+    ),
+    when([IDS.pen, IDS.highlighter, IDS.eraser], () =>
+      line(
+        "guide.drawing.freehand",
+        {
+          penKey: anyMode(IDS.pen),
+          highlighterKey: anyMode(IDS.highlighter),
+          eraserKey: anyMode(IDS.eraser),
+        },
+        {
+          pen: t("galatsa.freehand:pen"),
+          highlighter: t("galatsa.freehand:highlighter"),
+          eraser: t("galatsa.freehand:eraser"),
+          panel: t("galatsa.freehand:panel"),
+        },
+      ),
+    ),
+    when([IDS.pen], () => line("guide.drawing.pressure")),
+  );
+
+  // Text, fonts and colours (F3-08, F3-15, F3-16).
+  const files = t("editor:assets.title");
+  const text = lines(
+    when([IDS.editStyle], () =>
+      line(
+        "guide.text.styles",
+        {},
+        {
+          editStyle: t("galatsa.text:edit-style"),
+          panel: t("galatsa.text:styles-panel"),
+        },
+      ),
+    ),
+    when([IDS.editStyle], () =>
+      line("guide.text.newStyle", {}, { newStyle: t("galatsa.text:new-style") }),
+    ),
+    when([IDS.editStyle], () => line("guide.text.paragraphs")),
+    when([IDS.underline], () =>
+      line("guide.text.format", { underline: anyMode(IDS.underline) }),
+    ),
+    when([IDS.link], () => line("guide.text.links", { link: [mark(LINK_KEY)] })),
+    when([IDS.link], () =>
+      line("guide.text.linkElements", {}, { linkMenu: t("galatsa.text:link") }),
+    ),
+    when([IDS.editStyle], () =>
+      line(
+        "guide.text.fonts",
+        {},
+        {
+          addFont: t("galatsa.text:add-font-file"),
+          panel: t("galatsa.text:styles-panel"),
+        },
+      ),
+    ),
+    line("guide.text.fontFiles", {}, { files, export: names.export }),
+    line("guide.text.palette", {}, { detach: t("editor:colors.detach") }),
+    line("guide.text.patterns", {}, { pattern: t("editor:colors.pattern") }),
+  );
+
+  // Rulers and the sizes of text on the screen (F3-13, F3-17).
+  const layout = lines(
+    line("guide.layout.rulers"),
+    line("guide.layout.guides"),
+    line("guide.layout.grid", {}, { rulers: t("editor:rulers"), grid: t("editor:grid") }),
+    when([IDS.textSizes], () =>
+      line("guide.layout.onScreen", {}, { onScreen: t("galatsa.routes:screen-size") }),
+    ),
+    when([IDS.textSizes], () =>
+      line(
+        "guide.layout.textSizes",
+        {},
+        {
+          textSizes: t("galatsa.routes:text-sizes"),
+          more: t("galatsa.routes:more"),
+          equalize: t("galatsa.routes:equalize-text-sizes"),
+        },
+      ),
+    ),
+  );
+
+  // Video and sound (F3-09a, F3-09c, F3-09b), and what to copy along.
+  const media = lines(
+    when([IDS.media], () =>
+      line("guide.media.insert", {}, { insertFile: t("editor:toolbar.insertFile") }),
+    ),
+    when([IDS.media], () => line("guide.media.formats")),
+    when([IDS.media], () =>
+      line(
+        "guide.media.play",
+        {},
+        {
+          arrival: t("galatsa.media:play.arrival"),
+          click: t("galatsa.media:play.click"),
+        },
+      ),
+    ),
+    when([IDS.media], () => line("guide.media.present", { media: player("media") })),
+    when([IDS.media], () => line("guide.media.more")),
+    when([IDS.media], () =>
+      line("guide.media.beside", {}, { files, export: names.export }),
+    ),
+    when([IDS.media], () =>
+      line("guide.media.copy", {}, { pack: t("editor:assets.media.pack") }),
+    ),
+    when([IDS.media], () =>
+      line("guide.media.missing", {}, { pointOut: t("storage:media.pointOut") }),
+    ),
+    when([IDS.media], () => line("guide.media.browsers")),
+  );
+
+  // From other programs (F3-10, F3-11a, F3-11b), and from Prezi (F3-12).
+  const imports = lines(
+    line("guide.import.slides"),
+    line("guide.import.pptx"),
+    line("guide.import.old"),
+    when([IDS.toShapes], () =>
+      line("guide.import.svg", {}, { toShapes: t("galatsa.svg:to-shapes") }),
+    ),
+  );
+  const prezi = lines(line("guide.prezi.what"), line("guide.prezi.order"));
+
   // Taking it along and sharing it, the library, and the desktop app
   // (F2-19): names of the interface, no keys.
   const share = lines(
     line("guide.share.html", {}, { export: names.export }),
+    when([IDS.media], () => line("guide.share.media")),
     line("guide.share.formats"),
     line("guide.share.copy"),
     line("guide.share.file", {}, { save: names.save }),
@@ -281,14 +579,24 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
 
   return {
     navigation,
-    sections: [
-      { id: "canvas", heading: "editor:guide.canvas", lines: canvas },
-      { id: "paths", heading: "editor:guide.paths", lines: paths },
-      { id: "present", heading: "editor:guide.present", lines: present },
-      { id: "share", heading: "editor:guide.share", lines: share },
-      { id: "library", heading: "editor:guide.library", lines: library },
-      { id: "app", heading: "editor:guide.app", lines: app },
-    ],
+    sections: (
+      [
+        { id: "canvas", heading: "editor:guide.canvas", lines: canvas },
+        { id: "paths", heading: "editor:guide.paths", lines: paths },
+        { id: "present", heading: "editor:guide.present", lines: present },
+        { id: "advanced", heading: "editor:guide.advanced", lines: advanced },
+        { id: "tables", heading: "editor:guide.tables", lines: tables },
+        { id: "drawing", heading: "editor:guide.drawing", lines: drawing },
+        { id: "text", heading: "editor:guide.text", lines: text },
+        { id: "layout", heading: "editor:guide.layout", lines: layout },
+        { id: "media", heading: "editor:guide.media", lines: media },
+        { id: "import", heading: "editor:guide.import", lines: imports },
+        { id: "prezi", heading: "editor:guide.prezi", lines: prezi },
+        { id: "share", heading: "editor:guide.share", lines: share },
+        { id: "library", heading: "editor:guide.library", lines: library },
+        { id: "app", heading: "editor:guide.app", lines: app },
+      ] satisfies GuideSection[]
+    ).filter((section) => section.lines.length > 0),
   };
 }
 
