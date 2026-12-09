@@ -19,6 +19,12 @@ export default {
   "notice.stored-missing": "Galatsa no longer has a copy of this presentation.",
   "notice.storage-unavailable":
     "Galatsa cannot use the browser’s storage. Your work is not saved automatically.",
+  "notice.open-cancelled":
+    "Opening “{name}” was cancelled. Nothing of it was kept, and the file is unchanged.",
+  "notice.open-storage-full":
+    "“{name}” could not be opened: there is no room in the storage for its images and media files. The file is unchanged. Free some space and try again.",
+  "notice.open-storage-failed":
+    "“{name}” could not be opened, because Galatsa could not put its images and media files in the storage. The file is unchanged. Try again.",
   "notice.restored-previous-copy":
     "The latest copy Galatsa kept was damaged. Your work was restored from the copy before it, with the changes made since.",
   "notice.changes-lost":
@@ -62,6 +68,12 @@ export default {
     "{count, plural, one {The file was saved without “{name}”, because Galatsa no longer has it, or it was damaged.} other {The file was saved without these files, because Galatsa no longer has them, or they were damaged: {name}.}}",
   "notice.save-out-of-memory":
     "“{name}” could not be saved, because the computer did not have enough memory for it. The file you had is unchanged, and your work is kept in Galatsa. Close other programs and try again.",
+  "notice.save-cancelled":
+    "Saving “{name}” was cancelled. The file you had is unchanged, and your work is kept in Galatsa.",
+  "notice.save-file-system-limit":
+    "“{name}” could not be saved there: the file is 4 GB or larger, and the file system there does not take files that large. USB sticks and memory cards are often formatted as FAT32, which takes files up to 4 GB. The file you had is unchanged. Save it somewhere else, for example on the computer's own disk.",
+  "notice.save-large-file":
+    "“{name}” is 4 GB or larger. USB sticks and memory cards formatted as FAT32 do not take files that large. To move it on a USB stick, the stick must be formatted as exFAT or NTFS.",
   "notice.version-unreadable":
     "This version of the presentation could not be read. It may be damaged. The presentation has not been changed.",
   "notice.version-not-saved":

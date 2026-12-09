@@ -19,22 +19,62 @@ import { FileFormatError } from "./errors.ts";
 // CRC-32 (the zip polynomial 0xEDB88320)
 // ---------------------------------------------------------------------------
 
-const CRC_TABLE = (() => {
-  const table = new Uint32Array(256);
+/** Eight tables for CRC-32 eight bytes at a time ("slicing by 8"). */
+const CRC_TABLES = (() => {
+  const t = new Int32Array(256 * 8);
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
+    t[n] = c;
   }
-  return table;
+  for (let n = 0; n < 256; n++) {
+    let c = t[n]!;
+    for (let k = 1; k < 8; k++) {
+      c = t[c & 0xff]! ^ (c >>> 8);
+      t[k * 256 + n] = c;
+    }
+  }
+  return t;
 })();
 
-export function crc32(data: Uint8Array): number {
-  let crc = 0xffffffff;
-  for (let i = 0; i < data.length; i++) {
-    crc = CRC_TABLE[(crc ^ data[i]!) & 0xff]! ^ (crc >>> 8);
+/**
+ * The zip format's CRC-32 over bytes given a piece at a time, so that an
+ * asset of any size can be checked without reading it whole.
+ */
+export class Crc32 {
+  #crc = -1;
+
+  update(data: Uint8Array): this {
+    const t = CRC_TABLES;
+    let crc = this.#crc;
+    let i = 0;
+    const n = data.length;
+    for (; i + 8 <= n; i += 8) {
+      const lo =
+        crc ^
+        (data[i]! | (data[i + 1]! << 8) | (data[i + 2]! << 16) | (data[i + 3]! << 24));
+      crc =
+        t[1792 + (lo & 0xff)]! ^
+        t[1536 + ((lo >>> 8) & 0xff)]! ^
+        t[1280 + ((lo >>> 16) & 0xff)]! ^
+        t[1024 + (lo >>> 24)]! ^
+        t[768 + data[i + 4]!]! ^
+        t[512 + data[i + 5]!]! ^
+        t[256 + data[i + 6]!]! ^
+        t[data[i + 7]!]!;
+    }
+    for (; i < n; i++) crc = t[(crc ^ data[i]!) & 0xff]! ^ (crc >>> 8);
+    this.#crc = crc;
+    return this;
   }
-  return (crc ^ 0xffffffff) >>> 0;
+
+  value(): number {
+    return (this.#crc ^ -1) >>> 0;
+  }
+}
+
+export function crc32(data: Uint8Array): number {
+  return new Crc32().update(data).value();
 }
 
 // ---------------------------------------------------------------------------
