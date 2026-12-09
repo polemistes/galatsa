@@ -29,7 +29,7 @@ Checked: Info-ZIP's [UnZip](https://infozip.sourceforge.net/UnZip.html) 6.0 (`un
 
 - **A file is never refused for its size.** One over 4 GiB is written with zip64. Telling the user that a USB stick formatted as FAT32 will not take it is part 3's.
 - **A file with too many entries** is first written without the reduced versions of its images (the notice says it would have had too many parts with them), and only then refused; the notice no longer points to keeping media next to the presentation.
-- **Zip64 in another form is "damaged"**, not "needs a newer version": a Galatsa file that another program has rewritten with zip64 of its own does not open. Before, every zip64 file was "needs a newer version", which would now be untrue.
+- **Zip64 in another form is "damaged"**, not "needs a newer version": a Galatsa file that another program has rewritten with zip64 of its own does not open. Before, every zip64 file was "needs a newer version", which would now be untrue. Except where the manifest, at its fixed place right after `mimetype`, asks for a newer reader: then the answer is "needs a newer version", so that a later version can change the archive's form without every released reader calling its files damaged ([0001](0001-document-model-and-file-format.md) section 9.4; added after the review of parts 1–3).
 
 ## Deviations from the order
 

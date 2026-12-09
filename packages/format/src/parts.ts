@@ -29,6 +29,9 @@ import {
   DEFAULT_ZIP_LIMITS,
   openZip,
   openZipFrom,
+  readLeadingEntries,
+  readLeadingEntriesFrom,
+  type LeadingEntry,
   type RandomAccessSource,
   type ZipContents,
   type ZipEntryLocation,
@@ -124,9 +127,53 @@ function wrap<T>(fn: () => T): T {
  * caller can fall back on ydoc.bin.
  */
 export function readParts(bytes: Uint8Array, options: ReadOptions = {}): FileParts {
-  return wrap(() =>
-    partsOf(openZip(bytes, options.limits ?? DEFAULT_ZIP_LIMITS, isKnownEntry), options),
-  );
+  let contents: ZipContents;
+  try {
+    contents = wrap(() =>
+      openZip(bytes, options.limits ?? DEFAULT_ZIP_LIMITS, isKnownEntry),
+    );
+  } catch (error) {
+    throw (
+      newerAtStart(readLeadingEntries(bytes, 2, MAX_LEADING_MANIFEST), options) ?? error
+    );
+  }
+  return wrap(() => partsOf(contents, options));
+}
+
+/**
+ * The most bytes a manifest read from the start of a file may have
+ * (`newerAtStart`): manifests are a few hundred bytes.
+ */
+const MAX_LEADING_MANIFEST = 64 * 1024;
+
+/**
+ * For a file whose archive this reader refuses: the "newer-version" error
+ * if the file begins as every Galatsa file does, with `mimetype` and then
+ * `manifest.json`, both stored, and that manifest asks for a newer reader
+ * (docs/adr/0001-document-model-and-file-format.md, section 9.4). A newer
+ * version may write its archive in a form this one does not know; the user
+ * is then told to get a newer Galatsa, not that the file is damaged. Null
+ * otherwise: the archive's own error stands.
+ */
+function newerAtStart(
+  leading: readonly LeadingEntry[],
+  options: ReadOptions,
+): FileFormatError | null {
+  const [first, second] = leading;
+  if (first === undefined || second === undefined) return null;
+  if (first.name !== ENTRY.mimetype || second.name !== ENTRY.manifest) return null;
+  let manifest: unknown;
+  try {
+    if (fromUtf8(first.bytes) !== MIMETYPE) return null;
+    manifest = JSON.parse(fromUtf8(second.bytes));
+  } catch {
+    return null;
+  }
+  if (!isObject(manifest) || manifest.format !== "galatsa") return null;
+  const needed = manifest.minReaderVersion;
+  const current = (options.migrations ?? MIGRATIONS).current;
+  if (!Number.isSafeInteger(needed) || (needed as number) <= current) return null;
+  return newerVersion(needed as number, current);
 }
 
 /** True for the entries that are located rather than read from a source: stored assets. */
@@ -142,12 +189,23 @@ export async function readPartsFrom(
   source: RandomAccessSource,
   options: ReadOptions = {},
 ): Promise<FileParts> {
-  const contents = await openZipFrom(
-    source,
-    options.limits ?? DEFAULT_ZIP_LIMITS,
-    isKnownEntry,
-    isLocatedEntry,
-  );
+  let contents: ZipContents;
+  try {
+    contents = await openZipFrom(
+      source,
+      options.limits ?? DEFAULT_ZIP_LIMITS,
+      isKnownEntry,
+      isLocatedEntry,
+    );
+  } catch (error) {
+    if (!(error instanceof FileFormatError)) throw error;
+    throw (
+      newerAtStart(
+        await readLeadingEntriesFrom(source, 2, MAX_LEADING_MANIFEST),
+        options,
+      ) ?? error
+    );
+  }
   return wrap(() => partsOf(contents, options));
 }
 

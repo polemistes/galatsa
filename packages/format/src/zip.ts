@@ -1017,6 +1017,84 @@ export function openZipFrom(
   return runOnSource(parseZip(source.size, limits, accept, locate), source);
 }
 
+/** An entry read from its local header alone (`readLeadingEntries`). */
+export interface LeadingEntry {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * The first `count` entries of an archive, read from their local headers at
+ * the start of the file, one after the other, without the directory and
+ * without any of the archive's other checks: for finding the version a file
+ * needs when the rest of it is in a form this reader does not take
+ * (docs/adr/0001-document-model-and-file-format.md, section 9.4). Each must
+ * be stored, not encrypted, with its sizes in its header, at most
+ * `maxBytes`, and its CRC-32 right; the list stops before the first that is
+ * not. Never throws on the file's content.
+ */
+function* parseLeading(
+  size: number,
+  count: number,
+  maxBytes: number,
+): Parse<LeadingEntry[]> {
+  const out: LeadingEntry[] = [];
+  let at = 0;
+  while (out.length < count && at + 30 <= size) {
+    const h = fields(yield [at, at + 30]);
+    const signature = h.u32(0);
+    const flags = h.u16(6);
+    const method = h.u16(8);
+    const crc = h.u32(14);
+    const compressedSize = h.u32(18);
+    const uncompressedSize = h.u32(22);
+    const nameLength = h.u16(26);
+    const extraLength = h.u16(28);
+    if (
+      signature !== SIG_LOCAL ||
+      (flags & 0x9) !== 0 ||
+      method !== 0 ||
+      compressedSize !== uncompressedSize ||
+      compressedSize > maxBytes
+    )
+      break;
+    const start = at + 30 + nameLength + extraLength;
+    if (start + compressedSize > size) break;
+    const name = latin1(yield [at + 30, at + 30 + nameLength], 0, nameLength);
+    const bytes = (yield [start, start + compressedSize]).slice();
+    if (crc32(bytes) !== crc) break;
+    out.push({ name, bytes });
+    at = start + compressedSize;
+  }
+  return out;
+}
+
+/** `parseLeading` over bytes in memory. */
+export function readLeadingEntries(
+  bytes: Uint8Array,
+  count: number,
+  maxBytes: number,
+): LeadingEntry[] {
+  try {
+    return runOnBytes(parseLeading(bytes.length, count, maxBytes), bytes);
+  } catch {
+    return [];
+  }
+}
+
+/** `parseLeading` over a source; errors of the source give an empty list. */
+export async function readLeadingEntriesFrom(
+  source: RandomAccessSource,
+  count: number,
+  maxBytes: number,
+): Promise<LeadingEntry[]> {
+  try {
+    return await runOnSource(parseLeading(source.size, count, maxBytes), source);
+  } catch {
+    return [];
+  }
+}
+
 /** Reads the entries of an archive; throws if any accepted entry is damaged. */
 export function readZip(
   bytes: Uint8Array,
