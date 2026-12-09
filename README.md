@@ -4,11 +4,19 @@ Galatsa is a presentation program built around an infinite canvas. The presenter
 
 What it does today:
 
-- **The canvas.** Text, shapes, image files and frames on one canvas without edges; frames in three styles, colours and gradients, text styles, guides and snapping, undo for everything.
+- **The canvas.** Text, shapes, image files and frames on one canvas without edges; frames in three styles, colours and gradients, guides and snapping, undo for everything.
+- **Quick and advanced mode.** Quick mode shows the basic tools; advanced mode, one button away, shows every tool and setting. What is set in advanced mode stays when quick mode hides the controls.
+- **Tables and charts.** Tables with merged cells, pasted from a spreadsheet or read from a CSV file; bar, line and pie charts with their own data sheet, or made from a table.
+- **Images, shapes and drawing.** Brightness, contrast, colour and masks for image files, without changing the file; free shapes with points and curves, and more shapes; lines and arrows that stay fastened to what they join; freehand drawing, highlighting and erasing, with a pen's pressure.
+- **Text and colours.** Text styles of your own, a style per paragraph, underlining, links to a web address or to a slide, your own fonts carried in the presentation, colours that follow the palette, and patterns and dashed lines.
+- **Measuring.** Rulers, guides dragged out of them, a grid, and how large each text is on the screen in each slide, with a way to make the sizes equal.
+- **Video and sound.** Videos and sounds on the canvas, played when their slide is reached or at a click, trimmed, repeated, or playing on as background sound. Large files are saved and opened in pieces, with no limit but the file system's, and the media can be kept in a folder beside the presentation file so that saving is quick.
+- **From other programs.** PowerPoint files (`.pptx`) and PDF files become frames and a path through them, with a list of what could not be brought along; an SVG drawing can be turned into shapes. A Prezi presentation can come in through its PowerPoint or PDF export.
 - **Paths and presenting.** Paths of slides through the canvas, slides that show elements one at a time, a presentation with free movement and an overview, notes for the presenter in a window of their own, and with two screens in the desktop app the presentation on the other screen by itself.
-- **Taking it along and sharing it.** A presentation as one HTML file that plays in any browser without the program, as PDF, as pictures (PNG, JPG) and as SVG drawings; a copy to share with the image files made smaller.
+- **Taking it along and sharing it.** A presentation as one HTML file that plays in any browser without the program, video included, as PDF, as pictures (PNG, JPG) and as SVG drawings; a copy to share with the image files made smaller.
 - **The library.** A start page with every presentation, templates, folders and tags, a version history for each presentation, reusable elements, and frames taken from one presentation into another.
 - **Anywhere.** The web edition works offline once opened; the desktop app for Linux, Windows and macOS keeps presentations as files and in a library folder, and its portable edition runs from a memory stick and leaves nothing on the machine.
+- **In English and Norwegian**, with a guide in the program (F1) to the canvas, paths, presenting and each tool.
 
 Galatsa has no AI features and needs no account. It is in development; nothing has been released yet. Builds for trying out are on the [releases page](https://github.com/polemistes/galatsa/releases) (marked as pre-releases), and the web edition is at [polemistes.github.io/galatsa](https://polemistes.github.io/galatsa/).
 
