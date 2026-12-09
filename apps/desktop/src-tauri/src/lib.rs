@@ -232,6 +232,62 @@ async fn store_remove(keys: Vec<String>, shared: State<'_, Shared>) -> Result<()
     shared.store.remove(&keys)
 }
 
+/// The key's size in bytes, without reading it; null if absent.
+#[tauri::command]
+async fn store_size(key: String, shared: State<'_, Shared>) -> Result<Option<u64>, String> {
+    shared.store.size(&key)
+}
+
+/// A part of the key's bytes (headers `x-key`, `x-start`, `x-end`); an
+/// error "absent" if there are none.
+#[tauri::command]
+async fn store_read_range(
+    request: Request<'_>,
+    shared: State<'_, Shared>,
+) -> Result<Response, String> {
+    let key = header(&request, "x-key")?;
+    let number = |name: &str| -> Result<u64, String> {
+        header(&request, name)?
+            .parse::<u64>()
+            .map_err(|e| format!("{name}: {e}"))
+    };
+    match shared
+        .store
+        .read_range(&key, number("x-start")?, number("x-end")?)?
+    {
+        Some(bytes) => Ok(Response::new(bytes)),
+        None => Err("absent".into()),
+    }
+}
+
+/// Begins writing a key a piece at a time if it is absent: the write's
+/// number, or null if the key is there (docs/adr/0006, section 3).
+#[tauri::command]
+async fn store_begin(key: String, shared: State<'_, Shared>) -> Result<Option<u64>, String> {
+    shared.store.begin(&key)
+}
+
+/// One piece of a write (header `x-write`: its number; the bytes as the body).
+#[tauri::command]
+async fn store_append(request: Request<'_>, shared: State<'_, Shared>) -> Result<(), String> {
+    let number = header(&request, "x-write")?
+        .parse::<u64>()
+        .map_err(|e| e.to_string())?;
+    shared.store.append(number, &body(&request)?)
+}
+
+/// Ends a write: true if the key was made, false if it was made meanwhile.
+#[tauri::command]
+async fn store_commit(write: u64, shared: State<'_, Shared>) -> Result<bool, String> {
+    shared.store.commit(write)
+}
+
+#[tauri::command]
+async fn store_abort(write: u64, shared: State<'_, Shared>) -> Result<(), String> {
+    shared.store.abort(write);
+    Ok(())
+}
+
 #[tauri::command]
 fn library_folder(shared: State<'_, Shared>) -> String {
     path_text(shared.store.root())
@@ -848,6 +904,12 @@ pub fn run() {
             store_write,
             store_create,
             store_remove,
+            store_size,
+            store_read_range,
+            store_begin,
+            store_append,
+            store_commit,
+            store_abort,
             library_folder,
             pick_open,
             pick_save,

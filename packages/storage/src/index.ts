@@ -11,6 +11,7 @@ export {
   type StorageBackend,
   type StorageErrorKind,
 } from "./backend.ts";
+export { digestBlob, type AssetDigest } from "./digest.ts";
 export {
   encodeCheckpoint,
   encodeCheckpointFile,

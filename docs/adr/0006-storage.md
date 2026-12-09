@@ -54,6 +54,12 @@ interface StorageBackend {
   write(key, bytes): Promise<void>; // atomic replace
   create(key, bytes): Promise<boolean>; // atomic create-if-absent
   remove(keys): Promise<void>;
+  // Content of any size (an asset), docs/adr/0065:
+  createBlob(key, blob): Promise<boolean>; // create-if-absent, read a piece at a time
+  readBlob(key): Promise<Blob | undefined>; // a handle to what is stored
+  size(key): Promise<number | undefined>;
+  readRange(key, start, end): Promise<Uint8Array | undefined>;
+  readonly blobHandles: boolean; // a handle from readBlob is the store's, not a copy
 }
 ```
 
@@ -65,11 +71,11 @@ Keys are short ASCII paths (`[a-z0-9_.-]` segments joined by `/`), so that a fil
 
 Nothing is atomic across keys. The layer orders its writes so that a stop between any two of them leaves only redundant data (section 4.6).
 
-| Backend             | `write`                                                          | `create`                                                                     | Status                      |
-| ------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------- |
-| IndexedDB           | `put` in a read-write transaction, durability `strict`           | `count` and `add` in one read-write transaction                              | Built (`indexedDbBackend`)  |
-| Memory              | a map; can simulate failed, torn and stopped writes              | the same                                                                     | Built (`createMemoryStore`) |
-| Desktop file system | temporary file, flush, rename over the old one, flush the folder | temporary file, then a hard link to the final name, which fails if it exists | Later, with the desktop app |
+| Backend             | `write`                                                          | `create`                                                                                                                                      | Status                                                  |
+| ------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| IndexedDB           | `put` in a read-write transaction, durability `strict`           | `count` and `add` in one read-write transaction (`createBlob`: `add` of the Blob itself, [0065](0065-assets-as-blobs.md))                     | Built (`indexedDbBackend`)                              |
+| Memory              | a map; can simulate failed, torn and stopped writes              | the same; `createBlob` reads in pieces and can be torn or stopped between them                                                                | Built (`createMemoryStore`)                             |
+| Desktop file system | temporary file, flush, rename over the old one, flush the folder | temporary file, then a hard link to the final name, which fails if it exists; `createBlob` writes the temporary file in pieces of 8 MiB first | Built (`desktopBackend`, [0036](0036-desktop-shell.md)) |
 
 The IndexedDB backend asks for `strict` durability, a hint that the browser flushes to disk before the transaction completes, where the browser supports the hint (from memory; the effect was not measured). Browsers may evict a site's storage under pressure; `requestPersistentStorage()` asks the browser to keep it, and the program should call it once the user has a document worth keeping (some browsers ask the user).
 
@@ -83,7 +89,8 @@ The IndexedDB backend opens a new connection when the browser has closed the old
 doc/<slot>/info                 the stored document's description (JSON)
 doc/<slot>/cp/<generation>      checkpoints (framed Galatsa files)
 doc/<slot>/j/<session>-<seq>    journal entries: Yjs updates (framed)
-doc/<slot>/a/<asset id>         asset bytes, by content address
+doc/<slot>/a/<asset id>         asset bytes, by content address (a Blob in IndexedDB)
+doc/<slot>/af/<asset id>        its size and CRC-32, once checked (a frame; 0065)
 doc/<slot>/s/<session>          one record per session that has the document open
 ```
 
@@ -113,11 +120,11 @@ The browser may close or freeze a tab after hiding it, so a session stores at on
 
 ### 4.4 Assets
 
-An asset's bytes are written once, by content address (`create`, so a second copy of the same image costs nothing), when the editor adds it (`session.putAsset(bytes)`, which returns the id the document then describes with `addAsset`). Reading checks the bytes against the id; damaged bytes read as missing. Checkpoints never contain assets. Saving to a file reads the assets the document refers to (0001, section 8.3) and writes them into the file.
+An asset's bytes are written once, by content address (`createBlob`, so a second copy of the same image costs nothing), when the editor adds it (`session.putAsset(blob)`, which returns the id the document then describes with `addAsset`). Since [0065](0065-assets-as-blobs.md) the content is a `Blob` all the way: it is read a piece at a time for its id and CRC-32, stored as a `Blob`, and the stored copy is checked against the id once, a piece at a time; its size and CRC-32 are then kept beside it (`af`). `getAsset` gives a handle to the stored copy without reading it. Checkpoints never contain assets. Saving to a file reads the assets the document refers to (0001, section 8.3), checks each against its id, and writes them into the file; a damaged one is left out, removed from the store, and named in a notice.
 
 Assets are not removed while a slot exists, because undo and recovery can bring back an element that refers to one; they go when the slot is deleted.
 
-A session also keeps in memory the bytes of every asset it has stored, read, or opened from a file. If the store cannot be read, saving to a file uses them (section 6), and assets the store could not take are written to it later.
+A session keeps in memory only what the store has not taken (a full store, an error), as the `Blob` it was given, and writes it to the store later; and, where the store's handles are its own (`blobHandles`: IndexedDB), the handles it has given out, so that saving to a file works while the store cannot be read (section 6). An asset's bytes are in one place: the store, or the session for what the store has not taken.
 
 ### 4.5 The checkpoint protocol and the last good copy
 
@@ -147,14 +154,15 @@ What stays is the newest checkpoint, the one before it (the base, the _last good
 
 ### 4.6 A stop at every point
 
-| The program stops...                        | What is stored                                            | What the next start does                                                                             |
-| ------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| before a journal entry is written           | the entries before it                                     | opens without the last second of changes                                                             |
-| while a journal entry is written            | IndexedDB: nothing of it. A non-atomic store: a cut entry | skips the cut entry (`changes-lost`), as above                                                       |
-| while a checkpoint is created               | the old checkpoints and the whole journal                 | uses the previous checkpoint and the journal (`restored-previous-copy` if a cut checkpoint was left) |
-| between creating a checkpoint and removing  | old checkpoints and entries that are held twice           | uses the newest; the next checkpoint removes the rest                                                |
-| while saving to the user's file             | the store has everything; the file is unchanged           | offers the work; the file opens as before                                                            |
-| before a new slot's checkpoints are written | nothing of the slot, or one checkpoint                    | the session writes a whole checkpoint before any journal entry, once the store takes it              |
+| The program stops...                        | What is stored                                                                                               | What the next start does                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| before a journal entry is written           | the entries before it                                                                                        | opens without the last second of changes                                                             |
+| while a journal entry is written            | IndexedDB: nothing of it. A non-atomic store: a cut entry                                                    | skips the cut entry (`changes-lost`), as above                                                       |
+| while a checkpoint is created               | the old checkpoints and the whole journal                                                                    | uses the previous checkpoint and the journal (`restored-previous-copy` if a cut checkpoint was left) |
+| between creating a checkpoint and removing  | old checkpoints and entries that are held twice                                                              | uses the newest; the next checkpoint removes the rest                                                |
+| while saving to the user's file             | the store has everything; the file is unchanged                                                              | offers the work; the file opens as before                                                            |
+| before a new slot's checkpoints are written | nothing of the slot, or one checkpoint                                                                       | the session writes a whole checkpoint before any journal entry, once the store takes it              |
+| while an asset is stored (`createBlob`)     | IndexedDB: nothing of it (one transaction). The app: a temporary file. The facts (`af`) only after the asset | the app removes temporary files; an asset without facts is checked when next asked for (0065)        |
 
 The memory backend can tear a write at any byte and stop its program, and the tests do so at many positions (section 10).
 
@@ -251,8 +259,8 @@ const result = await storage.open(slot); // a stored document
 session.doc; // the Y.Doc, ready to edit
 session.status;
 session.subscribe(listener); // saving, pending, lastStoredAt, unsavedToFile, downloadedAt, problem
-await session.putAsset(bytes);
-await session.getAsset(id);
+await session.putAsset(blob); // the id; the store keeps its own copy (0065)
+await session.getAsset(id); // a Blob: the store's handle, not read
 await session.saveToFile(target); // { ok: true, notices } | { ok: false, problem }
 await session.close(); // { ok: true } or { ok: false, closed: false, problem }: offer to save as a file
 await storage.discardChanges(slot, file); // opens the file first, then removes the stored copy
@@ -294,7 +302,7 @@ Playwright's WebKit could not run on the development machine (it needs libraries
 7. **The worker needs the bundler.** The worker module is an entry of the package; how it is started (`?worker` in Vite, or `new Worker(new URL(...))`) is up to the program.
 8. **The desktop backend** (phase 2) must meet section 3's guarantees; `checkBackendContract` is ready for it. Concurrent windows of the desktop app are the same as tabs, if the desktop gives them a lock or a heartbeat.
 9. **Work on this thread.** When another tab wrote the newest checkpoint, merging it reads it on the editing thread (about 930 ms for 5000 boxes, measured in Node); and `saveToFile` builds the whole file, with its assets, on the editing thread. Both could move to the worker.
-10. **Assets in memory.** A session keeps the bytes of the assets it has seen, so that saving to a file works without the store. For documents with much media this costs memory; a limit, with the store as the only copy beyond it, may be needed.
+10. **Assets in memory.** Solved by [0065](0065-assets-as-blobs.md): the session holds handles to the store's copies, not bytes. Saving to a file still reads each asset whole, because the file writer takes bytes (0065, known limitations).
 11. **Dropped changes.** Changes that build on a damaged journal entry are dropped from the session's document; they stay in their journal entries only until the next checkpoint. If no running session holds what they build on, they are lost, and the user is told (`changes-incomplete`). `dropPending` works on the whole document and must be narrowed before sync is added (section 4.5).
 12. **Merging two copies with different lineages** (the user opens the same file twice, as two slots) is not done by the layer; each is its own document. `importCopy` (0001, section 9.3) is the way to bring one into the other.
 

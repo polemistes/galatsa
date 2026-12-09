@@ -13,12 +13,7 @@ import { previewSizes } from "@galatsa/renderer";
 import { describe, expect, it } from "vitest";
 import { ensurePreviews, sessionAssetStore, type AssetAccess } from "./assets.ts";
 import { readClipboard } from "./clipboard.ts";
-import {
-  chooseImporter,
-  importSource,
-  MAX_IMPORT_BYTES,
-  type ImportFile,
-} from "./import.ts";
+import { chooseImporter, importSource, type ImportFile } from "./import.ts";
 import { backgroundElements, backgroundName } from "./background.ts";
 import { testEditor } from "./test-support.ts";
 
@@ -35,31 +30,34 @@ function png(width: number, height: number, salt = 0): Uint8Array {
 }
 
 function file(name: string, bytes: Uint8Array, type = ""): ImportFile {
-  return {
-    name,
-    type,
-    size: bytes.length,
-    arrayBuffer: async () => bytes.slice().buffer,
-  };
+  return new File([bytes as Uint8Array<ArrayBuffer>], name, { type });
+}
+
+/** Bytes as the Blob the asset store takes. */
+function blob(bytes: Uint8Array): Blob {
+  return new Blob([bytes as Uint8Array<ArrayBuffer>]);
 }
 
 /** A session stand-in: assets by real SHA-256, previews in memory. */
-function memoryAccess(): AssetAccess & {
-  readonly assets: Map<AssetId, Uint8Array>;
+function memoryAccess(full = false): AssetAccess & {
+  readonly assets: Map<AssetId, Blob>;
   readonly previews: Map<AssetId, AssetPreview[]>;
 } {
-  const assets = new Map<AssetId, Uint8Array>();
+  const assets = new Map<AssetId, Blob>();
   const previews = new Map<AssetId, AssetPreview[]>();
   return {
     assets,
     previews,
-    async putAsset(bytes) {
+    // A full store keeps what it is given in the session only.
+    isStored: () => !full,
+    async putAsset(content) {
       const digest = new Uint8Array(
-        await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
+        await crypto.subtle.digest("SHA-256", await content.arrayBuffer()),
       );
       const id =
         `sha256-${[...digest].map((b) => b.toString(16).padStart(2, "0")).join("")}` as AssetId;
-      assets.set(id, bytes);
+      // The store keeps its own copy.
+      assets.set(id, new Blob([await content.arrayBuffer()]));
       return id;
     },
     getAsset: async (id) => assets.get(id),
@@ -88,8 +86,8 @@ const fakePreviews = async (
     bytes: new Uint8Array([1, 2, 3]),
   }));
 
-function editorWithStore() {
-  const access = memoryAccess();
+function editorWithStore({ full = false } = {}) {
+  const access = memoryAccess(full);
   let made = 0;
   const store = sessionAssetStore(access, async (blob, natural) => {
     made++;
@@ -211,35 +209,39 @@ describe("importing files", () => {
 describe("reduced versions", () => {
   it("are made for images large enough to need them, once", async () => {
     const access = memoryAccess();
-    const id = await access.putAsset(png(4000, 3000));
+    const id = await access.putAsset(blob(png(4000, 3000)));
     let calls = 0;
     const make = async (blob: Blob, natural: { width: number; height: number }) => {
       calls++;
       return fakePreviews(blob, natural);
     };
     const facts = { mediaType: "image/png", width: 4000, height: 3000 };
-    expect(await ensurePreviews(access, id, png(4000, 3000), facts, make)).toBe(true);
-    expect(await ensurePreviews(access, id, png(4000, 3000), facts, make)).toBe(false);
+    expect(await ensurePreviews(access, id, blob(png(4000, 3000)), facts, make)).toBe(
+      true,
+    );
+    expect(await ensurePreviews(access, id, blob(png(4000, 3000)), facts, make)).toBe(
+      false,
+    );
     expect(calls).toBe(1);
     // Small images, other media and unknown sizes get none.
     const small = { mediaType: "image/png", width: 200, height: 100 };
-    expect(await ensurePreviews(access, id, png(1, 1), small, make)).toBe(false);
+    expect(await ensurePreviews(access, id, blob(png(1, 1)), small, make)).toBe(false);
     expect(
       await ensurePreviews(
         access,
         id,
-        png(1, 1),
+        blob(png(1, 1)),
         { mediaType: "video/mp4", width: 4000, height: 3000 },
         make,
       ),
     ).toBe(false);
     expect(
-      await ensurePreviews(access, id, png(1, 1), { mediaType: "image/png" }, make),
+      await ensurePreviews(access, id, blob(png(1, 1)), { mediaType: "image/png" }, make),
     ).toBe(false);
     // A maker that fails costs the versions, nothing else.
-    const other = await access.putAsset(png(5000, 3000));
+    const other = await access.putAsset(blob(png(5000, 3000)));
     expect(
-      await ensurePreviews(access, other, png(1, 1), facts, async () => {
+      await ensurePreviews(access, other, blob(png(1, 1)), facts, async () => {
         throw new Error("cannot decode");
       }),
     ).toBe(false);
@@ -247,46 +249,64 @@ describe("reduced versions", () => {
 });
 
 describe("reading files", () => {
-  it("reads only the first bytes to recognise a file", async () => {
-    let whole = 0;
-    let part = 0;
-    const big: ImportFile = {
-      name: "noname",
-      type: "",
-      size: 10_000_000,
-      arrayBuffer: async () => {
-        whole++;
-        return new ArrayBuffer(10_000_000);
-      },
-      slice: (start, end) => ({
-        arrayBuffer: async () => {
-          part++;
-          return png(1, 1).slice(start, end).buffer;
-        },
-      }),
-    };
-    const head = await importSource(big).head();
-    expect(head.length).toBe(40);
-    expect([whole, part]).toEqual([0, 1]);
+  /** A file that counts how it is read. */
+  class CountingFile extends File {
+    whole = 0;
+    parts = 0;
+    override arrayBuffer(): Promise<ArrayBuffer> {
+      this.whole++;
+      return super.arrayBuffer();
+    }
+    override slice(start?: number, end?: number, type?: string): Blob {
+      this.parts++;
+      return super.slice(start, end, type);
+    }
+  }
+
+  it("reads only the first bytes to recognise a file, and gives it unread as a Blob", async () => {
+    const big = new CountingFile(
+      [png(1, 1) as Uint8Array<ArrayBuffer>, new Uint8Array(100_000)],
+      "noname",
+    );
+    const source = importSource(big);
+    const head = await source.head();
+    expect(head.length).toBe(4096);
+    expect([...head.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    expect([big.whole, big.parts]).toEqual([0, 1]);
+    expect(source.blob()).toBe(big);
+    // A piece at a time, never the whole.
+    let total = 0;
+    for await (const piece of source.chunks()) total += piece.length;
+    expect(total).toBe(big.size);
+    expect(big.whole).toBe(0);
   });
 
-  it("refuses files larger than the limit, unread, with a notice", async () => {
+  it("has no limit on a file's size, and names a file there is no memory for", async () => {
     const { editor } = editorWithStore();
-    let read = 0;
-    const huge: ImportFile = {
-      name: "huge.png",
+    class TooLarge extends File {
+      override arrayBuffer(): Promise<ArrayBuffer> {
+        return Promise.reject(new RangeError("Array buffer allocation failed"));
+      }
+    }
+    const huge = new TooLarge([png(1, 1) as Uint8Array<ArrayBuffer>], "huge.png", {
       type: "image/png",
-      size: MAX_IMPORT_BYTES + 1,
-      arrayBuffer: async () => {
-        read++;
-        return new ArrayBuffer(0);
-      },
-    };
+    });
     expect(await editor.importFiles([huge])).toBe(false);
-    expect(read).toBe(0);
     expect(editor.notice).toEqual({
-      message: "editor:import.tooLarge",
-      values: { name: "huge.png", size: 256 },
+      message: "editor:import.outOfMemory",
+      values: { name: "huge.png" },
+    });
+  });
+
+  it("says when the store is full, naming the file, and inserts it all the same", async () => {
+    const { editor, access } = editorWithStore({ full: true });
+    expect(await editor.importFiles([file("full.png", png(10, 10), "image/png")])).toBe(
+      true,
+    );
+    expect(access.assets.size).toBe(1);
+    expect(editor.notice).toEqual({
+      message: "editor:import.storeFull",
+      values: { name: "full.png" },
     });
   });
 });
@@ -344,7 +364,7 @@ describe("videos and sounds in the store (docs/adr/0064)", () => {
         still: new Blob([new Uint8Array([1])], { type: "image/png" }),
       }),
     );
-    const put = await store.put(new Uint8Array([9, 9, 9]), {
+    const put = await store.put(blob(new Uint8Array([9, 9, 9])), {
       mediaType: "video/mp4",
       width: 1920,
       height: 1080,
@@ -358,7 +378,7 @@ describe("videos and sounds in the store (docs/adr/0064)", () => {
     const none = sessionAssetStore(access, fakePreviews, undefined, async () => ({
       playable: false,
     }));
-    const other = await none.put(new Uint8Array([8]), {
+    const other = await none.put(blob(new Uint8Array([8])), {
       mediaType: "video/webm",
       width: 640,
       height: 360,

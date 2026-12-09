@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The place where the storage layer keeps its working copies: a small key-value
-// store of byte arrays. See docs/adr/0006-storage.md, section 3.
+// store of byte arrays, and of assets of any size, which are read and written a
+// piece at a time. See docs/adr/0006-storage.md, section 3.
 
 /**
  * A key-value store of byte arrays. Keys are short ASCII strings made of
@@ -38,6 +39,30 @@ export interface StorageBackend {
   create(key: string, bytes: Uint8Array): Promise<boolean>;
   /** Removes the keys. Keys that are not there are ignored. */
   remove(keys: readonly string[]): Promise<void>;
+  /**
+   * A handle to what is under `key`, or undefined if there is nothing. Where
+   * `blobHandles` is true, the Blob refers to the stored copy and holding it
+   * costs no memory (IndexedDB keeps it in a file); elsewhere it is built in
+   * memory, a piece at a time, and should be let go of when no longer used.
+   * Its media type is empty.
+   */
+  readBlob(key: string): Promise<Blob | undefined>;
+  /**
+   * Stores the content of `blob` under `key` only if the key is absent, with
+   * the same guarantees as `create`, for content of any size: the blob is
+   * read a piece at a time, never whole into one buffer. Returns false (and
+   * changes nothing) if the key was present.
+   */
+  createBlob(key: string, blob: Blob): Promise<boolean>;
+  /** The number of bytes under `key`, without reading them; undefined if absent. */
+  size(key: string): Promise<number | undefined>;
+  /**
+   * The bytes from `start` up to (not including) `end` under `key`, without
+   * reading the rest; fewer if the value is shorter, undefined if absent.
+   */
+  readRange(key: string, start: number, end: number): Promise<Uint8Array | undefined>;
+  /** True if a Blob from `readBlob` refers to the stored copy (see there). */
+  readonly blobHandles: boolean;
   /** Releases connections. The backend is not used afterwards. */
   close?(): void;
 }

@@ -887,6 +887,7 @@ describe("importing tables", () => {
         chunks: async function* () {
           yield bytes;
         },
+        blob: () => new Blob([bytes]),
       },
       context,
     );
@@ -912,6 +913,7 @@ describe("importing tables", () => {
         chunks: async function* () {
           yield big;
         },
+        blob: () => new Blob([big]),
       },
       context,
     );

@@ -16,7 +16,7 @@ function same(a: Uint8Array | undefined, b: Uint8Array): boolean {
   return true;
 }
 
-function bytes(length: number, seed: number): Uint8Array {
+function bytes(length: number, seed: number): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(length);
   let x = seed >>> 0 || 1;
   for (let i = 0; i < length; i++) {
@@ -105,6 +105,96 @@ export async function checkBackendContract(
   if (!same(await backend.read(k("large")), large))
     fail("a value of 8 MiB is stored whole");
 
+  await checkBlobContract(backend, k);
+
   await backend.remove(await backend.list(prefix));
   if ((await backend.list(prefix)).length !== 0) fail("everything written was removed");
+}
+
+async function blobBytes(blob: Blob | undefined): Promise<Uint8Array | undefined> {
+  return blob === undefined ? undefined : new Uint8Array(await blob.arrayBuffer());
+}
+
+/** The guarantees of the operations on assets of any size (Blobs). */
+async function checkBlobContract(
+  backend: StorageBackend,
+  k: (name: string) => string,
+): Promise<void> {
+  if ((await backend.readBlob(k("blob-missing"))) !== undefined)
+    fail("a missing key reads as no Blob");
+  if ((await backend.size(k("blob-missing"))) !== undefined)
+    fail("a missing key has no size");
+  if ((await backend.readRange(k("blob-missing"), 0, 10)) !== undefined)
+    fail("a missing key has no range");
+
+  const content = bytes(3 * 1024 * 1024 + 17, 21);
+  const blob = new Blob([content]);
+  if (!(await backend.createBlob(k("blob"), blob)))
+    fail("createBlob of an absent key returns true");
+  if (!same(await blobBytes(await backend.readBlob(k("blob"))), content))
+    fail("createBlob then readBlob gives the content back");
+  if (!same(await backend.read(k("blob")), content))
+    fail("createBlob then read gives the content back");
+  if ((await backend.size(k("blob"))) !== content.length)
+    fail("size gives the stored length");
+  const range = await backend.readRange(k("blob"), 1024 * 1024 - 3, 2 * 1024 * 1024 + 5);
+  if (!same(range, content.subarray(1024 * 1024 - 3, 2 * 1024 * 1024 + 5)))
+    fail("readRange gives the bytes of the range");
+  const tail = await backend.readRange(
+    k("blob"),
+    content.length - 4,
+    content.length + 100,
+  );
+  if (!same(tail, content.subarray(content.length - 4)))
+    fail("readRange past the end gives the bytes up to the end");
+
+  if (await backend.createBlob(k("blob"), new Blob([bytes(10, 22)])))
+    fail("createBlob of a present key returns false");
+  if ((await backend.size(k("blob"))) !== content.length)
+    fail("a refused createBlob changes nothing");
+  if (await backend.createBlob(k("a"), new Blob([bytes(10, 23)])))
+    fail("createBlob of a key written with write returns false");
+  if (await backend.create(k("blob"), bytes(10, 24)))
+    fail("create of a key made with createBlob returns false");
+
+  // Bytes written with write or create read as a Blob too (documents stored
+  // before assets were Blobs).
+  const old = bytes(2000, 25);
+  await backend.write(k("old"), old);
+  if (!same(await blobBytes(await backend.readBlob(k("old"))), old))
+    fail("bytes stored with write read as a Blob");
+  if ((await backend.size(k("old"))) !== old.length)
+    fail("size of bytes stored with write");
+  if (!same(await backend.readRange(k("old"), 10, 20), old.subarray(10, 20)))
+    fail("readRange of bytes stored with write");
+
+  const empty = new Blob([]);
+  if (!(await backend.createBlob(k("blob-empty"), empty)))
+    fail("an empty Blob is stored");
+  if ((await backend.size(k("blob-empty"))) !== 0) fail("an empty Blob has size 0");
+
+  // Concurrent createBlob of one key: exactly one wins, whole.
+  const racers = await Promise.all(
+    [26, 27, 28].map((seed) =>
+      backend.createBlob(k("blob-race"), new Blob([bytes(100_000, seed)])),
+    ),
+  );
+  if (racers.filter(Boolean).length !== 1)
+    fail("of concurrent createBlobs exactly one succeeds");
+  const winner = [26, 27, 28][racers.indexOf(true)]!;
+  if (!same(await backend.read(k("blob-race")), bytes(100_000, winner)))
+    fail("the winning createBlob's content is stored");
+
+  // The Blob handed in may be let go of: what is stored is a copy.
+  const handle = await backend.readBlob(k("blob"));
+  await backend.remove([k("blob")]);
+  if ((await backend.readBlob(k("blob"))) !== undefined) fail("remove removes a Blob");
+  if (handle !== undefined) {
+    // A handle read before the key was removed gives the content or fails;
+    // never other bytes. (Chromium and Firefox keep a stored Blob's file
+    // while a page holds it; WebKit does not.)
+    const after = await blobBytes(handle).catch(() => null);
+    if (after !== null && !same(after, content))
+      fail("a handle read before its key was removed gives its content or fails");
+  }
 }

@@ -10,7 +10,15 @@ import { memoryFile } from "./files.ts";
 import { keys } from "./layout.ts";
 import type { StorageSession } from "./session.ts";
 import type { OpenResult } from "./storage.ts";
-import { addBox, machine, nudge, program, settle } from "./test-helpers.ts";
+import {
+  addBox,
+  blobOf,
+  bytesOf,
+  machine,
+  nudge,
+  program,
+  settle,
+} from "./test-helpers.ts";
 
 function opened(result: OpenResult): StorageSession {
   if (!result.ok) throw new Error(`open failed: ${result.problem.code}`);
@@ -102,7 +110,7 @@ describe("storing and reopening", () => {
     const p = program(m);
     const session = await p.storage.create();
     const bytes = new Uint8Array([1, 2, 3, 4, 5]);
-    const id = await session.putAsset(bytes);
+    const id = await session.putAsset(blobOf(bytes));
     const { addAsset, addElement } = await import("@galatsa/core/ydoc");
     addAsset(session.doc, id, { mediaType: "image/png", byteLength: 5 });
     addElement(session.doc, {
@@ -122,11 +130,19 @@ describe("storing and reopening", () => {
     // Opening that file as a new document keeps the asset in the store.
     const p2 = program(m);
     const reopened = opened(await p2.storage.openFile(file));
-    expect([...(await reopened.getAsset(id))!]).toEqual([...bytes]);
+    expect([...(await bytesOf(await reopened.getAsset(id)))!]).toEqual([...bytes]);
     await reopened.close();
-    // A damaged asset in the store is not handed out.
+    // A damaged asset in the store is handed out as it is (handles are not
+    // checked, docs/adr/0006 section 4.4), but never written into a file: it
+    // is left out, named, and removed from the store.
     m.store.data.set(keys.asset(reopened.slot, id), new Uint8Array([9, 9]));
     const fresh = opened(await program(m).storage.open(reopened.slot));
+    expect([...(await bytesOf(await fresh.getAsset(id)))!]).toEqual([9, 9]);
+    const again = memoryFile("again.galatsa");
+    const left = await fresh.saveToFile(again);
+    expect(left.ok && left.notices.map((n) => n.code)).toEqual(["save-assets-left-out"]);
+    expect((await readGalatsaFile(again.bytes!)).assets.has(id)).toBe(false);
+    expect(m.store.data.has(keys.asset(reopened.slot, id))).toBe(false);
     expect(await fresh.getAsset(id)).toBeUndefined();
   });
 });

@@ -795,12 +795,12 @@ test("an image pasted into another document brings its bytes along", async ({ pa
     ).clipboardPaste({ fragment, origin: null, problem: null, text: null, files: [] });
     for (let i = 0; i < 100; i++) await new Promise((r) => setTimeout(r, 20));
     const session = app.state.document!.session as unknown as {
-      getAsset(id: string): Promise<Uint8Array | undefined>;
+      getAsset(id: string): Promise<Blob | undefined>;
     };
     return {
       copied,
       pasted,
-      bytes: (await session.getAsset(asset))?.length ?? 0,
+      bytes: (await session.getAsset(asset))?.size ?? 0,
       versions: (await app.state.document!.session.previewFacts(asset)).length,
       notice: (second as unknown as { notice: unknown }).notice,
     };

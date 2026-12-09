@@ -16,6 +16,11 @@
 #   compared (--ignore-snapshots): they are made on one machine and kept to
 #   it (tests/e2e/README.md, "Pictures"). The traces of failed tests are
 #   kept as an artifact.
+#
+# Started by hand with `measure` set, it runs only the measurement of the
+# browser's store with assets as Blobs in WebKit (docs/adr/0065), on Linux
+# and macOS: a file of 1 GB stored, the page loaded again and the asset read
+# through its handle (tests/e2e/storage-measure.spec.ts).
 
 name: editor-e2e
 
@@ -24,6 +29,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      measure:
+        description: Only the measurement of the store in WebKit (docs/adr/0065)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +45,7 @@ concurrency:
 jobs:
   editor:
     name: editor (Chromium, Firefox, WebKit)
+    if: ${{ !inputs.measure }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -85,6 +96,7 @@ jobs:
 
   all:
     name: all editor tests (Chromium, Firefox, WebKit; for information)
+    if: ${{ !inputs.measure }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     continue-on-error: true
@@ -137,3 +149,42 @@ jobs:
           name: e2e-traces
           path: tests/e2e/test-results/
           retention-days: 7
+
+  measure:
+    name: measurement of the store in WebKit (${{ matrix.os }})
+    if: ${{ inputs.measure }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install WebKit and its system libraries
+        run: pnpm --filter @galatsa/e2e exec playwright install --with-deps webkit
+
+      - name: Make a file of 1 GB
+        run: head -c 1000000000 /dev/urandom > "$RUNNER_TEMP/big.bin"
+
+      - name: Measure
+        env:
+          STORAGE_MEASURE_FILE: ${{ runner.temp }}/big.bin
+          STORAGE_MEASURE_BROWSER: webkit
+        run: pnpm --filter @galatsa/e2e exec playwright test /storage-measure.spec.ts --project=chromium --reporter=line

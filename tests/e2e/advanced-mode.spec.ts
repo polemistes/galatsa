@@ -234,7 +234,7 @@ test.describe("quick and advanced mode", () => {
       });
       const problems = editor.host.load([
         {
-          view: { id: "test.more-tools", version: "0.0.0", api: { major: 1, minor: 25 } },
+          view: { id: "test.more-tools", version: "0.0.0", api: { major: 2, minor: 0 } },
           contributes: {
             tools: [
               ...["table", "chart", "video", "sound"].map((n) =>

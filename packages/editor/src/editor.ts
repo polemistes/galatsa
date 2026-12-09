@@ -116,6 +116,7 @@ import { ContextMenu } from "./context-menu.ts";
 import { pasteTarget, type PasteInput, type PasteTarget } from "./paste-target.ts";
 import { CameraControl } from "./camera-control.ts";
 import { screenToWorld, type ScreenSize } from "./camera.ts";
+import { typed } from "./assets.ts";
 import { assetMediaType, documentAssets } from "./images.ts";
 import {
   detectPlatform,
@@ -184,7 +185,11 @@ export interface EditorOptions {
    * Where importers put the bytes of files that are dropped, pasted or picked
    * (`importFiles`); without it, files are not imported.
    */
-  readonly assetStore?: AssetStore & Pick<ExportAssets, "versions" | "version">;
+  readonly assetStore?: AssetStore &
+    Pick<ExportAssets, "versions" | "version"> & {
+      /** False for an asset the store has not taken (it is full): the import says so. */
+      isStored?(id: AssetId): boolean;
+    };
   /**
    * Brings the bytes of assets a paste refers to into this document's store
    * (from another document of the program, which has them), and resolves to
@@ -393,7 +398,7 @@ export class Editor {
   #focusCanvas: (() => void) | null = null;
   #presenter: Presenter | null = null;
   #presenting: { exit(): void } | null = null;
-  readonly #assetStore: (AssetStore & Pick<ExportAssets, "versions" | "version">) | null;
+  readonly #assetStore: NonNullable<EditorOptions["assetStore"]> | null;
   readonly #adoptAssets: ((ids: readonly AssetId[]) => Promise<AssetId[]>) | null;
   /** Imports still running (`importFiles`, `importBackground`, the imports service). */
   readonly #imports = new ImportRuns(() => this.#emit("import"));
@@ -480,19 +485,19 @@ export class Editor {
       openPanels: new Set(),
       parts: null,
     };
-    // A video's or a sound's file is read when it is first drawn, and made
-    // a Blob of its media type once (docs/adr/0064).
+    // A video's or a sound's file is asked for when it is first drawn: the
+    // store's handle, given its media type without a copy (docs/adr/0064,
+    // docs/adr/0006 section 4.4).
     const mediaUrls = new MediaUrls(async (asset) => {
-      const bytes = await this.#assetStore?.get(asset as AssetId);
-      if (bytes === undefined) return undefined;
-      return new Blob([bytes as Uint8Array<ArrayBuffer>], {
-        type: assetMediaType(doc, asset),
-      });
+      const content = await this.#assetStore?.get(asset as AssetId);
+      if (content === undefined) return undefined;
+      return typed(content, assetMediaType(doc, asset));
     });
     this.viewing = {
       ...(options.images ? { images: options.images } : {}),
       assets: options.assets ?? documentAssets(doc),
-      fontFiles: (asset) => this.#assetStore?.get(asset as AssetId),
+      // A font is read whole: it is parsed and handed to the browser.
+      fontFiles: (asset) => this.assetBytes(asset),
       mediaUrls,
     };
     const mediaListeners = this.#mediaListeners;
@@ -1997,9 +2002,18 @@ export class Editor {
     if (changed) this.thumbnails.setBackground(stored ?? this.#defaultBackground);
   }
 
-  /** The bytes of an asset, from the asset store; undefined where there are none. */
+  /**
+   * The bytes of an asset, from the asset store; undefined where there are
+   * none or they cannot be read (for content that must be parsed whole).
+   */
   async assetBytes(id: string): Promise<Uint8Array | undefined> {
-    return this.#assetStore?.get(id as AssetId);
+    const content = await this.#assetStore?.get(id as AssetId);
+    if (content === undefined) return undefined;
+    try {
+      return new Uint8Array(await content.arrayBuffer());
+    } catch {
+      return undefined;
+    }
   }
 
   /** Whether files can be imported (an asset store was given). */
@@ -2121,6 +2135,7 @@ export class Editor {
         files,
         this.#state.mode,
         this.#importContext(store, run),
+        store.isStored?.bind(store),
       );
     } finally {
       run.finish();
@@ -2167,6 +2182,7 @@ export class Editor {
         [file],
         this.#state.mode,
         this.#importContext(store, run),
+        store.isStored?.bind(store),
       );
     } finally {
       run.finish();
@@ -2345,7 +2361,7 @@ export class Editor {
 
 /** A clipboard file whose bytes can be read. */
 function isImportFile(file: ClipboardFile): file is ClipboardFile & ImportFile {
-  return typeof file.arrayBuffer === "function";
+  return file instanceof Blob;
 }
 
 /** Two presses this close in time (ms) and place (CSS px) are a double click. */

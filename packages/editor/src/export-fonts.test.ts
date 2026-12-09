@@ -146,7 +146,7 @@ describe("the session's reduced versions", () => {
     ];
     const access: AssetAccess = {
       putAsset: () => Promise.resolve(id),
-      getAsset: () => Promise.resolve(new Uint8Array([9])),
+      getAsset: () => Promise.resolve(new Blob([new Uint8Array([9])])),
       putPreviews: () => Promise.resolve(),
       previewFacts: () => Promise.resolve(stored),
       getPreview: (_id, facts) => Promise.resolve(new Uint8Array([facts.width / 256])),

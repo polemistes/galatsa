@@ -40,6 +40,10 @@
 // - media: a video in WebM and one in MP4 imported (docs/adr/0064); which
 //   of them the machine plays is told, and one that plays has its still
 //   picture and plays on the canvas.
+// - pieces: a measurement (docs/adr/0065): 64 MiB written to the store and
+//   read back in calls of 1, 4 and 8 MiB, and written as JSON numbers (as
+//   Tauri's postMessage fallback carries bytes), in MB a second; and an
+//   asset of 64 MiB through the store's Blob operations, checked.
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
@@ -61,6 +65,70 @@ const refused: string[] = [];
 async function report(result: Record<string, unknown>, exit = true): Promise<void> {
   const told = refused.length > 0 ? { ...result, ok: false, refused } : result;
   await invoke("check_report", { result: JSON.stringify(told), exit });
+}
+
+/** How fast pieces of an asset go to the store and back (docs/adr/0065). */
+async function pieces(): Promise<Record<string, unknown>> {
+  const total = 64 * 1024 * 1024;
+  const bytes = new Uint8Array(total);
+  for (let i = 0; i < total; i++) bytes[i] = (i * 31 + (i >> 13)) & 0xff;
+  const blob = new Blob([bytes]);
+  const rate = (count: number, ms: number) => Math.round((count / 1e6 / ms) * 1000);
+  const measured: Record<string, number> = {};
+  const backend = desktopBackend();
+  for (const mib of [1, 4, 8]) {
+    const size = mib * 1024 * 1024;
+    const key = `measure/pieces-${mib}`;
+    let started = performance.now();
+    const write = await invoke<number | null>("store_begin", { key });
+    if (write === null) throw new Error(`${key} is there already`);
+    for (let at = 0; at < total; at += size) {
+      const piece = new Uint8Array(
+        await blob.slice(at, Math.min(total, at + size)).arrayBuffer(),
+      );
+      await invoke("store_append", piece, { headers: { "x-write": String(write) } });
+    }
+    if (!(await invoke<boolean>("store_commit", { write })))
+      throw new Error(`${key} was not made`);
+    measured[`write${mib}MiB`] = rate(total, performance.now() - started);
+    started = performance.now();
+    let same = true;
+    for (let at = 0; at < total; at += size) {
+      const piece = await backend.readRange(key, at, Math.min(total, at + size));
+      if (piece === undefined || piece.length !== Math.min(size, total - at))
+        throw new Error(`${key} read short at ${at}`);
+      if (
+        piece[0] !== bytes[at] ||
+        piece[piece.length - 1] !== bytes[at + piece.length - 1]
+      )
+        same = false;
+    }
+    measured[`read${mib}MiB`] = rate(total, performance.now() - started);
+    if (!same) throw new Error(`${key} read back other bytes`);
+    // As the postMessage fallback carries a body: JSON numbers; 16 MiB.
+    const jsonTotal = 16 * 1024 * 1024;
+    const json = await invoke<number | null>("store_begin", { key: `${key}-json` });
+    if (json === null) throw new Error(`${key}-json is there already`);
+    started = performance.now();
+    for (let at = 0; at < jsonTotal; at += size)
+      await invoke("store_append", Array.from(bytes.subarray(at, at + size)), {
+        headers: { "x-write": String(json) },
+      });
+    measured[`writeJson${mib}MiB`] = rate(jsonTotal, performance.now() - started);
+    await invoke("store_abort", { write: json });
+    await backend.remove([key]);
+  }
+  // The store's own operations, with the piece size the app uses.
+  let started = performance.now();
+  if (!(await backend.createBlob("measure/blob", blob))) throw new Error("not made");
+  const created = rate(total, performance.now() - started);
+  started = performance.now();
+  const back = await backend.readBlob("measure/blob");
+  const read = rate(total, performance.now() - started);
+  const again = new Uint8Array(await back!.arrayBuffer());
+  const whole = again.length === total && again.every((b, i) => b === bytes[i]);
+  await backend.remove(["measure/blob"]);
+  return { ok: whole, mbPerSecond: measured, createBlob: created, readBlob: read };
 }
 
 async function until<T>(get: () => T | null | undefined, ms = 30_000): Promise<T> {
@@ -802,6 +870,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "media":
         await report(await media(app));
+        return;
+      case "pieces":
+        await report(await pieces());
         return;
       case "mode-kept": {
         if (app.state.editor === null) await app.newPresentation();

@@ -412,7 +412,7 @@ describe("saving to a file", () => {
     const m = machine();
     const p1 = program(m);
     const session = await p1.storage.create();
-    const id = await session.putAsset(new Uint8Array([1, 2, 3]));
+    const id = await session.putAsset(new Blob([new Uint8Array([1, 2, 3])]));
     addAsset(session.doc, id, { mediaType: "image/png", byteLength: 3 });
     addElement(session.doc, {
       type: "test.media/image",

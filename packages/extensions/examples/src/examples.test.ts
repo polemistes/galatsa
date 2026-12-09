@@ -44,6 +44,7 @@ import {
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import {
+  blobOf,
   createRecordingDrawContext,
   createTestServices,
 } from "@galatsa/extension-api/testing";
@@ -73,7 +74,7 @@ import { exampleViewExtensions } from "./view.ts";
 // import), which the editor will provide; the examples do not define them.
 const EDITOR = "test.editor";
 const editorExtension = defineEditExtension({
-  view: { id: EDITOR, version: "0.0.0", api: { major: 1, minor: 0 } },
+  view: { id: EDITOR, version: "0.0.0", api: { major: 2, minor: 0 } },
   contributes: {
     commands: [
       defineCommand<{ id: ElementId; x: number; y: number }, void>({
@@ -180,7 +181,8 @@ function fakeStore(): AssetStore & { bytes: Map<string, Uint8Array> } {
   const bytes = new Map<string, Uint8Array>();
   return {
     bytes,
-    async put(data, facts) {
+    async put(content, facts) {
+      const data = new Uint8Array(await content.arrayBuffer());
       let h = 2166136261;
       for (const b of data) h = Math.imul(h ^ b, 16777619) >>> 0;
       const id = `sha256-${h.toString(16).padStart(8, "0").repeat(8)}` as AssetId;
@@ -189,7 +191,8 @@ function fakeStore(): AssetStore & { bytes: Map<string, Uint8Array> } {
       return { id, info };
     },
     async get(id) {
-      return bytes.get(id);
+      const data = bytes.get(id);
+      return data && blobOf(data);
     },
   };
 }
@@ -590,6 +593,7 @@ describe("image", () => {
         chunks: async function* () {
           yield PNG_ASSET_BYTES;
         },
+        blob: () => blobOf(PNG_ASSET_BYTES),
       },
       {
         cancellation: { cancelled: false, onCancel: () => () => {} },
@@ -627,6 +631,7 @@ describe("image", () => {
           size: undefined,
           bytes: async () => PNG_ASSET_BYTES,
           chunks: async function* () {},
+          blob: () => blobOf(PNG_ASSET_BYTES),
         },
         {
           cancellation: { cancelled: true, onCancel: () => () => {} },

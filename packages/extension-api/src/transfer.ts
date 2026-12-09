@@ -20,6 +20,21 @@ import type { MessageValues } from "@galatsa/i18n";
 import type { Control } from "./fields.ts";
 import type { ContributionId, IconRef, Label } from "./ids.ts";
 
+declare global {
+  /**
+   * The part of the File API's Blob (https://w3c.github.io/FileAPI/#blob-section)
+   * the interface uses. Browsers and Node.js both have Blob; this package
+   * names no environment, so it declares the part it needs, which merges with
+   * the environment's own declaration where there is one.
+   */
+  interface Blob {
+    readonly size: number;
+    readonly type: string;
+    arrayBuffer(): Promise<ArrayBuffer>;
+    slice(start?: number, end?: number, contentType?: string): Blob;
+  }
+}
+
 /** A kind of file, for file pickers, drag and drop and "save as". */
 export interface FileType {
   readonly label: Label;
@@ -72,16 +87,23 @@ export interface TransferContext {
 }
 
 /**
- * Where asset bytes live while the program runs (the open file's assets, the
+ * Where assets live while the program runs (the open file's assets, the
  * app's cache). The host provides it.
+ *
+ * Since 2.0 an asset goes in and comes out as a `Blob`, a handle to its
+ * content that the host may keep on disk (docs/adr/0006-storage.md, section
+ * 4.4): a video of a gigabyte is never read whole into memory to be stored,
+ * and is read only by whoever must decode it, when it must. An importer with
+ * bytes it made itself (an image inside a PDF) gives `new Blob([bytes])`.
  */
 export interface AssetStore {
   /**
-   * Stores bytes and returns their asset id (the SHA-256 of the bytes) and a
-   * description. Storing the same bytes twice gives the same id.
+   * Stores the content and returns its asset id (the SHA-256 of the bytes)
+   * and a description. Storing the same content twice gives the same id. The
+   * Blob may be let go of afterwards; the host keeps its own copy.
    */
   put(
-    bytes: Uint8Array,
+    content: Blob,
     facts: Omit<AssetInfo, "byteLength" | "external">,
   ): Promise<{
     readonly id: AssetId;
@@ -94,18 +116,36 @@ export interface AssetStore {
      */
     readonly media?: { readonly playable: boolean };
   }>;
-  get(id: AssetId): Promise<Uint8Array | undefined>;
+  /**
+   * A handle to an asset's content, or undefined if it is missing (since
+   * 2.0 a Blob; its media type may be empty). Read it (`arrayBuffer()`, or a
+   * part with `slice`) only where the content must be decoded.
+   */
+  get(id: AssetId): Promise<Blob | undefined>;
 }
 
-/** A file to import. An importer reads it whole or as a stream, whichever suits it. */
+/**
+ * A file to import. An importer reads it whole or as a stream, whichever
+ * suits it, or hands it on unread (`blob()`, since 2.0).
+ */
 export interface ImportSource {
   readonly name: string;
   /** As the platform reports it; may be missing or wrong, so importers may sniff. */
   readonly mediaType: string | undefined;
   /** In bytes, if known. */
   readonly size: number | undefined;
+  /**
+   * The whole file in one buffer. Rejects with a RangeError when there is no
+   * memory for it (a very large file); the host then tells the user.
+   */
   bytes(): Promise<Uint8Array>;
   chunks(): AsyncIterable<Uint8Array>;
+  /**
+   * Since 2.0. The file as a Blob, read by no one yet: an importer that only
+   * stores the file (a video) gives this to `AssetStore.put`, and reads the
+   * parts it needs with `slice`.
+   */
+  blob(): Blob;
 }
 
 export interface ImportContext extends TransferContext {
@@ -301,8 +341,11 @@ export interface AssetVersion {
  * document refers to.
  */
 export interface ExportAssets {
-  /** The asset's own bytes (the original). */
-  get(id: AssetId): Promise<Uint8Array | undefined>;
+  /**
+   * A handle to the asset's own content (the original; since 2.0 a Blob,
+   * whose media type may be empty).
+   */
+  get(id: AssetId): Promise<Blob | undefined>;
   /**
    * The stored reduced versions of an image, smallest first, without the
    * original (since 1.22). Absent where the host keeps none; empty for an

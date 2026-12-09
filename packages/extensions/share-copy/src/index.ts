@@ -143,7 +143,7 @@ export async function shareCopy(
       missing++;
       continue;
     }
-    bytes.set(id, original);
+    bytes.set(id, new Uint8Array(await original.arrayBuffer()));
     infos[id] = info;
   }
   step(ids.length, ids.length);

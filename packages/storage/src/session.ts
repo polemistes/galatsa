@@ -15,6 +15,7 @@ import {
 import {
   FileFormatError,
   assetIdOf,
+  assetsInUse,
   assetsToWrite,
   normalizePreviews,
   writeGalatsaFile,
@@ -29,7 +30,9 @@ import {
   storePreviews,
   storedPreviewFacts,
 } from "./previews.ts";
+import { storeAsset, type AssetKeys } from "./assets.ts";
 import { StorageError, type StorageBackend } from "./backend.ts";
+import { digestBlob } from "./digest.ts";
 import {
   encodeCheckpointFile,
   frameCheckpoint,
@@ -240,10 +243,11 @@ export interface SessionStart {
   unsavedToFile: boolean;
   /** True if the stored copy should be rewritten soon (it had damage). */
   needsCheckpoint: boolean;
-  /** Asset bytes already in memory (from the file it was opened from). */
-  assets?: ReadonlyMap<AssetId, Uint8Array>;
-  /** Of those, the ones not yet in the store. */
-  unstoredAssets?: ReadonlySet<AssetId>;
+  /**
+   * Assets the store could not take (from the file it was opened from), as
+   * Blobs: written to the store later, and into a file saved meanwhile.
+   */
+  assets?: ReadonlyMap<AssetId, Blob>;
   /** Reduced versions of image assets already in memory (from the file). */
   previews?: ReadonlyMap<AssetId, readonly AssetPreview[]>;
   /** Of those, the assets whose previews are not yet in the store. */
@@ -344,9 +348,17 @@ export class StorageSession {
   #release: () => void = () => {};
   #open: OpenChannel | null;
   #startProblem: Notice | null;
-  /** Asset bytes this session has seen, so a save works when the store does not. */
-  #assets = new Map<AssetId, Uint8Array>();
-  #unstoredAssets = new Set<AssetId>();
+  /**
+   * Assets the store has not taken, as the Blobs they came as: written to the
+   * store later. The only assets the session holds itself.
+   */
+  #unstored = new Map<AssetId, Blob>();
+  /**
+   * Handles to assets in the store, where holding one costs no memory (the
+   * backend's `blobHandles`): so that saving as a file works for them when
+   * the store no longer does.
+   */
+  #handles = new Map<AssetId, Blob>();
   /**
    * Previews this session made or opened from a file. A cache: kept so that a
    * save works when the store does not, and written to the store later if it
@@ -373,8 +385,7 @@ export class StorageSession {
     this.#skipped = start.skipped ?? new Set();
     this.#open = start.channel ?? null;
     this.#startProblem = start.problem ?? null;
-    for (const [assetId, bytes] of start.assets ?? []) this.#assets.set(assetId, bytes);
-    for (const assetId of start.unstoredAssets ?? []) this.#unstoredAssets.add(assetId);
+    for (const [assetId, blob] of start.assets ?? []) this.#unstored.set(assetId, blob);
     for (const [assetId, list] of start.previews ?? []) this.#previews.set(assetId, list);
     for (const assetId of start.unstoredPreviews ?? [])
       this.#unstoredPreviews.add(assetId);
@@ -439,7 +450,7 @@ export class StorageSession {
     if (problem) {
       this.#setStatus({ problem });
       this.#scheduleRetry();
-    } else if (this.#generation === 0 || this.#unstoredAssets.size > 0) {
+    } else if (this.#generation === 0 || this.#unstored.size > 0) {
       this.#scheduleRetry();
     }
   }
@@ -473,37 +484,120 @@ export class StorageSession {
   }
 
   /**
-   * Stores an asset's bytes (an image, a video) and returns its id. The caller
+   * Stores an asset (an image, a video, a font) and returns its id. The caller
    * then describes it in the document (`addAsset`) in the command that uses it.
-   * The bytes are also kept in memory for the session, so that saving to a
-   * file works even if the store cannot be read; if the store cannot take them
-   * now, they are written later.
+   * Its id is computed, and the stored copy checked against it, a piece at a
+   * time; it is never read whole into one buffer. If the store cannot take it
+   * now, the session keeps the Blob as it came, writes it later, and the
+   * status says why (`isStored` tells which). Rejects only if the Blob itself
+   * cannot be read.
    */
-  async putAsset(bytes: Uint8Array): Promise<AssetId> {
-    const id = await assetIdOf(bytes);
-    this.#assets.set(id, bytes);
+  async putAsset(blob: Blob): Promise<AssetId> {
+    const digest = await digestBlob(blob);
+    const id = digest.id;
     try {
-      await this.#ctx.backend.create(keys.asset(this.slot, id), bytes);
+      await storeAsset(this.#ctx.backend, assetKeys(this.slot, id), blob, digest);
+      this.#unstored.delete(id);
+      // The handle from the store, not the Blob given: that may be a part of
+      // a file of the user's, which changes when the file is written over.
+      await this.#keepHandle(id);
     } catch (error) {
-      this.#unstoredAssets.add(id);
+      this.#unstored.set(id, blob);
       this.#fail(error);
     }
     return id;
   }
 
-  /** An asset's bytes, or undefined if they are missing or damaged. */
-  async getAsset(id: AssetId): Promise<Uint8Array | undefined> {
-    let bytes: Uint8Array | undefined;
+  /** False while the asset waits for the store to take it (it is in memory). */
+  isStored(id: AssetId): boolean {
+    return !this.#unstored.has(id);
+  }
+
+  /**
+   * A handle to an asset's content (its media type is empty), or undefined if
+   * it is missing. Not checked against its id: that is done when it comes in
+   * and when it is written to a file (docs/adr/0006, section 4.4).
+   */
+  async getAsset(id: AssetId): Promise<Blob | undefined> {
+    const kept = this.#unstored.get(id) ?? this.#handles.get(id);
+    if (kept !== undefined) return kept;
     try {
-      bytes = await readAsset(this.#ctx.backend, this.slot, id);
+      const blob = await this.#ctx.backend.readBlob(keys.asset(this.slot, id));
+      if (blob !== undefined && this.#ctx.backend.blobHandles)
+        this.#handles.set(id, blob);
+      return blob;
     } catch {
-      bytes = undefined;
+      return undefined;
     }
-    if (bytes) {
-      this.#assets.set(id, bytes);
-      return bytes;
+  }
+
+  /** True if the asset's content is here, without reading it. */
+  async hasAsset(id: AssetId): Promise<boolean> {
+    if (this.#unstored.has(id) || this.#handles.has(id)) return true;
+    try {
+      return (await this.#ctx.backend.size(keys.asset(this.slot, id))) !== undefined;
+    } catch {
+      return false;
     }
-    return this.#assets.get(id);
+  }
+
+  /** Keeps the store's handle to an asset, where holding one costs no memory. */
+  async #keepHandle(id: AssetId): Promise<void> {
+    if (!this.#ctx.backend.blobHandles) return;
+    try {
+      const blob = await this.#ctx.backend.readBlob(keys.asset(this.slot, id));
+      if (blob !== undefined) this.#handles.set(id, blob);
+    } catch {
+      // Read from the store when it is asked for.
+    }
+  }
+
+  /**
+   * An asset's bytes for a file, checked against its id. A copy from the
+   * store that differs is removed from it (it is damaged), and none is
+   * given. Throws a RangeError if there is no memory for the bytes.
+   */
+  /**
+   * An asset's bytes for a file, checked against its id; undefined when it is
+   * missing or damaged. The store may not answer in time (`wait`): then what
+   * the session holds is used.
+   */
+  async #bytesForFile(id: AssetId, wait: number): Promise<Uint8Array | undefined> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const asset = await this.#within(this.getAsset(id), wait).catch(() => undefined);
+      const blob =
+        asset === TIMED_OUT || asset === undefined
+          ? (this.#unstored.get(id) ?? this.#handles.get(id))
+          : asset;
+      if (blob === undefined) return undefined;
+      const bytes = await this.#checkedBytes(id, blob);
+      if (bytes !== "unreadable") return bytes;
+      // A kept handle the store no longer backs (WebKit lets go of a stored
+      // Blob's data when its key is removed): the store is asked once more.
+      if (this.#handles.get(id) !== blob) return undefined;
+      this.#handles.delete(id);
+    }
+    return undefined;
+  }
+
+  async #checkedBytes(
+    id: AssetId,
+    blob: Blob,
+  ): Promise<Uint8Array | undefined | "unreadable"> {
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await blob.arrayBuffer());
+    } catch (error) {
+      if (error instanceof RangeError) throw error;
+      return "unreadable";
+    }
+    if ((await assetIdOf(bytes)) === id) return bytes;
+    this.#handles.delete(id);
+    if (!this.#unstored.delete(id)) {
+      const where = assetKeys(this.slot, id);
+      await this.#ctx.backend.remove([where.facts, where.asset]).catch(() => {});
+    }
+    return undefined;
   }
 
   /**
@@ -625,12 +719,9 @@ export class StorageSession {
       try {
         const assets = new Map<AssetId, Uint8Array>();
         const previewsOf = new Map<AssetId, readonly AssetPreview[]>();
-        for (const id of assetsToWrite(toSnapshot(this.doc))) {
-          const asset = await this.#within(this.getAsset(id), wait).catch(
-            () => undefined,
-          );
-          const bytes =
-            asset === TIMED_OUT || asset === undefined ? this.#assets.get(id) : asset;
+        const snapshot = toSnapshot(this.doc);
+        for (const id of assetsToWrite(snapshot)) {
+          const bytes = await this.#bytesForFile(id, wait);
           if (bytes) assets.set(id, bytes);
           const previews = await this.#within(this.getPreviews(id), wait).catch(
             () => undefined,
@@ -653,6 +744,8 @@ export class StorageSession {
         const written = writeGalatsaFile(this.doc, (id) => assets.get(id), writeOptions);
         bytes = written.bytes;
         notices = fileNotices(written.warnings);
+        const left = leftOutNotice(snapshot, assets);
+        if (left !== null) notices.push(left);
         await target.write(bytes);
       } catch (error) {
         return { ok: false, problem: saveProblem(error, target.name, download) };
@@ -1070,10 +1163,14 @@ export class StorageSession {
   // --- Journal --------------------------------------------------------------
 
   async #storeAssets(): Promise<void> {
-    for (const id of [...this.#unstoredAssets]) {
-      const bytes = this.#assets.get(id);
-      if (bytes) await this.#ctx.backend.create(keys.asset(this.slot, id), bytes);
-      this.#unstoredAssets.delete(id);
+    for (const [id, blob] of [...this.#unstored]) {
+      // Read again: what is stored is what reads now, under its own id.
+      const digest = await digestBlob(blob).catch(() => null);
+      if (digest !== null && digest.id === id) {
+        await storeAsset(this.#ctx.backend, assetKeys(this.slot, id), blob, digest);
+        await this.#keepHandle(id);
+      }
+      this.#unstored.delete(id);
     }
     for (const id of [...this.#unstoredPreviews]) {
       const list = this.#previews.get(id);
@@ -1365,15 +1462,31 @@ export class StorageSession {
   }
 }
 
-/** Reads an asset and checks its bytes against its id. */
-export async function readAsset(
-  backend: StorageBackend,
-  slot: string,
-  id: AssetId,
-): Promise<Uint8Array | undefined> {
-  const bytes = await backend.read(keys.asset(slot, id));
-  if (!bytes) return undefined;
-  return (await assetIdOf(bytes)) === id ? bytes : undefined;
+/** Where an asset of a stored document and its facts are kept. */
+export function assetKeys(slot: string, id: AssetId): AssetKeys {
+  return { asset: keys.asset(slot, id), facts: keys.assetFacts(slot, id) };
+}
+
+/**
+ * The notice for assets that visible content uses and that could not be
+ * written into a file (missing, or damaged in the store), naming them; null
+ * if there are none.
+ */
+export function leftOutNotice(
+  snapshot: DocumentSnapshot,
+  written: ReadonlyMap<AssetId, unknown>,
+): Notice | null {
+  const names: string[] = [];
+  for (const id of assetsInUse(snapshot)) {
+    const info = snapshot.assets[id];
+    if (written.has(id) || info?.external !== undefined) continue;
+    names.push(
+      info?.name !== undefined && info.name !== "" ? info.name : id.slice(0, 15),
+    );
+  }
+  return names.length === 0
+    ? null
+    : notice("save-assets-left-out", { count: names.length, name: names.join(", ") });
 }
 
 /** The notice for a version that could not be kept. */

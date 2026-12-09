@@ -103,12 +103,16 @@ async function imageFilesOf(
       .slice("image/".length)
       .replace("svg+xml", "svg")
       .replace("jpeg", "jpg");
-    files.push({
-      name: `${i18n.t("editor:import.clipboardName", { number: i + 1 })}.${suffix}`,
-      type,
-      size: blob.size,
-      arrayBuffer: () => blob.arrayBuffer(),
-    });
+    // A File over the same content, not a copy.
+    files.push(
+      new File(
+        [blob],
+        `${i18n.t("editor:import.clipboardName", { number: i + 1 })}.${suffix}`,
+        {
+          type,
+        },
+      ),
+    );
   }
   return files;
 }

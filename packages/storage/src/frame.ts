@@ -7,7 +7,7 @@
 //   offset  size  field
 //   0       4     magic "GLST"
 //   4       1     version (1)
-//   5       1     kind (1 = journal entry, 2 = checkpoint)
+//   5       1     kind (1 = journal entry, 2 = checkpoint, 3 = an asset's facts)
 //   6       2     reserved, 0
 //   8       4     header length H (little endian)
 //   12      4     payload length P
@@ -17,7 +17,7 @@
 
 import { crc32 } from "@galatsa/format";
 
-export const FRAME_KIND = { journal: 1, checkpoint: 2 } as const;
+export const FRAME_KIND = { journal: 1, checkpoint: 2, assetFacts: 3 } as const;
 export type FrameKind = (typeof FRAME_KIND)[keyof typeof FRAME_KIND];
 
 const MAGIC = [0x47, 0x4c, 0x53, 0x54];

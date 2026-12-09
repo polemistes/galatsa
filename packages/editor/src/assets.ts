@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The asset store importers put bytes into (docs/adr/0005 section 6.1), over
+// The asset store importers put files into (docs/adr/0005 section 6.1), over
 // the storage session: each file is stored once, by the SHA-256 of its bytes,
 // and an image's reduced versions are made right away, when it is added
 // (docs/adr/0012-images-and-assets.md), so that drawing it never needs the
-// original until it is that large on screen.
+// original until it is that large on screen. Files go in and come out as
+// Blobs (docs/adr/0006-storage.md, section 4.4): a video is never read whole
+// into memory here.
 
 import type { AssetId, AssetInfo } from "@galatsa/core";
 import {
@@ -24,8 +26,9 @@ import {
 
 /** What the editor needs of the storage session for assets. */
 export interface AssetAccess {
-  putAsset(bytes: Uint8Array): Promise<AssetId>;
-  getAsset(id: AssetId): Promise<Uint8Array | undefined>;
+  putAsset(content: Blob): Promise<AssetId>;
+  /** A handle to the content; its media type may be empty. */
+  getAsset(id: AssetId): Promise<Blob | undefined>;
   /** With `replace`, versions of the same size already stored are overwritten. */
   putPreviews(
     id: AssetId,
@@ -34,6 +37,8 @@ export interface AssetAccess {
   ): Promise<void>;
   previewFacts(id: AssetId): Promise<PreviewFacts[]>;
   getPreview(id: AssetId, facts: PreviewFacts): Promise<Uint8Array | undefined>;
+  /** False while the store has not taken the asset (it is full). */
+  isStored?(id: AssetId): boolean;
 }
 
 /** Makes the reduced versions of an image file (the renderer's, by default). */
@@ -79,7 +84,7 @@ export function missingPreviews(
 export async function ensurePreviews(
   access: AssetAccess,
   id: AssetId,
-  bytes: Uint8Array,
+  content: Blob,
   facts: {
     readonly mediaType: string;
     readonly width?: number;
@@ -98,16 +103,21 @@ export async function ensurePreviews(
       const stored = await access.previewFacts(id);
       if (missingPreviews({ width, height }, stored).length === 0) return false;
     }
-    const previews = await make(
-      new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mediaType }),
-      { width, height },
-    );
+    const previews = await make(typed(content, mediaType), { width, height });
     if (previews.length === 0) return false;
     await access.putPreviews(id, previews, { replace });
     return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * The content with its media type, for the browser's decoders and players:
+ * a part of the same Blob, not a copy (the store's handles have none).
+ */
+export function typed(content: Blob, mediaType: string): Blob {
+  return content.type === mediaType ? content : content.slice(0, content.size, mediaType);
 }
 
 /** True for the media types of videos and sounds. */
@@ -132,32 +142,37 @@ export function sessionAssetStore(
   make?: PreviewMaker,
   measure: ImageMeasurer = measureImage,
   probe: MediaProber = probeMedia,
-): AssetStore & Required<Pick<ExportAssets, "versions" | "version" | "reduced">> {
+): AssetStore &
+  Required<Pick<ExportAssets, "versions" | "version" | "reduced">> & {
+    isStored(id: AssetId): boolean;
+  } {
   return {
-    async put(bytes, given) {
-      const id = await access.putAsset(bytes);
+    async put(content, given) {
+      const id = await access.putAsset(content);
+      // The store's handle from here on: the Blob given may be a part of a
+      // file of the user's.
+      const stored = (await access.getAsset(id)) ?? content;
       if (isAvType(given.mediaType))
-        return putMedia(access, id, bytes, given, make, probe);
+        return putMedia(access, id, stored, given, make, probe);
       let facts = given;
       if (
         isImageType(facts.mediaType) &&
         (facts.width === undefined || facts.height === undefined)
       ) {
         try {
-          const size = await measure(
-            new Blob([bytes as Uint8Array<ArrayBuffer>], { type: facts.mediaType }),
-          );
+          const size = await measure(typed(stored, facts.mediaType));
           if (size.width > 0 && size.height > 0)
             facts = { ...facts, width: size.width, height: size.height };
         } catch {
           // Not an image the browser can decode: no size.
         }
       }
-      await ensurePreviews(access, id, bytes, facts, make);
-      const info: AssetInfo = { ...facts, byteLength: bytes.length };
+      await ensurePreviews(access, id, stored, facts, make);
+      const info: AssetInfo = { ...facts, byteLength: stored.size };
       return { id, info };
     },
     get: (id) => access.getAsset(id),
+    isStored: (id) => access.isStored?.(id) ?? true,
     // For exports that carry the reduced versions (the HTML file, F2-03).
     async versions(id) {
       const facts = await access.previewFacts(id);
@@ -166,11 +181,11 @@ export function sessionAssetStore(
     // Smaller copies for sharing (docs/adr/0037-file-size.md): made from the
     // original each time an export asks; nothing is stored.
     async reduced(id, info, level) {
-      const bytes = await access.getAsset(id);
-      if (bytes === undefined) return undefined;
+      const content = await access.getAsset(id);
+      if (content === undefined) return undefined;
       try {
         const made = await reduceImage(
-          new Blob([bytes as Uint8Array<ArrayBuffer>], { type: info.mediaType }),
+          typed(content, info.mediaType),
           info,
           IMAGE_QUALITY_LEVELS[level],
         );
@@ -202,16 +217,14 @@ export function sessionAssetStore(
 async function putMedia(
   access: AssetAccess,
   id: AssetId,
-  bytes: Uint8Array,
+  content: Blob,
   given: Omit<AssetInfo, "byteLength" | "external">,
   make: PreviewMaker = makeImagePreviews,
   probe: MediaProber,
 ): Promise<{ id: AssetId; info: AssetInfo; media: { playable: boolean } }> {
   let probed: MediaProbe = { playable: false };
   try {
-    probed = await probe(
-      new Blob([bytes as Uint8Array<ArrayBuffer>], { type: given.mediaType }),
-    );
+    probed = await probe(typed(content, given.mediaType));
   } catch {
     // Counted as a file this machine does not play.
   }
@@ -235,7 +248,7 @@ async function putMedia(
   }
   return {
     id,
-    info: { ...facts, byteLength: bytes.length },
+    info: { ...facts, byteLength: content.size },
     media: { playable: probed.playable },
   };
 }

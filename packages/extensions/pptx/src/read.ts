@@ -842,7 +842,7 @@ export async function readPptx(
         const data = pkg.bytes(part);
         const facts = data === null ? null : imageFacts(data, part);
         if (data === null || facts === null) return null;
-        return context.assets.put(data, {
+        return context.assets.put(new Blob([data as Uint8Array<ArrayBuffer>]), {
           mediaType: facts.mediaType,
           name: part.slice(part.lastIndexOf("/") + 1),
           ...(facts.width !== undefined

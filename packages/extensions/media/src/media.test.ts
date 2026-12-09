@@ -44,6 +44,7 @@ import {
   mediaFacts,
   mediaSize,
   readMedia,
+  readMediaFacts,
   sniffMedia,
   videoView,
   type MediaModel,
@@ -507,6 +508,64 @@ describe("the headers of real files", () => {
       for (let k = 0; k < 20; k++)
         base[Math.floor(next() * base.length)] = Math.floor(next() * 256);
       expect(() => mediaFacts(base)).not.toThrow();
+    }
+  });
+});
+
+describe("the facts of a file given as a Blob", () => {
+  /** A file that counts the bytes read from it. */
+  class CountingBlob extends Blob {
+    read = { bytes: 0 };
+    override slice(start?: number, end?: number, type?: string): Blob {
+      const piece = super.slice(start, end, type);
+      this.read.bytes += piece.size;
+      return piece;
+    }
+    override arrayBuffer(): Promise<ArrayBuffer> {
+      throw new Error("read whole");
+    }
+  }
+
+  it("are those of its bytes, for each file of the tests", async () => {
+    for (const name of ["clip.webm", "clip.mp4", "tone.mp3", "tone.wav", "tone.ogg"]) {
+      const bytes = fixture(name) as Uint8Array<ArrayBuffer>;
+      expect(await readMediaFacts(new CountingBlob([bytes]))).toEqual(mediaFacts(bytes));
+    }
+    expect(await readMediaFacts(new Blob(["not a media file at all"]))).toBeNull();
+  });
+
+  it("come from the index of an MP4 that has it at the end, reading only headers", async () => {
+    const head = fixture("clip.mp4");
+    // The fixture is the start of the file: "ftyp" (32 bytes), then "moov",
+    // cut where the fixture ends, which the reading takes as it is.
+    expect(new TextDecoder().decode(head.subarray(36, 40))).toBe("moov");
+    const ftyp = head.subarray(0, 32);
+    const moov = head.subarray(32);
+    // 40 MB of picture data before the index, in a box with a 64-bit size.
+    const data = 40_000_000;
+    const mdat = new Uint8Array(16);
+    const view = new DataView(mdat.buffer);
+    view.setUint32(0, 1);
+    mdat.set(new TextEncoder().encode("mdat"), 4);
+    view.setUint32(12, data + 16);
+    const file = new CountingBlob([
+      ftyp as Uint8Array<ArrayBuffer>,
+      mdat,
+      new Uint8Array(data),
+      moov as Uint8Array<ArrayBuffer>,
+    ]);
+    expect(await readMediaFacts(file)).toEqual(mediaFacts(head));
+    expect(file.read.bytes).toBeLessThan(5 * 1024 * 1024);
+  });
+
+  it("never throw, whatever the bytes", async () => {
+    const next = random(5);
+    const heads = [fixture("clip.mp4"), fixture("clip.webm"), fixture("tone.ogg")];
+    for (let i = 0; i < 300; i++) {
+      const base = heads[i % heads.length]!.slice(0, Math.floor(next() * 2000));
+      for (let k = 0; k < 20; k++)
+        base[Math.floor(next() * base.length)] = Math.floor(next() * 256);
+      await expect(readMediaFacts(new Blob([base]))).resolves.not.toThrow();
     }
   });
 });

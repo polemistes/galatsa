@@ -139,3 +139,13 @@ export function addBox(doc: Y.Doc, x = 0, y = 0): string {
 export function nudge(doc: Y.Doc, id: string, dx: number): void {
   moveElement(doc, id, dx, dx / 2);
 }
+
+/** Bytes as a Blob, as an asset is given to the store. */
+export function blobOf(bytes: Uint8Array): Blob {
+  return new Blob([bytes as Uint8Array<ArrayBuffer>]);
+}
+
+/** A Blob's bytes, or undefined (for comparing what the store hands out). */
+export async function bytesOf(blob: Blob | undefined): Promise<Uint8Array | undefined> {
+  return blob === undefined ? undefined : new Uint8Array(await blob.arrayBuffer());
+}

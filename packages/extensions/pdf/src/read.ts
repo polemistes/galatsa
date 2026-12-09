@@ -148,12 +148,15 @@ export async function readPdf(
       }
       throwIfCancelled(context.cancellation);
       const extension = picture.mediaType === "image/png" ? "png" : "jpg";
-      const { id, info } = await context.assets.put(picture.bytes, {
-        mediaType: picture.mediaType,
-        name: `${base}-${number}.${extension}`,
-        width: picture.pixelWidth,
-        height: picture.pixelHeight,
-      });
+      const { id, info } = await context.assets.put(
+        new Blob([picture.bytes as Uint8Array<ArrayBuffer>]),
+        {
+          mediaType: picture.mediaType,
+          name: `${base}-${number}.${extension}`,
+          width: picture.pixelWidth,
+          height: picture.pixelHeight,
+        },
+      );
       const pageLabel = labelOf(labels, number);
       pages.push({
         number,

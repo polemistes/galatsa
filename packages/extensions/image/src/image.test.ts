@@ -28,6 +28,7 @@ import {
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import {
+  blobOf,
   createRecordingDrawContext,
   createTestServices,
 } from "@galatsa/extension-api/testing";
@@ -84,12 +85,16 @@ function memoryAssets(): AssetStore & { readonly stored: Map<AssetId, Uint8Array
   };
   return {
     stored,
-    async put(bytes, facts) {
+    async put(content, facts) {
+      const bytes = new Uint8Array(await content.arrayBuffer());
       const id = hash(bytes);
       stored.set(id, bytes);
       return { id, info: { ...facts, byteLength: bytes.length } as AssetInfo };
     },
-    get: async (id) => stored.get(id),
+    get: async (id) => {
+      const bytes = stored.get(id);
+      return bytes && blobOf(bytes);
+    },
   };
 }
 
@@ -102,6 +107,7 @@ function source(name: string, bytes: Uint8Array, mediaType?: string): ImportSour
     async *chunks() {
       yield bytes;
     },
+    blob: () => blobOf(bytes),
   };
 }
 

@@ -24,6 +24,7 @@ import {
 import type * as Y from "yjs";
 import {
   ensurePreviews,
+  typed,
   missingPreviews,
   type AssetAccess,
   type PreviewMaker,
@@ -73,8 +74,8 @@ export function documentAssets(doc: Y.Doc): SceneAssets {
   return { imageSize: (asset) => sizeOf(describe(doc, asset)) };
 }
 
-/** Where asset bytes are read from (the storage session's `getAsset`). */
-export type AssetReader = (id: AssetId) => Promise<Uint8Array | undefined>;
+/** Where assets are read from (the storage session's `getAsset`), as handles. */
+export type AssetReader = (id: AssetId) => Promise<Blob | undefined>;
 
 /** What is known of an asset's stored versions. */
 interface Known {
@@ -105,7 +106,7 @@ export function assetImages(
   const full: Partial<AssetAccess> =
     typeof access === "function" ? { getAsset: access } : access;
   // Called as a method: the session's methods use their own object.
-  const getAsset = (id: AssetId): Promise<Uint8Array | undefined> => full.getAsset!(id);
+  const getAsset = (id: AssetId): Promise<Blob | undefined> => full.getAsset!(id);
   const known = new Map<string, Known>();
   const asking = new Set<string>();
   const making = new Set<string>();
@@ -134,9 +135,7 @@ export function assetImages(
   const readOriginal = async (asset: string): Promise<Blob | undefined> => {
     if (options.stats) options.stats.originalReads++;
     const data = await getAsset(asset as AssetId);
-    return data === undefined
-      ? undefined
-      : new Blob([data as Uint8Array<ArrayBuffer>], { type: typeOf(asset) });
+    return data === undefined ? undefined : typed(data, typeOf(asset));
   };
   // Reduced versions are made one image at a time, in the background.
   const make = options.makePreviews === undefined ? undefined : options.makePreviews;
@@ -151,12 +150,11 @@ export function assetImages(
         const blob = entry?.original ?? (await readOriginal(asset));
         const size = sizeOf(describe(doc, asset));
         if (blob === undefined || size === undefined) return;
-        const bytes = new Uint8Array(await blob.arrayBuffer());
         const replace = remake.delete(asset);
         const made = await ensurePreviews(
           full as AssetAccess,
           asset as AssetId,
-          bytes,
+          blob,
           { mediaType: blob.type, width: size.w, height: size.h },
           make ?? undefined,
           { replace },

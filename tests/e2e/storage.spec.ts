@@ -127,4 +127,46 @@ test.describe("storage layer", () => {
   test("the checkpoint worker builds the same file", async ({ page }) => {
     expect(await call(page, "worker")).toBe(true);
   });
+
+  test("an asset is stored as a Blob and given back whole after a new start", async ({
+    page,
+  }) => {
+    // Larger than the 4 MiB the store checks a piece at a time.
+    const result = await call<Record<string, boolean>>(page, "blobAssets", 9_000_000);
+    expect(result).toEqual({
+      opened: true,
+      right: true,
+      kept: true,
+      storedAsBlob: true,
+      same: true,
+    });
+  });
+
+  test("measures how fast an asset's id and CRC-32 are computed", async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(120_000);
+    const result = await call<Record<string, number>>(page, "digestSpeed", 128);
+    test.info().annotations.push({ type: "digest", description: JSON.stringify(result) });
+    console.log(`[${browserName}] digest of 128 MiB: ${JSON.stringify(result)}`);
+    expect(result["page4MiB_MBps"]).toBeGreaterThan(0);
+    expect(result["worker4MiB_MBps"]).toBeGreaterThan(0);
+  });
+
+  test("a document whose assets were stored as bytes opens with them", async ({
+    page,
+  }) => {
+    expect(await call(page, "oldAssets")).toEqual({
+      opened: true,
+      storedAsBytes: true,
+      isBlob: true,
+      same: true,
+      has: true,
+      exported: true,
+      found: true,
+      facts: true,
+      saved: true,
+    });
+  });
 });

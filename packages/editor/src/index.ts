@@ -69,7 +69,7 @@ export {
   importSource,
   IMPORT_CASCADE,
   IMPORT_NOTICES,
-  MAX_IMPORT_BYTES,
+  isOutOfMemory,
   MAX_IMPORT_FILES,
   mergeFragments,
   placeFragments,

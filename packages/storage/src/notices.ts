@@ -42,6 +42,8 @@ export type NoticeCode =
   | "save-newer-version"
   | "save-no-merge-state"
   | "save-without-previews"
+  | "save-assets-left-out"
+  | "save-out-of-memory"
   // Versions.
   | "version-unreadable"
   | "version-not-saved";
@@ -87,6 +89,8 @@ const SEVERITY: Record<NoticeCode, Severity> = {
   "save-newer-version": "error",
   "save-no-merge-state": "warning",
   "save-without-previews": "info",
+  "save-assets-left-out": "warning",
+  "save-out-of-memory": "error",
   "version-unreadable": "error",
   "version-not-saved": "error",
 };
@@ -126,6 +130,8 @@ export function openProblem(error: unknown, name?: string): Notice {
 /** The notice for a failed save to a file. */
 export function saveProblem(error: unknown, name?: string, download = false): Notice {
   const values = { name: name ?? "" };
+  // An allocation that failed (an asset or the file too large for memory).
+  if (error instanceof RangeError) return notice("save-out-of-memory", values, error);
   if (error instanceof FileFormatError) {
     if (error.code === "too-large") return notice("save-too-large", values, error);
     if (error.code === "newer-version")

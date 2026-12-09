@@ -95,10 +95,19 @@ async function ended(child: ChildProcess): Promise<void> {
 
 const failures: string[] = [];
 
+/**
+ * GALATSA_DESKTOP_CHECKS, a list of names separated by commas, runs only
+ * those checks (the measurement in the desktop workflow); without it, or
+ * empty, every check runs.
+ */
+const listed = process.env["GALATSA_DESKTOP_CHECKS"] ?? "";
+const only = listed === "" ? undefined : listed.split(",").map((n) => n.trim());
+
 async function check(
   name: string,
   body: (data: string) => Promise<Record<string, unknown>>,
 ) {
+  if (only !== undefined && !only.includes(name)) return;
   const data = mkdtempSync(join(tmpdir(), `galatsa-desktop-${name}-`));
   const began = Date.now();
   let outcome: Record<string, unknown>;
@@ -376,6 +385,11 @@ await check("pptx", (data) =>
 await check("media", (data) =>
   // Videos in the app's web view (docs/adr/0064): which formats play is told.
   plain("media", data),
+);
+
+await check("pieces", (data) =>
+  // How fast an asset's pieces go to the store and back (docs/adr/0065).
+  plain("pieces", data),
 );
 
 if (failures.length > 0) {

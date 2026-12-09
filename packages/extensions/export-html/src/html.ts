@@ -74,6 +74,11 @@ export function covers(file: Pick<FontFile, "unicodeRange">, text: string): bool
   return false;
 }
 
+/** An asset's bytes, read from its handle where it is written into the page. */
+async function contentBytes(content: Blob | undefined): Promise<Uint8Array | undefined> {
+  return content === undefined ? undefined : new Uint8Array(await content.arrayBuffer());
+}
+
 /** CSS's font-weight as the player reads it. */
 function weightOf(weight: string): string {
   return weight === "normal" ? "400" : weight === "bold" ? "700" : weight;
@@ -390,7 +395,7 @@ export async function writePresentation(
     const source = image.source;
     const bytes = await read(async () =>
       source.kind === "original"
-        ? input.assets.get(image.asset)
+        ? contentBytes(await input.assets.get(image.asset))
         : source.kind === "reduced"
           ? new Uint8Array(await source.blob.arrayBuffer())
           : (input.assets.version?.(image.asset, source.version) ?? undefined),
@@ -400,7 +405,7 @@ export async function writePresentation(
   for (const asset of ownFiles)
     await writePart(
       fontFileParts[asset]!,
-      await read(() => input.assets.get(asset)),
+      await read(async () => contentBytes(await input.assets.get(asset))),
       false,
     );
   throwIfCancelled(cancellation);
