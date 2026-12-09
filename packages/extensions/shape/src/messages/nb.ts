@@ -83,13 +83,13 @@ export default {
   "kind.cloud": "Sky",
   "to-path": "Gjør om til fri form",
   "to-path.description":
-    "Gjør forma om til punkter og kurver som kan endres hver for seg",
+    "Gjør formen om til punkter og kurver som kan endres hver for seg",
   "to-path.step": "omgjøring til fri form",
   "set-nodes": "Endre punkter",
   "set-nodes.step": "punktendring",
-  "close-path": "Lukk forma",
+  "close-path": "Lukk formen",
   "close-path.step": "lukking",
-  "open-path": "Åpne forma",
+  "open-path": "Åpne formen",
   "open-path.step": "åpning",
   pen: "Formpenn",
   "pen.description":

@@ -76,20 +76,26 @@ const SLIDE_NB = /(?<!\p{L})bilde(?!fil)\p{L}*/iu;
 const IMAGE_EN = words(["image", "images"]);
 
 /**
- * Norwegian nouns that may take the a-ending, in their en-ending form, also
- * at the end of a compound ("bildefilen", "verktøylinjen"): the interface
- * writes "fila", "lista", "ramma" (docs/terminology.md).
+ * The endings of Norwegian nouns (docs/terminology.md). These take the
+ * a-ending, also at the end of a compound ("bildefila", "verktøylinja",
+ * "utklippstavla"), so their en-ending is wrong:
  */
-const EN_ENDINGS =
-  /(?<!\p{L})\p{L}*(?:filen|listen|klokken|mappen|linjen|rammen|tavlen|maskinen|formen|skriften|tegningen|lagringen|åpningen|innsettingen|avspillingen|endringen|meldingen|tiden)(?!\p{L})/giu;
+const A_NOUNS_WITH_EN =
+  /(?<!\p{L})\p{L}*(?:filen|mappen|listen|klokken|rammen|linjen|tiden|pilen|maskinen|lenken|cellen|utklippstavlen)(?!\p{L})/giu;
+/**
+ * and these take the en-ending, where the a-ending reads as unusual: "formen",
+ * "skriften" and every noun in -ing ("lagringen"), so their a-ending is
+ * wrong. Other nouns are not checked.
+ */
+const EN_NOUNS_WITH_A = /(?<!\p{L})\p{L}*(?:forma|skrifta|inga)(?!\p{L})/giu;
 /** Words that end so and are no such noun ("profilen": a masculine noun). */
-const ALLOWED_EN_ENDINGS = [/profilen$/iu];
+const ALLOWED_ENDINGS = [/profilen$/iu];
 
-/** The en-endings of `text` where the interface writes the a-ending. */
-function enEndings(text: string): string[] {
-  return [...text.matchAll(EN_ENDINGS)]
+/** The words of `text` with the ending the interface does not write. */
+function wrongEndings(text: string): string[] {
+  return [...text.matchAll(A_NOUNS_WITH_EN), ...text.matchAll(EN_NOUNS_WITH_A)]
     .map((match) => match[0])
-    .filter((word) => !ALLOWED_EN_ENDINGS.some((allowed) => allowed.test(word)));
+    .filter((word) => !ALLOWED_ENDINGS.some((allowed) => allowed.test(word)));
 }
 
 /** The English word for "utsnitt", which the users may change (docs/terminology.md). */
@@ -130,11 +136,11 @@ describe("the words of the interface", () => {
     expect(found).toEqual([]);
   });
 
-  it("give Norwegian nouns the a-ending: fila, lista, ramma", async () => {
+  it("give Norwegian nouns their ending: fila, ramma, but formen, lagringen", async () => {
     const found: string[] = [];
     for (const { folder, nb } of await catalogs())
       for (const [key, text] of Object.entries(nb))
-        if (enEndings(text).length > 0) found.push(`${folder}/nb.ts ${key}: ${text}`);
+        if (wrongEndings(text).length > 0) found.push(`${folder}/nb.ts ${key}: ${text}`);
     expect(found).toEqual([]);
   });
 
@@ -178,13 +184,24 @@ describe("the words of the interface", () => {
     expect(SLIDE_NB.test("Bildet mangler")).toBe(true);
     expect(SLIDE_NB.test("bildets navn")).toBe(true);
     expect(SLIDE_NB.test("Bakgrunnsbilde")).toBe(false);
-    expect(enEndings("Lagre bildefilen i mappen")).toEqual(["bildefilen", "mappen"]);
-    expect(enEndings("Fjern rammen og verktøylinjen")).toEqual([
+    expect(wrongEndings("Lagre bildefilen i mappen")).toEqual(["bildefilen", "mappen"]);
+    expect(wrongEndings("Fjern rammen og verktøylinjen")).toEqual([
       "rammen",
       "verktøylinjen",
     ]);
-    expect(enEndings("Lagre bildefila i mappa ved siden av")).toEqual([]);
-    expect(enEndings("Profilen")).toEqual([]);
+    expect(wrongEndings("Lukk forma, fjern skrifta fra utklippstavlen")).toEqual([
+      "utklippstavlen",
+      "forma",
+      "skrifta",
+    ]);
+    expect(wrongEndings("Avbryt lagringa og meldinga")).toEqual(["lagringa", "meldinga"]);
+    expect(
+      wrongEndings(
+        "Lagre bildefila i mappa, lukk formen, avbryt lagringen, lim inn fra utklippstavla",
+      ),
+    ).toEqual([]);
+    // Words on neither list are not checked.
+    expect(wrongEndings("Profilen, stilen, utgaven, siden")).toEqual([]);
     expect(
       withoutComments('// area\nconst AREA = "area"; /* area */').match(AREA),
     ).toHaveLength(1);

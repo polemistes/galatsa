@@ -9,15 +9,15 @@ export default {
   "document.untitled": "Presentasjon uten navn",
   "action.saveAsFile": "Lagre som fil",
   "action.close": "Lukk presentasjonen",
-  "action.dismissNotice": "Fjern meldinga",
+  "action.dismissNotice": "Fjern meldingen",
   "status.opening": "Åpner …",
   "status.closing": "Lukker presentasjonen …",
   "status.closed": "Presentasjonen er lukket.",
   "status.savingFile": "Lagrer som fil …",
   "status.savingFileProgress": "Lagrer som fil … {percent} %",
-  "action.cancelSave": "Avbryt lagringa",
+  "action.cancelSave": "Avbryt lagringen",
   "status.openingFile": "Åpner «{name}» … {percent} %",
-  "action.cancelOpen": "Avbryt åpninga",
+  "action.cancelOpen": "Avbryt åpningen",
   "status.notStored": "Ikke lagret – lagre som fil",
   "status.noStorage":
     "Nettleserens lager kan ikke brukes. Arbeidet ditt lagres ikke automatisk; lagre presentasjonen som fil.",
@@ -61,7 +61,7 @@ export default {
   "import.tooMany": "Bare de første {count} filene ble satt inn.",
   "import.workFailed": "Det lot seg ikke gjøre.",
   "import.running": "Setter inn …",
-  "import.progress": "Hvor langt innsettinga har kommet",
+  "import.progress": "Hvor langt innsettingen har kommet",
   "import.cancel": "Avbryt",
   "import.report.heading": "Det som ikke ble med",
   "import.report.intro":
@@ -410,7 +410,7 @@ export default {
   "guide.drawing.shapes":
     "I avansert modus er formene samlet bak én knapp, som viser den du brukte sist. Pila ved siden av viser alle formene, også blokkpil, stjerne, mangekant, parallellogram, kryss og sky.",
   "guide.drawing.pen":
-    "Frie former (avansert modus): velg «{pen}» ({tool}). Klikk for et hjørne, og dra for en kurve. Klikk på det første punktet for å lukke forma.",
+    "Frie former (avansert modus): velg «{pen}» ({tool}). Klikk for et hjørne, og dra for en kurve. Klikk på det første punktet for å lukke formen.",
   "guide.drawing.points":
     "Med «{points}» ({tool}) flytter du punktene i en form. Klikk på en kant for å legge til et punkt. Du kan også dobbeltklikke på en fri form. Brukt på en annen form, gjør verktøyet den om til en fri form først.",
   "guide.drawing.connect":
@@ -435,7 +435,7 @@ export default {
   "guide.text.linkElements":
     "Også en form eller en bildefil kan være en lenke: høyreklikk på den og velg «{linkMenu}».",
   "guide.text.fonts":
-    "Egne skrifter: dra en skriftfil (TTF, OTF eller WOFF) inn på lerretet. Skrifta følger med presentasjonen, og står først i skriftvelgeren. I avansert modus finner du også «{addFont}» i «{panel}».",
+    "Egne skrifter: dra en skriftfil (TTF, OTF eller WOFF) inn på lerretet. Skriften følger med presentasjonen, og står først i skriftvelgeren. I avansert modus finner du også «{addFont}» i «{panel}».",
   "guide.text.fontFiles":
     "«{files}» under {export} viser skriftene, hvor de brukes, og lisensen deres. Sjekk lisensen før du deler en presentasjon med en skrift du har kjøpt.",
   "guide.text.palette":
@@ -743,7 +743,7 @@ export default {
     "Valget «Liten» ved eksport gjør bare bildefiler mindre. Video og lyd blir med i full størrelse.",
   "media.packedName": "{name} (én fil)",
   "media.offer":
-    "Lagringa tok {seconds} sekunder. Vil du legge bildefiler, video, lyd og skrifter i en mappe ved siden av fila? Da går lagring raskt, men fila og mappa må flyttes og sendes sammen.",
+    "Lagringen tok {seconds} sekunder. Vil du legge bildefiler, video, lyd og skrifter i en mappe ved siden av fila? Da går lagring raskt, men fila og mappa må flyttes og sendes sammen.",
   "media.offer.yes": "Legg dem i en mappe",
   "media.offer.no": "Nei takk",
   "media.goOn": "Fortsett uten dem",
@@ -759,9 +759,9 @@ export default {
     "{count, plural, =0 {brukes ikke} one {brukt i # element} other {brukt i # elementer}}",
   "assets.fontLicense": "Lisens",
   "assets.fontNoLicense": "Skriftfila sier ikke noe om lisensen.",
-  "assets.fontRemove": "Fjern skrifta",
+  "assets.fontRemove": "Fjern skriften",
   "fonts.missing":
-    "Tekst i presentasjonen bruker en skrift som presentasjonen ikke har. Den vises med Noto Sans og er merket med rød strek. Legg til skrifta i avansert modus (Tekststiler, «Legg til skrift …»).",
+    "Tekst i presentasjonen bruker en skrift som presentasjonen ikke har. Den vises med Noto Sans og er merket med rød strek. Legg til skriften i avansert modus (Tekststiler, «Legg til skrift …»).",
   "fonts.missingNamed":
-    "Skrifta «{name}» mangler eller kan ikke leses. Tekst i den vises med Noto Sans og er merket med rød strek.",
+    "Skriften «{name}» mangler eller kan ikke leses. Tekst i den vises med Noto Sans og er merket med rød strek.",
 };

@@ -8,7 +8,7 @@ export default {
     "«{name}» kunne ikke leses. Kanskje fila er flyttet, eller Galatsa ikke har lov til å åpne den.",
   "notice.file-not-galatsa": "«{name}» er ikke en Galatsa-presentasjon.",
   "notice.file-damaged":
-    "«{name}» er skadet og kan ikke åpnes. Det kan skje hvis lagringa ble avbrutt, eller hvis fila ikke ble kopiert helt.",
+    "«{name}» er skadet og kan ikke åpnes. Det kan skje hvis lagringen ble avbrutt, eller hvis fila ikke ble kopiert helt.",
   "notice.file-newer-version":
     "«{name}» er laget med en nyere versjon av Galatsa. Oppdater Galatsa for å åpne den.",
   "notice.file-too-large": "«{name}» er for stor til at Galatsa kan åpne den.",
@@ -20,7 +20,7 @@ export default {
   "notice.storage-unavailable":
     "Galatsa får ikke brukt lageret i nettleseren. Arbeidet ditt blir ikke lagret automatisk.",
   "notice.open-cancelled":
-    "Åpninga av «{name}» ble avbrutt. Ingenting av den er tatt vare på, og fila er uendret.",
+    "Åpningen av «{name}» ble avbrutt. Ingenting av den er tatt vare på, og fila er uendret.",
   "notice.open-storage-full":
     "«{name}» kunne ikke åpnes: det er ikke plass til bildefilene og mediefilene i den i lageret. Fila er uendret. Frigjør plass og prøv igjen.",
   "notice.open-storage-failed":
@@ -44,7 +44,7 @@ export default {
   "notice.assets-missing":
     "{count, plural, one {Én bildefil eller mediefil mangler.} other {# bildefiler eller mediefiler mangler.}}",
   "notice.autosave-failed":
-    "De siste endringene dine kunne ikke lagres. Galatsa prøver igjen. Ikke lukk vinduet før denne meldinga er borte.",
+    "De siste endringene dine kunne ikke lagres. Galatsa prøver igjen. Ikke lukk vinduet før denne meldingen er borte.",
   "notice.storage-full":
     "Lageret er fullt, så Galatsa kan ikke lagre endringene dine automatisk. Du kan arbeide videre og lagre presentasjonen som fil. Frigjør plass for å slå på automatisk lagring igjen.",
   "notice.autosave-newer-version":
@@ -69,7 +69,7 @@ export default {
   "notice.save-out-of-memory":
     "«{name}» kunne ikke lagres, fordi maskina ikke hadde nok minne til det. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa. Lukk andre programmer og prøv igjen.",
   "notice.save-cancelled":
-    "Lagringa av «{name}» ble avbrutt. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa.",
+    "Lagringen av «{name}» ble avbrutt. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa.",
   "notice.save-file-system-limit":
     "«{name}» kunne ikke lagres der: fila er 4 GB eller større, og filsystemet der tar ikke så store filer. Minnepinner og minnekort er ofte formatert som FAT32, som tar filer opptil 4 GB. Fila du hadde, er uendret. Lagre et annet sted, for eksempel på maskinas egen disk.",
   "notice.save-store-no-answer":

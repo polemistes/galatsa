@@ -30,5 +30,12 @@ What stays as it is in the code:
 
 - Every user-visible text is in the message files, `src/messages/nb.ts` and `src/messages/en.ts` of each package ([0003](adr/0003-translations.md)).
 - The English word "area" is written once in each English message file that uses it, as a constant (`AREA`), so that it can be changed in one place per file.
-- `scripts/lib/terminology.test.ts` checks every message file for the older words: "rute" and "stopp" in Norwegian, "route", "stop" and "view" in English, and "bilde" in Norwegian where the English text says "image". It also checks that Norwegian nouns that may take the a-ending have it: "fila", "lista", "mappa", "ramma", "linja", "forma", "lagringa", not "filen", "listen" (the users' decision).
+- `scripts/lib/terminology.test.ts` checks every message file for the older words: "rute" and "stopp" in Norwegian, "route", "stop" and "view" in English, and "bilde" in Norwegian where the English text says "image". It also checks the endings of Norwegian nouns, by the rule below.
 - The notes in `docs/adr/` were written before the change and use the older words (route, stop, view) as the code does.
+
+## The endings of Norwegian nouns
+
+Feminine nouns take the a-ending where no reader stops at it, and the en-ending where the a-ending reads as unusual in bokmål. Nouns on neither list are not checked.
+
+- With the a-ending, also at the end of a compound: fila (bildefila, presentasjonsfila, mediefila, skriftfila), mappa, lista, klokka, ramma, linja (verktøylinja, hjelpelinja), tida, pila, maskina, lenka, cella, utklippstavla.
+- With the en-ending: formen, skriften, and every noun in -ing (lagringen, meldingen, tegningen, åpningen, innsettingen, avspillingen, endringen).

@@ -77,7 +77,7 @@ export default {
   "visibility.show": "Vises",
   "visibility.hide": "Skjules",
   "visibility.none": "Ingenting vises eller skjules her.",
-  "visibility.remove": "Fjern endringa",
+  "visibility.remove": "Fjern endringen",
   "element.untitled": "Element uten navn",
   "delete.title": "Slette bildet?",
   "delete.used":
