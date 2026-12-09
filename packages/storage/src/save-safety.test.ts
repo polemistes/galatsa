@@ -185,6 +185,33 @@ describe("another tab's change while a file is written", { timeout: 60_000 }, ()
   });
 });
 
+describe("the same file opened again", { timeout: 60_000 }, () => {
+  it("opens as a new copy when the stored one has lost an asset the file has", async () => {
+    const m = machine();
+    const p = program(m);
+    const session = (await p.storage.create())!;
+    const [big, small] = await withAssets(session);
+    const file = memoryFile("talk.galatsa");
+    expect((await session.saveToFile(file)).ok).toBe(true);
+    const slot = session.slot;
+    await session.close();
+    const same = await p.storage.openFile(file);
+    if (!same.ok) throw new Error("expected to open");
+    expect(same.session.slot).toBe(slot);
+    await same.session.close();
+    // The stored copy loses one (a damaged copy removed).
+    const where = assetKeys(slot, small!);
+    m.store.data.delete(where.asset);
+    m.store.data.delete(where.facts);
+    const again = await p.storage.openFile(file);
+    if (!again.ok) throw new Error("expected to open");
+    expect(again.session.slot).not.toBe(slot);
+    expect(await again.session.hasAsset(small!)).toBe(true);
+    expect(await again.session.hasAsset(big!)).toBe(true);
+    await again.session.close();
+  });
+});
+
 describe("a copy in the store that changed", { timeout: 60_000 }, () => {
   it("never reaches the user's file: the writer is aborted before it is put in place", async () => {
     const m = machine();

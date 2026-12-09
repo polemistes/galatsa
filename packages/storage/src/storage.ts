@@ -364,7 +364,12 @@ export class DocumentStorage implements PresentationLibrary {
       name === null ? null : await fileSkeletonHash(file, ranges).catch(() => null);
     if (name !== null && fileHash !== null && read.warnings.length === 0) {
       const same = await this.#identicalCopy(name, fileHash).catch(() => null);
-      if (same !== null) {
+      // Only if that copy has every asset the file has, at its size: one
+      // lost since (a damaged copy removed) is opened from the file anew.
+      if (
+        same !== null &&
+        (await this.#hasAssets(same, read.assets).catch(() => false))
+      ) {
         const reopened = await this.open(same);
         if (reopened.ok) {
           read.doc.destroy();
@@ -1312,6 +1317,17 @@ export class DocumentStorage implements PresentationLibrary {
    * A stored copy of the file `name` with these bytes (`fileHash`) that has
    * not changed since, and that no session has open or left behind.
    */
+  async #hasAssets(
+    slot: string,
+    assets: ReadonlyMap<AssetId, AssetInFile>,
+  ): Promise<boolean> {
+    for (const [id, at] of assets) {
+      const size = at.kind === "range" ? at.size : at.bytes.length;
+      if ((await this.backend.size(assetKeys(slot, id).asset)) !== size) return false;
+    }
+    return true;
+  }
+
   async #identicalCopy(name: string, fileHash: string): Promise<string | null> {
     for (const entry of await this.#survey()) {
       const { info } = entry;
