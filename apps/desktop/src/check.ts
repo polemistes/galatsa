@@ -169,6 +169,9 @@ async function large(app: EditorApp): Promise<Record<string, unknown>> {
   const mib = (bytes: number | null) =>
     bytes === null ? null : Math.round(bytes / 2 ** 20);
   const settle = () => new Promise((done) => setTimeout(done, 1000));
+  // A store that has been used (the portable edition's one) starts on the
+  // library or its offers, not in a presentation.
+  if (app.state.editor === null) await app.newPresentation();
   await until(() => app.state.editor);
   await settle();
   const base = await invoke<{ bytes: number | null }>("memory_sample");
@@ -1193,9 +1196,11 @@ async function beside(app: EditorApp, step: string): Promise<Record<string, unkn
     open: async () => pathTarget(file),
     save: async () => pathTarget(file),
   });
+  // A store that has been used (the portable edition's one) starts on the
+  // library or its offers, not in a presentation.
+  if (app.state.editor === null) await app.newPresentation();
   await until(() => app.state.editor);
   if (step === "beside") {
-    if (app.state.editor === null) await app.newPresentation();
     const doc = await until(() => app.state.document);
     const video = TINY_VIDEOS.webm;
     const bytes = Uint8Array.from(atob(video.base64), (c) => c.charCodeAt(0));

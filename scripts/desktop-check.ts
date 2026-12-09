@@ -481,6 +481,10 @@ await check("beside", async (data) => {
   // file and its folder moved together, opened without reading the video,
   // played from the folder, saved without writing the video again; the
   // folder hidden, the file opened and saved, every reference kept.
+  // It needs a fresh store for each run ("as on another machine"), which the
+  // portable edition, with its one store beside the program, cannot give;
+  // the packages' jobs run it with the same program.
+  if (portable) return { ok: true, skipped: "the portable edition has one store" };
   const first = join(data, "first");
   const moved = join(data, "moved");
   mkdirSync(first, { recursive: true });
