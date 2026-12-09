@@ -431,7 +431,7 @@ describe("review 2: versions", () => {
 });
 
 describe("review 2: the archive", () => {
-  it("a size of 0xFFFFFFFF or a zip64 extra field means the file needs a newer version", () => {
+  it("a size or offset marked 0xFFFFFFFF without its zip64 field is damage, not a newer version", () => {
     const original = writeZip([
       { name: "mimetype", data: utf8("x/y"), compress: false },
       { name: "document.json", data: utf8("{}".repeat(100)), compress: true },
@@ -455,8 +455,9 @@ describe("review 2: the archive", () => {
       } catch (e) {
         error = e as FileFormatError;
       }
-      expect(error?.code).toBe("newer-version");
-      expect(error?.message).toMatch(/newer version/);
+      // Zip64 is read in the one form the writer writes; anything else is damage.
+      expect(error?.code).toBe("damaged");
+      expect(error?.message).toMatch(/zip64/);
     }
   });
 

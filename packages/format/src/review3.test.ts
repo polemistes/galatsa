@@ -32,14 +32,11 @@ import { readGalatsaSnapshot } from "./read.ts";
 import {
   DEFAULT_ZIP_LIMITS,
   MAX_ZIP_ENTRIES,
-  MAX_ZIP_SIZE,
   openZip,
   readZip,
   writeZip,
 } from "./zip.ts";
 
-const env = (globalThis as { process?: { env?: Record<string, string | undefined> } })
-  .process?.env;
 const none = () => undefined;
 
 function base(): Y.Doc {
@@ -145,62 +142,36 @@ describe("review 3: what the writer writes, the default reader opens", () => {
     expect(read.mergeIdentityKept).toBe(false);
   });
 
-  it("a file that would not fit in a zip archive is refused, not written wrong", async () => {
+  it("a file is not refused for its size; more entries than a reader accepts are", async () => {
     const doc = base();
     const media = new Uint8Array(50_000).fill(9);
     const id = await assetIdOf(media);
     addAsset(doc, id, { mediaType: "video/mp4", byteLength: media.length });
     setExt(doc, "X", "test.media", id);
     const source = (asset: AssetId) => (asset === id ? media : undefined);
-    const size = writeGalatsaFile(doc, source).bytes.length;
-    // Exactly at the limit it is written; one byte under the size, refused.
-    expect(
-      writeGalatsaFile(doc, source, { limits: { maxFileSize: size } }).bytes.length,
-    ).toBe(size);
-    let error: unknown;
-    try {
-      writeGalatsaFile(doc, source, { limits: { maxFileSize: size - 1 } });
-    } catch (caught) {
-      error = caught;
-    }
-    expect((error as FileFormatError).code).toBe("too-large");
-    expect((error as Error).message).toMatch(/4 GiB/);
-    expect((error as Error).message).toMatch(/next to the presentation/);
-    // The limit of the format itself cannot be raised.
-    expect(codeOf(() => writeZip([], MAX_ZIP_SIZE * 2))).toBe("no error");
-    const entry = { name: "a", data: new Uint8Array(10), compress: false };
-    expect(codeOf(() => writeZip([entry], 10))).toBe("too-large");
-    // Compressed entries count with their compressed size.
-    const text = { name: "t", data: utf8("a".repeat(100_000)), compress: true };
-    expect(writeZip([text], 2000).length).toBeLessThan(2000);
-  });
-
-  it("more entries than zip can count are refused", () => {
-    const data = new Uint8Array(0);
-    const entries = Array.from({ length: MAX_ZIP_ENTRIES + 1 }, (_, i) => ({
+    // A file larger than 4 GiB is written with zip64 (zip64.test.ts); with
+    // zip64 starting at 1000 bytes this one is, and reads back.
+    const zip64 = { field: 1000, count: 0xffff };
+    const written = writeGalatsaFile(doc, source, { limits: { zip64 } });
+    const read = await readGalatsaFile(written.bytes, {
+      limits: { ...DEFAULT_ZIP_LIMITS, zip64 },
+    });
+    expect(read.assets.get(id)).toEqual(media);
+    // The number of entries has a limit, the reader's.
+    const entry = (i: number) => ({
       name: `e${i}`,
-      data,
+      data: new Uint8Array(0),
       compress: false,
-    }));
-    expect(codeOf(() => writeZip(entries))).toBe("too-large");
-    const most = writeZip(entries.slice(0, MAX_ZIP_ENTRIES));
-    expect(openZip(most, DEFAULT_ZIP_LIMITS, () => false).damaged.size).toBe(0);
+    });
+    expect(codeOf(() => writeZip([0, 1, 2].map(entry), { maxEntries: 2 }))).toBe(
+      "too-large",
+    );
+    const two = writeZip([0, 1].map(entry), { maxEntries: 2 });
+    expect(codeOf(() => readZip(two, { ...DEFAULT_ZIP_LIMITS, maxEntries: 1 }))).toBe(
+      "too-large",
+    );
+    expect(MAX_ZIP_ENTRIES).toBeGreaterThan(0xffff);
   });
-
-  it.runIf(env?.GALATSA_HEAVY === "1")(
-    "really more than 4 GiB is refused (run with GALATSA_HEAVY=1)",
-    () => {
-      const chunk = new Uint8Array(900 * 1024 ** 2);
-      const entries = [0, 1, 2, 3, 4].map((i) => ({
-        name: `assets/video${i}`,
-        data: chunk,
-        compress: false,
-      }));
-      expect(codeOf(() => writeZip(entries))).toBe("too-large");
-      expect(writeZip(entries.slice(0, 4)).length).toBeGreaterThan(3.5 * 1024 ** 3);
-    },
-    600_000,
-  );
 
   it("what is written is plain zip that another reader reads the same", async () => {
     const doc = base();
