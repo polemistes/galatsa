@@ -431,7 +431,9 @@ export default {
   "guide.text.format":
     "Mens du skriver, gir {underline} understreking. Høyreklikk i teksten for stil, fet, kursiv, understreking, lister og lenke.",
   "guide.text.links":
-    "Lenker: marker noen ord mens du skriver, og trykk {link}. Skriv en nettadresse, eller velg et bilde i presentasjonen. Når du presenterer, går et klikk på lenka dit. Også en form eller en bildefil kan være en lenke: høyreklikk på den og velg «{linkMenu}».",
+    "Lenker: marker noen ord mens du skriver, og trykk {link}. Skriv en nettadresse, eller velg et bilde i presentasjonen. Når du presenterer, går et klikk på lenka dit.",
+  "guide.text.linkElements":
+    "Også en form eller en bildefil kan være en lenke: høyreklikk på den og velg «{linkMenu}».",
   "guide.text.fonts":
     "Egne skrifter: dra en skriftfil (TTF, OTF eller WOFF) inn på lerretet. Skrifta følger med presentasjonen, og står først i skriftvelgeren. I avansert modus finner du også «{addFont}» i «{panel}».",
   "guide.text.fontFiles":

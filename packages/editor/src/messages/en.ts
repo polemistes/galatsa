@@ -406,8 +406,7 @@ export default {
   "guide.drawing": "Images, shapes and drawing",
   "guide.drawing.adjust":
     "Select an image to change its brightness, contrast and colours, or to give it a mask, such as a circle. You do it in the properties panel. Quick mode has black and white and the round masks, advanced mode everything. “{reset}” puts it all back. The file itself is never changed.",
-  "guide.drawing.crop":
-    "“{crop}” chooses which part of the image is shown. Hold {shift} to keep the width and height in proportion, and drag the image to move it under the area.",
+  "guide.drawing.crop": `“{crop}” chooses which part of the image is shown. Hold {shift} to keep the width and height in proportion, and drag the image to move it under the ${AREA}.`,
   "guide.drawing.shapes":
     "In advanced mode the shapes are gathered behind one button, which shows the one you used last. The arrow beside it shows every shape, also the block arrow, star, polygon, parallelogram, cross and cloud.",
   "guide.drawing.pen":
@@ -432,7 +431,9 @@ export default {
   "guide.text.format":
     "While you type, {underline} underlines. Right-click the text for the style, bold, italic, underline, lists and link.",
   "guide.text.links":
-    "Links: select some words while you type, and press {link}. Write a web address, or choose a slide of the presentation. When you present, a click on the link goes there. A shape or an image can be a link too: right-click it and choose “{linkMenu}”.",
+    "Links: select some words while you type, and press {link}. Write a web address, or choose a slide of the presentation. When you present, a click on the link goes there.",
+  "guide.text.linkElements":
+    "A shape or an image can be a link too: right-click it and choose “{linkMenu}”.",
   "guide.text.fonts":
     "Fonts of your own: drag a font file (TTF, OTF or WOFF) onto the canvas. The font goes with the presentation, and comes first in the font list. In advanced mode you also find “{addFont}” in “{panel}”.",
   "guide.text.fontFiles":

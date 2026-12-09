@@ -75,6 +75,7 @@ export default defineConfig({
       testMatch: [
         "main-flow.spec.ts",
         "advanced-mode.spec.ts",
+        "guide.spec.ts",
         "recovery.spec.ts",
         "language.spec.ts",
         "editor.spec.ts",

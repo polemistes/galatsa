@@ -469,12 +469,9 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     when([IDS.underline], () =>
       line("guide.text.format", { underline: anyMode(IDS.underline) }),
     ),
+    when([IDS.link], () => line("guide.text.links", { link: [mark(LINK_KEY)] })),
     when([IDS.link], () =>
-      line(
-        "guide.text.links",
-        { link: [mark(LINK_KEY)] },
-        { linkMenu: t("galatsa.text:link") },
-      ),
+      line("guide.text.linkElements", {}, { linkMenu: t("galatsa.text:link") }),
     ),
     when([IDS.editStyle], () =>
       line(

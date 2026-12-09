@@ -9,7 +9,9 @@
 // the offer stays within the canvas at 800 x 600 and gives way to the
 // editor's notice; F1 never reaches the browser (in the guide, in a text
 // being edited, in a presentation); closing gives the keyboard back to where
-// it was. Runs in the "chromium" project.
+// it was. The parts on the tools, in both languages, with every line
+// filled in, and the contents going to each part. Runs in the "chromium"
+// and "editor-firefox" projects.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
@@ -36,6 +38,51 @@ async function open(page: Page, lang: string): Promise<void> {
   );
 }
 
+/** The guide's parts, in order, as the program loads every extension. */
+const EN_PARTS = [
+  "The canvas",
+  "Paths",
+  "Presenting",
+  "Quick and advanced mode",
+  "Tables and charts",
+  "Images, shapes and drawing",
+  "Text, fonts and colours",
+  "Rulers and text sizes",
+  "Video and sound",
+  "From other programs",
+  "From Prezi",
+  "Taking it along and sharing it",
+  "My presentations",
+  "The app",
+] as const;
+const NB_PARTS = [
+  "Lerretet",
+  "Stier",
+  "Presentasjon",
+  "Hurtig og avansert modus",
+  "Tabeller og grafer",
+  "Bildefiler, former og tegning",
+  "Tekst, skrifter og farger",
+  "Linjaler og tekststørrelser",
+  "Video og lyd",
+  "Fra andre programmer",
+  "Fra Prezi",
+  "Ta med og del",
+  "Mine presentasjoner",
+  "Appen",
+] as const;
+/** The parts added for the tools of phase 3, by their ids. */
+const NEW_PARTS = [
+  "advanced",
+  "tables",
+  "drawing",
+  "text",
+  "layout",
+  "media",
+  "import",
+  "prezi",
+];
+
 const guide = (page: Page) => page.locator("dialog.galatsa-guide");
 const offer = (page: Page) => page.locator("aside.guide-offer");
 
@@ -55,14 +102,7 @@ test("the quick guide in English: offered on an empty canvas, its parts and keys
   const dialog = guide(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading", { level: 2 })).toHaveText("Quick guide");
-  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
-    "The canvas",
-    "Paths",
-    "Presenting",
-    "Taking it along and sharing it",
-    "My presentations",
-    "The app",
-  ]);
+  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([...EN_PARTS]);
   // The new parts name the interface as it is.
   await expect(
     dialog.locator('[data-line="editor:guide.library.versions"]'),
@@ -132,14 +172,7 @@ test("the quick guide in Norwegian: from the toolbar and the command search, fol
   await button.click();
   const dialog = guide(page);
   await expect(dialog.getByRole("heading", { level: 2 })).toHaveText("Kort veiledning");
-  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([
-    "Lerretet",
-    "Stier",
-    "Presentasjon",
-    "Ta med og del",
-    "Mine presentasjoner",
-    "Appen",
-  ]);
+  await expect(dialog.getByRole("heading", { level: 3 })).toHaveText([...NB_PARTS]);
   await expect(
     dialog.locator('[data-line="editor:guide.canvas.navigation.mouse"]'),
   ).toHaveText(
@@ -281,3 +314,62 @@ test("after the review: the offer within the canvas, F1 everywhere, the keyboard
   expect(presses).toHaveLength(4);
   expect(presses.every(Boolean)).toBe(true);
 });
+
+for (const [lang, parts, offerButton] of [
+  ["en", EN_PARTS, "Read the guide"],
+  ["nb", NB_PARTS, "Les veiledningen"],
+] as const)
+  test(`the guide's parts on the tools in ${lang}: each there, filled in, reached from the contents`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await open(page, lang);
+    await offer(page).getByRole("button", { name: offerButton }).click();
+    const dialog = guide(page);
+    await expect(dialog).toBeVisible();
+
+    // The contents name every part, in order.
+    await expect(dialog.locator("nav.contents button")).toHaveText([...parts]);
+    // Each part on the tools has its lines; no message is missing (⟦…⟧),
+    // no placeholder is left unfilled ({…}), and none is empty.
+    for (const id of NEW_PARTS) {
+      const section = dialog.locator(`section[data-section="${id}"]`);
+      await expect(section).toHaveCount(1);
+      const lines = section.locator("li");
+      expect(await lines.count(), id).toBeGreaterThan(0);
+      for (const text of await lines.allTextContents()) {
+        expect(text, id).not.toMatch(/[⟦⟧{}]/);
+        expect(text.trim().length, id).toBeGreaterThan(20);
+      }
+    }
+    // The keys of advanced mode's tools are named in quick mode too.
+    await expect(dialog.locator('[data-line="editor:guide.drawing.pen"] kbd')).toHaveText(
+      "D",
+    );
+    await expect(
+      dialog.locator('[data-line="editor:guide.drawing.freehand"] kbd'),
+    ).toHaveText(["N", "H", "X"]);
+    await expect(
+      dialog.locator('[data-line="editor:guide.media.present"] kbd'),
+    ).toHaveText("K");
+    // The warning for one who takes only the presentation file along.
+    await expect(dialog.locator('[data-line="editor:guide.media.copy"]')).toContainText(
+      lang === "en"
+        ? "copy the file and the folder together"
+        : "kopiere fila og mappa sammen",
+    );
+    await expect(dialog.locator('[data-line="editor:guide.prezi.what"]')).toContainText(
+      "Download PPTX",
+    );
+
+    // A part of the contents brings its heading into view, with the keyboard.
+    await dialog.locator('nav.contents button[data-goto="prezi"]').click();
+    const heading = dialog.locator("#galatsa-guide-prezi");
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(errors).toEqual([]);
+  });
