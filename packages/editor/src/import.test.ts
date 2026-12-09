@@ -387,4 +387,45 @@ describe("videos and sounds in the store (docs/adr/0064)", () => {
     expect(other.media).toEqual({ playable: false });
     expect(await access.previewFacts(other.id)).toEqual([]);
   });
+
+  it("are tried from the address they play from where there is one (the app, docs/adr/0068), never read", async () => {
+    const base = memoryAccess();
+    const asked: [string, string][] = [];
+    let released = 0;
+    let read = 0;
+    const access: AssetAccess = {
+      ...base,
+      getAsset: async (id) => {
+        read++;
+        return base.getAsset(id);
+      },
+      playFrom: async (id, mediaType) => {
+        asked.push([id, mediaType]);
+        return {
+          url: "http://127.0.0.1:9/k",
+          release: () => {
+            released++;
+          },
+        };
+      },
+    };
+    const tried: unknown[] = [];
+    const store = sessionAssetStore(access, fakePreviews, undefined, async (file) => {
+      tried.push(file);
+      return { playable: true, width: 64, height: 36 };
+    });
+    const put = await store.put(blob(new Uint8Array([7, 7, 7, 7])), {
+      mediaType: "video/webm",
+    });
+    expect(asked).toEqual([[put.id, "video/webm"]]);
+    expect(tried).toEqual([{ url: "http://127.0.0.1:9/k", type: "video/webm" }]);
+    expect(released).toBe(1);
+    expect(read).toBe(0);
+    expect(put.info).toMatchObject({ byteLength: 4, width: 64, height: 36 });
+    expect(put.media).toEqual({ playable: true });
+    // And it is offered to the players.
+    expect((await store.playFrom?.(put.id, "video/webm"))?.url).toBe(
+      "http://127.0.0.1:9/k",
+    );
+  });
 });

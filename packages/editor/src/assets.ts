@@ -21,6 +21,8 @@ import {
   previewSizes,
   probeMedia,
   reduceImage,
+  type MediaAddress,
+  type MediaAt,
   type MediaProbe,
 } from "@galatsa/renderer";
 
@@ -39,6 +41,11 @@ export interface AssetAccess {
   getPreview(id: AssetId, facts: PreviewFacts): Promise<Uint8Array | undefined>;
   /** False while the store has not taken the asset (it is full). */
   isStored?(id: AssetId): boolean;
+  /**
+   * An address a video or a sound plays from straight from the store, as
+   * `mediaType` (the app, docs/adr/0068); undefined where there is none.
+   */
+  playFrom?(id: AssetId, mediaType: string): Promise<MediaAddress | undefined>;
 }
 
 /** Makes the reduced versions of an image file (the renderer's, by default). */
@@ -126,7 +133,7 @@ function isAvType(mediaType: string): boolean {
 }
 
 /** Tries whether this machine plays a video or a sound (the renderer's, by default). */
-export type MediaProber = (blob: Blob) => Promise<MediaProbe>;
+export type MediaProber = (file: Blob | MediaAt) => Promise<MediaProbe>;
 
 /** Finds an image's pixel size by decoding it (the renderer's, by default). */
 export type ImageMeasurer = (blob: Blob) => Promise<{ width: number; height: number }>;
@@ -145,15 +152,37 @@ export function sessionAssetStore(
 ): AssetStore &
   Required<Pick<ExportAssets, "versions" | "version" | "reduced">> & {
     isStored(id: AssetId): boolean;
+    playFrom?(id: AssetId, mediaType: string): Promise<MediaAddress | undefined>;
   } {
   return {
     async put(content, given) {
       const id = await access.putAsset(content);
+      if (isAvType(given.mediaType)) {
+        // In the app, the file is tried where the store keeps it, played
+        // from the disk: the page holds none of it (docs/adr/0068).
+        const address = await access.playFrom?.(id, given.mediaType);
+        if (address !== undefined) {
+          try {
+            const at = { url: address.url, type: given.mediaType };
+            return await putMedia(access, id, at, content.size, given, make, probe);
+          } finally {
+            address.release();
+          }
+        }
+      }
       // The store's handle from here on: the Blob given may be a part of a
       // file of the user's.
       const stored = (await access.getAsset(id)) ?? content;
       if (isAvType(given.mediaType))
-        return putMedia(access, id, stored, given, make, probe);
+        return putMedia(
+          access,
+          id,
+          typed(stored, given.mediaType),
+          stored.size,
+          given,
+          make,
+          probe,
+        );
       let facts = given;
       if (
         isImageType(facts.mediaType) &&
@@ -173,6 +202,11 @@ export function sessionAssetStore(
     },
     get: (id) => access.getAsset(id),
     isStored: (id) => access.isStored?.(id) ?? true,
+    ...(access.playFrom !== undefined
+      ? {
+          playFrom: (id: AssetId, mediaType: string) => access.playFrom!(id, mediaType),
+        }
+      : {}),
     // For exports that carry the reduced versions (the HTML file, F2-03).
     async versions(id) {
       const facts = await access.previewFacts(id);
@@ -209,7 +243,8 @@ export function sessionAssetStore(
 }
 
 /**
- * A video or a sound that was stored: whether this machine plays it, its
+ * A video or a sound that was stored (`file`: its handle with its media
+ * type, or an address it plays from; `size`: its bytes): whether this machine plays it, its
  * picture's size as the browser shows it, and a video's still
  * picture, kept as reduced versions of the video asset (docs/adr/0064), so
  * the video is drawn before its file is opened. Never throws.
@@ -217,14 +252,15 @@ export function sessionAssetStore(
 async function putMedia(
   access: AssetAccess,
   id: AssetId,
-  content: Blob,
+  file: Blob | MediaAt,
+  size: number,
   given: Omit<AssetInfo, "byteLength" | "external">,
   make: PreviewMaker = makeImagePreviews,
   probe: MediaProber,
 ): Promise<{ id: AssetId; info: AssetInfo; media: { playable: boolean } }> {
   let probed: MediaProbe = { playable: false };
   try {
-    probed = await probe(typed(content, given.mediaType));
+    probed = await probe(file);
   } catch {
     // Counted as a file this machine does not play.
   }
@@ -248,7 +284,7 @@ async function putMedia(
   }
   return {
     id,
-    info: { ...facts, byteLength: content.size },
+    info: { ...facts, byteLength: size },
     media: { playable: probed.playable },
   };
 }

@@ -24,12 +24,22 @@ export interface MediaProbe {
 export const PROBE_TIMEOUT_MS = 15_000;
 
 /**
+ * A file at an address, played from there (the app plays from the disk,
+ * docs/adr/0068), with its media type.
+ */
+export interface MediaAt {
+  readonly url: string;
+  readonly type: string;
+}
+
+/**
  * Tries a file in a media element. Never throws: anything that goes wrong is
  * a file this machine does not play. `at` is the still picture's moment in
- * seconds (default 0); `still: false` makes none.
+ * seconds (default 0); `still: false` makes none. The file is a Blob, or an
+ * address (`MediaAt`) the caller keeps.
  */
 export async function probeMedia(
-  blob: Blob,
+  blob: Blob | MediaAt,
   options: {
     readonly at?: number;
     readonly still?: boolean;
@@ -39,13 +49,14 @@ export async function probeMedia(
   const doc = (globalThis as { document?: Document }).document;
   if (doc === undefined || typeof URL.createObjectURL !== "function")
     return { playable: false };
+  const given = "url" in blob ? blob.url : null;
   const video = !blob.type.startsWith("audio/");
   const el = doc.createElement(video ? "video" : "audio");
   el.muted = true;
   el.preload = "auto";
   if (el instanceof HTMLVideoElement) el.playsInline = true;
   placeUnseen(el, doc);
-  const url = URL.createObjectURL(blob);
+  const url = given ?? URL.createObjectURL(blob as Blob);
   const timeout = options.timeoutMs ?? PROBE_TIMEOUT_MS;
   /** Waits for one of `events`, or fails on an error or the time running out. */
   const until = (events: readonly string[]): Promise<void> =>
@@ -68,7 +79,7 @@ export async function probeMedia(
     el.src = url;
     await opened;
   } catch {
-    release(el, url);
+    release(el, url, given === null);
     return { playable: false };
   }
   // From here on the file plays: what goes wrong only costs the still
@@ -134,7 +145,7 @@ export async function probeMedia(
       ...(Number.isFinite(el.duration) ? { duration: el.duration } : {}),
     };
   } finally {
-    release(el, url);
+    release(el, url, given === null);
   }
 }
 
@@ -213,7 +224,7 @@ async function sized(el: HTMLVideoElement, ms: number): Promise<void> {
 }
 
 /** Lets go of a media element and its file. */
-function release(el: HTMLMediaElement, url: string): void {
+function release(el: HTMLMediaElement, url: string, made: boolean): void {
   el.remove();
   el.removeAttribute("src");
   try {
@@ -221,5 +232,5 @@ function release(el: HTMLMediaElement, url: string): void {
   } catch {
     // Let go of anyway.
   }
-  URL.revokeObjectURL(url);
+  if (made) URL.revokeObjectURL(url);
 }

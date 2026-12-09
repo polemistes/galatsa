@@ -8,6 +8,7 @@ export {
   StorageError,
   checkKey,
   errorKind,
+  type MediaAddress,
   type StorageBackend,
   type StorageErrorKind,
 } from "./backend.ts";

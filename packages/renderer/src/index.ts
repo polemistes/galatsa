@@ -33,6 +33,7 @@ export {
   imageBudgetFor,
 } from "./images.ts";
 export {
+  type MediaAddress,
   type MediaFrame,
   type MediaFrames,
   type MediaPlayersOptions,
@@ -40,7 +41,12 @@ export {
   MediaPlayers,
   MediaUrls,
 } from "./media.ts";
-export { type MediaProbe, PROBE_TIMEOUT_MS, probeMedia } from "./media-probe.ts";
+export {
+  type MediaAt,
+  type MediaProbe,
+  PROBE_TIMEOUT_MS,
+  probeMedia,
+} from "./media-probe.ts";
 export {
   type MadePreview,
   type PreviewOptions,

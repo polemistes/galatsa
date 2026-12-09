@@ -18,6 +18,7 @@
 //! The app makes no network requests: the page is in the program, and its
 //! content security policy allows no other origin.
 
+mod media_server;
 mod memory;
 mod place;
 mod remembered;
@@ -69,6 +70,9 @@ struct Shared {
     home: Mutex<Option<Home>>,
     /// Saves to the user's files in progress (`userfile.rs`).
     saves: userfile::Saves,
+    /// Videos and sounds played from the disk (`media_server.rs`), started
+    /// when the first is played.
+    media: media_server::LazyMediaServer,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -261,6 +265,64 @@ async fn store_read_range(
         Some(bytes) => Ok(Response::new(bytes)),
         None => Err("absent".into()),
     }
+}
+
+/// True for the key of an asset in the store, `doc/<slot>/a/sha256-<hex>`
+/// (packages/storage, `layout.ts`): only assets are played from the disk.
+fn is_asset_key(key: &str) -> bool {
+    let parts: Vec<&str> = key.split('/').collect();
+    store::check_key(key).is_ok()
+        && parts.len() == 4
+        && parts[0] == "doc"
+        && parts[2] == "a"
+        && parts[3].strip_prefix("sha256-").is_some_and(|hex| {
+            hex.len() == 64
+                && hex
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+}
+
+/// The origin of the page in `window`, as a request from it names it
+/// (`tauri://localhost`, `http://tauri.localhost` on Windows, the address
+/// of the development server).
+fn page_origin(window: &tauri::WebviewWindow) -> String {
+    match window.url() {
+        Ok(url) => match (url.host_str(), url.port()) {
+            (Some(host), Some(port)) => format!("{}://{host}:{port}", url.scheme()),
+            (Some(host), None) => format!("{}://{host}", url.scheme()),
+            _ => url.scheme().to_string(),
+        },
+        Err(_) => String::new(),
+    }
+}
+
+/// An address the page's player reads an asset's file from, straight from
+/// the disk (docs/adr/0068), with the media type the asset's description
+/// gives (never its file's name, which ends in `.k`); null if the store has
+/// no such asset. Release it with `media_release` when no player uses it.
+#[tauri::command]
+fn media_url(
+    key: String,
+    media_type: String,
+    window: tauri::WebviewWindow,
+    shared: State<'_, Shared>,
+) -> Result<Option<String>, String> {
+    if !is_asset_key(&key) {
+        return Err(format!("not an asset: {key:?}"));
+    }
+    media_server::check_media_type(&media_type)?;
+    let Some(path) = shared.store.existing_path(&key)? else {
+        return Ok(None);
+    };
+    let origin = || page_origin(&window);
+    shared.media.register(origin, path, &media_type).map(Some)
+}
+
+/// Releases an address `media_url` gave.
+#[tauri::command]
+fn media_release(url: String, shared: State<'_, Shared>) {
+    shared.media.release(&url);
 }
 
 /// Begins writing a key a piece at a time if it is absent: the write's
@@ -978,6 +1040,7 @@ pub fn run() {
                 settings: own_settings.then(|| settings::Settings::new(&data)),
                 home: Mutex::new(None),
                 saves: userfile::Saves::new(),
+                media: media_server::LazyMediaServer::new(),
             };
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -1075,6 +1138,8 @@ pub fn run() {
             store_copy_from_file,
             store_commit_checked,
             store_copy_key,
+            media_url,
+            media_release,
             library_folder,
             pick_open,
             pick_save,
@@ -1148,6 +1213,23 @@ mod tests {
                 PathBuf::from("/abs/b.galatsa")
             ]
         );
+    }
+
+    #[test]
+    fn only_assets_are_played() {
+        let id = format!("sha256-{}", "0a".repeat(32));
+        assert!(is_asset_key(&format!("doc/s1/a/{id}")));
+        for key in [
+            "doc/s1/info".to_string(),
+            format!("doc/s1/p/{id}"),
+            format!("doc/s1/a/{id}/x"),
+            format!("doc/../a/{id}"),
+            format!("doc/s1/a/sha256-{}", "0A".repeat(32)),
+            format!("doc/s1/a/sha256-{}", "0a".repeat(31)),
+            "settings".to_string(),
+        ] {
+            assert!(!is_asset_key(&key), "{key}");
+        }
     }
 
     #[test]

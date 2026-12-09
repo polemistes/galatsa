@@ -35,6 +35,10 @@ libc = "0.2"
 # through Tauri.
 sha2 = "=0.11.1"
 crc32fast = "=1.5.5"
+# The random keys of the addresses videos and sounds are played from
+# (media_server.rs; docs/adr/0068): the system's own source of randomness.
+# Already in the build through Tauri (uuid). MIT OR Apache-2.0.
+getrandom = "=0.4.3"
 
 # Processes and their memory on macOS and Windows (Linux reads /proc).
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]

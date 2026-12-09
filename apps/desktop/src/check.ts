@@ -824,7 +824,15 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
     // What the probe finds by itself, so that a missing still picture
     // says where it stopped.
     const probed = await probeMedia(new Blob([bytes], { type: video.type }));
+    // Where it plays from: the program's server on 127.0.0.1, reading the
+    // store's file, not a copy in the page (docs/adr/0068).
+    const urls = editor.viewing.mediaUrls;
+    const url = (await urls?.acquire(asset)) ?? "";
+    urls?.release(asset);
+    const fromDisk = url.startsWith("http://127.0.0.1:");
+    if (!fromDisk) ok = false;
     const found: Record<string, unknown> = {
+      from: fromDisk ? "disk" : url.slice(0, 5),
       state,
       stills,
       probe: {

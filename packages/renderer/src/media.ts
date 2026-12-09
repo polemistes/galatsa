@@ -10,7 +10,8 @@
 // (requestVideoFrameCallback where there is one, otherwise each animation
 // frame).
 //
-// The files come as Blob URLs, one per asset however many elements play it
+// The files come as Blob URLs, or as addresses they play from (the app plays
+// from the disk, docs/adr/0068), one per asset however many elements play it
 // (`MediaUrls`, which an editor shares with the presentation it starts).
 // Media elements not drawn for a while and not playing are let go of, so a
 // presentation with many videos does not hold them all.
@@ -18,19 +19,38 @@
 import { placeUnseen } from "./media-element.ts";
 import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
 
-/** Where the bytes of a media asset come from, with its media type. Undefined: missing. */
-export type MediaSource = (asset: string) => Promise<Blob | undefined>;
+/**
+ * An address a media asset plays from, kept by whoever gave it until
+ * `release` (the app plays from the disk, docs/adr/0068).
+ */
+export interface MediaAddress {
+  readonly url: string;
+  release(): void;
+}
 
 /**
- * Blob URLs of media assets, one per asset, kept while something uses it.
- * The Blob is made once from what the source gives.
+ * Where a media asset comes from: a Blob of it (given its media type), an
+ * address it plays from, or undefined when it is missing.
+ */
+export type MediaSource = (asset: string) => Promise<Blob | MediaAddress | undefined>;
+
+interface UrlEntry {
+  refs: number;
+  url: Promise<string | undefined>;
+  /** A Blob URL made here, revoked when let go of. */
+  made: string | undefined;
+  /** An address given, released when let go of. */
+  address: MediaAddress | undefined;
+}
+
+/**
+ * URLs of media assets, one per asset, kept while something uses it: a
+ * Blob URL made once from the Blob the source gives, or the address it
+ * gives.
  */
 export class MediaUrls {
   readonly #source: MediaSource;
-  readonly #urls = new Map<
-    string,
-    { refs: number; url: Promise<string | undefined>; made: string | undefined }
-  >();
+  readonly #urls = new Map<string, UrlEntry>();
 
   constructor(source: MediaSource) {
     this.#source = source;
@@ -40,21 +60,26 @@ export class MediaUrls {
   acquire(asset: string): Promise<string | undefined> {
     let entry = this.#urls.get(asset);
     if (entry === undefined) {
-      const made: {
-        refs: number;
-        url: Promise<string | undefined>;
-        made: string | undefined;
-      } = {
+      const made: UrlEntry = {
         refs: 0,
         made: undefined,
+        address: undefined,
         url: Promise.resolve(undefined),
       };
       made.url = this.#source(asset)
-        .then((blob) => {
-          if (blob === undefined) return undefined;
+        .then((content) => {
+          if (content === undefined) return undefined;
+          const address = "url" in content ? content : undefined;
           // Released before it came: nothing keeps it.
-          if (this.#urls.get(asset) !== made) return undefined;
-          made.made = URL.createObjectURL(blob);
+          if (this.#urls.get(asset) !== made) {
+            address?.release();
+            return undefined;
+          }
+          if (address !== undefined) {
+            made.address = address;
+            return address.url;
+          }
+          made.made = URL.createObjectURL(content as Blob);
           return made.made;
         })
         .catch(() => undefined);
@@ -71,7 +96,7 @@ export class MediaUrls {
     entry.refs--;
     if (entry.refs > 0) return;
     this.#urls.delete(asset);
-    if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+    letGo(entry);
   }
 
   /** Forgets an asset whose file arrived or changed: the next acquire reads it again. */
@@ -79,14 +104,21 @@ export class MediaUrls {
     const entry = this.#urls.get(asset);
     if (entry === undefined) return;
     this.#urls.delete(asset);
-    if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+    letGo(entry);
   }
 
   dispose(): void {
-    for (const entry of this.#urls.values())
-      if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+    for (const entry of this.#urls.values()) letGo(entry);
     this.#urls.clear();
   }
+}
+
+/** Revokes the Blob URL made, or releases the address given. */
+function letGo(entry: UrlEntry): void {
+  if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+  entry.made = undefined;
+  entry.address?.release();
+  entry.address = undefined;
 }
 
 /** What the renderer draws for one media element in a frame. */

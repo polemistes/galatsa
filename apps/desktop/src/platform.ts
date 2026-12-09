@@ -99,7 +99,8 @@ export function desktopBackend(): StorageBackend {
     },
     // A Blob here is made in the page's memory, a piece at a time: the
     // session does not keep it, and a player lets it go when it is not used
-    // (docs/adr/0064). Playing from the disk is a later step.
+    // (docs/adr/0064). Videos and sounds do not get one: they play from the
+    // disk (`playFrom`).
     blobHandles: false,
     size,
     readRange,
@@ -183,6 +184,22 @@ export function desktopBackend(): StorageBackend {
       return copied.result === "made"
         ? { made: true, crc32: copied.crc32, size: copied.size }
         : copied.result;
+    },
+    // A video or a sound plays from the program's server on 127.0.0.1,
+    // which reads the store's file a range at a time: the page never holds
+    // it (docs/adr/0068). The media type is the asset's description's.
+    async playFrom(key, mediaType) {
+      const url = await invoke<string | null>("media_url", { key, mediaType });
+      if (url === null) return undefined;
+      let released = false;
+      return {
+        url,
+        release() {
+          if (released) return;
+          released = true;
+          void invoke("media_release", { url }).catch(() => {});
+        },
+      };
     },
     async list(prefix) {
       return invoke<string[]>("store_list", { prefix });
