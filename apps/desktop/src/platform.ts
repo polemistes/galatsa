@@ -16,8 +16,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-// An asset id, as the storage layer types it.
-type AssetId = Parameters<MediaFolder["blob"]>[0];
+import type { AssetId } from "@galatsa/core";
 import type { EditorApp } from "@galatsa/editor";
 import { mediaFileId, mediaFileName } from "@galatsa/format";
 import {

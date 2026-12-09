@@ -82,6 +82,9 @@ export default {
     "The folder “{name}” could not be reached, or some media files could not be written there. The file was saved with every reference, and the new media files were put in the file itself. They move to the folder the next time you save and it is there.",
   "notice.save-media-missing":
     "{count, plural, one {The file was not written, because this media file is missing or damaged: {name}.} other {The file was not written, because these media files are missing or damaged: {name}.}} Point out the folder with the media files, or choose to go on without them.",
+  "notice.media-checked": "Every media file in the folder was read through and is whole.",
+  "notice.media-check-failed":
+    "{count, plural, one {This media file in the folder is not whole and is not used: {name}.} other {These media files in the folder are not whole and are not used: {name}.}} Where Galatsa had a whole copy, the damaged file was given the name “.damaged” and the whole one written in its place.",
   "notice.version-unreadable":
     "This version of the presentation could not be read. It may be damaged. The presentation has not been changed.",
   "notice.version-not-saved":

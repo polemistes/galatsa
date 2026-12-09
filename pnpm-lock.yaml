@@ -244,6 +244,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@galatsa/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@galatsa/editor':
         specifier: workspace:*
         version: link:../../packages/editor

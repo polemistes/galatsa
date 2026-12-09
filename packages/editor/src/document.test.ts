@@ -3,18 +3,25 @@
 // Closing a document with the offer to save as a file first, the save status,
 // and asking for persistent storage (docs/adr/0006, section 7.1).
 
-import { addElement } from "@galatsa/core/ydoc";
+import { addAsset, addElement } from "@galatsa/core/ydoc";
+import { readZip } from "@galatsa/format";
 import {
   DocumentStorage,
   createMemoryStore,
   memoryFile,
+  memoryFolder,
   memoryLiveness,
   type MemoryFile,
   type MemoryStore,
 } from "@galatsa/storage";
 import { describe, expect, it, vi } from "vitest";
 import { openedDamaged } from "./app.ts";
-import { acceptsInput, EditorDocument, statusMessage } from "./document.ts";
+import {
+  acceptsInput,
+  EditorDocument,
+  MEDIA_OFFER_MS,
+  statusMessage,
+} from "./document.ts";
 import { registerEditorMessages } from "./extensions.ts";
 import { testI18n } from "./test-support.ts";
 
@@ -511,5 +518,87 @@ describe("a file that opened damaged", () => {
       expect(openedDamaged([{ code, severity: "warning" }])).toBe(true);
     expect(openedDamaged([{ code: "file-upgraded", severity: "info" }])).toBe(false);
     expect(openedDamaged([])).toBe(false);
+  });
+});
+
+describe("media beside the file", () => {
+  async function withVideo() {
+    const { storage, i18n } = setup();
+    const session = await storage.create({ title: "Talk" });
+    const bytes = new Uint8Array(4000).map((_, i) => (i * 7) & 0xff);
+    const id = await session.putAsset(new Blob([bytes]));
+    addAsset(session.doc, id, {
+      mediaType: "video/mp4",
+      byteLength: bytes.length,
+      name: "v.mp4",
+    });
+    addElement(session.doc, {
+      type: "test/video",
+      typeVersion: 1,
+      parent: null,
+      x: 0,
+      y: 0,
+      size: { w: 10, h: 10 },
+      data: { asset: id },
+    });
+    const folders = new Map<string, ReturnType<typeof memoryFolder>>();
+    const file = Object.assign(memoryFile("Talk.galatsa"), {
+      mediaFolder: async (name: string, options: { create?: boolean } = {}) => {
+        if (!folders.has(name) && options.create === true)
+          folders.set(name, memoryFolder(name));
+        return folders.get(name) ?? null;
+      },
+    });
+    const doc = new EditorDocument(session, {
+      i18n,
+      pickTarget: async () => file,
+      warnOnUnload: false,
+    });
+    return { session, doc, file, folders, id };
+  }
+
+  it("offers the choice once, after a save that took long, where video is most of the file", async () => {
+    const { session, doc } = await withVideo();
+    let clock = Date.now();
+    const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const save = session.saveToFile.bind(session);
+    vi.spyOn(session, "saveToFile").mockImplementation(async (target, options) => {
+      const result = await save(target, options);
+      clock += MEDIA_OFFER_MS;
+      return result;
+    });
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(doc.state.mediaOffer).toBe(MEDIA_OFFER_MS / 1000);
+    doc.dismissMediaOffer();
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(doc.state.mediaOffer).toBeNull();
+    now.mockRestore();
+    await session.close({ evenIfUnstored: true });
+  });
+
+  it("does not offer it after a quick save", async () => {
+    const { session, doc } = await withVideo();
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(doc.state.mediaOffer).toBeNull();
+    await session.close({ evenIfUnstored: true });
+  });
+
+  it("turns the choice on and off: the video beside the file, then in it", async () => {
+    const { session, doc, file, folders, id } = await withVideo();
+    expect(doc.canKeepMediaBeside()).toBe(false);
+    expect((await doc.saveFile())?.ok).toBe(true);
+    expect(doc.canKeepMediaBeside()).toBe(true);
+    expect((await doc.keepMedia("beside"))?.ok).toBe(true);
+    expect(doc.state.status.media?.folder).toBe("Talk media");
+    expect([...folders.get("Talk media")!.files.keys()]).toEqual([`${id}.mp4`]);
+    expect([...readZip(file.bytes!).keys()].some((n) => n.startsWith("assets/"))).toBe(
+      false,
+    );
+    expect((await doc.keepMedia("one"))?.ok).toBe(true);
+    expect(doc.state.status.media).toBeNull();
+    expect(readZip(file.bytes!).has(`assets/${id}`)).toBe(true);
+    // The folder is left as it was.
+    expect(folders.get("Talk media")!.files.size).toBe(1);
+    await session.close({ evenIfUnstored: true });
   });
 });

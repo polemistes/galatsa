@@ -21,7 +21,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -464,6 +466,45 @@ await check("play", async (data) => {
   );
   rmSync(file, { force: true });
   return { ...outcome, videoBytes: made["size"] };
+});
+
+await check("beside", async (data) => {
+  // Media beside the file (docs/adr/0069): saved with the choice on; the
+  // file and its folder moved together, opened without reading the video,
+  // played from the folder, saved without writing the video again; the
+  // folder hidden, the file opened and saved, every reference kept.
+  const first = join(data, "first");
+  const moved = join(data, "moved");
+  mkdirSync(first, { recursive: true });
+  const env = (dir: string) => ({ GALATSA_CHECK_FILE: join(dir, "Talk.galatsa") });
+  const made = await plain("beside", join(data, "app"), env(first));
+  if (made["ok"] !== true) return { ok: false, made };
+  const mediaFile = join("Talk media", `${String(made["id"])}.webm`);
+  const before = statSync(join(first, mediaFile));
+  const fileBytes = readFileSync(join(first, "Talk.galatsa"));
+  const inFile = fileBytes.includes(Buffer.from(`assets/${String(made["id"])}`));
+  renameSync(first, moved);
+  // A fresh store each time: as on another machine, nothing of it is there.
+  const again = await plain("beside-again", join(data, "app2"), env(moved));
+  const after = statSync(join(moved, mediaFile));
+  const untouched =
+    after.mtimeMs === before.mtimeMs &&
+    after.ino === before.ino &&
+    after.size === before.size;
+  renameSync(join(moved, "Talk media"), join(moved, "Hidden"));
+  const missing = await plain("beside-missing", join(data, "app3"), env(moved));
+  const saved = readFileSync(join(moved, "Talk.galatsa"));
+  const keptName = saved.includes(Buffer.from('"folder":"Talk media"'));
+  return {
+    ok:
+      !inFile && again["ok"] === true && untouched && missing["ok"] === true && keptName,
+    made,
+    inFile,
+    again,
+    untouched,
+    missing,
+    keptName,
+  };
 });
 
 if (failures.length > 0) {

@@ -604,6 +604,30 @@ export default {
   "assets.tidy.done":
     "{assets, plural, =0 {Ingen bildefiler} one {# bildefil} other {# bildefiler}} og {elements, plural, =0 {ingen slettede elementer} one {# slettet element} other {# slettede elementer}} ble fjernet.",
   "assets.close": "Lukk",
+  "assets.media": "Video og lyd",
+  "assets.media.total":
+    "{count, plural, one {# video- eller lydfil} other {# video- og lydfiler}}, {size} til sammen.",
+  "assets.media.one": "Alt i én fil",
+  "assets.media.one.detail":
+    "Video og lyd ligger i presentasjonsfila. Fila er lett å sende og flytte, men hver lagring skriver hele fila på nytt.",
+  "assets.media.beside": "Video og lyd i en mappe ved siden av fila",
+  "assets.media.beside.detail":
+    "Video og lyd ligger i mappa «{folder}» ved siden av presentasjonsfila. Lagring går raskt, men fila og mappa må flyttes og sendes sammen.",
+  "assets.media.besideNew":
+    "Video og lyd legges i en mappe ved siden av presentasjonsfila. Lagring går raskt, men fila og mappa må flyttes og sendes sammen.",
+  "assets.media.browserOnly":
+    "Denne nettleseren kan bare lagre presentasjonen som én fil. I appen eller i Chrome og Edge kan video og lyd ligge i en mappe ved siden av fila.",
+  "assets.media.pack": "Pakk til én fil …",
+  "assets.media.small":
+    "Valget «Liten» ved eksport gjør bare bilder mindre. Video og lyd blir med i full størrelse.",
+  "media.packedName": "{name} (én fil)",
+  "media.offer":
+    "Lagringa tok {seconds} sekunder, mest på grunn av video og lyd. Vil du legge video og lyd i en mappe ved siden av fila? Da går lagring raskt, men fila og mappa må flyttes og sendes sammen.",
+  "media.offer.yes": "Legg dem i en mappe",
+  "media.offer.no": "Nei takk",
+  "media.goOn": "Fortsett uten dem",
+  "media.checking": "Kontrollerer mediene … {percent} %",
+  "media.cancelCheck": "Avbryt kontrollen",
   "assets.fontFile": "{name} ({face})",
   "assets.face.regular": "vanlig",
   "assets.face.bold": "fet",

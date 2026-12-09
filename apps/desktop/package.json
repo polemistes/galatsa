@@ -17,6 +17,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@galatsa/core": "workspace:*",
     "@galatsa/editor": "workspace:*",
     "@galatsa/format": "workspace:*",
     "@galatsa/renderer": "workspace:*",

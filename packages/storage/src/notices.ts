@@ -55,6 +55,8 @@ export type NoticeCode =
   | "save-media-folder-unavailable"
   | "save-media-in-file"
   | "save-media-missing"
+  | "media-checked"
+  | "media-check-failed"
   // Versions.
   | "version-unreadable"
   | "version-not-saved";
@@ -112,6 +114,8 @@ const SEVERITY: Record<NoticeCode, Severity> = {
   "save-media-folder-unavailable": "error",
   "save-media-in-file": "warning",
   "save-media-missing": "error",
+  "media-checked": "info",
+  "media-check-failed": "warning",
   "version-unreadable": "error",
   "version-not-saved": "error",
 };

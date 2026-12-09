@@ -1206,10 +1206,15 @@ export class StorageSession {
     }
     const turningOn = this.#info.media === null;
     // The folder the user chose, where it was chosen (a browser), else the
-    // one the file names, else one named after the file.
+    // one the file names, else one named after the file (also when saving
+    // as a file of another name: a folder of its own).
+    const another =
+      options.media === "beside" &&
+      this.#info.fileName !== null &&
+      target.name !== this.#info.fileName;
     const name =
       options.mediaFolder?.name ??
-      this.#info.media?.folder ??
+      (another ? undefined : this.#info.media?.folder) ??
       mediaFolderNameFor(target.name);
     if (!isMediaFolderName(name))
       return { ok: false, problem: notice("save-media-folder-unavailable", { name }) };

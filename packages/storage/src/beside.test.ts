@@ -536,6 +536,20 @@ describe("save as to another place", () => {
     expect(folder.files).toEqual(files);
   });
 
+  it("gives a file of another name a folder of its own beside it", async () => {
+    const s = await setUp();
+    const folder = await turnOn(s);
+    const files = new Map(folder.files);
+    const { session } = await openAt(s, s.place, s.file);
+    const target = s.place.file("Other.galatsa");
+    expect((await session.saveToFile(target, { media: "beside" })).ok).toBe(true);
+    expect(manifestOf(target.bytes!)["external"]).toEqual({ folder: "Other media" });
+    const copy = s.place.folders.get("Other media")!;
+    for (const id of s.ids)
+      expect(copy.files.get(mediaFileName(id, "video/webm"))).toEqual(s.bytes.get(id));
+    expect(folder.files).toEqual(files);
+  });
+
   it("leaves the old file and folder untouched when the copy stops", async () => {
     const s = await setUp();
     const folder = await turnOn(s);

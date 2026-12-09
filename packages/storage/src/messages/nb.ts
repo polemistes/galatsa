@@ -82,6 +82,9 @@ export default {
     "Mappa «{name}» var ikke tilgjengelig, eller noen mediefiler kunne ikke skrives dit. Fila ble lagret med alle henvisningene, og de nye mediefilene ble lagt i selve fila. De flyttes til mappa neste gang du lagrer og den er der.",
   "notice.save-media-missing":
     "{count, plural, one {Fila ble ikke skrevet, fordi denne mediefila mangler eller er skadet: {name}.} other {Fila ble ikke skrevet, fordi disse mediefilene mangler eller er skadet: {name}.}} Pek ut mappa med mediefilene, eller velg å fortsette uten dem.",
+  "notice.media-checked": "Alle mediefilene i mappa er lest gjennom og er hele.",
+  "notice.media-check-failed":
+    "{count, plural, one {Denne mediefila i mappa er ikke hel og brukes ikke: {name}.} other {Disse mediefilene i mappa er ikke hele og brukes ikke: {name}.}} Der Galatsa hadde en hel kopi, er den skadde fila gitt navnet «.damaged» og den hele skrevet i stedet.",
   "notice.version-unreadable":
     "Denne utgaven av presentasjonen kunne ikke leses. Den kan være skadet. Presentasjonen er ikke endret.",
   "notice.version-not-saved":

@@ -606,6 +606,30 @@ export default {
   "assets.tidy.done":
     "{assets, plural, =0 {No image files} one {# image file} other {# image files}} and {elements, plural, =0 {no deleted elements} one {# deleted element} other {# deleted elements}} were removed.",
   "assets.close": "Close",
+  "assets.media": "Video and sound",
+  "assets.media.total":
+    "{count, plural, one {# video or sound file} other {# video and sound files}}, {size} in all.",
+  "assets.media.one": "All in one file",
+  "assets.media.one.detail":
+    "Video and sound are in the presentation file. The file is easy to send and move, but every save writes the whole file again.",
+  "assets.media.beside": "Video and sound in a folder beside the file",
+  "assets.media.beside.detail":
+    "Video and sound are in the folder “{folder}” beside the presentation file. Saving is quick, but the file and the folder must be moved and sent together.",
+  "assets.media.besideNew":
+    "Video and sound go in a folder beside the presentation file. Saving is quick, but the file and the folder must be moved and sent together.",
+  "assets.media.browserOnly":
+    "This browser can only save the presentation as one file. In the app, or in Chrome and Edge, video and sound can be kept in a folder beside the file.",
+  "assets.media.pack": "Pack into one file …",
+  "assets.media.small":
+    "“Small” in an export makes only images smaller. Video and sound go at full size.",
+  "media.packedName": "{name} (one file)",
+  "media.offer":
+    "Saving took {seconds} seconds, mostly because of video and sound. Keep video and sound in a folder beside the file? Saving is then quick, but the file and the folder must be moved and sent together.",
+  "media.offer.yes": "Keep them in a folder",
+  "media.offer.no": "No thanks",
+  "media.goOn": "Go on without them",
+  "media.checking": "Checking the media … {percent} %",
+  "media.cancelCheck": "Stop checking",
   "assets.fontFile": "{name} ({face})",
   "assets.face.regular": "regular",
   "assets.face.bold": "bold",

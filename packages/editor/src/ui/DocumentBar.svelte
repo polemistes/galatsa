@@ -4,10 +4,14 @@
   the offer to save as a file before a document with unstored changes is
   closed (docs/adr/0006, section 7.1). Saving as a file is in the toolbar
   (docs/adr/0016); in a browser, a presentation is closed with its tab.
+  Media beside the file (docs/adr/0069): what is missing from the folder,
+  with "Point out the folder" (and "Give access to the folder" in a
+  browser), "Check the media", and the offer to keep the media beside the
+  file after a save that took long.
 -->
 <script lang="ts">
   import type { I18n } from "@galatsa/i18n";
-  import { noticeText } from "@galatsa/storage";
+  import { canPickMediaFolder, noticeText, storageMessages } from "@galatsa/storage";
   import { statusMessage, type EditorDocument } from "../document.ts";
   import Dialog from "./Dialog.svelte";
   import { translator, Watched } from "./reactive.ts";
@@ -19,6 +23,38 @@
   const state = $derived(watched.current);
   const status = $derived(state.status);
 
+  const ts = $derived(i18n.translator(storageMessages));
+  const media = $derived(status.media);
+  /** The media folder's trouble, in words, or null. */
+  const mediaLines = $derived.by(() => {
+    if (media === null) return [];
+    const lines: string[] = [];
+    const names = (list: readonly { name: string }[]) =>
+      list.map((m) => m.name).join(", ");
+    if (!media.reachable) lines.push(ts("media.notReached", { folder: media.folder }));
+    else if (media.missing.length > 0)
+      lines.push(
+        ts("media.missing", {
+          count: media.missing.length,
+          name: names(media.missing),
+          folder: media.folder,
+        }),
+      );
+    if (media.damaged.length > 0)
+      lines.push(
+        ts("media.damaged", {
+          count: media.damaged.length,
+          name: names(media.damaged),
+          folder: media.folder,
+        }),
+      );
+    return lines;
+  });
+  const canPick = $derived(canPickMediaFolder());
+  // In a browser the folder is usually there and only needs the browser to
+  // be let in; the app looks beside the file itself, so it is elsewhere.
+  const inBrowser = $derived(media !== null && media.where === null);
+
   const statusLine = $derived.by(() => {
     const message = statusMessage(state);
     return message === null ? null : t(message.key, message.values);
@@ -29,9 +65,75 @@
   {#if status.problem !== null}
     <div role="alert" class="card">{noticeText(i18n, status.problem)}</div>
   {/if}
+  {#if mediaLines.length > 0}
+    <div role="status" class="card" data-id="media-status">
+      {#each mediaLines as line (line)}
+        <p>{line}</p>
+      {/each}
+      {#if canPick}
+        <button
+          type="button"
+          data-action="media-point-out"
+          onclick={() => void doc.pointOutMediaFolder()}
+        >
+          {ts(inBrowser && !media!.reachable ? "media.grantAccess" : "media.pointOut")}
+        </button>
+      {/if}
+      {#if media!.reachable && media!.damaged.length > 0 && state.checkingMedia === null}
+        <button
+          type="button"
+          data-action="media-check"
+          onclick={() => void doc.checkMedia()}
+        >
+          {ts("media.check")}
+        </button>
+      {/if}
+    </div>
+  {/if}
+  {#if state.checkingMedia !== null}
+    <div role="status" class="card" data-id="media-checking">
+      {t("editor:media.checking", { percent: state.checkingMedia })}
+      <button type="button" onclick={() => doc.cancelCheckMedia()}>
+        {t("editor:media.cancelCheck")}
+      </button>
+    </div>
+  {/if}
+  {#if state.mediaOffer !== null}
+    <div role="status" class="card" data-id="media-offer">
+      {t("editor:media.offer", { seconds: state.mediaOffer })}
+      <button
+        type="button"
+        data-action="media-offer-yes"
+        onclick={() => void doc.keepMedia("beside")}
+      >
+        {t("editor:media.offer.yes")}
+      </button>
+      <button
+        type="button"
+        data-action="media-offer-no"
+        onclick={() => doc.dismissMediaOffer()}
+      >
+        {t("editor:media.offer.no")}
+      </button>
+    </div>
+  {/if}
   {#each state.notices as notice, index (index)}
     <div role={notice.severity === "error" ? "alert" : "status"} class="card">
       {noticeText(i18n, notice)}
+      {#if notice.code === "save-media-missing" && state.mediaRetry}
+        {#if canPick}
+          <button type="button" onclick={() => void doc.pointOutMediaFolder()}>
+            {ts("media.pointOut")}
+          </button>
+        {/if}
+        <button
+          type="button"
+          data-action="media-go-on"
+          onclick={() => (doc.dismissNotice(index), void doc.goOnWithoutMissing())}
+        >
+          {t("editor:media.goOn")}
+        </button>
+      {/if}
       <button type="button" onclick={() => doc.dismissNotice(index)}>
         {t("editor:action.dismissNotice")}
       </button>
