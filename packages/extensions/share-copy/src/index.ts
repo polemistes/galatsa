@@ -143,10 +143,6 @@ export async function shareCopyHandles(
     step(i, ids.length);
     const id = ids[i]!;
     const info = snapshot.assets[id]!;
-    if (info.external !== undefined) {
-      infos[id] = info;
-      continue;
-    }
     const { width, height } = info;
     if (
       quality !== "full" &&

@@ -1172,18 +1172,6 @@ export function readRoute(raw: unknown, p: Problems): Route | null {
 // Assets (section 8)
 // ---------------------------------------------------------------------------
 
-/** A file name without folders, drive letters or special names. */
-export function isPlainFileName(name: string): boolean {
-  return (
-    name.length > 0 &&
-    name.length <= 255 &&
-    wellFormed(name) === name &&
-    [...name].every((ch) => ch >= " " && ch !== "/" && ch !== "\\" && ch !== ":") &&
-    name !== "." &&
-    name !== ".."
-  );
-}
-
 export function readAsset(raw: unknown, p: Problems): AssetInfo | null {
   if (!isPlainObject(raw)) {
     p.add("not an object, left out");
@@ -1191,7 +1179,10 @@ export function readAsset(raw: unknown, p: Problems): AssetInfo | null {
   }
   unknownKeys(
     raw,
-    ["mediaType", "byteLength", "name", "width", "height", "external", "ext"],
+    // Where an asset's bytes are (in the file, or in the media folder beside
+    // it) is the file's business, not the document's: no key for it here
+    // (section 8.4, docs/adr/0069).
+    ["mediaType", "byteLength", "name", "width", "height", "ext"],
     p,
   );
   const mediaType = own(raw, "mediaType");
@@ -1212,19 +1203,6 @@ export function readAsset(raw: unknown, p: Problems): AssetInfo | null {
     const value = raw[key];
     if (finite(value) && value >= 0) info[key] = value === 0 ? 0 : value;
     else p.at(key, () => p.add("must be a finite number >= 0, left out"));
-  }
-  if (Object.hasOwn(raw, "external")) {
-    const external = raw.external;
-    if (
-      isPlainObject(external) &&
-      typeof external.path === "string" &&
-      isPlainFileName(external.path) &&
-      hasOnly(external, ["path"])
-    ) {
-      info.external = { path: external.path };
-    } else {
-      p.at("external", () => p.add("must be { path } with a plain file name, left out"));
-    }
   }
   const ext = readJsonExt(raw, p, RECORD_LEVEL);
   if (ext) info.ext = ext;

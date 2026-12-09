@@ -261,7 +261,11 @@ export function oldWriteGalatsaFile(
   ];
   if (ydoc) entries.push({ name: ENTRY.ydoc, data: ydoc, compress: true });
   for (const id of assetsToWrite(snapshot)) {
-    if (Object.hasOwn(snapshot.assets, id) && snapshot.assets[id]?.external) continue;
+    if (
+      Object.hasOwn(snapshot.assets, id) &&
+      (snapshot.assets[id] as { external?: unknown } | undefined)?.external
+    )
+      continue;
     const bytes = assets(id);
     if (bytes)
       entries.push({ name: ENTRY.assetsPrefix + id, data: bytes, compress: false });

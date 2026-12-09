@@ -250,7 +250,7 @@ export function leftOutNotice(
   const names: string[] = [];
   for (const id of assetsInUse(snapshot)) {
     const info = snapshot.assets[id];
-    if (written.has(id) || info?.external !== undefined) continue;
+    if (written.has(id)) continue;
     names.push(
       info?.name !== undefined && info.name !== "" ? info.name : id.slice(0, 15),
     );

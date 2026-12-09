@@ -117,14 +117,6 @@ function ownFonts(snapshot: DocumentSnapshot): DocumentFont[] {
   return [...ids].sort().flatMap((id) => readDocumentFont(settings, id) ?? []);
 }
 
-/** Whether an asset is kept beside the presentation, not in it (docs/adr/0001, section 8.4). */
-function isExternal(snapshot: DocumentSnapshot, asset: AssetId): boolean {
-  return (
-    Object.hasOwn(snapshot.assets, asset) &&
-    snapshot.assets[asset]!.external !== undefined
-  );
-}
-
 /** One image version in the page, before its bytes are read. */
 interface ImagePart {
   readonly asset: AssetId;
@@ -162,7 +154,7 @@ export async function imagePartsFor(
     const info = Object.hasOwn(snapshot.assets, asset)
       ? snapshot.assets[asset]
       : undefined;
-    if (info === undefined || info.external !== undefined) continue;
+    if (info === undefined) continue;
     // A video goes as its still picture, the reduced versions stored beside
     // it (docs/adr/0064); the video itself is not in the page yet (F3-09b).
     if (info.mediaType.startsWith("video/")) {
@@ -319,9 +311,7 @@ export async function writePresentation(
   const own = ownFonts(snapshot);
   const ownFiles = [
     ...new Set(own.flatMap((font) => FONT_FACES.map((face) => font.faces[face]))),
-  ].filter(
-    (asset): asset is AssetId => asset !== undefined && !isExternal(snapshot, asset),
-  );
+  ].filter((asset): asset is AssetId => asset !== undefined);
 
   let part = 0;
   const fonts: EmbeddedFont[] = fontFiles.map((file) => ({
