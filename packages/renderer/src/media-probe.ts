@@ -5,6 +5,7 @@
 // length, and a video's still picture at a moment, as a PNG for the reduced
 // versions. Tried in a media element of the browser's own, unseen in the page.
 
+import { addressOpened } from "./media-address.ts";
 import { placeUnseen } from "./media-element.ts";
 
 /** What a try at playing a file found. */
@@ -78,6 +79,7 @@ export async function probeMedia(
     const opened = until(["loadeddata"]);
     el.src = url;
     await opened;
+    if (given !== null) addressOpened();
   } catch {
     release(el, url, given === null);
     return { playable: false };

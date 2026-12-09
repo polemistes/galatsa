@@ -834,7 +834,9 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
     const url = (await urls?.acquire(asset)) ?? "";
     urls?.release(asset);
     const fromDisk = url.startsWith("http://127.0.0.1:");
-    if (!fromDisk) ok = false;
+    // A format this machine plays plays from the disk; one it does not may
+    // have been tried from a Blob too (docs/adr/0068).
+    if (!fromDisk && state === "paused") ok = false;
     const found: Record<string, unknown> = {
       from: fromDisk ? "disk" : url.slice(0, 5),
       state,

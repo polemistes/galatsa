@@ -19,6 +19,7 @@ import {
   makeImagePreviews,
   measureImage,
   previewSizes,
+  addressesOpen,
   probeMedia,
   reduceImage,
   type MediaAddress,
@@ -167,7 +168,9 @@ export function sessionAssetStore(
           try {
             const at = { url: address.url, type: given.mediaType };
             const put = await putMedia(access, id, at, content.size, given, make, probe);
-            if (put.media.playable) return put;
+            // Where addresses open, one that does not is a file this
+            // machine does not play: no Blob is made of it.
+            if (put.media.playable || addressesOpen()) return put;
           } finally {
             address.release();
           }

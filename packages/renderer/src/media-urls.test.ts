@@ -5,6 +5,7 @@
 // disk), let go of once when nothing uses it.
 
 import { describe, expect, it } from "vitest";
+import { addressOpened } from "./media-address.ts";
 import { MediaUrls, type MediaAddress } from "./media.ts";
 
 function address(url: string): MediaAddress & { released: number } {
@@ -98,6 +99,17 @@ describe("media URLs", () => {
     );
     expect(await urls.acquire("a")).toMatch(/^blob:/);
     expect(await urls.acquire("missing")).toBeUndefined();
+    urls.dispose();
+  });
+
+  // Last: it changes the page's state for the rest of the file.
+  it("does not fall back once an address has opened in the page: the file is one this machine does not play", async () => {
+    const given = address("http://127.0.0.1:5/unplayable");
+    const urls = new MediaUrls(async () => given);
+    await urls.acquire("a");
+    addressOpened();
+    expect(urls.fallBack("a", given.url)).toBe(false);
+    expect(given.released).toBe(0);
     urls.dispose();
   });
 });

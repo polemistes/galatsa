@@ -16,6 +16,7 @@
 // Media elements not drawn for a while and not playing are let go of, so a
 // presentation with many videos does not hold them all.
 
+import { addressOpened, addressesOpen } from "./media-address.ts";
 import { placeUnseen } from "./media-element.ts";
 import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
 
@@ -115,6 +116,8 @@ export class MediaUrls {
    */
   fallBack(asset: string, url: string): boolean {
     if (this.#refused.has(url)) return true;
+    // The engine opens addresses: this file is one it does not play.
+    if (addressesOpen()) return false;
     const entry = this.#urls.get(asset);
     const address = entry?.address;
     if (entry === undefined || address?.url !== url) return false;
@@ -507,6 +510,7 @@ export class MediaPlayers implements MediaFrames {
       player.element = el;
       const ready = (): void => {
         if (player.generation !== generation) return;
+        if (!url.startsWith("blob:")) addressOpened();
         if (player.state === "loading") {
           this.#setState(player, "paused");
           if (player.wantPlay) this.play(player.owner);
