@@ -16,6 +16,7 @@
 // Media elements not drawn for a while and not playing are let go of, so a
 // presentation with many videos does not hold them all.
 
+import { mediaRefused } from "./media-engine.ts";
 import { addressOpened, addressesOpen } from "./media-address.ts";
 import { placeUnseen } from "./media-element.ts";
 import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
@@ -486,8 +487,13 @@ export class MediaPlayers implements MediaFrames {
     const doc =
       this.#options.document ?? (globalThis as { document?: Document }).document;
     const { asset, kind } = player.request;
-    // Where there is no page (a test without a browser), nothing plays.
-    if (doc === undefined || typeof URL.createObjectURL !== "function") {
+    // Where there is no page (a test without a browser), or the machine
+    // cannot play media at all (media-engine.ts), nothing plays.
+    if (
+      doc === undefined ||
+      typeof URL.createObjectURL !== "function" ||
+      mediaRefused()
+    ) {
       player.state = "unsupported";
       return;
     }

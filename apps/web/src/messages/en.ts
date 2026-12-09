@@ -29,6 +29,9 @@ export default {
   "gallery.title": "Galatsa – shapes",
   "desktop.title": "{name} – Galatsa",
   "desktop.title.unsaved": "• {name} – Galatsa",
+  "desktop.media.title": "Video and sound",
+  "desktop.media.missing":
+    "This machine lacks what Galatsa needs to play video and sound. Presentations show still pictures instead. Install this with the package manager and start Galatsa again:\n\n{packages}\n\n(The names are for Debian and Ubuntu / Fedora / Arch.)",
   "desktop.close.title": "Unsaved changes",
   "desktop.close.message":
     "Do you want to save the changes to “{name}” before closing? Without saving, they are kept in My presentations.",

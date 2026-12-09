@@ -18,6 +18,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AssetId } from "@galatsa/core";
 import type { EditorApp } from "@galatsa/editor";
+import { refuseMedia } from "@galatsa/renderer";
 import { mediaFileId, mediaFileName } from "@galatsa/format";
 import {
   AssetChangedError,
@@ -783,6 +784,9 @@ function installScreens(): void {
  */
 const SCREENS_MS = 3000;
 
+/** What this machine lacks to play videos and sounds (`media_engine.rs`). */
+let mediaMissing: string[] = [];
+
 /** Installs what the page needs before the program starts. */
 export function installDesktop(): {
   backend: () => Promise<StorageBackend>;
@@ -793,7 +797,13 @@ export function installDesktop(): {
   installFullscreen();
   installScreens();
   return {
-    backend: async () => desktopBackend(),
+    backend: async () => {
+      // Before any page of the program makes a media element: on Linux
+      // without GStreamer's plugins, the first one would stop the page.
+      mediaMissing = await invoke<string[]>("media_engine").catch(() => []);
+      refuseMedia(mediaMissing);
+      return desktopBackend();
+    },
     recentFiles: async () => desktopRecentFiles(),
     recentSource,
   };
@@ -806,6 +816,15 @@ export function installDesktop(): {
  */
 export async function afterStart(app: EditorApp): Promise<void> {
   await integrate(app);
+  if (mediaMissing.length > 0)
+    refuseMedia(mediaMissing, () => {
+      void invoke("tell", {
+        title: app.i18n.t("web:desktop.media.title"),
+        message: app.i18n.t("web:desktop.media.missing", {
+          packages: mediaMissing.join("\n"),
+        }),
+      }).catch(() => {});
+    });
   await listen<string[]>("galatsa://files", (event) => {
     void openGiven(app, event.payload);
   });

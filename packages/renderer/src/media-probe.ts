@@ -6,6 +6,7 @@
 // versions. Tried in a media element of the browser's own, unseen in the page.
 
 import { addressOpened } from "./media-address.ts";
+import { mediaRefused } from "./media-engine.ts";
 import { placeUnseen } from "./media-element.ts";
 
 /** What a try at playing a file found. */
@@ -48,7 +49,7 @@ export async function probeMedia(
   } = {},
 ): Promise<MediaProbe> {
   const doc = (globalThis as { document?: Document }).document;
-  if (doc === undefined || typeof URL.createObjectURL !== "function")
+  if (doc === undefined || typeof URL.createObjectURL !== "function" || mediaRefused())
     return { playable: false };
   const given = "url" in blob ? blob.url : null;
   const video = !blob.type.startsWith("audio/");

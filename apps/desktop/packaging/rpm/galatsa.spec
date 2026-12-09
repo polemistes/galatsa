@@ -3,7 +3,10 @@
 # Galatsa for Fedora and other RPM distributions (docs/adr/0040-linux-packages.md),
 # from a built program and its files as install-files.sh lays them out
 # (Source0, a tar of that tree). The dependencies on the system's libraries,
-# WebKitGTK among them, are found by RPM from the program.
+# WebKitGTK among them, are found by RPM from the program. Video and sound
+# play through GStreamer, whose plugins are not libraries the program links:
+# the base and good plugins are needed to play at all (sound output, WebM),
+# the libav plugin for H.264 (MP4) is recommended.
 
 Name:           galatsa
 Version:        %{galatsa_version}
@@ -14,6 +17,9 @@ URL:            https://github.com/polemistes/galatsa
 Source0:        galatsa-%{version}-files.tar.gz
 ExclusiveArch:  x86_64
 Requires:       hicolor-icon-theme
+Requires:       gstreamer1-plugins-base
+Requires:       gstreamer1-plugins-good
+Recommends:     gstreamer1-plugin-libav
 
 %global debug_package %{nil}
 %global __brp_strip /usr/lib/rpm/brp-strip /usr/bin/strip

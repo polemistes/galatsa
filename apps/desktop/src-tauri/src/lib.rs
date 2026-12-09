@@ -23,6 +23,7 @@
 //! sounds played from the program's own server on 127.0.0.1
 //! (`media_server.rs`, docs/adr/0068).
 
+mod media_engine;
 mod media_folder;
 mod media_server;
 mod memory;
@@ -533,6 +534,13 @@ async fn store_copy_key(
         crc32,
         size,
     })
+}
+
+/// What this machine lacks to play videos and sounds (`media_engine.rs`):
+/// the packages to install; empty where nothing is missing.
+#[tauri::command]
+fn media_engine() -> Vec<String> {
+    media_engine::missing()
 }
 
 // --- The media folder beside a file (media_folder.rs, docs/adr/0069) -----------
@@ -1503,6 +1511,7 @@ pub fn run() {
             media_url,
             media_release,
             media_measure_urls,
+            media_engine,
             media_folder_beside,
             media_folder_pick,
             media_folder_list,

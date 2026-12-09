@@ -7,7 +7,9 @@
 # and the places programs keep caches and settings (XDG_CACHE_HOME and the
 # rest) are folders in galatsa-data/system for as long as Galatsa runs.
 #
-# It uses the machine's WebKitGTK 4.1, and says so plainly if it is missing.
+# It uses the machine's WebKitGTK 4.1, and says so plainly if it is missing;
+# for video and sound, GStreamer's base and good plugins, which it names if
+# they are missing (Galatsa then shows still pictures, and says so too).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 
@@ -32,6 +34,22 @@ if ! has_webkit; then
     kdialog --title Galatsa --error "$message" 2>/dev/null || true
   fi
   exit 1
+fi
+
+has_gst_good() {
+  for dir in /usr/lib/gstreamer-1.0 /usr/lib64/gstreamer-1.0 /usr/lib/x86_64-linux-gnu/gstreamer-1.0 /usr/lib/aarch64-linux-gnu/gstreamer-1.0; do
+    [ -e "$dir/libgstautodetect.so" ] && return 0
+  done
+  return 1
+}
+
+if ! has_gst_good; then
+  case "${LANG:-}${LC_ALL:-}${LC_MESSAGES:-}" in
+    nb*|no*|nn*)
+      printf '%s\n' "Galatsa trenger GStreamer-tilleggene for å spille av video og lyd (på Debian og Ubuntu: gstreamer1.0-plugins-good, på Fedora: gstreamer1-plugins-good, på Arch: gst-plugins-good). Uten dem viser presentasjonene stillbilder." >&2 ;;
+    *)
+      printf '%s\n' "Galatsa needs GStreamer's plugins to play video and sound (on Debian and Ubuntu: gstreamer1.0-plugins-good, on Fedora: gstreamer1-plugins-good, on Arch: gst-plugins-good). Without them, presentations show still pictures." >&2 ;;
+  esac
 fi
 
 data=$here/galatsa-data

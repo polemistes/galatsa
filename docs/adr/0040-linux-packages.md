@@ -29,13 +29,24 @@ Both carry the program built once in the workflow (Ubuntu's glibc is older than 
 
 A folder `galatsa` with the program, `start-galatsa`, an empty `galatsa-data` (which makes the program keep its library and its web view's data there, 0036), a short README and the licences. `start-galatsa` checks for WebKitGTK 4.1 and, if it is missing, says so with what to install for Debian and Ubuntu, Fedora and Arch (in Norwegian or English after the system's language, in the terminal and, where zenity or kdialog is there, in a window). Then it points the places programs keep caches and settings (`XDG_CACHE_HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME`) at folders in `galatsa-data/system`, so that GTK, WebKitGTK and Mesa write there too, and starts the program in its place (`exec`).
 
+### Video and sound (F3-09b)
+
+WebKitGTK plays video and sound through the system's GStreamer, whose plugins are not libraries the program links, so no tool finds them. Each package names them after its distribution's custom (R13); the packages of the distributions' own WebKitGTK, checked:
+
+- **Debian** ([libwebkit2gtk-4.1-0 in trixie](https://packages.debian.org/trixie/libwebkit2gtk-4.1-0)) depends on `gstreamer1.0-plugins-base` and `-good` and recommends `-libav` and `-bad`. Galatsa's `control` says the same itself: `Depends` for what playing needs at all, `Recommends` for more formats ([Debian policy, 7.2](https://www.debian.org/doc/debian-policy/ch-relationships.html#binary-dependencies-depends-recommends-suggests-enhances-pre-depends)).
+- **Fedora** ([webkit2gtk4.1 in Fedora 43](https://packages.fedoraproject.org/pkgs/webkitgtk/webkit2gtk4.1/fedora-43.html)) requires only `gstreamer1-plugins-base`. Galatsa's spec requires `gstreamer1-plugins-base` and `-good` and recommends [`gstreamer1-plugin-libav`](https://packages.fedoraproject.org/pkgs/gstreamer1-plugin-libav/gstreamer1-plugin-libav/) (a weak dependency, which dnf installs by default; [Fedora's guidelines](https://docs.fedoraproject.org/en-US/packaging-guidelines/WeakDependencies/)).
+- **Arch** ([webkit2gtk-4.1](https://archlinux.org/packages/extra/x86_64/webkit2gtk-4.1/)) lists `gst-plugins-good`, `-bad` and `gst-libav` as optional ("media decoding"). Galatsa needs the good plugins to play at all, so the PKGBUILD depends on `gst-plugins-base` and `gst-plugins-good`, and lists `gst-libav` and `gst-plugins-bad` in `optdepends`.
+- **The portable edition** cannot depend on anything: `start-galatsa` names the good plugins' package for each distribution when they are missing, and the README says what to install.
+
+Without the good plugins, WebKitGTK's page process stops answering at the first media element ("GStreamer element autoaudiosink not found", seen in the Arch container before this). The app therefore looks for GStreamer's plugin files at the start (`media_engine.rs`: `libgstplayback.so` and `libgstautodetect.so`, which on Arch belong to `gst-plugins-base-libs` and `gst-plugins-good`, checked with `pacman -Qo`); where one is missing, the page makes no media element (`refuseMedia` in the renderer), a video shows its still picture, and the first time something would play, a window names the packages to install.
+
 ### Tests in clean containers (`linux-packages.yml`)
 
 - **build** (Ubuntu): the program, the laid-out files, the portable edition.
 - **Arch** (`archlinux`): `makepkg` from this commit, `namcap` on the PKGBUILD and the package (no error), installed with pacman.
 - **Debian** (`debian:trixie`): the deb built, `lintian --fail-on error`, installed with apt.
 - **Fedora** (`fedora:43`): the rpm built, `rpmlint`, installed with dnf.
-- In each, the installed app is started without a screen (Xvfb) and runs `scripts/desktop-check.ts`: the store's contract, the main flow, a file given on the command line, work offered after a kill.
+- In each, the installed app is started without a screen (Xvfb) and runs `scripts/desktop-check.ts`: the store's contract, the main flow, a file given on the command line, work offered after a kill, video and sound, media beside the file. The large file of the check `large` is made with `bench/src/large-file.ts` built into one file in the build job (`scripts/bundle-large-file.ts`), since the containers have no workspace.
 - **Portable** (`debian:trixie`, without Galatsa): first without WebKitGTK, `start-galatsa` must refuse and say so; then with it, the checks run with no network (`unshare -n`) and an empty home folder, which must still be empty afterwards; the test's own session (D-Bus and its services) keeps its files elsewhere.
 
 In the containers the checks run as root with WebKitGTK's sandbox off (`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS`), because containers give no user namespaces for its bubblewrap; only the test does this, never a package.

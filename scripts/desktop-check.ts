@@ -406,11 +406,19 @@ const largeSizes = (process.env["GALATSA_LARGE_GIB"] || "0.0625")
   .map((n) => Number(n.trim()))
   .filter((n) => n > 0);
 
-/** Runs bench/src/large-file.ts; its JSON. */
+/**
+ * Runs bench/src/large-file.ts; its JSON. Where the workspace's packages are
+ * not installed (the clean containers of the Linux packages), the script
+ * built into one file (scripts/bundle-large-file.ts) named by
+ * GALATSA_LARGE_FILE_SCRIPT.
+ */
 function largeFile(args: string[]): Record<string, unknown> {
+  const bundled = process.env["GALATSA_LARGE_FILE_SCRIPT"] ?? "";
   const run = spawnSync(
     process.execPath,
-    ["--conditions=@galatsa/source", join("bench", "src", "large-file.ts"), ...args],
+    bundled !== ""
+      ? [bundled, ...args]
+      : ["--conditions=@galatsa/source", join("bench", "src", "large-file.ts"), ...args],
     { encoding: "utf8" },
   );
   if (run.status !== 0) throw new Error(`large-file.ts ${args[0]}: ${run.stderr}`);

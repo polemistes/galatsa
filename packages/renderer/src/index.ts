@@ -42,6 +42,7 @@ export {
   MediaUrls,
 } from "./media.ts";
 export { addressesOpen } from "./media-address.ts";
+export { mediaMissing, mediaRefused, refuseMedia } from "./media-engine.ts";
 export {
   type MediaAt,
   type MediaProbe,
