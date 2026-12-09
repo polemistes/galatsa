@@ -40,6 +40,10 @@
 // - media: a video in WebM and one in MP4 imported (docs/adr/0064); which
 //   of them the machine plays is told, and one that plays has its still
 //   picture and plays on the canvas.
+// - play: a measurement (docs/adr/0068): the test videos played from the
+//   program's server, a Blob URL, and in a build for the measurement the
+//   app's own URL scheme and a file address; and a long video
+//   (GALATSA_CHECK_FILE) played to its end, with the program's memory.
 // - pieces: a measurement (docs/adr/0065): 64 MiB written to the store and
 //   read back in calls of 1, 4 and 8 MiB, and written as JSON numbers (as
 //   Tauri's postMessage fallback carries bytes), in MB a second; and an
@@ -886,6 +890,227 @@ async function media(app: EditorApp): Promise<Record<string, unknown>> {
 }
 
 /**
+ * Ways to play a video from the disk (docs/adr/0068), a measurement: each
+ * test video played from the program's server on 127.0.0.1, from a Blob
+ * URL (as before), and, in a build with the feature `measure-play`, from
+ * the app's own URL scheme and from a file address. For each: whether it
+ * loads and plays, and whether its colours can be read back from a canvas
+ * (a canvas the engine counts as tainted gives its error). Then, with
+ * GALATSA_CHECK_FILE (a presentation with one long video, made by
+ * bench/src/large-file.ts make-video), that video played on the canvas to
+ * its end, with the program's memory.
+ */
+async function play(app: EditorApp): Promise<Record<string, unknown>> {
+  if (app.state.editor === null) await app.newPresentation();
+  const editor = await until(() => app.state.editor);
+  const out: Record<string, unknown> = {};
+  let fromServer = 0;
+  let played = 0;
+  for (const name of ["mp4", "webm"] as const) {
+    const video = TINY_VIDEOS[name];
+    const bytes = Uint8Array.from(atob(video.base64), (c) => c.charCodeAt(0));
+    const before = new Set(editor.live.ids());
+    await editor.importFiles([new File([bytes], `tiny.${name}`, { type: video.type })]);
+    const id = [...editor.live.ids()].find(
+      (i) => !before.has(i) && editor.scene.element(i)?.type === "galatsa.media/video",
+    );
+    if (id === undefined) {
+      out[name] = { imported: false };
+      continue;
+    }
+    const asset = editor.scene.element(id)!.data["asset"] as string;
+    const urls = editor.viewing.mediaUrls!;
+    const server = (await urls.acquire(asset)) ?? "";
+    const others = await invoke<{ scheme: string; file: string }>("media_measure_urls", {
+      url: server,
+    }).catch(() => null);
+    const blob = URL.createObjectURL(new Blob([bytes], { type: video.type }));
+    const ways: Record<string, string | undefined> = {
+      server,
+      blob,
+      scheme: others?.scheme,
+      file: others?.file,
+    };
+    const found: Record<string, unknown> = {};
+    for (const [way, url] of Object.entries(ways))
+      if (url !== undefined) found[way] = await tryPlaying(url);
+    URL.revokeObjectURL(blob);
+    urls.release(asset);
+    const s = found["server"] as { playing?: boolean; seen?: unknown } | undefined;
+    const b = found["blob"] as { playing?: boolean } | undefined;
+    if (b?.playing === true) played++;
+    if (s?.playing === true && b?.playing === true) fromServer++;
+    out[name] = found;
+  }
+  // Every format this machine plays from a Blob plays from the server too.
+  let ok = played > 0 && fromServer === played;
+  const file = await invoke<string | null>("check_file");
+  if (file !== null) {
+    const long = await playLong(app, file);
+    out["long"] = long;
+    ok = ok && long["ended"] === true;
+  }
+  return { ok, ...out };
+}
+
+/** A video at `url` tried in an element of its own, unseen in the page. */
+async function tryPlaying(url: string): Promise<Record<string, unknown>> {
+  const el = document.createElement("video");
+  el.muted = true;
+  el.playsInline = true;
+  el.crossOrigin = "anonymous";
+  el.preload = "auto";
+  Object.assign(el.style, {
+    position: "fixed",
+    left: "0",
+    top: "0",
+    width: "1px",
+    height: "1px",
+    opacity: "0",
+    pointerEvents: "none",
+  });
+  document.body.append(el);
+  const event = (names: string[], ms: number): Promise<string> =>
+    new Promise((done) => {
+      const timer = setTimeout(() => finish("timeout"), ms);
+      const finish = (what: string): void => {
+        clearTimeout(timer);
+        for (const n of names) el.removeEventListener(n, handlers.get(n)!);
+        done(what);
+      };
+      const handlers = new Map(names.map((n) => [n, () => finish(n)] as const));
+      for (const [n, h] of handlers) el.addEventListener(n, h);
+    });
+  const result: Record<string, unknown> = {};
+  try {
+    const loaded = event(["loadeddata", "error"], 10_000);
+    el.src = url;
+    const how = await loaded;
+    result["loaded"] = how === "loadeddata";
+    if (how !== "loadeddata") {
+      result["error"] = el.error ? `${el.error.code} ${el.error.message}` : how;
+      return result;
+    }
+    try {
+      await el.play();
+      result["playing"] = true;
+    } catch (error) {
+      result["playing"] = false;
+      result["error"] = String(error);
+      return result;
+    }
+    await new Promise((done) => setTimeout(done, 600));
+    const canvas = document.createElement("canvas");
+    canvas.width = el.videoWidth || 1;
+    canvas.height = el.videoHeight || 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(el, 0, 0, canvas.width, canvas.height);
+    try {
+      let red = false;
+      let blue = false;
+      for (let a = 1; a <= 5; a++)
+        for (let c = 1; c <= 5; c++) {
+          const [r, g, b] = ctx.getImageData(
+            Math.floor((canvas.width * a) / 6),
+            Math.floor((canvas.height * c) / 6),
+            1,
+            1,
+          ).data;
+          if (r! > 160 && g! < 90 && b! < 90) red = true;
+          if (b! > 160 && r! < 90) blue = true;
+        }
+      result["seen"] = red && blue;
+    } catch (error) {
+      result["seen"] = String(error);
+    }
+    return result;
+  } finally {
+    el.pause();
+    el.remove();
+    el.removeAttribute("src");
+    el.load();
+  }
+}
+
+/**
+ * The presentation in `file` opened, and its one video played on the
+ * canvas, as the editor plays it, to its end: whether it got there, how
+ * often it waited for data, and the program's memory before and at its
+ * highest while it played, in MiB.
+ */
+async function playLong(app: EditorApp, file: string): Promise<Record<string, unknown>> {
+  const mib = (bytes: number | null) =>
+    bytes === null ? null : Math.round(bytes / 2 ** 20);
+  const opened = await app.openFile(pathTarget(file));
+  if (!opened.ok) return { opened: opened.problem.code };
+  const editor = await until(() => app.state.editor);
+  const id = await until(() =>
+    [...editor.live.ids()].find(
+      (i) => editor.scene.element(i)?.type === "galatsa.media/video",
+    ),
+  );
+  const placed = editor.live.get(id);
+  if (placed?.size !== undefined)
+    editor.fit({ x: placed.pos.x, y: placed.pos.y, w: placed.size.w, h: placed.size.h });
+  editor.services.selection.set([id]);
+  const state = await until(() => {
+    const s = editor.media.state(id);
+    return s === undefined || s === "loading" ? null : s;
+  }, 60_000).catch(() => editor.media.state(id) ?? "none");
+  if (state !== "paused") return { state };
+  const asset = editor.scene.element(id)!.data["asset"] as string;
+  const url = (await editor.viewing.mediaUrls?.acquire(asset)) ?? "";
+  editor.viewing.mediaUrls?.release(asset);
+  await new Promise((done) => setTimeout(done, 2000));
+  const base = await invoke<{ bytes: number | null }>("memory_sample");
+  const memory = memoryPeak();
+  const frames = editor.renderer.stats.frames;
+  const began = performance.now();
+  editor.run("galatsa.media/toggle-play");
+  await until(() => (editor.media.state(id) === "playing" ? true : null), 20_000).catch(
+    () => null,
+  );
+  const el = editor.media.elementOf(id);
+  let waits = 0;
+  let ended = false;
+  let error: string | null = null;
+  el?.addEventListener("waiting", () => waits++);
+  el?.addEventListener("ended", () => (ended = true));
+  el?.addEventListener("error", () => (error = `${el.error?.code} ${el.error?.message}`));
+  const duration = editor.media.time(id)?.duration ?? 0;
+  const limit = (Number.isFinite(duration) ? duration : 600) * 1500 + 60_000;
+  let lastAt = 0;
+  let stuckSince = performance.now();
+  while (performance.now() - began < limit) {
+    await new Promise((done) => setTimeout(done, 1000));
+    const time = editor.media.time(id);
+    if (ended || error !== null) break;
+    if (time !== undefined && time.at >= time.duration - 0.05 && time.duration > 0) {
+      ended = true;
+      break;
+    }
+    if (time !== undefined && time.at > lastAt) {
+      lastAt = time.at;
+      stuckSince = performance.now();
+    } else if (performance.now() - stuckSince > 30_000) break;
+  }
+  memory.stop();
+  const time = editor.media.time(id);
+  return {
+    url: url.startsWith("http://127.0.0.1:") ? "server" : url.slice(0, 5),
+    ended,
+    seconds: Math.round((performance.now() - began) / 1000),
+    at: time?.at ?? null,
+    duration: time?.duration ?? null,
+    waits,
+    error,
+    drawn: editor.renderer.stats.frames - frames,
+    baseMiB: mib(base.bytes),
+    peakMiB: mib(memory.peak()),
+  };
+}
+
+/**
  * Whether the canvas shows the test video where it stands: its red quarter
  * and its blue among 25 points inside it (a few tries over a second). A film
  * strip, or nothing drawn (an engine that draws no pictures from the video),
@@ -960,6 +1185,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "media":
         await report(await media(app));
+        return;
+      case "play":
+        await report(await play(app));
         return;
       case "pieces":
         await report(await pieces());

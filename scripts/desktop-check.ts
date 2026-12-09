@@ -68,8 +68,8 @@ function start(
 }
 
 /** Waits for the check's result file; the result, or a failure with the app's output. */
-async function result(run: Run): Promise<Record<string, unknown>> {
-  const end = Date.now() + CHECK_MS;
+async function result(run: Run, ms = CHECK_MS): Promise<Record<string, unknown>> {
+  const end = Date.now() + ms;
   while (Date.now() < end) {
     if (existsSync(run.out)) {
       try {
@@ -136,9 +136,10 @@ async function plain(
   data: string,
   extra?: Record<string, string>,
   args?: string[],
+  ms?: number,
 ) {
   const run = start(check, data, extra, args);
-  const outcome = await result(run);
+  const outcome = await result(run, ms);
   if (run.child.exitCode === null) run.child.kill();
   await ended(run.child);
   if (outcome["ok"] !== true) outcome["log"] = run.log.join("").slice(-2000);
@@ -433,6 +434,36 @@ await check("large", async (data) => {
     rmSync(file, { force: true });
   }
   return { ok, results };
+});
+
+/**
+ * A long video to play to its end in the check "play" (GALATSA_PLAY_VIDEO,
+ * its media type in GALATSA_PLAY_TYPE): the measurement in the desktop
+ * workflow; without it, only the test videos' ways to play.
+ */
+const playVideo = process.env["GALATSA_PLAY_VIDEO"] ?? "";
+
+await check("play", async (data) => {
+  // Playing from the disk (docs/adr/0068): the ways a video plays, and a
+  // long one played to its end with the program's memory.
+  if (playVideo === "") return plain("play", data);
+  const file = join(data, "Long video.galatsa");
+  const made = largeFile([
+    "make-video",
+    file,
+    playVideo,
+    process.env["GALATSA_PLAY_TYPE"] || "video/webm",
+  ]);
+  const outcome = await plain(
+    "play",
+    join(data, "app"),
+    { GALATSA_CHECK_FILE: file },
+    [],
+    // The video's length, and the time to open it.
+    30 * 60_000,
+  );
+  rmSync(file, { force: true });
+  return { ...outcome, videoBytes: made["size"] };
 });
 
 if (failures.length > 0) {

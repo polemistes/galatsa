@@ -7,8 +7,12 @@
 //
 // Usage: node --conditions=@galatsa/source bench/src/large-file.ts make <file> <bytes>
 //        node --conditions=@galatsa/source bench/src/large-file.ts check <file> <id>
+//        node --conditions=@galatsa/source bench/src/large-file.ts make-video <file> <video> <type>
 //
 // make: writes the file; prints { id, size, fileSize } as JSON.
+// make-video: writes a file with the video at the path <video> (media type
+// <type>) as a video element, for the measurement of playing from the disk
+// (the check "play", docs/adr/0068); prints { id, size, fileSize }.
 // check: reads the file with Galatsa's reader and the asset's bytes against
 // its id and CRC-32, a piece at a time; prints { ok, fileSize, ... } as JSON.
 
@@ -73,6 +77,57 @@ async function make(path: string, size: number): Promise<void> {
   console.log(JSON.stringify({ id, size, fileSize: plan.size }));
 }
 
+/** The file at `path`, a piece at a time. */
+async function* pieces(path: string): AsyncGenerator<Uint8Array> {
+  const file = await open(path, "r");
+  try {
+    const piece = new Uint8Array(PIECE);
+    for (;;) {
+      const { bytesRead } = await file.read(piece, 0, PIECE, null);
+      if (bytesRead === 0) return;
+      yield piece.subarray(0, bytesRead);
+    }
+  } finally {
+    await file.close();
+  }
+}
+
+async function makeVideo(path: string, video: string, mediaType: string): Promise<void> {
+  const hash = createHash("sha256");
+  let crc = 0;
+  let size = 0;
+  for await (const piece of pieces(video)) {
+    hash.update(piece);
+    crc = zlibCrc32(piece, crc);
+    size += piece.length;
+  }
+  const id = `sha256-${hash.digest("hex")}` as AssetId;
+  const doc = new Y.Doc();
+  initDocument(doc, { id: "long-video", title: "Long video" });
+  addAsset(doc, id, { mediaType, byteLength: size, name: "long-video" });
+  addElement(doc, {
+    id: "V",
+    type: "galatsa.media/video",
+    x: 0,
+    y: 0,
+    size: { w: 1600, h: 900 },
+    data: { asset: id },
+  });
+  const { plan } = planGalatsaFile(doc, (asset) =>
+    asset === id ? { size, crc32: crc >>> 0 } : undefined,
+  );
+  const file = await open(path, "w");
+  try {
+    for (const part of plan.parts) {
+      if (part.kind === "bytes") await file.write(part.bytes);
+      else for await (const piece of pieces(video)) await file.write(piece);
+    }
+  } finally {
+    await file.close();
+  }
+  console.log(JSON.stringify({ id, size, fileSize: plan.size }));
+}
+
 async function check(path: string, id: string): Promise<void> {
   const file = await open(path, "r");
   try {
@@ -114,14 +169,16 @@ async function check(path: string, id: string): Promise<void> {
   }
 }
 
-const [command, path, value] = process.argv.slice(2);
+const [command, path, value, type] = process.argv.slice(2);
 if (command === "make" && path !== undefined && value !== undefined)
   await make(path, Number(value));
+else if (command === "make-video" && path !== undefined && value !== undefined)
+  await makeVideo(path, value, type ?? "video/mp4");
 else if (command === "check" && path !== undefined && value !== undefined)
   await check(path, value);
 else {
   console.error(
-    "Usage: node --conditions=@galatsa/source bench/src/large-file.ts make <file> <bytes> | check <file> <id>",
+    "Usage: node --conditions=@galatsa/source bench/src/large-file.ts make <file> <bytes> | check <file> <id> | make-video <file> <video> <type>",
   );
   process.exit(2);
 }

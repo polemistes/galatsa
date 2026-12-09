@@ -110,6 +110,23 @@ impl LazyMediaServer {
             server.release(url);
         }
     }
+
+    /// The file and media type an address's path (`/<key>`) names, if it is
+    /// registered (the measurement's own URL scheme, docs/adr/0068).
+    #[cfg(feature = "measure-play")]
+    pub fn find(&self, path: &str) -> Option<(PathBuf, String)> {
+        let server = self.server.lock().unwrap_or_else(|e| e.into_inner());
+        let key = key_of_path(path)?;
+        let entry = server.as_ref()?.inner.find(&key)?;
+        Some((entry.path, entry.media_type))
+    }
+
+    /// The origin the server names (`Access-Control-Allow-Origin`).
+    #[cfg(feature = "measure-play")]
+    pub fn origin(&self) -> Option<String> {
+        let server = self.server.lock().unwrap_or_else(|e| e.into_inner());
+        server.as_ref().map(|s| s.inner.origin.clone())
+    }
 }
 
 impl Default for LazyMediaServer {
@@ -390,7 +407,7 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> io::Result<Option<Request>
 
 /// What a Range header asks for, of a file of `size` bytes.
 #[derive(Debug, PartialEq, Eq)]
-enum Wanted {
+pub(crate) enum Wanted {
     /// The whole file (no Range, or one the server ignores, as RFC 9110
     /// 14.2 allows: not bytes, several ranges, or not well formed).
     Whole,
@@ -400,7 +417,7 @@ enum Wanted {
     Unsatisfiable,
 }
 
-fn wanted(range: Option<&str>, size: u64) -> Wanted {
+pub(crate) fn wanted(range: Option<&str>, size: u64) -> Wanted {
     let Some(range) = range else {
         return Wanted::Whole;
     };
