@@ -20,8 +20,7 @@ export default {
   "notice.pattern": "Mønsterfyll er utelatt.",
   "notice.text-path": "Tekst langs en sti er lagt på en rett linje.",
   "notice.foreign-object": "Innebygd HTML er utelatt.",
-  "notice.external-image":
-    "Bildefiler som tegninga henter fra andre steder, er utelatt.",
+  "notice.external-image": "Bildefiler som tegninga henter fra andre steder, er utelatt.",
   "notice.image-unreadable": "En innebygd bildefil kunne ikke leses og er utelatt.",
   "notice.gradient-stops":
     "Fargeoverganger med mer enn to farger har fått bare den første og den siste.",
