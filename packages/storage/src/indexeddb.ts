@@ -39,7 +39,14 @@ function request<T>(req: IDBRequest<T>): Promise<T> {
 function done(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
+    // A request's error reaches the transaction before the transaction has
+    // an error of its own (WebKit gives none then): the request's is the one.
+    tx.onerror = (event) =>
+      reject(
+        (event.target as { error?: DOMException | null } | null)?.error ??
+          tx.error ??
+          new StorageError("failed", "A request failed"),
+      );
     tx.onabort = () =>
       reject(tx.error ?? new StorageError("failed", "Transaction aborted"));
   });
@@ -82,10 +89,11 @@ async function valueBytes(value: unknown): Promise<Uint8Array | undefined> {
 }
 
 /**
- * True for errors that say the browser will not store a Blob in IndexedDB
- * (Safari's private browsing refuses them), as opposed to a full or broken
- * store. Which names the engines give is from memory, so the refusal is
- * also recognised by its message.
+ * True for errors that say the browser will not store a Blob in IndexedDB,
+ * as opposed to a full or broken store. Which names the engines give is from
+ * memory, so the refusal is also recognised by its message; and any other
+ * failure to store a Blob is tried once more as bytes (WebKit without a
+ * profile on the disk refuses Blobs, docs/adr/0065).
  */
 function refusesBlobs(error: unknown): boolean {
   const name = (error as { name?: unknown } | null)?.name;
@@ -261,9 +269,12 @@ export async function indexedDbBackend(
         try {
           return await add(blob);
         } catch (error) {
+          // A full store takes the bytes no better.
+          if (errorKind(error) === "full") throw error;
           const cause = error instanceof StorageError ? error.cause : error;
-          if (!refusesBlobs(cause)) throw error;
-          blobsRefused = true;
+          // Known refusals hold for the whole session; anything else is
+          // tried as bytes for this content only.
+          if (refusesBlobs(cause)) blobsRefused = true;
         }
       }
       let bytes: Uint8Array;

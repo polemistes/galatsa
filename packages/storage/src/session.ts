@@ -557,13 +557,39 @@ export class StorageSession {
    * store that differs is removed from it (it is damaged), and none is
    * given. Throws a RangeError if there is no memory for the bytes.
    */
-  async #checkedBytes(id: AssetId, blob: Blob): Promise<Uint8Array | undefined> {
+  /**
+   * An asset's bytes for a file, checked against its id; undefined when it is
+   * missing or damaged. The store may not answer in time (`wait`): then what
+   * the session holds is used.
+   */
+  async #bytesForFile(id: AssetId, wait: number): Promise<Uint8Array | undefined> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const asset = await this.#within(this.getAsset(id), wait).catch(() => undefined);
+      const blob =
+        asset === TIMED_OUT || asset === undefined
+          ? (this.#unstored.get(id) ?? this.#handles.get(id))
+          : asset;
+      if (blob === undefined) return undefined;
+      const bytes = await this.#checkedBytes(id, blob);
+      if (bytes !== "unreadable") return bytes;
+      // A kept handle the store no longer backs (WebKit lets go of a stored
+      // Blob's data when its key is removed): the store is asked once more.
+      if (this.#handles.get(id) !== blob) return undefined;
+      this.#handles.delete(id);
+    }
+    return undefined;
+  }
+
+  async #checkedBytes(
+    id: AssetId,
+    blob: Blob,
+  ): Promise<Uint8Array | undefined | "unreadable"> {
     let bytes: Uint8Array;
     try {
       bytes = new Uint8Array(await blob.arrayBuffer());
     } catch (error) {
       if (error instanceof RangeError) throw error;
-      return undefined;
+      return "unreadable";
     }
     if ((await assetIdOf(bytes)) === id) return bytes;
     this.#handles.delete(id);
@@ -695,15 +721,7 @@ export class StorageSession {
         const previewsOf = new Map<AssetId, readonly AssetPreview[]>();
         const snapshot = toSnapshot(this.doc);
         for (const id of assetsToWrite(snapshot)) {
-          const asset = await this.#within(this.getAsset(id), wait).catch(
-            () => undefined,
-          );
-          const blob =
-            asset === TIMED_OUT || asset === undefined
-              ? (this.#unstored.get(id) ?? this.#handles.get(id))
-              : asset;
-          const bytes =
-            blob === undefined ? undefined : await this.#checkedBytes(id, blob);
+          const bytes = await this.#bytesForFile(id, wait);
           if (bytes) assets.set(id, bytes);
           const previews = await this.#within(this.getPreviews(id), wait).catch(
             () => undefined,

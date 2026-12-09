@@ -15,7 +15,8 @@ import { Crc32, Sha256, blobChunks, digestBlob } from "./digest.ts";
 import { memoryFile } from "./files.ts";
 import { keys } from "./layout.ts";
 import { assetKeys, type StorageSession } from "./session.ts";
-import { blobOf, bytesOf, machine, program } from "./test-helpers.ts";
+import { DocumentStorage } from "./storage.ts";
+import { ManualScheduler, blobOf, bytesOf, machine, program } from "./test-helpers.ts";
 
 function content(length: number, seed: number): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(length);
@@ -100,6 +101,44 @@ describe("assets in the store", () => {
     expect(await bytesOf(handle)).toEqual(bytes);
     expect(await session.hasAsset(id)).toBe(true);
     expect(await session.hasAsset("sha256-0" as AssetId)).toBe(false);
+    await session.close();
+  });
+
+  it("saves an asset whose kept handle the store no longer backs from the store", async () => {
+    // WebKit lets go of a stored Blob's data when its key is removed: a
+    // handle kept from before then fails to read.
+    const m = machine();
+    const inner = m.store.backend();
+    let stale = true;
+    class Gone extends Blob {
+      override arrayBuffer(): Promise<ArrayBuffer> {
+        return Promise.reject(new Error("The object can not be found here."));
+      }
+    }
+    const storage = new DocumentStorage({
+      backend: {
+        ...inner,
+        async readBlob(key: string) {
+          const blob = await inner.readBlob(key);
+          if (blob === undefined || !stale) return blob;
+          stale = false;
+          return new Gone([]);
+        },
+      },
+      liveness: m.liveness,
+      channels: null,
+      scheduler: new ManualScheduler(),
+      lifecycle: false,
+    });
+    const session = await storage.create();
+    const bytes = content(3000, 9);
+    const id = await session.putAsset(blobOf(bytes));
+    show(session, id, bytes.length);
+    expect(stale).toBe(false);
+    const file = memoryFile("a.galatsa");
+    const saved = await session.saveToFile(file);
+    expect(saved).toMatchObject({ ok: true });
+    expect((await readGalatsaFile(file.bytes!)).assets.get(id)).toEqual(bytes);
     await session.close();
   });
 
