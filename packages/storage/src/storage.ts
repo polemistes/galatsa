@@ -1313,10 +1313,7 @@ export class DocumentStorage implements PresentationLibrary {
     return out.sort((a, b) => b.document.changedAt - a.document.changedAt);
   }
 
-  /**
-   * A stored copy of the file `name` with these bytes (`fileHash`) that has
-   * not changed since, and that no session has open or left behind.
-   */
+  /** True if the stored document has every one of these assets, at its size. */
   async #hasAssets(
     slot: string,
     assets: ReadonlyMap<AssetId, AssetInFile>,
@@ -1328,6 +1325,10 @@ export class DocumentStorage implements PresentationLibrary {
     return true;
   }
 
+  /**
+   * A stored copy of the file `name` with these bytes (`fileHash`) that has
+   * not changed since, and that no session has open or left behind.
+   */
   async #identicalCopy(name: string, fileHash: string): Promise<string | null> {
     for (const entry of await this.#survey()) {
       const { info } = entry;
