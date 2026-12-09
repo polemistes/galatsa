@@ -167,4 +167,36 @@ describe("a copy in the store that changed", { timeout: 60_000 }, () => {
     expect(m.store.data.has(where.asset)).toBe(false);
     await session.close();
   });
+
+  it("is found before a download, left out of it, and named", async () => {
+    const m = machine();
+    const session = (await program(m).storage.create())!;
+    const [big, small] = await withAssets(session);
+    const where = assetKeys(session.slot, small!);
+    const damaged = m.store.data.get(where.asset)!.slice();
+    damaged[10]! ^= 0xff;
+    m.store.data.set(where.asset, damaged);
+    // A download: written once, as one Blob, and never read back.
+    const file = memoryFile("talk.galatsa");
+    const downloads: Blob[] = [];
+    const target: FileTarget = {
+      name: "talk.galatsa",
+      canRead: false,
+      read: file.read,
+      write: file.write,
+      async writeBlob(blob) {
+        downloads.push(blob);
+      },
+    };
+    const result = await session.saveToFile(target);
+    expect(result.ok && result.notices.map((n) => n.code)).toEqual([
+      "save-downloaded",
+      "save-assets-left-out",
+    ]);
+    expect(downloads.length).toBe(1);
+    const read = await readGalatsaFile(new Uint8Array(await downloads[0]!.arrayBuffer()));
+    expect([...read.assets.keys()]).toEqual([big]);
+    expect(m.store.data.has(where.asset)).toBe(false);
+    await session.close();
+  });
 });

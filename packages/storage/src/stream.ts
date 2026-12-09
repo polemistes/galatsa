@@ -95,11 +95,29 @@ export async function writeFileParts(
     }
   } else {
     // No way to write a piece at a time (a download): one Blob of the parts,
-    // of handles and bytes, which the browser reads itself.
+    // of handles and bytes, which the browser reads itself. A download
+    // cannot be read back, so each asset's handle is read through first, a
+    // piece at a time, and its CRC-32 compared with the plan's: a copy that
+    // changed since it was checked never goes out in the file.
     const pieces: (Uint8Array<ArrayBuffer> | Blob)[] = [];
+    let checked = 0;
     for (const part of parts) {
-      if (part.kind === "bytes") pieces.push(part.bytes as Uint8Array<ArrayBuffer>);
-      else pieces.push(await part.blob());
+      if (part.kind === "bytes") {
+        pieces.push(part.bytes as Uint8Array<ArrayBuffer>);
+        continue;
+      }
+      const blob = await part.blob();
+      if (blob.size !== part.size) throw new AssetChangedError(part.id);
+      const crc = new Crc32();
+      for (let at = 0; at < part.size; at += CHUNK_BYTES) {
+        signal?.throwIfAborted();
+        const end = Math.min(part.size, at + CHUNK_BYTES);
+        crc.update(new Uint8Array(await blob.slice(at, end).arrayBuffer()));
+        checked += end - at;
+        report(checked);
+      }
+      if (crc.value() !== part.crc32) throw new AssetChangedError(part.id);
+      pieces.push(blob);
     }
     const blob = new Blob(pieces);
     signal?.throwIfAborted();
