@@ -43,6 +43,10 @@ on:
         description: Only the measurement of playing from the disk (docs/adr/0068)
         type: boolean
         default: false
+      play_blob:
+        description: With measure_play, the long video played from a Blob as before, for comparison
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -136,6 +140,8 @@ jobs:
       # The long video to play to its end, for the measurement.
       GALATSA_PLAY_VIDEO: ${{ inputs.measure_play && format('{0}/play-media/long.{1}', github.workspace, matrix.play) || '' }}
       GALATSA_PLAY_TYPE: video/${{ matrix.play }}
+      # For comparison: the long video played from a Blob built in the page.
+      GALATSA_CHECK_VALUE: ${{ inputs.play_blob && 'blob' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
