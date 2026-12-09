@@ -4,8 +4,9 @@
 // and checked a piece at a time (docs/adr/0067-saving-and-opening-in-pieces.md):
 // no asset is ever read whole into one buffer to be saved or checked.
 //
-// Writing: the parts of the plan go to the target in order; an asset as
-// slices of its handle (the browser reads them itself). Checking, in one pass
+// Writing: the parts of the plan go to the target in order; an asset read
+// from its handle a piece at a time, its CRC-32 made on the way and compared
+// before the file is put in place. Checking, in one pass
 // over the file: the bytes the layer made are compared byte for byte, and the
 // CRC-32 of each asset as it stands in the file is compared with the one kept
 // since it came in. A target that does both itself (the app) gets the parts.
@@ -65,15 +66,23 @@ export async function writeFileParts(
           await writeAt(writer.write(part.bytes), done, part.bytes.length);
           done += part.bytes.length;
         } else {
+          // Read here, a piece at a time, so that its CRC-32 is made on the
+          // way: a copy that changed since it was checked is found before
+          // close(), and the writer is aborted with the old file in place.
           const blob = await part.blob();
           if (blob.size !== part.size) throw new AssetChangedError(part.id);
+          const crc = new Crc32();
           for (let at = 0; at < part.size; at += CHUNK_BYTES) {
             signal?.throwIfAborted();
             const end = Math.min(part.size, at + CHUNK_BYTES);
-            await writeAt(writer.write(blob.slice(at, end)), done, end - at);
+            const piece = new Uint8Array(await blob.slice(at, end).arrayBuffer());
+            if (piece.length !== end - at) throw new AssetChangedError(part.id);
+            crc.update(piece);
+            await writeAt(writer.write(piece), done, end - at);
             done += end - at;
             report(done);
           }
+          if (crc.value() !== part.crc32) throw new AssetChangedError(part.id);
         }
         report(done);
       }

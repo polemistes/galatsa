@@ -12,7 +12,7 @@ import { addAsset, addElement } from "@galatsa/core/ydoc";
 import { readGalatsaFile } from "@galatsa/format";
 import { describe, expect, it } from "vitest";
 import { CHUNK_BYTES } from "./digest.ts";
-import { memoryFile } from "./files.ts";
+import { memoryFile, type FileTarget } from "./files.ts";
 import { DEFAULT_TIMING, assetKeys, type StorageSession } from "./session.ts";
 import { addBox, blobOf, machine, program, settle } from "./test-helpers.ts";
 
@@ -123,6 +123,48 @@ describe("a store that is slow or does not answer", { timeout: 60_000 }, () => {
     const again = await session.saveToFile(file);
     expect(again.ok && again.notices).toEqual([]);
     await settle();
+    await session.close();
+  });
+});
+
+describe("a copy in the store that changed", { timeout: 60_000 }, () => {
+  it("never reaches the user's file: the writer is aborted before it is put in place", async () => {
+    const m = machine();
+    const session = (await program(m).storage.create())!;
+    const [, small] = await withAssets(session);
+    const file = memoryFile("talk.galatsa");
+    expect((await session.saveToFile(file)).ok).toBe(true);
+    const old = file.bytes!.slice();
+    addBox(session.doc, 40, 40);
+    // The store's copy changes after it was checked (its facts stay).
+    const where = assetKeys(session.slot, small!);
+    const damaged = m.store.data.get(where.asset)!.slice();
+    damaged[10]! ^= 0xff;
+    m.store.data.set(where.asset, damaged);
+    // Every write after the first one fails: what the first one left is the file.
+    let writers = 0;
+    let closed = 0;
+    const writer = file.writer!.bind(file);
+    const target: FileTarget = {
+      ...file,
+      async writer() {
+        if (++writers > 1) throw new Error("The disk went away");
+        const inner = await writer();
+        return {
+          ...inner,
+          async close() {
+            closed++;
+            return inner.close();
+          },
+        };
+      },
+    };
+    const result = await session.saveToFile(target);
+    expect(result.ok).toBe(false);
+    expect(closed).toBe(0);
+    expect(file.bytes).toEqual(old);
+    // The damaged copy was found and removed from the store.
+    expect(m.store.data.has(where.asset)).toBe(false);
     await session.close();
   });
 });

@@ -269,8 +269,15 @@ describe("saving a piece at a time", { timeout: 60_000 }, () => {
     m.store.data.set(where.facts, encodeAssetFacts({ size: huge, crc32: 0 }));
     const size = p.backend.size.bind(p.backend);
     p.backend.size = async (key) => (key === where.asset ? huge : size(key));
-    // A handle of 5 GiB that is never read: the writer counts what it is given.
-    const sliced = (length: number): Blob => ({ size: length }) as Blob;
+    // A handle of 5 GiB whose pieces are one buffer of zeros, read again and
+    // again: the writer counts what it is given.
+    const zeros = new ArrayBuffer(CHUNK_BYTES);
+    const sliced = (length: number): Blob =>
+      ({
+        size: length,
+        arrayBuffer: async () =>
+          length === CHUNK_BYTES ? zeros : new ArrayBuffer(length),
+      }) as Blob;
     const readBlob = p.backend.readBlob.bind(p.backend);
     p.backend.readBlob = async (key) =>
       key === where.asset
