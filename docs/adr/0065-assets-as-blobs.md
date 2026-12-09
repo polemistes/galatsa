@@ -30,9 +30,9 @@ The store alone (`storage-measure.spec.ts`, 1 GB of any bytes chosen as a file, 
 |                                                              | Chromium              | Firefox               | WebKit, Linux (GitHub)                       | WebKit, macOS (GitHub)   |
 | ------------------------------------------------------------ | --------------------- | --------------------- | -------------------------------------------- | ------------------------ |
 | stored as a Blob                                             | yes                   | yes                   | yes                                          | yes                      |
-| time to store                                                | 14.5 s                | 13.1 s                | 13.2 s, 18.3 s                               | 30.5 s                   |
+| time to store                                                | 14.5 s                | 13.1 s                | 13.2 s, 18.3 s                               | 30.5 s, 35.5 s           |
 | PSS: before, stored, new start with the handle, read through | 271, 284, 242, 386 MB | 554, 460, 488, 651 MB | 425, 426, 427, 423 MB; 422, 433, 435, 449 MB | (not measured off Linux) |
-| reading 1 GB through the handle                              | 7.4 s                 | 6.3 s                 | 6.0 s, 9.0 s                                 | 12.2 s                   |
+| reading 1 GB through the handle                              | 7.4 s                 | 6.3 s                 | 6.0 s, 9.0 s                                 | 12.2 s, 16.7 s           |
 | without a profile on the disk (as a private window)          | a Blob                | a Blob                | bytes: a Blob is refused                     | bytes: a Blob is refused |
 
 WebKit is Playwright's build, in GitHub (runs 48301190543 and 48303694374 of `editor-e2e` with `measure`; memory is read on Linux only). Without a profile on the disk, storing a `Blob` of 100 kB in IndexedDB failed (the request's error; the transaction had none), while one of 10 bytes put alone, without the durability hint, was taken; which of the two differences matters was not found out. The backend then stores the content as bytes, and the store's contract passes there too.
@@ -95,7 +95,7 @@ The app's store does not give its own handles (`blobHandles` is false): `readBlo
 - **A file the store has no room for is still inserted** and kept in the session; the user is told, with the file's name (`import.storeFull`: save the presentation as a file, and free some space). Saving as a file includes it, and it is stored when there is room.
 - **A file too large for the memory where it has to be read whole** is not inserted, and is named (`import.outOfMemory`). A video or sound is never read whole, so this does not happen to them.
 - **A damaged copy found when saving** is left out of the file and named, and removed from the store, so that inserting the file again stores a good copy. The file is written anyway: the rest of the work is not held back by one asset.
-- **The page's thread works out the id** of a file coming in; importing 1 GB takes 13–17 s (two passes and the store's copy). A worker was no faster (b).
+- **The page's thread works out the id** of a file coming in; importing 1 GB takes 13–18 s on Linux (two passes and the store's copy). A worker was no faster (b).
 - **Without a profile on the disk** (a private window in WebKit), a `Blob` the browser will not store goes in as bytes, so the work is kept as well as the browser allows there; that costs the memory of the file.
 
 ## Deviations from the order
@@ -110,7 +110,7 @@ The users said on 2026-12-09 not to stop and ask (A33); these were chosen withou
 ## Known limitations
 
 - **Saving as a file needs the memory of the largest asset** (above). Part 2 writes a file a piece at a time.
-- **Two passes over a file coming in** (the content given, then the store's copy): 13–17 s for 1 GB in the browsers, 30 s on the macOS runner.
+- **Two passes over a file coming in** (the content given, then the store's copy): 13–18 s for 1 GB in the browsers on Linux, 30–36 s on the macOS runner.
 - **In the app, a video is in the page's memory once while it plays, and while it comes in** (the `Blob` built in pieces, for the try at playing it and its still picture), and reading it in costs time: 1 GB at 73–433 MB a second, by system (c). Playing from the disk directly is a later step.
 - **The postMessage fallback** carries pieces as JSON numbers, at 8–31 MB a second (c). It is used only when Tauri's own protocol has failed in that session.
 - **WebKit lets go of a stored `Blob`'s data when its key is removed**, so the handles the session keeps do not outlast the store there: if the store loses an asset, saving as a file leaves it out (rule 5), as it does in the app.

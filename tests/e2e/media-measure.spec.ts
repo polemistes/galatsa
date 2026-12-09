@@ -271,7 +271,9 @@ test.describe("measurements of videos (MEDIA_MEASURE_DIR)", () => {
       const editor = dev.galatsaDev.editor() as {
         live: { ids(): Iterable<string> };
         scene: {
-          element(id: string): { type: string; data: Record<string, unknown> } | undefined;
+          element(
+            id: string,
+          ): { type: string; data: Record<string, unknown> } | undefined;
         };
       };
       const id = [...editor.live.ids()].find(
