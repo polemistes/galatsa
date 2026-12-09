@@ -96,6 +96,9 @@ function keepTitle(app: EditorApp): void {
 async function closing(app: EditorApp): Promise<void> {
   const keep = () => invoke("keep_window").catch(() => {});
   const doc = app.state.document;
+  // A save to a file that is running ends first (it shows its progress and
+  // can be cancelled): then it is known whether the file holds the work.
+  await doc?.whenSaved();
   if (doc !== null && doc.state.status.unsavedToFile && !doc.state.volatile) {
     const t = (key: string, values?: Record<string, string>) =>
       app.i18n.t(`web:${key}`, values);

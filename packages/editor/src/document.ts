@@ -316,6 +316,11 @@ export class EditorDocument {
     this.#saveControl?.abort();
   }
 
+  /** Settles when no save to a file is running (at once if none is). */
+  async whenSaved(): Promise<void> {
+    while (this.#saving !== null) await this.#saving;
+  }
+
   #saveTo(
     target: FileTarget,
     options: { checkChanged: boolean },
