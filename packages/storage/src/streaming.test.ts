@@ -11,7 +11,7 @@
 
 import type { AssetId } from "@galatsa/core";
 import { addAsset, addElement, toSnapshot } from "@galatsa/core/ydoc";
-import { assetIdOf, readGalatsaFile, readGalatsaFileFrom } from "@galatsa/format";
+import { assetIdOf, crc32, readGalatsaFile, readGalatsaFileFrom } from "@galatsa/format";
 import { describe, expect, it } from "vitest";
 import { encodeAssetFacts } from "./assets.ts";
 import { CHUNK_BYTES } from "./digest.ts";
@@ -468,5 +468,51 @@ describe("opening a piece at a time", { timeout: 60_000 }, () => {
     }
     parts.push({ kind: "bytes", bytes: bytes.subarray(at) });
     expect(skeletonHash(parts)).toBe(await fileSkeletonHash(bytesFile(bytes), ranges));
+  });
+});
+
+describe("a copy in the store", () => {
+  it("has its assets copied by the backend where it can, checked, never through a handle", async () => {
+    const m = machine();
+    const p = program(m);
+    const session = (await p.storage.create({ title: "Original" }))!;
+    const ids = await withAssets(session);
+    const slot = session.slot;
+    await session.close();
+    const copies: string[] = [];
+    const handles: string[] = [];
+    const readBlob = p.backend.readBlob.bind(p.backend);
+    p.backend.readBlob = async (key) => {
+      if (key.includes("/a/")) handles.push(key);
+      return readBlob(key);
+    };
+    // As the app's program does: copied, checked against the id.
+    p.backend.copyKey = async (from, to, id) => {
+      const bytes = await p.backend.read(from);
+      if (bytes === undefined) return "missing";
+      if ((await assetIdOf(bytes)) !== id) return "damaged";
+      if (!(await p.backend.create(to, bytes))) return "exists";
+      copies.push(to);
+      return { made: true, crc32: crc32(bytes), size: bytes.length };
+    };
+    const to = (await p.storage.duplicate(slot, { title: "Copy" }))!;
+    expect(to).not.toBeNull();
+    expect(copies.sort()).toEqual(ids.map((id) => assetKeys(to, id).asset).sort());
+    expect(handles).toEqual([]);
+    const opened = await p.storage.open(to);
+    expect(opened.ok).toBe(true);
+    if (opened.ok) {
+      for (const id of ids) expect(await opened.session.getAsset(id)).toBeDefined();
+      await opened.session.close();
+    }
+    // A damaged original is left out of the copy, as through a handle.
+    const where = assetKeys(slot, ids[1]!);
+    const bad = (await p.backend.read(where.asset))!.slice();
+    bad[0] = bad[0]! ^ 1;
+    m.store.data.set(where.asset, bad);
+    const second = (await p.storage.duplicate(slot))!;
+    expect(second).not.toBeNull();
+    expect(await p.backend.size(assetKeys(second, ids[1]!).asset)).toBeUndefined();
+    expect(await p.backend.size(assetKeys(second, ids[0]!).asset)).toBeDefined();
   });
 });

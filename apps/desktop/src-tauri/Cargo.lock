@@ -1172,9 +1172,11 @@ dependencies = [
 name = "galatsa"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "libc",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
  "sysinfo",
  "tauri",
  "tauri-build",

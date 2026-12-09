@@ -210,10 +210,15 @@ export async function copyAssetFromFile(
   for (let attempt = 0; attempt < 2; attempt++) {
     control.signal?.throwIfAborted();
     if (backend.copyFromFile !== undefined && file.path !== undefined) {
-      // The app: copied and checked in one pass, outside the page.
+      // The app: copied and checked in one pass, outside the page. Its
+      // progress is the bytes copied so far; this one's, those added.
+      let told = 0;
       const copied = await backend.copyFromFile(keys.asset, file.path, range, {
         ...(control.signal ? { signal: control.signal } : {}),
-        progress: (bytes) => control.progress?.(bytes * 2),
+        progress: (copiedSoFar) => {
+          control.progress?.((copiedSoFar - told) * 2);
+          told = copiedSoFar;
+        },
       });
       if (copied === "damaged") return "damaged";
       if (copied !== "exists") {

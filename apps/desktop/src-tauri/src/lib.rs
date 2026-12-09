@@ -23,6 +23,7 @@ mod place;
 mod remembered;
 mod settings;
 mod store;
+mod userfile;
 #[cfg(windows)]
 mod webview_check;
 
@@ -66,6 +67,8 @@ struct Shared {
     /// Where the main window was before a presentation moved it to the
     /// audience's screen.
     home: Mutex<Option<Home>>,
+    /// Saves to the user's files in progress (`userfile.rs`).
+    saves: userfile::Saves,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -288,6 +291,90 @@ async fn store_abort(write: u64, shared: State<'_, Shared>) -> Result<(), String
     Ok(())
 }
 
+/// Copies a part of an asset from a file the user opened into a write begun
+/// with `store_begin`, hashing it as it passes: the asset's bytes from
+/// `start` up to `end`, where the asset begins at `at` in the file
+/// (docs/adr/0067). The page never holds the asset.
+#[tauri::command]
+async fn store_copy_from_file(
+    write: u64,
+    path: String,
+    at: u64,
+    start: u64,
+    end: u64,
+    shared: State<'_, Shared>,
+) -> Result<(), String> {
+    let path = match shared.granted(&path) {
+        Ok(path) => path,
+        Err(e) => {
+            shared.store.abort(write);
+            return Err(e);
+        }
+    };
+    shared.store.append_from_file(write, &path, at, start, end)
+}
+
+/// Ends a write made with `store_copy_from_file`: "made" (with the asset's
+/// CRC-32) if its SHA-256 is `id`, "exists" if the key was there, "damaged"
+/// (nothing made) if the bytes are not what the id names.
+#[derive(Serialize)]
+struct CheckedCopy {
+    result: &'static str,
+    crc32: u32,
+}
+
+#[tauri::command]
+async fn store_commit_checked(
+    write: u64,
+    id: String,
+    shared: State<'_, Shared>,
+) -> Result<CheckedCopy, String> {
+    Ok(match shared.store.commit_checked(write, &id)? {
+        store::Checked::Made { crc32 } => CheckedCopy {
+            result: "made",
+            crc32,
+        },
+        store::Checked::Exists => CheckedCopy {
+            result: "exists",
+            crc32: 0,
+        },
+        store::Checked::Damaged => CheckedCopy {
+            result: "damaged",
+            crc32: 0,
+        },
+    })
+}
+
+/// Copies an asset within the store, checked against its id as it passes
+/// (a copy of a presentation: a version, a template): "made" (with its
+/// CRC-32 and size), "exists", "damaged" (nothing made) or "missing".
+#[derive(Serialize)]
+struct CopiedKey {
+    result: &'static str,
+    crc32: u32,
+    size: u64,
+}
+
+#[tauri::command]
+async fn store_copy_key(
+    from: String,
+    to: String,
+    id: String,
+    shared: State<'_, Shared>,
+) -> Result<CopiedKey, String> {
+    let (result, crc32, size) = match shared.store.copy_checked(&from, &to, &id)? {
+        None => ("missing", 0, 0),
+        Some((store::Checked::Made { crc32 }, size)) => ("made", crc32, size),
+        Some((store::Checked::Exists, size)) => ("exists", 0, size),
+        Some((store::Checked::Damaged, size)) => ("damaged", 0, size),
+    };
+    Ok(CopiedKey {
+        result,
+        crc32,
+        size,
+    })
+}
+
 #[tauri::command]
 fn library_folder(shared: State<'_, Shared>) -> String {
     path_text(shared.store.root())
@@ -352,6 +439,80 @@ async fn file_write(request: Request<'_>, shared: State<'_, Shared>) -> Result<(
     let path = shared.granted(&header(&request, "x-path")?)?;
     store::replace_user_file(&path, &body(&request)?)
         .map_err(|e| format!("{}: {e}", path_text(&path)))
+}
+
+/// A part of a file the user chose (`start` up to `end`, at most 64 MiB),
+/// for reading a file a piece at a time.
+#[tauri::command]
+async fn file_read_range(
+    path: String,
+    start: u64,
+    end: u64,
+    shared: State<'_, Shared>,
+) -> Result<Response, String> {
+    let path = shared.granted(&path)?;
+    userfile::read_range(&path, start, end, userfile::CHECK_BUDGET)
+        .map(Response::new)
+        .map_err(|e| format!("{}: {e}", path_text(&path)))
+}
+
+// Saving to a file from a plan of parts (userfile.rs, docs/adr/0067): the
+// page sends the bytes it made, the program copies each asset from the
+// store, checks the file, and only then puts it in place of the user's.
+
+#[tauri::command]
+async fn save_begin(path: String, shared: State<'_, Shared>) -> Result<u64, String> {
+    let path = shared.granted(&path)?;
+    shared.saves.begin(&path)
+}
+
+/// Bytes of the file (header `x-save`: the save's number; the bytes as the body).
+#[tauri::command]
+async fn save_bytes(request: Request<'_>, shared: State<'_, Shared>) -> Result<(), String> {
+    let number = header(&request, "x-save")?
+        .parse::<u64>()
+        .map_err(|e| e.to_string())?;
+    shared.saves.bytes(number, &body(&request)?)
+}
+
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+async fn save_asset(
+    save: u64,
+    key: String,
+    id: String,
+    size: u64,
+    crc32: u32,
+    start: u64,
+    end: u64,
+    shared: State<'_, Shared>,
+) -> Result<(), String> {
+    shared
+        .saves
+        .asset(save, &shared.store, &key, &id, size, crc32, start, end)
+}
+
+#[derive(Serialize)]
+struct Checking {
+    done: u64,
+    total: u64,
+}
+
+#[tauri::command]
+async fn save_check(save: u64, shared: State<'_, Shared>) -> Result<Checking, String> {
+    let (done, total) = shared.saves.check(save, userfile::CHECK_BUDGET)?;
+    Ok(Checking { done, total })
+}
+
+#[tauri::command]
+async fn save_finish(save: u64, shared: State<'_, Shared>) -> Result<(), String> {
+    shared.saves.finish(save)
+}
+
+#[tauri::command]
+async fn save_abort(save: u64, shared: State<'_, Shared>) -> Result<(), String> {
+    shared.saves.abort(save);
+    Ok(())
 }
 
 #[derive(Serialize)]
@@ -816,6 +977,7 @@ pub fn run() {
                 sampler: Mutex::new(memory::Sampler::new()),
                 settings: own_settings.then(|| settings::Settings::new(&data)),
                 home: Mutex::new(None),
+                saves: userfile::Saves::new(),
             };
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -910,12 +1072,22 @@ pub fn run() {
             store_append,
             store_commit,
             store_abort,
+            store_copy_from_file,
+            store_commit_checked,
+            store_copy_key,
             library_folder,
             pick_open,
             pick_save,
             file_read,
             file_write,
             file_stat,
+            file_read_range,
+            save_begin,
+            save_bytes,
+            save_asset,
+            save_check,
+            save_finish,
+            save_abort,
             take_files,
             set_fullscreen,
             is_fullscreen,

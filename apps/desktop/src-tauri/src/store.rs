@@ -25,6 +25,11 @@
 //! the value appears whole or not at all. A program that stops in between
 //! leaves only a temporary file, which a later start removes. They are read
 //! a piece at a time too (`size`, `read_range`).
+//!
+//! An asset in a file the user opens is copied into the store by the program
+//! itself, not through the page (`append_from_file`): its SHA-256 and CRC-32
+//! are made in the same pass, and `commit_checked` makes the key only if the
+//! SHA-256 is the asset's id (docs/adr/0067-saving-and-opening-in-pieces.md).
 
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
@@ -33,6 +38,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
+
+use sha2::{Digest, Sha256};
 
 /// The suffix of a key's file.
 const KEY_SUFFIX: &str = ".k";
@@ -51,6 +58,88 @@ struct Pieces {
     temp: PathBuf,
     path: PathBuf,
     file: File,
+    /// What was copied from a file so far, hashed (`append_from_file`).
+    hashes: Option<Hashes>,
+}
+
+/// The SHA-256 and CRC-32 of bytes as they pass, and how many there were.
+pub struct Hashes {
+    sha: Sha256,
+    crc: crc32fast::Hasher,
+    length: u64,
+}
+
+impl Hashes {
+    pub fn new() -> Hashes {
+        Hashes {
+            sha: Sha256::new(),
+            crc: crc32fast::Hasher::new(),
+            length: 0,
+        }
+    }
+
+    pub fn update(&mut self, bytes: &[u8]) {
+        self.sha.update(bytes);
+        self.crc.update(bytes);
+        self.length += bytes.len() as u64;
+    }
+
+    /// The content address ("sha256-" and the hex digest) and the CRC-32.
+    pub fn finish(self) -> (String, u32) {
+        let mut id = String::from("sha256-");
+        for byte in self.sha.finalize().iter() {
+            id.push_str(&format!("{byte:02x}"));
+        }
+        (id, self.crc.finalize())
+    }
+}
+
+impl Default for Hashes {
+    fn default() -> Self {
+        Hashes::new()
+    }
+}
+
+/// What `commit_checked` did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Checked {
+    /// The key was made; the bytes have this CRC-32.
+    Made { crc32: u32 },
+    /// The key was there already (the same content: the key is its id).
+    Exists,
+    /// The bytes are not those the id names: nothing was made.
+    Damaged,
+}
+
+/// How many bytes are read from a file at a time when one is copied (1 MiB).
+const COPY_BUFFER: usize = 1024 * 1024;
+
+/// Copies the bytes from `start` up to `end` of `from` to `to`, giving each
+/// piece to `seen` as well. An error if `from` ends before `end`.
+pub fn copy_range(
+    from: &mut File,
+    start: u64,
+    end: u64,
+    to: &mut impl Write,
+    mut seen: impl FnMut(&[u8]),
+) -> io::Result<()> {
+    from.seek(SeekFrom::Start(start))?;
+    let mut buffer = vec![0u8; COPY_BUFFER];
+    let mut left = end.saturating_sub(start);
+    while left > 0 {
+        let want = left.min(COPY_BUFFER as u64) as usize;
+        let got = from.read(&mut buffer[..want])?;
+        if got == 0 {
+            return Err(io::Error::new(
+                ErrorKind::UnexpectedEof,
+                "the file ended before the part did",
+            ));
+        }
+        to.write_all(&buffer[..got])?;
+        seen(&buffer[..got]);
+        left -= got as u64;
+    }
+    Ok(())
 }
 
 /// Numbers of writes in pieces, unique within the program.
@@ -95,7 +184,7 @@ pub fn temp_path(path: &Path) -> PathBuf {
 
 /// Flushes a folder's entries (a rename or a new link in it) to the disk.
 /// Windows cannot open a folder for that; NTFS journals its metadata.
-fn sync_dir(dir: &Path) -> io::Result<()> {
+pub(crate) fn sync_dir(dir: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         File::open(dir)?.sync_all()?;
@@ -116,7 +205,7 @@ fn write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
 
 /// Renames `from` over `to`. On Windows a rename fails while another handle
 /// has the file open (a read in progress); it is tried again for a while.
-fn rename_over(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn rename_over(from: &Path, to: &Path) -> io::Result<()> {
     let mut tries = 0;
     loop {
         match fs::rename(from, to) {
@@ -322,7 +411,9 @@ impl Store {
     pub fn read_range(&self, key: &str, start: u64, end: u64) -> Result<Option<Vec<u8>>, String> {
         let path = self.path(key)?;
         if end.saturating_sub(start) > MAX_RANGE {
-            return Err(format!("read {key}: a range of more than {MAX_RANGE} bytes"));
+            return Err(format!(
+                "read {key}: a range of more than {MAX_RANGE} bytes"
+            ));
         }
         let mut file = match File::open(&path) {
             Ok(file) => file,
@@ -362,6 +453,7 @@ impl Store {
                 temp,
                 path,
                 file,
+                hashes: None,
             },
         );
         Ok(Some(number))
@@ -384,6 +476,106 @@ impl Store {
         Ok(())
     }
 
+    /// Adds the asset's bytes from `start` up to `end` to a write begun with
+    /// `begin`, from the file at `source`, where the asset begins at `at`;
+    /// hashes them as they pass. The parts of one write must follow each
+    /// other from the asset's first byte. On failure
+    /// the write is given up. One write's calls come one after another (the
+    /// page waits for each), so the write is taken out while the bytes are
+    /// copied, and other writes need not wait.
+    pub fn append_from_file(
+        &self,
+        number: u64,
+        source: &Path,
+        at: u64,
+        start: u64,
+        end: u64,
+    ) -> Result<(), String> {
+        let mut write = self
+            .pieces
+            .lock()
+            .map_err(|e| e.to_string())?
+            .remove(&number)
+            .ok_or_else(|| format!("no write {number}"))?;
+        let Pieces {
+            key, file, hashes, ..
+        } = &mut write;
+        let hashes = hashes.get_or_insert_with(Hashes::new);
+        let result = if hashes.length != start || end < start {
+            Err(format!(
+                "create {key}: a part from {start}, after {} bytes",
+                hashes.length
+            ))
+        } else {
+            File::open(source)
+                .and_then(|mut from| {
+                    copy_range(&mut from, at + start, at + end, file, |bytes| {
+                        hashes.update(bytes)
+                    })
+                })
+                .map_err(|e| format!("create {key}: {e}"))
+        };
+        match result {
+            Ok(()) => {
+                self.pieces
+                    .lock()
+                    .map_err(|e| e.to_string())?
+                    .insert(number, write);
+                Ok(())
+            }
+            Err(message) => {
+                drop(write.file);
+                let _ = fs::remove_file(&write.temp);
+                Err(message)
+            }
+        }
+    }
+
+    /// Copies the asset under `from` to `to`, a piece at a time, checking it
+    /// against its id as it passes: what `commit_checked` says, and its size;
+    /// None if `from` is absent. For a copy of a presentation in the store
+    /// (a version, a template), whose assets the page need not hold.
+    pub fn copy_checked(
+        &self,
+        from: &str,
+        to: &str,
+        id: &str,
+    ) -> Result<Option<(Checked, u64)>, String> {
+        let source = self.path(from)?;
+        let size = match fs::metadata(&source) {
+            Ok(meta) => meta.len(),
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(format!("read {from}: {e}")),
+        };
+        let Some(number) = self.begin(to)? else {
+            return Ok(Some((Checked::Exists, size)));
+        };
+        self.append_from_file(number, &source, 0, 0, size)?;
+        Ok(Some((self.commit_checked(number, id)?, size)))
+    }
+
+    /// Ends a write made with `append_from_file`: if the bytes' SHA-256 is
+    /// `id`, as `commit` does; if not, gives it up (nothing is made).
+    pub fn commit_checked(&self, number: u64, id: &str) -> Result<Checked, String> {
+        let mut write = self
+            .pieces
+            .lock()
+            .map_err(|e| e.to_string())?
+            .remove(&number)
+            .ok_or_else(|| format!("no write {number}"))?;
+        let (made_id, crc32) = write.hashes.take().unwrap_or_default().finish();
+        if made_id != id {
+            drop(write.file);
+            let _ = fs::remove_file(&write.temp);
+            return Ok(Checked::Damaged);
+        }
+        Ok(if self.finish(write)? {
+            Checked::Made { crc32 }
+        } else {
+            Checked::Exists
+        })
+    }
+
     /// Ends a write begun with `begin`: flushes it and links it to the key's
     /// name, which fails if the name exists. True if it was made; false
     /// (changing nothing) if the key was made meanwhile.
@@ -394,11 +586,16 @@ impl Store {
             .map_err(|e| e.to_string())?
             .remove(&number)
             .ok_or_else(|| format!("no write {number}"))?;
+        self.finish(write)
+    }
+
+    fn finish(&self, write: Pieces) -> Result<bool, String> {
         let Pieces {
             key,
             temp,
             path,
             file,
+            ..
         } = write;
         let dir = path
             .parent()
@@ -428,6 +625,16 @@ impl Store {
                 drop(gone.file);
                 let _ = fs::remove_file(&gone.temp);
             }
+        }
+    }
+
+    /// The key's file, open for reading; None if it is absent.
+    pub fn open_key(&self, key: &str) -> Result<Option<File>, String> {
+        let path = self.path(key)?;
+        match File::open(&path) {
+            Ok(file) => Ok(Some(file)),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("read {key}: {e}")),
         }
     }
 
@@ -660,6 +867,94 @@ mod tests {
     }
 
     #[test]
+    fn an_asset_copied_from_a_file_is_made_only_if_it_is_what_its_id_says() {
+        let store = Store::open(scratch("from-file")).unwrap();
+        let file = store.root().join("Talk.galatsa");
+        // An asset of 3 MiB and a bit, between other bytes, as in a file.
+        let asset: Vec<u8> = (0..3 * COPY_BUFFER as u32 + 17)
+            .map(|i| (i % 251) as u8)
+            .collect();
+        let mut bytes = b"before".to_vec();
+        bytes.extend_from_slice(&asset);
+        bytes.extend_from_slice(b"after");
+        fs::write(&file, &bytes).unwrap();
+        let mut hashes = Hashes::new();
+        hashes.update(&asset);
+        let (id, crc32) = hashes.finish();
+        assert_eq!(crc32, crc32fast::hash(&asset));
+        let key = format!("doc/a/a/{id}");
+        let at = 6u64;
+        let copy = |key: &str, id: &str, from: u64, parts: &[(u64, u64)]| {
+            let number = store.begin(key).unwrap().unwrap();
+            for (start, stop) in parts {
+                store
+                    .append_from_file(number, &file, from, *start, *stop)
+                    .unwrap();
+            }
+            store.commit_checked(number, id).unwrap()
+        };
+        // In two parts: made, with the asset's CRC-32.
+        let size = asset.len() as u64;
+        assert_eq!(
+            copy(&key, &id, at, &[(0, 2_000_000), (2_000_000, size)]),
+            Checked::Made { crc32 }
+        );
+        assert_eq!(store.read(&key).unwrap().as_deref(), Some(&asset[..]));
+        // One byte off: not the asset its id names; nothing is made.
+        let other = "doc/a/a/sha256-other";
+        assert_eq!(copy(other, &id, at + 1, &[(0, size)]), Checked::Damaged);
+        assert_eq!(store.size(other).unwrap(), None);
+        // A part that does not follow the last: the write is given up.
+        let number = store.begin(other).unwrap().unwrap();
+        store.append_from_file(number, &file, at, 0, 10).unwrap();
+        assert!(store.append_from_file(number, &file, at, 20, 30).is_err());
+        assert!(store.commit_checked(number, &id).is_err());
+        // A file shorter than the part: given up, nothing left.
+        let number = store.begin(other).unwrap().unwrap();
+        assert!(store
+            .append_from_file(number, &file, at, 0, size + 10)
+            .is_err());
+        let left: Vec<_> = fs::read_dir(store.root().join("doc/a/a"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(left, vec![format!("{id}.k")]);
+        // A copy within the store: checked as it passes.
+        let to = "doc/b/a/copy";
+        assert_eq!(
+            store.copy_checked(&key, to, &id).unwrap(),
+            Some((Checked::Made { crc32 }, size))
+        );
+        assert_eq!(store.read(to).unwrap().as_deref(), Some(&asset[..]));
+        assert_eq!(
+            store.copy_checked(&key, to, &id).unwrap(),
+            Some((Checked::Exists, size))
+        );
+        assert_eq!(
+            store
+                .copy_checked(&key, "doc/b/a/other", "sha256-0")
+                .unwrap(),
+            Some((Checked::Damaged, size))
+        );
+        assert_eq!(store.size("doc/b/a/other").unwrap(), None);
+        assert_eq!(store.copy_checked("doc/a/a/none", to, &id).unwrap(), None);
+        // Nor are the temporary files of the given-up writes.
+        assert_eq!(
+            fs::read_dir(store.root())
+                .unwrap()
+                .filter(|e| e
+                    .as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .contains(TEMP_MARK))
+                .count(),
+            0
+        );
+        fs::remove_dir_all(store.root()).unwrap();
+    }
+
+    #[test]
     fn a_write_in_pieces_stopped_in_the_middle_is_removed_at_the_next_start() {
         let root = scratch("pieces-stopped");
         {
@@ -684,7 +979,10 @@ mod tests {
         assert!(store.create("doc/a/a/sha256-1", b"0123456789").unwrap());
         assert_eq!(store.size("doc/a/a/sha256-1").unwrap(), Some(10));
         assert_eq!(
-            store.read_range("doc/a/a/sha256-1", 3, 6).unwrap().as_deref(),
+            store
+                .read_range("doc/a/a/sha256-1", 3, 6)
+                .unwrap()
+                .as_deref(),
             Some(&b"345"[..])
         );
         fs::remove_dir_all(store.root()).unwrap();

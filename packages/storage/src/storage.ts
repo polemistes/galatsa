@@ -20,7 +20,13 @@ import {
   type ReadFromResult,
 } from "@galatsa/format";
 import * as Y from "yjs";
-import { checkStored, checkedBlob, copyAssetFromFile, storeAsset } from "./assets.ts";
+import {
+  checkStored,
+  checkedBlob,
+  copyAssetFromFile,
+  encodeAssetFacts,
+  storeAsset,
+} from "./assets.ts";
 import { storedForFile, writeDocumentFile } from "./save.ts";
 import type { StorageBackend } from "./backend.ts";
 import { digestBlob } from "./digest.ts";
@@ -224,6 +230,14 @@ interface IncomingAsset {
   readonly at: AssetInFile;
 }
 
+/**
+ * An asset of a copy made in the store (a version, a template): the key of
+ * the copy it comes from, which the backend copies itself (`copyKey`).
+ */
+interface StoredAsset {
+  readonly storedAt: string;
+}
+
 interface Loaded {
   doc: Y.Doc;
   checkpoint: LoadedCheckpoint;
@@ -366,6 +380,7 @@ export class DocumentStorage implements PresentationLibrary {
       damaged: (id) =>
         warnings.push({
           code: "asset-damaged",
+          // i18n-ignore: for developers; users see the notice (fileNotices)
           message: `The asset ${id} is damaged.`,
         }),
     });
@@ -610,13 +625,18 @@ export class DocumentStorage implements PresentationLibrary {
       return null;
     }
     try {
-      const assets = new Map<AssetId, Blob>();
+      const assets = new Map<AssetId, Blob | StoredAsset>();
       const previews = new Map<AssetId, AssetPreview[]>();
       for (const id of Object.keys(snapshot.assets) as AssetId[]) {
-        const blob = await this.backend
-          .readBlob(keys.asset(slot, id))
-          .catch(() => undefined);
-        if (blob) assets.set(id, blob);
+        if (this.backend.copyKey !== undefined) {
+          // The app copies it from file to file; the page never holds it.
+          assets.set(id, { storedAt: keys.asset(slot, id) });
+        } else {
+          const blob = await this.backend
+            .readBlob(keys.asset(slot, id))
+            .catch(() => undefined);
+          if (blob) assets.set(id, blob);
+        }
         const list = await readPreviews(this.backend, slot, id).catch(() => []);
         if (list.length > 0) previews.set(id, list);
       }
@@ -871,7 +891,7 @@ export class DocumentStorage implements PresentationLibrary {
   async #newSlot(
     doc: Y.Doc,
     fileName: string | null,
-    assets: ReadonlyMap<AssetId, Blob | IncomingAsset>,
+    assets: ReadonlyMap<AssetId, Blob | IncomingAsset | StoredAsset>,
     previews: ReadonlyMap<AssetId, readonly AssetPreview[]>,
     fileHash: string | null = null,
     options: {
@@ -905,7 +925,7 @@ export class DocumentStorage implements PresentationLibrary {
       const control = options.control ?? {};
       let total = 0;
       for (const asset of assets.values())
-        if (!(asset instanceof Blob))
+        if (!(asset instanceof Blob) && !("storedAt" in asset))
           total +=
             2 * (asset.at.kind === "range" ? asset.at.size : asset.at.bytes.length);
       let done = 0;
@@ -914,7 +934,30 @@ export class DocumentStorage implements PresentationLibrary {
         control.progress?.(Math.min(done, total), total);
       };
       for (const [id, asset] of assets) {
-        if (!(asset instanceof Blob)) {
+        let content: Blob | IncomingAsset | undefined = asset as Blob | IncomingAsset;
+        if ("storedAt" in asset) {
+          const to = assetKeys(slot, id);
+          const copied = await this.backend.copyKey!(asset.storedAt, to.asset, id).catch(
+            () => "failed" as const,
+          );
+          // A copy that is gone or damaged is left out, as below.
+          if (copied === "missing" || copied === "damaged") continue;
+          if (copied === "exists") {
+            if ((await checkStored(this.backend, to, id)) !== "damaged") continue;
+          } else if (copied !== "failed") {
+            await this.backend.write(
+              to.facts,
+              encodeAssetFacts({ size: copied.size, crc32: copied.crc32 }),
+            );
+            continue;
+          }
+          // The copy failed: through a handle, which the session keeps if
+          // the store does not take it.
+          content = await this.backend.readBlob(asset.storedAt).catch(() => undefined);
+          if (content === undefined) continue;
+        }
+        if (!(content instanceof Blob)) {
+          const asset = content;
           const before = done;
           const copied = await copyAssetFromFile(
             this.backend,
@@ -930,13 +973,14 @@ export class DocumentStorage implements PresentationLibrary {
           report(2 * size);
           continue;
         }
-        const digest = await digestBlob(asset).catch(() => null);
+        const blob = content;
+        const digest = await digestBlob(blob).catch(() => null);
         // A copy that does not read, or not as its id (damaged), is left out.
         if (digest === null || digest.id !== id) continue;
         try {
-          await storeAsset(this.backend, assetKeys(slot, id), asset, digest);
+          await storeAsset(this.backend, assetKeys(slot, id), blob, digest);
         } catch (error) {
-          unstored.set(id, asset);
+          unstored.set(id, blob);
           problem ??= autosaveProblem(error);
         }
       }

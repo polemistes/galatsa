@@ -83,6 +83,24 @@ export interface StorageBackend {
       readonly signal?: AbortSignal;
     },
   ): Promise<{ readonly made: true; readonly crc32: number } | "exists" | "damaged">;
+  /**
+   * Copies the asset under `from` to `to` if `to` is absent, checking it
+   * against its id as it passes, without the page holding it: a copy of a
+   * presentation in the store (a version, a template). "damaged": the bytes
+   * are not what `id` names, and nothing was made; "missing": `from` is
+   * absent. Optional: the app has it (docs/adr/0067); elsewhere the asset
+   * is copied through a handle (`readBlob`).
+   */
+  copyKey?(
+    from: string,
+    to: string,
+    id: string,
+  ): Promise<
+    | { readonly made: true; readonly crc32: number; readonly size: number }
+    | "exists"
+    | "damaged"
+    | "missing"
+  >;
   /** Releases connections. The backend is not used afterwards. */
   close?(): void;
 }
