@@ -101,8 +101,22 @@ export interface StorageBackend {
     | "damaged"
     | "missing"
   >;
+  /**
+   * An address a media element can play the content under `key` from,
+   * straight from where it is stored, as `mediaType`; undefined if the key
+   * is absent. `release` gives the address up when no player uses it.
+   * Optional: the app has it (docs/adr/0068-playing-from-the-disk.md);
+   * elsewhere players get a handle (`readBlob`).
+   */
+  playFrom?(key: string, mediaType: string): Promise<MediaAddress | undefined>;
   /** Releases connections. The backend is not used afterwards. */
   close?(): void;
+}
+
+/** An address a video or a sound is played from (`playFrom`). */
+export interface MediaAddress {
+  readonly url: string;
+  release(): void;
 }
 
 /** Why a backend operation failed. */

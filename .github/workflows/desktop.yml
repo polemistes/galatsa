@@ -15,6 +15,13 @@
 # saving and opening large files in the app (docs/adr/0067): a file with an
 # asset of 1 GiB and one of 4 GiB, each opened, saved over itself and opened
 # again, timed, with the program's memory (the check "large").
+#
+# Started by hand with `measure_play` set, it runs only the measurement of
+# playing from the disk (docs/adr/0068): the app built with its own URL
+# scheme for media and file addresses as well (the feature measure-play,
+# never in a build for users), the test videos tried each way, and a long
+# video (made with FFmpeg on Linux) played to its end, with the memory
+# (the checks "media" and "play").
 
 name: desktop
 
@@ -32,6 +39,14 @@ on:
         description: Only the measurement of saving and opening large files (docs/adr/0067)
         type: boolean
         default: false
+      measure_play:
+        description: Only the measurement of playing from the disk (docs/adr/0068)
+        type: boolean
+        default: false
+      play_blob:
+        description: With measure_play, the long video played from a Blob as before, for comparison
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,7 +58,7 @@ concurrency:
 jobs:
   crates:
     name: Rust crates (licences, two weeks)
-    if: ${{ !inputs.measure && !inputs.measure_files }}
+    if: ${{ !inputs.measure && !inputs.measure_files && !inputs.measure_play }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -83,13 +98,50 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: cargo deny --locked check licenses
 
+  # The long videos for the measurement of playing from the disk: H.264 in
+  # MP4 (macOS and Windows play it) and VP8 in WebM (GitHub's Ubuntu has no
+  # H.264 for GStreamer, docs/adr/0064), each four minutes at 1080p.
+  play_media:
+    name: Long videos for the measurement
+    if: ${{ inputs.measure_play }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Make the videos
+        run: |
+          mkdir play-media
+          ffmpeg -loglevel error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=240" \
+            -c:v libx264 -preset veryfast -b:v 8M -pix_fmt yuv420p play-media/long.mp4
+          ffmpeg -loglevel error -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=240" \
+            -c:v libvpx -deadline realtime -cpu-used 8 -b:v 8M play-media/long.webm
+          ls -l play-media
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-media
+          path: play-media
+          retention-days: 1
+
   app:
     name: app (${{ matrix.os }})
+    needs: play_media
+    # Also when play_media was skipped (every run but the measurement).
+    if: ${{ !cancelled() && needs.play_media.result != 'failure' }}
     env:
       # Only the checks the measurement needs, when it is asked for.
-      GALATSA_DESKTOP_CHECKS: ${{ inputs.measure && 'contract,media,pieces' || inputs.measure_files && 'large' || '' }}
+      GALATSA_DESKTOP_CHECKS: ${{ inputs.measure && 'contract,media,pieces' || inputs.measure_files && 'large' || inputs.measure_play && 'media,play' || '' }}
       # The large files' sizes in GiB; without the measurement, one small file.
       GALATSA_LARGE_GIB: ${{ inputs.measure_files && '1,4' || '' }}
+      # The long video to play to its end, for the measurement.
+      GALATSA_PLAY_VIDEO: ${{ inputs.measure_play && format('{0}/play-media/long.{1}', github.workspace, matrix.play) || '' }}
+      GALATSA_PLAY_TYPE: video/${{ matrix.play }}
+      # For comparison: the long video played from a Blob built in the page.
+      GALATSA_CHECK_VALUE: ${{ inputs.play_blob && 'blob' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -98,10 +150,13 @@ jobs:
         include:
           - os: ubuntu-latest
             program: apps/desktop/src-tauri/target/debug/galatsa
+            play: webm
           - os: windows-latest
             program: apps/desktop/src-tauri/target/debug/galatsa.exe
+            play: mp4
           - os: macos-latest
             program: apps/desktop/src-tauri/target/debug/galatsa
+            play: mp4
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -148,7 +203,14 @@ jobs:
 
       - name: Build the app
         working-directory: apps/desktop
-        run: pnpm exec tauri build --ci --debug --no-bundle
+        run: pnpm exec tauri build --ci --debug --no-bundle ${{ inputs.measure_play && '--features measure-play --config src-tauri/measure-play.conf.json' || '' }}
+
+      - name: Get the long videos (the measurement of playing)
+        if: ${{ inputs.measure_play }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: play-media
+          path: play-media
 
       # Linux: a display (Xvfb) and a session bus (the single-instance check
       # talks over D-Bus).

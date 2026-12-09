@@ -25,7 +25,7 @@ import {
   storedPreviewFacts,
 } from "./previews.ts";
 import { checkStored, checkedFacts, storeAsset, type AssetKeys } from "./assets.ts";
-import { StorageError, type StorageBackend } from "./backend.ts";
+import { StorageError, type MediaAddress, type StorageBackend } from "./backend.ts";
 import { digestBlob } from "./digest.ts";
 import {
   encodeCheckpointFile,
@@ -531,6 +531,22 @@ export class StorageSession {
       if (blob !== undefined && this.#ctx.backend.blobHandles)
         this.#handles.set(id, blob);
       return blob;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * An address a video or a sound is played from straight from the store
+   * (the app, docs/adr/0068), as `mediaType`; undefined where the backend
+   * has none, or the asset is not in the store (it waits in the session, or
+   * is missing): the caller then plays a handle (`getAsset`).
+   */
+  async playFrom(id: AssetId, mediaType: string): Promise<MediaAddress | undefined> {
+    const backend = this.#ctx.backend;
+    if (backend.playFrom === undefined || this.#unstored.has(id)) return undefined;
+    try {
+      return await backend.playFrom(keys.asset(this.slot, id), mediaType);
     } catch {
       return undefined;
     }

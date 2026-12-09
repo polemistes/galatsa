@@ -1,0 +1,9 @@
+{
+  "app": {
+    "security": {
+      "csp": {
+        "media-src": "'self' blob: data: http://127.0.0.1:* galatsa-media: http://galatsa-media.localhost file:"
+      }
+    }
+  }
+}

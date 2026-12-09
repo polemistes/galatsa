@@ -16,8 +16,11 @@
 //! `place.rs`); the system's folder for app data.
 //!
 //! The app makes no network requests: the page is in the program, and its
-//! content security policy allows no other origin.
+//! content security policy allows no other origin, but for videos and
+//! sounds played from the program's own server on 127.0.0.1
+//! (`media_server.rs`, docs/adr/0068).
 
+mod media_server;
 mod memory;
 mod place;
 mod remembered;
@@ -69,6 +72,9 @@ struct Shared {
     home: Mutex<Option<Home>>,
     /// Saves to the user's files in progress (`userfile.rs`).
     saves: userfile::Saves,
+    /// Videos and sounds played from the disk (`media_server.rs`), started
+    /// when the first is played.
+    media: media_server::LazyMediaServer,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -261,6 +267,154 @@ async fn store_read_range(
         Some(bytes) => Ok(Response::new(bytes)),
         None => Err("absent".into()),
     }
+}
+
+/// True for the key of an asset in the store, `doc/<slot>/a/sha256-<hex>`
+/// (packages/storage, `layout.ts`): only assets are played from the disk.
+fn is_asset_key(key: &str) -> bool {
+    let parts: Vec<&str> = key.split('/').collect();
+    store::check_key(key).is_ok()
+        && parts.len() == 4
+        && parts[0] == "doc"
+        && parts[2] == "a"
+        && parts[3].strip_prefix("sha256-").is_some_and(|hex| {
+            hex.len() == 64
+                && hex
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        })
+}
+
+/// The origin of the page in `window`, as a request from it names it
+/// (`tauri://localhost`, `http://tauri.localhost` on Windows, the address
+/// of the development server).
+fn page_origin(window: &tauri::WebviewWindow) -> String {
+    match window.url() {
+        Ok(url) => match (url.host_str(), url.port()) {
+            (Some(host), Some(port)) => format!("{}://{host}:{port}", url.scheme()),
+            (Some(host), None) => format!("{}://{host}", url.scheme()),
+            _ => url.scheme().to_string(),
+        },
+        Err(_) => String::new(),
+    }
+}
+
+/// An address the page's player reads an asset's file from, straight from
+/// the disk (docs/adr/0068), with the media type the asset's description
+/// gives (never its file's name, which ends in `.k`); null if the store has
+/// no such asset. Release it with `media_release` when no player uses it.
+#[tauri::command]
+fn media_url(
+    key: String,
+    media_type: String,
+    window: tauri::WebviewWindow,
+    shared: State<'_, Shared>,
+) -> Result<Option<String>, String> {
+    if !is_asset_key(&key) {
+        return Err(format!("not an asset: {key:?}"));
+    }
+    media_server::check_media_type(&media_type)?;
+    let Some(path) = shared.store.existing_path(&key)? else {
+        return Ok(None);
+    };
+    let origin = || page_origin(&window);
+    shared.media.register(origin, path, &media_type).map(Some)
+}
+
+/// Releases an address `media_url` gave.
+#[tauri::command]
+fn media_release(url: String, shared: State<'_, Shared>) {
+    shared.media.release(&url);
+}
+
+/// The measurement's other ways to the file an address of `media_url`
+/// names (docs/adr/0068): the app's own URL scheme and a file address.
+/// Only in a build for the measurement (`measure-play`).
+#[tauri::command]
+fn media_measure_urls(url: String, shared: State<'_, Shared>) -> Result<serde_json::Value, String> {
+    #[cfg(feature = "measure-play")]
+    {
+        let path = url
+            .strip_prefix("http://127.0.0.1:")
+            .and_then(|rest| rest.find('/').map(|at| rest[at..].to_string()))
+            .ok_or("not an address of the server")?;
+        let (file, _) = shared.media.find(&path).ok_or("not registered")?;
+        let scheme = if cfg!(windows) {
+            format!("http://galatsa-media.localhost{path}")
+        } else {
+            format!("galatsa-media://localhost{path}")
+        };
+        let file = tauri::Url::from_file_path(&file)
+            .map(|u| u.to_string())
+            .map_err(|_| "no file address")?;
+        Ok(serde_json::json!({ "scheme": scheme, "file": file }))
+    }
+    #[cfg(not(feature = "measure-play"))]
+    {
+        let _ = (url, shared);
+        Err("not in this build".into())
+    }
+}
+
+/// The app's own URL scheme for media, for the measurement only
+/// (`measure-play`, docs/adr/0068): the registered file a range at a time,
+/// at most 4 MiB per answer, as Tauri's asset protocol does.
+#[cfg(feature = "measure-play")]
+fn media_scheme(
+    app: &AppHandle,
+    request: &tauri::http::Request<Vec<u8>>,
+) -> tauri::http::Response<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    use tauri::http::Response;
+    const MOST: u64 = 4 * 1024 * 1024;
+    let shared = app.state::<Shared>();
+    let origin = shared.media.origin().unwrap_or_default();
+    let empty = |status: u16| {
+        Response::builder()
+            .status(status)
+            .body(Vec::new())
+            .unwrap_or_default()
+    };
+    let Some((path, media_type)) = shared.media.find(request.uri().path()) else {
+        return empty(404);
+    };
+    let Ok(mut file) = std::fs::File::open(&path) else {
+        return empty(404);
+    };
+    let size = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let range = request.headers().get("range").and_then(|v| v.to_str().ok());
+    let (status, start, end) = match media_server::wanted(range, size) {
+        media_server::Wanted::Whole if size <= MOST => (200, 0, size),
+        media_server::Wanted::Whole => (206, 0, MOST),
+        media_server::Wanted::Part(start, last) => (206, start, (last + 1).min(start + MOST)),
+        media_server::Wanted::Unsatisfiable => {
+            return Response::builder()
+                .status(416)
+                .header("Content-Range", format!("bytes */{size}"))
+                .header("Access-Control-Allow-Origin", origin)
+                .body(Vec::new())
+                .unwrap_or_default();
+        }
+    };
+    let mut body = Vec::new();
+    if file.seek(SeekFrom::Start(start)).is_err()
+        || file.take(end - start).read_to_end(&mut body).is_err()
+    {
+        return empty(404);
+    }
+    let mut response = Response::builder()
+        .status(status)
+        .header("Content-Type", media_type)
+        .header("Accept-Ranges", "bytes")
+        .header("Access-Control-Allow-Origin", origin)
+        .header("Content-Length", body.len().to_string());
+    if status == 206 {
+        response = response.header(
+            "Content-Range",
+            format!("bytes {start}-{}/{size}", start + body.len() as u64 - 1),
+        );
+    }
+    response.body(body).unwrap_or_default()
 }
 
 /// Begins writing a key a piece at a time if it is absent: the write's
@@ -947,7 +1101,7 @@ pub fn run() {
         webview_check::tell_missing();
         std::process::exit(1);
     }
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         // First: a second start hands its files to this one and ends.
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             let shared = app.state::<Shared>();
@@ -960,7 +1114,18 @@ pub fn run() {
                 }
             }
         }))
-        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_dialog::init());
+    // The measurement's own URL scheme for media (docs/adr/0068); not in a
+    // build for users.
+    #[cfg(feature = "measure-play")]
+    let builder = builder.register_asynchronous_uri_scheme_protocol(
+        "galatsa-media",
+        |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || responder.respond(media_scheme(&app, &request)));
+        },
+    );
+    builder
         .setup(|app| {
             let (data, portable) = data_dir(app.handle())?;
             // macOS's WebKit keeps its data in ~/Library whatever it is told,
@@ -978,6 +1143,7 @@ pub fn run() {
                 settings: own_settings.then(|| settings::Settings::new(&data)),
                 home: Mutex::new(None),
                 saves: userfile::Saves::new(),
+                media: media_server::LazyMediaServer::new(),
             };
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -1075,6 +1241,9 @@ pub fn run() {
             store_copy_from_file,
             store_commit_checked,
             store_copy_key,
+            media_url,
+            media_release,
+            media_measure_urls,
             library_folder,
             pick_open,
             pick_save,
@@ -1148,6 +1317,23 @@ mod tests {
                 PathBuf::from("/abs/b.galatsa")
             ]
         );
+    }
+
+    #[test]
+    fn only_assets_are_played() {
+        let id = format!("sha256-{}", "0a".repeat(32));
+        assert!(is_asset_key(&format!("doc/s1/a/{id}")));
+        for key in [
+            "doc/s1/info".to_string(),
+            format!("doc/s1/p/{id}"),
+            format!("doc/s1/a/{id}/x"),
+            format!("doc/../a/{id}"),
+            format!("doc/s1/a/sha256-{}", "0A".repeat(32)),
+            format!("doc/s1/a/sha256-{}", "0a".repeat(31)),
+            "settings".to_string(),
+        ] {
+            assert!(!is_asset_key(&key), "{key}");
+        }
     }
 
     #[test]

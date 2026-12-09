@@ -10,27 +10,56 @@
 // (requestVideoFrameCallback where there is one, otherwise each animation
 // frame).
 //
-// The files come as Blob URLs, one per asset however many elements play it
+// The files come as Blob URLs, or as addresses they play from (the app plays
+// from the disk, docs/adr/0068), one per asset however many elements play it
 // (`MediaUrls`, which an editor shares with the presentation it starts).
 // Media elements not drawn for a while and not playing are let go of, so a
 // presentation with many videos does not hold them all.
 
+import { addressOpened, addressesOpen } from "./media-address.ts";
 import { placeUnseen } from "./media-element.ts";
 import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
 
-/** Where the bytes of a media asset come from, with its media type. Undefined: missing. */
-export type MediaSource = (asset: string) => Promise<Blob | undefined>;
+/**
+ * An address a media asset plays from, kept by whoever gave it until
+ * `release` (the app plays from the disk, docs/adr/0068).
+ */
+export interface MediaAddress {
+  readonly url: string;
+  release(): void;
+}
 
 /**
- * Blob URLs of media assets, one per asset, kept while something uses it.
- * The Blob is made once from what the source gives.
+ * Where a media asset comes from: a Blob of it (given its media type), an
+ * address it plays from, or undefined when it is missing. With `address`
+ * false, an address did not play here: a Blob, if there is one.
+ */
+export type MediaSource = (
+  asset: string,
+  options: { readonly address: boolean },
+) => Promise<Blob | MediaAddress | undefined>;
+
+interface UrlEntry {
+  refs: number;
+  url: Promise<string | undefined>;
+  /** A Blob URL made here, revoked when let go of. */
+  made: string | undefined;
+  /** An address given, released when let go of. */
+  address: MediaAddress | undefined;
+}
+
+/**
+ * URLs of media assets, one per asset, kept while something uses it: a
+ * Blob URL made once from the Blob the source gives, or the address it
+ * gives.
  */
 export class MediaUrls {
   readonly #source: MediaSource;
-  readonly #urls = new Map<
-    string,
-    { refs: number; url: Promise<string | undefined>; made: string | undefined }
-  >();
+  readonly #urls = new Map<string, UrlEntry>();
+  /** Assets whose address did not play here: Blobs from now on. */
+  readonly #noAddress = new Set<string>();
+  /** The addresses that did not play here. */
+  readonly #refused = new Set<string>();
 
   constructor(source: MediaSource) {
     this.#source = source;
@@ -40,21 +69,26 @@ export class MediaUrls {
   acquire(asset: string): Promise<string | undefined> {
     let entry = this.#urls.get(asset);
     if (entry === undefined) {
-      const made: {
-        refs: number;
-        url: Promise<string | undefined>;
-        made: string | undefined;
-      } = {
+      const made: UrlEntry = {
         refs: 0,
         made: undefined,
+        address: undefined,
         url: Promise.resolve(undefined),
       };
-      made.url = this.#source(asset)
-        .then((blob) => {
-          if (blob === undefined) return undefined;
+      made.url = this.#source(asset, { address: !this.#noAddress.has(asset) })
+        .then((content) => {
+          if (content === undefined) return undefined;
+          const address = "url" in content ? content : undefined;
           // Released before it came: nothing keeps it.
-          if (this.#urls.get(asset) !== made) return undefined;
-          made.made = URL.createObjectURL(blob);
+          if (this.#urls.get(asset) !== made) {
+            address?.release();
+            return undefined;
+          }
+          if (address !== undefined) {
+            made.address = address;
+            return address.url;
+          }
+          made.made = URL.createObjectURL(content as Blob);
           return made.made;
         })
         .catch(() => undefined);
@@ -71,7 +105,38 @@ export class MediaUrls {
     entry.refs--;
     if (entry.refs > 0) return;
     this.#urls.delete(asset);
-    if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+    letGo(entry);
+  }
+
+  /**
+   * The address `url` of the asset did not open here (an engine that
+   * refuses it): true if it was one, and the asset now plays from a Blob.
+   * Those who hold it keep their hold; the caller lets go of its media
+   * element and acquires the asset again.
+   */
+  fallBack(asset: string, url: string): boolean {
+    if (this.#refused.has(url)) return true;
+    // The engine opens addresses: this file is one it does not play.
+    if (addressesOpen()) return false;
+    const entry = this.#urls.get(asset);
+    const address = entry?.address;
+    if (entry === undefined || address?.url !== url) return false;
+    this.#refused.add(url);
+    this.#noAddress.add(asset);
+    entry.address = undefined;
+    address.release();
+    entry.url = this.#source(asset, { address: false })
+      .then((content) => {
+        if (content === undefined || "url" in content) {
+          if (content !== undefined) content.release();
+          return undefined;
+        }
+        if (this.#urls.get(asset) !== entry) return undefined;
+        entry.made = URL.createObjectURL(content);
+        return entry.made;
+      })
+      .catch(() => undefined);
+    return true;
   }
 
   /** Forgets an asset whose file arrived or changed: the next acquire reads it again. */
@@ -79,14 +144,21 @@ export class MediaUrls {
     const entry = this.#urls.get(asset);
     if (entry === undefined) return;
     this.#urls.delete(asset);
-    if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+    letGo(entry);
   }
 
   dispose(): void {
-    for (const entry of this.#urls.values())
-      if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+    for (const entry of this.#urls.values()) letGo(entry);
     this.#urls.clear();
   }
+}
+
+/** Revokes the Blob URL made, or releases the address given. */
+function letGo(entry: UrlEntry): void {
+  if (entry.made !== undefined) URL.revokeObjectURL(entry.made);
+  entry.made = undefined;
+  entry.address?.release();
+  entry.address = undefined;
 }
 
 /** What the renderer draws for one media element in a frame. */
@@ -438,6 +510,7 @@ export class MediaPlayers implements MediaFrames {
       player.element = el;
       const ready = (): void => {
         if (player.generation !== generation) return;
+        if (!url.startsWith("blob:")) addressOpened();
         if (player.state === "loading") {
           this.#setState(player, "paused");
           if (player.wantPlay) this.play(player.owner);
@@ -457,6 +530,12 @@ export class MediaPlayers implements MediaFrames {
       el.addEventListener("loadeddata", ready);
       el.addEventListener("error", () => {
         if (player.generation !== generation) return;
+        // An address the engine would not open (docs/adr/0068): once more
+        // from a Blob, as before.
+        if (player.state === "loading" && this.#options.urls.fallBack(asset, url)) {
+          this.#reload(player);
+          return;
+        }
         const code = el.error?.code;
         // 4: the format; 3: it would not decode. Both: this machine cannot play it.
         this.#stopLoop(player);
@@ -547,6 +626,29 @@ export class MediaPlayers implements MediaFrames {
   }
 
   /** Lets go of an element's media: stops it, frees the file. */
+  /** Its element let go of, and its file asked for again; it stays where it was. */
+  #reload(player: Player): void {
+    this.#stopLoop(player);
+    player.generation++;
+    const el = player.element;
+    if (el !== null) {
+      el.removeAttribute("src");
+      try {
+        el.load();
+      } catch {
+        // Gone anyway.
+      }
+      el.remove();
+    }
+    player.element = null;
+    // Asked for again before the old hold is let go, so the file being
+    // fetched for those who hold it is not dropped and fetched twice.
+    const held = player.held;
+    player.held = null;
+    this.#load(player);
+    if (held !== null) this.#options.urls.release(held);
+  }
+
   #letGo(player: Player): void {
     this.#stopLoop(player);
     player.generation++;

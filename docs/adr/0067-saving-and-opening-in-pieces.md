@@ -123,7 +123,7 @@ What this means for the users: every save writes the whole file again, as before
 - **No progress while IndexedDB stores a slice** of the user's file (`createBlob` is one step to the page); the bar moves per asset there, and in its check.
 - **Cancel is seen between pieces**: within 4 MiB in the page, 64 MiB in the program.
 - **The reduced versions and the thumbnail are bytes the format makes**, read into memory to be written (they are small: pictures).
-- **The share copy in the app** holds the originals as Blobs in the page's memory (0065's handles in the app), not as one buffer; playing from the disk (part 4) is the step that gives the app handles that are not in memory.
+- **The share copy in the app** holds the originals as Blobs in the page's memory (0065's handles in the app), not as one buffer. Playing from the disk ([0068](0068-playing-from-the-disk.md)) gives the players an address, not a Blob, so it does not change this; letting the program copy the originals from the store, as saving does, is a later step.
 - **A temporary file next to the user's** stays if the app is killed in the middle of a save (`Talk.galatsa.tmp-<process>-<n>`); the user's file is whole. The program cannot find it again at the next start, since it does not keep where the user saved.
 - **The check before discarding changes** reads the file's document, and the discard opens the file again; a file changed in between is the one opened, and its assets are checked as always.
 - **Disk space**: saving needs room for a second copy of the file next to it until it is renamed, and opening a copy of every asset in the store.

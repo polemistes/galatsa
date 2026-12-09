@@ -92,6 +92,7 @@ import {
   type Canvas2D,
   type ImageSource,
   type FontFileSource,
+  type MediaAddress,
   type SceneAssets,
   type ThumbnailScheduler,
   type Viewport,
@@ -189,6 +190,8 @@ export interface EditorOptions {
     Pick<ExportAssets, "versions" | "version"> & {
       /** False for an asset the store has not taken (it is full): the import says so. */
       isStored?(id: AssetId): boolean;
+      /** An address a video or a sound plays from (the app, docs/adr/0068). */
+      playFrom?(id: AssetId, mediaType: string): Promise<MediaAddress | undefined>;
     };
   /**
    * Brings the bytes of assets a paste refers to into this document's store
@@ -487,11 +490,18 @@ export class Editor {
     };
     // A video's or a sound's file is asked for when it is first drawn: the
     // store's handle, given its media type without a copy (docs/adr/0064,
-    // docs/adr/0006 section 4.4).
-    const mediaUrls = new MediaUrls(async (asset) => {
+    // docs/adr/0006 section 4.4). In the app, an address it plays from
+    // straight from the disk, with the media type of the asset's
+    // description (docs/adr/0068).
+    const mediaUrls = new MediaUrls(async (asset, { address: fromAddress }) => {
+      const mediaType = assetMediaType(doc, asset);
+      const address = fromAddress
+        ? await this.#assetStore?.playFrom?.(asset as AssetId, mediaType)
+        : undefined;
+      if (address !== undefined) return address;
       const content = await this.#assetStore?.get(asset as AssetId);
       if (content === undefined) return undefined;
-      return typed(content, assetMediaType(doc, asset));
+      return typed(content, mediaType);
     });
     this.viewing = {
       ...(options.images ? { images: options.images } : {}),

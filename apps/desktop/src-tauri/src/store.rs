@@ -628,6 +628,13 @@ impl Store {
         }
     }
 
+    /// Where the key's file is, if it is there (a video or a sound played
+    /// from the disk, media_server.rs).
+    pub fn existing_path(&self, key: &str) -> Result<Option<PathBuf>, String> {
+        let path = self.path(key)?;
+        Ok(path.is_file().then_some(path))
+    }
+
     /// The key's file, open for reading; None if it is absent.
     pub fn open_key(&self, key: &str) -> Result<Option<File>, String> {
         let path = self.path(key)?;
