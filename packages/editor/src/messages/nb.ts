@@ -613,14 +613,14 @@ export default {
     "Bildefiler, video, lyd og skrifter ligger i presentasjonsfila. Fila er lett å sende og flytte, men hver lagring skriver hele fila på nytt.",
   "assets.media.beside": "I en mappe ved siden av fila",
   "assets.media.beside.detail":
-    "Bildefiler, video, lyd og skrifter ligger i mappa «{folder}» ved siden av presentasjonsfila. Fila har de forminskede bildene. Lagring går raskt, men fila og mappa må flyttes og sendes sammen.",
+    "Bildefiler, video, lyd og skrifter ligger i mappa «{folder}» ved siden av presentasjonsfila. Fila har de forminskede utgavene av bildefilene. Lagring går raskt, men fila og mappa må flyttes og sendes sammen.",
   "assets.media.besideNew":
-    "Bildefiler, video, lyd og skrifter legges i en mappe ved siden av presentasjonsfila. Fila beholder de forminskede bildene. Lagring går raskt, men fila og mappa må flyttes og sendes sammen.",
+    "Bildefiler, video, lyd og skrifter legges i en mappe ved siden av presentasjonsfila. Fila beholder de forminskede utgavene av bildefilene. Lagring går raskt, men fila og mappa må flyttes og sendes sammen.",
   "assets.media.browserOnly":
     "Denne nettleseren kan bare lagre presentasjonen som én fil. I appen eller i Chrome og Edge kan mediefilene ligge i en mappe ved siden av fila.",
   "assets.media.pack": "Pakk til én fil …",
   "assets.media.small":
-    "Valget «Liten» ved eksport gjør bare bilder mindre. Video og lyd blir med i full størrelse.",
+    "Valget «Liten» ved eksport gjør bare bildefiler mindre. Video og lyd blir med i full størrelse.",
   "media.packedName": "{name} (én fil)",
   "media.offer":
     "Lagringa tok {seconds} sekunder. Vil du legge bildefiler, video, lyd og skrifter i en mappe ved siden av fila? Da går lagring raskt, men fila og mappa må flyttes og sendes sammen.",

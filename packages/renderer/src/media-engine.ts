@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Whether this machine can play videos and sounds at all. The desktop app
 // on Linux plays them through the system's GStreamer; where its plugins are

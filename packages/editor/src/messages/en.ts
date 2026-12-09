@@ -615,9 +615,9 @@ export default {
     "Image files, video, sound and fonts are in the presentation file. The file is easy to send and move, but every save writes the whole file again.",
   "assets.media.beside": "In a folder beside the file",
   "assets.media.beside.detail":
-    "Image files, video, sound and fonts are in the folder “{folder}” beside the presentation file. The file has the reduced pictures. Saving is quick, but the file and the folder must be moved and sent together.",
+    "Image files, video, sound and fonts are in the folder “{folder}” beside the presentation file. The file has the reduced versions of the image files. Saving is quick, but the file and the folder must be moved and sent together.",
   "assets.media.besideNew":
-    "Image files, video, sound and fonts go in a folder beside the presentation file. The file keeps the reduced pictures. Saving is quick, but the file and the folder must be moved and sent together.",
+    "Image files, video, sound and fonts go in a folder beside the presentation file. The file keeps the reduced versions of the image files. Saving is quick, but the file and the folder must be moved and sent together.",
   "assets.media.browserOnly":
     "This browser can only save the presentation as one file. In the app, or in Chrome and Edge, the media files can be kept in a folder beside the file.",
   "assets.media.pack": "Pack into one file …",
@@ -630,7 +630,7 @@ export default {
   "media.offer.no": "No thanks",
   "media.goOn": "Go on without them",
   "media.checking": "Checking the media … {percent} %",
-  "media.cancelCheck": "Stop checking",
+  "media.cancelCheck": "Cancel the check",
   "assets.fontFile": "{name} ({face})",
   "assets.face.regular": "regular",
   "assets.face.bold": "bold",
