@@ -45,7 +45,7 @@ After a save that took 10 seconds or more, where videos and sounds are at least 
 
 ### Interface
 
-The extension interface is unchanged (2.1): nothing here is seen by an extension.
+Nothing here is seen by an extension. The interface is 2.2 in the same package because of the background sound (`MediaDrawRequest.across`, [0064](0064-video-and-sound.md)).
 
 ## Choices about the users' behaviour (Claude's, A33)
 

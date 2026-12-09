@@ -333,21 +333,41 @@ function start(
    * screen once the camera is there. One that comes into view starts if it
    * plays on arrival; one that left it stops and shows its still picture
    * again. One that stays on screen from one stop to the next plays on.
-   * Nothing starts or stops while the presenter roams.
+   * Nothing starts or stops while the presenter roams. A background sound
+   * (`across`) plays on when its slide is left, until it ends, is paused,
+   * or another background sound starts; back on screen it is not started
+   * again.
    */
   const onScreen = new Set<ElementId>();
+  /** Background sounds playing on after the path left their slide. */
+  const across = new Set<ElementId>();
+  /** Starts one; a background sound stops the one playing before it. */
+  function startMedia(id: ElementId): void {
+    if (media === null) return;
+    if (media.request(id)?.across === true)
+      for (const other of [...across])
+        if (other !== id) {
+          across.delete(other);
+          media.stop(other);
+        }
+    media.play(id);
+  }
   function settleMedia(): void {
     if (media === null || presentation.state.phase !== "stop") return;
     const drawn = media.drawn;
+    for (const id of [...across]) if (media.state(id) !== "playing") across.delete(id);
     for (const id of drawn) {
       if (onScreen.has(id)) continue;
       onScreen.add(id);
-      if (media.request(id)?.play === "arrival") media.play(id);
+      if (across.delete(id)) continue;
+      if (media.request(id)?.play === "arrival") startMedia(id);
     }
     for (const id of [...onScreen])
       if (!drawn.has(id)) {
         onScreen.delete(id);
-        media.stop(id);
+        if (media.request(id)?.across === true && media.state(id) === "playing")
+          across.add(id);
+        else media.stop(id);
       }
   }
 
@@ -360,14 +380,15 @@ function start(
 
   /** The play key: plays what is on screen, or pauses it if something plays. */
   const toggleMedia = (): void => {
-    if (media === null || media.drawn.size === 0) {
+    if (media === null || media.drawn.size + across.size === 0) {
       say(t("status.media.none"));
       return;
     }
-    const shown = [...media.drawn];
+    // A background sound off screen is paused with the key too.
+    const shown = [...media.drawn, ...across];
     if (shown.some((id) => media.state(id) === "playing"))
       for (const id of shown) media.pause(id);
-    else for (const id of shown) media.play(id);
+    else for (const id of media.drawn) startMedia(id);
   };
 
   // ---------------------------------------------------------------------------
@@ -1229,7 +1250,8 @@ function start(
     const played = laser || !blank.hidden ? null : mediaAt(pressed);
     if (played !== null) {
       clicks.spend(pressed);
-      media?.toggle(played);
+      if (media?.state(played) === "playing") media.toggle(played);
+      else startMedia(played);
       return;
     }
     if (e.pointerType === "touch") {
