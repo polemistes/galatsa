@@ -12,6 +12,10 @@
 // the renderer draws an image at its natural size whatever its pixels.
 //
 // The presentation itself is never changed.
+//
+// The originals are written as the handles the host gives (Blobs), a piece
+// at a time, so no asset is read whole into memory (since interface 2.1;
+// docs/adr/0067-saving-and-opening-in-pieces.md).
 
 import {
   EXTENSION_API_VERSION,
@@ -34,7 +38,14 @@ import {
   type AssetInfo,
   type DocumentSnapshot,
 } from "@galatsa/core";
-import { FILE_EXTENSION, MIMETYPE, writeGalatsaFile } from "@galatsa/format";
+import {
+  Crc32,
+  FILE_EXTENSION,
+  MIMETYPE,
+  crc32,
+  planGalatsaFile,
+  type AssetFacts,
+} from "@galatsa/format";
 import type { BundleKey } from "@galatsa/i18n";
 import { shareCopyMessages } from "./messages/index.ts";
 
@@ -96,10 +107,33 @@ export async function shareCopy(
   step: (done: number, of: number) => void = () => {},
   cancelled: () => void = () => {},
 ): Promise<ShareCopy> {
+  const copy = await shareCopyHandles(snapshot, assets, quality, step, cancelled);
+  const bytes = new Map<AssetId, Uint8Array>();
+  for (const [id, content] of copy.assets)
+    bytes.set(
+      id,
+      content instanceof Blob ? new Uint8Array(await content.arrayBuffer()) : content,
+    );
+  return { ...copy, assets: bytes };
+}
+
+/** The copy as `shareCopy` makes it, with the originals as the host's handles. */
+export interface ShareCopyHandles extends Omit<ShareCopy, "assets"> {
+  readonly assets: ReadonlyMap<AssetId, Uint8Array | Blob>;
+}
+
+/** As `shareCopy`, without reading the originals: they stay handles. */
+export async function shareCopyHandles(
+  snapshot: DocumentSnapshot,
+  assets: ExportAssets,
+  quality: ImageQuality,
+  step: (done: number, of: number) => void = () => {},
+  cancelled: () => void = () => {},
+): Promise<ShareCopyHandles> {
   const ids = [...referencedAssets(snapshot)].filter((id) =>
     Object.hasOwn(snapshot.assets, id),
   );
-  const bytes = new Map<AssetId, Uint8Array>();
+  const bytes = new Map<AssetId, Uint8Array | Blob>();
   const infos: Record<string, AssetInfo> = {};
   const rename = new Map<string, AssetId>();
   let missing = 0;
@@ -143,7 +177,7 @@ export async function shareCopy(
       missing++;
       continue;
     }
-    bytes.set(id, new Uint8Array(await original.arrayBuffer()));
+    bytes.set(id, original);
     infos[id] = info;
   }
   step(ids.length, ids.length);
@@ -164,6 +198,24 @@ export async function shareCopy(
     missing,
     reduced,
   };
+}
+
+/** How much of an asset is read at a time for its CRC-32 (4 MiB). */
+const PIECE_BYTES = 4 * 1024 * 1024;
+
+/** An asset's size and CRC-32, its handle read a piece at a time. */
+async function factsOf(
+  content: Uint8Array | Blob,
+  cancelled: () => void,
+): Promise<AssetFacts> {
+  if (!(content instanceof Blob)) return { size: content.length, crc32: crc32(content) };
+  const crc = new Crc32();
+  for (let at = 0; at < content.size; at += PIECE_BYTES) {
+    cancelled();
+    const end = Math.min(content.size, at + PIECE_BYTES);
+    crc.update(new Uint8Array(await content.slice(at, end).arrayBuffer()));
+  }
+  return { size: content.size, crc32: crc.value() };
 }
 
 export const copyExporter: ExporterDefinition = {
@@ -195,18 +247,38 @@ export const copyExporter: ExporterDefinition = {
   ],
   sizeBeforeSave: true,
   async write(input, output, context) {
-    const copy = await shareCopy(
+    const copy = await shareCopyHandles(
       input.snapshot,
       input.assets,
       chosenQuality(input.options),
-      (done, of) => context.progress(of === 0 ? 1 : (done / of) * 0.9),
+      (done, of) => context.progress(of === 0 ? 1 : (done / of) * 0.5),
       () => throwIfCancelled(context.cancellation),
     );
+    // Each asset's size and CRC-32, read a piece at a time; then the file's
+    // plan, whose assets go to the output as the handles they are.
+    const facts = new Map<AssetId, AssetFacts>();
+    let i = 0;
+    for (const [id, content] of copy.assets) {
+      throwIfCancelled(context.cancellation);
+      context.progress(0.5 + (i++ / Math.max(1, copy.assets.size)) * 0.4);
+      facts.set(id, await factsOf(content, () => throwIfCancelled(context.cancellation)));
+    }
     throwIfCancelled(context.cancellation);
-    const written = writeGalatsaFile(copy.snapshot, (id) => copy.assets.get(id), {
+    const { plan } = planGalatsaFile(copy.snapshot, (id) => facts.get(id), {
       forSharing: true,
     });
-    await output.write(written.bytes);
+    for (const part of plan.parts) {
+      throwIfCancelled(context.cancellation);
+      const content = part.kind === "bytes" ? part.bytes : copy.assets.get(part.id)!;
+      if (!(content instanceof Blob)) await output.write(content);
+      else if (output.writeBlob !== undefined) await output.writeBlob(content);
+      else
+        for (let at = 0; at < content.size; at += PIECE_BYTES) {
+          throwIfCancelled(context.cancellation);
+          const end = Math.min(content.size, at + PIECE_BYTES);
+          await output.write(new Uint8Array(await content.slice(at, end).arrayBuffer()));
+        }
+    }
     context.progress(1);
     const notices: Notice[] = [];
     if (copy.missing > 0)

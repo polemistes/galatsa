@@ -41,6 +41,12 @@
 
 <div class="bar">
   <span role="status" class="galatsa-save-status">{statusLine}</span>
+  {#if state.savingFile}
+    <!-- A long save (a large video) can be stopped; the file stays as it was. -->
+    <button type="button" class="galatsa-save-cancel" onclick={() => doc.cancelSave()}>
+      {t("editor:action.cancelSave")}
+    </button>
+  {/if}
 </div>
 
 {#if state.fileConflict && state.file !== null}

@@ -363,7 +363,18 @@
   {#if appState.phase === "library"}
     <LibraryPage {app} />
   {/if}
-  {#if appState.phase === "starting" || appState.phase === "opening"}
+  {#if appState.reading !== null}
+    <!-- A file being read: its assets copied into the store and checked. -->
+    <div role="status" class="card top galatsa-reading">
+      {t("editor:status.openingFile", {
+        name: appState.reading.name,
+        percent: appState.reading.percent,
+      })}
+      <button type="button" onclick={() => app.cancelOpen()}>
+        {t("editor:action.cancelOpen")}
+      </button>
+    </div>
+  {:else if appState.phase === "starting" || appState.phase === "opening"}
     <div role="status" class="card top">{t("editor:status.opening")}</div>
   {:else if appState.phase === "failed" && appState.problem !== null}
     <div role="alert" class="card top">{noticeText(i18n, appState.problem)}</div>

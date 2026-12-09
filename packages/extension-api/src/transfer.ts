@@ -432,6 +432,14 @@ export interface ProgramFonts {
 export interface ExportOutput {
   write(chunk: Uint8Array): Promise<void>;
   /**
+   * Writes a Blob as the next chunk (since 2.1): an asset's handle from
+   * `ExportAssets`, or a part of one, which the host passes on to the file
+   * without reading it into memory
+   * (docs/adr/0067-saving-and-opening-in-pieces.md). Where it is missing,
+   * an exporter writes the Blob's bytes a piece at a time.
+   */
+  writeBlob?(blob: Blob): Promise<void>;
+  /**
    * Starts the next file of an export that may be several files (since
    * 1.21): there only for an exporter whose `output` is "files", and then
    * the only way to write (`write` itself refuses). `name` is the file's

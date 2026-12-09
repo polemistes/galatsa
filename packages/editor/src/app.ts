@@ -79,6 +79,12 @@ export interface AppState {
   readonly problems: readonly LoadProblem[];
   /** Shortcuts claimed twice in the current mode. */
   readonly conflicts: readonly ShortcutConflict[];
+  /**
+   * A file being read (`openFile`): its name and how far, in per cent (its
+   * assets copied into the store and checked); `cancelOpen` stops it. The
+   * open document stays meanwhile.
+   */
+  readonly reading: { readonly name: string; readonly percent: number } | null;
 }
 
 export interface EditorAppOptions {
@@ -170,6 +176,8 @@ export class EditorApp {
   #thumbnail: ThumbnailKeeper | null = null;
   /** The open document is being closed to go to the start page. */
   #toLibrary = false;
+  /** Stops the file `openFile` is reading. */
+  #readControl: AbortController | null = null;
 
   private constructor(
     options: EditorAppOptions,
@@ -206,6 +214,7 @@ export class EditorApp {
       noStorage,
       problems: this.#loaded.problems,
       conflicts: this.#loaded.conflicts[options.mode ?? this.settings.get(MODE_SETTING)],
+      reading: null,
     };
     this.#unmountUi = options.renderUi?.(this, this.#ui) ?? null;
   }
@@ -336,10 +345,32 @@ export class EditorApp {
    */
   async openFile(source: FileSource): Promise<OpenResult> {
     const target = "write" in source ? (source as FileTarget) : undefined;
-    // The file's state before it is read, so that a later save can tell
-    // whether someone else wrote it in between.
-    const fileStamp = (await target?.stat?.().catch(() => null)) ?? null;
-    const result = await this.storage.openFile(source);
+    // One file is read at a time: a new one stops the one being read (the
+    // user chose another), which leaves nothing behind.
+    this.#readControl?.abort();
+    const control = new AbortController();
+    this.#readControl = control;
+    this.#set({ reading: { name: source.name, percent: 0 } });
+    let result: OpenResult;
+    let fileStamp: FileStamp | null;
+    try {
+      // The file's state before it is read, so that a later save can tell
+      // whether someone else wrote it in between.
+      fileStamp = (await target?.stat?.().catch(() => null)) ?? null;
+      result = await this.storage.openFile(source, {
+        signal: control.signal,
+        progress: (done, total) => {
+          const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
+          if (this.#readControl === control && this.#state.reading?.percent !== percent)
+            this.#set({ reading: { name: source.name, percent } });
+        },
+      });
+    } finally {
+      if (this.#readControl === control) {
+        this.#readControl = null;
+        this.#set({ reading: null });
+      }
+    }
     if (!result.ok) return result;
     this.#noteRecent(source);
     // A file the browser can write in place is saved to again without
@@ -398,6 +429,14 @@ export class EditorApp {
     });
     if (slot === null) return false;
     return (await this.openStored(slot)).ok;
+  }
+
+  /**
+   * Stops reading the file `openFile` is reading, if any: nothing of it is
+   * kept, and `openFile` says it was cancelled ("open-cancelled").
+   */
+  cancelOpen(): void {
+    this.#readControl?.abort();
   }
 
   /** Stores and closes the open document (if any), then shows the opened one. */

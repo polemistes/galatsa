@@ -9,11 +9,11 @@
 // the name the presentation was saved under.
 
 import { UNKNOWN_DOCUMENT_ID } from "@galatsa/core";
-import { readGalatsaFile } from "@galatsa/format";
-import type { FileSource, StoredDocument } from "@galatsa/storage";
+import { readGalatsaFileFrom } from "@galatsa/format";
+import { openFileSource, type FileSource, type StoredDocument } from "@galatsa/storage";
 
 export type DiscardFileCheck =
-  /** The file to discard to (its bytes, read once). */
+  /** The file to discard to. */
   | { readonly ok: true; readonly file: FileSource }
   /** The file is another presentation: nothing may be discarded. */
   | { readonly ok: false; readonly reason: "other-document"; readonly name: string };
@@ -27,24 +27,19 @@ export async function checkDiscardFile(
   offer: Pick<StoredDocument, "documentId" | "fileName">,
   file: FileSource,
 ): Promise<DiscardFileCheck> {
-  let bytes: Uint8Array;
-  try {
-    bytes = await file.read();
-  } catch {
-    return { ok: true, file };
-  }
-  const source: FileSource = { name: file.name, read: async () => bytes };
+  // Only the document is read, a range at a time: not the assets, which
+  // opening the file copies into the store when the changes are discarded.
   let id: string;
   try {
-    const read = await readGalatsaFile(bytes);
+    const read = await readGalatsaFileFrom(await openFileSource(file));
     id = read.snapshot.id;
     read.doc.destroy();
   } catch {
-    return { ok: true, file: source };
+    return { ok: true, file };
   }
   const known = offer.documentId !== UNKNOWN_DOCUMENT_ID && offer.documentId !== "";
   const same = known ? id === offer.documentId : file.name === offer.fileName;
   return same
-    ? { ok: true, file: source }
+    ? { ok: true, file }
     : { ok: false, reason: "other-document", name: file.name };
 }
