@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!--
-  The quick guide (docs/adr/0029): the canvas, paths and presenting, with the
+  The quick guide (docs/adr/0029): the canvas, paths and presenting, then a
+  part for each kind of tool, under a list of contents that goes to each; with the
   keys of the keyboard map as they are marked on this platform, and what
   moves the canvas for the user's navigation setting (guide.ts). A modal
   dialog, as the settings are: the keyboard stays in it, Escape or "Close"
@@ -40,6 +41,14 @@
   $effect(() => {
     if (dialog !== undefined && !dialog.open) dialog.showModal();
   });
+
+  /** Scrolls to a part from the contents, and gives its heading the keyboard. */
+  function goTo(id: string): void {
+    const heading = dialog?.querySelector<HTMLElement>(`#galatsa-guide-${id}`);
+    if (heading === null || heading === undefined) return;
+    heading.scrollIntoView({ block: "start" });
+    heading.focus({ preventScroll: true });
+  }
 </script>
 
 <dialog
@@ -51,9 +60,26 @@
 >
   <h2 id="galatsa-guide-heading">{t("editor:guide.heading")}</h2>
   <p class="intro">{t("editor:guide.intro")}</p>
+  <nav class="contents" aria-labelledby="galatsa-guide-contents">
+    <p id="galatsa-guide-contents" class="contents-heading">
+      {t("editor:guide.contents")}
+    </p>
+    <ul>
+      {#each model.sections as section (section.id)}
+        <li>
+          <button
+            type="button"
+            class="link"
+            data-goto={section.id}
+            onclick={() => goTo(section.id)}>{t(section.heading)}</button
+          >
+        </li>
+      {/each}
+    </ul>
+  </nav>
   {#each model.sections as section (section.id)}
     <section data-section={section.id} aria-labelledby="galatsa-guide-{section.id}">
-      <h3 id="galatsa-guide-{section.id}">{t(section.heading)}</h3>
+      <h3 id="galatsa-guide-{section.id}" tabindex="-1">{t(section.heading)}</h3>
       <ul>
         {#each section.lines as line (line.messageKey)}
           <li data-line={line.messageKey}>
@@ -102,6 +128,41 @@
   .intro {
     margin: 0;
     color: #334155;
+  }
+  .contents {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8fafc;
+  }
+  .contents-heading {
+    margin: 0 0 4px;
+    font-weight: 600;
+  }
+  .contents ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    padding: 0;
+    list-style: none;
+  }
+  .contents li {
+    margin: 0;
+  }
+  button.link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: #1d4ed8;
+    text-decoration: underline;
+  }
+  h3:focus {
+    outline: none;
+  }
+  h3:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
   }
   ul {
     margin: 0;

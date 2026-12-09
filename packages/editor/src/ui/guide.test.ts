@@ -83,10 +83,18 @@ describe("the quick guide", () => {
     const { editor, t } = setup();
     const model = guideModel(editor, t);
     expect(model.navigation).toBe("mouse");
+    // The parts on tables, charts and video are left out: their extensions
+    // are not loaded here.
     expect(model.sections.map((s) => s.id)).toEqual([
       "canvas",
       "paths",
       "present",
+      "advanced",
+      "drawing",
+      "text",
+      "layout",
+      "import",
+      "prezi",
       "share",
       "library",
       "app",
@@ -112,6 +120,29 @@ describe("the quick guide", () => {
       "Neste: [Pil høyre], [Page Down] eller [Mellomrom], eller klikk med musen. Forrige: [Pil venstre] eller [Page Up].",
     );
     expect(read(lineOf(model, "guide.present.exit")!, t)).toContain("Avslutt med [Esc].");
+  });
+
+  it("names the keys of advanced mode's tools in quick mode too", () => {
+    const { editor, t } = setup({ locale: "en" });
+    expect(editor.mode).toBe("quick");
+    const model = guideModel(editor, t);
+    // The shape pen and the point tool are advanced mode's only.
+    expect(read(lineOf(model, "guide.drawing.pen")!, t)).toContain(
+      "choose “Shape pen” ([D])",
+    );
+    expect(read(lineOf(model, "guide.drawing.points")!, t)).toContain("([E])");
+    // Keys of a text being edited, which the keyboard map does not have.
+    expect(read(lineOf(model, "guide.text.links")!, t)).toContain("press [Ctrl+K]");
+    expect(read(lineOf(model, "guide.text.format")!, t)).toContain("[Ctrl+U] underlines");
+    // Buttons and menus by the names the interface gives them.
+    expect(read(lineOf(model, "guide.advanced.switch")!, t)).toContain(
+      "the button “Advanced” beside the button for Settings",
+    );
+    expect(read(lineOf(model, "guide.text.styles")!, t)).toContain(
+      "This opens “Text styles”",
+    );
+    // The tables' parts need the table extension.
+    expect(lineOf(model, "guide.tables.insert")).toBeUndefined();
   });
 
   it("marks the keys as on a Mac there", () => {
