@@ -110,7 +110,7 @@ Tests: `media.test.ts` (read, written, merged from two copies, the copy to share
 
 ### Exports
 
-PNG, JPG, PDF and SVG draw the still picture (the export never plays). The canvas draws a video from its element, so the still picture may not have been looked up when an export starts; the picture waits while the image source finds out an asset's versions (`ImageSource.busy`) and then asks again at once, as it waits for images that are decoding. The HTML file carries a video's stored still pictures, never the video, and shows them; the video itself in the file, up to a measured limit, is F3-09b.
+PNG, JPG, PDF and SVG draw the still picture (the export never plays). The canvas draws a video from its element, so the still picture may not have been looked up when an export starts; the picture waits while the image source finds out an asset's versions (`ImageSource.busy`) and then asks again at once, as it waits for images that are decoding. The HTML file carries a video's stored still pictures and shows them until it plays; the video and sound go into the file up to a measured limit, or beside it in a folder ([0035](0035-html-export.md), "Video and sound").
 
 ### Quick and advanced
 

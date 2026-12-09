@@ -71,11 +71,12 @@ export function chosenQuality(options: ExportOptionValues): ImageQuality {
 
 /**
  * Up to how many bytes of video and sound "In the file, or beside it when
- * large" puts into the HTML file (docs/adr/0035, "Video and sound"): 100 MB.
- * A file of 100 MB of media opened from disk was ready in a second or two
- * and took about three times its size in memory in Chromium and Firefox;
- * the time and memory grow with the size, and a phone or a small laptop
- * receiving the file has less of both than the machine measured.
+ * large" puts into the HTML file (docs/adr/0035, "Video and sound"): 100 MB,
+ * the largest measured size at which, opened from disk, the video played
+ * within 2 s of reaching its slide (1.0 s in Chromium, 1.6 s in Firefox) and
+ * the browser took under 0.6 GB more at its highest. At 200 MB Firefox took
+ * 2.9 s and 1.1 GB. A phone or a small laptop receiving the file has less
+ * of both than the machine measured.
  */
 export const MEDIA_IN_FILE_BYTES = 100_000_000;
 
