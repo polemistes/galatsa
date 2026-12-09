@@ -507,7 +507,9 @@ describe("videos and sounds", () => {
     expect("parts" in film && film.parts.length).toBe(3);
     const bytes = "parts" in film ? film.parts.map((n) => part(n)!) : [];
     expect(bytes.map((b) => b.length)).toEqual([MEDIA_PART_BYTES, MEDIA_PART_BYTES, 10]);
-    const joined = new Uint8Array(await new Blob(bytes).arrayBuffer());
+    const joined = new Uint8Array(
+      await new Blob(bytes as Uint8Array<ArrayBuffer>[]).arrayBuffer(),
+    );
     expect(joined[MEDIA_PART_BYTES + 7]).toBe(((MEDIA_PART_BYTES + 7) * 31) & 255);
     expect(data.media.get(TONE)).toMatchObject({
       mediaType: "audio/ogg",

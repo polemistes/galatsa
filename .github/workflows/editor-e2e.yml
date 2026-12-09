@@ -21,6 +21,10 @@
 # browser's store with assets as Blobs in WebKit (docs/adr/0065), on Linux
 # and macOS: a file of 1 GB stored, the page loaded again and the asset read
 # through its handle (tests/e2e/storage-measure.spec.ts).
+#
+# Started by hand with `html` set, it runs only the HTML export with video
+# opened from disk (tests/e2e/export-html.spec.ts) in Playwright's WebKit,
+# with Chromium and Firefox beside it (docs/adr/0035, "Video and sound").
 
 name: editor-e2e
 
@@ -34,6 +38,10 @@ on:
         description: Only the measurement of the store in WebKit (docs/adr/0065)
         type: boolean
         default: false
+      html:
+        description: Only the HTML export with video from disk, in WebKit too (docs/adr/0035)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,7 +53,7 @@ concurrency:
 jobs:
   editor:
     name: editor (Chromium, Firefox, WebKit)
-    if: ${{ !inputs.measure }}
+    if: ${{ !inputs.measure && !inputs.html }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -96,7 +104,7 @@ jobs:
 
   all:
     name: all editor tests (Chromium, Firefox, WebKit; for information)
-    if: ${{ !inputs.measure }}
+    if: ${{ !inputs.measure && !inputs.html }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     continue-on-error: true
@@ -188,3 +196,49 @@ jobs:
           STORAGE_MEASURE_FILE: ${{ runner.temp }}/big.bin
           STORAGE_MEASURE_BROWSER: webkit
         run: pnpm --filter @galatsa/e2e exec playwright test /storage-measure.spec.ts --project=chromium --reporter=line
+
+  html:
+    name: the HTML export with video from disk (Chromium, Firefox, WebKit)
+    if: ${{ inputs.html }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the browsers and their system libraries
+        run: pnpm --filter @galatsa/e2e exec playwright install --with-deps chromium firefox webkit
+
+      # Firefox plays no sound without a way out for it (see "all").
+      - name: Start a sound server without speakers
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=nowhere
+          pactl set-default-sink nowhere
+
+      # CI=true (set by GitHub) adds the editor-webkit project.
+      - name: Run the HTML export's tests
+        run: pnpm --filter @galatsa/e2e exec playwright test /export-html.spec.ts --project=chromium --project=editor-firefox --project=editor-webkit
+
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: html-traces
+          path: tests/e2e/test-results/
+          retention-days: 7

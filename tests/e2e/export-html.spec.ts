@@ -8,13 +8,16 @@
 // background, and one at a time. A text written to break out of the page
 // ("</script>", an <img> with onerror) stays text. A click on a link to a
 // slide goes there, and one on a link to a web address opens it in a new
-// window (docs/adr/0057). A video shows its still picture (docs/adr/0064).
-// Runs in the "chromium"
+// window (docs/adr/0057). A video shows its still picture, and plays from
+// the file when its slide is reached (docs/adr/0064, 0035). A video beside
+// the HTML file, in a folder (or a ZIP file where the browser cannot make a
+// folder), plays from the file next to the page, and the notes window's
+// pictures are drawn. Runs in the "chromium"
 // and "editor-firefox" projects (and "editor-webkit" where Playwright's
 // WebKit runs).
 
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { WEB_PORT } from "./playwright.config.ts";
 
@@ -69,21 +72,29 @@ async function run(page: Page, command: string, args: unknown): Promise<unknown>
   return result.value;
 }
 
-/** Chromium: the save dialog gives a file of the origin private file system. */
+/**
+ * Chromium: the save and folder dialogs give a file, or the root, of the
+ * origin private file system.
+ */
 function saveOverPrivateFiles(): void {
-  const w = window as unknown as { showSaveFilePicker?: unknown };
-  if (typeof w.showSaveFilePicker !== "function") return;
-  w.showSaveFilePicker = async (options: { suggestedName: string }) => {
-    const root = await navigator.storage.getDirectory();
-    return root.getFileHandle(options.suggestedName, { create: true });
+  const w = window as unknown as {
+    showSaveFilePicker?: unknown;
+    showDirectoryPicker?: unknown;
   };
+  if (typeof w.showSaveFilePicker === "function")
+    w.showSaveFilePicker = async (options: { suggestedName: string }) => {
+      const root = await navigator.storage.getDirectory();
+      return root.getFileHandle(options.suggestedName, { create: true });
+    };
+  if (typeof w.showDirectoryPicker === "function")
+    w.showDirectoryPicker = async () => navigator.storage.getDirectory();
 }
 
-async function openEditor(page: Page): Promise<string[]> {
+async function openEditor(page: Page, more = ""): Promise<string[]> {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.addInitScript(saveOverPrivateFiles);
-  await page.goto(URL);
+  await page.goto(`${URL}${more}`);
   await page.waitForFunction(
     () =>
       Boolean(
@@ -152,7 +163,7 @@ async function presentation(page: Page): Promise<void> {
     style: { fill: COLORS.built, stroke: null },
   })) as string;
   // A video beside the box, which the file shows by its still picture
-  // (docs/adr/0064; the video itself goes into the file with F3-09b).
+  // and plays when the slide is reached (docs/adr/0064, 0035).
   await insertVideo(page, frames[1]!, VIDEO);
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
@@ -214,11 +225,11 @@ async function insertVideo(
   page: Page,
   parent: string,
   rect: { x: number; y: number; w: number; h: number },
-): Promise<void> {
+): Promise<string> {
   const bytes = [
     ...readFileSync(new globalThis.URL("./fixtures/media/clip.webm", import.meta.url)),
   ];
-  await page.evaluate(
+  return page.evaluate(
     async ([b, p, r]) => {
       const editor = (
         window as unknown as {
@@ -259,6 +270,7 @@ async function insertVideo(
       if (!placed.ok) throw new Error("No video inserted");
       if (!editor.run("galatsa.basics/delete", { ids: [imported] }).ok)
         throw new Error("Not deleted");
+      return placed.value as string;
     },
     [bytes, parent, rect] as const,
   );
@@ -295,6 +307,26 @@ async function videoColours(page: Page): Promise<string[]> {
     }
     return [...out];
   }, points);
+}
+
+/**
+ * Pictures of the video's place on the screen, some time apart: they differ
+ * while it plays and is drawn (its test picture moves). Taken from the
+ * screen, since Chromium's stage cannot be read back once a video from a
+ * file beside a page on disk is drawn into it.
+ */
+async function videoMoves(page: Page): Promise<boolean> {
+  const area = (await player(page).boundingBox())!;
+  const scale = Math.min(area.width / 1600, area.height / 900);
+  const clip = {
+    x: area.x + (area.width - 1600 * scale) / 2 + VIDEO.x * scale,
+    y: area.y + (area.height - 900 * scale) / 2 + VIDEO.y * scale,
+    width: VIDEO.w * scale,
+    height: VIDEO.h * scale,
+  };
+  const first = await page.screenshot({ clip });
+  await page.waitForTimeout(400);
+  return !first.equals(await page.screenshot({ clip }));
 }
 
 /** Where the linked texts stand in the first frame (1600 by 900), and their size. */
@@ -395,6 +427,17 @@ async function openFile(
 
 const player = (page: Page) => page.locator(".galatsa-player");
 
+/** The page's video element: where it plays from, and whether it has played on. */
+const playing = (page: Page) =>
+  page.evaluate(() => {
+    const video = document.querySelector("video");
+    if (video === null) return null;
+    return {
+      from: video.currentSrc.slice(0, video.currentSrc.indexOf(":") + 1),
+      playing: !video.paused && video.currentTime > 0,
+    };
+  });
+
 async function atStop(page: Page, position: number, built?: number): Promise<void> {
   await expect(player(page)).toHaveAttribute("data-position", String(position));
   if (built !== undefined)
@@ -474,9 +517,12 @@ test("a presentation exported as one HTML file plays from disk without a network
   await atStop(shown, 1, 0);
   await expect.poll(() => colours(shown)).toContain(COLORS.second);
   expect(await colours(shown)).not.toContain(COLORS.built);
-  // The video's still picture, a test picture of many colours, not the
-  // film strip that stands for a video without one.
+  // The video, a test picture of many colours (not the film strip that
+  // stands for a video without a picture), plays from the file itself.
   expect(new Set(await videoColours(shown)).size).toBeGreaterThanOrEqual(6);
+  await expect
+    .poll(() => playing(shown), { timeout: 15_000 })
+    .toEqual({ from: "blob:", playing: true });
   await shown.keyboard.press("PageDown");
   await atStop(shown, 1, 1);
   await expect.poll(() => colours(shown)).toContain(COLORS.built);
@@ -510,3 +556,145 @@ test("a presentation exported as one HTML file plays from disk without a network
   expect(errors, "errors in the page").toEqual([]);
   await shown.context().close();
 });
+
+test("a presentation with its video beside the HTML file, in a folder, plays from disk", async ({
+  page,
+  browser,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  // Advanced mode, where the choice of where the media go is offered.
+  const editorErrors = await openEditor(page, "&mode=advanced");
+  const frame = (await run(page, "galatsa.basics/frame", {
+    rect: { x: 0, y: 0, w: 1600, h: 900 },
+    style: "rect",
+  })) as string;
+  await run(page, "galatsa.basics/set-frame", {
+    ids: [frame],
+    key: "fill",
+    value: COLORS.second,
+  });
+  // Repeated, so that it still plays when it is looked at.
+  const video = await insertVideo(page, frame, VIDEO);
+  await run(page, "galatsa.media/set", { ids: [video], key: "loop", value: true });
+  await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
+  await withEditor(page, (editor) => editor.services.selection.set([]), null);
+
+  await page.locator('[data-id="editor/export-menu"]').click();
+  await page.getByRole("menuitem", { name: "Presentation as an HTML file" }).click();
+  const box = page.getByRole("dialog", { name: "Export" });
+  await box.locator('[data-option="media"] select').selectOption({
+    label: "Beside the HTML file, in a folder",
+  });
+  await box.locator('[data-id="export-file-name"]').fill("Talk");
+  await box.getByRole("button", { name: "Export" }).click();
+  await expect(box.locator('[data-id="export-ready"]')).toHaveText(
+    /^The 2 files of “Talk” are ready \(\d[\d.,]* (kB|MB)\)\.$/,
+    { timeout: 60_000 },
+  );
+  // Saved as a new folder where the browser makes one (Chromium), else as
+  // a ZIP file; either way laid out on the disk as the user would have it.
+  const folder = testInfo.outputPath("Talk");
+  mkdirSync(folder, { recursive: true });
+  const inFolder = await page.evaluate(
+    () =>
+      typeof (window as { showDirectoryPicker?: unknown }).showDirectoryPicker ===
+      "function",
+  );
+  let names: string[];
+  if (inFolder) {
+    await box.getByRole("button", { name: "Save …" }).click();
+    await expect(page.locator(".galatsa-ui")).toContainText(
+      "Exported 2 files to the folder “Talk”.",
+      { timeout: 30_000 },
+    );
+    const files = await page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const dir = await root.getDirectoryHandle("Talk");
+      const out: [string, number[]][] = [];
+      for await (const [name, handle] of (
+        dir as unknown as { entries(): AsyncIterable<[string, FileSystemFileHandle]> }
+      ).entries())
+        out.push([
+          name,
+          [...new Uint8Array(await (await handle.getFile()).arrayBuffer())],
+        ]);
+      return out;
+    });
+    for (const [name, bytes] of files)
+      writeFileSync(`${folder}/${name}`, Buffer.from(bytes));
+    names = files.map(([name]) => name);
+  } else {
+    const [download] = await Promise.all([
+      page.waitForEvent("download", { timeout: 30_000 }),
+      box.getByRole("button", { name: "Save …" }).click(),
+    ]);
+    const zip = testInfo.outputPath("Talk.zip");
+    await download.saveAs(zip);
+    const files = unzip(readFileSync(zip));
+    for (const [name, bytes] of files) writeFileSync(`${folder}/${name}`, bytes);
+    names = [...files.keys()];
+  }
+  expect(editorErrors).toEqual([]);
+  const film = names.find((name) => name.endsWith(".webm"));
+  expect(names.sort()).toEqual(["Talk.html", film].sort());
+  expect(film).toMatch(/^sha256-[0-9a-f]{64}\.webm$/);
+  // The page holds the video's name, not the video.
+  expect(readFileSync(`${folder}/Talk.html`).length).toBeLessThan(
+    readFileSync(`${folder}/${film}`).length + 4_000_000,
+  );
+  expect(readFileSync(`${folder}/Talk.html`, "utf8")).toContain(`"file":"${film}"`);
+
+  const {
+    page: shown,
+    requests,
+    errors,
+  } = await openFile(browser, `${folder}/Talk.html`);
+  await expect(shown.locator(".gs-start")).toHaveAttribute("data-fonts", "loaded", {
+    timeout: 30_000,
+  });
+  // With the notes window, whose pictures are drawn apart from the stage.
+  const popup = shown.context().waitForEvent("page");
+  await shown.getByRole("button", { name: "Start with the notes window" }).click();
+  const notes = await popup;
+  await atStop(shown, 0);
+  await expect
+    .poll(() => playing(shown), { timeout: 15_000 })
+    .toEqual({ from: "file:", playing: true });
+  // Drawn on the stage (way A), seen on the screen: it moves.
+  await expect.poll(() => videoMoves(shown)).toBe(true);
+  await expect
+    .poll(() =>
+      notes
+        .locator(".gn-now img")
+        .evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+    )
+    .toBe(true);
+  const violations = await shown.evaluate(
+    () => (window as unknown as { __violations?: string[] }).__violations ?? [],
+  );
+  expect(requests, "requests that left the page").toEqual([]);
+  expect(violations, "breaches of the page's policy").toEqual([]);
+  expect(errors, "errors in the page").toEqual([]);
+  await shown.context().close();
+});
+
+/** The entries of a ZIP file (stored), by name. */
+function unzip(zip: Buffer): Map<string, Buffer> {
+  const end = zip.length - 22;
+  expect(zip.readUInt32LE(end)).toBe(0x06054b50);
+  const count = zip.readUInt16LE(end + 10);
+  let at = zip.readUInt32LE(end + 16);
+  const out = new Map<string, Buffer>();
+  for (let i = 0; i < count; i++) {
+    expect(zip.readUInt32LE(at)).toBe(0x02014b50);
+    const size = zip.readUInt32LE(at + 20);
+    const nameLength = zip.readUInt16LE(at + 28);
+    const offset = zip.readUInt32LE(at + 42);
+    const name = zip.subarray(at + 46, at + 46 + nameLength).toString("utf8");
+    const start =
+      offset + 30 + zip.readUInt16LE(offset + 26) + zip.readUInt16LE(offset + 28);
+    out.set(name, zip.subarray(start, start + size));
+    at += 46 + nameLength;
+  }
+  return out;
+}

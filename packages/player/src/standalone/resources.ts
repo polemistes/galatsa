@@ -63,7 +63,10 @@ export function embeddedMedia(
   return new MediaUrls(async (asset, { address }) => {
     const found = media.get(asset as AssetId);
     if (found === undefined) return undefined;
-    if ("file" in found) return address ? { url: found.file, release() {} } : undefined;
+    // A file beside a page opened from disk cannot answer CORS (Chromium
+    // refuses such a load): asked for without it.
+    if ("file" in found)
+      return address ? { url: found.file, cors: false, release() {} } : undefined;
     const pieces: Uint8Array<ArrayBuffer>[] = [];
     for (const part of found.parts) {
       // An empty piece is one the exporter could not read: missing.

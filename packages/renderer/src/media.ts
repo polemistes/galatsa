@@ -27,6 +27,12 @@ import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
  */
 export interface MediaAddress {
   readonly url: string;
+  /**
+   * False: loaded without asking for CORS, where the address cannot answer
+   * it (a file beside a page opened from disk, docs/adr/0035). A canvas the
+   * video is drawn into may then not be read back. Default true.
+   */
+  readonly cors?: boolean;
   release(): void;
 }
 
@@ -98,6 +104,11 @@ export class MediaUrls {
     }
     entry.refs++;
     return entry.url;
+  }
+
+  /** False where the asset plays from an address that is loaded without CORS (`MediaAddress.cors`). */
+  cors(asset: string): boolean {
+    return this.#urls.get(asset)?.address?.cors !== false;
   }
 
   release(asset: string): void {
@@ -512,6 +523,7 @@ export class MediaPlayers implements MediaFrames {
         el.disablePictureInPicture = true;
       }
       placeUnseen(el, doc);
+      if (!this.#options.urls.cors(asset)) el.removeAttribute("crossorigin");
       el.volume = clampVolume(player.request.volume);
       player.element = el;
       const ready = (): void => {
