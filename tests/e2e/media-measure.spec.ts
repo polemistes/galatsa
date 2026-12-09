@@ -5,11 +5,12 @@
 // the presentation plays it full screen (way A), and the memory a file of
 // 300 MB takes once it is added and played. The files are too large for the
 // repository; MEDIA_MEASURE_DIR names a folder with `hd.webm` (12 s of
-// 1080p30) and, for the memory, `big.webm` (about 250 MB, under the import limit of 256 MiB). Without it the
-// tests are skipped. Made with:
+// 1080p30) and, for the memory, `big.webm` (about 250 MB) and `huge.webm`
+// (about 1 GB, docs/adr/0065). Without it the tests are skipped. Made with:
 //
 //   ffmpeg -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=12" -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -b:v 6M hd.webm
 //   ffmpeg -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=50,noise=alls=40:allf=t" -c:v libvpx -deadline realtime -cpu-used 8 -b:v 40M -minrate 40M -maxrate 40M -bufsize 20M big.webm
+//   ffmpeg -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=200,noise=alls=40:allf=t" -c:v libvpx -deadline realtime -cpu-used 8 -b:v 40M -minrate 40M -maxrate 40M -bufsize 20M huge.webm
 
 import { execSync } from "node:child_process";
 import { createReadStream, existsSync } from "node:fs";
@@ -17,6 +18,9 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { WEB_PORT } from "./playwright.config.ts";
+import { browserMemory } from "./process-memory.ts";
+import { presentationReady } from "./start-page.ts";
 import { openEmpty, type Dev } from "./text-support.ts";
 
 const DIR = process.env["MEDIA_MEASURE_DIR"];
@@ -201,5 +205,129 @@ test.describe("measurements of videos (MEDIA_MEASURE_DIR)", () => {
       `[${browserName}] 250 MB: base ${base} MB, after adding +${afterImport - base} MB (${Math.round(imported.ms)} ms), playing +${playing - base} MB`,
     );
     expect(afterImport).toBeGreaterThan(0);
+  });
+
+  test("the memory of a file of 1 GB: stored, after a new start, and played from the store", async ({
+    page,
+    browserName,
+  }) => {
+    const path = join(DIR ?? "", "huge.webm");
+    test.skip(!existsSync(path), "no huge.webm");
+    test.skip(browserMemory() === null, "memory is read from /proc (Linux)");
+    test.setTimeout(900_000);
+    /** PSS of the browser's processes, shared pages counted once, in MB. */
+    const mb = (): number => Math.round(browserMemory()! / 1e6);
+    const settle = async (): Promise<void> => {
+      if (browserName === "chromium") {
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send("HeapProfiler.collectGarbage");
+        await cdp.detach();
+      }
+      await page.waitForTimeout(5000);
+    };
+    const video = (): Promise<string | undefined> =>
+      page.evaluate(() => {
+        const editor = (window as unknown as Dev).galatsaDev.editor() as Measured;
+        return [...editor.live.ids()].find(
+          (i) => editor.live.get(i)?.type === "galatsa.media/video",
+        );
+      });
+    // A stored presentation, as the program starts without a scene.
+    await page.goto(`http://localhost:${WEB_PORT}/?lang=en`);
+    await presentationReady(page);
+    await settle();
+    const base = mb();
+    // The user's file, chosen on the disk: the page gets it as a File the
+    // browser reads from the disk.
+    await page.evaluate(() => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.id = "measure-file";
+      document.body.append(input);
+    });
+    await page.setInputFiles("#measure-file", path);
+    const imported = await page.evaluate(async () => {
+      const editor = (window as unknown as Dev).galatsaDev.editor() as Measured;
+      const input = document.getElementById("measure-file") as HTMLInputElement;
+      const file = input.files![0]!;
+      input.remove();
+      const started = performance.now();
+      await editor.importFiles([file]);
+      for (let i = 0; i < 12_000 && editor.importing; i++)
+        await new Promise((done) => setTimeout(done, 50));
+      return { ms: performance.now() - started, size: file.size };
+    });
+    expect(await video()).toBeDefined();
+    const where = await page.evaluate(async () => {
+      type Session = {
+        slot: string;
+        isStored(id: string): boolean;
+        getAsset(id: string): Promise<Blob | undefined>;
+      };
+      const dev = window as unknown as Dev & {
+        galatsaDev: { app(): { state: { document: { session: Session } | null } } };
+      };
+      const session = dev.galatsaDev.app().state.document!.session;
+      const editor = dev.galatsaDev.editor() as {
+        live: {
+          ids(): Iterable<string>;
+          get(id: string): { type: string; data?: { asset?: string } } | undefined;
+        };
+      };
+      const id = [...editor.live.ids()].find(
+        (i) => editor.live.get(i)?.type === "galatsa.media/video",
+      )!;
+      const asset = String(editor.live.get(id)!.data!.asset);
+      return {
+        slot: session.slot,
+        stored: session.isStored(asset),
+        size: (await session.getAsset(asset))?.size ?? 0,
+      };
+    });
+    expect(where.stored).toBe(true);
+    expect(where.size).toBe(imported.size);
+    await settle();
+    const stored = mb();
+    // A new start: the page is loaded again and the presentation opened from
+    // the store.
+    await page.reload();
+    await page.waitForFunction(
+      () =>
+        (window as unknown as { galatsaDev?: { app(): unknown } }).galatsaDev?.app() !=
+        null,
+      null,
+      { timeout: 90_000 },
+    );
+    await page.evaluate(async (slot) => {
+      const dev = window as unknown as {
+        galatsaDev: {
+          ready: Promise<{ openStored(slot: string): Promise<{ ok: boolean }> }>;
+          editor(): unknown;
+        };
+      };
+      if (!dev.galatsaDev.editor()) {
+        const result = await (await dev.galatsaDev.ready).openStored(slot);
+        if (!result.ok) throw new Error("Not opened");
+      }
+    }, where.slot);
+    await page.waitForFunction(
+      () => Boolean((window as unknown as Dev).galatsaDev.editor()),
+      null,
+      { timeout: 90_000 },
+    );
+    await settle();
+    const reopened = mb();
+    const id = await video();
+    expect(id).toBeDefined();
+    await present(page, id!);
+    await page.waitForTimeout(10_000);
+    await settle();
+    const playing = mb();
+    const line =
+      `[${browserName}] ${Math.round(imported.size / 1e6)} MB file: base ${base} MB, ` +
+      `stored +${stored - base} MB (${Math.round(imported.ms / 1000)} s), ` +
+      `new start +${reopened - base} MB, playing +${playing - base} MB`;
+    test.info().annotations.push({ type: "memory", description: line });
+    console.log(line);
   });
 });

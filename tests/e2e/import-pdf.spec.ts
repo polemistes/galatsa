@@ -48,7 +48,7 @@ interface Dev {
     ready: Promise<{
       state: {
         document: {
-          session: { getAsset(id: string): Promise<Uint8Array | undefined> };
+          session: { getAsset(id: string): Promise<Blob | undefined> };
         } | null;
       };
     }>;
@@ -212,9 +212,7 @@ test("a PDF of 20 pages becomes 20 frames and a path, without the network", asyn
       const out: { name: string; edge: number[]; middle: number[]; width: number }[] = [];
       for (const frame of list) {
         const bytes = await session.getAsset(frame.images[0]!);
-        const bitmap = await createImageBitmap(
-          new Blob([bytes! as Uint8Array<ArrayBuffer>]),
-        );
+        const bitmap = await createImageBitmap(bytes!);
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const ctx = canvas.getContext("2d")!;
         ctx.drawImage(bitmap, 0, 0);

@@ -75,7 +75,7 @@ interface Dev {
   galatsaDev: {
     ready: Promise<{
       state: {
-        document: { session: { getAsset(id: string): Promise<Uint8Array | undefined> } };
+        document: { session: { getAsset(id: string): Promise<Blob | undefined> } };
       };
     }>;
     editor(): DevEditor | null;
@@ -136,7 +136,7 @@ async function contents(page: Page): Promise<Contents> {
       const bytes = await app.state.document.session.getAsset(
         String(element.data["asset"]),
       );
-      imageBytes.push(bytes?.length ?? 0);
+      imageBytes.push(bytes?.size ?? 0);
     }
     return { elements, paths, imageBytes };
   });

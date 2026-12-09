@@ -8,13 +8,21 @@
 // own with `?auto=phase1` and then `?auto=phase2` (the result goes to the title),
 // for browsers Playwright cannot drive.
 
-import { addElement, toSnapshot } from "@galatsa/core/ydoc";
-import { canonicalJson, writeGalatsaFile } from "@galatsa/format";
+import type { AssetId } from "@galatsa/core";
+import { addAsset, addElement, toSnapshot } from "@galatsa/core/ydoc";
+import {
+  assetIdOf,
+  canonicalJson,
+  readGalatsaFile,
+  writeGalatsaFile,
+} from "@galatsa/format";
 import {
   DocumentStorage,
   encodeCheckpointFile,
   fileHandleTarget,
+  digestBlob,
   indexedDbBackend,
+  memoryFile,
   workerEncoder,
   type StorageBackend,
   type StorageSession,
@@ -26,6 +34,8 @@ const DB = "galatsa-storage-check";
 let backend: StorageBackend | null = null;
 let storage: DocumentStorage | null = null;
 const sessions = new Map<string, StorageSession>();
+/** An asset's handle kept by the measurement, as a player keeps one. */
+let held: Blob | null = null;
 
 async function store(): Promise<DocumentStorage> {
   backend ??= await indexedDbBackend({ name: DB });
@@ -49,6 +59,40 @@ function deleteDatabase(name: string): Promise<void> {
     request.onerror = () => reject(request.error);
     request.onblocked = () => resolve();
   });
+}
+
+/** The value IndexedDB holds under a key, read past the backend. */
+function rawValue(key: string): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(DB);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const get = db.transaction("blobs", "readonly").objectStore("blobs").get(key);
+      get.onsuccess = () => {
+        db.close();
+        resolve(get.result);
+      };
+      get.onerror = () => {
+        db.close();
+        reject(get.error);
+      };
+    };
+  });
+}
+
+/** A new start of the program: the store is opened again. */
+function restart(): void {
+  backend?.close?.();
+  backend = null;
+  storage = null;
+  sessions.clear();
+}
+
+function pattern(size: number, step: number): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(size);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = (i * step + (i >> 9)) & 0xff;
+  return bytes;
 }
 
 function same(a: Uint8Array, b: Uint8Array): boolean {
@@ -125,6 +169,87 @@ const api = {
       await deleteDatabase(name);
     }
     return true;
+  },
+
+  /**
+   * A document stored as the program stored it before assets were Blobs:
+   * the asset's bytes themselves under its key. After a new start it opens
+   * with the asset, which is given as a Blob, written to files, and checked
+   * once (its size and CRC-32 then kept beside it).
+   */
+  async oldAssets() {
+    const s = await (await store()).create({ title: "Old" });
+    const slot = s.slot;
+    const bytes = pattern(300_000, 7);
+    const id = await assetIdOf(bytes);
+    await backend!.create(`doc/${slot}/a/${id}`, bytes);
+    addAsset(s.doc, id, {
+      mediaType: "application/octet-stream",
+      byteLength: bytes.length,
+      name: "old.bin",
+    });
+    addElement(s.doc, {
+      type: "test.images/image",
+      x: 0,
+      y: 0,
+      size: { w: 100, h: 80 },
+      data: { asset: id },
+    });
+    await s.close();
+    restart();
+    const stored = await rawValue(`doc/${slot}/a/${id}`);
+    const opened = await (await store()).open(slot);
+    if (!opened.ok) return { opened: false };
+    const session = opened.session;
+    sessions.set(slot, session);
+    const blob = await session.getAsset(id);
+    const given = blob ? new Uint8Array(await blob.arrayBuffer()) : new Uint8Array();
+    const file = await storage!.exportFile(slot);
+    const read = file ? await readGalatsaFile(file) : null;
+    const found = await storage!.findAsset(id);
+    const facts = await backend!.read(`doc/${slot}/af/${id}`);
+    const target = memoryFile("saved.galatsa");
+    const save = await session.saveToFile(target);
+    const back = target.bytes ? await readGalatsaFile(target.bytes) : null;
+    const asset = (r: typeof read) => r?.assets.get(id) ?? new Uint8Array();
+    return {
+      opened: true,
+      storedAsBytes: !(stored instanceof Blob),
+      isBlob: blob instanceof Blob,
+      same: same(given, bytes),
+      has: await session.hasAsset(id),
+      exported: same(asset(read), bytes),
+      found: found?.blob.size === bytes.length,
+      facts: facts !== undefined,
+      saved: save.ok && same(asset(back), bytes),
+    };
+  },
+
+  /**
+   * An asset given as a Blob is stored as a Blob, and after a new start it is
+   * given back from the store, whole and right.
+   */
+  async blobAssets(size: number) {
+    const s = await (await store()).create({ title: "Blobs" });
+    const slot = s.slot;
+    const bytes = pattern(size, 13);
+    const id = await s.putAsset(new Blob([bytes]));
+    const kept = s.isStored(id);
+    await s.close();
+    restart();
+    const stored = await rawValue(`doc/${slot}/a/${id}`);
+    const opened = await (await store()).open(slot);
+    if (!opened.ok) return { opened: false };
+    sessions.set(slot, opened.session);
+    const blob = await opened.session.getAsset(id);
+    const back = blob ? new Uint8Array(await blob.arrayBuffer()) : new Uint8Array();
+    return {
+      opened: true,
+      right: id === (await assetIdOf(bytes)),
+      kept,
+      storedAsBlob: stored instanceof Blob,
+      same: same(back, bytes),
+    };
   },
 
   async create(title: string) {
@@ -256,6 +381,88 @@ const api = {
     if (!same(after, first)) throw new Error("An aborted write changed the file");
     if (!equal) throw new Error("The saved file did not reopen as the same document");
     return true;
+  },
+
+  /**
+   * How fast an asset's id and CRC-32 are computed in one pass, a piece at a
+   * time: on this thread (which then runs between the pieces; the longest
+   * time it was held is measured by a timer that should fire every 4 ms) and
+   * in a worker. Web Crypto's SHA-256 of the whole, for comparison.
+   */
+  async digestSpeed(mib: number) {
+    const bytes = pattern(mib * 1024 * 1024, 31);
+    const blob = new Blob([bytes]);
+    const rate = (ms: number) => Math.round((bytes.length / 1e6 / ms) * 1000);
+    const results: Record<string, number> = {};
+    for (const chunk of [1, 4]) {
+      let longest = 0;
+      let last = performance.now();
+      const timer = setInterval(() => {
+        const now = performance.now();
+        longest = Math.max(longest, now - last);
+        last = now;
+      }, 4);
+      const started = performance.now();
+      await digestBlob(blob, chunk * 1024 * 1024);
+      const ms = performance.now() - started;
+      clearInterval(timer);
+      results[`page${chunk}MiB_MBps`] = rate(ms);
+      results[`page${chunk}MiB_longestMs`] = Math.round(longest);
+      const worker = new Worker(new URL("./digest-worker.ts", import.meta.url), {
+        type: "module",
+      });
+      try {
+        const answer = await new Promise<{ ms: number }>((resolve, reject) => {
+          worker.onmessage = (event) => resolve(event.data as { ms: number });
+          worker.onerror = (event) => reject(new Error(event.message));
+          worker.postMessage({ blob, chunk: chunk * 1024 * 1024 });
+        });
+        results[`worker${chunk}MiB_MBps`] = rate(answer.ms);
+      } finally {
+        worker.terminate();
+      }
+    }
+    const started = performance.now();
+    await crypto.subtle.digest("SHA-256", bytes);
+    results["webCryptoWhole_MBps"] = rate(performance.now() - started);
+    return results;
+  },
+
+  /**
+   * The file chosen in the page's `#measure-file` input stored as an asset
+   * of a new document (tests/e2e/storage-measure.spec.ts).
+   */
+  async storeChosen() {
+    const input = document.getElementById("measure-file") as HTMLInputElement;
+    const file = input.files![0]!;
+    input.remove();
+    const s = await (await store()).create({ title: "Measure" });
+    const started = performance.now();
+    const id = await s.putAsset(file);
+    const ms = performance.now() - started;
+    const stored = s.isStored(id);
+    await s.close();
+    sessions.delete(s.slot);
+    const value = await rawValue(`doc/${s.slot}/a/${id}`);
+    return { slot: s.slot, id, ms, stored, storedAsBlob: value instanceof Blob };
+  },
+
+  /** After a new start: the document opened and its asset's handle taken and kept. */
+  async reopen(slot: string, id: string) {
+    restart();
+    const opened = await (await store()).open(slot);
+    if (!opened.ok) throw new Error("Not opened");
+    sessions.set(slot, opened.session);
+    held = (await opened.session.getAsset(id as AssetId)) ?? null;
+    return { size: held?.size ?? 0 };
+  },
+
+  /** The kept handle read through, a piece at a time, as a player would. */
+  async readHeld() {
+    if (held === null) throw new Error("No handle");
+    const started = performance.now();
+    const digest = await digestBlob(held);
+    return { id: digest.id, ms: performance.now() - started };
   },
 
   /** The checkpoint worker builds the same file as this thread. */
