@@ -97,9 +97,11 @@ const failures: string[] = [];
 
 /**
  * GALATSA_DESKTOP_CHECKS, a list of names separated by commas, runs only
- * those checks (the measurement workflow); without it every check runs.
+ * those checks (the measurement in the desktop workflow); without it, or
+ * empty, every check runs.
  */
-const only = process.env["GALATSA_DESKTOP_CHECKS"]?.split(",").map((n) => n.trim());
+const listed = process.env["GALATSA_DESKTOP_CHECKS"] ?? "";
+const only = listed === "" ? undefined : listed.split(",").map((n) => n.trim());
 
 async function check(
   name: string,

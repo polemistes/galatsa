@@ -5,6 +5,11 @@
 # file system, a writer killed mid-write), a build of the app, and the checks
 # run inside it (scripts/desktop-check.ts: the store's contract, the main
 # flow, work offered after the program is killed).
+#
+# Started by hand with `measure` set, it runs only the measurement of the
+# store with assets as Blobs (docs/adr/0065) in the app on the three
+# systems: calls carrying pieces of 1, 4 and 8 MiB each way, and as JSON
+# numbers; and the store's contract and the videos, which use it.
 
 name: desktop
 
@@ -13,6 +18,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      measure:
+        description: Only the measurement of the store in the app (docs/adr/0065)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +34,7 @@ concurrency:
 jobs:
   crates:
     name: Rust crates (licences, two weeks)
+    if: ${{ !inputs.measure }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -65,6 +76,9 @@ jobs:
 
   app:
     name: app (${{ matrix.os }})
+    env:
+      # Only the checks the measurement needs, when it is asked for.
+      GALATSA_DESKTOP_CHECKS: ${{ inputs.measure && 'contract,media,pieces' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
