@@ -16,7 +16,9 @@
 //! `place.rs`); the system's folder for app data.
 //!
 //! The app makes no network requests: the page is in the program, and its
-//! content security policy allows no other origin.
+//! content security policy allows no other origin, but for videos and
+//! sounds played from the program's own server on 127.0.0.1
+//! (`media_server.rs`, docs/adr/0068).
 
 mod media_server;
 mod memory;
