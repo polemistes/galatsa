@@ -580,6 +580,9 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../../extension-api
+      '@galatsa/format':
+        specifier: workspace:*
+        version: link:../../format
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n

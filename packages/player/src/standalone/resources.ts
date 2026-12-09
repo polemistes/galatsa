@@ -4,12 +4,19 @@
 // the images as an `ImageSource` whose files are read from the page when the
 // renderer asks for them, and the fonts added to the page's font set, so that
 // the renderer's font waiter (docs/adr/0004, "Bundled fonts") finds them as
-// it finds the program's own. Nothing is fetched: a page opened from disk can
-// reach no file beside it. See docs/adr/0030-the-standalone-player.md.
+// it finds the program's own; and the videos and sounds, from parts of the
+// page or as files beside it, which only a media element loads (a page
+// opened from disk can fetch nothing). See docs/adr/0030-the-standalone-player.md
+// and docs/adr/0035-html-export.md.
 
 import type { AssetId } from "@galatsa/core";
-import { SVG_TYPE, type ImageLevel, type ImageSource } from "@galatsa/renderer";
-import type { EmbeddedFont, EmbeddedImageLevel, Parts } from "./data.ts";
+import {
+  MediaUrls,
+  SVG_TYPE,
+  type ImageLevel,
+  type ImageSource,
+} from "@galatsa/renderer";
+import type { EmbeddedFont, EmbeddedImageLevel, EmbeddedMedia, Parts } from "./data.ts";
 
 /**
  * The images of a page. A version is read from the page each time the
@@ -39,6 +46,33 @@ export function embeddedImages(
       return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: stored.mediaType });
     },
   };
+}
+
+/**
+ * The videos and sounds of a page, for the player's media elements: one in
+ * parts is read piece by piece into a Blob when it is first played (and let
+ * go of with its element); one beside the page is played from its name,
+ * which the page's address resolves next to itself. Undefined for a page
+ * without any.
+ */
+export function embeddedMedia(
+  media: ReadonlyMap<AssetId, EmbeddedMedia>,
+  parts: Parts,
+): MediaUrls | undefined {
+  if (media.size === 0) return undefined;
+  return new MediaUrls(async (asset, { address }) => {
+    const found = media.get(asset as AssetId);
+    if (found === undefined) return undefined;
+    if ("file" in found) return address ? { url: found.file, release() {} } : undefined;
+    const pieces: Uint8Array<ArrayBuffer>[] = [];
+    for (const part of found.parts) {
+      // An empty piece is one the exporter could not read: missing.
+      const bytes = parts(part);
+      if (bytes === null || bytes.length === 0) return undefined;
+      pieces.push(bytes as Uint8Array<ArrayBuffer>);
+    }
+    return new Blob(pieces, { type: found.mediaType });
+  });
 }
 
 /** The parts of the font set the player uses (`document.fonts`). */

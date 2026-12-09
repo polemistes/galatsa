@@ -6,9 +6,12 @@
 // then the player. Written piece by piece as it is read: one part at a
 // time is held, in slices, so that a presentation with many large images is
 // never held whole in memory more than once (by the host, which keeps what
-// is written). See docs/adr/0035-html-export.md.
+// is written). Videos and sounds go into the page in parts of their own, or
+// as files beside it that the host writes from the assets' handles. See
+// docs/adr/0035-html-export.md.
 
 import { referencedAssets, type AssetId, type DocumentSnapshot } from "@galatsa/core";
+import { mediaFileName } from "@galatsa/format";
 import {
   FONT_FACES,
   fontIdOfKey,
@@ -36,6 +39,7 @@ import {
   pageFrame,
   type EmbeddedFont,
   type EmbeddedImageLevel,
+  type EmbeddedMedia,
   type FontUse,
 } from "@galatsa/player/embed";
 import { notice } from "./notice.ts";
@@ -48,6 +52,40 @@ export type { ImageQuality };
  * three, so that the slices' base64 joins without padding in between).
  */
 export const SLICE_BYTES = 3 * 64 * 1024;
+
+/**
+ * A video or a sound in the page is cut into parts of this many bytes (16
+ * slices, 3 MiB), each its own script element: a part's text is then 4 MiB,
+ * far below the longest string an engine makes (Chromium's is about 512 M
+ * characters), and the player decodes one at a time into the file's Blob.
+ */
+export const MEDIA_PART_BYTES = 16 * SLICE_BYTES;
+
+/**
+ * Where the videos and sounds go: into the page, into files beside it, or
+ * nowhere (the page shows their still pictures).
+ */
+export type MediaPlace = "page" | "beside" | "none";
+
+/** A video or a sound the presentation shows, as the document describes it. */
+export interface MediaAsset {
+  readonly asset: AssetId;
+  readonly mediaType: string;
+  readonly byteLength: number;
+}
+
+/** The videos and sounds a presentation refers to, by id. */
+export function mediaAssetsOf(snapshot: DocumentSnapshot): MediaAsset[] {
+  const out: MediaAsset[] = [];
+  for (const asset of [...referencedAssets(snapshot)].sort()) {
+    if (!Object.hasOwn(snapshot.assets, asset)) continue;
+    const info = snapshot.assets[asset]!;
+    if (!info.mediaType.startsWith("video/") && !info.mediaType.startsWith("audio/"))
+      continue;
+    out.push({ asset, mediaType: info.mediaType, byteLength: info.byteLength });
+  }
+  return out;
+}
 
 /** The code point ranges of a CSS unicode-range ("U+0-FF, U+131, U+4??"). */
 export function unicodeRanges(range: string): [number, number][] {
@@ -141,8 +179,8 @@ interface ImagePart {
  *   original where the copy would not be smaller. Where the host cannot make
  *   copies, the original if it is within the side, else the stored versions.
  *
- * SVG goes as it is (drawn sharp at any size). A video goes as its stored
- * still pictures only.
+ * SVG goes as it is (drawn sharp at any size). A video's stored still
+ * pictures go too; the video itself is written by `writePresentation`.
  */
 export async function imagePartsFor(
   snapshot: DocumentSnapshot,
@@ -155,8 +193,8 @@ export async function imagePartsFor(
       ? snapshot.assets[asset]
       : undefined;
     if (info === undefined) continue;
-    // A video goes as its still picture, the reduced versions stored beside
-    // it (docs/adr/0064); the video itself is not in the page yet (F3-09b).
+    // A video's still pictures, the reduced versions stored beside it
+    // (docs/adr/0064), shown before it plays and where it cannot.
     if (info.mediaType.startsWith("video/")) {
       let stills: readonly AssetVersion[];
       try {
@@ -269,6 +307,10 @@ export interface PresentationInput {
   readonly fonts: ProgramFonts | undefined;
   /** The standalone player's built script. */
   readonly script: string;
+  /** Where the videos and sounds go; "none" by default. */
+  readonly media?: MediaPlace;
+  /** Writes a file beside the page (for media "beside"): its name, and the asset's handle. */
+  writeFile?(name: string, blob: Blob): Promise<void>;
   write(chunk: Uint8Array): Promise<void>;
   readonly cancellation: Cancellation;
   progress(fraction: number | undefined): void;
@@ -282,6 +324,10 @@ export interface PresentationResult {
   readonly fonts: boolean;
   readonly fontFiles: number;
   readonly imageParts: number;
+  /** Videos and sounds that could not be read: the page shows their still pictures. */
+  readonly mediaMissing: number;
+  /** The files written beside the page. */
+  readonly besideFiles: number;
 }
 
 /** Writes the page of a presentation, piece by piece. */
@@ -328,6 +374,41 @@ export async function writePresentation(
   const fontFileParts: Record<string, number> = {};
   for (const asset of ownFiles) fontFileParts[asset] = part++;
 
+  // The videos and sounds: their handles first (nothing is read yet), so
+  // that the data can say where each is.
+  const place = input.media ?? "none";
+  if (place === "beside" && input.writeFile === undefined)
+    throw new Error("Media beside the page need writeFile");
+  const media: Record<string, EmbeddedMedia> = {};
+  const mediaParts: { first: number; blob: Blob }[] = [];
+  const besides: { name: string; blob: Blob }[] = [];
+  let mediaMissing = 0;
+  if (place !== "none")
+    for (const item of mediaAssetsOf(snapshot)) {
+      throwIfCancelled(cancellation);
+      let blob: Blob | undefined;
+      try {
+        blob = await input.assets.get(item.asset);
+      } catch {
+        blob = undefined;
+      }
+      if (blob === undefined) {
+        mediaMissing += 1;
+        continue;
+      }
+      if (place === "beside") {
+        const name = mediaFileName(item.asset, item.mediaType);
+        media[item.asset] = { mediaType: item.mediaType, file: name };
+        besides.push({ name, blob });
+        continue;
+      }
+      const count = Math.max(1, Math.ceil(blob.size / MEDIA_PART_BYTES));
+      const numbers = Array.from({ length: count }, (_, i) => part + i);
+      part += count;
+      media[item.asset] = { mediaType: item.mediaType, parts: numbers };
+      mediaParts.push({ first: numbers[0]!, blob });
+    }
+
   const families = [...new Set(fontFiles.map((f) => f.family))].sort();
   const ownNames = [...new Set(own.map((f) => f.name).filter((n) => n !== null))].sort();
   const frame = await pageFrame({
@@ -346,6 +427,7 @@ export async function writePresentation(
       images: levels,
       fonts,
       ...(ownFiles.length > 0 ? { fontFiles: fontFileParts } : {}),
+      ...(Object.keys(media).length > 0 ? { media } : {}),
     })}\n`,
   );
   let missing = 0;
@@ -353,12 +435,12 @@ export async function writePresentation(
   const writePart = async (
     number: number,
     bytes: Uint8Array | undefined,
-    image: boolean,
+    image: boolean | null,
   ): Promise<void> => {
     throwIfCancelled(cancellation);
     if (bytes === undefined) {
-      if (image) missing += 1;
-      else fontsMissing += 1;
+      if (image === true) missing += 1;
+      else if (image === false) fontsMissing += 1;
     }
     await text(
       `<script type="application/octet-stream" id="${PART_ELEMENT_PREFIX}${number}">`,
@@ -398,13 +480,45 @@ export async function writePresentation(
       await read(async () => contentBytes(await input.assets.get(asset))),
       false,
     );
+  // A video or sound a piece at a time, read from its handle. One that
+  // cannot be read is written empty: the player shows its still picture.
+  for (const { first, blob } of mediaParts) {
+    const count = Math.max(1, Math.ceil(blob.size / MEDIA_PART_BYTES));
+    let failed = false;
+    for (let i = 0; i < count; i++) {
+      const bytes = failed
+        ? undefined
+        : await read(
+            async () =>
+              new Uint8Array(
+                await blob
+                  .slice(
+                    i * MEDIA_PART_BYTES,
+                    Math.min(blob.size, (i + 1) * MEDIA_PART_BYTES),
+                  )
+                  .arrayBuffer(),
+              ),
+          );
+      if (bytes === undefined && !failed) {
+        failed = true;
+        mediaMissing += 1;
+      }
+      await writePart(first + i, bytes, null);
+    }
+  }
   throwIfCancelled(cancellation);
   await text(frame.end);
   step();
+  for (const file of besides) {
+    throwIfCancelled(cancellation);
+    await input.writeFile!(file.name, file.blob);
+  }
   return {
     missing,
     fonts: fontsRead && fontsMissing === 0,
     fontFiles: fontFiles.length,
     imageParts: images.length,
+    mediaMissing,
+    besideFiles: besides.length,
   };
 }

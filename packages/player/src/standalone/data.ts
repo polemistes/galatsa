@@ -10,7 +10,8 @@
 //   <script type="application/octet-stream" id="galatsa-part-1">base64…</script>
 //
 // The JSON (`PlayerDataJson`) has the document and says which part holds
-// which version of an image and which font face. Script elements of these
+// which version of an image and which font face, and which parts hold a
+// video or a sound, or which file beside the page does (docs/adr/0035). Script elements of these
 // types are not run and not shown; their text is data. How text is written
 // into them so that nothing in a document can end the element is in
 // embed.ts. Reading is total: what does not fit is left out (an image is
@@ -65,6 +66,19 @@ export interface EmbeddedFont {
   readonly unicodeRange?: string;
 }
 
+/**
+ * A video or a sound: in parts of the page, one after another (each a piece
+ * of the file, so that no part's text comes near an engine's longest
+ * string), or in a file beside the page, by its name alone.
+ */
+export type EmbeddedMedia =
+  | { readonly mediaType: string; readonly parts: readonly number[] }
+  | { readonly mediaType: string; readonly file: string };
+
+/** The name of a media file beside the page: the asset's id and an extension, never a path. */
+export const MEDIA_FILE_NAME = /^sha256-[0-9a-f]{64}\.[a-z0-9]{1,10}$/;
+const MEDIA_TYPE = /^(?:video|audio)\/[a-z0-9][a-z0-9.+-]{0,63}$/;
+
 /** The JSON in the page, as an exporter writes it. */
 export interface PlayerDataJson {
   readonly format: typeof DATA_FORMAT;
@@ -79,6 +93,8 @@ export interface PlayerDataJson {
    * per asset, the part that holds it as it is.
    */
   readonly fontFiles?: { readonly [asset: string]: number };
+  /** Per video or sound asset, where its file is (docs/adr/0035). */
+  readonly media?: { readonly [asset: string]: EmbeddedMedia };
 }
 
 /** What the player has read from a page. */
@@ -88,6 +104,8 @@ export interface PlayerData {
   readonly fonts: readonly EmbeddedFont[];
   /** The part of each file of the presentation's own fonts. */
   readonly fontFiles: ReadonlyMap<AssetId, number>;
+  /** The videos and sounds the page has, in parts or beside it. */
+  readonly media: ReadonlyMap<AssetId, EmbeddedMedia>;
   /** How many things did not fit and were left out or read as defaults (for developers). */
   readonly problems: number;
 }
@@ -168,6 +186,27 @@ function readFont(value: unknown): EmbeddedFont | null {
   };
 }
 
+function readMedia(asset: string, value: unknown): EmbeddedMedia | null {
+  if (!isObject(value)) return null;
+  const { mediaType, parts, file } = value;
+  if (typeof mediaType !== "string" || !MEDIA_TYPE.test(mediaType)) return null;
+  if (parts !== undefined && file === undefined) {
+    if (!Array.isArray(parts) || parts.length === 0 || !parts.every(isPart)) return null;
+    return { mediaType, parts: [...parts] };
+  }
+  // A file only by the name the asset's id gives, so that the page can
+  // reach nothing but its own neighbours.
+  if (
+    file !== undefined &&
+    parts === undefined &&
+    typeof file === "string" &&
+    MEDIA_FILE_NAME.test(file) &&
+    file.startsWith(`${asset}.`)
+  )
+    return { mediaType, file };
+  return null;
+}
+
 /**
  * Reads the JSON a page carries (the text of its `galatsa-presentation`
  * element; null when there is none). The document goes through the format's
@@ -234,7 +273,16 @@ export function readPlayerData(text: string | null): PlayerData {
       else fontFiles.set(asset as AssetId, part);
     }
   } else if (rawFiles !== undefined) problems += 1;
-  return { document, images, fonts, fontFiles, problems };
+  const media = new Map<AssetId, EmbeddedMedia>();
+  const rawMedia = raw["media"];
+  if (isObject(rawMedia)) {
+    for (const [asset, value] of Object.entries(rawMedia)) {
+      const read = ASSET_ID_PATTERN.test(asset) ? readMedia(asset, value) : null;
+      if (read === null) problems += 1;
+      else media.set(asset as AssetId, read);
+    }
+  } else if (rawMedia !== undefined) problems += 1;
+  return { document, images, fonts, fontFiles, media, problems };
 }
 
 /**

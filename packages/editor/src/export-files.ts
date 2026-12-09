@@ -36,19 +36,23 @@ export interface CollectedFile {
   readonly name: string;
   readonly blob: Blob;
   readonly size: number;
-  readonly crc: number;
+  /**
+   * Its CRC-32 (for a ZIP file); undefined where a Blob was written into it
+   * unread, and then found by `withCrc` only when a ZIP file is made.
+   */
+  readonly crc: number | undefined;
 }
 
 /** Where one file's bytes are gathered (the host's `BlobCollector`). */
 export interface Collector {
-  add(chunk: Uint8Array): void;
+  add(chunk: Uint8Array | Blob): void;
   readonly size: number;
   blob(): Blob;
 }
 
 /** Collects the files of an export of several, each into a blob of its own. */
 export class FileSet {
-  readonly #files: { name: string; collector: Collector; crc: number }[] = [];
+  readonly #files: { name: string; collector: Collector; crc: number | undefined }[] = [];
   readonly #names = new Set<string>();
   readonly #type: (name: string) => string;
   readonly #collector: (type: string) => Collector;
@@ -64,18 +68,28 @@ export class FileSet {
    * or one the set has already (whatever its case: a file system may not
    * tell them apart), is refused.
    */
-  add(name: string): { write(chunk: Uint8Array): void } {
+  add(name: string): { write(chunk: Uint8Array): void; writeBlob(blob: Blob): void } {
     if (typeof name !== "string" || !isPlainName(name))
       throw new Error(`"${String(name)}" is not a file name an export may use`);
     const key = name.normalize("NFC").toLowerCase();
     if (this.#names.has(key)) throw new Error(`The export has a file "${name}" already`);
     this.#names.add(key);
-    const entry = { name, collector: this.#collector(this.#type(name)), crc: 0 };
+    const entry: { name: string; collector: Collector; crc: number | undefined } = {
+      name,
+      collector: this.#collector(this.#type(name)),
+      crc: 0,
+    };
     this.#files.push(entry);
     return {
       write(chunk) {
         entry.collector.add(chunk);
-        entry.crc = crc32(chunk, entry.crc);
+        if (entry.crc !== undefined) entry.crc = crc32(chunk, entry.crc);
+      },
+      // A Blob goes in unread (an asset's handle, docs/adr/0067): its CRC is
+      // found only if a ZIP file is made.
+      writeBlob(blob) {
+        entry.collector.add(blob);
+        entry.crc = undefined;
       },
     };
   }
@@ -98,6 +112,34 @@ export class FileSet {
       crc: f.crc,
     }));
   }
+}
+
+/** The bytes read at a time for a CRC-32 of a Blob. */
+const CRC_PIECE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The files with their CRC-32, read from their Blobs a piece at a time
+ * where it is not known (a Blob was written into them unread).
+ */
+export async function withCrc(
+  files: readonly CollectedFile[],
+  signal?: AbortSignal,
+): Promise<CollectedFile[]> {
+  const out: CollectedFile[] = [];
+  for (const file of files) {
+    if (file.crc !== undefined) {
+      out.push(file);
+      continue;
+    }
+    let crc = 0;
+    for (let at = 0; at < file.size; at += CRC_PIECE_BYTES) {
+      signal?.throwIfAborted();
+      const piece = file.blob.slice(at, Math.min(file.size, at + CRC_PIECE_BYTES));
+      crc = crc32(new Uint8Array(await piece.arrayBuffer()), crc);
+    }
+    out.push({ ...file, crc });
+  }
+  return out;
 }
 
 /** Characters no file name may hold on one of the systems the program runs on. */
@@ -144,7 +186,8 @@ export class ZipTooLargeError extends RangeError {
 
 /**
  * The files as one ZIP file, each stored as it is. The blob refers to the
- * files' blobs; nothing is copied but the headers.
+ * files' blobs; nothing is copied but the headers. Every file's CRC-32 must
+ * be known (`withCrc`).
  */
 export function zipFiles(files: readonly CollectedFile[], when = new Date()): Blob {
   if (files.length > ZIP_MAX_ENTRIES) throw new ZipTooLargeError();
@@ -156,6 +199,8 @@ export function zipFiles(files: readonly CollectedFile[], when = new Date()): Bl
   for (const file of files) {
     const name = encoder.encode(file.name);
     if (file.size >= ZIP_MAX) throw new ZipTooLargeError();
+    const crc = file.crc;
+    if (crc === undefined) throw new Error(`No CRC-32 for "${file.name}": see withCrc`);
     // Local file header (4.3.7).
     const local = new Uint8Array(30 + name.length);
     const l = new DataView(local.buffer);
@@ -165,7 +210,7 @@ export function zipFiles(files: readonly CollectedFile[], when = new Date()): Bl
     l.setUint16(8, 0, true); // stored
     l.setUint16(10, time, true);
     l.setUint16(12, date, true);
-    l.setUint32(14, file.crc, true);
+    l.setUint32(14, crc, true);
     l.setUint32(18, file.size, true);
     l.setUint32(22, file.size, true);
     l.setUint16(26, name.length, true);
@@ -181,7 +226,7 @@ export function zipFiles(files: readonly CollectedFile[], when = new Date()): Bl
     c.setUint16(10, 0, true);
     c.setUint16(12, time, true);
     c.setUint16(14, date, true);
-    c.setUint32(16, file.crc, true);
+    c.setUint32(16, crc, true);
     c.setUint32(20, file.size, true);
     c.setUint32(24, file.size, true);
     c.setUint16(28, name.length, true);

@@ -68,6 +68,7 @@ import {
   ZipTooLargeError,
   browserFolderPicker,
   writeToFolder,
+  withCrc,
   zipFiles,
   type CollectedFile,
   type FolderPicker,
@@ -783,6 +784,12 @@ export class ExportController {
                       if (abort.signal.aborted) throw new CancelledError();
                       file.write(chunk);
                     },
+                    writeBlob: async (blob: Blob) => {
+                      if (abort.signal.aborted) throw new CancelledError();
+                      if (!(blob instanceof Blob))
+                        throw new TypeError("writeBlob takes a Blob");
+                      file.writeBlob(blob);
+                    },
                   };
                 },
               }
@@ -835,6 +842,7 @@ export class ExportController {
         count: set.length,
         notices,
       });
+      if (definition.sizeBeforeSave === true) return false;
       return this.save();
     }
     const only = set[0];
@@ -849,6 +857,7 @@ export class ExportController {
         count: 1,
         notices,
       });
+      if (definition.sizeBeforeSave === true) return false;
       return this.save();
     }
     if (collector.size === 0) {
@@ -921,7 +930,7 @@ export class ExportController {
           : (this.#host.pickFolder ?? undefined);
       if (folders !== undefined) return this.#saveToFolder(file, file.set, folders);
       try {
-        blob = zipFiles(file.set);
+        blob = zipFiles(await withCrc(file.set));
       } catch (error) {
         if (!(error instanceof ZipTooLargeError)) console.error(error);
         this.#set({

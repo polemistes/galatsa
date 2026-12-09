@@ -18,8 +18,21 @@ import {
 } from "@galatsa/extension-api/editing";
 import { htmlComment, partBytes, readPlayerData } from "@galatsa/player/embed";
 import { describe, expect, it } from "vitest";
-import { covers, fontFilesFor, unicodeRanges, writePresentation } from "./html.ts";
-import { PRESENTATION_HTML, chosenQuality, presentationExporter } from "./index.ts";
+import {
+  MEDIA_PART_BYTES,
+  covers,
+  fontFilesFor,
+  unicodeRanges,
+  writePresentation,
+} from "./html.ts";
+import {
+  MEDIA_IN_FILE_BYTES,
+  PRESENTATION_HTML,
+  chosenMedia,
+  chosenQuality,
+  mediaPlace,
+  presentationExporter,
+} from "./index.ts";
 import { FONT_COPYRIGHT, FONT_LICENCE, SOURCE_URL, notice } from "./notice.ts";
 
 const PICTURE = `sha256-${"ab".repeat(32)}` as AssetId;
@@ -443,5 +456,150 @@ describe("the exporter", () => {
     expect(result.notices).toEqual([
       { message: "galatsa.export-html:notice.missing", values: { count: 1 } },
     ]);
+  });
+});
+
+const FILM = `sha256-${"ef".repeat(32)}` as AssetId;
+const TONE = `sha256-${"12".repeat(32)}` as AssetId;
+
+/** A presentation with a video of `size` bytes and a sound of 5. */
+function withMedia(
+  size: number,
+  described = size,
+): { snapshot: DocumentSnapshot; assets: ExportAssets } {
+  const snapshot = presentation();
+  const film = new Uint8Array(size);
+  for (let i = 0; i < size; i++) film[i] = (i * 31) & 255;
+  return {
+    snapshot: {
+      ...snapshot,
+      elements: {
+        ...snapshot.elements,
+        v: base("galatsa.media/video", { asset: FILM }),
+        a: base("galatsa.media/audio", { asset: TONE }),
+      },
+      assets: {
+        ...snapshot.assets,
+        [FILM]: { mediaType: "video/mp4", byteLength: described },
+        [TONE]: { mediaType: "audio/ogg", byteLength: 5 },
+      },
+    } as DocumentSnapshot,
+    assets: {
+      ...assets(),
+      get: (id) =>
+        id === FILM
+          ? Promise.resolve(new Blob([film]))
+          : id === TONE
+            ? Promise.resolve(new Blob([new Uint8Array([1, 2, 3, 4, 5])]))
+            : assets().get(id),
+    },
+  };
+}
+
+describe("videos and sounds", () => {
+  it("go into the page in parts of their own, which put together are the file", async () => {
+    const size = MEDIA_PART_BYTES * 2 + 10;
+    const { snapshot, assets: media } = withMedia(size);
+    const { page, result } = await write(snapshot, { assets: media, media: "page" });
+    const { data, part } = read(page);
+    const film = data.media.get(FILM)!;
+    expect(film).toMatchObject({ mediaType: "video/mp4" });
+    expect("parts" in film && film.parts.length).toBe(3);
+    const bytes = "parts" in film ? film.parts.map((n) => part(n)!) : [];
+    expect(bytes.map((b) => b.length)).toEqual([MEDIA_PART_BYTES, MEDIA_PART_BYTES, 10]);
+    const joined = new Uint8Array(await new Blob(bytes).arrayBuffer());
+    expect(joined[MEDIA_PART_BYTES + 7]).toBe(((MEDIA_PART_BYTES + 7) * 31) & 255);
+    expect(data.media.get(TONE)).toMatchObject({
+      mediaType: "audio/ogg",
+      parts: [expect.any(Number)],
+    });
+    expect(result).toMatchObject({ mediaMissing: 0, besideFiles: 0 });
+  });
+
+  it("go beside the page as files named by their ids, from their handles", async () => {
+    const { snapshot, assets: media } = withMedia(100);
+    const files: [string, Blob][] = [];
+    const { page, result } = await write(snapshot, {
+      assets: media,
+      media: "beside",
+      writeFile: (name, blob) => {
+        files.push([name, blob]);
+        return Promise.resolve();
+      },
+    });
+    const { data } = read(page);
+    expect(data.media.get(FILM)).toEqual({ mediaType: "video/mp4", file: `${FILM}.mp4` });
+    expect(data.media.get(TONE)).toEqual({ mediaType: "audio/ogg", file: `${TONE}.ogg` });
+    expect(files.map(([name, blob]) => [name, blob.size]).sort()).toEqual(
+      [
+        [`${FILM}.mp4`, 100],
+        [`${TONE}.ogg`, 5],
+      ].sort(),
+    );
+    expect(result.besideFiles).toBe(2);
+  });
+
+  it("are left out, with their still pictures shown, without a place or when they cannot be read", async () => {
+    const { snapshot, assets: media } = withMedia(100);
+    expect(read((await write(snapshot, { assets: media })).page).data.media.size).toBe(0);
+    const { page, result } = await write(snapshot, {
+      assets: {
+        ...media,
+        get: (id) => (id === FILM ? Promise.resolve(undefined) : media.get(id)),
+      },
+      media: "page",
+    });
+    expect([...read(page).data.media.keys()]).toEqual([TONE]);
+    expect(result.mediaMissing).toBe(1);
+  });
+
+  it("go into the file up to the limit and beside it above, unless the user chose", () => {
+    expect(mediaPlace("auto", [])).toBe("none");
+    expect(mediaPlace("auto", [{ byteLength: MEDIA_IN_FILE_BYTES }])).toBe("page");
+    expect(
+      mediaPlace("auto", [{ byteLength: MEDIA_IN_FILE_BYTES - 1 }, { byteLength: 2 }]),
+    ).toBe("beside");
+    expect(mediaPlace("page", [{ byteLength: MEDIA_IN_FILE_BYTES * 9 }])).toBe("page");
+    expect(mediaPlace("beside", [{ byteLength: 1 }])).toBe("beside");
+    expect(chosenMedia({ media: "nonsense" })).toBe("auto");
+  });
+
+  it("make the exporter write the page and the media files as a set, and say why they are beside it", async () => {
+    const exporter = presentationExporter(() => Promise.resolve("window.player=2"));
+    expect(exporter.output).toBe("files");
+    // Described as larger than the limit: "auto" puts them beside the page.
+    const { snapshot, assets: media } = withMedia(100, MEDIA_IN_FILE_BYTES + 1);
+    const files = new Map<string, number>();
+    const result = await exporter.write(
+      {
+        snapshot,
+        scope: { kind: "canvas" },
+        options: { images: "optimized", media: "auto" },
+        assets: media,
+        name: "Talk",
+      },
+      {
+        write: () => Promise.reject(new Error("a set writes through file()")),
+        file: (name) => ({
+          write: (chunk) => {
+            files.set(name, (files.get(name) ?? 0) + chunk.length);
+            return Promise.resolve();
+          },
+          writeBlob: (blob) => {
+            files.set(name, (files.get(name) ?? 0) + blob.size);
+            return Promise.resolve();
+          },
+        }),
+      },
+      { cancellation: NOT_CANCELLED, progress: () => {} },
+    );
+    expect([...files.keys()].sort()).toEqual(
+      ["Talk.html", `${FILM}.mp4`, `${TONE}.ogg`].sort(),
+    );
+    expect(files.get(`${FILM}.mp4`)).toBe(100);
+    expect(result.notices).toContainEqual({
+      message: "galatsa.export-html:notice.media-beside",
+      values: { count: 2 },
+    });
   });
 });
