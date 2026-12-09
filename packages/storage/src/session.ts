@@ -328,6 +328,11 @@ export class StorageSession {
   #baseIncludes: string[];
   #journalBytes = 0;
   #changes = 0;
+  /**
+   * Every update of the document, this session's own and those brought in
+   * from other tabs: what tells whether a file holds the document as it is.
+   */
+  #updates = 0;
   #dirtySince: number | null = null;
   #lastChangeAt = 0;
   #lastCheckpointAt: number;
@@ -769,7 +774,7 @@ export class StorageSession {
       } catch {
         // The store cannot be read: save what this session has.
       }
-      let changes = this.#changes;
+      let updates = this.#updates;
       const download = !target.canRead;
       const written = await writeDocumentFile(
         this.doc,
@@ -781,7 +786,7 @@ export class StorageSession {
           ...(options.progress ? { progress: options.progress } : {}),
           ...(options.signal ? { signal: options.signal } : {}),
           atPlan: () => {
-            changes = this.#changes;
+            updates = this.#updates;
           },
         },
       );
@@ -802,7 +807,9 @@ export class StorageSession {
         };
       }
       const now = this.#ctx.scheduler.now();
-      const whole = this.#changes === changes;
+      // Any update since the moment it was planned, from this session or
+      // another tab, is not in the file.
+      const whole = this.#updates === updates;
       // The file's hash only while the stored document is the same as the
       // file: an identical file opened again then opens this copy.
       const fileHash = whole ? skeletonHash(written.parts) : null;
@@ -820,7 +827,11 @@ export class StorageSession {
         fileHash,
         largeFileTold,
       };
-      if (whole) this.#record = { ...this.#record, unsaved: false };
+      // Not whole: the stored document holds what the file does not (also
+      // where only another tab changed it), so it still counts as unsaved.
+      this.#record = whole
+        ? { ...this.#record, unsaved: false }
+        : { ...this.#record, unsaved: true, changedAt: this.#record.changedAt ?? now };
       await this.#within(
         this.#onJournal(async () => {
           await this.#writeInfo(false);
@@ -830,7 +841,7 @@ export class StorageSession {
       );
       this.#setStatus({
         fileName: target.name,
-        unsavedToFile: this.#changes !== changes,
+        unsavedToFile: !whole,
       });
       return { ok: true, notices };
     };
@@ -1055,7 +1066,9 @@ export class StorageSession {
   // --- Changes --------------------------------------------------------------
 
   #onUpdate(update: Uint8Array, origin: unknown): void {
-    if (this.#closed || origin === STORAGE_ORIGIN) return;
+    if (this.#closed) return;
+    this.#updates++;
+    if (origin === STORAGE_ORIGIN) return;
     const now = this.#ctx.scheduler.now();
     this.#pending.push(update);
     if (this.#pending.length === 1) this.#firstPendingAt = now;

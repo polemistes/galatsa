@@ -8,12 +8,19 @@
 // stored copy when that copy has every asset.
 
 import type { AssetId } from "@galatsa/core";
-import { addAsset, addElement } from "@galatsa/core/ydoc";
+import { addAsset, addElement, toSnapshot } from "@galatsa/core/ydoc";
 import { readGalatsaFile } from "@galatsa/format";
 import { describe, expect, it } from "vitest";
+import * as Y from "yjs";
 import { CHUNK_BYTES } from "./digest.ts";
 import { memoryFile, type FileTarget } from "./files.ts";
-import { DEFAULT_TIMING, assetKeys, type StorageSession } from "./session.ts";
+import { keys } from "./layout.ts";
+import {
+  DEFAULT_TIMING,
+  STORAGE_ORIGIN,
+  assetKeys,
+  type StorageSession,
+} from "./session.ts";
 import { addBox, blobOf, machine, program, settle } from "./test-helpers.ts";
 
 function content(length: number, seed: number): Uint8Array<ArrayBuffer> {
@@ -123,6 +130,57 @@ describe("a store that is slow or does not answer", { timeout: 60_000 }, () => {
     const again = await session.saveToFile(file);
     expect(again.ok && again.notices).toEqual([]);
     await settle();
+    await session.close();
+  });
+});
+
+describe("another tab's change while a file is written", { timeout: 60_000 }, () => {
+  it("does not count as saved", async () => {
+    const m = machine();
+    const session = (await program(m).storage.create())!;
+    await withAssets(session);
+    const file = memoryFile("talk.galatsa");
+    expect((await session.saveToFile(file)).ok).toBe(true);
+    expect(session.status.unsavedToFile).toBe(false);
+    // Another tab's change, brought in as the layer brings them in, after
+    // the file was planned.
+    const other = new Y.Doc();
+    Y.applyUpdate(other, Y.encodeStateAsUpdate(session.doc));
+    const before = Y.encodeStateVector(other);
+    addBox(other, 70, 70);
+    const update = Y.encodeStateAsUpdate(other, before);
+    const writer = file.writer!.bind(file);
+    let brought = false;
+    const target: FileTarget = {
+      ...file,
+      async writer() {
+        const inner = await writer();
+        return {
+          ...inner,
+          async write(data) {
+            if (!brought) {
+              brought = true;
+              Y.applyUpdate(session.doc, update, STORAGE_ORIGIN);
+            }
+            return inner.write(data);
+          },
+        };
+      },
+    };
+    const result = await session.saveToFile(target);
+    expect(result.ok).toBe(true);
+    expect(brought).toBe(true);
+    expect(session.status.unsavedToFile).toBe(true);
+    const info = JSON.parse(
+      new TextDecoder().decode(m.store.data.get(keys.info(session.slot))),
+    ) as { unsavedToFile: boolean; fileHash: string | null };
+    expect(info.fileHash).toBeNull();
+    expect(info.unsavedToFile).toBe(true);
+    // The file holds the document as it was planned, without that box.
+    const read = await readGalatsaFile(file.bytes!);
+    expect(Object.keys(read.snapshot.elements).length).toBe(
+      Object.keys(toSnapshot(session.doc).elements).length - 1,
+    );
     await session.close();
   });
 });
