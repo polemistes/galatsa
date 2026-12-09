@@ -146,15 +146,15 @@ test.describe("a large file saved and opened in the browser (LARGE_MEASURE_GIB)"
         figures["afterOpenMB"] = mb();
         figures["save"] = await measured(async () => {
           if (BROWSER === "chromium") {
-            await toolbar.locator('button[data-id="editor/save-file"]').click();
-            await page.waitForFunction(
-              () => {
-                const doc = (window as Dev).galatsaDev!.app()!.state.document!;
-                return !doc.state.savingFile && !doc.state.status.unsavedToFile;
-              },
-              null,
-              { timeout: 3_000_000, polling: 250 },
-            );
+            // The save's own result, as the toolbar's button gets it.
+            const result = await page.evaluate(async () => {
+              const doc = (window as Dev).galatsaDev!.app()!.state
+                .document as unknown as {
+                saveFile(): Promise<{ ok: boolean } | null>;
+              };
+              return doc.saveFile();
+            });
+            if (result?.ok !== true) throw new Error(JSON.stringify(result));
           } else {
             const [download] = await Promise.all([
               page.waitForEvent("download", { timeout: 3_000_000 }),

@@ -92,7 +92,16 @@ Opening a file with one asset, saving it over itself, and opening it again; the 
 
 The file over 4 GiB was saved and opened, its asset read back outside the app and checked against its id and CRC-32 (`bench/src/large-file.ts check`), and the FAT32 notice was given.
 
-**Browsers** and **the app on macOS and Windows**: see the section below, filled in from the runs.
+**Browsers** (the same machine, headless, a profile on the disk; `large-file-measure.spec.ts` with `LARGE_MEASURE_GIB=1`; memory is PSS of the browser's processes, shared pages counted once). Chromium saves to a file of the origin private file system, written a piece at a time and read back; Firefox has no File System Access API and saves by download, which is not read back.
+
+| 1 GiB asset | Open   | Save  | Memory: base → highest during open, save → after save |
+| ----------- | ------ | ----- | ----------------------------------------------------- |
+| Chromium    | 10.5 s | 3.1 s | 324 MB → 488, 446 → 341                               |
+| Firefox     | 8.6 s  | 1.7 s | 692 MB → 1251, 652 → 640                              |
+
+The memory comes back to where it was after each step, so nothing of the asset is kept; the highest point during opening is not "a few pieces" in either browser: +164 MB in Chromium and +559 MB in Firefox. The likeliest reason (not proven) is that each 4 MiB piece read for the check is a new `ArrayBuffer`, freed only when the garbage collector runs, which Firefox does later; the save, whose download is not read back, rises by nothing in Firefox, and Chromium's save, which is read back, by +122 MB. A file of 1 GiB held whole would add at least 1 GB.
+
+**The app on macOS and Windows**: the job `measure_files` of `desktop.yml`, below when it has run.
 
 What this means for the users: every save writes the whole file again, as before, and every opening copies every asset into the store. A presentation with 4 GB of video takes about 15 seconds to save and as long to open on a fast disk, and more on a slow one or a memory stick. That is why media next to the file (F3-09b) is still useful.
 
