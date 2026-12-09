@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Runs the same checks as `pnpm check` on Linux, Windows and macOS, then builds.
+#
+# Started by hand with `zip64` set, it runs only the test of a real file over
+# 4 GiB: Galatsa files that need zip64 are written to the disk and read with
+# Info-ZIP's unzip, 7-Zip and Galatsa's own reader (bench/src/zip64-check.ts;
+# section 9.1 of docs/adr/0001-document-model-and-file-format.md). The unit
+# tests try the zip64 records with small files.
 
 name: check
 
@@ -9,18 +15,25 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      zip64:
+        description: Only the test of a real file over 4 GiB (zip64)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 # A newer push to the same branch or pull request cancels the run in progress.
+# The zip64 test has a group of its own, so it does not cancel the checks.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ inputs.zip64 && '-zip64' || '' }}
   cancel-in-progress: true
 
 jobs:
   check:
     name: check (${{ matrix.os }})
+    if: ${{ !inputs.zip64 }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -63,3 +76,35 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  zip64:
+    name: zip64 (a file over 4 GiB)
+    if: ${{ inputs.zip64 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install unzip and 7-Zip
+        run: sudo apt-get update && sudo apt-get install -y unzip p7zip-full
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Room on the disk
+        run: df -h "$RUNNER_TEMP"
+
+      - name: Write and read the files
+        run: node --conditions=@galatsa/source bench/src/zip64-check.ts "$RUNNER_TEMP/zip64"
