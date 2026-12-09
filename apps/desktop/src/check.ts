@@ -56,7 +56,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
 import { macMenuReady } from "./integration.ts";
-import { useFilePickers } from "@galatsa/storage";
+import { StorageSession, useFilePickers } from "@galatsa/storage";
 import { checkBackendContract } from "@galatsa/storage/testing";
 import { writeZip } from "@galatsa/format";
 import { probeMedia } from "@galatsa/renderer";
@@ -1041,6 +1041,10 @@ async function tryPlaying(url: string): Promise<Record<string, unknown>> {
 async function playLong(app: EditorApp, file: string): Promise<Record<string, unknown>> {
   const mib = (bytes: number | null) =>
     bytes === null ? null : Math.round(bytes / 2 ** 20);
+  // For comparison (GALATSA_CHECK_VALUE=blob): played as before, from a
+  // Blob built in the page.
+  const asBlob = (await invoke<string | null>("check_value")) === "blob";
+  if (asBlob) StorageSession.prototype.playFrom = async () => undefined;
   const opened = await app.openFile(pathTarget(file));
   if (!opened.ok) return { opened: opened.problem.code };
   const editor = await until(() => app.state.editor);

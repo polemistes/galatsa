@@ -111,7 +111,7 @@ The users said on 2026-12-09 not to stop and ask (A33); these were chosen withou
 
 - **Saving as a file needs the memory of the largest asset** (above). Part 2 writes a file a piece at a time.
 - **Two passes over a file coming in** (the content given, then the store's copy): 13–18 s for 1 GB in the browsers on Linux, 30–36 s on the macOS runner.
-- **In the app, a video is in the page's memory once while it plays, and while it comes in** (the `Blob` built in pieces, for the try at playing it and its still picture), and reading it in costs time: 1 GB at 73–433 MB a second, by system (c). Playing from the disk directly is a later step.
+- **In the app, a video is in the page's memory once while it plays, and while it comes in** (the `Blob` built in pieces, for the try at playing it and its still picture), and reading it in costs time: 1 GB at 73–433 MB a second, by system (c). Solved by [0068](0068-playing-from-the-disk.md): the app plays a video or a sound from the disk through a server on 127.0.0.1, and tries it from there when it comes in.
 - **The postMessage fallback** carries pieces as JSON numbers, at 8–31 MB a second (c). It is used only when Tauri's own protocol has failed in that session.
 - **WebKit lets go of a stored `Blob`'s data when its key is removed**, so the handles the session keeps do not outlast the store there: if the store loses an asset, saving as a file leaves it out (rule 5), as it does in the app.
 - **Chromium's player** took about 630 MB more while playing a 1080p video in these headless runs, whatever the file's size; with a graphics card it may be less (not measured).
