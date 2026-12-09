@@ -44,6 +44,10 @@
 //   read back in calls of 1, 4 and 8 MiB, and written as JSON numbers (as
 //   Tauri's postMessage fallback carries bytes), in MB a second; and an
 //   asset of 64 MiB through the store's Blob operations, checked.
+// - large: a measurement (docs/adr/0067): the file GALATSA_CHECK_FILE (one
+//   large asset, made by bench/src/large-file.ts) opened, saved over itself,
+//   and opened again, each timed, with the whole program's memory sampled
+//   meanwhile; the script then reads the saved file and checks the asset.
 
 import { invoke } from "@tauri-apps/api/core";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
@@ -129,6 +133,84 @@ async function pieces(): Promise<Record<string, unknown>> {
   const whole = again.length === total && again.every((b, i) => b === bytes[i]);
   await backend.remove(["measure/blob"]);
   return { ok: whole, mbPerSecond: measured, createBlob: created, readBlob: read };
+}
+
+/** The whole program's memory, sampled every quarter second: the highest seen. */
+function memoryPeak(): { peak(): number | null; stop(): void } {
+  let peak: number | null = null;
+  const sample = (): void => {
+    void invoke<{ bytes: number | null }>("memory_sample").then(
+      (s) => {
+        if (s.bytes !== null) peak = Math.max(peak ?? 0, s.bytes);
+      },
+      () => undefined,
+    );
+  };
+  sample();
+  const timer = setInterval(sample, 250);
+  return { peak: () => peak, stop: () => clearInterval(timer) };
+}
+
+/**
+ * A large file opened, saved over itself (the file it was opened from), and
+ * opened again (docs/adr/0067): times in milliseconds, and the program's
+ * memory before and at its highest during each, in MiB.
+ */
+async function large(app: EditorApp): Promise<Record<string, unknown>> {
+  const file = await invoke<string | null>("check_file");
+  if (file === null) throw new Error("GALATSA_CHECK_FILE is not set");
+  const mib = (bytes: number | null) =>
+    bytes === null ? null : Math.round(bytes / 2 ** 20);
+  const settle = () => new Promise((done) => setTimeout(done, 1000));
+  await until(() => app.state.editor);
+  await settle();
+  const base = await invoke<{ bytes: number | null }>("memory_sample");
+  const timed = async <T>(work: () => Promise<T>) => {
+    const memory = memoryPeak();
+    const began = performance.now();
+    try {
+      const value = await work();
+      return { value, ms: Math.round(performance.now() - began), peak: memory.peak() };
+    } finally {
+      memory.stop();
+    }
+  };
+  let progressSeen = 0;
+  const stop = app.subscribe((state) => {
+    if (state.reading !== null)
+      progressSeen = Math.max(progressSeen, state.reading.percent);
+  });
+  const opened = await timed(() => app.openFile(pathTarget(file)));
+  stop();
+  if (!opened.value.ok) throw new Error(`open: ${opened.value.problem.code}`);
+  const doc = await until(() => app.state.document);
+  await settle();
+  let savePercent = 0;
+  const stopSave = doc.subscribe((state) => {
+    if (state.savePercent !== null)
+      savePercent = Math.max(savePercent, state.savePercent);
+  });
+  // In place: over the file it was opened from.
+  const saved = await timed(() => doc.saveFile());
+  stopSave();
+  if (saved.value === null || !saved.value.ok)
+    throw new Error(`save: ${JSON.stringify(saved.value)}`);
+  await settle();
+  const again = await timed(() => app.openFile(pathTarget(file)));
+  if (!again.value.ok) throw new Error(`open again: ${again.value.problem.code}`);
+  return {
+    ok: progressSeen > 0 && savePercent > 0,
+    openMs: opened.ms,
+    saveMs: saved.ms,
+    openAgainMs: again.ms,
+    baseMiB: mib(base.bytes),
+    peakOpenMiB: mib(opened.peak),
+    peakSaveMiB: mib(saved.peak),
+    peakOpenAgainMiB: mib(again.peak),
+    openProgress: progressSeen,
+    saveProgress: savePercent,
+    notices: saved.value.notices.map((n) => n.code),
+  };
 }
 
 async function until<T>(get: () => T | null | undefined, ms = 30_000): Promise<T> {
@@ -873,6 +955,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "pieces":
         await report(await pieces());
+        return;
+      case "large":
+        await report(await large(app));
         return;
       case "mode-kept": {
         if (app.state.editor === null) await app.newPresentation();

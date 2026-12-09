@@ -43,3 +43,11 @@ sysinfo = { version = "=0.40.3", default-features = false, features = ["system"]
 [profile.release]
 # Symbols are useful when someone reports a crash.
 debug = "line-tables-only"
+
+# The hashes of large assets run at full speed in a debug build too (the
+# checks in GitHub and the measurements use one; docs/adr/0067).
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3
