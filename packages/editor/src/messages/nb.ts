@@ -406,7 +406,7 @@ export default {
   "guide.drawing.adjust":
     "Velg en bildefil for å endre lysstyrke, kontrast og farger, eller for å gi den en maske, for eksempel en sirkel. Det gjør du i egenskapspanelet. I hurtigmodus finner du svart-hvitt og de runde maskene, i avansert modus alt. «{reset}» setter alt tilbake. Selve fila blir aldri endret.",
   "guide.drawing.crop":
-    "«{crop}» velger hvilken del av bildefila som vises. Hold {shift} for å beholde forholdet mellom bredde og høyde, og dra i bildefila for å flytte den under utsnittet.",
+    "«{crop}» ({tool}) velger hvilken del av bildefila som vises. Hold {shift} for å beholde forholdet mellom bredde og høyde, og dra i bildefila for å flytte den under utsnittet.",
   "guide.drawing.shapes":
     "I avansert modus er formene samlet bak én knapp, som viser den du brukte sist. Pila ved siden av viser alle formene, også blokkpil, stjerne, mangekant, parallellogram, kryss og sky.",
   "guide.drawing.pen":

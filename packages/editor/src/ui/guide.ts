@@ -87,7 +87,7 @@ const IDS = {
   table: "galatsa.table/table",
   chart: "galatsa.chart/chart",
   fromTable: "galatsa.chart/from-table",
-  image: "galatsa.image/crop",
+  image: "galatsa.image/crop-tool",
   shapePen: "galatsa.shape/pen",
   shapePoints: "galatsa.shape/points",
   elbow: "galatsa.shape/elbow",
@@ -403,8 +403,8 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     when([IDS.image], () =>
       line(
         "guide.drawing.crop",
-        { shift: [modifier("Shift")] },
-        { crop: t("galatsa.image:crop") },
+        { tool: anyMode(IDS.image), shift: [modifier("Shift")] },
+        { crop: t("galatsa.image:crop-tool") },
       ),
     ),
     when([IDS.shapePen], () => line("guide.drawing.shapes")),
