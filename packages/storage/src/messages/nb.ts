@@ -51,13 +51,13 @@ export default {
   "notice.save-download-failed":
     "Nedlastingen av «{name}» kunne ikke startes. Arbeidet ditt er fortsatt tatt vare på i Galatsa.",
   "notice.save-too-large":
-    "Presentasjonen er for stor til å lagres som én fil. Legg store mediefiler i egne filer ved siden av presentasjonen.",
+    "Presentasjonen kan ikke lagres som fil: selve dokumentet, eller antallet filer i den, er større enn Galatsa kan åpne igjen.",
   "notice.save-newer-version":
     "Denne presentasjonen trenger en nyere versjon av Galatsa, så denne versjonen kan ikke lagre den.",
   "notice.save-no-merge-state":
     "Fila ble lagret, men uten historikken som gjør at den kan slås sammen med andre kopier.",
   "notice.save-without-previews":
-    "Fila ble lagret uten de små kopiene av bildefilene, fordi den ville blitt for stor med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
+    "Fila ble lagret uten de små kopiene av bildefilene, fordi den ville fått for mange deler med dem. Den åpnes litt langsommere; ingenting av presentasjonen mangler.",
   "notice.save-assets-left-out":
     "{count, plural, one {Fila ble lagret uten «{name}», fordi Galatsa ikke lenger har den, eller den var skadet.} other {Fila ble lagret uten disse filene, fordi Galatsa ikke lenger har dem, eller de var skadet: {name}.}}",
   "notice.save-out-of-memory":

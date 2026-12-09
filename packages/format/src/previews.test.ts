@@ -165,10 +165,10 @@ describe("previews in the file", () => {
     expect(read.previews.get(s.image)!.length).toBe(3);
   });
 
-  it("writes the file without previews when it would not fit with them", async () => {
+  it("writes the file without previews when it would have too many entries with them", async () => {
     const s = await sample();
-    const size = writeGalatsaFile(s.doc, (id) => s.assets.get(id)).bytes.length;
-    const written = write(s, { limits: { maxFileSize: size + 10 } });
+    const entries = readZip(writeGalatsaFile(s.doc, (id) => s.assets.get(id)).bytes).size;
+    const written = write(s, { limits: { maxEntries: entries } });
     expect(written.warnings.map((w) => w.code)).toEqual(["previews-not-written"]);
     const read = await readGalatsaFile(written.bytes);
     expect(read.previews.size).toBe(0);

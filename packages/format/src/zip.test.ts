@@ -122,7 +122,7 @@ describe("zip container", () => {
     ).toBe("too-large");
   });
 
-  it("refuses zip64 archives with a clear code", () => {
+  it("refuses a zip64 locator where nothing needs zip64, as damage", () => {
     const bytes = writeZip([{ name: "a", data: utf8("1"), compress: false }]);
     const end = bytes.length - 22;
     const locator = new Uint8Array(20);
@@ -131,7 +131,7 @@ describe("zip container", () => {
     patched.set(bytes.subarray(0, end), 0);
     patched.set(locator, end);
     patched.set(bytes.subarray(end), end + 20);
-    expect(code(() => readZip(patched))).toBe("newer-version");
+    expect(code(() => readZip(patched))).toBe("damaged");
   });
 });
 

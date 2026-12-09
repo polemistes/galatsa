@@ -25,7 +25,15 @@ import {
   type RawFile,
 } from "./migrations.ts";
 import { previewsFromEntries, type AssetPreview } from "./previews.ts";
-import { DEFAULT_ZIP_LIMITS, openZip, type ZipLimits } from "./zip.ts";
+import {
+  DEFAULT_ZIP_LIMITS,
+  openZip,
+  openZipFrom,
+  type RandomAccessSource,
+  type ZipContents,
+  type ZipEntryLocation,
+  type ZipLimits,
+} from "./zip.ts";
 
 export interface ReadOptions {
   /** Format migrations (tests inject their own). */
@@ -69,6 +77,8 @@ export interface FileParts {
   documentProblem: string | null;
   entries: Map<string, Uint8Array>;
   damaged: Set<string>;
+  /** Stored asset entries that were located, not read (reading from a source). */
+  located: Map<string, ZipEntryLocation>;
   thumbnail: Uint8Array | null;
   formatVersion: number;
   minReaderVersion: number;
@@ -114,159 +124,219 @@ function wrap<T>(fn: () => T): T {
  * caller can fall back on ydoc.bin.
  */
 export function readParts(bytes: Uint8Array, options: ReadOptions = {}): FileParts {
-  return wrap(() => {
-    const registry = options.migrations ?? MIGRATIONS;
-    const { entries, damaged: broken } = openZip(
-      bytes,
-      options.limits ?? DEFAULT_ZIP_LIMITS,
-      isKnownEntry,
-    );
-    const warnings: FileWarning[] = [];
+  return wrap(() =>
+    partsOf(openZip(bytes, options.limits ?? DEFAULT_ZIP_LIMITS, isKnownEntry), options),
+  );
+}
 
-    const mimetype = entries.get(ENTRY.mimetype);
-    if (mimetype && fromUtf8(mimetype) !== MIMETYPE) {
-      throw new FileFormatError("not-galatsa", NOT_GALATSA);
-    }
-    const manifestBytes = entries.get(ENTRY.manifest);
-    if (!manifestBytes) {
-      if (mimetype || broken.has(ENTRY.manifest))
-        throw damaged("manifest.json is missing or unreadable");
-      throw new FileFormatError("not-galatsa", NOT_GALATSA);
-    }
-    let manifest: unknown;
+/** True for the entries that are located rather than read from a source: stored assets. */
+function isLocatedEntry(name: string, method: number): boolean {
+  return method === 0 && name.startsWith(ENTRY.assetsPrefix);
+}
+
+/**
+ * As readParts, from a source it reads ranges of: the stored assets are
+ * located, not read (`FileParts.located`). Errors of the source are passed on.
+ */
+export async function readPartsFrom(
+  source: RandomAccessSource,
+  options: ReadOptions = {},
+): Promise<FileParts> {
+  const contents = await openZipFrom(
+    source,
+    options.limits ?? DEFAULT_ZIP_LIMITS,
+    isKnownEntry,
+    isLocatedEntry,
+  );
+  return wrap(() => partsOf(contents, options));
+}
+
+function partsOf(contents: ZipContents, options: ReadOptions): FileParts {
+  const registry = options.migrations ?? MIGRATIONS;
+  const { entries, damaged: broken, located } = contents;
+  const warnings: FileWarning[] = [];
+
+  const mimetype = entries.get(ENTRY.mimetype);
+  if (mimetype && fromUtf8(mimetype) !== MIMETYPE) {
+    throw new FileFormatError("not-galatsa", NOT_GALATSA);
+  }
+  const manifestBytes = entries.get(ENTRY.manifest);
+  if (!manifestBytes) {
+    if (mimetype || broken.has(ENTRY.manifest))
+      throw damaged("manifest.json is missing or unreadable");
+    throw new FileFormatError("not-galatsa", NOT_GALATSA);
+  }
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(fromUtf8(manifestBytes));
+  } catch {
+    throw damaged("manifest.json is not valid JSON");
+  }
+  if (!isObject(manifest) || manifest.format !== "galatsa") {
+    throw new FileFormatError("not-galatsa", NOT_GALATSA);
+  }
+  const version = manifest.formatVersion;
+  const minReader = manifest.minReaderVersion;
+  if (
+    !Number.isSafeInteger(version) ||
+    (version as number) < 1 ||
+    !Number.isSafeInteger(minReader) ||
+    (minReader as number) < 1 ||
+    (minReader as number) > (version as number)
+  ) {
+    throw damaged("the format version is invalid");
+  }
+  const formatVersion = version as number;
+  let minReaderVersion = minReader as number;
+  if (minReaderVersion > registry.current) {
+    throw newerVersion(minReaderVersion, registry.current);
+  }
+
+  let snapshot: DocumentSnapshot | null = null;
+  let documentProblem: string | null = null;
+  let migrated = false;
+  const documentBytes = entries.get(ENTRY.document);
+  let parsed: unknown;
+  if (!documentBytes) {
+    documentProblem = broken.has(ENTRY.document)
+      ? "document.json fails its checksum"
+      : "document.json is missing";
+  } else {
     try {
-      manifest = JSON.parse(fromUtf8(manifestBytes));
+      parsed = JSON.parse(fromUtf8(documentBytes));
+      if (!isObject(parsed)) documentProblem = "document.json is not a document";
     } catch {
-      throw damaged("manifest.json is not valid JSON");
+      documentProblem = "document.json is not valid JSON";
     }
-    if (!isObject(manifest) || manifest.format !== "galatsa") {
-      throw new FileFormatError("not-galatsa", NOT_GALATSA);
-    }
-    const version = manifest.formatVersion;
-    const minReader = manifest.minReaderVersion;
-    if (
-      !Number.isSafeInteger(version) ||
-      (version as number) < 1 ||
-      !Number.isSafeInteger(minReader) ||
-      (minReader as number) < 1 ||
-      (minReader as number) > (version as number)
-    ) {
-      throw damaged("the format version is invalid");
-    }
-    const formatVersion = version as number;
-    let minReaderVersion = minReader as number;
-    if (minReaderVersion > registry.current) {
-      throw newerVersion(minReaderVersion, registry.current);
-    }
-
-    let snapshot: DocumentSnapshot | null = null;
-    let documentProblem: string | null = null;
-    let migrated = false;
-    const documentBytes = entries.get(ENTRY.document);
-    let parsed: unknown;
-    if (!documentBytes) {
-      documentProblem = broken.has(ENTRY.document)
-        ? "document.json fails its checksum"
-        : "document.json is missing";
-    } else {
-      try {
-        parsed = JSON.parse(fromUtf8(documentBytes));
-        if (!isObject(parsed)) documentProblem = "document.json is not a document";
-      } catch {
-        documentProblem = "document.json is not valid JSON";
-      }
-    }
-    if (documentProblem === null) {
-      let raw: RawFile = { manifest, document: parsed };
-      if (formatVersion < registry.current) {
-        const result = migrate(raw, formatVersion, registry);
-        raw = result.file;
-        migrated = result.changed;
-        if (migrated) {
-          warnings.push({
-            code: "migrated",
-            message: `The file was upgraded from format version ${formatVersion} to ${registry.current}.`,
-          });
-        }
-      }
-      const read = readSnapshot(raw.document);
-      // Without its tables the entry is not a document at all; single records
-      // and values that do not fit are a different matter (they are quarantined).
-      const tables = ["settings", "elements", "stops", "routes", "assets"];
-      const document = raw.document;
-      if (
-        !read.snapshot ||
-        !isObject(document) ||
-        !tables.every((t) => isObject(document[t]))
-      ) {
-        documentProblem = "document.json is not a document";
-      } else {
-        snapshot = read.snapshot;
-        const details = [...read.problems];
-        // The manifest's versions are the ones the file was accepted on; a
-        // file older than this reader is now at this reader's version.
-        const target = Math.max(formatVersion, registry.current);
-        if (snapshot.schemaVersion !== target) {
-          details.push("schemaVersion: does not match the manifest, which is used");
-        }
-        minReaderVersion = Math.max(minReaderVersion, snapshot.minReaderVersion);
-        if (minReaderVersion > registry.current) {
-          throw newerVersion(minReaderVersion, registry.current);
-        }
-        snapshot.schemaVersion = target;
-        snapshot.minReaderVersion = minReaderVersion;
-        if (details.length > 0) {
-          warnings.push({
-            code: "content-quarantined",
-            message: `${read.problemCount} part(s) of the document did not fit the format and were read as defaults, left out or kept as unsupported values.`,
-            details,
-          });
-        }
-      }
-    }
-
-    const thumbnail = entries.get(ENTRY.thumbnail) ?? null;
-    if (isObject(manifest.thumbnail) && !thumbnail) {
-      warnings.push({ code: "thumbnail-missing", message: "The thumbnail is missing." });
-    }
-
-    // ydoc.bin is used only as the manifest describes it (section 9.3).
-    let ydoc: FileParts["ydoc"] = null;
-    const ydocBytes = entries.get(ENTRY.ydoc);
-    const described = isObject(manifest.ydoc) ? manifest.ydoc : null;
-    if ((ydocBytes || broken.has(ENTRY.ydoc)) && !migrated) {
-      const maxYdoc = options.maxYdocSize ?? MAX_YDOC_SIZE;
-      if (
-        ydocBytes &&
-        described?.encoding === YDOC_ENCODING &&
-        typeof described.lineage === "string" &&
-        described.lineage.length > 0 &&
-        ydocBytes.length <= maxYdoc
-      ) {
-        ydoc = { bytes: ydocBytes, lineage: described.lineage };
-      } else {
+  }
+  if (documentProblem === null) {
+    let raw: RawFile = { manifest, document: parsed };
+    if (formatVersion < registry.current) {
+      const result = migrate(raw, formatVersion, registry);
+      raw = result.file;
+      migrated = result.changed;
+      if (migrated) {
         warnings.push({
-          code: "ydoc-discarded",
-          message:
-            "ydoc.bin is damaged, not described by the manifest, uses an unknown encoding, or is too large; the document will not merge with other copies.",
+          code: "migrated",
+          message: `The file was upgraded from format version ${formatVersion} to ${registry.current}.`,
         });
       }
     }
+    const read = readSnapshot(raw.document);
+    // Without its tables the entry is not a document at all; single records
+    // and values that do not fit are a different matter (they are quarantined).
+    const tables = ["settings", "elements", "stops", "routes", "assets"];
+    const document = raw.document;
+    if (
+      !read.snapshot ||
+      !isObject(document) ||
+      !tables.every((t) => isObject(document[t]))
+    ) {
+      documentProblem = "document.json is not a document";
+    } else {
+      snapshot = read.snapshot;
+      const details = [...read.problems];
+      // The manifest's versions are the ones the file was accepted on; a
+      // file older than this reader is now at this reader's version.
+      const target = Math.max(formatVersion, registry.current);
+      if (snapshot.schemaVersion !== target) {
+        details.push("schemaVersion: does not match the manifest, which is used");
+      }
+      minReaderVersion = Math.max(minReaderVersion, snapshot.minReaderVersion);
+      if (minReaderVersion > registry.current) {
+        throw newerVersion(minReaderVersion, registry.current);
+      }
+      snapshot.schemaVersion = target;
+      snapshot.minReaderVersion = minReaderVersion;
+      if (details.length > 0) {
+        warnings.push({
+          code: "content-quarantined",
+          message: `${read.problemCount} part(s) of the document did not fit the format and were read as defaults, left out or kept as unsupported values.`,
+          details,
+        });
+      }
+    }
+  }
 
-    return {
-      snapshot,
-      documentProblem,
-      entries,
-      damaged: broken,
-      thumbnail,
-      formatVersion,
-      minReaderVersion,
-      readerVersion: registry.current,
-      ydoc,
-      migrated,
-      warnings,
-    };
+  const thumbnail = entries.get(ENTRY.thumbnail) ?? null;
+  if (isObject(manifest.thumbnail) && !thumbnail) {
+    warnings.push({ code: "thumbnail-missing", message: "The thumbnail is missing." });
+  }
+
+  // ydoc.bin is used only as the manifest describes it (section 9.3).
+  let ydoc: FileParts["ydoc"] = null;
+  const ydocBytes = entries.get(ENTRY.ydoc);
+  const described = isObject(manifest.ydoc) ? manifest.ydoc : null;
+  if ((ydocBytes || broken.has(ENTRY.ydoc)) && !migrated) {
+    const maxYdoc = options.maxYdocSize ?? MAX_YDOC_SIZE;
+    if (
+      ydocBytes &&
+      described?.encoding === YDOC_ENCODING &&
+      typeof described.lineage === "string" &&
+      described.lineage.length > 0 &&
+      ydocBytes.length <= maxYdoc
+    ) {
+      ydoc = { bytes: ydocBytes, lineage: described.lineage };
+    } else {
+      warnings.push({
+        code: "ydoc-discarded",
+        message:
+          "ydoc.bin is damaged, not described by the manifest, uses an unknown encoding, or is too large; the document will not merge with other copies.",
+      });
+    }
+  }
+
+  return {
+    snapshot,
+    documentProblem,
+    entries,
+    damaged: broken,
+    located,
+    thumbnail,
+    formatVersion,
+    minReaderVersion,
+    readerVersion: registry.current,
+    ydoc,
+    migrated,
+    warnings,
+  };
+}
+
+function reportDamaged(warnings: FileWarning[], id: string): void {
+  warnings.push({
+    code: "asset-damaged",
+    message: `The asset ${id} is damaged and was ignored.`,
   });
+}
+
+/** The ids of asset entries that failed their checksum, as the archive found them. */
+function damagedAssets(parts: FileParts): string[] {
+  return [...parts.damaged]
+    .filter((name) => name.startsWith(ENTRY.assetsPrefix))
+    .map((name) => name.slice(ENTRY.assetsPrefix.length));
+}
+
+/** Reports the assets that content uses and the file does not have, or does not describe. */
+function reportMissing(
+  snapshot: DocumentSnapshot,
+  has: (id: AssetId) => boolean,
+  warnings: FileWarning[],
+): void {
+  for (const id of assetsInUse(snapshot)) {
+    const described = Object.hasOwn(snapshot.assets, id);
+    if (!described) {
+      warnings.push({
+        code: "asset-undescribed",
+        message: `The document refers to the asset ${id} but does not describe it.`,
+      });
+    }
+    if (!has(id) && !(described && snapshot.assets[id]?.external)) {
+      warnings.push({
+        code: "asset-missing",
+        message: `The asset ${id} is not in the file.`,
+      });
+    }
+  }
 }
 
 /** Verifies the assets in the file against their ids and reports what is missing. */
@@ -276,40 +346,55 @@ export async function readAssets(
   warnings: FileWarning[],
 ): Promise<Map<AssetId, Uint8Array>> {
   const assets = new Map<AssetId, Uint8Array>();
-  const report = (id: string) =>
-    warnings.push({
-      code: "asset-damaged",
-      message: `The asset ${id} is damaged and was ignored.`,
-    });
-  for (const name of parts.damaged) {
-    if (name.startsWith(ENTRY.assetsPrefix))
-      report(name.slice(ENTRY.assetsPrefix.length));
-  }
+  for (const id of damagedAssets(parts)) reportDamaged(warnings, id);
   for (const [name, data] of parts.entries) {
     if (!name.startsWith(ENTRY.assetsPrefix)) continue;
     const id = name.slice(ENTRY.assetsPrefix.length);
     if (!isAssetId(id)) continue;
     if ((await assetIdOf(data)) !== id) {
-      report(id);
+      reportDamaged(warnings, id);
       continue;
     }
     assets.set(id, data);
   }
-  for (const id of assetsInUse(snapshot)) {
-    const described = Object.hasOwn(snapshot.assets, id);
-    if (!described) {
-      warnings.push({
-        code: "asset-undescribed",
-        message: `The document refers to the asset ${id} but does not describe it.`,
-      });
+  reportMissing(snapshot, (id) => assets.has(id), warnings);
+  return assets;
+}
+
+/**
+ * An asset in a file read from a source: where it is (a stored entry, as the
+ * writer writes them), or its bytes (an entry another tool compressed, which
+ * had to be inflated). Neither is checked against the id yet; the CRC-32 of a
+ * located one is not checked either. Whoever copies it into the store checks
+ * both, and treats an asset that fails as damaged (section 8.1).
+ */
+export type AssetInFile =
+  | {
+      readonly kind: "range";
+      readonly offset: number;
+      readonly size: number;
+      readonly crc32: number;
     }
-    if (!assets.has(id) && !(described && snapshot.assets[id]?.external)) {
-      warnings.push({
-        code: "asset-missing",
-        message: `The asset ${id} is not in the file.`,
-      });
-    }
+  | { readonly kind: "bytes"; readonly bytes: Uint8Array };
+
+/** The assets of a file read from a source, by id, and reports what is missing. */
+export function locateAssets(
+  parts: FileParts,
+  snapshot: DocumentSnapshot,
+  warnings: FileWarning[],
+): Map<AssetId, AssetInFile> {
+  const assets = new Map<AssetId, AssetInFile>();
+  for (const id of damagedAssets(parts)) reportDamaged(warnings, id);
+  for (const [name, data] of parts.entries) {
+    const id = name.slice(ENTRY.assetsPrefix.length);
+    if (name.startsWith(ENTRY.assetsPrefix) && isAssetId(id))
+      assets.set(id, { kind: "bytes", bytes: data });
   }
+  for (const [name, at] of parts.located) {
+    const id = name.slice(ENTRY.assetsPrefix.length);
+    if (isAssetId(id)) assets.set(id, { kind: "range", ...at });
+  }
+  reportMissing(snapshot, (id) => assets.has(id), warnings);
   return assets;
 }
 

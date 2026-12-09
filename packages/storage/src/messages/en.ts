@@ -51,13 +51,13 @@ export default {
   "notice.save-download-failed":
     "The download of “{name}” could not be started. Your work is still kept in Galatsa.",
   "notice.save-too-large":
-    "The presentation is too large to save as one file. Keep large media in files next to the presentation.",
+    "The presentation cannot be saved as a file: the document itself, or the number of files in it, is larger than Galatsa can open again.",
   "notice.save-newer-version":
     "This presentation needs a newer version of Galatsa, so this version cannot save it.",
   "notice.save-no-merge-state":
     "The file was saved, but without the history that lets it be merged with other copies.",
   "notice.save-without-previews":
-    "The file was saved without the smaller copies of its images, because it would have been too large with them. It opens more slowly; nothing of the presentation is missing.",
+    "The file was saved without the smaller copies of its images, because it would have had too many parts with them. It opens more slowly; nothing of the presentation is missing.",
   "notice.save-assets-left-out":
     "{count, plural, one {The file was saved without “{name}”, because Galatsa no longer has it, or it was damaged.} other {The file was saved without these files, because Galatsa no longer has them, or they were damaged: {name}.}}",
   "notice.save-out-of-memory":
