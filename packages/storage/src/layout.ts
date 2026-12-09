@@ -13,6 +13,8 @@
 //   doc/<slot>/thumb                a small picture of the document, for the library
 //   doc/<slot>/lib                  where the library keeps it: folder, tags, template (JSON)
 
+import { isMediaFolderName } from "@galatsa/format";
+
 export const DOC_PREFIX = "doc/";
 const GEN_DIGITS = 10;
 const SEQ_DIGITS = 8;
@@ -127,6 +129,12 @@ export interface SlotInfo {
    * FAT32 does not take it (it is 4 GiB or more, docs/adr/0067); null for none.
    */
   largeFileTold: string | null;
+  /**
+   * The presentation keeps its media files in a folder beside its file
+   * (docs/adr/0069), of this name, as the file names it; null for one file
+   * with everything in it.
+   */
+  media: { folder: string } | null;
 }
 
 /**
@@ -235,7 +243,14 @@ export function decodeInfo(bytes: Uint8Array | undefined): SlotInfo {
     fileHash: typeof raw["fileHash"] === "string" ? raw["fileHash"] : null,
     empty: typeof raw["empty"] === "boolean" ? raw["empty"] : null,
     largeFileTold: typeof raw["largeFileTold"] === "string" ? raw["largeFileTold"] : null,
+    media: mediaOf(raw["media"]),
   };
+}
+
+function mediaOf(value: unknown): { folder: string } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const folder = (value as Record<string, unknown>)["folder"];
+  return isMediaFolderName(folder) ? { folder } : null;
 }
 
 /** The SHA-256 of some bytes, in hex; null where the platform cannot compute it. */

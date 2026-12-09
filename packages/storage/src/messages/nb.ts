@@ -76,6 +76,12 @@ export default {
     "Fila ble ikke lagret, fordi lageret i Galatsa ikke svarte i tide da «{name}» skulle hentes. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa. Prøv å lagre igjen om litt.",
   "notice.save-large-file":
     "«{name}» er 4 GB eller større. Minnepinner og minnekort formatert som FAT32 tar ikke så store filer. Skal du flytte den på en minnepinne, må pinnen være formatert som exFAT eller NTFS.",
+  "notice.save-media-folder-unavailable":
+    "Mappa «{name}» ved siden av fila kunne ikke lages eller skrives til. Ingenting er endret: presentasjonen er fortsatt én fil med alt i.",
+  "notice.save-media-in-file":
+    "Mappa «{name}» var ikke tilgjengelig, eller noen mediefiler kunne ikke skrives dit. Fila ble lagret med alle henvisningene, og de nye mediefilene ble lagt i selve fila. De flyttes til mappa neste gang du lagrer og den er der.",
+  "notice.save-media-missing":
+    "{count, plural, one {Fila ble ikke skrevet, fordi denne mediefila mangler eller er skadet: {name}.} other {Fila ble ikke skrevet, fordi disse mediefilene mangler eller er skadet: {name}.}} Pek ut mappa med mediefilene, eller velg å fortsette uten dem.",
   "notice.version-unreadable":
     "Denne utgaven av presentasjonen kunne ikke leses. Den kan være skadet. Presentasjonen er ikke endret.",
   "notice.version-not-saved":
@@ -102,4 +108,14 @@ export default {
   "status.saved": "Lagret {when, time, short}",
   "status.unsavedToFile": "Endringer som ikke er lagret i fila",
   "status.failed": "Ikke lagret",
+  "media.missing":
+    "{count, plural, one {Én mediefil mangler: {name}.} other {{count} mediefiler mangler: {name}.}} Galatsa lette i mappa «{folder}» ved siden av presentasjonsfila. Presentasjonen viser stillbilder der de mangler.",
+  "media.notReached":
+    "Galatsa når ikke mappa «{folder}» med mediefilene til denne presentasjonen. Presentasjonen viser stillbilder der de mangler.",
+  "media.damaged":
+    "{count, plural, one {Denne mediefila i mappa «{folder}» har feil størrelse eller innhold og brukes ikke: {name}.} other {Disse mediefilene i mappa «{folder}» har feil størrelse eller innhold og brukes ikke: {name}.}}",
+  "media.pointOut": "Pek ut mappa",
+  "media.grantAccess": "Gi tilgang til mappa",
+  "media.check": "Kontroller mediene",
+  "media.checked": "Alle mediefilene i mappa er hele.",
 };

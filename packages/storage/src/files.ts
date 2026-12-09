@@ -12,6 +12,7 @@ import {
   type RandomAccessSource,
 } from "@galatsa/format";
 import { StorageError } from "./backend.ts";
+import type { MediaFolder } from "./media-folder.ts";
 
 /** A file opened to be read a piece at a time, never whole. */
 export interface OpenedFile extends RandomAccessSource {
@@ -41,6 +42,13 @@ export interface FileSource {
    * FileSystemFileHandle in a browser); missing where there is none.
    */
   readonly handle?: unknown;
+  /**
+   * The media folder of this name beside the file (docs/adr/0069), or null
+   * if there is none; `create` makes it where it is not there. Missing where
+   * the program has no way to a file's neighbours (a browser: the user
+   * points the folder out).
+   */
+  mediaFolder?(name: string, options?: { create?: boolean }): Promise<MediaFolder | null>;
 }
 
 /** A source opened, or read whole where it cannot be opened. */
