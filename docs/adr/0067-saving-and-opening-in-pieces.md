@@ -101,7 +101,16 @@ The file over 4 GiB was saved and opened, its asset read back outside the app an
 
 The memory comes back to where it was after each step, so nothing of the asset is kept; the highest point during opening is not "a few pieces" in either browser: +164 MB in Chromium and +559 MB in Firefox. The likeliest reason (not proven) is that each 4 MiB piece read for the check is a new `ArrayBuffer`, freed only when the garbage collector runs, which Firefox does later; the save, whose download is not read back, rises by nothing in Firefox, and Chromium's save, which is read back, by +122 MB. A file of 1 GiB held whole would add at least 1 GB.
 
-**The app on macOS and Windows**: the job `measure_files` of `desktop.yml`, below when it has run.
+**The app on GitHub's Linux machine** (job `measure_files` of `desktop.yml`, run 48323567216, debug build, Xvfb):
+
+| Size  | Open   | Save   | Open again | Memory (base → peak) | Notice            |
+| ----- | ------ | ------ | ---------- | -------------------- | ----------------- |
+| 1 GiB | 4.8 s  | 3.6 s  | 3.5 s      | 441 → 534 MiB        | none              |
+| 4 GiB | 13.7 s | 12.1 s | 11.8 s     | 450 → 515 MiB        | `save-large-file` |
+
+Both files were checked outside the app afterwards; the 4 GiB file is 4 294 969 096 bytes, over 4 GiB.
+
+**The app on macOS and Windows**: not measured yet. The run above was cancelled on both before their checks ended, when the full test set was started on the same branch (the workflow lets only one run per branch go on). The job is started again with `gh workflow run desktop.yml --ref <branch> -f measure_files=true` when no other run of `desktop.yml` goes on for the branch.
 
 What this means for the users: every save writes the whole file again, as before, and every opening copies every asset into the store. A presentation with 4 GB of video takes about 15 seconds to save and as long to open on a fast disk, and more on a slow one or a memory stick. That is why media next to the file (F3-09b) is still useful.
 
