@@ -118,13 +118,17 @@ export async function writeDocumentFile(
         for (const id of assetsToWrite(toSnapshot(doc))) {
           if (tried.has(id)) continue;
           tried.add(id);
-          if (options.inFolder?.has(id)) continue;
           options.signal?.throwIfAborted();
-          const asset = await source.get(id, {
-            ...(options.progress ? { progress: options.progress } : {}),
-            ...(options.signal ? { signal: options.signal } : {}),
-          });
-          if (asset !== undefined) gathered.set(id, asset);
+          // One in the folder beside the file is not written into it; its
+          // reduced versions are, so that the file shows its pictures
+          // without the folder (docs/adr/0069).
+          if (!options.inFolder?.has(id)) {
+            const asset = await source.get(id, {
+              ...(options.progress ? { progress: options.progress } : {}),
+              ...(options.signal ? { signal: options.signal } : {}),
+            });
+            if (asset !== undefined) gathered.set(id, asset);
+          }
           const list = await source.previews(id).catch(() => undefined);
           if (list !== undefined && list.length > 0) previews.set(id, list);
         }

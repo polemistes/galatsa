@@ -138,7 +138,7 @@ describe("turning the choice on", () => {
     expect(s.session.status.unsavedToFile).toBe(false);
   });
 
-  it("keeps pictures and fonts in the file: only videos and sounds go beside", async () => {
+  it("puts image files beside too, and keeps their reduced versions in the file", async () => {
     const s = await setUp(1);
     const picture = content(500, 3);
     const image = await s.session.putAsset(blobOf(picture));
@@ -146,7 +146,16 @@ describe("turning the choice on", () => {
       mediaType: "image/png",
       byteLength: picture.length,
       name: "p.png",
+      width: 3000,
+      height: 2000,
     });
+    const reduced = {
+      width: 256,
+      height: 171,
+      mediaType: "image/webp" as const,
+      bytes: new Uint8Array(32).fill(7),
+    };
+    await s.session.putPreviews(image, [reduced]);
     addElement(s.session.doc, {
       type: "test.media/image",
       x: 0,
@@ -155,8 +164,16 @@ describe("turning the choice on", () => {
       data: { asset: image },
     });
     const folder = await turnOn(s);
-    expect(assetsInFile(s.file.bytes!)).toEqual([image]);
-    expect([...folder.files.keys()]).toEqual([mediaFileName(s.ids[0]!, "video/webm")]);
+    expect(assetsInFile(s.file.bytes!)).toEqual([]);
+    expect([...folder.files.keys()].sort()).toEqual(
+      [mediaFileName(s.ids[0]!, "video/webm"), mediaFileName(image, "image/png")].sort(),
+    );
+    // Opened without the folder, the picture is there in its reduced version.
+    expect((await readGalatsaFile(s.file.bytes!)).previews.get(image)).toEqual([reduced]);
+    folder.gone = true;
+    const { session } = await openAt(s, s.place, s.file);
+    expect(session.status.media?.reachable).toBe(false);
+    expect(await session.getPreviews(image)).toEqual([reduced]);
   });
 
   it("does not write the media again at the next save", async () => {

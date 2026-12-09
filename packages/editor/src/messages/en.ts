@@ -609,22 +609,23 @@ export default {
   "assets.media": "Video and sound",
   "assets.media.total":
     "{count, plural, one {# video or sound file} other {# video and sound files}}, {size} in all.",
+  "assets.place": "Where the media files are",
   "assets.media.one": "All in one file",
   "assets.media.one.detail":
-    "Video and sound are in the presentation file. The file is easy to send and move, but every save writes the whole file again.",
-  "assets.media.beside": "Video and sound in a folder beside the file",
+    "Image files, video, sound and fonts are in the presentation file. The file is easy to send and move, but every save writes the whole file again.",
+  "assets.media.beside": "In a folder beside the file",
   "assets.media.beside.detail":
-    "Video and sound are in the folder “{folder}” beside the presentation file. Saving is quick, but the file and the folder must be moved and sent together.",
+    "Image files, video, sound and fonts are in the folder “{folder}” beside the presentation file. The file has the reduced pictures. Saving is quick, but the file and the folder must be moved and sent together.",
   "assets.media.besideNew":
-    "Video and sound go in a folder beside the presentation file. Saving is quick, but the file and the folder must be moved and sent together.",
+    "Image files, video, sound and fonts go in a folder beside the presentation file. The file keeps the reduced pictures. Saving is quick, but the file and the folder must be moved and sent together.",
   "assets.media.browserOnly":
-    "This browser can only save the presentation as one file. In the app, or in Chrome and Edge, video and sound can be kept in a folder beside the file.",
+    "This browser can only save the presentation as one file. In the app, or in Chrome and Edge, the media files can be kept in a folder beside the file.",
   "assets.media.pack": "Pack into one file …",
   "assets.media.small":
     "“Small” in an export makes only images smaller. Video and sound go at full size.",
   "media.packedName": "{name} (one file)",
   "media.offer":
-    "Saving took {seconds} seconds, mostly because of video and sound. Keep video and sound in a folder beside the file? Saving is then quick, but the file and the folder must be moved and sent together.",
+    "Saving took {seconds} seconds. Keep the image files, video, sound and fonts in a folder beside the file? Saving is then quick, but the file and the folder must be moved and sent together.",
   "media.offer.yes": "Keep them in a folder",
   "media.offer.no": "No thanks",
   "media.goOn": "Go on without them",

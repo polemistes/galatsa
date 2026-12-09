@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Media beside the file in a browser (docs/adr/0069): in Chromium, whose
-// File System Access API can pick a folder, the video goes into a folder
+// File System Access API can pick a folder, the video and the image file go
+// into a folder
 // beside the presentation file when the user turns the choice on in "Files
 // in the presentation", and the file is saved without it; opened again,
 // the file asks for access to the folder, and after it the video is there
@@ -77,8 +78,22 @@ async function start(page: Page): Promise<void> {
   const bytes = [...readFileSync(CLIP)];
   await page.evaluate(async (b) => {
     const editor = (window as unknown as W).galatsaDev.app()!.state.editor!;
+    // An image file large enough to have reduced versions (from 384 pixels).
+    const canvas = document.createElement("canvas");
+    canvas.width = 800;
+    canvas.height = 600;
+    const ctx = canvas.getContext("2d")!;
+    // Noise, so that the reduced versions are smaller than the original.
+    const pixels = ctx.createImageData(800, 600);
+    for (let i = 0; i < pixels.data.length; i++)
+      pixels.data[i] = i % 4 === 3 ? 255 : Math.floor(Math.random() * 256);
+    ctx.putImageData(pixels, 0, 0);
+    const png = await new Promise<Blob>((done) =>
+      canvas.toBlob((p) => done(p!), "image/png"),
+    );
     await editor.importFiles([
       new File([new Uint8Array(b)], "clip.webm", { type: "video/webm" }),
+      new File([png], "red.png", { type: "image/png" }),
     ]);
     for (let i = 0; i < 200 && editor.importing; i++)
       await new Promise((done) => setTimeout(done, 50));
@@ -146,8 +161,6 @@ test("in Chromium the video goes into a folder beside the file, is found again w
   await page.evaluate(() =>
     (window as unknown as W).galatsaDev.app()!.state.document!.saveFile(),
   );
-  const one = (await opfs(page, ["Talk.galatsa"]))!;
-  const id = /assets\/(sha256-[0-9a-f]{64})/.exec(one)![1]!;
 
   const box = await openFiles(page);
   await expect(box.locator('[data-id="assets-media-total"]')).toContainText(
@@ -157,9 +170,15 @@ test("in Chromium the video goes into a folder beside the file, is found again w
   await box.locator('[data-action="media-beside"]').check();
   await expect.poll(() => media(page).then((m) => m?.folder)).toBe("Talk media");
   await idle(page);
-  expect(await folderNames(page)).toEqual([`${id}.webm`]);
+  // Both media files go beside; the file keeps the image's reduced versions.
+  const names = await folderNames(page);
+  expect(names).toHaveLength(2);
+  const id = names.find((name) => name.endsWith(".webm"))!.slice(0, -5);
+  const image = names.find((name) => name.endsWith(".png"))!.slice(0, -4);
   const beside = (await opfs(page, ["Talk.galatsa"]))!;
   expect(beside).not.toContain(`assets/${id}`);
+  expect(beside).not.toContain(`assets/${image}`);
+  expect(beside).toContain(`previews/${image}/`);
   expect(beside).toContain('"external"');
   await box.getByRole("button", { name: "Close" }).click();
 
@@ -178,6 +197,7 @@ test("in Chromium the video goes into a folder beside the file, is found again w
   await expect
     .poll(() => opfs(page, ["Talk (one file).galatsa"]).then((s) => s ?? ""))
     .toContain(`assets/${id}`);
+  expect(await opfs(page, ["Talk (one file).galatsa"])).toContain(`assets/${image}`);
   await idle(page);
   expect(await opfs(page, ["Talk.galatsa"])).toBe(beside);
 
@@ -185,8 +205,10 @@ test("in Chromium the video goes into a folder beside the file, is found again w
   await again.locator('[data-action="media-one"]').check();
   await expect.poll(() => media(page)).toBeNull();
   await idle(page);
-  expect(await opfs(page, ["Talk.galatsa"])).toContain(`assets/${id}`);
-  expect(await folderNames(page)).toEqual([`${id}.webm`]);
+  const back = (await opfs(page, ["Talk.galatsa"]))!;
+  expect(back).toContain(`assets/${id}`);
+  expect(back).toContain(`assets/${image}`);
+  expect(await folderNames(page)).toEqual(names);
 });
 
 test("in Firefox the dialog says that the browser saves one file only", async ({

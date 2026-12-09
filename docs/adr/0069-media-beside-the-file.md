@@ -19,7 +19,9 @@ The default name is `<the file's name without .galatsa> media` ("Talk media" bes
 
 ### What goes beside
 
-Only videos and sounds (`video/*`, `audio/*`). Images and fonts stay in the file: they are small next to video, and a file without its folder still shows every picture and every text, with still pictures where a video is missing.
+Every asset the document describes: image files, videos, sounds and fonts, as D20 (the users' decision) says. Their reduced versions (the images' and the videos' still pictures, [0012](0012-images-and-assets.md)) stay in the file, so a file without its folder shows every picture, smaller where only a reduced version is there, and the still picture where a video is missing; the presentation's own fonts fall back to the program's. An asset the document does not describe has no media type to name its file by, and stays in the file.
+
+The first build of this package kept image files and fonts in the file, against D20; found in the package's own review of the plan and changed before it was merged. With it the save was found to leave out the reduced versions of what went into the folder, so a file opened without its folder had no still pictures; now they are written (`beside.test.ts`, "puts image files beside too, and keeps their reduced versions in the file", and `media-beside.spec.ts` checks `previews/` in the file).
 
 ### Writing to the folder (the program, never the page, in the app)
 
@@ -29,7 +31,7 @@ The app's program knows a folder only when the user picked it in the system's fo
 
 ### Opening
 
-Only the folder's list of files and their sizes is looked at. A video plays from the folder through the server; nothing is copied into the store. "Check the media" reads every file through and checks it against its id, with progress and a way to stop it.
+Only the folder's list of files and their sizes is looked at. A video plays from the folder through the server (in Chromium, from the folder's handle); an image file's original or a font is read from the folder when it is needed (a picture larger than its reduced versions, text in an own font); nothing is copied into the store. "Check the media" reads every file through and checks it against its id, with progress and a way to stop it.
 
 ### Saving
 
@@ -41,7 +43,7 @@ Chromium can pick a folder ([`showDirectoryPicker`](https://developer.mozilla.or
 
 ### The offer, and its number
 
-After a save that took 10 seconds or more, where videos and sounds are at least half of the assets' bytes, the program offers once per document to keep them beside the file (Claude's choice). Ten seconds is, by the measurements in 0067, about 3 GB on an SSD (4 GiB took 12 to 15 s) and much less on a memory stick: a wait the user notices at every save. Half: below that, the folder would not make saving much quicker.
+After a save that took 10 seconds or more, of a presentation with media files, the program offers once per document to keep them beside the file (Claude's choice). Ten seconds is, by the measurements in 0067, about 3 GB on an SSD (4 GiB took 12 to 15 s) and much less on a memory stick: a wait the user notices at every save. A save that long is the assets' bytes in practice; the document itself is small next to them.
 
 ### Interface
 

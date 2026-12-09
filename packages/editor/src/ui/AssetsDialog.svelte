@@ -170,7 +170,13 @@
           size: sizeText(mediaTotal, editor.i18n),
         })}
       </p>
-      {#if doc !== null && (canBeside || media !== null)}
+      <p class="detail" data-id="assets-media-small">{t("editor:assets.media.small")}</p>
+    </section>
+  {/if}
+  {#if doc !== null && (list.length > 0 || fontList.length > 0 || media !== null)}
+    <section class="media" data-id="assets-place">
+      <h3>{t("editor:assets.place")}</h3>
+      {#if canBeside || media !== null}
         {#key choices}
           <fieldset disabled={busy}>
             <label>
@@ -230,7 +236,6 @@
           {t("editor:assets.media.browserOnly")}
         </p>
       {/if}
-      <p class="detail" data-id="assets-media-small">{t("editor:assets.media.small")}</p>
     </section>
   {/if}
   {#if fontList.length > 0}

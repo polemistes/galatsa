@@ -1259,7 +1259,7 @@ export class StorageSession {
     let failed = 0;
     for (const id of assetsToWrite(snapshot)) {
       control.signal?.throwIfAborted();
-      // Only videos and sounds go beside; an asset the document does not
+      // Every asset the document describes goes beside; one it does not
       // describe has no media type: in the file.
       if (!goesBeside(snapshot, id)) continue;
       const info = snapshot.assets[id]!;
@@ -2040,17 +2040,17 @@ export class StorageSession {
 /** Where an asset of a stored document and its facts are kept. */
 /** How a save writes the media (docs/adr/0069). */
 /**
- * True for an asset that goes in the media folder: a video or a sound the
- * document describes (docs/adr/0069). Images and fonts stay in the file, so
- * that a file without its folder still shows every picture and text.
+ * True for an asset that goes in the media folder: every one the document
+ * describes, image files, videos, sounds and fonts alike (docs/adr/0069).
+ * Their reduced versions stay in the file, so that a file without its
+ * folder still shows its pictures. One the document does not describe has
+ * no media type to name its file by: it stays in the file.
  */
 export function goesBeside(
-  snapshot: { assets: Record<string, { mediaType: string }> },
+  snapshot: { assets: Record<string, unknown> },
   id: string,
 ): boolean {
-  if (!Object.hasOwn(snapshot.assets, id)) return false;
-  const type = snapshot.assets[id]!.mediaType;
-  return type.startsWith("video/") || type.startsWith("audio/");
+  return Object.hasOwn(snapshot.assets, id);
 }
 
 export interface SaveOptions extends Progress {

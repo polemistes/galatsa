@@ -97,31 +97,21 @@ export interface DocumentState {
 }
 
 /**
- * How long a save takes before the program offers to keep the videos and
- * sounds beside the file (docs/adr/0069): ten seconds, about 3 GB on the
- * SSD of the measurements in docs/adr/0067 (4 GiB took 12 to 15 s), less on
- * a slower disk or a memory stick; a wait the user notices at every save.
+ * How long a save takes before the program offers to keep the media files
+ * beside the file (docs/adr/0069): ten seconds, about 3 GB on the SSD of the
+ * measurements in docs/adr/0067 (4 GiB took 12 to 15 s), less on a slower
+ * disk or a memory stick; a wait the user notices at every save.
  */
 export const MEDIA_OFFER_MS = 10_000;
 
-/** How much of the file the videos and sounds must be for the offer: at least half. */
-export const MEDIA_OFFER_SHARE = 0.5;
-
-/** The bytes of a document's videos and sounds, and of all its assets. */
-export function mediaBytes(session: Pick<StorageSession, "doc">): {
-  media: number;
-  all: number;
-} {
-  let media = 0;
+/** The bytes of all a document's assets. */
+export function assetBytes(session: Pick<StorageSession, "doc">): number {
   let all = 0;
   for (const raw of roots(session.doc).assets.values()) {
-    const info = (raw ?? {}) as { mediaType?: unknown; byteLength?: unknown };
-    const size = typeof info.byteLength === "number" ? info.byteLength : 0;
-    all += size;
-    const type = typeof info.mediaType === "string" ? info.mediaType : "";
-    if (type.startsWith("video/") || type.startsWith("audio/")) media += size;
+    const size = ((raw ?? {}) as { byteLength?: unknown }).byteLength;
+    if (typeof size === "number") all += size;
   }
-  return { media, all };
+  return all;
 }
 
 /** The save status in words: a message key of the editor or the storage layer, and its values. */
@@ -412,7 +402,7 @@ export class EditorDocument {
 
   /**
    * Turns the choice on or off (docs/adr/0069): saves the file with the
-   * videos and sounds in a folder beside it ("beside"), or all in the file
+   * media files in a folder beside it ("beside"), or all in the file
    * ("one"). Where the program cannot reach the file's neighbours (a
    * browser), the user picks the folder first. Without a file, the user
    * chooses one. Null if the user cancelled.
@@ -571,8 +561,8 @@ export class EditorDocument {
     if (this.#mediaOffered || took < MEDIA_OFFER_MS) return;
     if (this.session.status.media !== null) return;
     if (target.mediaFolder === undefined && !canPickMediaFolder()) return;
-    const { media, all } = mediaBytes(this.session);
-    if (all === 0 || media / all < MEDIA_OFFER_SHARE) return;
+    // A long save with no media files would not be quicker with the folder.
+    if (assetBytes(this.session) === 0) return;
     this.#mediaOffered = true;
     this.#set({ mediaOffer: Math.round(took / 1000) });
   }
