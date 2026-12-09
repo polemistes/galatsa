@@ -13,7 +13,30 @@ The plan fixed five rules for a local server; the users were told this might be 
 
 ## Measurements
 
-MEASUREMENTS
+The check `play` in the app (`check.ts`), in a build for the measurement (the feature `measure-play`, never a build for users, with `measure-play.conf.json` adding the scheme and `file:` to `media-src`): the two small test videos (H.264 in MP4, VP8 in WebM) tried each way in a video element asking as CORS, played, drawn into a canvas and read back. "Plays" means loaded, played, and the test video's red and blue read from the canvas (so the canvas is not tainted). Linux: this machine (Arch, WebKitGTK 2.54.4, under Xvfb), 2026-12-09, and GitHub's Ubuntu; Windows (WebView2) and macOS (WKWebView): GitHub, desktop run 48348341123.
+
+| Way                                         | Linux (WebKitGTK)                      | Windows (WebView2)                                       | macOS (WKWebView) |
+| ------------------------------------------- | -------------------------------------- | -------------------------------------------------------- | ----------------- |
+| (b) the server, `http://127.0.0.1:<port>/…` | plays                                  | plays                                                    | MACSERVER         |
+| a Blob URL (as before)                      | plays                                  | plays                                                    | MACBLOB           |
+| the app's own scheme (`galatsa-media`)      | refused (`MEDIA_ERR_SRC_NOT_SUPPORTED`) | plays (`http://galatsa-media.localhost/…`)              | MACSCHEME         |
+| (a) `file://` to the store's file           | refused (`MEDIA_ERR_SRC_NOT_SUPPORTED`) | refused ("Media load rejected by URL safety check")      | MACFILE           |
+
+Each cell holds for both test videos where the engine plays the format at all (GitHub's Ubuntu has no H.264 for GStreamer, [0064](0064-video-and-sound.md); there only the WebM was tried). On Linux the scheme fails as the finding about `isProtocolAllowed` said; the page's origin (`tauri://localhost`) was allowed to load from `http://127.0.0.1` with CORS, so WebKitGTK does not treat it as mixed content.
+
+**A long video to its end** (the plan: another Tauri user saw playing stop half way), played on the canvas as the editor plays it, from the server, with the whole program's memory (all its processes, `memory.rs`) just before Play and at its highest while it played:
+
+| System                         | Video                               | Played to the end | Waits for data | Memory before → highest |
+| ------------------------------ | ----------------------------------- | ----------------- | -------------- | ----------------------- |
+| Linux, this machine (Xvfb)     | VP8 1080p, 50 s, 250 MB             | yes               | 0              | 429 → 445 MiB           |
+| Linux, this machine (Xvfb)     | VP8 1080p, 200 s, 1 GB              | yes               | 0              | 581 → 649 MiB           |
+| Linux, GitHub's Ubuntu (Xvfb)  | VP8 1080p, 240 s, 241 MB            | yes               | 0              | 757 → 864 MiB           |
+| Windows, GitHub's              | H.264 1080p, 240 s, 240 MB          | yes               | 1              | 480 → 1018 MiB          |
+| macOS, GitHub's                | H.264 1080p, 240 s, 240 MB          | MACLONG           |                |                         |
+
+The same two videos on this machine played as before, from a Blob built in the page (`GALATSA_CHECK_VALUE=blob`): 250 MB 921 → 1386 MiB, 1 GB 2349 → 2388 MiB (the Blob is built when the video is first drawn, before the first sample). So the 1 GB video took about 1.7 GB less from the disk than from a Blob, and the rise while playing from the disk does not follow the file's size (+16 MiB for 250 MB, +68 MiB for 1 GB): it is the player's and the decoder's. WINBLOB
+
+The large video files are made by FFmpeg (the lines are in `.github/workflows/desktop.yml` and, for the 1 GB one, `tests/e2e/media-measure.spec.ts`), put into a presentation by `bench/src/large-file.ts make-video`, and the presentation opened, so the video is in the store as a user's would be.
 
 ## Decision
 
@@ -48,7 +71,7 @@ The storage backend may offer `playFrom(key, mediaType)` (`backend.ts`), which g
 
 - **A local port.** While a video or a sound is shown, the program listens on a port of 127.0.0.1. Other programs on the same machine can connect; without a registered key they get only `404`, and a web page elsewhere cannot use the address through a name of its own (the Host rule). The users were told (the plan).
 - **Security-critical code we maintain ourselves.** The server is about 400 lines of our own on `std::net`, with a test for each rule; a change to it needs the same care as the store.
-- **Playing that stopped half way**, reported by another Tauri user with a local server (cause unknown, the plan): a long video was played to its end on each system (above); LONGRESULT
+- **Playing that stopped half way**, reported by another Tauri user with a local server (cause unknown, the plan): a long video was played to its end on Linux and Windows (above), without stopping; one wait for data on Windows. Not seen here does not mean it cannot happen: a video that stops gives the player's error and the still picture (0064), never a blank.
 - **The policy names any port of 127.0.0.1** (`http://127.0.0.1:*`) in `media-src`, since the port is chosen at each start. Only media elements may load from there; another program's server on the machine could be played from, but not read by a script.
 - **The share copy in the app** (`share-copy`) still holds the originals as Blobs in the page's memory while it writes (0067, "Known limitations"): it writes through `ExportOutput.writeBlob`, which takes a Blob. An address is not a Blob. Letting the program copy them from the store, as saving does, is a later step.
 - **(c) was not measured.** Tauri 2.13.0 was 11 days old (the two-week rule, L7, Claude's own habit), the server held everywhere, and D19 makes (c) the fallback only. Not measured either: (a) and the app's own scheme on Windows and macOS beyond whether they load (above).
