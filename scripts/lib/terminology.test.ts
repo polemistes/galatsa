@@ -75,6 +75,23 @@ const OLD_EN = words([
 const SLIDE_NB = /(?<!\p{L})bilde(?!fil)\p{L}*/iu;
 const IMAGE_EN = words(["image", "images"]);
 
+/**
+ * Norwegian nouns that may take the a-ending, in their en-ending form, also
+ * at the end of a compound ("bildefilen", "verktøylinjen"): the interface
+ * writes "fila", "lista", "ramma" (docs/terminology.md).
+ */
+const EN_ENDINGS =
+  /(?<!\p{L})\p{L}*(?:filen|listen|klokken|mappen|linjen|rammen|tavlen|maskinen|formen|skriften|tegningen|lagringen|åpningen|innsettingen|avspillingen|endringen|meldingen|tiden)(?!\p{L})/giu;
+/** Words that end so and are no such noun ("profilen": a masculine noun). */
+const ALLOWED_EN_ENDINGS = [/profilen$/iu];
+
+/** The en-endings of `text` where the interface writes the a-ending. */
+function enEndings(text: string): string[] {
+  return [...text.matchAll(EN_ENDINGS)]
+    .map((match) => match[0])
+    .filter((word) => !ALLOWED_EN_ENDINGS.some((allowed) => allowed.test(word)));
+}
+
 /** The English word for "utsnitt", which the users may change (docs/terminology.md). */
 const AREA = /(?<!\p{L})[Aa]rea(?!\p{L})/gu;
 
@@ -110,6 +127,14 @@ describe("the words of the interface", () => {
           found.push(`${folder}/nb.ts ${key}: ${norwegian}`);
       }
     }
+    expect(found).toEqual([]);
+  });
+
+  it("give Norwegian nouns the a-ending: fila, lista, ramma", async () => {
+    const found: string[] = [];
+    for (const { folder, nb } of await catalogs())
+      for (const [key, text] of Object.entries(nb))
+        if (enEndings(text).length > 0) found.push(`${folder}/nb.ts ${key}: ${text}`);
     expect(found).toEqual([]);
   });
 
@@ -153,6 +178,13 @@ describe("the words of the interface", () => {
     expect(SLIDE_NB.test("Bildet mangler")).toBe(true);
     expect(SLIDE_NB.test("bildets navn")).toBe(true);
     expect(SLIDE_NB.test("Bakgrunnsbilde")).toBe(false);
+    expect(enEndings("Lagre bildefilen i mappen")).toEqual(["bildefilen", "mappen"]);
+    expect(enEndings("Fjern rammen og verktøylinjen")).toEqual([
+      "rammen",
+      "verktøylinjen",
+    ]);
+    expect(enEndings("Lagre bildefila i mappa ved siden av")).toEqual([]);
+    expect(enEndings("Profilen")).toEqual([]);
     expect(
       withoutComments('// area\nconst AREA = "area"; /* area */').match(AREA),
     ).toHaveLength(1);
