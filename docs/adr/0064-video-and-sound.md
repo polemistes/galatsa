@@ -123,7 +123,7 @@ Quick mode: insert (the importer), play and pause, end playing, and when it star
 
 ## Known limitations
 
-- **A video is in memory at least twice** (the session's bytes and the playing `Blob`), more while it comes in: a file of 250 MB took about 1.1 GB more in both browsers. The users have said it is not to be (D15) and that the storage may change; Claude's proposal, which waits for their word, is a package of its own (F3-09c): the session keeps assets as `Blob`s (which the browser may keep on disk), playing uses the same `Blob`, and the import limit of 256 MiB is looked at again. Files over 256 MiB cannot be imported (the import limit of [0012](0012-images-and-assets.md)); large videos beside the file are F3-09b.
+- **A video is in memory at least twice** (the session's bytes and the playing `Blob`), more while it comes in: a file of 250 MB took about 1.1 GB more in both browsers. The users have said it is not to be (D15). Solved by [0065](0065-assets-as-blobs.md) (interface 2.0): the session holds the store's `Blob`, playing uses it, and there is no import limit; a file of 1 GB raises the memory by what the player needs, as much for 250 MB as for 1 GB. Large videos beside the file are F3-09b.
 - **Two people changing the trim at the same time**: one of start and end is kept (one plain value, as the plan fixed).
 - **The stored still picture is from moment 0**, whatever `poster` says (above).
 - **Firefox draws a playing video 25 times a second** for a video of 30 (measured above).
