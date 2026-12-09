@@ -104,7 +104,7 @@ The users said on 2026-12-09 not to stop and ask (A33); these were chosen withou
 
 - **Changes to `packages/storage` beyond the text:** `digestBlob` is exported for the measuring page; the IndexedDB backend now reports a failed request's own error (before, the transaction's, which WebKit had not set at that moment, so the cause was lost); and a `Blob` the browser will not store is tried as bytes on any failure but a full store, not only on the errors known by name.
 - **The contract's handle after removal:** Chromium and Firefox still read a handle whose key was removed; WebKit gives `NotFoundError`. The contract now asks that such a handle gives the content or fails, never other bytes.
-- **Saving as a file reads each asset whole**, because the file writer takes bytes and the format is part 2's. Rule 2 holds everywhere else.
+- **Saving as a file reads each asset whole**, because the file writer takes bytes and the format is part 2's. Rule 2 holds everywhere else. (Solved by [0067](0067-saving-and-opening-in-pieces.md): saving and opening go a piece at a time.)
 - **The test of fifty versions' room** (`versions.test.ts`) got a time limit of 30 s: alone it takes 1.4 s (1.2 s before), but more than 5 s when every test file runs at once. It measures room, not time.
 
 ## Known limitations
