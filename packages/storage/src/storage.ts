@@ -944,9 +944,11 @@ export class DocumentStorage implements PresentationLibrary {
     } catch (error) {
       // An opening that was stopped, or whose assets the store did not take:
       // nothing of it stays.
-      await this.backend
-        .remove(await this.backend.list(keys.slot(slot)))
-        .catch(() => undefined);
+      try {
+        await this.backend.remove(await this.backend.list(keys.slot(slot)));
+      } catch {
+        // A store that fails: the next start removes it (`recoverable`).
+      }
       opening?.release();
       if (isAbort(error))
         return { problem: notice("open-cancelled", { name: fileName ?? "" }) };
