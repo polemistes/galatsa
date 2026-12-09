@@ -142,9 +142,7 @@ async function writePlan(
   return written;
 }
 
-async function fileSource(
-  path: string,
-): Promise<{
+async function fileSource(path: string): Promise<{
   source: RandomAccessSource;
   close: () => Promise<void>;
   reads: () => number;
