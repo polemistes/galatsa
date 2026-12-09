@@ -41,10 +41,10 @@ const bytesOf = (value: unknown): Uint8Array =>
 
 /**
  * How many bytes one call carries when an asset is read or written a piece
- * at a time (docs/adr/0006, section 4.4: chosen from the measurement of
- * calls of 1, 4 and 8 MiB there).
+ * at a time: of calls of 1, 4 and 8 MiB, 8 were the fastest each way on
+ * Linux, Windows and macOS (docs/adr/0065, "Measurements").
  */
-export const DESKTOP_PIECE_BYTES = 4 * 1024 * 1024;
+export const DESKTOP_PIECE_BYTES = 8 * 1024 * 1024;
 
 /** The store in the app's library folder (docs/adr/0006, section 3). */
 export function desktopBackend(): StorageBackend {

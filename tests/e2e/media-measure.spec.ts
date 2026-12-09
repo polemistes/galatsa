@@ -269,15 +269,15 @@ test.describe("measurements of videos (MEDIA_MEASURE_DIR)", () => {
       };
       const session = dev.galatsaDev.app().state.document!.session;
       const editor = dev.galatsaDev.editor() as {
-        live: {
-          ids(): Iterable<string>;
-          get(id: string): { type: string; data?: { asset?: string } } | undefined;
+        live: { ids(): Iterable<string> };
+        scene: {
+          element(id: string): { type: string; data: Record<string, unknown> } | undefined;
         };
       };
       const id = [...editor.live.ids()].find(
-        (i) => editor.live.get(i)?.type === "galatsa.media/video",
+        (i) => editor.scene.element(i)?.type === "galatsa.media/video",
       )!;
-      const asset = String(editor.live.get(id)!.data!.asset);
+      const asset = String(editor.scene.element(id)!.data["asset"]);
       return {
         slot: session.slot,
         stored: session.isStored(asset),

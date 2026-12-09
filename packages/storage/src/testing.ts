@@ -189,10 +189,12 @@ async function checkBlobContract(
   const handle = await backend.readBlob(k("blob"));
   await backend.remove([k("blob")]);
   if ((await backend.readBlob(k("blob"))) !== undefined) fail("remove removes a Blob");
-  if (backend.blobHandles && handle !== undefined) {
-    // A handle read before the key was removed still reads (the browsers keep
-    // a stored Blob's file while a page holds it).
-    if (!same(await blobBytes(handle), content))
-      fail("a handle read before its key was removed still reads");
+  if (handle !== undefined) {
+    // A handle read before the key was removed gives the content or fails;
+    // never other bytes. (Chromium and Firefox keep a stored Blob's file
+    // while a page holds it; WebKit does not.)
+    const after = await blobBytes(handle).catch(() => null);
+    if (after !== null && !same(after, content))
+      fail("a handle read before its key was removed gives its content or fails");
   }
 }

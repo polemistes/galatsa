@@ -72,6 +72,7 @@ test.describe("a large file in the browser's store (STORAGE_MEASURE_FILE)", () =
           () => true,
           (error: unknown) => String(error),
         );
+        figures["probe"] = await call(page, "blobProbe");
         await settle(page);
         figures["base"] = mb();
         await page.evaluate(() => {
@@ -122,8 +123,13 @@ test.describe("a large file in the browser's store (STORAGE_MEASURE_FILE)", () =
         const page = await (await browser.newContext()).newPage();
         await load(page);
         await call(page, "reset");
+        figures["withoutProfileProbe"] = await call(page, "blobProbe");
         const result = await call<Record<string, boolean>>(page, "blobAssets", 9_000_000);
         figures["withoutProfile"] = result;
+        figures["withoutProfileContract"] = await call(page, "contract").then(
+          () => true,
+          (error: unknown) => String(error),
+        );
       } finally {
         await browser.close();
       }

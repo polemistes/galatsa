@@ -465,6 +465,60 @@ const api = {
     return { id: digest.id, ms: performance.now() - started };
   },
 
+  /**
+   * What this browser does with a Blob put into IndexedDB: through the
+   * backend, and as it is, with the errors it gives (WebKit without a
+   * profile on the disk refuses Blobs).
+   */
+  async blobProbe() {
+    const name = "galatsa-blob-probe";
+    const out: Record<string, unknown> = {};
+    const said = (error: unknown) =>
+      error === null || error === undefined
+        ? null
+        : `${(error as Error).name}: ${(error as Error).message}`;
+    const b = await indexedDbBackend({ name });
+    try {
+      out["created"] = await b.createBlob("probe", new Blob([pattern(100_000, 3)]));
+      const back = await b.read("probe");
+      out["same"] = back !== undefined && same(back, pattern(100_000, 3));
+    } catch (error) {
+      out["error"] = said(error);
+      out["cause"] = said((error as { cause?: unknown }).cause);
+    } finally {
+      b.close?.();
+      await deleteDatabase(name);
+    }
+    out["raw"] = await new Promise<string>((resolve) => {
+      const open = indexedDB.open(`${name}-raw`);
+      open.onupgradeneeded = () => open.result.createObjectStore("s");
+      open.onerror = () => resolve(`open: ${said(open.error)}`);
+      open.onsuccess = () => {
+        const db = open.result;
+        const t = db.transaction("s", "readwrite");
+        let put: IDBRequest;
+        try {
+          put = t.objectStore("s").put(new Blob([new Uint8Array(10)]), "k");
+        } catch (error) {
+          db.close();
+          resolve(`put threw ${said(error)}`);
+          return;
+        }
+        put.onerror = (event) => event.preventDefault();
+        t.oncomplete = () => {
+          db.close();
+          resolve("stored");
+        };
+        t.onabort = () => {
+          db.close();
+          resolve(`aborted: request ${said(put.error)}; transaction ${said(t.error)}`);
+        };
+      };
+    });
+    await deleteDatabase(`${name}-raw`);
+    return out;
+  },
+
   /** The checkpoint worker builds the same file as this thread. */
   async worker() {
     const worker = new Worker(new URL("./storage-worker.ts", import.meta.url), {
