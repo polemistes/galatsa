@@ -49,6 +49,7 @@ export type NoticeCode =
   | "save-out-of-memory"
   | "save-cancelled"
   | "save-file-system-limit"
+  | "save-store-no-answer"
   | "save-large-file"
   // Versions.
   | "version-unreadable"
@@ -102,6 +103,7 @@ const SEVERITY: Record<NoticeCode, Severity> = {
   "save-out-of-memory": "error",
   "save-cancelled": "info",
   "save-file-system-limit": "error",
+  "save-store-no-answer": "error",
   "save-large-file": "info",
   "version-unreadable": "error",
   "version-not-saved": "error",

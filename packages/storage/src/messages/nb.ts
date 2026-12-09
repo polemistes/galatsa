@@ -72,6 +72,8 @@ export default {
     "Lagringa av «{name}» ble avbrutt. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa.",
   "notice.save-file-system-limit":
     "«{name}» kunne ikke lagres der: fila er 4 GB eller større, og filsystemet der tar ikke så store filer. Minnepinner og minnekort er ofte formatert som FAT32, som tar filer opptil 4 GB. Fila du hadde, er uendret. Lagre et annet sted, for eksempel på maskinas egen disk.",
+  "notice.save-store-no-answer":
+    "Fila ble ikke lagret, fordi lageret i Galatsa ikke svarte i tide da «{name}» skulle hentes. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa. Prøv å lagre igjen om litt.",
   "notice.save-large-file":
     "«{name}» er 4 GB eller større. Minnepinner og minnekort formatert som FAT32 tar ikke så store filer. Skal du flytte den på en minnepinne, må pinnen være formatert som exFAT eller NTFS.",
   "notice.version-unreadable":

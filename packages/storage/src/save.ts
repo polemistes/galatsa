@@ -22,6 +22,7 @@ import { StorageError, type StorageBackend } from "./backend.ts";
 import {
   AssetChangedError,
   FileSystemLimitError,
+  StoreNoAnswerError,
   WriteCheckError,
   isAbort,
   type FileTarget,
@@ -43,8 +44,15 @@ export interface FileAsset {
 
 /** Where the assets of a document being saved come from. */
 export interface AssetsForFile {
-  /** The asset for the file, or undefined if it cannot be had (it is left out). */
-  get(id: AssetId): Promise<FileAsset | undefined>;
+  /**
+   * The asset for the file, or undefined if the store says it does not have
+   * it, or has only a damaged copy (it is left out and named). A copy that
+   * has to be checked first is checked however long that takes, reporting
+   * to `control` and stopped by it. Rejects with StoreNoAnswerError when the
+   * store does not answer in time and there is no other handle (the save
+   * then fails, and the old file stays).
+   */
+  get(id: AssetId, control: Progress): Promise<FileAsset | undefined>;
   /**
    * Its content in the file was not what was checked: the copy it came from
    * is checked again, and removed if damaged. True if it was (the file is
@@ -101,7 +109,10 @@ export async function writeDocumentFile(
           if (tried.has(id)) continue;
           tried.add(id);
           options.signal?.throwIfAborted();
-          const asset = await source.get(id);
+          const asset = await source.get(id, {
+            ...(options.progress ? { progress: options.progress } : {}),
+            ...(options.signal ? { signal: options.signal } : {}),
+          });
           if (asset !== undefined) gathered.set(id, asset);
           const list = await source.previews(id).catch(() => undefined);
           if (list !== undefined && list.length > 0) previews.set(id, list);
@@ -117,7 +128,17 @@ export async function writeDocumentFile(
         break;
       }
     } catch (error) {
-      if (isAbort(error)) return { ok: false, problem: notice("save-cancelled") };
+      if (isAbort(error))
+        return { ok: false, problem: notice("save-cancelled", { name: target.name }) };
+      if (error instanceof StoreNoAnswerError)
+        return {
+          ok: false,
+          problem: notice(
+            "save-store-no-answer",
+            { name: assetName(toSnapshot(doc), error.id) },
+            error,
+          ),
+        };
       return { ok: false, problem: saveProblem(error, target.name, download) };
     }
     const parts = partsOf(planned.plan, gathered);
@@ -174,18 +195,28 @@ function partsOf(
 
 /**
  * An asset in the store, for a file: its facts if its copy has been checked
- * against its id (kept beside it), or checked now, a piece at a time; a copy
- * that fails is removed. Undefined if the store has none (or a damaged one).
- * Rejects if the store fails.
+ * against its id (kept beside it; `known`, where the caller read them), or
+ * checked now, a piece at a time, reporting the bytes checked of the copy's
+ * size to `control` and stopped by it; a copy that fails is removed.
+ * Undefined if the store has none (or a damaged one). Rejects if the store
+ * fails, and with an "AbortError" when stopped.
  */
 export async function storedForFile(
   backend: StorageBackend,
   keys: AssetKeys,
   id: AssetId,
+  control: Progress = {},
+  known?: AssetFacts | null,
 ): Promise<FileAsset | undefined> {
-  let facts = await checkedFacts(backend, keys);
+  let facts = known === undefined ? await checkedFacts(backend, keys) : known;
   if (facts === null) {
-    const checked = await checkStored(backend, keys, id);
+    const size = await backend.size(keys.asset);
+    if (size === undefined) return undefined;
+    let done = 0;
+    const checked = await checkStored(backend, keys, id, {
+      ...(control.signal ? { signal: control.signal } : {}),
+      progress: (bytes) => control.progress?.((done += bytes), size),
+    });
     if (checked === "damaged" || checked === "missing") return undefined;
     facts = checked;
   }
@@ -199,6 +230,12 @@ export async function storedForFile(
       return blob;
     },
   };
+}
+
+/** An asset's name as the document gives it, or the start of its id. */
+function assetName(snapshot: DocumentSnapshot, id: AssetId): string {
+  const name = snapshot.assets[id]?.name;
+  return name !== undefined && name !== "" ? name : id.slice(0, 15);
 }
 
 /**

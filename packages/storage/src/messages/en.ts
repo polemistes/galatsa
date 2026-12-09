@@ -72,6 +72,8 @@ export default {
     "Saving “{name}” was cancelled. The file you had is unchanged, and your work is kept in Galatsa.",
   "notice.save-file-system-limit":
     "“{name}” could not be saved there: the file is 4 GB or larger, and the file system there does not take files that large. USB sticks and memory cards are often formatted as FAT32, which takes files up to 4 GB. The file you had is unchanged. Save it somewhere else, for example on the computer's own disk.",
+  "notice.save-store-no-answer":
+    "The file was not saved, because Galatsa's store did not answer in time when “{name}” was to be fetched. The file you had is unchanged, and your work is kept in Galatsa. Try saving again in a little while.",
   "notice.save-large-file":
     "“{name}” is 4 GB or larger. USB sticks and memory cards formatted as FAT32 do not take files that large. To move it on a USB stick, the stick must be formatted as exFAT or NTFS.",
   "notice.version-unreadable":

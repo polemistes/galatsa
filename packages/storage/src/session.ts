@@ -24,7 +24,7 @@ import {
   storePreviews,
   storedPreviewFacts,
 } from "./previews.ts";
-import { checkStored, storeAsset, type AssetKeys } from "./assets.ts";
+import { checkStored, checkedFacts, storeAsset, type AssetKeys } from "./assets.ts";
 import { StorageError, type StorageBackend } from "./backend.ts";
 import { digestBlob } from "./digest.ts";
 import {
@@ -41,7 +41,7 @@ import type {
   Liveness,
   Scheduler,
 } from "./environment.ts";
-import type { FileTarget, Progress } from "./files.ts";
+import { StoreNoAnswerError, isAbort, type FileTarget, type Progress } from "./files.ts";
 import {
   storedForFile,
   writeDocumentFile,
@@ -180,6 +180,8 @@ export type CloseResult =
   { ok: true; closed: true } | { ok: false; closed: boolean; problem: Notice };
 
 const TIMED_OUT = Symbol("timed out");
+/** A store that answered with an error. */
+const FAILED = Symbol("failed");
 
 /** What a session gets from the storage that opened it. */
 export interface SessionContext {
@@ -553,11 +555,19 @@ export class StorageSession {
   /**
    * An asset for a file (docs/adr/0067): one the session holds, read through
    * for its id and CRC-32; else the store's copy with its facts, checked
-   * against its id where that is not known yet; else, where the store does
-   * not answer in time (`wait`) or has lost it, a handle the session kept.
-   * Undefined if none can be had, or the only one is damaged.
+   * against its id where that is not known yet. The time limit (`wait`)
+   * applies only to the store's small answers (the facts, a handle), never to
+   * a check, which reads the whole copy and takes as long as it takes, with
+   * progress and Cancel. Where the store does not answer in time, a handle
+   * the session kept; without one, StoreNoAnswerError (the save fails, the
+   * old file stays). Undefined where the store says it has none, or only a
+   * damaged one, and no kept handle is whole: the asset is left out.
    */
-  async #assetForFile(id: AssetId, wait: number): Promise<FileAsset | undefined> {
+  async #assetForFile(
+    id: AssetId,
+    wait: number,
+    control: Progress,
+  ): Promise<FileAsset | undefined> {
     const held = this.#unstored.get(id);
     if (held !== undefined) {
       const digest = await digestBlob(held).catch(() => null);
@@ -569,25 +579,43 @@ export class StorageSession {
     }
     const backend = this.#ctx.backend;
     const where = assetKeys(this.slot, id);
-    const stored = await this.#within(storedForFile(backend, where, id), wait).catch(
-      () => undefined,
+    const known = await this.#within(checkedFacts(backend, where), wait).catch(
+      (): typeof FAILED => FAILED,
     );
-    if (stored !== undefined && stored !== TIMED_OUT) {
-      return {
-        ...stored,
-        // The store's handle, fresh; the one kept where the store does not
-        // answer by then.
-        blob: async () => {
-          const fresh = await this.#within(backend.readBlob(where.asset), wait).catch(
-            () => undefined,
-          );
-          if (fresh instanceof Blob) return fresh;
-          const kept = this.#handles.get(id);
-          if (kept !== undefined) return kept;
-          return stored.blob();
-        },
-      };
+    if (known === TIMED_OUT) {
+      const kept = await this.#keptForFile(id);
+      if (kept === undefined) throw new StoreNoAnswerError(id);
+      return kept;
     }
+    let stored: FileAsset | undefined;
+    if (known !== FAILED) {
+      try {
+        stored = await storedForFile(backend, where, id, control, known);
+      } catch (error) {
+        if (isAbort(error)) throw error;
+        // The store failed: as if it had lost it (docs/adr/0006 section 6).
+      }
+    }
+    if (stored === undefined) return this.#keptForFile(id);
+    const fromStore = stored;
+    return {
+      ...fromStore,
+      // The store's handle, fresh; the one kept where the store does not
+      // answer by then.
+      blob: async () => {
+        const fresh = await this.#within(backend.readBlob(where.asset), wait).catch(
+          () => undefined,
+        );
+        if (fresh instanceof Blob) return fresh;
+        const kept = this.#handles.get(id);
+        if (kept !== undefined) return kept;
+        return fromStore.blob();
+      },
+    };
+  }
+
+  /** A handle this session kept, read through for its id; undefined if none, or not whole. */
+  async #keptForFile(id: AssetId): Promise<FileAsset | undefined> {
     const kept = this.#handles.get(id);
     if (kept === undefined) return undefined;
     const digest = await digestBlob(kept).catch(() => null);
@@ -601,7 +629,7 @@ export class StorageSession {
   /** The assets of this session for a file. */
   #assetsForFile(wait: number): AssetsForFile {
     return {
-      get: (id) => this.#assetForFile(id, wait),
+      get: (id, control) => this.#assetForFile(id, wait, control),
       damaged: async (id) => {
         this.#handles.delete(id);
         if (this.#unstored.delete(id)) return true;

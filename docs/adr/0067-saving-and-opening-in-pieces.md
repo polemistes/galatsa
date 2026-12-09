@@ -29,7 +29,11 @@ The package's rules (the plan, F3-09c) apply; the ones this part leans on: one p
 
 **Saving over the file it was opened from** (the package's trap): no part of the plan is a slice of the user's file. In the browser the assets are slices of the store's handles; in the app the program copies them from the store. Opening copies every asset into the store first (below), so the plan never needs the file it replaces.
 
-**The time limit** (`storeWait`, 0006 section 6) applies to getting each asset's facts and handle from the store, not to writing the file, which takes as long as it takes.
+**The time limit** (`storeWait`, 0006 section 6) applies to the store's small answers about each asset (its facts and its size, a handle), not to writing the file, and not to checking a copy against its id, both of which take as long as they take. An asset whose facts are not kept beside it (stored by a version before 0065, or its record damaged) is checked when it is first saved to a file: the whole copy is read, which for a large video takes longer than any time limit, so the check runs without one, reporting its progress (the bytes checked of the copy's size) and stopped by Cancel. Three answers are kept apart (`#assetForFile`, `session.ts`):
+
+- **The store says it has no copy, or only a damaged one** (or fails with an error): the asset is left out and named (`save-assets-left-out`), as rule 5 says, unless the session holds a handle to it that is whole.
+- **The store does not answer in time** about the asset, and the session holds no handle to it: the save fails with `save-store-no-answer`, which names the asset and says that the file you had is unchanged; nothing is written. A file is never written without an asset only because the store was busy (in IndexedDB everything is in one object store, so a read waits behind a large write). Claude's choice (A33): failing keeps the old file, which may hold the only other copy; the user can save again a moment later.
+- **It answers**: the copy is written, a piece at a time.
 
 **`fileHash`** (which tells a file opened again, 0006) is the SHA-256 of the file without its assets' content (`skeletonHash` of the plan's bytes; `fileSkeletonHash` of a file read from the disk, the assets' ranges left out). The directory names each asset by its content and holds its CRC-32, so two files with the same bytes outside the assets hold the same presentation. A slot made before has the hash of the whole file; its file is opened once more as a new slot, which is harmless.
 

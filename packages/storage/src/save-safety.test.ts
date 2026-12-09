@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What keeps a save to a file from losing work (docs/adr/0067): a store that
+// is slow, or does not answer, never makes an asset fall out of the file; a
+// copy in the store that changed never reaches the user's file; a change
+// from another tab during a save never counts as saved; a download is
+// checked as the file is; and opening the same file again only goes to its
+// stored copy when that copy has every asset.
+
+import type { AssetId } from "@galatsa/core";
+import { addAsset, addElement } from "@galatsa/core/ydoc";
+import { readGalatsaFile } from "@galatsa/format";
+import { describe, expect, it } from "vitest";
+import { CHUNK_BYTES } from "./digest.ts";
+import { memoryFile } from "./files.ts";
+import { DEFAULT_TIMING, assetKeys, type StorageSession } from "./session.ts";
+import { addBox, blobOf, machine, program, settle } from "./test-helpers.ts";
+
+function content(length: number, seed: number): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(length);
+  let x = seed >>> 0 || 1;
+  for (let i = 0; i < length; i++) {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    out[i] = x & 0xff;
+  }
+  return out;
+}
+
+function show(session: StorageSession, id: AssetId, length: number, name: string): void {
+  addAsset(session.doc, id, { mediaType: "video/webm", byteLength: length, name });
+  addElement(session.doc, {
+    type: "test.media/video",
+    x: 0,
+    y: 0,
+    size: { w: 10, h: 10 },
+    data: { asset: id },
+  });
+}
+
+/** A document with two assets, one of them in several pieces. */
+async function withAssets(session: StorageSession): Promise<AssetId[]> {
+  const ids: AssetId[] = [];
+  for (const [bytes, name] of [
+    [content(2 * CHUNK_BYTES + 1000, 3), "big.webm"],
+    [content(5000, 4), "small.webm"],
+  ] as const) {
+    const id = await session.putAsset(blobOf(bytes));
+    show(session, id, bytes.length, name);
+    ids.push(id);
+  }
+  addBox(session.doc, 0, 0);
+  return ids;
+}
+
+/**
+ * A stored document whose assets have no facts beside them (stored before
+ * they were kept), opened by a program that has asked for none of them, so
+ * its session holds no handle.
+ */
+async function slotWithoutFacts() {
+  const m = machine();
+  const first = (await program(m).storage.create({ title: "Old" }))!;
+  const ids = await withAssets(first);
+  const slot = first.slot;
+  await first.close();
+  for (const id of ids) m.store.data.delete(assetKeys(slot, id).facts);
+  const p = program(m);
+  const opened = await p.storage.open(slot);
+  if (!opened.ok) throw new Error("not opened");
+  return { m, p, session: opened.session, ids };
+}
+
+describe("a store that is slow or does not answer", { timeout: 60_000 }, () => {
+  it("checks an asset whose facts are not kept however long the check takes", async () => {
+    const { m, p, session, ids } = await slotWithoutFacts();
+    const file = memoryFile("old.galatsa");
+    // Every piece of the check takes longer than the time limit.
+    m.store.beforeOperation = async (operation) => {
+      if (operation === "readRange") await p.scheduler.advance(DEFAULT_TIMING.storeWait);
+    };
+    let reported = 0;
+    const result = await session.saveToFile(file, { progress: () => reported++ });
+    m.store.beforeOperation = null;
+    expect(result.ok && result.notices.map((n) => n.code)).toEqual([]);
+    const read = await readGalatsaFile(file.bytes!);
+    expect(new Set(read.assets.keys())).toEqual(new Set(ids));
+    expect(reported).toBeGreaterThan(0);
+    await session.close();
+  });
+
+  it("stops the check of an asset when the save is cancelled", async () => {
+    const { m, session } = await slotWithoutFacts();
+    const file = memoryFile("old.galatsa", new Uint8Array([1, 2, 3]));
+    const controller = new AbortController();
+    m.store.beforeOperation = async (operation) => {
+      if (operation === "readRange") controller.abort();
+    };
+    const result = await session.saveToFile(file, { signal: controller.signal });
+    m.store.beforeOperation = null;
+    expect(!result.ok && result.problem.code).toBe("save-cancelled");
+    expect([...file.bytes!]).toEqual([1, 2, 3]);
+    await session.close();
+  });
+
+  it("fails the save, and leaves the old file, when the store does not answer for an asset", async () => {
+    const { m, p, session } = await slotWithoutFacts();
+    const file = memoryFile("old.galatsa", new Uint8Array([1, 2, 3]));
+    // The store does not answer about the assets in time.
+    let hold = true;
+    m.store.beforeOperation = async (_operation, key) => {
+      if (hold && key.includes("/af/"))
+        await p.scheduler.advance(DEFAULT_TIMING.storeWait + 1);
+    };
+    const result = await session.saveToFile(file);
+    hold = false;
+    m.store.beforeOperation = null;
+    expect(!result.ok && result.problem.code).toBe("save-store-no-answer");
+    expect(!result.ok && result.problem.values?.["name"]).toMatch(/\.webm$/);
+    expect([...file.bytes!]).toEqual([1, 2, 3]);
+    // Once it answers, the save goes through with every asset.
+    const again = await session.saveToFile(file);
+    expect(again.ok && again.notices).toEqual([]);
+    await settle();
+    await session.close();
+  });
+});

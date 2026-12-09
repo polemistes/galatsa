@@ -118,6 +118,21 @@ export class AssetChangedError extends Error {
   }
 }
 
+/**
+ * The store did not answer in time when asked for an asset, and there is no
+ * other handle to it: the file cannot be written with it. Not the same as an
+ * asset the store says it does not have (that one is left out and named).
+ */
+export class StoreNoAnswerError extends Error {
+  readonly id: AssetId;
+
+  constructor(id: AssetId) {
+    super(`The store did not answer in time for ${id}`);
+    this.name = "StoreNoAnswerError";
+    this.id = id;
+  }
+}
+
 /** What was written reads back differently. */
 export class WriteCheckError extends Error {
   constructor(detail: string) {

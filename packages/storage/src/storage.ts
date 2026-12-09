@@ -750,8 +750,11 @@ export class DocumentStorage implements PresentationLibrary {
         loaded.doc,
         target,
         {
-          get: (id) =>
-            storedForFile(backend, assetKeys(slot, id), id).catch(() => undefined),
+          get: (id, check) =>
+            storedForFile(backend, assetKeys(slot, id), id, check).catch((error) => {
+              if (isAbort(error)) throw error;
+              return undefined;
+            }),
           damaged: async (id) => {
             const checked = await checkStored(backend, assetKeys(slot, id), id);
             return checked === "damaged" || checked === "missing";
