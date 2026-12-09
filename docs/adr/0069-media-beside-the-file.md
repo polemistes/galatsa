@@ -60,6 +60,8 @@ Nothing here is seen by an extension. The interface is 2.2 in the same package b
 ## Known limitations
 
 - A presentation reopened from the library, not from its file, does not find its folder by itself; the status says so and "Point out the folder" finds it.
+- Rule 6 only in part: a duplicate or a template made in the library from a presentation opened from a file and its folder does not copy the media files into the store, nor refuse; its media are found only where the folder is pointed out, and its still pictures show meanwhile (not checked in a test). A presentation whose media came in here keeps them in the store (above).
+- The folder beside the file is followed if it is itself a symbolic link (it may be the user's own link to another disk); links inside it are not.
 - In a browser the folder must be given access again after each opening (the handle is not kept between runs).
 - Chromium: renaming a file in a folder of the user's (`FileSystemFileHandle.move`) is checked only in the origin private file system (the test); whether it works on the disk in every Chromium version is not checked here. Where it does not, the write fails and the media go into the file (rule 1).
 - In a browser without a file yet, the save dialog comes first, then the folder dialog; the browser may refuse the second as not following a click (not checked in a real browser: the tests replace the dialogs).
