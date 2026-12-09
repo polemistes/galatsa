@@ -115,6 +115,7 @@ export default defineConfig({
         "export-html.spec.ts",
         "export-pdf.spec.ts",
         "file-size.spec.ts",
+        "large-file.spec.ts",
         "export-svg.spec.ts",
         "library-part-2.spec.ts",
         "versions.spec.ts",
