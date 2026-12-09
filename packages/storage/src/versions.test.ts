@@ -275,5 +275,7 @@ describe("room", () => {
     expect((await s.versions()).filter((v) => v.kind === "named")).toHaveLength(50);
     // Under twice the document's room in all: the versions under the document's own.
     expect(versionsSize).toBeLessThan(documentSize);
-  });
+    // It measures room, not time: fifty versions take a second or two alone,
+    // several times that when every test file runs at once.
+  }, 30_000);
 });

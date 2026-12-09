@@ -90,9 +90,9 @@ function assets(fail = false): ExportAssets {
     get: (id) =>
       Promise.resolve(
         id === PICTURE
-          ? new Uint8Array(9).fill(7)
+          ? new Blob([new Uint8Array(9).fill(7)])
           : id === SMALL
-            ? new Uint8Array([1, 2, 3])
+            ? new Blob([new Uint8Array([1, 2, 3])])
             : undefined,
       ),
     versions: (id) => Promise.resolve(id === PICTURE ? VERSIONS : []),
@@ -361,7 +361,8 @@ describe("the page", () => {
       quality: "full",
       assets: {
         ...assets(),
-        get: (id) => Promise.resolve(id === PICTURE ? big : new Uint8Array([1])),
+        get: (id) =>
+          Promise.resolve(new Blob([id === PICTURE ? big : new Uint8Array([1])])),
       },
     });
     const { data, part } = read(page);

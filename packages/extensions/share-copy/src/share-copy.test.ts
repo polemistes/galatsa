@@ -58,7 +58,8 @@ const SMALLER = new Uint8Array(500).fill(3);
 
 function assets(): ExportAssets {
   return {
-    get: async (id) => (id.endsWith((await assetIdOf(PHOTO)).slice(-8)) ? PHOTO : ICON),
+    get: async (id) =>
+      new Blob([id.endsWith((await assetIdOf(PHOTO)).slice(-8)) ? PHOTO : ICON]),
     reduced: async (_id, info, level) =>
       info.mediaType === "image/svg+xml"
         ? undefined
@@ -98,7 +99,7 @@ describe("a copy to share", () => {
       h: 1500,
     });
     expect(copy.assets.get(smaller)).toBe(SMALLER);
-    expect(copy.assets.get(icon)).toBe(ICON);
+    expect(copy.assets.get(icon)).toEqual(ICON);
     // The document given is not changed.
     expect(Object.keys(snapshot.assets)).toContain(photo);
   });
@@ -107,10 +108,10 @@ describe("a copy to share", () => {
     const { snapshot, photo } = await presentation();
     const full = await shareCopy(snapshot, assets(), "full");
     expect(full.reduced).toBe(0);
-    expect(full.assets.get(photo)).toBe(PHOTO);
+    expect(full.assets.get(photo)).toEqual(PHOTO);
     const { reduced: _none, ...plain } = assets();
     const none = await shareCopy(snapshot, plain, "small");
-    expect(none.assets.get(photo)).toBe(PHOTO);
+    expect(none.assets.get(photo)).toEqual(PHOTO);
   });
 
   it("writes a file that reads back with the copy's assets", async () => {

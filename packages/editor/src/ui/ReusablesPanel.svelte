@@ -84,12 +84,12 @@
     busy = true;
     try {
       // Not state: built here and handed to the store.
-      const found: [AssetId, Uint8Array][] = [];
+      const found: [AssetId, Blob][] = [];
       for (const id of fragmentAssets(fragment)) {
-        const bytes = await doc.session.getAsset(id).catch(() => undefined);
-        if (bytes !== undefined) found.push([id, bytes]);
+        const content = await doc.session.getAsset(id).catch(() => undefined);
+        if (content !== undefined) found.push([id, content]);
       }
-      const assets: ReadonlyMap<AssetId, Uint8Array> = new globalThis.Map(found);
+      const assets: ReadonlyMap<AssetId, Blob> = new globalThis.Map(found);
       const picture = await selectionPicture(editor);
       const kept = await storage.addReusable({
         name: name.trim() !== "" ? name : t("editor:reusables.unnamed"),

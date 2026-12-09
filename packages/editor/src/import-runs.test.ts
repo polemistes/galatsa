@@ -29,12 +29,7 @@ import { ImportRuns, reportLines, type ImportFile } from "./import.ts";
 import { testEditor, testI18n } from "./test-support.ts";
 
 function file(name: string, bytes = new Uint8Array([1, 2, 3])): ImportFile {
-  return {
-    name,
-    type: "",
-    size: bytes.length,
-    arrayBuffer: async () => bytes.slice().buffer,
-  };
+  return new File([bytes as Uint8Array<ArrayBuffer>], name);
 }
 
 /** A promise and the function that settles it. */

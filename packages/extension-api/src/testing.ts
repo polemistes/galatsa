@@ -7,6 +7,18 @@
 import type { AssetId, Rect } from "@galatsa/core";
 
 export { createTestServices, type TestServices } from "./testing-services.ts";
+
+/**
+ * Bytes as a Blob, for an import source or an asset store in a test. Blob is
+ * the environment's (browsers and Node.js have one); this package names no
+ * environment, so it is looked up there.
+ */
+export function blobOf(bytes: Uint8Array, type = ""): Blob {
+  const { Blob: Made } = globalThis as unknown as {
+    Blob: new (parts: Uint8Array[], options: { type: string }) => Blob;
+  };
+  return new Made([bytes], { type });
+}
 import type { MessageValues } from "@galatsa/i18n";
 import type {
   DetailLevel,

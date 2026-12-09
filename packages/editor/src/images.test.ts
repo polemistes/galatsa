@@ -30,12 +30,12 @@ function fullSet(fill = 1): AssetPreview[] {
 
 /** A session stand-in as a class, so a method called without its object fails as it would. */
 class FakeSession implements AssetAccess {
-  readonly #assets = new Map<AssetId, Uint8Array>();
+  readonly #assets = new Map<AssetId, Blob>();
   readonly previews = new Map<AssetId, AssetPreview[]>();
   reads = 0;
   replaced = 0;
   constructor(previews: AssetPreview[]) {
-    this.#assets.set(ID, new Uint8Array([1, 2, 3]));
+    this.#assets.set(ID, new Blob([new Uint8Array([1, 2, 3])]));
     if (previews.length > 0) this.previews.set(ID, previews);
   }
   async putAsset(): Promise<AssetId> {

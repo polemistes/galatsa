@@ -46,12 +46,16 @@ function memoryStore() {
   const stored = new Map<string, Uint8Array>();
   return {
     stored,
-    put: async (bytes: Uint8Array, facts: Omit<AssetInfo, "byteLength" | "external">) => {
+    put: async (content: Blob, facts: Omit<AssetInfo, "byteLength" | "external">) => {
+      const bytes = new Uint8Array(await content.arrayBuffer());
       const id = `sha256-${createHash("sha256").update(bytes).digest("hex")}` as AssetId;
       stored.set(id, bytes);
       return { id, info: { ...facts, byteLength: bytes.length } as AssetInfo };
     },
-    get: async (id: AssetId) => stored.get(id),
+    get: async (id: AssetId) => {
+      const bytes = stored.get(id);
+      return bytes && new Blob([bytes as Uint8Array<ArrayBuffer>]);
+    },
   };
 }
 
@@ -74,6 +78,7 @@ async function importFont(name: string, store = memoryStore()): Promise<ImportRe
       chunks: async function* () {
         yield bytes;
       },
+      blob: () => new Blob([bytes as Uint8Array<ArrayBuffer>]),
     },
     context(store),
   );

@@ -20,6 +20,21 @@ import type { MessageValues } from "@galatsa/i18n";
 import type { Control } from "./fields.ts";
 import type { ContributionId, IconRef, Label } from "./ids.ts";
 
+declare global {
+  /**
+   * The part of the File API's Blob (https://w3c.github.io/FileAPI/#blob-section)
+   * the interface uses. Browsers and Node.js both have Blob; this package
+   * names no environment, so it declares the part it needs, which merges with
+   * the environment's own declaration where there is one.
+   */
+  interface Blob {
+    readonly size: number;
+    readonly type: string;
+    arrayBuffer(): Promise<ArrayBuffer>;
+    slice(start?: number, end?: number, contentType?: string): Blob;
+  }
+}
+
 /** A kind of file, for file pickers, drag and drop and "save as". */
 export interface FileType {
   readonly label: Label;

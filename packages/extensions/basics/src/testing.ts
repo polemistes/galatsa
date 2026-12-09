@@ -93,7 +93,7 @@ export const fixturesExtension = defineEditExtension({
   view: {
     id: FIXTURES,
     version: "0.0.0",
-    api: { major: 1, minor: 0 },
+    api: { major: 2, minor: 0 },
     elementTypes: [rigidView],
   },
   contributes: {

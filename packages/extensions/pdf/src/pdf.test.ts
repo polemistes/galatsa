@@ -64,7 +64,8 @@ function context(
       if (fraction !== undefined) seen.push(fraction);
     },
     assets: {
-      async put(bytes, facts) {
+      async put(content, facts) {
+        const bytes = new Uint8Array(await content.arrayBuffer());
         state.puts++;
         if (options.cancelAfter !== undefined && state.puts >= options.cancelAfter) {
           cancelled = true;
@@ -115,6 +116,7 @@ const source = (name = "Talk.pdf") => ({
   size: 3,
   bytes: async () => new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
   async *chunks() {},
+  blob: () => new Blob([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])]),
 });
 
 describe("importing a PDF", () => {

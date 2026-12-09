@@ -361,12 +361,12 @@ function context(
     },
     progress: () => {},
     assets: {
-      async put(bytes, facts) {
+      async put(content, facts) {
         state.puts++;
         if (options.cancelAfter !== undefined && state.puts >= options.cancelAfter)
           cancelled = true;
-        const id = `sha256-${String(bytes.length).padStart(64, "0")}` as AssetId;
-        return { id, info: { ...facts, byteLength: bytes.length } as AssetInfo };
+        const id = `sha256-${String(content.size).padStart(64, "0")}` as AssetId;
+        return { id, info: { ...facts, byteLength: content.size } as AssetInfo };
       },
       get: async () => undefined,
     },
@@ -387,6 +387,7 @@ async function importFile(
       async *chunks() {
         yield bytes;
       },
+      blob: () => new Blob([bytes as Uint8Array<ArrayBuffer>]),
     },
     ctx,
   );

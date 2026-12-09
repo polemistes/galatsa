@@ -500,12 +500,16 @@ function memoryAssets(): AssetStore & { readonly stored: Map<AssetId, Uint8Array
   let next = 0;
   return {
     stored,
-    async put(bytes, facts) {
+    async put(content, facts) {
+      const bytes = new Uint8Array(await content.arrayBuffer());
       const id = `sha256-${(next++).toString(16).padStart(64, "0")}` as AssetId;
       stored.set(id, bytes);
       return { id, info: { ...facts, byteLength: bytes.length } as AssetInfo };
     },
-    get: async (id) => stored.get(id),
+    get: async (id) => {
+      const bytes = stored.get(id);
+      return bytes && new Blob([bytes as Uint8Array<ArrayBuffer>]);
+    },
   };
 }
 
@@ -534,7 +538,7 @@ async function setup(svg = LOGO) {
   };
   const assets = memoryAssets();
   const bytes = new TextEncoder().encode(svg);
-  const { id: asset, info } = await assets.put(bytes, {
+  const { id: asset, info } = await assets.put(new Blob([bytes]), {
     mediaType: "image/svg+xml",
     name: "logo.svg",
     width: 200,
