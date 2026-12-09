@@ -78,6 +78,11 @@ impl Hashes {
         }
     }
 
+    /// How many bytes have passed.
+    pub fn length(&self) -> u64 {
+        self.length
+    }
+
     pub fn update(&mut self, bytes: &[u8]) {
         self.sha.update(bytes);
         self.crc.update(bytes);

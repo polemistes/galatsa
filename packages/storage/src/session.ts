@@ -1025,10 +1025,26 @@ export class StorageSession {
    * Gives the session a way to the media folder: the one beside the file
    * it was opened from, or one the user pointed out. Only its presence and
    * the sizes of its files are looked at (docs/adr/0069), and the status
-   * says what is missing. Null forgets it.
+   * says what is missing. Null forgets it. `adopt` (the user pointed the
+   * folder out): where its name is another than the one the file states (the
+   * user renamed it), the next save states its name, so that a folder beside
+   * the file is written to under its new name.
    */
-  async useMediaFolder(folder: MediaFolder | null): Promise<void> {
+  async useMediaFolder(
+    folder: MediaFolder | null,
+    options: { adopt?: boolean } = {},
+  ): Promise<void> {
     this.#folder = folder;
+    if (
+      options.adopt === true &&
+      folder !== null &&
+      this.#info.media !== null &&
+      folder.name !== this.#info.media.folder &&
+      isMediaFolderName(folder.name)
+    ) {
+      this.#info = { ...this.#info, media: { folder: folder.name } };
+      await this.#writeInfo(false);
+    }
     this.#damagedInFolder.clear();
     await this.refreshMedia();
   }
@@ -1227,7 +1243,9 @@ export class StorageSession {
         folder: null,
         inFolder: new Set(),
         // What it lacks is said by the status, which stands while it lasts.
-        elsewhere: new Set(assetsToWrite(snapshot)),
+        elsewhere: new Set(
+          assetsToWrite(snapshot).filter((id) => goesBeside(snapshot, id)),
+        ),
         notices: [notice("save-media-in-file", { name })],
       };
     }
@@ -1236,8 +1254,9 @@ export class StorageSession {
     let failed = 0;
     for (const id of assetsToWrite(snapshot)) {
       control.signal?.throwIfAborted();
-      // An asset the document does not describe has no media type: in the file.
-      if (!Object.hasOwn(snapshot.assets, id)) continue;
+      // Only videos and sounds go beside; an asset the document does not
+      // describe has no media type: in the file.
+      if (!goesBeside(snapshot, id)) continue;
       const info = snapshot.assets[id]!;
       const there = listed.get(id);
       if (there === info.byteLength && !this.#damagedInFolder.has(id)) {
@@ -2015,6 +2034,20 @@ export class StorageSession {
 
 /** Where an asset of a stored document and its facts are kept. */
 /** How a save writes the media (docs/adr/0069). */
+/**
+ * True for an asset that goes in the media folder: a video or a sound the
+ * document describes (docs/adr/0069). Images and fonts stay in the file, so
+ * that a file without its folder still shows every picture and text.
+ */
+export function goesBeside(
+  snapshot: { assets: Record<string, { mediaType: string }> },
+  id: string,
+): boolean {
+  if (!Object.hasOwn(snapshot.assets, id)) return false;
+  const type = snapshot.assets[id]!.mediaType;
+  return type.startsWith("video/") || type.startsWith("audio/");
+}
+
 export interface SaveOptions extends Progress {
   thumbnail?: Uint8Array;
   /**

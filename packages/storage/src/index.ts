@@ -46,6 +46,8 @@ export {
   memoryFile,
   pickFileToOpen,
   pickFileToSave,
+  pickMediaFolder,
+  canPickMediaFolder,
   sameStamp,
   uploadedFile,
   useFilePickers,

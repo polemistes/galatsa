@@ -21,7 +21,7 @@
 import type { AssetId } from "@galatsa/core";
 import { mediaFileId, mediaFileName } from "@galatsa/format";
 import { StorageError, type MediaAddress, type StorageBackend } from "./backend.ts";
-import { checkStored, type AssetKeys } from "./assets.ts";
+import { checkStored, checkedFacts, encodeAssetFacts, type AssetKeys } from "./assets.ts";
 import { CHUNK_BYTES, Crc32, Sha256, hex, type AssetDigest } from "./digest.ts";
 import type { Progress } from "./files.ts";
 
@@ -86,16 +86,20 @@ export interface MediaFolder {
   /** Removes temporary files of writes that were stopped (only the program's own). */
   tidy(): Promise<void>;
   /**
-   * Copies a media file into the store under `keys`, checked against its id
-   * in the same pass: "missing" if it is not in the folder, "damaged" if its
-   * content is not its id's (nothing kept). Missing where the store copies
-   * through a handle (`copyMediaToStore` does that).
+   * Copies a media file into the store under `key` itself (the app: the
+   * bytes do not pass through the page), checked against its id in the same
+   * pass: made (with its CRC-32 and size), "exists" (the key was there),
+   * "missing" if it is not in the folder, "damaged" if its content is not
+   * its id's (nothing kept). Missing where the store copies through a handle;
+   * `copyMediaToStore` does either.
    */
   copyToStore?(
-    keys: AssetKeys,
+    key: string,
     id: AssetId,
     control?: Progress,
-  ): Promise<"stored" | "missing" | "damaged">;
+  ): Promise<
+    { made: true; crc32: number; size: number } | "exists" | "missing" | "damaged"
+  >;
 }
 
 /** The suffix of the program's temporary files in the folder. */
@@ -171,7 +175,30 @@ export async function copyMediaToStore(
   id: AssetId,
   control: Progress = {},
 ): Promise<"stored" | "missing" | "damaged"> {
-  if (folder.copyToStore !== undefined) return folder.copyToStore(keys, id, control);
+  if (folder.copyToStore !== undefined) {
+    const copied = await folder.copyToStore(keys.asset, id, control);
+    if (copied === "missing" || copied === "damaged") return copied;
+    if (copied !== "exists") {
+      await backend.write(
+        keys.facts,
+        encodeAssetFacts({ size: copied.size, crc32: copied.crc32 }),
+      );
+      return "stored";
+    }
+    // There already: checked when it came in, or now.
+    if ((await checkedFacts(backend, keys)) !== null) return "stored";
+    const checked = await checkStored(
+      backend,
+      keys,
+      id,
+      control.signal ? { signal: control.signal } : {},
+    );
+    return checked === "damaged"
+      ? "damaged"
+      : checked === "missing"
+        ? "missing"
+        : "stored";
+  }
   const blob = await folder.blob(id);
   if (blob === undefined) return "missing";
   control.signal?.throwIfAborted();

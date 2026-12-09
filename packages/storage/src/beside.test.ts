@@ -138,6 +138,27 @@ describe("turning the choice on", () => {
     expect(s.session.status.unsavedToFile).toBe(false);
   });
 
+  it("keeps pictures and fonts in the file: only videos and sounds go beside", async () => {
+    const s = await setUp(1);
+    const picture = content(500, 3);
+    const image = await s.session.putAsset(blobOf(picture));
+    addAsset(s.session.doc, image, {
+      mediaType: "image/png",
+      byteLength: picture.length,
+      name: "p.png",
+    });
+    addElement(s.session.doc, {
+      type: "test.media/image",
+      x: 0,
+      y: 0,
+      size: { w: 10, h: 10 },
+      data: { asset: image },
+    });
+    const folder = await turnOn(s);
+    expect(assetsInFile(s.file.bytes!)).toEqual([image]);
+    expect([...folder.files.keys()]).toEqual([mediaFileName(s.ids[0]!, "video/webm")]);
+  });
+
   it("does not write the media again at the next save", async () => {
     const s = await setUp();
     const folder = await turnOn(s);
@@ -273,6 +294,31 @@ describe("opening a file with media beside it", () => {
     folder.gone = false;
     await session.useMediaFolder(folder);
     expect(session.status.media).toMatchObject({ reachable: true, missing: [] });
+  });
+
+  it("states a folder's new name when the user renamed it and points it out", async () => {
+    const s = await setUp();
+    const folder = await turnOn(s);
+    const files = new Map(folder.files);
+    // Renamed by the user: the file's name for it finds nothing.
+    s.place.folders.delete("Talk media");
+    const renamed = memoryFolder("Talk videos", "/place/Talk videos");
+    for (const [n, b] of files) renamed.files.set(n, b);
+    s.place.folders.set("Talk videos", renamed);
+    const { session } = await openAt(s, s.place, s.file);
+    expect(session.status.media?.reachable).toBe(false);
+    await session.useMediaFolder(renamed, { adopt: true });
+    expect(session.status.media).toMatchObject({
+      folder: "Talk videos",
+      reachable: true,
+      missing: [],
+    });
+    const saved = await session.saveToFile(s.file);
+    expect(saved.ok).toBe(true);
+    // Saved beside, without the media, and nothing in the folder written.
+    expect(manifestOf(s.file.bytes!)["external"]).toEqual({ folder: "Talk videos" });
+    expect(assetsInFile(s.file.bytes!)).toEqual([]);
+    expect(renamed.files).toEqual(files);
   });
 
   it("names a file in the folder of another size as damaged and does not use it", async () => {

@@ -10,18 +10,25 @@
 //   targets that write atomically and can tell whether a file changed;
 // - full screen through the window: the page's Fullscreen API is answered by
 //   the window, since WebKitGTK leaves its own full screen by itself (0015);
-// - the files given on the command line or to a second start.
+// - the files given on the command line or to a second start;
+// - the folder of media files beside a presentation file (`appMediaFolder`,
+//   docs/adr/0069), whose files the program reads, writes and plays itself.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+// An asset id, as the storage layer types it.
+type AssetId = Parameters<MediaFolder["blob"]>[0];
 import type { EditorApp } from "@galatsa/editor";
+import { mediaFileId, mediaFileName } from "@galatsa/format";
 import {
   AssetChangedError,
   Crc32,
   FileSystemLimitError,
   WriteCheckError,
+  MediaFileDamagedError,
   isAbort,
   useFilePickers,
+  type MediaFolder,
   type OpenedFile,
   type Progress,
   type SavePart,
@@ -277,7 +284,254 @@ export function pathTarget(path: string): FileTarget {
       };
     },
     writeParts: (parts, control) => writePartsTo(path, parts, control),
+    // The folder of media files beside it (docs/adr/0069): the program
+    // finds it, by the name the file states, only beside this file.
+    async mediaFolder(name, options = {}) {
+      const info = await invoke<FolderInfo | null>("media_folder_beside", {
+        path,
+        name,
+        create: options.create === true,
+      });
+      return info === null ? null : appMediaFolder(info);
+    },
   };
+}
+
+/** A media folder as the program names it (`media_folder.rs`). */
+interface FolderInfo {
+  readonly folder: number;
+  readonly name: string;
+  readonly where: string;
+  readonly writable: boolean;
+}
+
+/** The program's folders by the page's object, for a copy from one to another. */
+const folderNumbers = new WeakMap<MediaFolder, number>();
+
+/**
+ * A folder of media files the program reads and writes itself
+ * (`media_folder.rs`, docs/adr/0069): the page names it by a number and its
+ * files by an asset's id. A video or a sound plays from the program's server
+ * (docs/adr/0068), and is copied from the store or another folder into the
+ * folder, and from the folder into the store, by the program, checked
+ * against its id as it passes: the page never holds it.
+ */
+export function appMediaFolder(info: FolderInfo): MediaFolder {
+  const { folder } = info;
+  const listed = async (): Promise<[string, number][]> =>
+    invoke<[string, number][]>("media_folder_list", { folder });
+  const find = async (id: AssetId): Promise<[string, number] | undefined> =>
+    (await listed()).find(([n]) => mediaFileId(n) === id);
+  const copyPieces = async (
+    size: number,
+    step: (start: number, end: number) => Promise<unknown>,
+    control: Progress,
+  ): Promise<void> => {
+    let at = 0;
+    do {
+      control.signal?.throwIfAborted();
+      const end = Math.min(size, at + DESKTOP_COPY_BYTES);
+      await step(at, end);
+      at = end;
+      control.progress?.(at, size);
+    } while (at < size);
+  };
+  const self: MediaFolder = {
+    name: info.name,
+    where: info.where,
+    writable: info.writable,
+    async list() {
+      const out = new Map<AssetId, number>();
+      for (const [n, size] of await listed()) {
+        const id = mediaFileId(n);
+        if (id !== null && !out.has(id)) out.set(id, size);
+      }
+      return out;
+    },
+    // Read a piece at a time into the page's memory, for what is not
+    // played; a video or a sound plays from the server (`playFrom`).
+    async blob(id) {
+      const found = await find(id);
+      if (found === undefined) return undefined;
+      const [name, size] = found;
+      let blob = new Blob([]);
+      for (let at = 0; at < size; at += DESKTOP_PIECE_BYTES) {
+        const piece = bytesOf(
+          await invoke("media_folder_read_range", {
+            folder,
+            name,
+            start: at,
+            end: Math.min(size, at + DESKTOP_PIECE_BYTES),
+          }),
+        );
+        blob = new Blob([blob, piece as Uint8Array<ArrayBuffer>]);
+      }
+      return blob;
+    },
+    async digest(id, control = {}) {
+      const found = await find(id);
+      if (found === undefined) return undefined;
+      const begun = await invoke<{ reading: number; size: number } | null>(
+        "media_folder_digest_begin",
+        { folder, name: found[0] },
+      );
+      if (begun === null) return undefined;
+      const { reading, size } = begun;
+      try {
+        let done = 0;
+        for (;;) {
+          control.signal?.throwIfAborted();
+          const got = await invoke<number>("media_folder_digest_step", {
+            reading,
+            bytes: DESKTOP_COPY_BYTES,
+          });
+          if (got === 0) break;
+          done += got;
+          control.progress?.(done, size);
+        }
+        return await invoke<{ id: AssetId; crc32: number; size: number }>(
+          "media_folder_digest_finish",
+          { reading },
+        );
+      } catch (error) {
+        void invoke("media_folder_digest_abort", { reading }).catch(() => {});
+        throw isAbort(error) ? error : new Error(String(error), { cause: error });
+      }
+    },
+    async playFrom(id, mediaType) {
+      const found = await find(id);
+      if (found === undefined) return undefined;
+      const url = await invoke<string | null>("media_folder_url", {
+        folder,
+        name: found[0],
+        mediaType,
+      });
+      if (url === null) return undefined;
+      let released = false;
+      return {
+        url,
+        release() {
+          if (released) return;
+          released = true;
+          void invoke("media_release", { url }).catch(() => {});
+        },
+      };
+    },
+    async add(id, mediaType, from, control = {}) {
+      const name = mediaFileName(id, mediaType);
+      const adding = await invoke<number | null>("media_folder_add_begin", {
+        folder,
+        name,
+      });
+      if (adding === null) return "exists";
+      try {
+        const other =
+          from.folder === undefined ? undefined : folderNumbers.get(from.folder);
+        const inOther =
+          other === undefined || from.folder === undefined
+            ? undefined
+            : (await from.folder.list()).has(id)
+              ? await appMediaFolderName(other, id)
+              : undefined;
+        if (from.storeKey !== undefined && from.storeKey !== null) {
+          const key = from.storeKey;
+          const size = await invoke<number | null>("store_size", { key });
+          if (size === null) throw new Error(`absent: ${key}`);
+          await copyPieces(
+            size,
+            (start, end) =>
+              invoke("media_folder_add_from_store", { adding, key, start, end }),
+            control,
+          );
+        } else if (other !== undefined && inOther !== undefined) {
+          await copyPieces(
+            inOther[1],
+            (start, end) =>
+              invoke("media_folder_add_from_folder", {
+                adding,
+                folder: other,
+                name: inOther[0],
+                start,
+                end,
+              }),
+            control,
+          );
+        } else {
+          const blob = await from.blob();
+          for (let at = 0; at < blob.size; at += DESKTOP_PIECE_BYTES) {
+            control.signal?.throwIfAborted();
+            const piece = new Uint8Array(
+              await blob
+                .slice(at, Math.min(blob.size, at + DESKTOP_PIECE_BYTES))
+                .arrayBuffer(),
+            );
+            await invoke("media_folder_add_bytes", piece, {
+              headers: { "x-adding": String(adding) },
+            });
+            control.progress?.(at + piece.length, blob.size);
+          }
+        }
+        control.signal?.throwIfAborted();
+        // The program reads it back from the disk and checks it, and names
+        // it only if the name is free.
+        const result = await invoke<"added" | "exists" | "damaged">(
+          "media_folder_add_commit",
+          { adding, id },
+        );
+        if (result === "damaged") throw new MediaFileDamagedError(id);
+        return result;
+      } catch (error) {
+        await invoke("media_folder_add_abort", { adding }).catch(() => {});
+        throw isAbort(error) || error instanceof Error
+          ? error
+          : new Error(String(error), { cause: error });
+      }
+    },
+    async setAside(id) {
+      const found = await find(id);
+      if (found !== undefined)
+        await invoke("media_folder_set_aside", { folder, name: found[0] });
+    },
+    async tidy() {
+      await invoke("media_folder_tidy", { folder });
+    },
+    async copyToStore(key, id, control = {}) {
+      const found = await find(id);
+      if (found === undefined) return "missing";
+      const [name, size] = found;
+      const write = await invoke<number | null>("store_begin", { key });
+      if (write === null) return "exists";
+      try {
+        await copyPieces(
+          size,
+          (start, end) =>
+            invoke("store_copy_from_media", { write, folder, name, start, end }),
+          control,
+        );
+        const checked = await invoke<{
+          result: "made" | "exists" | "damaged";
+          crc32: number;
+        }>("store_commit_checked", { write, id });
+        return checked.result === "made"
+          ? { made: true, crc32: checked.crc32, size }
+          : checked.result;
+      } catch (error) {
+        await invoke("store_abort", { write }).catch(() => {});
+        throw isAbort(error) ? error : new Error(String(error), { cause: error });
+      }
+    },
+  };
+  folderNumbers.set(self, folder);
+  return self;
+}
+
+/** The name and size of an asset's media file in the program's folder `folder`. */
+async function appMediaFolderName(
+  folder: number,
+  id: AssetId,
+): Promise<[string, number] | undefined> {
+  const list = await invoke<[string, number][]>("media_folder_list", { folder });
+  return list.find(([n]) => mediaFileId(n) === id);
 }
 
 /**
@@ -423,6 +677,10 @@ function installPickers(): void {
         extensions: type === undefined ? ["galatsa"] : [...type.extensions],
       });
       return path === null ? null : pathTarget(path);
+    },
+    async folder() {
+      const info = await invoke<FolderInfo | null>("media_folder_pick");
+      return info === null ? null : appMediaFolder(info);
     },
   });
 }
