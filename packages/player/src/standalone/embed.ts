@@ -67,9 +67,15 @@ export function partElement(part: number, bytes: Uint8Array): string {
  * The content security policy of a page with the player: no request of any
  * kind, the one script of the page (by its hash), the player's own style
  * sheets, images and fonts from what the page holds (blob: and data: URLs,
- * which the renderer and the notes window make), and a worker from a blob:
+ * which the renderer and the notes window make), a worker from a blob:
  * URL (the renderer decodes images in one where the browser has no
- * ImageDecoder; without it, it decodes them on the main thread).
+ * ImageDecoder; without it, it decodes them on the main thread), and videos
+ * and sounds from what the page holds (blob:) or from files beside it
+ * (docs/adr/0035): 'self' is the page's own place on a web server, and
+ * Chromium takes it for a neighbour of a page opened from disk; `file:`
+ * for the engines that do not. A page on a web server cannot load a
+ * `file:` address anyway, and no script can name one: only a media element
+ * loads, by the names the player reads from the data.
  */
 export function pagePolicy(scriptHash: string): string {
   return [
@@ -79,6 +85,7 @@ export function pagePolicy(scriptHash: string): string {
     "img-src blob: data:",
     "font-src blob: data:",
     "worker-src blob:",
+    "media-src 'self' file: blob:",
     "connect-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -162,7 +169,12 @@ export async function playerPage(parts: PageParts): Promise<string> {
 }
 
 export { familiesByElement, fontsUsed, type FontUse } from "./fonts-used.ts";
-export type { EmbeddedFont, EmbeddedImageLevel, PlayerDataJson } from "./data.ts";
+export type {
+  EmbeddedFont,
+  EmbeddedImageLevel,
+  EmbeddedMedia,
+  PlayerDataJson,
+} from "./data.ts";
 export {
   IMAGE_MEDIA_TYPES,
   PART_ELEMENT_PREFIX,

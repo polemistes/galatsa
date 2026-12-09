@@ -19,17 +19,27 @@
 // which a reload or a closed tab loses), "stored" means nothing: the status
 // never says "Saved", and leaving or closing warns and offers to save as a
 // file whenever there are changes not saved to a file.
+//
+// Media beside the file (docs/adr/0069): the choice to keep the videos and
+// sounds in a folder beside the presentation file, offered after a save that
+// took long; pointing the folder out when it is missing; checking it; and
+// "Pack into one file".
 
 import { roots } from "@galatsa/core/ydoc";
 import { FILE_EXTENSION } from "@galatsa/format";
 import type { I18n } from "@galatsa/i18n";
 import {
+  canPickMediaFolder,
+  isAbort,
   pickFileToSave,
+  pickMediaFolder,
   requestPersistentStorage,
   sameStamp,
   type FileStamp,
   type FileTarget,
+  type MediaFolder,
   type Notice,
+  type SaveOptions,
   type SaveResult,
   type SessionStatus,
   type StorageSession,
@@ -70,6 +80,38 @@ export interface DocumentState {
    * user is asked (`resolveConflict`) before anything is written.
    */
   readonly fileConflict: boolean;
+  /**
+   * The last save took this many seconds and the presentation's videos and
+   * sounds are most of the file: the program offers to keep them in a
+   * folder beside it (docs/adr/0069). Null when not offered; once per
+   * document.
+   */
+  readonly mediaOffer: number | null;
+  /** "Check the media" is running: how far, in per cent. */
+  readonly checkingMedia: number | null;
+  /**
+   * Turning the choice off or packing stopped because media files are
+   * missing: `goOnWithoutMissing` does it without them.
+   */
+  readonly mediaRetry: boolean;
+}
+
+/**
+ * How long a save takes before the program offers to keep the media files
+ * beside the file (docs/adr/0069): ten seconds, about 3 GB on the SSD of the
+ * measurements in docs/adr/0067 (4 GiB took 12 to 15 s), less on a slower
+ * disk or a memory stick; a wait the user notices at every save.
+ */
+export const MEDIA_OFFER_MS = 10_000;
+
+/** The bytes of all a document's assets. */
+export function assetBytes(session: Pick<StorageSession, "doc">): number {
+  let all = 0;
+  for (const raw of roots(session.doc).assets.values()) {
+    const size = ((raw ?? {}) as { byteLength?: unknown }).byteLength;
+    if (typeof size === "number") all += size;
+  }
+  return all;
 }
 
 /** The save status in words: a message key of the editor or the storage layer, and its values. */
@@ -177,6 +219,9 @@ export class EditorDocument {
       volatile: options.volatile === true,
       file: this.#file?.name ?? null,
       fileConflict: false,
+      mediaOffer: null,
+      checkingMedia: null,
+      mediaRetry: false,
     };
     this.#cleanup.push(
       session.subscribe((status) => {
@@ -300,12 +345,16 @@ export class EditorDocument {
    * browser can write in place is where `saveFile` saves from then on.
    */
   async saveAsFile(): Promise<SaveResult | null> {
-    const pick =
-      this.#options.pickTarget ??
-      ((name: string) => pickFileToSave(name, this.#i18n.t("editor:file.type")));
-    const target = await pick(this.suggestedName());
+    const target = await this.#pick(this.suggestedName());
     if (target === null) return null;
-    return this.#saveTo(target, { checkChanged: false });
+    // With the media beside the file: a folder beside the new file where the
+    // program can make one (the app); in a browser, which cannot, everything
+    // goes into the new file (docs/adr/0069).
+    const save: SaveOptions | undefined =
+      this.session.status.media === null
+        ? undefined
+        : { media: target.mediaFolder !== undefined ? "beside" : "one" };
+    return this.#saveTo(target, { checkChanged: false, ...(save ? { save } : {}) });
   }
 
   /**
@@ -321,9 +370,206 @@ export class EditorDocument {
     while (this.#saving !== null) await this.#saving;
   }
 
+  /** True once the offer to keep media beside the file was made. */
+  #mediaOffered = false;
+  #checkControl: AbortController | null = null;
+  #retry: (() => Promise<unknown>) | null = null;
+
+  /** After `mediaRetry`: does it again, leaving out what is missing. */
+  async goOnWithoutMissing(): Promise<void> {
+    const retry = this.#retry;
+    this.#retry = null;
+    this.#set({ mediaRetry: false });
+    await retry?.();
+  }
+
+  /** Notes a save that stopped at missing media, and how to do it without them. */
+  #retryIf(result: SaveResult | null, again: () => Promise<unknown>): void {
+    const missing =
+      result !== null && !result.ok && result.problem.code === "save-media-missing";
+    this.#retry = missing ? again : null;
+    this.#set({ mediaRetry: missing });
+  }
+
+  /**
+   * True where the media can be kept beside this document's file: the app
+   * (the folder beside the file), or a browser that can pick a folder
+   * (Chromium). Firefox and Safari save one file only.
+   */
+  canKeepMediaBeside(): boolean {
+    return this.#file?.mediaFolder !== undefined || canPickMediaFolder();
+  }
+
+  /**
+   * Turns the choice on or off (docs/adr/0069): saves the file with the
+   * media files in a folder beside it ("beside"), or all in the file
+   * ("one"). Where the program cannot reach the file's neighbours (a
+   * browser), the user picks the folder first. Without a file, the user
+   * chooses one. Null if the user cancelled.
+   */
+  async keepMedia(
+    mode: "beside" | "one",
+    options: { withoutMissing?: boolean } = {},
+  ): Promise<SaveResult | null> {
+    this.#set({ mediaOffer: null });
+    const target = this.#file ?? (await this.#pick(this.suggestedName()));
+    if (target === null) return null;
+    let folder: MediaFolder | undefined;
+    if (mode === "beside" && target.mediaFolder === undefined) {
+      folder = (await pickMediaFolder(target.handle)) ?? undefined;
+      if (folder === undefined) return null;
+    }
+    const save: SaveOptions = {
+      media: mode,
+      ...(folder ? { mediaFolder: folder } : {}),
+      ...(options.withoutMissing ? { withoutMissing: true } : {}),
+    };
+    const result = await this.#saveTo(target, {
+      checkChanged: this.#file === target,
+      save,
+    });
+    this.#retryIf(result, () =>
+      this.#saveTo(target, {
+        checkChanged: false,
+        save: { ...save, withoutMissing: true },
+      }),
+    );
+    return result;
+  }
+
+  /**
+   * "Pack into one file": a new file the user chooses with every asset in
+   * it, for sending or moving; the presentation's own file and folder stay
+   * as they are. Null if the user cancelled.
+   */
+  async packToFile(): Promise<SaveResult | null> {
+    const base = this.suggestedName().replace(/\.galatsa$/i, "");
+    const target = await this.#pick(
+      `${this.#i18n.t("editor:media.packedName", { name: base })}${FILE_EXTENSION}`,
+    );
+    if (target === null) return null;
+    const result = await this.#pack(target, false);
+    this.#retryIf(result, () => this.#pack(target, true));
+    return result;
+  }
+
+  #pack(target: FileTarget, withoutMissing: boolean): Promise<SaveResult> {
+    const control = new AbortController();
+    this.#saveControl = control;
+    this.#set({ savingFile: true, savePercent: null });
+    const run = (async () => {
+      try {
+        const result = await this.session.packToFile(target, {
+          signal: control.signal,
+          progress: (done, total) => this.#percent(done, total),
+          ...(withoutMissing ? { withoutMissing: true } : {}),
+        });
+        this.addNotices(result.ok ? result.notices : [result.problem]);
+        return result;
+      } finally {
+        if (this.#saveControl === control) this.#saveControl = null;
+        this.#set({ savingFile: false, savePercent: null });
+      }
+    })();
+    this.#track(run);
+    return run;
+  }
+
+  /**
+   * "Point out the folder" (or give the browser access to it): the user
+   * picks the folder with the media files; the session uses it from now on.
+   * A folder the user renamed is stated by its new name at the next save.
+   */
+  async pointOutMediaFolder(): Promise<boolean> {
+    const folder = await pickMediaFolder(this.#file?.handle);
+    if (folder === null) return false;
+    await this.session.useMediaFolder(folder, { adopt: true });
+    return true;
+  }
+
+  /**
+   * "Check the media": reads every media file in the folder through and
+   * checks it; says what it found. `cancelCheckMedia` stops it.
+   */
+  async checkMedia(): Promise<void> {
+    const control = new AbortController();
+    this.#checkControl = control;
+    this.#set({ checkingMedia: 0 });
+    try {
+      const failed = await this.session.checkMedia({
+        signal: control.signal,
+        progress: (done, total) => {
+          const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
+          if (percent !== this.#state.checkingMedia)
+            this.#set({ checkingMedia: percent });
+        },
+      });
+      this.addNotices([
+        failed.length === 0
+          ? { code: "media-checked", severity: "info", values: {} }
+          : {
+              code: "media-check-failed",
+              severity: "warning",
+              values: {
+                count: failed.length,
+                name: failed.map((m) => m.name).join(", "),
+              },
+            },
+      ]);
+    } catch (error) {
+      if (!isAbort(error)) throw error;
+    } finally {
+      if (this.#checkControl === control) this.#checkControl = null;
+      this.#set({ checkingMedia: null });
+    }
+  }
+
+  cancelCheckMedia(): void {
+    this.#checkControl?.abort();
+  }
+
+  /** Puts the offer away (once per document). */
+  dismissMediaOffer(): void {
+    this.#set({ mediaOffer: null });
+  }
+
+  #pick(name: string): Promise<FileTarget | null> {
+    const pick =
+      this.#options.pickTarget ??
+      ((n: string) => pickFileToSave(n, this.#i18n.t("editor:file.type")));
+    return pick(name);
+  }
+
+  #percent(done: number, total: number): void {
+    const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
+    if (percent !== this.#state.savePercent) this.#set({ savePercent: percent });
+  }
+
+  #track(saving: Promise<unknown>): void {
+    const running = saving.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#saving = running;
+    void running.then(() => {
+      if (this.#saving === running) this.#saving = null;
+    });
+  }
+
+  /** After a save that took long, the offer to keep the media beside the file. */
+  #offerMedia(target: FileTarget, took: number): void {
+    if (this.#mediaOffered || took < MEDIA_OFFER_MS) return;
+    if (this.session.status.media !== null) return;
+    if (target.mediaFolder === undefined && !canPickMediaFolder()) return;
+    // A long save with no media files would not be quicker with the folder.
+    if (assetBytes(this.session) === 0) return;
+    this.#mediaOffered = true;
+    this.#set({ mediaOffer: Math.round(took / 1000) });
+  }
+
   #saveTo(
     target: FileTarget,
-    options: { checkChanged: boolean },
+    options: { checkChanged: boolean; save?: SaveOptions },
   ): Promise<SaveResult | null> {
     const saving = this.#runSave(target, options);
     const running = saving.then(
@@ -339,7 +585,7 @@ export class EditorDocument {
 
   async #runSave(
     target: FileTarget,
-    options: { checkChanged: boolean },
+    options: { checkChanged: boolean; save?: SaveOptions },
   ): Promise<SaveResult | null> {
     const control = new AbortController();
     this.#saveControl = control;
@@ -360,7 +606,9 @@ export class EditorDocument {
         this.#set({ fileConflict: true });
         return null;
       }
+      const started = Date.now();
       const result = await this.session.saveToFile(target, {
+        ...options.save,
         signal: control.signal,
         progress: (done, total) => {
           const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
@@ -368,6 +616,7 @@ export class EditorDocument {
         },
       });
       this.addNotices(result.ok ? result.notices : [result.problem]);
+      if (result.ok) this.#offerMedia(target, Date.now() - started);
       if (result.ok && inPlace(target) !== null) {
         this.#options.onSavedTo?.(target);
         this.#file = target;

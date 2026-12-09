@@ -471,6 +471,7 @@
     {@const editor = shellEditor}
     <AssetsDialog
       {editor}
+      doc={appState.document}
       onclose={() => {
         editor.services.panels.close(ASSETS_DIALOG);
         editor.focusCanvas();

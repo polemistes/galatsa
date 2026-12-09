@@ -172,7 +172,16 @@ describe("a video's or a sound's data", () => {
     let reported = 0;
     for (let i = 0; i < 3000; i++) {
       const data: Record<string, unknown> = {};
-      for (const key of ["asset", "trim", "play", "loop", "volume", "poster", "other"])
+      for (const key of [
+        "asset",
+        "trim",
+        "play",
+        "loop",
+        "across",
+        "volume",
+        "poster",
+        "other",
+      ])
         if (next() < 0.7) data[key] = junk(next);
       const reports: string[] = [];
       let model: MediaModel | undefined;
@@ -184,6 +193,7 @@ describe("a video's or a sound's data", () => {
       expect(m.trim.end === null || m.trim.end > m.trim.start).toBe(true);
       expect(["arrival", "click"]).toContain(m.play);
       expect(typeof m.loop).toBe("boolean");
+      expect(typeof m.across).toBe("boolean");
       expect(m.volume >= 0 && m.volume <= 1).toBe(true);
       expect(m.poster >= 0 && Number.isFinite(m.poster)).toBe(true);
       expect(m.asset === null || m.asset === ASSET).toBe(true);
@@ -194,7 +204,9 @@ describe("a video's or a sound's data", () => {
       }
       if (reports.length > 0) reported++;
       for (const r of reports)
-        expect(["asset", "trim", "play", "loop", "volume", "poster"]).toContain(r);
+        expect(["asset", "trim", "play", "loop", "across", "volume", "poster"]).toContain(
+          r,
+        );
     }
     expect(reported).toBeGreaterThan(1000);
     // Nothing set is the defaults, without a report.
@@ -204,6 +216,7 @@ describe("a video's or a sound's data", () => {
       trim: { start: 0, end: null },
       play: "arrival",
       loop: false,
+      across: false,
       volume: 1,
       poster: 0,
     });
@@ -216,6 +229,8 @@ describe("a video's or a sound's data", () => {
     expect(model.play).toBe("arrival");
     expect(model.volume).toBe(1);
     expect(readMedia({ volume: -1 }, () => {}).volume).toBe(0);
+    // A background sound written by this version is read as one.
+    expect(readMedia({ across: true }, () => expect.fail("reported")).across).toBe(true);
   });
 
   it("is merged without loss when two users change a video at once", () => {
@@ -224,9 +239,10 @@ describe("a video's or a sound's data", () => {
     const b = setup(forkDoc(a.doc, 2), false);
     a.must(MEDIA_SET, { ids: [id], key: "play", value: "click" });
     b.must(MEDIA_SET, { ids: [id], key: "volume", value: 0.5 });
+    b.must(MEDIA_SET, { ids: [id], key: "across", value: true });
     syncDocs(a.doc, b.doc);
     expect(toSnapshot(b.doc)).toEqual(toSnapshot(a.doc));
-    expect(a.model(id)).toMatchObject({ play: "click", volume: 0.5 });
+    expect(a.model(id)).toMatchObject({ play: "click", volume: 0.5, across: true });
     // The trim is one value: two users who set its two ends at once end
     // alike, with one of the two (docs/adr/0064, "Known limitations").
     a.must(MEDIA_SET, { ids: [id], key: "trimStart", value: 1 });
@@ -247,7 +263,7 @@ describe("a video's or a sound's data", () => {
 
   it("holds no removed video in a copy to share", () => {
     const t = setup();
-    const id = t.add(VIDEO_TYPE, { poster: 1.2345678 });
+    const id = t.add(VIDEO_TYPE, { poster: 1.2345678, across: true });
     expect(JSON.stringify(toSnapshot(t.doc))).toContain("2345678");
     deleteElements(t.doc, [id]);
     const copy = independentCopy(t.doc, { purge: true });
@@ -364,6 +380,7 @@ describe("drawing", () => {
         start: 1,
         end: 2,
         loop: true,
+        across: false,
         volume: 0.25,
         poster: 1.5,
         play: "click",

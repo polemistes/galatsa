@@ -244,6 +244,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@galatsa/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@galatsa/editor':
         specifier: workspace:*
         version: link:../../packages/editor
@@ -577,6 +580,9 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../../extension-api
+      '@galatsa/format':
+        specifier: workspace:*
+        version: link:../../format
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n

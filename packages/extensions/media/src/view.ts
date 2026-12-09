@@ -58,6 +58,10 @@ export interface Trim {
  * - `play`: "arrival" (a presentation starts it when its slide shows it) or
  *   "click" (when it is clicked, or the play key pressed). Default "arrival".
  * - `loop`: whether it starts again at the end. Default false.
+ * - `across`: a background sound: once a presentation has started it, it
+ *   plays on when the path goes on to slides that do not show it, until it
+ *   ends, another one that plays across starts, it is paused, or the
+ *   presentation ends. Default false (it stops when its slide is left).
  * - `volume`: 0 to 1. Default 1.
  * - `poster`: the moment of the file shown while it does not play, in
  *   seconds. Default 0.
@@ -68,6 +72,7 @@ export interface MediaModel {
   /** A mode of a later version is read as "arrival". */
   readonly play: PlayMode;
   readonly loop: boolean;
+  readonly across: boolean;
   readonly volume: number;
   readonly poster: number;
 }
@@ -112,6 +117,9 @@ export function readMedia(data: ElementData, report: DataReport): MediaModel {
   const loop = own(data, "loop");
   if (loop !== undefined && typeof loop !== "boolean")
     report("loop", "must be true or false, read as false");
+  const across = own(data, "across");
+  if (across !== undefined && typeof across !== "boolean")
+    report("across", "must be true or false, read as false");
   const volume = own(data, "volume");
   let level = DEFAULT_VOLUME;
   if (typeof volume === "number" && Number.isFinite(volume))
@@ -128,6 +136,7 @@ export function readMedia(data: ElementData, report: DataReport): MediaModel {
       ? (play as PlayMode)
       : DEFAULT_PLAY,
     loop: loop === true,
+    across: across === true,
     volume: level,
     poster: isTime(poster) ? poster : 0,
   };
@@ -144,6 +153,7 @@ export function mediaRequest(
     start: model.trim.start,
     end: model.trim.end,
     loop: model.loop,
+    across: model.across,
     volume: model.volume,
     poster: model.poster,
     play: model.play,

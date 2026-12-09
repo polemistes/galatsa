@@ -46,6 +46,8 @@ export {
   memoryFile,
   pickFileToOpen,
   pickFileToSave,
+  pickMediaFolder,
+  canPickMediaFolder,
   sameStamp,
   uploadedFile,
   useFilePickers,
@@ -89,7 +91,10 @@ export {
   StorageSession,
   type AutosaveTiming,
   type CloseResult,
+  type MediaName,
+  type MediaStatus,
   type RestoreResult,
+  type SaveOptions,
   type SaveResult,
   type SessionStatus,
   type VersionResult,
@@ -131,3 +136,16 @@ export {
   type LibraryInfo,
 } from "./layout.ts";
 export type { Reusable, ReusableContent } from "./reusables.ts";
+export {
+  MediaFileDamagedError,
+  copyMediaToStore,
+  directoryMediaFolder,
+  isTemporaryName,
+  memoryFolder,
+  setAsideName,
+  temporaryName,
+  type MediaAdded,
+  type MediaContent,
+  type MediaFolder,
+  type MemoryFolder,
+} from "./media-folder.ts";

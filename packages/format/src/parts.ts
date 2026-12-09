@@ -24,6 +24,7 @@ import {
   type MigrationRegistry,
   type RawFile,
 } from "./migrations.ts";
+import { readExternal, type ExternalMedia } from "./media-folder.ts";
 import { previewsFromEntries, type AssetPreview } from "./previews.ts";
 import {
   DEFAULT_ZIP_LIMITS,
@@ -69,6 +70,10 @@ export interface SnapshotReadResult {
   ydoc: { bytes: Uint8Array; lineage: string } | null;
   /** True if a format migration changed the document. */
   migrated: boolean;
+  /** The folder beside the file the manifest names for media, or null (docs/adr/0069). */
+  external: ExternalMedia | null;
+  /** With `external`: the assets in use the file does not hold (see ReadResult). */
+  elsewhere: AssetId[];
   warnings: FileWarning[];
 }
 
@@ -89,6 +94,8 @@ export interface FileParts {
   readerVersion: number;
   ydoc: { bytes: Uint8Array; lineage: string } | null;
   migrated: boolean;
+  /** The media folder the manifest names, or null (docs/adr/0069). */
+  external: ExternalMedia | null;
   warnings: FileWarning[];
 }
 
@@ -344,6 +351,22 @@ function partsOf(contents: ZipContents, options: ReadOptions): FileParts {
     }
   }
 
+  // The folder beside the file for media (docs/adr/0069). A value of
+  // another form is left out, and said; the assets not in the file are then
+  // missing, as in a file without a folder.
+  const read = readExternal(manifest.external);
+  if (read === "invalid") {
+    warnings.push({
+      code: "content-quarantined",
+      message:
+        "The manifest names a folder for media in a form this version does not take; it was left out.",
+      details: [
+        "manifest.external: not { folder } with a name a folder may have, left out",
+      ],
+    });
+  }
+  const external = read === "invalid" ? null : read;
+
   return {
     snapshot,
     documentProblem,
@@ -356,6 +379,7 @@ function partsOf(contents: ZipContents, options: ReadOptions): FileParts {
     readerVersion: registry.current,
     ydoc,
     migrated,
+    external,
     warnings,
   };
 }
@@ -374,8 +398,14 @@ function damagedAssets(parts: FileParts): string[] {
     .map((name) => name.slice(ENTRY.assetsPrefix.length));
 }
 
-/** Reports the assets that content uses and the file does not have, or does not describe. */
+/**
+ * Reports the assets that content uses and the file does not have, or does
+ * not describe. With a media folder named (docs/adr/0069), an asset not in
+ * the file is not reported here: the caller looks for it in the folder
+ * (`elsewhere`).
+ */
 function reportMissing(
+  parts: FileParts,
   snapshot: DocumentSnapshot,
   has: (id: AssetId) => boolean,
   warnings: FileWarning[],
@@ -388,7 +418,7 @@ function reportMissing(
         message: `The document refers to the asset ${id} but does not describe it.`,
       });
     }
-    if (!has(id) && !(described && snapshot.assets[id]?.external)) {
+    if (!has(id) && parts.external === null) {
       warnings.push({
         code: "asset-missing",
         message: `The asset ${id} is not in the file.`,
@@ -415,8 +445,22 @@ export async function readAssets(
     }
     assets.set(id, data);
   }
-  reportMissing(snapshot, (id) => assets.has(id), warnings);
+  reportMissing(parts, snapshot, (id) => assets.has(id), warnings);
   return assets;
+}
+
+/**
+ * With a media folder named (docs/adr/0069): the assets content in view
+ * refers to that the file does not hold, which are to be found in the
+ * folder. Empty for a file without a folder.
+ */
+export function elsewhere(
+  parts: FileParts,
+  snapshot: DocumentSnapshot,
+  assets: ReadonlyMap<AssetId, unknown>,
+): AssetId[] {
+  if (parts.external === null) return [];
+  return assetsInUse(snapshot).filter((id) => !assets.has(id));
 }
 
 /**
@@ -452,7 +496,7 @@ export function locateAssets(
     const id = name.slice(ENTRY.assetsPrefix.length);
     if (isAssetId(id)) assets.set(id, { kind: "range", ...at });
   }
-  reportMissing(snapshot, (id) => assets.has(id), warnings);
+  reportMissing(parts, snapshot, (id) => assets.has(id), warnings);
   return assets;
 }
 
@@ -479,6 +523,8 @@ export async function readGalatsaSnapshot(
     formatVersion: parts.formatVersion,
     ydoc: parts.ydoc,
     migrated: parts.migrated,
+    external: parts.external,
+    elsewhere: elsewhere(parts, parts.snapshot, assets),
     warnings,
   };
 }

@@ -9,6 +9,7 @@ export * from "./file.ts";
 export * from "./hash.ts";
 export * from "./json.ts";
 export * from "./layout.ts";
+export * from "./media-folder.ts";
 export * from "./migrations.ts";
 export * from "./previews.ts";
 export * from "./read.ts";

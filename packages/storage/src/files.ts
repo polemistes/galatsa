@@ -12,6 +12,7 @@ import {
   type RandomAccessSource,
 } from "@galatsa/format";
 import { StorageError } from "./backend.ts";
+import { directoryMediaFolder, type MediaFolder } from "./media-folder.ts";
 
 /** A file opened to be read a piece at a time, never whole. */
 export interface OpenedFile extends RandomAccessSource {
@@ -41,6 +42,13 @@ export interface FileSource {
    * FileSystemFileHandle in a browser); missing where there is none.
    */
   readonly handle?: unknown;
+  /**
+   * The media folder of this name beside the file (docs/adr/0069), or null
+   * if there is none; `create` makes it where it is not there. Missing where
+   * the program has no way to a file's neighbours (a browser: the user
+   * points the folder out).
+   */
+  mediaFolder?(name: string, options?: { create?: boolean }): Promise<MediaFolder | null>;
 }
 
 /** A source opened, or read whole where it cannot be opened. */
@@ -342,6 +350,7 @@ export function downloadTarget(name: string, mediaType: string = MIMETYPE): File
 interface PickerWindow {
   showOpenFilePicker?(options?: unknown): Promise<FileSystemFileHandle[]>;
   showSaveFilePicker?(options?: unknown): Promise<FileSystemFileHandle>;
+  showDirectoryPicker?(options?: unknown): Promise<FileSystemDirectoryHandle>;
 }
 
 /** A kind of file to save other than a presentation (an export): its media type and name extensions. */
@@ -373,6 +382,8 @@ const CANCEL_GRACE_MS = 1000;
  */
 export interface FilePickers {
   open(typeLabel: string): Promise<FileSource | FileTarget | null>;
+  /** The system's dialog to pick a folder of media files (docs/adr/0069). */
+  folder?(): Promise<MediaFolder | null>;
   save(
     suggestedName: string,
     typeLabel: string,
@@ -466,6 +477,47 @@ export async function pickFileToSave(
     }
   }
   return downloadTarget(suggestedName, type?.mediaType);
+}
+
+/** True where the user can pick a folder of media files (the app; Chromium's File System Access API). */
+export function canPickMediaFolder(): boolean {
+  if (platformPickers !== null) return platformPickers.folder !== undefined;
+  return typeof (globalThis as PickerWindow).showDirectoryPicker === "function";
+}
+
+/**
+ * Lets the user pick the folder of media files beside a presentation file
+ * (docs/adr/0069): the system's dialog in the app, the browser's where it
+ * has one (Chromium), starting beside `near` where that is a file the
+ * browser has a handle to. Must be called from a user action. Resolves to
+ * null if the user cancels or there is no way to pick one.
+ */
+export async function pickMediaFolder(near?: unknown): Promise<MediaFolder | null> {
+  if (platformPickers !== null) return (await platformPickers.folder?.()) ?? null;
+  const w = globalThis as PickerWindow;
+  if (typeof w.showDirectoryPicker !== "function") return null;
+  try {
+    const handle = await w.showDirectoryPicker({
+      mode: "readwrite",
+      ...(isHandle(near) ? { startIn: near } : {}),
+    });
+    return directoryMediaFolder(handle, true);
+  } catch (error) {
+    if ((error as { name?: unknown }).name === "AbortError") return null;
+    // Read only (the user refused writing): a folder that is only read.
+    const handle = await w.showDirectoryPicker({ mode: "read" }).catch(() => null);
+    return handle === null ? null : directoryMediaFolder(handle, false);
+  }
+}
+
+function isHandle(value: unknown): value is FileSystemHandle {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kind" in value &&
+    "name" in value &&
+    typeof (value as { queryPermission?: unknown }).queryPermission === "function"
+  );
 }
 
 /** A file in memory, for tests. It can simulate a save torn in the middle. */

@@ -122,6 +122,14 @@ function mediaProperties() {
       command: MEDIA_SET,
     },
     {
+      key: "across",
+      label: mediaLabel("across"),
+      section: playing,
+      control: { kind: "toggle" },
+      get: (m: MediaModel) => m.across,
+      command: MEDIA_SET,
+    },
+    {
       key: "volume",
       label: mediaLabel("volume"),
       section: playing,
@@ -275,6 +283,9 @@ function writesFor(
     case "loop":
       if (typeof value !== "boolean") return undefined;
       return model.loop === value ? null : { loop: value };
+    case "across":
+      if (typeof value !== "boolean") return undefined;
+      return model.across === value ? null : { across: value };
     case "volume":
       if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1)
         return undefined;

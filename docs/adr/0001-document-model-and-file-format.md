@@ -541,7 +541,7 @@ An asset is a binary file the document uses (an image, a video, a font). Its id 
 
 ### 8.2 In the document
 
-The `assets` root map holds, per asset id, an `AssetInfo`: `mediaType`, `byteLength`, and optionally `name`, `width`, `height`, `external` (section 8.4) and `ext` (an open slot for additive facts about the asset, section 9.4). The bytes are not in the Y.Doc. They live in an asset store: the file's `assets/` folder, a file next to the presentation, the app's local cache, or, later, the sync server. Derived versions (downscaled images, posters) are a cache, never part of the document: not in the Y.Doc and not in `document.json`. A file carries the reduced versions of its images beside the assets, as entries of their own (section 9.1), so that opening it decodes no original; a reader may ignore them and they can always be made again ([0012](0012-images-and-assets.md)).
+The `assets` root map holds, per asset id, an `AssetInfo`: `mediaType`, `byteLength`, and optionally `name`, `width`, `height` and `ext` (an open slot for additive facts about the asset, section 9.4). The bytes are not in the Y.Doc. They live in an asset store: the file's `assets/` folder, the media folder beside the file (section 8.4), the app's local cache, or, later, the sync server. Where an asset's bytes are is never in the description: moving an asset between the file and its folder does not change the document. Derived versions (downscaled images, posters) are a cache, never part of the document: not in the Y.Doc and not in `document.json`. A file carries the reduced versions of its images beside the assets, as entries of their own (section 9.1), so that opening it decodes no original; a reader may ignore them and they can always be made again ([0012](0012-images-and-assets.md)).
 
 ### 8.3 References and which assets a file carries
 
@@ -553,9 +553,18 @@ Whoever writes a reference to an asset registers its description in the same com
 
 On reading, each asset's bytes MUST be hashed and compared with its id; a mismatch means damage, the asset is treated as missing and the user is told.
 
-### 8.4 Very large media
+### 8.4 Media beside the file
 
-Media is embedded in the file by default. For very large files the user can choose to keep the media in a file next to the presentation: its `AssetInfo` then has `external: {path}`, a plain file name (no folders, drive letters, `.` or `..`) relative to the presentation file's folder, and the writer does not embed the bytes. The app looks for the file there and verifies its hash. When the presentation is moved without the file, the asset is missing (section 8.3).
+Media is embedded in the file by default. A presentation can instead keep its media files in **one folder beside the presentation file** ([0069](0069-media-beside-the-file.md), D20): a choice for the whole presentation, made to save and open without writing or reading the media each time.
+
+- **The file names the folder** in its manifest: `"external": {"folder": "<name>"}` (section 9.2). The name is a plain name in the same folder as the file, never a path: not empty, at most 255 bytes of UTF-8, none of `< > : " / \ | ? *` or the characters 0–31 and 127, not `.` or `..`, not ending in a space or a period, not a name Windows keeps for a device (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, also with ¹²³ and with an extension), so that every system the program runs on takes it ([Naming Files, Paths, and Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)). A program makes it from the file's name: `Talk.galatsa` gets `Talk media` (`mediaFolderNameFor`).
+- **Each media file in the folder is named by its asset's id and an extension**: `sha256-<64 hex digits>.<extension>`, the extension from the asset's media type (`mp4`, `webm`, `mp3`, `png`, …; `bin` for a type not listed; `MEDIA_EXTENSIONS` in `media-folder.ts`). A reader takes any extension of 1–10 lowercase letters and digits after the id, and ignores every other name in the folder.
+- **Where an asset is, is the file's business, not the document's.** A reader looks for each asset in the file first, then in the folder, by its id; a file may hold some assets and leave the rest to the folder, and an asset may be in both (the file's copy then counts). The asset descriptions have no field for it (there was an `external: {path}` per asset before this; D13 let it go). Which assets the file holds is decided when it is saved; the document, its merge identity and its undo history do not change with it.
+- **The writer** names the folder only when asked (`WriteOptions.external`), and writes the assets it is given facts for; the reduced versions of every asset stay in the file (section 9.1), so a presentation opened without its folder shows its still pictures. An export for sharing never names a folder: it holds what it is given.
+- **The reader** gives the folder (`external`) and the assets in view the file does not hold (`elsewhere`), and does not report those as missing: whoever opens the file looks for them in the folder and says what is not there. A value of `external` of another form is left out with a `content-quarantined` warning, and the file is then read as one without a folder (its absent assets are `asset-missing`).
+- **Checked.** A media file is checked against its id when it is written to the folder and whenever it is copied on (into a file, the store or another folder). At opening only its presence and size (the description's `byteLength`) are checked, not its content: not reading the media is the point of the folder. A media file of another size, or whose content is not its id, is not used.
+
+When the presentation is moved without its folder, the assets in the folder are missing (section 8.3), and the program says so and offers to point out the folder (0069).
 
 ## 9. File format
 
@@ -602,6 +611,7 @@ thumbnail.png            optional: preview, longest side at most 512 pixels, sto
 - `generator` is for diagnosis; readers MUST NOT change behaviour on it.
 - `ydoc` is present exactly when `ydoc.bin` is: its encoding (`Y.encodeStateAsUpdate`, update format 1) and the lineage of the Y.Doc it holds. A reader MUST NOT decode `ydoc.bin` unless `ydoc` is present with an encoding it knows.
 - `thumbnail` is present when `thumbnail.png` is.
+- `external` is present when the presentation keeps media in a folder beside the file: `{"folder": "<name>"}` (section 8.4). Readers ignore keys they do not know inside it.
 - Fields a reader does not know are ignored and not written back, like unknown entries (section 9.1).
 
 ### 9.3 document.json, ydoc.bin and merge identity

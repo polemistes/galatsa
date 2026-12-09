@@ -21,6 +21,7 @@ export default {
   "play.arrival": "Når bildet nås",
   "play.click": "Ved klikk",
   loop: "Gjenta",
+  across: "Spill videre over neste bilder (bakgrunnslyd)",
   volume: "Lydstyrke",
   "trim-start": "Start ved (sekunder)",
   "trim-end": "Slutt ved (sekunder, 0 for slutten)",

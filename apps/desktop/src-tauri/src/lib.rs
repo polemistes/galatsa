@@ -8,7 +8,10 @@
 //!   readable and writable only once the user chose them (a dialog, the
 //!   command line, or a file given to the running program);
 //! - one running program: a second start gives its files to the first;
-//! - full screen through the window (WebKitGTK leaves its own, 0015).
+//! - full screen through the window (WebKitGTK leaves its own, 0015);
+//! - the folder of media files beside a presentation file
+//!   (`media_folder.rs`, docs/adr/0069), known only when the user picked it
+//!   or it is beside a file the user chose.
 //!
 //! The data folder, in order: `GALATSA_DATA_DIR` (the library is its `library` folder); a folder
 //! `galatsa-data` next to the program (the portable edition: the program
@@ -20,6 +23,8 @@
 //! sounds played from the program's own server on 127.0.0.1
 //! (`media_server.rs`, docs/adr/0068).
 
+mod media_engine;
+mod media_folder;
 mod media_server;
 mod memory;
 mod place;
@@ -75,6 +80,8 @@ struct Shared {
     /// Videos and sounds played from the disk (`media_server.rs`), started
     /// when the first is played.
     media: media_server::LazyMediaServer,
+    /// The media folders the page may use (`media_folder.rs`).
+    folders: media_folder::MediaFolders,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -527,6 +534,265 @@ async fn store_copy_key(
         crc32,
         size,
     })
+}
+
+/// What this machine lacks to play videos and sounds (`media_engine.rs`):
+/// the packages to install; empty where nothing is missing.
+#[tauri::command]
+fn media_engine() -> Vec<String> {
+    media_engine::missing()
+}
+
+// --- The media folder beside a file (media_folder.rs, docs/adr/0069) -----------
+
+/// The media folder named `name` beside the file at `path` (one the user
+/// chose), made first if `create`; null if it is not there.
+#[tauri::command]
+async fn media_folder_beside(
+    path: String,
+    name: String,
+    create: bool,
+    shared: State<'_, Shared>,
+) -> Result<Option<media_folder::FolderInfo>, String> {
+    let path = shared.granted(&path)?;
+    shared.folders.beside(&path, &name, create)
+}
+
+/// The system's dialog to pick a folder ("Point out the folder"); null if
+/// cancelled.
+#[tauri::command]
+async fn media_folder_pick(
+    app: AppHandle,
+    shared: State<'_, Shared>,
+) -> Result<Option<media_folder::FolderInfo>, String> {
+    let Some(dir) = app
+        .dialog()
+        .file()
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok())
+    else {
+        return Ok(None);
+    };
+    shared
+        .folders
+        .grant(&dir)
+        .map(Some)
+        .map_err(|e| format!("{}: {e}", path_text(&dir)))
+}
+
+#[tauri::command]
+async fn media_folder_list(
+    folder: u64,
+    shared: State<'_, Shared>,
+) -> Result<Vec<(String, u64)>, String> {
+    shared.folders.list(folder)
+}
+
+#[tauri::command]
+async fn media_folder_read_range(
+    folder: u64,
+    name: String,
+    start: u64,
+    end: u64,
+    shared: State<'_, Shared>,
+) -> Result<Response, String> {
+    shared
+        .folders
+        .read_range(folder, &name, start, end)
+        .map(Response::new)
+}
+
+/// An address the page's player reads a media file in a folder from, as
+/// `media_url` gives for the store (docs/adr/0068); null if it is not there.
+#[tauri::command]
+fn media_folder_url(
+    folder: u64,
+    name: String,
+    media_type: String,
+    window: tauri::WebviewWindow,
+    shared: State<'_, Shared>,
+) -> Result<Option<String>, String> {
+    media_server::check_media_type(&media_type)?;
+    let Some(path) = shared.folders.file(folder, &name)? else {
+        return Ok(None);
+    };
+    let origin = || page_origin(&window);
+    shared.media.register(origin, path, &media_type).map(Some)
+}
+
+#[derive(Serialize)]
+struct Reading {
+    reading: u64,
+    size: u64,
+}
+
+#[tauri::command]
+async fn media_folder_digest_begin(
+    folder: u64,
+    name: String,
+    shared: State<'_, Shared>,
+) -> Result<Option<Reading>, String> {
+    Ok(shared
+        .folders
+        .digest_begin(folder, &name)?
+        .map(|(reading, size)| Reading { reading, size }))
+}
+
+#[tauri::command]
+async fn media_folder_digest_step(
+    reading: u64,
+    bytes: u64,
+    shared: State<'_, Shared>,
+) -> Result<u64, String> {
+    shared.folders.digest_step(reading, bytes)
+}
+
+#[tauri::command]
+async fn media_folder_digest_finish(
+    reading: u64,
+    shared: State<'_, Shared>,
+) -> Result<media_folder::Digest, String> {
+    shared.folders.digest_finish(reading)
+}
+
+#[tauri::command]
+fn media_folder_digest_abort(reading: u64, shared: State<'_, Shared>) {
+    shared.folders.digest_abort(reading);
+}
+
+#[tauri::command]
+async fn media_folder_add_begin(
+    folder: u64,
+    name: String,
+    shared: State<'_, Shared>,
+) -> Result<Option<u64>, String> {
+    shared.folders.add_begin(folder, &name)
+}
+
+#[tauri::command]
+async fn media_folder_add_bytes(
+    request: Request<'_>,
+    shared: State<'_, Shared>,
+) -> Result<(), String> {
+    let adding: u64 = header(&request, "x-adding")?
+        .parse()
+        .map_err(|_| "x-adding: not a number")?;
+    match body(&request) {
+        Ok(bytes) => shared.folders.add_bytes(adding, &bytes),
+        Err(e) => {
+            shared.folders.add_abort(adding);
+            Err(e)
+        }
+    }
+}
+
+/// Copies an asset's bytes from `start` up to `end` from the store's copy
+/// into a media file being written: the page never holds them.
+#[tauri::command]
+async fn media_folder_add_from_store(
+    adding: u64,
+    key: String,
+    start: u64,
+    end: u64,
+    shared: State<'_, Shared>,
+) -> Result<(), String> {
+    let path = if is_asset_key(&key) {
+        shared.store.existing_path(&key)
+    } else {
+        Err(format!("not an asset: {key:?}"))
+    };
+    match path {
+        Ok(Some(path)) => shared.folders.add_from_file(adding, &path, start, end),
+        Ok(None) => {
+            shared.folders.add_abort(adding);
+            Err(format!("absent: {key}"))
+        }
+        Err(e) => {
+            shared.folders.add_abort(adding);
+            Err(e)
+        }
+    }
+}
+
+/// Copies a media file's bytes from another folder into one being written.
+#[tauri::command]
+async fn media_folder_add_from_folder(
+    adding: u64,
+    folder: u64,
+    name: String,
+    start: u64,
+    end: u64,
+    shared: State<'_, Shared>,
+) -> Result<(), String> {
+    match shared.folders.file(folder, &name) {
+        Ok(Some(path)) => shared.folders.add_from_file(adding, &path, start, end),
+        Ok(None) => {
+            shared.folders.add_abort(adding);
+            Err(format!("absent: {name}"))
+        }
+        Err(e) => {
+            shared.folders.add_abort(adding);
+            Err(e)
+        }
+    }
+}
+
+/// Ends a write to a media folder: "added", "exists" or "damaged".
+#[tauri::command]
+async fn media_folder_add_commit(
+    adding: u64,
+    id: String,
+    shared: State<'_, Shared>,
+) -> Result<&'static str, String> {
+    Ok(match shared.folders.add_commit(adding, &id)? {
+        media_folder::Added::Named => "added",
+        media_folder::Added::Exists => "exists",
+        media_folder::Added::Damaged => "damaged",
+    })
+}
+
+#[tauri::command]
+fn media_folder_add_abort(adding: u64, shared: State<'_, Shared>) {
+    shared.folders.add_abort(adding);
+}
+
+#[tauri::command]
+async fn media_folder_set_aside(
+    folder: u64,
+    name: String,
+    shared: State<'_, Shared>,
+) -> Result<(), String> {
+    shared.folders.set_aside(folder, &name)
+}
+
+#[tauri::command]
+async fn media_folder_tidy(folder: u64, shared: State<'_, Shared>) -> Result<(), String> {
+    shared.folders.tidy(folder)
+}
+
+/// Adds a media file's bytes from `start` up to `end` to a write to the
+/// store begun with `store_begin`, hashing them as they pass; ended with
+/// `store_commit_checked`, which checks them against the id.
+#[tauri::command]
+async fn store_copy_from_media(
+    write: u64,
+    folder: u64,
+    name: String,
+    start: u64,
+    end: u64,
+    shared: State<'_, Shared>,
+) -> Result<(), String> {
+    match shared.folders.file(folder, &name) {
+        Ok(Some(path)) => shared.store.append_from_file(write, &path, 0, start, end),
+        Ok(None) => {
+            shared.store.abort(write);
+            Err(format!("absent: {name}"))
+        }
+        Err(e) => {
+            shared.store.abort(write);
+            Err(e)
+        }
+    }
 }
 
 #[tauri::command]
@@ -1144,6 +1410,7 @@ pub fn run() {
                 home: Mutex::new(None),
                 saves: userfile::Saves::new(),
                 media: media_server::LazyMediaServer::new(),
+                folders: media_folder::MediaFolders::new(),
             };
             let args: Vec<String> = std::env::args().collect();
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -1244,6 +1511,25 @@ pub fn run() {
             media_url,
             media_release,
             media_measure_urls,
+            media_engine,
+            media_folder_beside,
+            media_folder_pick,
+            media_folder_list,
+            media_folder_read_range,
+            media_folder_url,
+            media_folder_digest_begin,
+            media_folder_digest_step,
+            media_folder_digest_finish,
+            media_folder_digest_abort,
+            media_folder_add_begin,
+            media_folder_add_bytes,
+            media_folder_add_from_store,
+            media_folder_add_from_folder,
+            media_folder_add_commit,
+            media_folder_add_abort,
+            media_folder_set_aside,
+            media_folder_tidy,
+            store_copy_from_media,
             library_folder,
             pick_open,
             pick_save,

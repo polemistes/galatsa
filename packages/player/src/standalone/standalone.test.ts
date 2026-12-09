@@ -64,6 +64,32 @@ describe("the sample documents", () => {
 describe("reading the data in a page", () => {
   const document = samples(PICTURE)["main"]!;
 
+  it("reads videos and sounds in parts or beside the page, and only a plain neighbour's name", () => {
+    const id = (c: string) => `sha256-${c.repeat(64)}`;
+    const data = readPlayerData(
+      json(document, {
+        media: {
+          [id("a")]: { mediaType: "video/mp4", parts: [3, 4] },
+          [id("b")]: { mediaType: "audio/ogg", file: `${id("b")}.ogg` },
+          // Never a path, an address, another asset's file or another kind.
+          [id("c")]: { mediaType: "video/mp4", file: `../${id("c")}.mp4` },
+          [id("d")]: { mediaType: "video/mp4", file: "https://example.com/x.mp4" },
+          [id("e")]: { mediaType: "video/mp4", file: `${id("a")}.mp4` },
+          [id("f")]: { mediaType: "text/html", file: `${id("f")}.html` },
+          [id("1")]: { mediaType: "video/mp4", parts: [] },
+          [id("2")]: { mediaType: "video/mp4", parts: [1], file: `${id("2")}.mp4` },
+          "not-an-id": { mediaType: "video/mp4", parts: [1] },
+        },
+      }),
+    );
+    expect([...data.media]).toEqual([
+      [id("a"), { mediaType: "video/mp4", parts: [3, 4] }],
+      [id("b"), { mediaType: "audio/ogg", file: `${id("b")}.ogg` }],
+    ]);
+    expect(data.problems).toBe(7);
+    expect(readPlayerData(json(document)).media.size).toBe(0);
+  });
+
   it("reads the document, the images and the fonts", () => {
     const data = readPlayerData(
       json(document, {

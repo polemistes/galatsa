@@ -7,16 +7,23 @@
 import type { AssetId } from "@galatsa/core";
 import {
   lineageOf,
+  toSnapshot,
   restoreVersion as restoreDocumentVersion,
   roots,
   type RestoreSummary,
 } from "@galatsa/core/ydoc";
 import {
   FileFormatError,
+  assetsInUse,
+  assetsToWrite,
+  isMediaFolderName,
+  mediaFolderNameFor,
   normalizePreviews,
   type AssetPreview,
+  type ExternalMedia,
   type PreviewFacts,
 } from "@galatsa/format";
+import { copyMediaToStore, type MediaContent, type MediaFolder } from "./media-folder.ts";
 import * as Y from "yjs";
 import {
   previewKey,
@@ -59,7 +66,7 @@ import {
   type SessionRecord,
   type SlotInfo,
 } from "./layout.ts";
-import { autosaveProblem, notice, type Notice } from "./notices.ts";
+import { autosaveProblem, notice, saveProblem, type Notice } from "./notices.ts";
 import {
   AUTO_VERSION_MS,
   documentFingerprint,
@@ -167,6 +174,37 @@ export interface SessionStatus {
   downloadedAt: number | null;
   /** Why changes are not reaching the store, while that lasts. */
   problem: Notice | null;
+  /**
+   * The media folder beside the file, where the presentation keeps its media
+   * there (docs/adr/0069); null for one file with everything in it.
+   */
+  media: MediaStatus | null;
+}
+
+/** A media file by its asset and the name the document gives it. */
+export interface MediaName {
+  readonly id: AssetId;
+  /** The asset's name in the document, or the start of its id. */
+  readonly name: string;
+}
+
+/**
+ * The folder of media files beside the file, as the session last found it.
+ * What is missing is said for as long as it is missing, not only at opening.
+ */
+export interface MediaStatus {
+  /** The folder's name, as the file names it. */
+  readonly folder: string;
+  /** Where it was looked for (a path in the app, the name in a browser); null where the program has no way to it yet. */
+  readonly where: string | null;
+  /** The folder could be read. */
+  readonly reachable: boolean;
+  /** It can be written. */
+  readonly writable: boolean;
+  /** Media in view that are neither in the store, the file it came from, nor the folder. */
+  readonly missing: readonly MediaName[];
+  /** Media files in the folder of another size than the document says, or whose content is not their id's: not used. */
+  readonly damaged: readonly MediaName[];
 }
 
 export type SaveResult = { ok: true; notices: Notice[] } | { ok: false; problem: Notice };
@@ -376,6 +414,12 @@ export class StorageSession {
   /** When the newest version the program took is from, once known. */
   #newestAuto: number | null = null;
   #versions: Promise<unknown> = Promise.resolve();
+  /** The media folder beside the file this run has a way to (docs/adr/0069), or null. */
+  #folder: MediaFolder | null = null;
+  /** The media files found in it at the size the document gives, by id. */
+  #beside = new Map<AssetId, number>();
+  /** Media files in it whose content was found not to be their id's: not used. */
+  #damagedInFolder = new Set<AssetId>();
 
   /** Use DocumentStorage to open sessions. */
   constructor(ctx: SessionContext, start: SessionStart, id: string) {
@@ -412,6 +456,17 @@ export class StorageSession {
       fileName: start.info.fileName,
       downloadedAt: start.info.downloadedAt,
       problem: null,
+      media:
+        start.info.media === null
+          ? null
+          : {
+              folder: start.info.media.folder,
+              where: null,
+              reachable: false,
+              writable: false,
+              missing: [],
+              damaged: [],
+            },
     };
     const onUpdate = (update: Uint8Array, origin: unknown) =>
       this.#onUpdate(update, origin);
@@ -458,6 +513,7 @@ export class StorageSession {
     } else if (this.#generation === 0 || this.#unstored.size > 0) {
       this.#scheduleRetry();
     }
+    await this.refreshMedia().catch(() => {});
   }
 
   get status(): SessionStatus {
@@ -510,6 +566,8 @@ export class StorageSession {
       this.#unstored.set(id, blob);
       this.#fail(error);
     }
+    // The same file inserted again fills the hole it left (docs/adr/0069).
+    if (this.#info.media !== null) await this.refreshMedia().catch(() => {});
     return id;
   }
 
@@ -530,10 +588,20 @@ export class StorageSession {
       const blob = await this.#ctx.backend.readBlob(keys.asset(this.slot, id));
       if (blob !== undefined && this.#ctx.backend.blobHandles)
         this.#handles.set(id, blob);
-      return blob;
+      if (blob !== undefined) return blob;
     } catch {
-      return undefined;
+      // The folder may have it.
     }
+    return this.#fromFolder(id);
+  }
+
+  /** A handle to a media file in the folder beside the file, where it is there and whole as far as known. */
+  async #fromFolder(id: AssetId): Promise<Blob | undefined> {
+    const folder = this.#folder;
+    if (folder === null || !this.#beside.has(id) || this.#damagedInFolder.has(id))
+      return undefined;
+    // A file read wrongly gives the still picture and the message, never a blank.
+    return folder.blob(id).catch(() => undefined);
   }
 
   /**
@@ -544,17 +612,29 @@ export class StorageSession {
    */
   async playFrom(id: AssetId, mediaType: string): Promise<MediaAddress | undefined> {
     const backend = this.#ctx.backend;
-    if (backend.playFrom === undefined || this.#unstored.has(id)) return undefined;
-    try {
-      return await backend.playFrom(keys.asset(this.slot, id), mediaType);
-    } catch {
-      return undefined;
+    if (this.#unstored.has(id)) return undefined;
+    if (backend.playFrom !== undefined) {
+      try {
+        const address = await backend.playFrom(keys.asset(this.slot, id), mediaType);
+        if (address !== undefined) return address;
+      } catch {
+        // The folder may have it.
+      }
     }
+    const folder = this.#folder;
+    if (
+      folder?.playFrom === undefined ||
+      !this.#beside.has(id) ||
+      this.#damagedInFolder.has(id)
+    )
+      return undefined;
+    return folder.playFrom(id, mediaType).catch(() => undefined);
   }
 
   /** True if the asset's content is here, without reading it. */
   async hasAsset(id: AssetId): Promise<boolean> {
     if (this.#unstored.has(id) || this.#handles.has(id)) return true;
+    if (this.#beside.has(id) && !this.#damagedInFolder.has(id)) return true;
     try {
       return (await this.#ctx.backend.size(keys.asset(this.slot, id))) !== undefined;
     } catch {
@@ -773,10 +853,7 @@ export class StorageSession {
    * A target that cannot read back (a download) gives the notice
    * "save-downloaded", and the document still counts as not saved to a file.
    */
-  saveToFile(
-    target: FileTarget,
-    options: { thumbnail?: Uint8Array } & Progress = {},
-  ): Promise<SaveResult> {
+  saveToFile(target: FileTarget, options: SaveOptions = {}): Promise<SaveResult> {
     const run = async (): Promise<SaveResult> => {
       // The store gets a while to take the latest changes and to give what other
       // tabs stored; a store that fails or hangs does not stop the save.
@@ -792,6 +869,17 @@ export class StorageSession {
       }
       let updates = this.#updates;
       const download = !target.canRead;
+      // Media beside the file first (docs/adr/0069): each written to the
+      // folder and checked before the file that leaves it out is written.
+      let media: PreparedMedia;
+      try {
+        media = await this.#prepareMedia(target, options, wait);
+      } catch (error) {
+        if (isAbort(error))
+          return { ok: false, problem: notice("save-cancelled", { name: target.name }) };
+        return { ok: false, problem: saveProblem(error, target.name, download) };
+      }
+      if (!media.ok) return media;
       const written = await writeDocumentFile(
         this.doc,
         target,
@@ -801,13 +889,30 @@ export class StorageSession {
           ...(options.thumbnail ? { thumbnail: options.thumbnail } : {}),
           ...(options.progress ? { progress: options.progress } : {}),
           ...(options.signal ? { signal: options.signal } : {}),
+          ...(media.external !== null
+            ? {
+                external: media.external,
+                inFolder: media.inFolder,
+                elsewhere: media.elsewhere,
+              }
+            : {}),
           atPlan: () => {
             updates = this.#updates;
           },
         },
       );
       if (!written.ok) return written;
-      const notices = written.notices;
+      const notices = [...media.notices, ...written.notices];
+      // Where the media are now is the file's, not the document's: the
+      // session's description follows the file written.
+      this.#info = { ...this.#info, media: media.external };
+      if (media.external !== null && media.folder !== null) this.#folder = media.folder;
+      if (media.external === null) {
+        this.#folder = null;
+        this.#beside.clear();
+        this.#damagedInFolder.clear();
+      }
+      await this.refreshMedia().catch(() => {});
       if (download) {
         // Nothing confirms that the file exists: still unsaved.
         const now = this.#ctx.scheduler.now();
@@ -864,6 +969,406 @@ export class StorageSession {
     const result = this.#saves.then(run, run);
     this.#saves = result;
     return result;
+  }
+
+  /**
+   * "Pack into one file" (docs/adr/0069): a new file with every asset in it,
+   * for sending and moving, made from the store and the folder; neither the
+   * presentation's own file, its folder nor its description change. Each
+   * media file in the folder is copied into the store first, checked
+   * against its id. If one is missing or damaged, nothing is written and the
+   * problem names it (`save-media-missing`), unless `withoutMissing` says to
+   * go on without it.
+   */
+  packToFile(
+    target: FileTarget,
+    options: Progress & { withoutMissing?: boolean; thumbnail?: Uint8Array } = {},
+  ): Promise<SaveResult> {
+    const run = async (): Promise<SaveResult> => {
+      const wait = this.#ctx.timing.storeWait;
+      let media: PreparedMedia;
+      try {
+        media = await this.#prepareMedia(target, { ...options, media: "one" }, wait);
+      } catch (error) {
+        if (isAbort(error))
+          return { ok: false, problem: notice("save-cancelled", { name: target.name }) };
+        return { ok: false, problem: saveProblem(error, target.name, !target.canRead) };
+      }
+      if (!media.ok) return media;
+      const written = await writeDocumentFile(
+        this.doc,
+        target,
+        this.#assetsForFile(wait),
+        {
+          generator: this.#ctx.generator,
+          ...(options.thumbnail ? { thumbnail: options.thumbnail } : {}),
+          ...(options.progress ? { progress: options.progress } : {}),
+          ...(options.signal ? { signal: options.signal } : {}),
+        },
+      );
+      await this.refreshMedia().catch(() => {});
+      return written.ok
+        ? { ok: true, notices: [...media.notices, ...written.notices] }
+        : written;
+    };
+    const result = this.#saves.then(run, run);
+    this.#saves = result;
+    return result;
+  }
+
+  /** The media folder beside the file this run has a way to, or null (docs/adr/0069). */
+  get mediaFolder(): MediaFolder | null {
+    return this.#folder;
+  }
+
+  /**
+   * Gives the session a way to the media folder: the one beside the file
+   * it was opened from, or one the user pointed out. Only its presence and
+   * the sizes of its files are looked at (docs/adr/0069), and the status
+   * says what is missing. Null forgets it. `adopt` (the user pointed the
+   * folder out): where its name is another than the one the file states (the
+   * user renamed it), the next save states its name, so that a folder beside
+   * the file is written to under its new name.
+   */
+  async useMediaFolder(
+    folder: MediaFolder | null,
+    options: { adopt?: boolean } = {},
+  ): Promise<void> {
+    this.#folder = folder;
+    if (
+      options.adopt === true &&
+      folder !== null &&
+      this.#info.media !== null &&
+      folder.name !== this.#info.media.folder &&
+      isMediaFolderName(folder.name)
+    ) {
+      this.#info = { ...this.#info, media: { folder: folder.name } };
+      await this.#writeInfo(false);
+    }
+    this.#damagedInFolder.clear();
+    await this.refreshMedia();
+  }
+
+  /**
+   * Looks at the media folder again (its files and their sizes) and at the
+   * store, and sets the status: what is missing, what is damaged. Never
+   * reads a media file's content.
+   */
+  async refreshMedia(): Promise<void> {
+    const stated = this.#info.media;
+    if (stated === null) {
+      this.#beside.clear();
+      if (this.#status.media !== null) this.#setStatus({ media: null });
+      return;
+    }
+    const folder = this.#folder;
+    const listed = folder === null ? null : await folder.list().catch((): null => null);
+    const snapshot = toSnapshot(this.doc);
+    this.#beside.clear();
+    const wrongSize = new Set<AssetId>();
+    for (const id of assetsToWrite(snapshot)) {
+      const size = listed?.get(id);
+      if (size === undefined) continue;
+      const expected = Object.hasOwn(snapshot.assets, id)
+        ? snapshot.assets[id]!.byteLength
+        : undefined;
+      if (expected === undefined || size === expected) this.#beside.set(id, size);
+      else wrongSize.add(id);
+    }
+    const missing: MediaName[] = [];
+    const damaged: MediaName[] = [];
+    for (const id of assetsInUse(snapshot)) {
+      if (this.#beside.has(id) && !this.#damagedInFolder.has(id)) continue;
+      if (this.#unstored.has(id)) continue;
+      const stored = await this.#ctx.backend
+        .size(keys.asset(this.slot, id))
+        .catch(() => undefined);
+      if (stored !== undefined) continue;
+      if (wrongSize.has(id) || this.#damagedInFolder.has(id))
+        damaged.push(mediaName(snapshot, id));
+      else missing.push(mediaName(snapshot, id));
+    }
+    this.#setStatus({
+      media: {
+        folder: stated.folder,
+        where: folder?.where ?? null,
+        reachable: listed !== null,
+        writable: listed !== null && folder !== null && folder.writable,
+        missing,
+        damaged,
+      },
+    });
+  }
+
+  /**
+   * "Check the media": reads every media file in the folder through and
+   * checks it against its id, a piece at a time, with progress and Cancel.
+   * One that fails is not used from then on, and, where the store has a
+   * checked copy, is set aside and the whole copy written in its place.
+   * Resolves to the names of the files that failed.
+   */
+  async checkMedia(control: Progress = {}): Promise<MediaName[]> {
+    const folder = this.#folder;
+    if (folder === null) return [];
+    await this.refreshMedia();
+    const snapshot = toSnapshot(this.doc);
+    const failed: MediaName[] = [];
+    const ids = [...this.#beside.keys()];
+    const total = [...this.#beside.values()].reduce((a, b) => a + b, 0);
+    let done = 0;
+    for (const id of ids) {
+      control.signal?.throwIfAborted();
+      const before = done;
+      const digest = await folder
+        .digest(id, {
+          ...(control.signal ? { signal: control.signal } : {}),
+          progress: (bytes) => control.progress?.(before + bytes, total),
+        })
+        .catch((error: unknown) => {
+          if (isAbort(error)) throw error;
+          return undefined;
+        });
+      done = before + (this.#beside.get(id) ?? 0);
+      if (digest !== undefined && digest.id === id) continue;
+      this.#damagedInFolder.add(id);
+      failed.push(mediaName(snapshot, id));
+      const info = snapshot.assets[id];
+      const stored = info === undefined ? undefined : await this.#storedContent(id);
+      if (info === undefined || stored === undefined || !folder.writable) continue;
+      try {
+        await folder.setAside(id);
+        if ((await folder.add(id, info.mediaType, stored, control)) === "added")
+          this.#damagedInFolder.delete(id);
+      } catch (error) {
+        if (isAbort(error)) throw error;
+      }
+    }
+    await this.refreshMedia();
+    return failed;
+  }
+
+  /** The store's checked copy of an asset as content for a folder, or undefined. */
+  async #storedContent(id: AssetId): Promise<MediaContent | undefined> {
+    const held = this.#unstored.get(id);
+    if (held !== undefined) return { storeKey: null, blob: async () => held };
+    const where = assetKeys(this.slot, id);
+    const stored = await storedForFile(this.#ctx.backend, where, id).catch(
+      () => undefined,
+    );
+    return stored === undefined
+      ? undefined
+      : { storeKey: stored.storeKey, blob: stored.blob };
+  }
+
+  /**
+   * Where the media go in a save (docs/adr/0069). One file ("one": the
+   * choice off, and "Pack into one file"): every media file in the folder is
+   * brought into the store first, checked, so that the file is written from
+   * the store as any other; one that is missing or damaged stops the save,
+   * named, unless `withoutMissing`. Beside the file: the folder beside the
+   * target (or the one given, or the one in use where the target has no way
+   * to its neighbours, a browser), each media file the folder does not have
+   * written to it and checked (rule 3 of the plan); what cannot go there
+   * goes into the file (rule 1). Turning the choice on fails, writing
+   * nothing, where there is no folder that can be written.
+   */
+  async #prepareMedia(
+    target: FileTarget,
+    options: SaveOptions,
+    wait: number,
+  ): Promise<PreparedMedia> {
+    const control: Progress = {
+      ...(options.progress ? { progress: options.progress } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+    };
+    const nothing: PreparedMedia = {
+      ok: true,
+      external: null,
+      folder: null,
+      inFolder: new Set(),
+      elsewhere: new Set(),
+      notices: [],
+    };
+    const mode = options.media ?? (this.#info.media !== null ? "beside" : "one");
+    const snapshot = toSnapshot(this.doc);
+    if (mode === "one") {
+      if (this.#info.media === null && this.#beside.size === 0) return nothing;
+      const lacking = await this.#bringIntoStore(snapshot, control);
+      if (lacking.length > 0 && options.withoutMissing !== true)
+        return {
+          ok: false,
+          problem: notice("save-media-missing", {
+            count: lacking.length,
+            name: lacking.map((m) => m.name).join(", "),
+          }),
+        };
+      return nothing;
+    }
+    const turningOn = this.#info.media === null;
+    // The folder the user chose, where it was chosen (a browser), else the
+    // one the file names, else one named after the file (also when saving
+    // as a file of another name: a folder of its own).
+    const another =
+      options.media === "beside" &&
+      this.#info.fileName !== null &&
+      target.name !== this.#info.fileName;
+    const name =
+      options.mediaFolder?.name ??
+      (another ? undefined : this.#info.media?.folder) ??
+      mediaFolderNameFor(target.name);
+    if (!isMediaFolderName(name))
+      return { ok: false, problem: notice("save-media-folder-unavailable", { name }) };
+    const external: ExternalMedia = { folder: name };
+    // A folder is made only when the user asks for one (turning the choice
+    // on, or saving as a new file), never in place of one that is missing.
+    const create = options.media === "beside";
+    let folder: MediaFolder | null = options.mediaFolder ?? null;
+    if (folder === null && target.mediaFolder !== undefined)
+      folder = await target.mediaFolder(name, { create }).catch((): null => null);
+    if (
+      folder === null &&
+      target.mediaFolder === undefined &&
+      this.#folder?.name === name
+    )
+      folder = this.#folder;
+    const listed =
+      folder === null || !folder.writable
+        ? null
+        : await folder.list().catch((): null => null);
+    const elsewhere = new Set<AssetId>([...this.#beside.keys()]);
+    if (listed === null || folder === null) {
+      if (turningOn)
+        return { ok: false, problem: notice("save-media-folder-unavailable", { name }) };
+      // The folder is missing or cannot be written: the file as usual, with
+      // every reference kept and the folder named; what the session has
+      // goes into it (rule 10 of the plan).
+      return {
+        ok: true,
+        external,
+        folder: null,
+        inFolder: new Set(),
+        // What it lacks is said by the status, which stands while it lasts.
+        elsewhere: new Set(
+          assetsToWrite(snapshot).filter((id) => goesBeside(snapshot, id)),
+        ),
+        notices: [notice("save-media-in-file", { name })],
+      };
+    }
+    await folder.tidy().catch(() => {});
+    const inFolder = new Set<AssetId>();
+    let failed = 0;
+    for (const id of assetsToWrite(snapshot)) {
+      control.signal?.throwIfAborted();
+      // Every asset the document describes goes beside; one it does not
+      // describe has no media type: in the file.
+      if (!goesBeside(snapshot, id)) continue;
+      const info = snapshot.assets[id]!;
+      const there = listed.get(id);
+      if (there === info.byteLength && !this.#damagedInFolder.has(id)) {
+        inFolder.add(id);
+        continue;
+      }
+      const content = await this.#contentFor(id, folder, wait, control);
+      if (content === undefined) continue;
+      try {
+        // One of another size (or found damaged) is set aside, never
+        // written over, and the whole copy written (rule 11 c).
+        if (there !== undefined) await folder.setAside(id);
+        const added = await folder.add(id, info.mediaType, content, control);
+        if (added === "added") inFolder.add(id);
+        else if ((await folder.list()).get(id) === info.byteLength) inFolder.add(id);
+        else failed++;
+        if (added === "added") this.#damagedInFolder.delete(id);
+      } catch (error) {
+        if (isAbort(error)) throw error;
+        failed++;
+      }
+    }
+    for (const id of inFolder) elsewhere.add(id);
+    return {
+      ok: true,
+      external,
+      folder,
+      inFolder,
+      elsewhere,
+      notices: failed > 0 ? [notice("save-media-in-file", { name })] : [],
+    };
+  }
+
+  /**
+   * An asset's content to write to a media folder: what the session or the
+   * store has (checked against its id, as for a file), or the media file in
+   * the folder in use when that is another (saving as a new file); undefined
+   * if there is none.
+   */
+  async #contentFor(
+    id: AssetId,
+    into: MediaFolder,
+    wait: number,
+    control: Progress,
+  ): Promise<MediaContent | undefined> {
+    const asset = await this.#assetForFile(id, wait, control).catch((error: unknown) => {
+      if (isAbort(error)) throw error;
+      return undefined;
+    });
+    if (asset !== undefined) return { storeKey: asset.storeKey, blob: asset.blob };
+    const from = this.#folder;
+    if (
+      from === null ||
+      from === into ||
+      !this.#beside.has(id) ||
+      this.#damagedInFolder.has(id)
+    )
+      return undefined;
+    return {
+      folder: from,
+      blob: async () => {
+        const blob = await from.blob(id);
+        if (blob === undefined)
+          throw new StorageError("failed", "A media file went away while it was copied");
+        return blob;
+      },
+    };
+  }
+
+  /**
+   * Brings every asset the document refers to that is only in the media
+   * folder into the store, each checked against its id in the same pass
+   * (rule 5 of the plan). The media in view that could not be brought
+   * (missing, damaged), by name.
+   */
+  async #bringIntoStore(
+    snapshot: DocumentSnapshot,
+    control: Progress,
+  ): Promise<MediaName[]> {
+    const backend = this.#ctx.backend;
+    const folder = this.#folder;
+    const lacking = new Set<AssetId>();
+    for (const id of assetsToWrite(snapshot)) {
+      control.signal?.throwIfAborted();
+      if (this.#unstored.has(id)) continue;
+      const stored = await backend.size(keys.asset(this.slot, id)).catch(() => undefined);
+      if (stored !== undefined) continue;
+      if (folder === null || !this.#beside.has(id) || this.#damagedInFolder.has(id)) {
+        lacking.add(id);
+        continue;
+      }
+      const copied = await copyMediaToStore(
+        folder,
+        backend,
+        assetKeys(this.slot, id),
+        id,
+        control,
+      ).catch((error: unknown) => {
+        if (isAbort(error)) throw error;
+        return "failed" as const;
+      });
+      if (copied === "damaged") this.#damagedInFolder.add(id);
+      if (copied !== "stored") lacking.add(id);
+    }
+    return assetsInUse(snapshot)
+      .filter((id) => lacking.has(id))
+      .map((id) => mediaName(snapshot, id));
   }
 
   /**
@@ -1533,6 +2038,58 @@ export class StorageSession {
 }
 
 /** Where an asset of a stored document and its facts are kept. */
+/** How a save writes the media (docs/adr/0069). */
+/**
+ * True for an asset that goes in the media folder: every one the document
+ * describes, image files, videos, sounds and fonts alike (docs/adr/0069).
+ * Their reduced versions stay in the file, so that a file without its
+ * folder still shows its pictures. One the document does not describe has
+ * no media type to name its file by: it stays in the file.
+ */
+export function goesBeside(
+  snapshot: { assets: Record<string, unknown> },
+  id: string,
+): boolean {
+  return Object.hasOwn(snapshot.assets, id);
+}
+
+export interface SaveOptions extends Progress {
+  thumbnail?: Uint8Array;
+  /**
+   * "beside": the media in a folder beside the file (turning the choice on,
+   * or saving as a new file with it on; the folder is made if it is not
+   * there). "one": everything in the file (turning it off). Default: as
+   * the presentation has it, and a folder is then never made.
+   */
+  media?: "beside" | "one";
+  /** The folder to write the media to, where the target has no way to its neighbours (a browser). */
+  mediaFolder?: MediaFolder;
+  /** Turning it off: go on without the media files that are missing or damaged. */
+  withoutMissing?: boolean;
+}
+
+/** Where the media go in a save. */
+type PreparedMedia =
+  | {
+      ok: true;
+      /** The folder the file names; null for one file with everything. */
+      external: ExternalMedia | null;
+      /** The folder written to, or null. */
+      folder: MediaFolder | null;
+      /** The assets in the folder, checked: the file leaves them out. */
+      inFolder: ReadonlySet<AssetId>;
+      /** The assets known to be in the folder (also where it cannot be reached now). */
+      elsewhere: ReadonlySet<AssetId>;
+      notices: Notice[];
+    }
+  | { ok: false; problem: Notice };
+
+/** An asset by its name in the document, or the start of its id. */
+function mediaName(snapshot: DocumentSnapshot, id: AssetId): MediaName {
+  const name = Object.hasOwn(snapshot.assets, id) ? snapshot.assets[id]!.name : undefined;
+  return { id, name: name !== undefined && name !== "" ? name : id.slice(0, 15) };
+}
+
 export function assetKeys(slot: string, id: AssetId): AssetKeys {
   return { asset: keys.asset(slot, id), facts: keys.assetFacts(slot, id) };
 }

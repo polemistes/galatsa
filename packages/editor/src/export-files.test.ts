@@ -26,6 +26,7 @@ import {
   crc32,
   dosDateTime,
   isPlainName,
+  withCrc,
   writeToFolder,
   zipFiles,
   type CollectedFile,
@@ -110,6 +111,25 @@ describe("a set of files", () => {
       time: (13 << 11) | (45 << 5) | 15,
       date: (46 << 9) | (12 << 5) | 2,
     });
+  });
+
+  it("takes a file written from a Blob unread, and finds its CRC-32 only for a ZIP file", async () => {
+    const files = new FileSet(
+      () => "text/plain",
+      (type) => new BlobCollector(type),
+    );
+    files.add("page.html").write(bytes("<p>"));
+    files.add("film.mp4").writeBlob(new Blob([bytes("a film")]));
+    const collected = files.files();
+    expect(collected.map((f) => f.crc)).toEqual([crc32(bytes("<p>")), undefined]);
+    expect(() => zipFiles(collected)).toThrow(/withCrc/);
+    const checked = await withCrc(collected);
+    expect(checked[1]!.crc).toBe(crc32(bytes("a film")));
+    const zip = new Uint8Array(await zipFiles(checked).arrayBuffer());
+    expect(readZip(zip).map((e) => [e.name, e.text])).toEqual([
+      ["page.html", "<p>"],
+      ["film.mp4", "a film"],
+    ]);
   });
 
   it("goes into a new folder, never over what is there, and a failed write leaves nothing", async () => {

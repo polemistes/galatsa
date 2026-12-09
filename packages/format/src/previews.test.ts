@@ -151,16 +151,15 @@ describe("previews in the file", () => {
     expect(none.previews.size).toBe(0);
   });
 
-  it("writes previews of an external asset (its bytes stay outside)", async () => {
+  it("writes previews of an asset in the media folder (its bytes stay outside)", async () => {
     const s = await sample();
-    addAsset(s.doc, s.image, {
-      mediaType: "image/png",
-      byteLength: ORIGINAL.length,
-      width: 4000,
-      height: 3000,
-      external: { path: "big.png" },
-    });
-    const read = await readGalatsaFile(write(s).bytes);
+    const read = await readGalatsaFile(
+      writeGalatsaFile(s.doc, (id) => (id === s.image ? undefined : s.assets.get(id)), {
+        previews: (id) => s.previews.get(id),
+        external: { folder: "Talk media" },
+      }).bytes,
+    );
+    expect(read.external).toEqual({ folder: "Talk media" });
     expect(read.assets.has(s.image)).toBe(false);
     expect(read.previews.get(s.image)!.length).toBe(3);
   });

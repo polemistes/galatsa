@@ -76,6 +76,15 @@ export default {
     "The file was not saved, because Galatsa's store did not answer in time when “{name}” was to be fetched. The file you had is unchanged, and your work is kept in Galatsa. Try saving again in a little while.",
   "notice.save-large-file":
     "“{name}” is 4 GB or larger. USB sticks and memory cards formatted as FAT32 do not take files that large. To move it on a USB stick, the stick must be formatted as exFAT or NTFS.",
+  "notice.save-media-folder-unavailable":
+    "The folder “{name}” beside the file could not be made or written to. Nothing has changed: the presentation is still one file with everything in it.",
+  "notice.save-media-in-file":
+    "The folder “{name}” could not be reached, or some media files could not be written there. The file was saved with every reference, and the new media files were put in the file itself. They move to the folder the next time you save and it is there.",
+  "notice.save-media-missing":
+    "{count, plural, one {The file was not written, because this media file is missing or damaged: {name}.} other {The file was not written, because these media files are missing or damaged: {name}.}} Point out the folder with the media files, or choose to go on without them.",
+  "notice.media-checked": "Every media file in the folder was read through and is whole.",
+  "notice.media-check-failed":
+    "{count, plural, one {This media file in the folder is not whole and is not used: {name}.} other {These media files in the folder are not whole and are not used: {name}.}} Where Galatsa had a whole copy, the damaged file was given the name “.damaged” and the whole one written in its place.",
   "notice.version-unreadable":
     "This version of the presentation could not be read. It may be damaged. The presentation has not been changed.",
   "notice.version-not-saved":
@@ -102,4 +111,14 @@ export default {
   "status.saved": "Saved {when, time, short}",
   "status.unsavedToFile": "Changes not saved to the file",
   "status.failed": "Not saved",
+  "media.missing":
+    "{count, plural, one {One media file is missing: {name}.} other {{count} media files are missing: {name}.}} Galatsa looked in the folder “{folder}” beside the presentation file. The presentation shows still pictures where they are missing.",
+  "media.notReached":
+    "Galatsa cannot reach the folder “{folder}” with this presentation's media files. The presentation shows still pictures where they are missing.",
+  "media.damaged":
+    "{count, plural, one {This media file in the folder “{folder}” is of the wrong size or content and is not used: {name}.} other {These media files in the folder “{folder}” are of the wrong size or content and are not used: {name}.}}",
+  "media.pointOut": "Point out the folder",
+  "media.grantAccess": "Give access to the folder",
+  "media.check": "Check the media",
+  "media.checked": "All the media files in the folder are whole.",
 };

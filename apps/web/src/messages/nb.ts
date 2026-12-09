@@ -29,6 +29,9 @@ export default {
   "gallery.title": "Galatsa – former",
   "desktop.title": "{name} – Galatsa",
   "desktop.title.unsaved": "• {name} – Galatsa",
+  "desktop.media.title": "Video og lyd",
+  "desktop.media.missing":
+    "Denne maskina mangler det Galatsa trenger for å spille av video og lyd. Presentasjonene viser stillbilder i stedet. Installer dette med pakkesystemet og start Galatsa igjen:\n\n{packages}\n\n(Navnene er for Debian og Ubuntu / Fedora / Arch.)",
   "desktop.close.title": "Ulagrede endringer",
   "desktop.close.message":
     "Vil du lagre endringene i «{name}» før du lukker? Lagrer du ikke, ligger de fortsatt i Mine presentasjoner.",

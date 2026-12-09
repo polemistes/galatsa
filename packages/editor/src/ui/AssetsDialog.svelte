@@ -7,6 +7,9 @@
   "Tidy up …" asks first, since it removes deleted content and the
   files nothing uses for good (D2), and then says what it removed. A modal
   dialog: Escape or "Close" closes it, and the canvas gets the keyboard back.
+  Video and sound (docs/adr/0069): their size, and the choice to keep them
+  in a folder beside the file, with "Pack into one file" and "Check the
+  media"; where the browser can only save one file, it says so.
 -->
 <script lang="ts">
   import {
@@ -16,11 +19,16 @@
     REMOVE_FONT,
     tidyAssets,
   } from "../assets-panel.ts";
+  import type { EditorDocument } from "../document.ts";
   import type { Editor } from "../editor.ts";
   import { sizeText } from "../export.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
 
-  let { editor, onclose }: { editor: Editor; onclose: () => void } = $props();
+  let {
+    editor,
+    doc = null,
+    onclose,
+  }: { editor: Editor; doc?: EditorDocument | null; onclose: () => void } = $props();
 
   const t = $derived(translator(editor.i18n));
   const rows = $derived(new Watched(editorChanges(editor), () => assetRows(editor)));
@@ -29,6 +37,27 @@
   const fonts = $derived(new Watched(editorChanges(editor), () => fontRows(editor)));
   const fontList = $derived(fonts.current);
   const canRemoveFont = $derived(editor.host.commands.get(REMOVE_FONT) !== undefined);
+  const mediaList = $derived(
+    list.filter(
+      (row) => row.mediaType.startsWith("video/") || row.mediaType.startsWith("audio/"),
+    ),
+  );
+  const mediaTotal = $derived(mediaList.reduce((sum, row) => sum + row.byteLength, 0));
+  const docState = $derived(doc === null ? null : new Watched(doc, () => doc.state));
+  const media = $derived(docState?.current.status.media ?? null);
+  const busy = $derived(
+    docState === null ||
+      docState.current.savingFile ||
+      docState.current.checkingMedia !== null,
+  );
+  const canBeside = $derived(doc?.canKeepMediaBeside() ?? false);
+  /** Drawn again after a choice, so that a cancelled one shows as it was. */
+  let choices = $state(0);
+
+  async function keepMedia(mode: "beside" | "one"): Promise<void> {
+    await doc?.keepMedia(mode);
+    choices++;
+  }
 
   /** The licence shown, per font id: its text, or null where the file gives none. */
   let licenses = $state<Record<string, { text: string | null } | undefined>>({});
@@ -131,6 +160,83 @@
         </tbody>
       </table>
     </div>
+  {/if}
+  {#if mediaList.length > 0}
+    <section class="media" data-id="assets-media">
+      <h3>{t("editor:assets.media")}</h3>
+      <p data-id="assets-media-total">
+        {t("editor:assets.media.total", {
+          count: mediaList.length,
+          size: sizeText(mediaTotal, editor.i18n),
+        })}
+      </p>
+      <p class="detail" data-id="assets-media-small">{t("editor:assets.media.small")}</p>
+    </section>
+  {/if}
+  {#if doc !== null && (list.length > 0 || fontList.length > 0 || media !== null)}
+    <section class="media" data-id="assets-place">
+      <h3>{t("editor:assets.place")}</h3>
+      {#if canBeside || media !== null}
+        {#key choices}
+          <fieldset disabled={busy}>
+            <label>
+              <input
+                type="radio"
+                name="galatsa-media-place"
+                value="one"
+                data-action="media-one"
+                checked={media === null}
+                onchange={() => void keepMedia("one")}
+              />
+              {t("editor:assets.media.one")}
+            </label>
+            <p class="detail">{t("editor:assets.media.one.detail")}</p>
+            <label>
+              <input
+                type="radio"
+                name="galatsa-media-place"
+                value="beside"
+                data-action="media-beside"
+                checked={media !== null}
+                onchange={() => void keepMedia("beside")}
+              />
+              {t("editor:assets.media.beside")}
+            </label>
+            <p class="detail">
+              {media !== null
+                ? t("editor:assets.media.beside.detail", { folder: media.folder })
+                : t("editor:assets.media.besideNew")}
+            </p>
+          </fieldset>
+        {/key}
+        {#if media !== null}
+          <div class="buttons">
+            <button
+              type="button"
+              data-action="media-pack"
+              disabled={busy}
+              onclick={() => void doc.packToFile()}
+            >
+              {t("editor:assets.media.pack")}
+            </button>
+            {#if media.reachable}
+              <button
+                type="button"
+                data-action="media-check"
+                disabled={busy}
+                onclick={() => void doc.checkMedia()}
+              >
+                {editor.i18n.t("storage:media.check")}
+              </button>
+            {/if}
+          </div>
+        {/if}
+      {:else}
+        <p class="detail" data-id="assets-media-one-only">
+          {t("editor:assets.media.browserOnly")}
+        </p>
+      {/if}
+    </section>
   {/if}
   {#if fontList.length > 0}
     <h3>{t("editor:assets.fonts")}</h3>
@@ -249,6 +355,21 @@
     overflow: auto;
     margin: 4px 0 0;
     white-space: pre-wrap;
+    color: var(--galatsa-muted, #475569);
+  }
+  .media fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .media label {
+    display: block;
+    margin-top: 6px;
+    font-weight: 600;
+  }
+  .detail {
+    margin: 2px 0 0 24px;
+    font-size: 13px;
     color: var(--galatsa-muted, #475569);
   }
   .table {

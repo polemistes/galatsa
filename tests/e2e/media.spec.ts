@@ -340,3 +340,51 @@ test("a sound comes in as a small speaker and plays to its end", async ({ page }
   await expect.poll(() => state(page, id), { timeout: 10_000 }).toBe("paused");
   expect(errors).toEqual([]);
 });
+
+test("a background sound plays on over the next slides, and K pauses it there", async ({
+  page,
+}) => {
+  const errors = await openEmpty(page);
+  const sound = await importFixture(page, "tone.ogg", AUDIO);
+  await page.evaluate((s) => {
+    const editor = (window as unknown as Dev).galatsaDev.editor() as MediaEditor;
+    for (const [key, value] of [
+      ["across", true],
+      ["loop", true],
+    ] as const) {
+      const set = editor.run("galatsa.media/set", { ids: [s], key, value });
+      if (!set.ok) throw new Error(`No ${key}`);
+    }
+    const shapes = [5000, 10000].map((x) => {
+      const shape = editor.run("galatsa.shape/insert", {
+        kind: "rect",
+        x,
+        y: 0,
+        w: 400,
+        h: 300,
+      });
+      if (!shape.ok) throw new Error("No shape");
+      return shape.value as string;
+    });
+    const stops = editor.run("galatsa.routes/add-stops-from-elements", {
+      ids: [s, ...shapes],
+    });
+    if (!stops.ok) throw new Error("No stops");
+    editor.services.selection.set([]);
+  }, sound);
+  await page.locator(".galatsa-canvas").focus();
+  await page.keyboard.press("F5");
+  await expect(player(page)).toHaveAttribute("data-phase", "stop", { timeout: 15_000 });
+  await expect.poll(() => shownState(page, sound), { timeout: 10_000 }).toBe("playing");
+  for (const position of ["1", "2"]) {
+    await page.keyboard.press("ArrowRight");
+    await expect(player(page)).toHaveAttribute("data-position", position);
+    await expect(player(page)).toHaveAttribute("data-phase", "stop", { timeout: 15_000 });
+    await expect.poll(() => shownState(page, sound)).toBe("playing");
+  }
+  // Off its slide, the play key pauses it.
+  await page.keyboard.press("k");
+  await expect.poll(() => shownState(page, sound)).toBe("paused");
+  await end(page);
+  expect(errors).toEqual([]);
+});

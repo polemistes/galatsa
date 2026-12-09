@@ -13,7 +13,12 @@ pkgdesc="Presentations on an infinite canvas"
 arch=('x86_64' 'aarch64')
 url="https://github.com/polemistes/galatsa"
 license=('GPL-3.0-or-later' 'OFL-1.1')
-depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'gdk-pixbuf2' 'libsoup3' 'hicolor-icon-theme' 'gcc-libs' 'glibc')
+# Video and sound play through GStreamer: webkit2gtk-4.1 lists its plugins as
+# optional, Galatsa needs the good ones (sound output, WebM) to play at all.
+depends=('webkit2gtk-4.1' 'gtk3' 'glib2' 'cairo' 'gdk-pixbuf2' 'libsoup3' 'hicolor-icon-theme' 'gcc-libs' 'glibc'
+         'gst-plugins-base' 'gst-plugins-good')
+optdepends=('gst-libav: H.264 video (MP4) and other formats'
+            'gst-plugins-bad: more video formats')
 makedepends=('git' 'rust' 'nodejs' 'pnpm')
 options=('!lto')
 _commit=0000000000000000000000000000000000000000

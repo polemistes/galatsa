@@ -102,9 +102,15 @@ A video's view draws the current picture; else the still picture; else a film st
 - The browser may refuse sound that starts without the user's act (`NotAllowedError`): the state is `blocked`, a play button is drawn, and a click or K starts it. A presentation is started and driven by keys, so in the tests it was never refused.
 - The notes window and the second screen ([0042](0042-presenter-screen.md)) show the slide's pictures as thumbnails: the still picture. Only the stage, where the audience looks, plays.
 
+### A background sound (F3-09b, interface 2.2)
+
+A video or sound may play on over the next slides: `across` in its data (default false), "Play on over the next slides (background sound)" in the section "Playing". Started by the presentation (at its slide, or by a click or K), it is not stopped when the path goes on to slides that do not show it; it plays until it ends, is paused, another one with `across` starts (that one stops it: two background sounds never play at once), or the presentation ends. Back at its own slide it is not started again from `start`. K pauses and plays it also from another slide, with what is on the screen. `MediaDrawRequest.across` (optional, since 2.2) carries it to the player; nothing else in the interface changed, and an extension written for 2.1 works unchanged. A file written with it opens in an older version as a sound that stops at its slide's end (the reader of 2.1 ignores the key).
+
+Tests: `media.test.ts` (read, written, merged from two copies, the copy to share), `tests/e2e/media.spec.ts` ("a background sound plays on over the next slides, and K pauses it there", Chromium and Firefox).
+
 ### Exports
 
-PNG, JPG, PDF and SVG draw the still picture (the export never plays). The canvas draws a video from its element, so the still picture may not have been looked up when an export starts; the picture waits while the image source finds out an asset's versions (`ImageSource.busy`) and then asks again at once, as it waits for images that are decoding. The HTML file carries a video's stored still pictures, never the video, and shows them; the video itself in the file, up to a measured limit, is F3-09b.
+PNG, JPG, PDF and SVG draw the still picture (the export never plays). The canvas draws a video from its element, so the still picture may not have been looked up when an export starts; the picture waits while the image source finds out an asset's versions (`ImageSource.busy`) and then asks again at once, as it waits for images that are decoding. The HTML file carries a video's stored still pictures and shows them until it plays; the video and sound go into the file up to a measured limit, or beside it in a folder ([0035](0035-html-export.md), "Video and sound").
 
 ### Quick and advanced
 
@@ -116,7 +122,8 @@ Quick mode: insert (the importer), play and pause, end playing, and when it star
 - K and the keyboard's play/pause key play and pause; a click on the video does too, and never goes on to the next slide (the plan's trap). Space stays "next".
 - In the editor, nothing plays by being clicked or selected: the canvas is for arranging, and a click selects. Play is in the panel.
 - The still picture stored is the picture at moment 0, made when the file comes in; `poster` moves the picture shown on a screen once the video has loaded there, but not the stored one (thumbnails, exports, the HTML file show moment 0). Making a new stored picture when `poster` changes would mean reading the whole video again.
-- A video stops when the path goes to a slide that does not show it, and keeps playing across slides that do; returning to its slide starts it from `start` again, not where it was.
+- A video stops when the path goes to a slide that does not show it, and keeps playing across slides that do; returning to its slide starts it from `start` again, not where it was. One marked `across` is the exception (above).
+- A background sound is a choice in advanced mode, beside repeat; it is off by default, so nothing plays on that the user did not ask for. A new one stops the old, as a new piece of music would.
 - `trim.end` as 0 in the panel means the file's end.
 - A sound is drawn in the presentation too (as the speaker), so it can be clicked and is seen to play.
 - A video's default size is half the view's shorter side in its proportions (16:9 when its size is unknown); a sound's speaker is 12 % of it.

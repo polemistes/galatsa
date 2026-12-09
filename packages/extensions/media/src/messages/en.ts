@@ -22,6 +22,7 @@ export default {
   "play.arrival": "When the slide is reached",
   "play.click": "On click",
   loop: "Repeat",
+  across: "Play on over the next slides (background sound)",
   volume: "Volume",
   "trim-start": "Start at (seconds)",
   "trim-end": "End at (seconds, 0 for the end)",

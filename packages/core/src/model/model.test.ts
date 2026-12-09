@@ -639,17 +639,17 @@ describe("validation", () => {
     expect(validateSnapshot(null)).toEqual(["document: must be an object"]);
   });
 
-  it("accepts external media next to the file, but only by plain file name", () => {
+  it("has no place in an asset's description for where its bytes are", () => {
+    // Whether an asset is in the file or in the media folder beside it is the
+    // file's business, not the document's (section 8.4, docs/adr/0069).
     const asset = `sha256-${"b".repeat(64)}` as const;
-    const withExternal = (path: string) => {
-      const doc = JSON.parse(JSON.stringify(valid)) as DocumentSnapshot;
-      doc.assets[asset] = { mediaType: "video/mp4", byteLength: 9, external: { path } };
-      return validateSnapshot(doc);
+    const doc = JSON.parse(JSON.stringify(valid)) as DocumentSnapshot;
+    (doc.assets as Record<string, unknown>)[asset] = {
+      mediaType: "video/mp4",
+      byteLength: 9,
+      external: { path: "film.mp4" },
     };
-    expect(withExternal("film.mp4")).toEqual([]);
-    for (const bad of ["../film.mp4", "a/b.mp4", "C:film", "..", ""]) {
-      expect(withExternal(bad).some((p) => p.includes("external"))).toBe(true);
-    }
+    expect(validateSnapshot(doc).some((p) => p.includes("external"))).toBe(true);
   });
 
   it("rejects order keys outside the syntax, and __proto__ as an id", () => {

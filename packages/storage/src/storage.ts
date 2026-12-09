@@ -335,13 +335,14 @@ export class DocumentStorage implements PresentationLibrary {
         lastGood: await this.#lastGood(source.name),
       };
     }
-    return this.#openFrom(file, source.name, control);
+    return this.#openFrom(file, source.name, control, source);
   }
 
   async #openFrom(
     file: OpenedFile,
     name: string | null,
     control: Progress,
+    source?: FileSource,
   ): Promise<OpenResult> {
     let read: ReadFromResult;
     try {
@@ -373,6 +374,7 @@ export class DocumentStorage implements PresentationLibrary {
         const reopened = await this.open(same);
         if (reopened.ok) {
           read.doc.destroy();
+          await this.#useFolder(reopened.session, read.external, source);
           return reopened;
         }
       }
@@ -382,6 +384,7 @@ export class DocumentStorage implements PresentationLibrary {
     const warnings: FileWarning[] = [...read.warnings];
     const made = await this.#newSlot(read.doc, name, assets, read.previews, fileHash, {
       control,
+      media: read.external,
       damaged: (id) =>
         warnings.push({
           code: "asset-damaged",
@@ -399,9 +402,27 @@ export class DocumentStorage implements PresentationLibrary {
       };
     }
     const session = await this.#start(made.start);
+    await this.#useFolder(session, read.external, source);
     const notices = fileNotices(warnings);
     if (session.status.problem) notices.push(session.status.problem);
     return { ok: true, session, notices };
+  }
+
+  /**
+   * Gives a session opened from a file the way to the media folder the file
+   * names, beside it (docs/adr/0069), where the source has one; only the
+   * folder's files and their sizes are looked at. Without one, the session
+   * says what it misses and the user can point the folder out.
+   */
+  async #useFolder(
+    session: StorageSession,
+    external: { folder: string } | null,
+    source: FileSource | undefined,
+  ): Promise<void> {
+    if (external === null) return;
+    const folder =
+      (await source?.mediaFolder?.(external.folder).catch((): null => null)) ?? null;
+    await session.useMediaFolder(folder).catch(() => {});
   }
 
   /**
@@ -905,6 +926,8 @@ export class DocumentStorage implements PresentationLibrary {
     options: {
       control?: Progress;
       damaged?: (id: AssetId) => void;
+      /** The file keeps media in a folder beside it (docs/adr/0069). */
+      media?: { folder: string } | null;
     } = {},
   ): Promise<{ start: SessionStart } | { problem: Notice }> {
     trackWork(doc);
@@ -923,6 +946,7 @@ export class DocumentStorage implements PresentationLibrary {
       fileHash,
       empty: isEmptyDoc(doc),
       largeFileTold: null,
+      media: options.media ?? null,
     };
     let problem: Notice | null = null;
     // What the store does not take is kept, as the Blob it came as, by the

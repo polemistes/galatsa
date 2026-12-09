@@ -111,6 +111,12 @@ export interface MediaDrawRequest {
   readonly poster: number;
   /** When a presentation starts it: as its slide is reached, or at a click. */
   readonly play: "arrival" | "click";
+  /**
+   * Since 2.2. Plays on when the path goes on to slides that do not show it
+   * (a background sound), until it ends or another such one starts. Missing
+   * is false.
+   */
+  readonly across?: boolean;
 }
 
 /**

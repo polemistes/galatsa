@@ -36,7 +36,7 @@ import {
   type Parts,
   type PlayerData,
 } from "./data.ts";
-import { addEmbeddedFonts, embeddedImages } from "./resources.ts";
+import { addEmbeddedFonts, embeddedImages, embeddedMedia } from "./resources.ts";
 import { standaloneViews } from "./views.ts";
 
 /** Where the presenter's choice of reduced motion is kept, under this key. */
@@ -192,6 +192,8 @@ export function runStandalone(
   }
 
   const parts = documentParts(doc);
+  // One set of media addresses for every start of the presentation.
+  const media = embeddedMedia(data.media, parts);
   const host = standaloneViews(i18n);
   const show: Show = { data, host, source: sourceFromSnapshot(data.document), parts };
   // The fonts load while the start screen is up, and the presentation is
@@ -304,6 +306,7 @@ export function runStandalone(
       scene: sceneFromSnapshot(snapshot),
       assets: assetsFromSnapshot(snapshot),
       images: embeddedImages(data.images, parts),
+      ...(media !== undefined ? { media } : {}),
       // The presentation's own fonts, read from the page (docs/adr/0058).
       fontFiles: (asset) => {
         const part = data.fontFiles.get(asset as AssetId);

@@ -35,6 +35,7 @@ import {
   type Manifest,
 } from "./layout.ts";
 import {
+  elsewhere,
   locateAssets,
   newerVersion,
   readAssets,
@@ -44,6 +45,7 @@ import {
   type FileParts,
   type ReadOptions,
 } from "./parts.ts";
+import { isMediaFolderName, type ExternalMedia } from "./media-folder.ts";
 import {
   normalizePreviews,
   previewsFromEntries,
@@ -87,8 +89,9 @@ export interface WriteOptions {
   };
   /**
    * Reduced versions of the image assets (docs/adr/0012). Written for every
-   * asset whose bytes belong in the file, external ones included; never part
-   * of the document.
+   * asset the document refers to, those in the media folder included (a
+   * presentation without its folder then opens with its still pictures);
+   * never part of the document.
    */
   previews?: PreviewSource;
   /**
@@ -97,6 +100,13 @@ export interface WriteOptions {
    * fraction of the size; the receiver makes the others again).
    */
   previewsKept?: PreviewsKept;
+  /**
+   * The presentation keeps media files in a folder beside the file, of this
+   * name (docs/adr/0069): the manifest names it. Which assets are in the
+   * file is the asset source's answer alone (one it gives no facts for is
+   * not written). Never in an export for sharing, which holds all it has.
+   */
+  external?: ExternalMedia;
 }
 
 export interface WriteResult {
@@ -254,6 +264,11 @@ export function planGalatsaFile(
   };
   if (ydoc) manifest.ydoc = { encoding: YDOC_ENCODING, lineage };
   if (options.thumbnail) manifest.thumbnail = { mediaType: "image/png" };
+  if (options.external !== undefined && !options.forSharing) {
+    if (!isMediaFolderName(options.external.folder))
+      throw new Error(`Not a name for a media folder: ${options.external.folder}`);
+    manifest.external = { folder: options.external.folder };
+  }
 
   const document = utf8(canonicalJson(snapshot));
   if (document.length > (options.limits?.maxDocumentSize ?? MAX_DOCUMENT_SIZE)) {
@@ -272,7 +287,6 @@ export function planGalatsaFile(
   ];
   if (ydoc) entries.push({ name: ENTRY.ydoc, data: ydoc, compress: true });
   for (const id of assetsToWrite(snapshot)) {
-    if (Object.hasOwn(snapshot.assets, id) && snapshot.assets[id]?.external) continue;
     const facts = assets(id);
     if (facts)
       entries.push({
@@ -353,6 +367,17 @@ export interface ReadResult {
   formatVersion: number;
   /** True if the Y.Doc came from ydoc.bin, so it still merges with other copies. */
   mergeIdentityKept: boolean;
+  /**
+   * The folder beside the file the manifest names for media (docs/adr/0069),
+   * or null. Assets the file does not hold are looked for there.
+   */
+  external: ExternalMedia | null;
+  /**
+   * With `external`: the assets content in view refers to that the file does
+   * not hold, which are to be in the folder (not reported as missing: the
+   * caller looks there). Empty without it.
+   */
+  elsewhere: AssetId[];
   warnings: FileWarning[];
 }
 
@@ -394,9 +419,11 @@ export async function readGalatsaFile(
 ): Promise<ReadResult> {
   const parts = readParts(bytes, options);
   const read = documentOf(parts);
+  const assets = await readAssets(parts, read.snapshot, read.warnings);
   return {
     ...read,
-    assets: await readAssets(parts, read.snapshot, read.warnings),
+    elsewhere: elsewhere(parts, read.snapshot, assets),
+    assets,
     previews: previewsFromEntries(parts.entries, read.snapshot.assets),
   };
 }
@@ -427,9 +454,11 @@ export async function readGalatsaFileFrom(
 ): Promise<ReadFromResult> {
   const parts = await readPartsFrom(source, options);
   const read = documentOf(parts);
+  const assets = locateAssets(parts, read.snapshot, read.warnings);
   return {
     ...read,
-    assets: locateAssets(parts, read.snapshot, read.warnings),
+    elsewhere: elsewhere(parts, read.snapshot, assets),
+    assets,
     previews: previewsFromEntries(parts.entries, read.snapshot.assets),
   };
 }
@@ -500,6 +529,8 @@ function documentOf(parts: FileParts): Omit<ReadResult, "assets" | "previews"> {
     thumbnail: parts.thumbnail,
     formatVersion: parts.formatVersion,
     mergeIdentityKept,
+    external: parts.external,
+    elsewhere: [],
     warnings,
   };
 }

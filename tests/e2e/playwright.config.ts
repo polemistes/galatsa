@@ -91,6 +91,7 @@ export default defineConfig({
         "connectors.spec.ts",
         "media.spec.ts",
         "media-measure.spec.ts",
+        "media-beside.spec.ts",
         "routes.spec.ts",
         "presentation.spec.ts",
         "images.spec.ts",

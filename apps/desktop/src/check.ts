@@ -52,8 +52,11 @@
 //   large asset, made by bench/src/large-file.ts) opened, saved over itself,
 //   and opened again, each timed, with the whole program's memory sampled
 //   meanwhile; the script then reads the saved file and checks the asset.
+// - beside, beside-again, beside-missing: media beside the file
+//   (docs/adr/0069), see `beside`.
 
 import { invoke } from "@tauri-apps/api/core";
+import { addAsset, addElement, roots } from "@galatsa/core/ydoc";
 import { MODE_SETTING, type EditorApp } from "@galatsa/editor";
 import { macMenuReady } from "./integration.ts";
 import { StorageSession, useFilePickers } from "@galatsa/storage";
@@ -166,6 +169,9 @@ async function large(app: EditorApp): Promise<Record<string, unknown>> {
   const mib = (bytes: number | null) =>
     bytes === null ? null : Math.round(bytes / 2 ** 20);
   const settle = () => new Promise((done) => setTimeout(done, 1000));
+  // A store that has been used (the portable edition's one) starts on the
+  // library or its offers, not in a presentation.
+  if (app.state.editor === null) await app.newPresentation();
   await until(() => app.state.editor);
   await settle();
   const base = await invoke<{ bytes: number | null }>("memory_sample");
@@ -1166,6 +1172,126 @@ async function showsVideo(
   return false;
 }
 
+/**
+ * Media beside the file in the app (docs/adr/0069), in three runs the
+ * script starts on the same file (GALATSA_CHECK_FILE), moving and hiding
+ * the folder between them:
+ *
+ * - "beside": a presentation with a video (put in without decoding it: the
+ *   check needs no media engine) saved with the choice on: the folder
+ *   "<file> media" beside the file holds the video, the file does not.
+ * - "beside-again" (the script moved the file and the folder together):
+ *   opened from the file, the folder is reached and nothing is missing; the
+ *   video is not copied into the store; it plays from the program's server
+ *   (a video element reads its length there); a change is saved, and the
+ *   script sees that the media file was not written again.
+ * - "beside-missing" (the script hid the folder): opened, the status says the
+ *   folder is not reached and names the video; a save keeps the reference
+ *   and the folder's name, and puts nothing new in the file.
+ */
+async function beside(app: EditorApp, step: string): Promise<Record<string, unknown>> {
+  const file = await invoke<string | null>("check_file");
+  if (file === null) throw new Error("GALATSA_CHECK_FILE is not set");
+  useFilePickers({
+    open: async () => pathTarget(file),
+    save: async () => pathTarget(file),
+  });
+  // A store that has been used (the portable edition's one) starts on the
+  // library or its offers, not in a presentation.
+  if (app.state.editor === null) await app.newPresentation();
+  await until(() => app.state.editor);
+  if (step === "beside") {
+    const doc = await until(() => app.state.document);
+    const video = TINY_VIDEOS.webm;
+    const bytes = Uint8Array.from(atob(video.base64), (c) => c.charCodeAt(0));
+    const id = await doc.session.putAsset(new Blob([bytes], { type: video.type }));
+    addAsset(doc.session.doc, id, {
+      mediaType: video.type,
+      byteLength: bytes.length,
+      name: "tiny.webm",
+    });
+    addElement(doc.session.doc, {
+      type: "galatsa.media/video",
+      x: 0,
+      y: 0,
+      size: { w: 400, h: 226 },
+      data: { asset: id },
+    });
+    const saved = await doc.keepMedia("beside");
+    if (saved === null || !saved.ok) throw new Error(`save: ${JSON.stringify(saved)}`);
+    const media = doc.state.status.media;
+    const listed = await doc.session.mediaFolder?.list();
+    return {
+      ok:
+        media?.folder !== undefined &&
+        media.reachable &&
+        media.missing.length === 0 &&
+        listed?.get(id) === bytes.length,
+      id,
+      folder: media?.folder ?? null,
+      where: media?.where ?? null,
+    };
+  }
+  const opened = await app.openFile(pathTarget(file));
+  if (!opened.ok) throw new Error(`open: ${opened.problem.code}`);
+  const doc = await until(() => app.state.document);
+  const media = doc.state.status.media;
+  const ids = [...roots(doc.session.doc).assets.keys()];
+  const id = ids[0] as Parameters<typeof doc.session.playFrom>[0];
+  if (step === "beside-missing") {
+    const saved = await doc.saveFile();
+    return {
+      ok:
+        media !== null &&
+        !media.reachable &&
+        media.missing.length === 1 &&
+        saved !== null &&
+        saved.ok &&
+        doc.state.status.media?.folder === media.folder,
+      media,
+      notices: saved?.ok ? saved.notices.map((n) => n.code) : saved,
+    };
+  }
+  // Not read in: the store has no copy of the video.
+  const stored = await desktopBackend().size(`doc/${doc.session.slot}/a/${id}`);
+  // Played from the folder: a video element given the server's address
+  // reads its length (the page's rules let media, not fetch, reach it).
+  const address = await doc.session.playFrom(id, "video/webm");
+  let duration: number | string = "no address";
+  if (address !== undefined) {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.muted = true;
+    duration = await new Promise<number | string>((done) => {
+      const timer = setTimeout(() => done("no answer"), 20_000);
+      video.onloadedmetadata = () => (clearTimeout(timer), done(video.duration));
+      video.onerror = () => (clearTimeout(timer), done(`error ${video.error?.code}`));
+      video.src = address.url;
+    });
+    video.removeAttribute("src");
+    video.load();
+    address.release();
+  }
+  const editor = await until(() => app.state.editor);
+  editor.run("galatsa.text/insert", { x: 100, y: 500, text: "Changed" });
+  const saved = await doc.saveFile();
+  return {
+    ok:
+      media !== null &&
+      media.reachable &&
+      media.missing.length === 0 &&
+      stored === undefined &&
+      typeof duration === "number" &&
+      duration > 0 &&
+      saved !== null &&
+      saved.ok,
+    media,
+    stored: stored ?? null,
+    duration,
+    notices: saved?.ok ? saved.notices.map((n) => n.code) : saved,
+  };
+}
+
 export async function runCheck(app: EditorApp, check: string): Promise<void> {
   document.addEventListener("securitypolicyviolation", (event) => {
     refused.push(`${event.effectiveDirective} ${event.blockedURI}`);
@@ -1202,6 +1328,11 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "large":
         await report(await large(app));
+        return;
+      case "beside":
+      case "beside-again":
+      case "beside-missing":
+        await report(await beside(app, check));
         return;
       case "mode-kept": {
         if (app.state.editor === null) await app.newPresentation();

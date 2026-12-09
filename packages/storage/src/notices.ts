@@ -51,6 +51,12 @@ export type NoticeCode =
   | "save-file-system-limit"
   | "save-store-no-answer"
   | "save-large-file"
+  // Media beside the file (docs/adr/0069).
+  | "save-media-folder-unavailable"
+  | "save-media-in-file"
+  | "save-media-missing"
+  | "media-checked"
+  | "media-check-failed"
   // Versions.
   | "version-unreadable"
   | "version-not-saved";
@@ -105,6 +111,11 @@ const SEVERITY: Record<NoticeCode, Severity> = {
   "save-file-system-limit": "error",
   "save-store-no-answer": "error",
   "save-large-file": "info",
+  "save-media-folder-unavailable": "error",
+  "save-media-in-file": "warning",
+  "save-media-missing": "error",
+  "media-checked": "info",
+  "media-check-failed": "warning",
   "version-unreadable": "error",
   "version-not-saved": "error",
 };

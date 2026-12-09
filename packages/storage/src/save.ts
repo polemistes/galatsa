@@ -13,6 +13,7 @@ import {
   planGalatsaFile,
   type AssetFacts,
   type AssetPreview,
+  type ExternalMedia,
   type FilePlan,
   type PlanResult,
 } from "@galatsa/format";
@@ -68,6 +69,15 @@ export interface DocumentFileOptions extends Progress {
   readonly thumbnail?: Uint8Array;
   /** Called at the moment the file is planned: what it holds is the document then. */
   readonly atPlan?: () => void;
+  /** The media folder beside the file it names (docs/adr/0069). */
+  readonly external?: ExternalMedia;
+  /** The assets in that folder, checked: the file leaves them out. */
+  readonly inFolder?: ReadonlySet<AssetId>;
+  /**
+   * The assets that are to be in the folder (also where it cannot be
+   * reached now): not named as left out of the file.
+   */
+  readonly elsewhere?: ReadonlySet<AssetId>;
 }
 
 export type DocumentFileResult =
@@ -109,11 +119,16 @@ export async function writeDocumentFile(
           if (tried.has(id)) continue;
           tried.add(id);
           options.signal?.throwIfAborted();
-          const asset = await source.get(id, {
-            ...(options.progress ? { progress: options.progress } : {}),
-            ...(options.signal ? { signal: options.signal } : {}),
-          });
-          if (asset !== undefined) gathered.set(id, asset);
+          // One in the folder beside the file is not written into it; its
+          // reduced versions are, so that the file shows its pictures
+          // without the folder (docs/adr/0069).
+          if (!options.inFolder?.has(id)) {
+            const asset = await source.get(id, {
+              ...(options.progress ? { progress: options.progress } : {}),
+              ...(options.signal ? { signal: options.signal } : {}),
+            });
+            if (asset !== undefined) gathered.set(id, asset);
+          }
           const list = await source.previews(id).catch(() => undefined);
           if (list !== undefined && list.length > 0) previews.set(id, list);
         }
@@ -122,6 +137,7 @@ export async function writeDocumentFile(
         options.atPlan?.();
         planned = planGalatsaFile(doc, (id) => gathered.get(id)?.facts, {
           generator: options.generator,
+          ...(options.external ? { external: options.external } : {}),
           ...(options.thumbnail ? { thumbnail: options.thumbnail } : {}),
           previews: (id) => previews.get(id),
         });
@@ -168,7 +184,7 @@ export async function writeDocumentFile(
       return { ok: false, problem: saveProblem(error, target.name, download) };
     }
     const notices = fileNotices(planned.warnings);
-    const left = leftOutNotice(snapshot, gathered);
+    const left = leftOutNotice(snapshot, gathered, options.elsewhere);
     if (left !== null) notices.push(left);
     return { ok: true, notices, parts, size: planned.plan.size };
   }
@@ -246,11 +262,12 @@ function assetName(snapshot: DocumentSnapshot, id: AssetId): string {
 export function leftOutNotice(
   snapshot: DocumentSnapshot,
   written: ReadonlyMap<AssetId, unknown>,
+  elsewhere?: ReadonlySet<AssetId>,
 ): Notice | null {
   const names: string[] = [];
   for (const id of assetsInUse(snapshot)) {
     const info = snapshot.assets[id];
-    if (written.has(id) || info?.external !== undefined) continue;
+    if (written.has(id) || elsewhere?.has(id)) continue;
     names.push(
       info?.name !== undefined && info.name !== "" ? info.name : id.slice(0, 15),
     );

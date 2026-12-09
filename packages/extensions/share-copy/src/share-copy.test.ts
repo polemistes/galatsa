@@ -10,7 +10,7 @@ import type { ExportAssets } from "@galatsa/extension-api/editing";
 import { readGalatsaFile, writeGalatsaFile } from "@galatsa/format";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { assetIdOf, chosenQuality, shareCopy } from "./index.ts";
+import { assetIdOf, chosenQuality, hasMedia, shareCopy } from "./index.ts";
 
 const PHOTO = new Uint8Array(4000).fill(7);
 const ICON = new Uint8Array([9, 9, 9]);
@@ -131,5 +131,14 @@ describe("a copy to share", () => {
     expect(chosenQuality({ images: "small" })).toBe("small");
     expect(chosenQuality({ images: "full" })).toBe("full");
     expect(chosenQuality({})).toBe("optimized");
+  });
+});
+
+describe("video and sound in a copy to share", () => {
+  it("are told to go at full size: only images are made smaller", () => {
+    const image = { mediaType: "image/png" };
+    expect(hasMedia({ assets: { a: image } })).toBe(false);
+    expect(hasMedia({ assets: { a: image, b: { mediaType: "video/mp4" } } })).toBe(true);
+    expect(hasMedia({ assets: { b: { mediaType: "audio/ogg" } } })).toBe(true);
   });
 });

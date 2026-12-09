@@ -16,6 +16,7 @@
 // Media elements not drawn for a while and not playing are let go of, so a
 // presentation with many videos does not hold them all.
 
+import { mediaRefused } from "./media-engine.ts";
 import { addressOpened, addressesOpen } from "./media-address.ts";
 import { placeUnseen } from "./media-element.ts";
 import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
@@ -26,6 +27,12 @@ import type { MediaDrawRequest, MediaState } from "@galatsa/extension-api";
  */
 export interface MediaAddress {
   readonly url: string;
+  /**
+   * False: loaded without asking for CORS, where the address cannot answer
+   * it (a file beside a page opened from disk, docs/adr/0035). A canvas the
+   * video is drawn into may then not be read back. Default true.
+   */
+  readonly cors?: boolean;
   release(): void;
 }
 
@@ -97,6 +104,11 @@ export class MediaUrls {
     }
     entry.refs++;
     return entry.url;
+  }
+
+  /** False where the asset plays from an address that is loaded without CORS (`MediaAddress.cors`). */
+  cors(asset: string): boolean {
+    return this.#urls.get(asset)?.address?.cors !== false;
   }
 
   release(asset: string): void {
@@ -486,8 +498,13 @@ export class MediaPlayers implements MediaFrames {
     const doc =
       this.#options.document ?? (globalThis as { document?: Document }).document;
     const { asset, kind } = player.request;
-    // Where there is no page (a test without a browser), nothing plays.
-    if (doc === undefined || typeof URL.createObjectURL !== "function") {
+    // Where there is no page (a test without a browser), or the machine
+    // cannot play media at all (media-engine.ts), nothing plays.
+    if (
+      doc === undefined ||
+      typeof URL.createObjectURL !== "function" ||
+      mediaRefused()
+    ) {
       player.state = "unsupported";
       return;
     }
@@ -506,6 +523,7 @@ export class MediaPlayers implements MediaFrames {
         el.disablePictureInPicture = true;
       }
       placeUnseen(el, doc);
+      if (!this.#options.urls.cors(asset)) el.removeAttribute("crossorigin");
       el.volume = clampVolume(player.request.volume);
       player.element = el;
       const ready = (): void => {

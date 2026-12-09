@@ -3,6 +3,7 @@
 // Names and layout of a Galatsa file. Section 9.1 of
 // docs/adr/0001-document-model-and-file-format.md.
 
+import type { ExternalMedia } from "./media-folder.ts";
 import { isPreviewEntry } from "./previews.ts";
 import {
   Resolver,
@@ -46,6 +47,12 @@ export interface Manifest {
   generator: string;
   ydoc?: { encoding: typeof YDOC_ENCODING; lineage: string };
   thumbnail?: { mediaType: "image/png" };
+  /**
+   * The presentation keeps media files in a folder beside the file
+   * (media-folder.ts, docs/adr/0069): the assets the file does not hold are
+   * looked for there, by id.
+   */
+  external?: ExternalMedia;
 }
 
 /**
