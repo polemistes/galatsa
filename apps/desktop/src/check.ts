@@ -1072,36 +1072,38 @@ async function playLong(app: EditorApp, file: string): Promise<Record<string, un
   );
   const el = editor.media.elementOf(id);
   let waits = 0;
-  let ended = false;
   let error: string | null = null;
+  // The furthest it got: the player pauses at the end and goes back to the
+  // still picture's moment, so where it stands after is not where it got.
+  let furthest = 0;
   el?.addEventListener("waiting", () => waits++);
-  el?.addEventListener("ended", () => (ended = true));
+  el?.addEventListener("timeupdate", () => {
+    furthest = Math.max(furthest, el.currentTime);
+  });
   el?.addEventListener("error", () => (error = `${el.error?.code} ${el.error?.message}`));
   const duration = editor.media.time(id)?.duration ?? 0;
   const limit = (Number.isFinite(duration) ? duration : 600) * 1500 + 60_000;
   let lastAt = 0;
   let stuckSince = performance.now();
-  while (performance.now() - began < limit) {
-    await new Promise((done) => setTimeout(done, 1000));
-    const time = editor.media.time(id);
-    if (ended || error !== null) break;
-    if (time !== undefined && time.at >= time.duration - 0.05 && time.duration > 0) {
-      ended = true;
-      break;
-    }
-    if (time !== undefined && time.at > lastAt) {
-      lastAt = time.at;
+  let playedFor = 0;
+  while (performance.now() - began < limit && error === null) {
+    await new Promise((done) => setTimeout(done, 250));
+    if (editor.media.state(id) !== "playing") break;
+    playedFor = performance.now() - began;
+    if (furthest > lastAt) {
+      lastAt = furthest;
       stuckSince = performance.now();
     } else if (performance.now() - stuckSince > 30_000) break;
   }
   memory.stop();
-  const time = editor.media.time(id);
+  const ended = error === null && duration > 0 && furthest >= duration - 1;
   return {
     url: url.startsWith("http://127.0.0.1:") ? "server" : url.slice(0, 5),
     ended,
-    seconds: Math.round((performance.now() - began) / 1000),
-    at: time?.at ?? null,
-    duration: time?.duration ?? null,
+    seconds: Math.round(playedFor / 1000),
+    furthest,
+    duration,
+    state: editor.media.state(id) ?? null,
     waits,
     error,
     drawn: editor.renderer.stats.frames - frames,
