@@ -67,7 +67,7 @@ export default {
   "selected-stop": "Valgt bilde",
   "used-in":
     "{count, plural, =0 {Brukes ikke i noen sti} one {Brukes i # sti} other {Brukes i # stier}}",
-  "frame-stop": "Følger rammen",
+  "frame-stop": "Følger ramma",
   visibility: "Vis og skjul ved ankomst",
   "set-visibility": "Vis eller skjul ved bildet",
   "set-visibility.step": "endring av synlighet",
@@ -77,7 +77,7 @@ export default {
   "visibility.show": "Vises",
   "visibility.hide": "Skjules",
   "visibility.none": "Ingenting vises eller skjules her.",
-  "visibility.remove": "Fjern endringen",
+  "visibility.remove": "Fjern endringa",
   "element.untitled": "Element uten navn",
   "delete.title": "Slette bildet?",
   "delete.used":
@@ -89,7 +89,7 @@ export default {
   "slides.hint": "Alt+Pil opp og Alt+Pil ned flytter bildet, Delete tar det ut av stien.",
   "slides.outside": "Bilder utenfor stien ({count})",
   "add-visit.short": "Legg til",
-  "follows-frame": "Følger rammen {name}",
+  "follows-frame": "Følger ramma {name}",
   "follows-frame.untitled": "Følger en ramme",
   "follows-fixed": "Viser et fast utsnitt",
   "present-with-notes": "Presenter med notatvindu",

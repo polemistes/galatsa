@@ -8,7 +8,7 @@ export default {
     "«{name}» kunne ikke leses. Kanskje fila er flyttet, eller Galatsa ikke har lov til å åpne den.",
   "notice.file-not-galatsa": "«{name}» er ikke en Galatsa-presentasjon.",
   "notice.file-damaged":
-    "«{name}» er skadet og kan ikke åpnes. Det kan skje hvis lagringen ble avbrutt, eller hvis fila ikke ble kopiert helt.",
+    "«{name}» er skadet og kan ikke åpnes. Det kan skje hvis lagringa ble avbrutt, eller hvis fila ikke ble kopiert helt.",
   "notice.file-newer-version":
     "«{name}» er laget med en nyere versjon av Galatsa. Oppdater Galatsa for å åpne den.",
   "notice.file-too-large": "«{name}» er for stor til at Galatsa kan åpne den.",
@@ -44,7 +44,7 @@ export default {
   "notice.assets-missing":
     "{count, plural, one {Én bildefil eller mediefil mangler.} other {# bildefiler eller mediefiler mangler.}}",
   "notice.autosave-failed":
-    "De siste endringene dine kunne ikke lagres. Galatsa prøver igjen. Ikke lukk vinduet før denne meldingen er borte.",
+    "De siste endringene dine kunne ikke lagres. Galatsa prøver igjen. Ikke lukk vinduet før denne meldinga er borte.",
   "notice.storage-full":
     "Lageret er fullt, så Galatsa kan ikke lagre endringene dine automatisk. Du kan arbeide videre og lagre presentasjonen som fil. Frigjør plass for å slå på automatisk lagring igjen.",
   "notice.autosave-newer-version":

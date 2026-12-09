@@ -37,9 +37,9 @@ export default {
   "notice.left-out.diagrams":
     "SmartArt-grafikk i «{name}» ble ikke tatt med. Den står som merkede bokser med navnet sitt (lysbilde {slides}).",
   "notice.left-out.objects":
-    "Innebygde objekter i «{name}» ble satt inn som bildet av dem, eller som merkede bokser der fila ikke har noe bilde (lysbilde {slides}).",
+    "Innebygde objekter i «{name}» ble satt inn som bildefilene som viser dem, eller som merkede bokser der fila ikke har noen slik bildefil (lysbilde {slides}).",
   "notice.left-out.media":
-    "Video og lyd i «{name}» ble ikke tatt med. Bildet som vises før avspilling, er med (lysbilde {slides}).",
+    "Video og lyd i «{name}» ble ikke tatt med. Stillbildet som vises før avspilling, er med (lysbilde {slides}).",
   "notice.left-out.animations":
     "Animasjoner i «{name}» ble ikke tatt med (lysbilde {slides}).",
   "notice.left-out.transitions":
@@ -63,7 +63,7 @@ export default {
   "notice.left-out.table-cut":
     "Tabeller i «{name}» med mer enn {limit} celler fikk bare de første radene (lysbilde {slides}).",
   "notice.left-out.picture-fill":
-    "Former fylt med et bilde i «{name}» ble satt inn uten bildet (lysbilde {slides}).",
+    "Former fylt med en bildefil i «{name}» ble satt inn uten bildefila (lysbilde {slides}).",
   "notice.left-out.pattern-fill":
     "Mønstre i «{name}» ble satt inn som én farge (lysbilde {slides}).",
   "notice.left-out.gradient-stops":

@@ -24,11 +24,11 @@ export default {
   "send-backward.step": "flytting ett lag bak",
   frame: "Lag ramme rundt",
   "frame.step": "ny ramme",
-  "remove-frame": "Fjern rammen, behold innholdet",
+  "remove-frame": "Fjern ramma, behold innholdet",
   "remove-frame.step": "fjerning av ramme",
-  "move-into-frame": "Legg i rammen under",
+  "move-into-frame": "Legg i ramma under",
   "move-into-frame.step": "flytting inn i ramme",
-  "move-out-of-frame": "Ta ut av rammen",
+  "move-out-of-frame": "Ta ut av ramma",
   "move-out-of-frame.step": "flytting ut av ramme",
   rename: "Gi nytt navn",
   "rename.step": "nytt navn",
@@ -54,7 +54,7 @@ export default {
   "select-all": "Velg alt",
 
   // How a frame looks (frame styles).
-  "set-frame": "Endre rammen",
+  "set-frame": "Endre ramma",
   "set-frame.step": "endring av ramme",
   "frame.style": "Stil",
   "frame.style.none": "Usynlig",
@@ -68,5 +68,5 @@ export default {
   "frame.stroke-dash.solid": "Hel",
   "frame.stroke-dash.dash": "Stiplet",
   "frame.stroke-dash.dot": "Prikket",
-  "frame.clip": "Skjul det som er utenfor rammen",
+  "frame.clip": "Skjul det som er utenfor ramma",
 };

@@ -16,12 +16,12 @@ export default {
   "notice.markers": "Pilspisser og andre markører på linjer er utelatt.",
   "notice.filter": "Filtre (som skygger og uskarphet) er utelatt.",
   "notice.mask": "Masker er utelatt.",
-  "notice.clip": "Utklipp av deler av tegningen er utelatt.",
+  "notice.clip": "Utklipp av deler av tegninga er utelatt.",
   "notice.pattern": "Mønsterfyll er utelatt.",
   "notice.text-path": "Tekst langs en sti er lagt på en rett linje.",
   "notice.foreign-object": "Innebygd HTML er utelatt.",
   "notice.external-image":
-    "Bildefiler som tegningen henter fra andre steder, er utelatt.",
+    "Bildefiler som tegninga henter fra andre steder, er utelatt.",
   "notice.image-unreadable": "En innebygd bildefil kunne ikke leses og er utelatt.",
   "notice.gradient-stops":
     "Fargeoverganger med mer enn to farger har fått bare den første og den siste.",
@@ -41,6 +41,6 @@ export default {
   "notice.text-sizes": "Tekster med flere skriftstørrelser har fått én størrelse.",
   "notice.incomplete": "Fila kunne ikke leses helt, og bare det som kunne leses, er med.",
   "notice.clip-lost":
-    "Deler av tegningen som var skjult utenfor bildefila, vises nå, fordi bildefila var rotert.",
+    "Deler av tegninga som var skjult utenfor bildefila, vises nå, fordi bildefila var rotert.",
   "notice.image-look": "Justeringer og maske på bildefila er ikke overført til formene.",
 };

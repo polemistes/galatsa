@@ -9,7 +9,7 @@ export default {
   "document.untitled": "Presentasjon uten navn",
   "action.saveAsFile": "Lagre som fil",
   "action.close": "Lukk presentasjonen",
-  "action.dismissNotice": "Fjern meldingen",
+  "action.dismissNotice": "Fjern meldinga",
   "status.opening": "Åpner …",
   "status.closing": "Lukker presentasjonen …",
   "status.closed": "Presentasjonen er lukket.",
@@ -43,11 +43,11 @@ export default {
   "menu.copy": "Kopier",
   "menu.paste": "Lim inn",
   "paste.tooLarge":
-    "Det er for mye på utklippstavlen til å lime inn på én gang. Kopier færre elementer og prøv igjen.",
+    "Det er for mye på utklippstavla til å lime inn på én gang. Kopier færre elementer og prøv igjen.",
   "paste.otherVersion":
     "Dette ble kopiert fra en annen versjon av Galatsa og kan ikke limes inn her.",
   "paste.damaged":
-    "Innholdet på utklippstavlen kunne ikke limes inn fordi det er skadet eller ufullstendig.",
+    "Innholdet på utklippstavla kunne ikke limes inn fordi det er skadet eller ufullstendig.",
   "import.clipboardName": "Innlimt bildefil {number}",
   "import.choose": "Sett inn fra fil …",
   "import.unsupported":
@@ -61,7 +61,7 @@ export default {
   "import.tooMany": "Bare de første {count} filene ble satt inn.",
   "import.workFailed": "Det lot seg ikke gjøre.",
   "import.running": "Setter inn …",
-  "import.progress": "Hvor langt innsettingen har kommet",
+  "import.progress": "Hvor langt innsettinga har kommet",
   "import.cancel": "Avbryt",
   "import.report.heading": "Det som ikke ble med",
   "import.report.intro":
@@ -120,8 +120,8 @@ export default {
   "properties.mixed": "Ulike verdier",
   "properties.none": "Ingen",
   "properties.hint": "Velg noe på lerretet for å se og endre egenskapene.",
-  "frames.rename": "Gi rammen nytt navn …",
-  "frames.panel": "Navn på rammen",
+  "frames.rename": "Gi ramma nytt navn …",
+  "frames.panel": "Navn på ramma",
   "frames.name": "Rammens navn",
   "frames.save": "Lagre",
   "frames.cancel": "Avbryt",
@@ -252,7 +252,7 @@ export default {
     "Bildefiler brukt som bakgrunn zoomer og flyttes med lerretet, men kan ikke velges der. Høyreklikk på en bildefil og velg «Bruk som bakgrunn» for å legge den til.",
   "background.images.none": "Ingen bildefiler er brukt som bakgrunn.",
   "background.image.onCanvas": "På lerretet",
-  "background.image.inFrame": "I rammen «{name}»",
+  "background.image.inFrame": "I ramma «{name}»",
   "background.image.unnamed": "Bildefil {number}",
   "background.detach": "Løs fra bakgrunnen",
   "background.detach.step": "løsning av bildefila fra bakgrunnen",
@@ -264,7 +264,7 @@ export default {
     "«{name}» er ikke en bildefil, så den ble ikke brukt som bakgrunn.",
   "background.close": "Lukk",
   "background.lockedFrame":
-    "Det går ikke: rammen «{name}» er låst. Lås den opp først (høyreklikk på rammen og velg «Lås opp»).",
+    "Det går ikke: ramma «{name}» er låst. Lås den opp først (høyreklikk på ramma og velg «Lås opp»).",
   "background.refused": "Det kunne ikke gjøres.",
   // Panels of fields (docs/adr/0023)
   "panel.close": "Lukk",
