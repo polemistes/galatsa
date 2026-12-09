@@ -180,7 +180,8 @@ jobs:
       - name: Install the tools
         run: |
           pacman -Syu --noconfirm --needed base-devel git rust nodejs pnpm namcap \
-            webkit2gtk-4.1 gtk3 libsoup3 xorg-server-xvfb xorg-xauth dbus
+            webkit2gtk-4.1 gtk3 libsoup3 gst-plugins-base gst-plugins-good \
+            xorg-server-xvfb xorg-xauth dbus
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -224,14 +225,15 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: debian:trixie
-      # unshare -n (no network) needs it.
-      options: --cap-add SYS_ADMIN
+      # unshare -n (no network) needs SYS_ADMIN; the loopback in its
+      # namespace, NET_ADMIN.
+      options: --cap-add SYS_ADMIN --cap-add NET_ADMIN
     timeout-minutes: 30
     steps:
       - name: Install the tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git util-linux xvfb xauth dbus-daemon dbus-x11
+          apt-get install -y --no-install-recommends ca-certificates git util-linux iproute2 xvfb xauth dbus-daemon dbus-x11
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -253,14 +255,19 @@ jobs:
           grep -q "WebKitGTK 4.1" said.txt
       - name: With WebKitGTK, without a network, nothing written outside its folder
         run: |
-          apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0
+          # WebKitGTK, and the GStreamer plugins the README names.
+          apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 \
+            gstreamer1.0-plugins-good gstreamer1.0-libav
           mkdir -p /tmp/home /tmp/session
           # The test's own session (D-Bus, its services) keeps its files apart.
           export XDG_CACHE_HOME=/tmp/session/cache XDG_CONFIG_HOME=/tmp/session/config \
             XDG_DATA_HOME=/tmp/session/share XDG_STATE_HOME=/tmp/session/state
           export GALATSA_LARGE_FILE_SCRIPT=$PWD/out/large-file.mjs
-          HOME=/tmp/home unshare -n -- dbus-run-session -- xvfb-run -a \
-            node scripts/desktop-check.ts /portable/galatsa/start-galatsa --portable
+          # No network, but the loopback the app plays media through
+          # (docs/adr/0068), which a new network namespace has down.
+          HOME=/tmp/home unshare -n -- sh -c 'ip link set lo up &&
+            exec dbus-run-session -- xvfb-run -a \
+              node scripts/desktop-check.ts /portable/galatsa/start-galatsa --portable'
           echo "Written in the home folder:"
           find /tmp/home -mindepth 1 | tee outside.txt
           test ! -s outside.txt

@@ -47,7 +47,7 @@ Without the good plugins, WebKitGTK's page process stops answering at the first 
 - **Debian** (`debian:trixie`): the deb built, `lintian --fail-on error`, installed with apt.
 - **Fedora** (`fedora:43`): the rpm built, `rpmlint`, installed with dnf.
 - In each, the installed app is started without a screen (Xvfb) and runs `scripts/desktop-check.ts`: the store's contract, the main flow, a file given on the command line, work offered after a kill, video and sound, media beside the file. The large file of the check `large` is made with `bench/src/large-file.ts` built into one file in the build job (`scripts/bundle-large-file.ts`), since the containers have no workspace.
-- **Portable** (`debian:trixie`, without Galatsa): first without WebKitGTK, `start-galatsa` must refuse and say so; then with it, the checks run with no network (`unshare -n`) and an empty home folder, which must still be empty afterwards; the test's own session (D-Bus and its services) keeps its files elsewhere.
+- **Portable** (`debian:trixie`, without Galatsa): first without WebKitGTK, `start-galatsa` must refuse and say so; then with it and the GStreamer plugins its README names, the checks run with no network (`unshare -n`, with only the loopback up, which the app plays media through, [0068](0068-playing-from-the-disk.md)) and an empty home folder, which must still be empty afterwards; the test's own session (D-Bus and its services) keeps its files elsewhere.
 
 In the containers the checks run as root with WebKitGTK's sandbox off (`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS`), because containers give no user namespaces for its bubblewrap; only the test does this, never a package.
 
