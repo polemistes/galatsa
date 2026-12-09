@@ -12,6 +12,8 @@ export default {
   "images.full": "Full kvalitet (originalene)",
   "images.optimized": "Optimalisert (skarpt på store skjermer)",
   "images.small": "Liten (skarpt på en bærbar)",
+  "notice.media-full":
+    "Video og lyd er med i full størrelse: «Optimalisert» og «Liten» gjør bare bildefiler mindre.",
   "notice.missing":
     "{count, plural, one {# bildefil kunne ikke leses og mangler i kopien.} other {# bildefiler kunne ikke leses og mangler i kopien.}}",
 };

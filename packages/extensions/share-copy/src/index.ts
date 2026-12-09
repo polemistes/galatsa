@@ -57,6 +57,15 @@ function label(key: BundleKey<typeof shareCopyMessages>) {
   return messageKey(shareCopyMessages, key);
 }
 
+/** True where the snapshot has a video or a sound. */
+export function hasMedia(snapshot: {
+  assets: Record<string, { mediaType: string }>;
+}): boolean {
+  return Object.values(snapshot.assets).some(
+    (info) => info.mediaType.startsWith("video/") || info.mediaType.startsWith("audio/"),
+  );
+}
+
 /** The chosen image quality; "optimized" by default. */
 export function chosenQuality(options: ExportOptionValues): ImageQuality {
   const value = options["images"];
@@ -279,6 +288,10 @@ export const copyExporter: ExporterDefinition = {
     const notices: Notice[] = [];
     if (copy.missing > 0)
       notices.push({ message: label("notice.missing"), values: { count: copy.missing } });
+    // A smaller copy is made of images only (docs/adr/0069): said where the
+    // presentation has video or sound.
+    if (chosenQuality(input.options) !== "full" && hasMedia(copy.snapshot))
+      notices.push({ message: label("notice.media-full") });
     return { notices };
   },
 };

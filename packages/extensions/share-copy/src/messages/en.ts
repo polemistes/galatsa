@@ -12,6 +12,8 @@ export default {
   "images.full": "Full quality (the originals)",
   "images.optimized": "Optimised (sharp on large screens)",
   "images.small": "Small (sharp on a laptop)",
+  "notice.media-full":
+    "Video and sound go at full size: “Optimised” and “Small” make only image files smaller.",
   "notice.missing":
     "{count, plural, one {# image file could not be read and is missing from the copy.} other {# image files could not be read and are missing from the copy.}}",
 };
