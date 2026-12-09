@@ -53,8 +53,10 @@ export default {
     "“{name}” cannot be inserted: no part of the program reads files of its kind.",
   "present.failed": "The presentation could not start.",
   "import.failed": "“{name}” could not be inserted.",
-  "import.tooLarge":
-    "“{name}” was not inserted: files larger than {size} MB cannot be inserted.",
+  "import.outOfMemory":
+    "“{name}” was not inserted: the computer does not have enough memory to read the whole file. Close other programs and try again.",
+  "import.storeFull":
+    "“{name}” was inserted, but the storage is full, so Galatsa cannot keep it automatically. Save the presentation as a file, and free some space.",
   "import.tooMany": "Only the first {count} files were inserted.",
   "import.workFailed": "That could not be done.",
   "import.running": "Inserting…",

@@ -18,11 +18,20 @@
 //! A key `doc/abc/info` is the file `doc/abc/info.k` under the root: the
 //! suffix keeps a key's file apart from a folder of the same name, and
 //! temporary files (`*.tmp-*`) out of the listing.
+//!
+//! Assets of any size (a video) are written a piece at a time: `begin`
+//! makes a temporary file next to the key's, `append` adds a piece, and
+//! `commit` flushes it and links it to the key's name as `create` does, so
+//! the value appears whole or not at all. A program that stops in between
+//! leaves only a temporary file, which a later start removes. They are read
+//! a piece at a time too (`size`, `read_range`).
 
+use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Write};
+use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 /// The suffix of a key's file.
@@ -32,7 +41,24 @@ const TEMP_MARK: &str = ".tmp-";
 
 pub struct Store {
     root: PathBuf,
+    /// Writes in pieces that have begun and not ended, by their number.
+    pieces: Mutex<HashMap<u64, Pieces>>,
 }
+
+/// A write in pieces: the temporary file and the key's file.
+struct Pieces {
+    key: String,
+    temp: PathBuf,
+    path: PathBuf,
+    file: File,
+}
+
+/// Numbers of writes in pieces, unique within the program.
+static NEXT_PIECES: AtomicU64 = AtomicU64::new(1);
+
+/// The most bytes one `read_range` gives (64 MiB): more is a mistake of the
+/// caller, which reads a few MiB at a time.
+const MAX_RANGE: u64 = 64 * 1024 * 1024;
 
 /// A key as the storage layer makes them: segments of `[a-z0-9_.-]` joined
 /// by `/`, at most 200 characters, no segment "." or "..".
@@ -163,9 +189,17 @@ impl Store {
     /// As `open`, removing temporary files older than `age`.
     pub fn open_tidying(root: PathBuf, age: Duration) -> io::Result<Store> {
         fs::create_dir_all(&root)?;
-        let store = Store { root };
+        let store = Store::at(root);
         store.remove_temporaries(&store.root.clone(), age)?;
         Ok(store)
+    }
+
+    /// The store in `root`, as it is: nothing made, nothing removed.
+    fn at(root: PathBuf) -> Store {
+        Store {
+            root,
+            pieces: Mutex::new(HashMap::new()),
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -269,26 +303,132 @@ impl Store {
             let _ = fs::remove_file(&temp);
             format!("create {key}: {e}")
         })?;
-        let linked = fs::hard_link(&temp, &path);
-        let _ = fs::remove_file(&temp);
-        let made = match linked {
-            Ok(()) => true,
-            Err(e) if e.kind() == ErrorKind::AlreadyExists => false,
-            // No hard links here (FAT, exFAT): create_new is atomic for the
-            // check; the bytes are not.
-            Err(_) => match write_new(&path, bytes) {
-                Ok(()) => true,
-                Err(e) if e.kind() == ErrorKind::AlreadyExists => false,
-                Err(e) => {
-                    let _ = fs::remove_file(&path);
-                    return Err(format!("create {key}: {e}"));
-                }
-            },
-        };
-        if made {
-            sync_dir(&dir).map_err(|e| format!("create {key}: {e}"))?;
+        link_new(&temp, &path, &dir, |target| write_new(target, bytes))
+            .map_err(|e| format!("create {key}: {e}"))
+    }
+
+    /// The number of bytes under the key, without reading them; None if absent.
+    pub fn size(&self, key: &str) -> Result<Option<u64>, String> {
+        let path = self.path(key)?;
+        match fs::metadata(&path) {
+            Ok(meta) => Ok(Some(meta.len())),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(format!("size {key}: {e}")),
         }
-        Ok(made)
+    }
+
+    /// The bytes from `start` up to (not including) `end` under the key, fewer
+    /// if the value is shorter; None if absent.
+    pub fn read_range(&self, key: &str, start: u64, end: u64) -> Result<Option<Vec<u8>>, String> {
+        let path = self.path(key)?;
+        if end.saturating_sub(start) > MAX_RANGE {
+            return Err(format!("read {key}: a range of more than {MAX_RANGE} bytes"));
+        }
+        let mut file = match File::open(&path) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(format!("read {key}: {e}")),
+        };
+        let mut out = Vec::new();
+        if end > start {
+            file.seek(SeekFrom::Start(start))
+                .and_then(|_| file.take(end - start).read_to_end(&mut out))
+                .map_err(|e| format!("read {key}: {e}"))?;
+        }
+        Ok(Some(out))
+    }
+
+    /// Begins writing the key a piece at a time, if it is absent: the number
+    /// of the write, or None (changing nothing) if the key is present.
+    pub fn begin(&self, key: &str) -> Result<Option<u64>, String> {
+        let path = self.path(key)?;
+        if let Some(dir) = path.parent() {
+            fs::create_dir_all(dir).map_err(|e| format!("create {key}: {e}"))?;
+        }
+        if path.exists() {
+            return Ok(None);
+        }
+        let temp = temp_path(&path);
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+            .map_err(|e| format!("create {key}: {e}"))?;
+        let number = NEXT_PIECES.fetch_add(1, Ordering::Relaxed);
+        self.pieces.lock().map_err(|e| e.to_string())?.insert(
+            number,
+            Pieces {
+                key: key.to_string(),
+                temp,
+                path,
+                file,
+            },
+        );
+        Ok(Some(number))
+    }
+
+    /// Adds a piece to a write begun with `begin`. On failure the write is
+    /// given up (its temporary file removed).
+    pub fn append(&self, number: u64, bytes: &[u8]) -> Result<(), String> {
+        let mut pieces = self.pieces.lock().map_err(|e| e.to_string())?;
+        let write = pieces
+            .get_mut(&number)
+            .ok_or_else(|| format!("no write {number}"))?;
+        if let Err(e) = write.file.write_all(bytes) {
+            let message = format!("create {}: {e}", write.key);
+            if let Some(gone) = pieces.remove(&number) {
+                let _ = fs::remove_file(&gone.temp);
+            }
+            return Err(message);
+        }
+        Ok(())
+    }
+
+    /// Ends a write begun with `begin`: flushes it and links it to the key's
+    /// name, which fails if the name exists. True if it was made; false
+    /// (changing nothing) if the key was made meanwhile.
+    pub fn commit(&self, number: u64) -> Result<bool, String> {
+        let write = self
+            .pieces
+            .lock()
+            .map_err(|e| e.to_string())?
+            .remove(&number)
+            .ok_or_else(|| format!("no write {number}"))?;
+        let Pieces {
+            key,
+            temp,
+            path,
+            file,
+        } = write;
+        let dir = path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| self.root.clone());
+        if let Err(e) = file.sync_all() {
+            let _ = fs::remove_file(&temp);
+            return Err(format!("create {key}: {e}"));
+        }
+        drop(file);
+        link_new(&temp, &path, &dir, |target| {
+            let mut from = File::open(&temp)?;
+            let mut to = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(target)?;
+            io::copy(&mut from, &mut to)?;
+            to.sync_all()
+        })
+        .map_err(|e| format!("create {key}: {e}"))
+    }
+
+    /// Gives up a write begun with `begin`; nothing of it stays.
+    pub fn abort(&self, number: u64) {
+        if let Ok(mut pieces) = self.pieces.lock() {
+            if let Some(gone) = pieces.remove(&number) {
+                drop(gone.file);
+                let _ = fs::remove_file(&gone.temp);
+            }
+        }
     }
 
     pub fn remove(&self, keys: &[String]) -> Result<(), String> {
@@ -318,6 +458,38 @@ impl Store {
         }
         Ok(())
     }
+}
+
+/// Gives the flushed temporary file `temp` the name `path` if that name is
+/// free, with a hard link, and removes `temp`. True if it was made, false if
+/// the name existed. Where the file system has no hard links (FAT, exFAT),
+/// `fallback` writes the name with `create_new`, which is atomic for the
+/// check but not for the bytes.
+fn link_new(
+    temp: &Path,
+    path: &Path,
+    dir: &Path,
+    fallback: impl FnOnce(&Path) -> io::Result<()>,
+) -> io::Result<bool> {
+    let linked = fs::hard_link(temp, path);
+    let made = match linked {
+        Ok(()) => true,
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => false,
+        Err(_) => match fallback(path) {
+            Ok(()) => true,
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => false,
+            Err(e) => {
+                let _ = fs::remove_file(temp);
+                let _ = fs::remove_file(path);
+                return Err(e);
+            }
+        },
+    };
+    let _ = fs::remove_file(temp);
+    if made {
+        sync_dir(dir)?;
+    }
+    Ok(made)
 }
 
 /// Adds the keys under `dir` (whose key prefix is `base`) that start with
@@ -435,12 +607,96 @@ mod tests {
     }
 
     #[test]
+    fn a_value_written_in_pieces_appears_whole_and_only_if_absent() {
+        let store = Store::open(scratch("pieces")).unwrap();
+        let key = "doc/a/a/sha256-1";
+        let content: Vec<u8> = (0..10_000u32).map(|i| (i * 7) as u8).collect();
+        let number = store.begin(key).unwrap().unwrap();
+        for piece in content.chunks(4096) {
+            store.append(number, piece).unwrap();
+            // Not there until it is whole.
+            assert_eq!(store.size(key).unwrap(), None);
+            assert_eq!(store.list("doc/a/").unwrap(), Vec::<String>::new());
+        }
+        assert!(store.commit(number).unwrap());
+        assert_eq!(store.size(key).unwrap(), Some(10_000));
+        assert_eq!(store.read(key).unwrap().as_deref(), Some(&content[..]));
+        assert_eq!(
+            store.read_range(key, 4000, 4100).unwrap().as_deref(),
+            Some(&content[4000..4100])
+        );
+        assert_eq!(
+            store.read_range(key, 9990, 20_000).unwrap().as_deref(),
+            Some(&content[9990..])
+        );
+        assert_eq!(store.read_range("doc/a/a/none", 0, 10).unwrap(), None);
+        assert_eq!(store.size("doc/a/a/none").unwrap(), None);
+        assert!(store.read_range(key, 0, MAX_RANGE + 1).is_err());
+        // A key that is there: no write begins.
+        assert_eq!(store.begin(key).unwrap(), None);
+        // Two writes of one key: the first to end wins, the other changes nothing.
+        let other = "doc/a/a/sha256-2";
+        let first = store.begin(other).unwrap().unwrap();
+        let second = store.begin(other).unwrap().unwrap();
+        store.append(first, b"first").unwrap();
+        store.append(second, b"second").unwrap();
+        assert!(store.commit(second).unwrap());
+        assert!(!store.commit(first).unwrap());
+        assert_eq!(store.read(other).unwrap().as_deref(), Some(&b"second"[..]));
+        // A write given up leaves nothing; nor does an ended one.
+        let third = store.begin("doc/a/a/sha256-3").unwrap().unwrap();
+        store.append(third, b"half").unwrap();
+        store.abort(third);
+        assert!(store.append(third, b"more").is_err());
+        assert_eq!(store.size("doc/a/a/sha256-3").unwrap(), None);
+        let names: Vec<_> = fs::read_dir(store.root().join("doc/a/a"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        let mut names = names;
+        names.sort();
+        assert_eq!(names, vec!["sha256-1.k", "sha256-2.k"]);
+        fs::remove_dir_all(store.root()).unwrap();
+    }
+
+    #[test]
+    fn a_write_in_pieces_stopped_in_the_middle_is_removed_at_the_next_start() {
+        let root = scratch("pieces-stopped");
+        {
+            let store = Store::open(root.clone()).unwrap();
+            let number = store.begin("doc/a/a/sha256-1").unwrap().unwrap();
+            store.append(number, b"half of it").unwrap();
+            // The program stops here: no commit, no abort.
+        }
+        let store = Store::open_tidying(root, Duration::ZERO).unwrap();
+        assert_eq!(store.size("doc/a/a/sha256-1").unwrap(), None);
+        let left: Vec<_> = fs::read_dir(store.root().join("doc/a/a"))
+            .map(|d| d.map(|e| e.unwrap().file_name()).collect())
+            .unwrap_or_default();
+        assert!(left.is_empty(), "{left:?}");
+        fs::remove_dir_all(store.root()).unwrap();
+    }
+
+    #[test]
+    fn a_value_written_whole_reads_in_pieces() {
+        // The `.k` files of earlier versions are plain bytes: read as before.
+        let store = Store::open(scratch("old-k")).unwrap();
+        assert!(store.create("doc/a/a/sha256-1", b"0123456789").unwrap());
+        assert_eq!(store.size("doc/a/a/sha256-1").unwrap(), Some(10));
+        assert_eq!(
+            store.read_range("doc/a/a/sha256-1", 3, 6).unwrap().as_deref(),
+            Some(&b"345"[..])
+        );
+        fs::remove_dir_all(store.root()).unwrap();
+    }
+
+    #[test]
     fn temporaries_left_by_a_stopped_program_are_removed_and_never_listed() {
         let root = scratch("temps");
         fs::create_dir_all(root.join("doc/a")).unwrap();
         fs::write(root.join("doc/a/info.k"), b"kept").unwrap();
         fs::write(root.join("doc/a/info.k.tmp-1-0"), b"half").unwrap();
-        let store = Store { root: root.clone() };
+        let store = Store::at(root.clone());
         assert_eq!(store.list("doc/").unwrap(), vec!["doc/a/info"]);
         // A fresh one may be another program's write in progress: it stays.
         let store = Store::open(root.clone()).unwrap();
@@ -485,9 +741,7 @@ mod tests {
         let Ok(root) = std::env::var("GALATSA_STORE_KILL_ROOT") else {
             return;
         };
-        let store = Store {
-            root: PathBuf::from(root),
-        };
+        let store = Store::at(PathBuf::from(root));
         let mut n: u8 = 0;
         loop {
             n = n.wrapping_add(1).max(1);

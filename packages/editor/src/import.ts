@@ -9,8 +9,9 @@
 // images is one undo step. The asset store the importers put bytes into also
 // makes the reduced versions of images (assets.ts).
 
-import type { Fragment, Json, Point } from "@galatsa/core";
+import type { AssetId, Fragment, Json, Point } from "@galatsa/core";
 import type {
+  AssetStore,
   Cancellation,
   ContributionId,
   EditorHost,
@@ -25,31 +26,29 @@ import type {
 } from "@galatsa/extension-api/editing";
 import { fragmentBounds } from "./clipboard.ts";
 
-/** A file to import, as the browser gives it (a `File` is one). */
-export interface ImportFile {
-  readonly name: string;
-  /** Media type as the platform reports it; may be empty. */
-  readonly type: string;
-  readonly size?: number;
-  arrayBuffer(): Promise<ArrayBuffer>;
-  /** A part of the file (a `File` has it), so the first bytes can be read alone. */
-  slice?(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> };
-}
+/**
+ * A file to import, as the browser gives it: a `File`, or a Blob with a
+ * name. Its media type (`type`) may be empty.
+ */
+export type ImportFile = Blob & { readonly name: string };
 
 /** How many bytes `sniff` gets. */
 export const SNIFF_BYTES = 4096;
 /** The most files one import takes; more are left out with a notice. */
 export const MAX_IMPORT_FILES = 100;
-/**
- * The largest file one import takes, in bytes (256 MiB): larger ones are
- * named in a notice and not read. Files are read whole into memory, and a
- * presentation file is limited to 4 GiB in all.
- */
-export const MAX_IMPORT_BYTES = 256 * 1024 * 1024;
+/** How many bytes `chunks()` gives at a time (4 MiB, as the store reads). */
+export const IMPORT_CHUNK_BYTES = 4 * 1024 * 1024;
 /** Files after the first are placed this many screen pixels down and right of the one before. */
 export const IMPORT_CASCADE = 24;
 
-/** An import source over a file, read once. */
+/**
+ * An import source over a file. Nothing is read until an importer asks: the
+ * whole file at most once (`bytes()`), a piece at a time (`chunks()`), or
+ * not at all (`blob()`, which an importer that only stores the file hands
+ * on). There is no limit on a file's size (docs/adr/0006-storage.md, section
+ * 4.4); reading one whole that does not fit in memory rejects with a
+ * RangeError, which the import reports.
+ */
 export function importSource(file: ImportFile): ImportSource & {
   head(): Promise<Uint8Array>;
 } {
@@ -62,14 +61,32 @@ export function importSource(file: ImportFile): ImportSource & {
     size: file.size,
     bytes: all,
     async *chunks() {
-      yield await all();
+      for (let at = 0; at < file.size; at += IMPORT_CHUNK_BYTES)
+        yield new Uint8Array(
+          await file
+            .slice(at, Math.min(file.size, at + IMPORT_CHUNK_BYTES))
+            .arrayBuffer(),
+        );
     },
-    // The first bytes alone where the file can give a part of itself.
+    blob: () => file,
+    // The first bytes alone.
     head: async () =>
-      bytes === null && file.slice !== undefined
+      bytes === null
         ? new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer())
         : (await all()).subarray(0, SNIFF_BYTES),
   };
+}
+
+/**
+ * True for an error that says memory ran out: an allocation that failed
+ * (`RangeError`, "Array buffer allocation failed"), or a browser that would
+ * not read a file that large into memory ("NotReadableError" in Firefox and
+ * Chromium for a Blob too large to read, from memory).
+ */
+export function isOutOfMemory(error: unknown): boolean {
+  if (error instanceof RangeError) return true;
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === "NotReadableError" && /memory|large|size/i.test(String(error));
 }
 
 /**
@@ -184,15 +201,21 @@ export const IMPORT_NOTICES = {
   failed: "editor:import.failed",
   workFailed: "editor:import.workFailed",
   tooMany: "editor:import.tooMany",
-  tooLarge: "editor:import.tooLarge",
+  outOfMemory: "editor:import.outOfMemory",
+  storeFull: "editor:import.storeFull",
 } as const;
 
-/** Runs the importers over files, one after another. Never throws. */
+/**
+ * Runs the importers over files, one after another. Never throws. With
+ * `isStored`, a file whose content the store did not take (it is full) is
+ * named in a notice: it is kept in memory until there is room.
+ */
 export async function readFiles(
   host: EditorHost,
   files: readonly ImportFile[],
   mode: Mode,
   context: Parameters<ImporterDefinition["read"]>[1],
+  isStored?: (id: AssetId) => boolean,
 ): Promise<ImportReport> {
   const results: ImportResult[] = [];
   const notices: Notice[] = [];
@@ -217,14 +240,17 @@ export async function readFiles(
   for (const [i, file] of files.slice(0, MAX_IMPORT_FILES).entries()) {
     index = i;
     if (context.cancellation.cancelled) break;
-    if (file.size !== undefined && file.size > MAX_IMPORT_BYTES) {
-      notices.push({
-        message: IMPORT_NOTICES.tooLarge,
-        values: { name: file.name, size: Math.round(MAX_IMPORT_BYTES / 1024 ** 2) },
-      });
-      continue;
-    }
     const source = importSource(file);
+    // What this file put into the store, to tell whether the store took it.
+    const put: AssetId[] = [];
+    const assets: AssetStore = {
+      put: async (content, facts) => {
+        const result = await context.assets.put(content, facts);
+        put.push(result.id);
+        return result;
+      },
+      get: (id) => context.assets.get(id),
+    };
     try {
       const importer = await chooseImporter(host, source, mode);
       if (importer === null) {
@@ -234,15 +260,22 @@ export async function readFiles(
         });
         continue;
       }
-      const result = await importer.definition.read(source, fileContext);
+      const result = await importer.definition.read(source, { ...fileContext, assets });
       if (context.cancellation.cancelled) break;
       notices.push(...result.notices);
+      if (isStored !== undefined && put.some((id) => !isStored(id)))
+        notices.push({ message: IMPORT_NOTICES.storeFull, values: { name: file.name } });
       if (result.fragment.roots.length > 0) results.push(result);
       additions.push(...(result.additions ?? []));
     } catch (error) {
       if (context.cancellation.cancelled) break;
       console.error(error);
-      notices.push({ message: IMPORT_NOTICES.failed, values: { name: file.name } });
+      notices.push({
+        message: isOutOfMemory(error)
+          ? IMPORT_NOTICES.outOfMemory
+          : IMPORT_NOTICES.failed,
+        values: { name: file.name },
+      });
     }
   }
   return { results, notices, additions };

@@ -64,9 +64,10 @@ export async function convertSvg(
     notices: [{ message: svgLabel(key), values }],
   });
   context.progress(undefined);
-  const bytes = await context.assets.get(target.asset);
+  const content = await context.assets.get(target.asset);
   throwIfCancelled(context.cancellation);
-  if (bytes === undefined) return fail("notice.missing");
+  if (content === undefined) return fail("notice.missing");
+  const bytes = new Uint8Array(await content.arrayBuffer());
   const text = new TextDecoder("utf-8").decode(bytes);
   const read = readSvg(text, { width: target.width, height: target.height });
   throwIfCancelled(context.cancellation);
@@ -83,12 +84,15 @@ export async function convertSvg(
   for (const [i, image] of read.images.entries()) {
     context.progress(read.images.length > 0 ? i / read.images.length : undefined);
     const extension = image.mediaType.slice("image/".length).replace("jpeg", "jpg");
-    const { id, info } = await context.assets.put(image.bytes, {
-      mediaType: image.mediaType,
-      name: `${base}-${i + 1}.${extension}`,
-      width: image.width,
-      height: image.height,
-    });
+    const { id, info } = await context.assets.put(
+      new Blob([image.bytes as Uint8Array<ArrayBuffer>]),
+      {
+        mediaType: image.mediaType,
+        name: `${base}-${i + 1}.${extension}`,
+        width: image.width,
+        height: image.height,
+      },
+    );
     throwIfCancelled(context.cancellation);
     ids.push(id);
     assets[id] = info;

@@ -512,13 +512,15 @@ export class EditorApp {
   ): Promise<AssetId[]> {
     const missing: AssetId[] = [];
     for (const id of ids) {
-      if ((await session.getAsset(id).catch(() => undefined)) !== undefined) continue;
+      if (await session.hasAsset(id).catch(() => false)) continue;
       const found = await this.storage.findAsset(id, session.slot).catch(() => null);
-      if (found === null) {
+      // Stored here from the other document's copy, checked against the id.
+      const got =
+        found === null ? null : await session.putAsset(found.blob).catch(() => null);
+      if (found === null || got !== id) {
         missing.push(id);
         continue;
       }
-      await session.putAsset(found.bytes);
       if (found.previews.length > 0) await session.putPreviews(id, found.previews);
     }
     return missing;

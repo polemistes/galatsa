@@ -39,9 +39,38 @@ const bytesOf = (value: unknown): Uint8Array =>
       ? new Uint8Array(value)
       : new Uint8Array(value as number[]);
 
+/**
+ * How many bytes one call carries when an asset is read or written a piece
+ * at a time (docs/adr/0006, section 4.4: chosen from the measurement of
+ * calls of 1, 4 and 8 MiB there).
+ */
+export const DESKTOP_PIECE_BYTES = 4 * 1024 * 1024;
+
 /** The store in the app's library folder (docs/adr/0006, section 3). */
 export function desktopBackend(): StorageBackend {
   const keyed = (key: string) => ({ headers: { "x-key": encodeURIComponent(key) } });
+  const readRange = async (
+    key: string,
+    start: number,
+    end: number,
+  ): Promise<Uint8Array | undefined> => {
+    try {
+      return bytesOf(
+        await invoke("store_read_range", undefined, {
+          headers: {
+            "x-key": encodeURIComponent(key),
+            "x-start": String(Math.max(0, start)),
+            "x-end": String(Math.max(0, start, end)),
+          },
+        }),
+      );
+    } catch (error) {
+      if (error === "absent") return undefined;
+      throw new Error(String(error), { cause: error });
+    }
+  };
+  const size = async (key: string): Promise<number | undefined> =>
+    (await invoke<number | null>("store_size", { key })) ?? undefined;
   return {
     name: "file system",
     async read(key) {
@@ -49,6 +78,49 @@ export function desktopBackend(): StorageBackend {
         return bytesOf(await invoke("store_read", undefined, keyed(key)));
       } catch (error) {
         if (error === "absent") return undefined;
+        throw new Error(String(error), { cause: error });
+      }
+    },
+    // A Blob here is made in the page's memory, a piece at a time: the
+    // session does not keep it, and a player lets it go when it is not used
+    // (docs/adr/0064). Playing from the disk is a later step.
+    blobHandles: false,
+    size,
+    readRange,
+    async readBlob(key) {
+      const length = await size(key);
+      if (length === undefined) return undefined;
+      // Each piece joins the Blob made so far: no list of all the pieces is
+      // kept as well.
+      let blob = new Blob([]);
+      for (let at = 0; at < length; at += DESKTOP_PIECE_BYTES) {
+        const piece = await readRange(
+          key,
+          at,
+          Math.min(length, at + DESKTOP_PIECE_BYTES),
+        );
+        if (piece === undefined) return undefined;
+        blob = new Blob([blob, piece as Uint8Array<ArrayBuffer>]);
+      }
+      return blob;
+    },
+    async createBlob(key, blob) {
+      const write = await invoke<number | null>("store_begin", { key });
+      if (write === null) return false;
+      try {
+        for (let at = 0; at < blob.size; at += DESKTOP_PIECE_BYTES) {
+          const piece = new Uint8Array(
+            await blob
+              .slice(at, Math.min(blob.size, at + DESKTOP_PIECE_BYTES))
+              .arrayBuffer(),
+          );
+          await invoke("store_append", piece, {
+            headers: { "x-write": String(write) },
+          });
+        }
+        return await invoke<boolean>("store_commit", { write });
+      } catch (error) {
+        await invoke("store_abort", { write }).catch(() => {});
         throw new Error(String(error), { cause: error });
       }
     },

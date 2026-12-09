@@ -35,7 +35,7 @@ import {
   type ImporterDefinition,
   type Notice,
 } from "@galatsa/extension-api/editing";
-import { mediaFacts, sniffMedia, type MediaFacts } from "./facts.ts";
+import { readMediaFacts, sniffMedia, type MediaFacts } from "./facts.ts";
 import {
   AUDIO_TYPE,
   MEDIA_EXTENSION,
@@ -52,7 +52,7 @@ import {
 } from "./view.ts";
 
 export * from "./view.ts";
-export { mediaFacts, sniffMedia, type MediaFacts } from "./facts.ts";
+export { mediaFacts, readMediaFacts, sniffMedia, type MediaFacts } from "./facts.ts";
 
 export const MEDIA_INSERT = `${MEDIA_EXTENSION}/insert`;
 export const MEDIA_SET = `${MEDIA_EXTENSION}/set`;
@@ -434,9 +434,11 @@ const mediaFiles: ImporterDefinition = {
   sniff: (head) => sniffMedia(head) !== null,
   async read(source, context) {
     context.progress(undefined);
-    const bytes = await source.bytes();
+    // The file is handed on unread: only its headers are read here
+    // (docs/adr/0006-storage.md, section 4.4).
+    const file = source.blob();
+    const facts: MediaFacts | null = await readMediaFacts(file);
     throwIfCancelled(context.cancellation);
-    const facts: MediaFacts | null = mediaFacts(bytes);
     if (facts === null)
       return {
         fragment: buildFragment([]),
@@ -446,7 +448,7 @@ const mediaFiles: ImporterDefinition = {
       };
     // The host stores the bytes once (by their hash), tries whether this
     // machine plays the file, and makes a video's still picture.
-    const put = await context.assets.put(bytes, {
+    const put = await context.assets.put(file, {
       mediaType: facts.mediaType,
       name: source.name,
       ...(facts.width !== undefined && facts.height !== undefined

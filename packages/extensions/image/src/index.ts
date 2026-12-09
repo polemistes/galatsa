@@ -667,7 +667,7 @@ const imageFiles: ImporterDefinition = {
     // The host stores the bytes once (by their hash) and makes the reduced
     // versions; the same file imported again gives the same asset. A size the
     // header did not give, the host may find by decoding the image.
-    const { id, info } = await context.assets.put(bytes, {
+    const { id, info } = await context.assets.put(source.blob(), {
       mediaType: facts.mediaType,
       name: source.name,
       ...(facts.width !== undefined ? { width: facts.width, height: facts.height! } : {}),

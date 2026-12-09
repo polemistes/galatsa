@@ -199,10 +199,13 @@ export const fontImporter: ImporterDefinition = {
     const name =
       (info.family ?? baseName(source.name)).slice(0, MAX_FONT_NAME) || source.name;
     const face = fontFaceOf(info.bold || (info.weight ?? 400) >= 600, info.italic);
-    const stored = await context.assets.put(bytes, {
-      mediaType: info.mediaType,
-      name: source.name,
-    });
+    const stored = await context.assets.put(
+      new Blob([bytes as Uint8Array<ArrayBuffer>]),
+      {
+        mediaType: info.mediaType,
+        name: source.name,
+      },
+    );
     const notices: Notice[] = [
       { message: textLabel(`font.added.${face}`), values: { name } },
     ];

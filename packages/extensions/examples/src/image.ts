@@ -209,7 +209,7 @@ const imageFiles: ImporterDefinition = {
         message: label("image.notice.size-unknown"),
         values: { name: source.name },
       });
-    const { id, info } = await context.assets.put(bytes, {
+    const { id, info } = await context.assets.put(source.blob(), {
       mediaType: mediaTypeOf(source.name, bytes.subarray(0, 16), source.mediaType),
       name: source.name,
       ...(size ?? {}),

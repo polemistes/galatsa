@@ -345,3 +345,60 @@ export function mediaFacts(bytes: Uint8Array): MediaFacts | null {
     return null;
   }
 }
+
+/**
+ * How much of a file's start is read for its facts (4 MiB): WebM and
+ * Matroska put their tracks before the clusters, within the first few
+ * kilobytes in the files tried; Ogg's first page is at the start.
+ */
+export const HEAD_BYTES = 4 * 1024 * 1024;
+/** The largest MP4 index ("moov" box) read (64 MiB; a long film's is a few). */
+export const MAX_INDEX_BYTES = 64 * 1024 * 1024;
+
+async function part(file: Blob, start: number, end: number): Promise<Uint8Array> {
+  return new Uint8Array(await file.slice(start, end).arrayBuffer());
+}
+
+/**
+ * The facts of a file given as a Blob, reading only its headers: the start
+ * of the file, and for MP4 and QuickTime the box headers on the way to the
+ * index ("moov", which may be at the end) and the index itself. A file of
+ * any size is never read whole. Never throws for what the file holds.
+ */
+export async function readMediaFacts(file: Blob): Promise<MediaFacts | null> {
+  const head = await part(file, 0, Math.min(file.size, HEAD_BYTES));
+  const sniffed = sniffMedia(head.subarray(0, 4096));
+  if (sniffed === null) return null;
+  if (
+    sniffed.container !== "mp4" &&
+    sniffed.container !== "mov" &&
+    sniffed.container !== "m4a"
+  )
+    return mediaFacts(head);
+  // The top-level boxes, by their headers, to the index.
+  let at = 0;
+  for (let n = 0; at + 8 <= file.size && n < 100_000; n++) {
+    const header = await part(file, at, Math.min(file.size, at + 16));
+    let size = u32(header, 0);
+    const type = ascii(header, 4, 4);
+    let length = 8;
+    if (size === 1) {
+      size = u32(header, 8) * 2 ** 32 + u32(header, 12);
+      length = 16;
+    } else if (size === 0) size = file.size - at;
+    if (size < length) break;
+    if (type === "moov") {
+      if (size > MAX_INDEX_BYTES) break;
+      // The box alone, as a file holding only it: its tracks are what count.
+      const index = await part(file, at, Math.min(file.size, at + size));
+      try {
+        return mp4Facts(index, sniffed.container);
+      } catch {
+        return null;
+      }
+    }
+    at += size;
+  }
+  // No index found: what the start gives.
+  return mediaFacts(head);
+}

@@ -50,8 +50,10 @@ export default {
     "«{name}» kan ikke settes inn: ingen del av programmet leser filer av den typen.",
   "present.failed": "Presentasjonen kunne ikke starte.",
   "import.failed": "«{name}» kunne ikke settes inn.",
-  "import.tooLarge":
-    "«{name}» ble ikke satt inn: filer større enn {size} MB kan ikke settes inn.",
+  "import.outOfMemory":
+    "«{name}» ble ikke satt inn: maskina har ikke nok minne til å lese hele fila. Lukk andre programmer og prøv igjen.",
+  "import.storeFull":
+    "«{name}» ble satt inn, men lagringsplassen er full, så Galatsa kan ikke ta vare på den automatisk. Lagre presentasjonen som fil, og frigjør plass.",
   "import.tooMany": "Bare de første {count} filene ble satt inn.",
   "import.workFailed": "Det lot seg ikke gjøre.",
   "import.running": "Setter inn …",
