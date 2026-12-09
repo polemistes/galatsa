@@ -19,6 +19,12 @@ export default {
   "notice.stored-missing": "Galatsa har ikke lenger noen kopi av denne presentasjonen.",
   "notice.storage-unavailable":
     "Galatsa får ikke brukt lageret i nettleseren. Arbeidet ditt blir ikke lagret automatisk.",
+  "notice.open-cancelled":
+    "Åpninga av «{name}» ble avbrutt. Ingenting av den er tatt vare på, og fila er uendret.",
+  "notice.open-storage-full":
+    "«{name}» kunne ikke åpnes: det er ikke plass til bildefilene og mediefilene i den i lageret. Fila er uendret. Frigjør plass og prøv igjen.",
+  "notice.open-storage-failed":
+    "«{name}» kunne ikke åpnes, fordi Galatsa ikke fikk lagt bildefilene og mediefilene i den i lageret. Fila er uendret. Prøv igjen.",
   "notice.restored-previous-copy":
     "Den siste kopien Galatsa tok vare på, var skadet. Arbeidet ditt er hentet fra kopien før den, med endringene som er gjort siden.",
   "notice.changes-lost":
@@ -62,6 +68,14 @@ export default {
     "{count, plural, one {Fila ble lagret uten «{name}», fordi Galatsa ikke lenger har den, eller den var skadet.} other {Fila ble lagret uten disse filene, fordi Galatsa ikke lenger har dem, eller de var skadet: {name}.}}",
   "notice.save-out-of-memory":
     "«{name}» kunne ikke lagres, fordi maskina ikke hadde nok minne til det. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa. Lukk andre programmer og prøv igjen.",
+  "notice.save-cancelled":
+    "Lagringa av «{name}» ble avbrutt. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa.",
+  "notice.save-file-system-limit":
+    "«{name}» kunne ikke lagres der: fila er 4 GB eller større, og filsystemet der tar ikke så store filer. Minnepinner og minnekort er ofte formatert som FAT32, som tar filer opptil 4 GB. Fila du hadde, er uendret. Lagre et annet sted, for eksempel på maskinas egen disk.",
+  "notice.save-store-no-answer":
+    "Fila ble ikke lagret, fordi lageret i Galatsa ikke svarte i tide da «{name}» skulle hentes. Fila du hadde, er uendret, og arbeidet ditt er tatt vare på i Galatsa. Prøv å lagre igjen om litt.",
+  "notice.save-large-file":
+    "«{name}» er 4 GB eller større. Minnepinner og minnekort formatert som FAT32 tar ikke så store filer. Skal du flytte den på en minnepinne, må pinnen være formatert som exFAT eller NTFS.",
   "notice.version-unreadable":
     "Denne utgaven av presentasjonen kunne ikke leses. Den kan være skadet. Presentasjonen er ikke endret.",
   "notice.version-not-saved":

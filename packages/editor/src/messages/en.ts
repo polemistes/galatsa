@@ -17,6 +17,10 @@ export default {
   "status.closing": "Closing the presentation…",
   "status.closed": "The presentation is closed.",
   "status.savingFile": "Saving as a file…",
+  "status.savingFileProgress": "Saving as a file… {percent}%",
+  "action.cancelSave": "Cancel saving",
+  "status.openingFile": "Opening “{name}”… {percent}%",
+  "action.cancelOpen": "Cancel opening",
   "status.notStored": "Not saved – save as a file",
   "status.noStorage":
     "The browser’s storage cannot be used. Your work is not saved automatically; save the presentation as a file.",

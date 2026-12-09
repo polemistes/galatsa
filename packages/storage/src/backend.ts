@@ -63,6 +63,44 @@ export interface StorageBackend {
   readRange(key: string, start: number, end: number): Promise<Uint8Array | undefined>;
   /** True if a Blob from `readBlob` refers to the stored copy (see there). */
   readonly blobHandles: boolean;
+  /**
+   * Copies a part of a file the user chose (its `path`, from `start` up to
+   * `end`) to `key` if the key is absent, as `createBlob` does, reading the
+   * file itself rather than through the page (the app,
+   * docs/adr/0067-saving-and-opening-in-pieces.md). The SHA-256 and CRC-32
+   * are worked out in the same pass, and the copy is kept only if it is the
+   * content of `id`: "damaged" (nothing kept) if it is not, "exists" if the
+   * key was there (nothing changed). `progress` gets the bytes copied so far;
+   * `signal` stops the copy, which then keeps nothing. Missing where the
+   * backend cannot read the user's files.
+   */
+  copyFromFile?(
+    key: string,
+    path: string,
+    range: { readonly start: number; readonly end: number; readonly id: string },
+    control?: {
+      readonly progress?: (copied: number) => void;
+      readonly signal?: AbortSignal;
+    },
+  ): Promise<{ readonly made: true; readonly crc32: number } | "exists" | "damaged">;
+  /**
+   * Copies the asset under `from` to `to` if `to` is absent, checking it
+   * against its id as it passes, without the page holding it: a copy of a
+   * presentation in the store (a version, a template). "damaged": the bytes
+   * are not what `id` names, and nothing was made; "missing": `from` is
+   * absent. Optional: the app has it (docs/adr/0067); elsewhere the asset
+   * is copied through a handle (`readBlob`).
+   */
+  copyKey?(
+    from: string,
+    to: string,
+    id: string,
+  ): Promise<
+    | { readonly made: true; readonly crc32: number; readonly size: number }
+    | "exists"
+    | "damaged"
+    | "missing"
+  >;
   /** Releases connections. The backend is not used afterwards. */
   close?(): void;
 }

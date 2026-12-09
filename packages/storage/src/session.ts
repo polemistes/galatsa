@@ -9,19 +9,13 @@ import {
   lineageOf,
   restoreVersion as restoreDocumentVersion,
   roots,
-  toSnapshot,
   type RestoreSummary,
 } from "@galatsa/core/ydoc";
 import {
   FileFormatError,
-  assetIdOf,
-  assetsInUse,
-  assetsToWrite,
   normalizePreviews,
-  writeGalatsaFile,
   type AssetPreview,
   type PreviewFacts,
-  type PreviewSource,
 } from "@galatsa/format";
 import * as Y from "yjs";
 import {
@@ -30,7 +24,7 @@ import {
   storePreviews,
   storedPreviewFacts,
 } from "./previews.ts";
-import { storeAsset, type AssetKeys } from "./assets.ts";
+import { checkStored, checkedFacts, storeAsset, type AssetKeys } from "./assets.ts";
 import { StorageError, type StorageBackend } from "./backend.ts";
 import { digestBlob } from "./digest.ts";
 import {
@@ -47,23 +41,25 @@ import type {
   Liveness,
   Scheduler,
 } from "./environment.ts";
-import type { FileTarget } from "./files.ts";
+import { StoreNoAnswerError, isAbort, type FileTarget, type Progress } from "./files.ts";
+import {
+  storedForFile,
+  writeDocumentFile,
+  type AssetsForFile,
+  type FileAsset,
+} from "./save.ts";
+import { FAT32_MAX_FILE, skeletonHash } from "./stream.ts";
+
+export { leftOutNotice } from "./save.ts";
 import { FRAME_KIND, decodeFrame, encodeFrame } from "./frame.ts";
 import {
   encodeJson,
   generationOf,
   keys,
-  sha256,
   type SessionRecord,
   type SlotInfo,
 } from "./layout.ts";
-import {
-  autosaveProblem,
-  fileNotices,
-  notice,
-  saveProblem,
-  type Notice,
-} from "./notices.ts";
+import { autosaveProblem, notice, type Notice } from "./notices.ts";
 import {
   AUTO_VERSION_MS,
   documentFingerprint,
@@ -184,6 +180,8 @@ export type CloseResult =
   { ok: true; closed: true } | { ok: false; closed: boolean; problem: Notice };
 
 const TIMED_OUT = Symbol("timed out");
+/** A store that answered with an error. */
+const FAILED = Symbol("failed");
 
 /** What a session gets from the storage that opened it. */
 export interface SessionContext {
@@ -256,6 +254,8 @@ export interface SessionStart {
   channel?: OpenChannel | null;
   /** Why the store could not take the document, if it could not. */
   problem?: Notice | null;
+  /** Removes the record of the slot being made (`DocumentStorage`), once this session's is there. */
+  opening?: () => void;
 }
 
 function sameBytes(a: Uint8Array | undefined, b: Uint8Array): boolean {
@@ -328,6 +328,11 @@ export class StorageSession {
   #baseIncludes: string[];
   #journalBytes = 0;
   #changes = 0;
+  /**
+   * Every update of the document, this session's own and those brought in
+   * from other tabs: what tells whether a file holds the document as it is.
+   */
+  #updates = 0;
   #dirtySince: number | null = null;
   #lastChangeAt = 0;
   #lastCheckpointAt: number;
@@ -553,51 +558,102 @@ export class StorageSession {
   }
 
   /**
-   * An asset's bytes for a file, checked against its id. A copy from the
-   * store that differs is removed from it (it is damaged), and none is
-   * given. Throws a RangeError if there is no memory for the bytes.
+   * An asset for a file (docs/adr/0067): one the session holds, read through
+   * for its id and CRC-32; else the store's copy with its facts, checked
+   * against its id where that is not known yet. The time limit (`wait`)
+   * applies only to the store's small answers (the facts, a handle), never to
+   * a check, which reads the whole copy and takes as long as it takes, with
+   * progress and Cancel. Where the store does not answer in time, a handle
+   * the session kept; without one, StoreNoAnswerError (the save fails, the
+   * old file stays). Undefined where the store says it has none, or only a
+   * damaged one, and no kept handle is whole: the asset is left out.
    */
-  /**
-   * An asset's bytes for a file, checked against its id; undefined when it is
-   * missing or damaged. The store may not answer in time (`wait`): then what
-   * the session holds is used.
-   */
-  async #bytesForFile(id: AssetId, wait: number): Promise<Uint8Array | undefined> {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const asset = await this.#within(this.getAsset(id), wait).catch(() => undefined);
-      const blob =
-        asset === TIMED_OUT || asset === undefined
-          ? (this.#unstored.get(id) ?? this.#handles.get(id))
-          : asset;
-      if (blob === undefined) return undefined;
-      const bytes = await this.#checkedBytes(id, blob);
-      if (bytes !== "unreadable") return bytes;
-      // A kept handle the store no longer backs (WebKit lets go of a stored
-      // Blob's data when its key is removed): the store is asked once more.
-      if (this.#handles.get(id) !== blob) return undefined;
-      this.#handles.delete(id);
+  async #assetForFile(
+    id: AssetId,
+    wait: number,
+    control: Progress,
+  ): Promise<FileAsset | undefined> {
+    const held = this.#unstored.get(id);
+    if (held !== undefined) {
+      const digest = await digestBlob(held).catch(() => null);
+      if (digest?.id === id)
+        return { facts: digest, storeKey: null, blob: async () => held };
+      // It changed since it came (a file of the user's, edited): unusable.
+      this.#unstored.delete(id);
+      return undefined;
     }
+    const backend = this.#ctx.backend;
+    const where = assetKeys(this.slot, id);
+    const known = await this.#within(checkedFacts(backend, where), wait).catch(
+      (): typeof FAILED => FAILED,
+    );
+    if (known === TIMED_OUT) {
+      const kept = await this.#keptForFile(id);
+      if (kept === undefined) throw new StoreNoAnswerError(id);
+      return kept;
+    }
+    let stored: FileAsset | undefined;
+    if (known !== FAILED) {
+      try {
+        stored = await storedForFile(backend, where, id, control, known);
+      } catch (error) {
+        if (isAbort(error)) throw error;
+        // The store failed: as if it had lost it (docs/adr/0006 section 6).
+      }
+    }
+    if (stored === undefined) return this.#keptForFile(id);
+    const fromStore = stored;
+    return {
+      ...fromStore,
+      // The store's handle, fresh; the one kept where the store does not
+      // answer by then.
+      blob: async () => {
+        const fresh = await this.#within(backend.readBlob(where.asset), wait).catch(
+          () => undefined,
+        );
+        if (fresh instanceof Blob) return fresh;
+        const kept = this.#handles.get(id);
+        if (kept !== undefined) return kept;
+        return fromStore.blob();
+      },
+    };
+  }
+
+  /** A handle this session kept, read through for its id; undefined if none, or not whole. */
+  async #keptForFile(id: AssetId): Promise<FileAsset | undefined> {
+    const kept = this.#handles.get(id);
+    if (kept === undefined) return undefined;
+    const digest = await digestBlob(kept).catch(() => null);
+    if (digest?.id === id)
+      return { facts: digest, storeKey: null, blob: async () => kept };
+    // A handle the store no longer backs, or a damaged copy.
+    this.#handles.delete(id);
     return undefined;
   }
 
-  async #checkedBytes(
-    id: AssetId,
-    blob: Blob,
-  ): Promise<Uint8Array | undefined | "unreadable"> {
-    let bytes: Uint8Array;
-    try {
-      bytes = new Uint8Array(await blob.arrayBuffer());
-    } catch (error) {
-      if (error instanceof RangeError) throw error;
-      return "unreadable";
-    }
-    if ((await assetIdOf(bytes)) === id) return bytes;
-    this.#handles.delete(id);
-    if (!this.#unstored.delete(id)) {
-      const where = assetKeys(this.slot, id);
-      await this.#ctx.backend.remove([where.facts, where.asset]).catch(() => {});
-    }
-    return undefined;
+  /** The assets of this session for a file. */
+  #assetsForFile(wait: number): AssetsForFile {
+    return {
+      get: (id, control) => this.#assetForFile(id, wait, control),
+      damaged: async (id) => {
+        this.#handles.delete(id);
+        if (this.#unstored.delete(id)) return true;
+        const checked = await checkStored(
+          this.#ctx.backend,
+          assetKeys(this.slot, id),
+          id,
+        ).catch(() => undefined);
+        return checked === "damaged" || checked === "missing";
+      },
+      previews: async (id) => {
+        const stored = await this.#within(this.getPreviews(id), wait).catch(
+          () => undefined,
+        );
+        return stored === TIMED_OUT || stored === undefined || stored.length === 0
+          ? this.#previews.get(id)
+          : stored;
+      },
+    };
   }
 
   /**
@@ -692,12 +748,18 @@ export class StorageSession {
    * tabs have stored. It works with what is in memory when the store cannot be
    * used, so saving as a file is always a way out.
    *
+   * The file is written a piece at a time, from handles to the assets, never
+   * whole (docs/adr/0067); the user can work on meanwhile, and changes made
+   * after the moment it was planned count as not saved. `progress` reports
+   * the bytes written and checked (twice the file's size in all); `signal`
+   * stops it ("save-cancelled"), leaving the old file as it was.
+   *
    * A target that cannot read back (a download) gives the notice
    * "save-downloaded", and the document still counts as not saved to a file.
    */
   saveToFile(
     target: FileTarget,
-    options: { thumbnail?: Uint8Array } = {},
+    options: { thumbnail?: Uint8Array } & Progress = {},
   ): Promise<SaveResult> {
     const run = async (): Promise<SaveResult> => {
       // The store gets a while to take the latest changes and to give what other
@@ -712,44 +774,24 @@ export class StorageSession {
       } catch {
         // The store cannot be read: save what this session has.
       }
-      const changes = this.#changes;
-      let bytes: Uint8Array;
-      let notices: Notice[];
+      let updates = this.#updates;
       const download = !target.canRead;
-      try {
-        const assets = new Map<AssetId, Uint8Array>();
-        const previewsOf = new Map<AssetId, readonly AssetPreview[]>();
-        const snapshot = toSnapshot(this.doc);
-        for (const id of assetsToWrite(snapshot)) {
-          const bytes = await this.#bytesForFile(id, wait);
-          if (bytes) assets.set(id, bytes);
-          const previews = await this.#within(this.getPreviews(id), wait).catch(
-            () => undefined,
-          );
-          const list =
-            previews === TIMED_OUT || previews === undefined || previews.length === 0
-              ? this.#previews.get(id)
-              : previews;
-          if (list) previewsOf.set(id, list);
-        }
-        const writeOptions: {
-          generator: string;
-          thumbnail?: Uint8Array;
-          previews: PreviewSource;
-        } = {
+      const written = await writeDocumentFile(
+        this.doc,
+        target,
+        this.#assetsForFile(wait),
+        {
           generator: this.#ctx.generator,
-          previews: (id) => previewsOf.get(id),
-        };
-        if (options.thumbnail) writeOptions.thumbnail = options.thumbnail;
-        const written = writeGalatsaFile(this.doc, (id) => assets.get(id), writeOptions);
-        bytes = written.bytes;
-        notices = fileNotices(written.warnings);
-        const left = leftOutNotice(snapshot, assets);
-        if (left !== null) notices.push(left);
-        await target.write(bytes);
-      } catch (error) {
-        return { ok: false, problem: saveProblem(error, target.name, download) };
-      }
+          ...(options.thumbnail ? { thumbnail: options.thumbnail } : {}),
+          ...(options.progress ? { progress: options.progress } : {}),
+          ...(options.signal ? { signal: options.signal } : {}),
+          atPlan: () => {
+            updates = this.#updates;
+          },
+        },
+      );
+      if (!written.ok) return written;
+      const notices = written.notices;
       if (download) {
         // Nothing confirms that the file exists: still unsaved.
         const now = this.#ctx.scheduler.now();
@@ -764,25 +806,32 @@ export class StorageSession {
           notices: [notice("save-downloaded", { name: target.name }), ...notices],
         };
       }
-      let back: Uint8Array | undefined;
-      try {
-        back = await target.read();
-      } catch {
-        back = undefined;
-      }
-      if (!sameBytes(back, bytes)) {
-        return {
-          ok: false,
-          problem: notice("save-verify-failed", { name: target.name }),
-        };
-      }
       const now = this.#ctx.scheduler.now();
-      const whole = this.#changes === changes;
+      // Any update since the moment it was planned, from this session or
+      // another tab, is not in the file.
+      const whole = this.#updates === updates;
       // The file's hash only while the stored document is the same as the
       // file: an identical file opened again then opens this copy.
-      const fileHash = whole ? await sha256(bytes) : null;
-      this.#info = { ...this.#info, fileName: target.name, savedToFileAt: now, fileHash };
-      if (whole) this.#record = { ...this.#record, unsaved: false };
+      const fileHash = whole ? skeletonHash(written.parts) : null;
+      // A file of 4 GiB or more: a USB stick formatted as FAT32 does not take
+      // it; said once for each file.
+      let largeFileTold = this.#info.largeFileTold;
+      if (written.size > FAT32_MAX_FILE && largeFileTold !== target.name) {
+        notices.push(notice("save-large-file", { name: target.name }));
+        largeFileTold = target.name;
+      }
+      this.#info = {
+        ...this.#info,
+        fileName: target.name,
+        savedToFileAt: now,
+        fileHash,
+        largeFileTold,
+      };
+      // Not whole: the stored document holds what the file does not (also
+      // where only another tab changed it), so it still counts as unsaved.
+      this.#record = whole
+        ? { ...this.#record, unsaved: false }
+        : { ...this.#record, unsaved: true, changedAt: this.#record.changedAt ?? now };
       await this.#within(
         this.#onJournal(async () => {
           await this.#writeInfo(false);
@@ -792,7 +841,7 @@ export class StorageSession {
       );
       this.#setStatus({
         fileName: target.name,
-        unsavedToFile: this.#changes !== changes,
+        unsavedToFile: !whole,
       });
       return { ok: true, notices };
     };
@@ -811,6 +860,9 @@ export class StorageSession {
    * stays, so the next start offers what reached the store.
    */
   async close(options: { evenIfUnstored?: boolean } = {}): Promise<CloseResult> {
+    if (this.#closed) return { ok: true, closed: true };
+    // A save to a file that is running finishes first (docs/adr/0067).
+    await this.#saves.catch(() => undefined);
     if (this.#closed) return { ok: true, closed: true };
     let problem: Notice | null = null;
     try {
@@ -1014,7 +1066,9 @@ export class StorageSession {
   // --- Changes --------------------------------------------------------------
 
   #onUpdate(update: Uint8Array, origin: unknown): void {
-    if (this.#closed || origin === STORAGE_ORIGIN) return;
+    if (this.#closed) return;
+    this.#updates++;
+    if (origin === STORAGE_ORIGIN) return;
     const now = this.#ctx.scheduler.now();
     this.#pending.push(update);
     if (this.#pending.length === 1) this.#firstPendingAt = now;
@@ -1465,28 +1519,6 @@ export class StorageSession {
 /** Where an asset of a stored document and its facts are kept. */
 export function assetKeys(slot: string, id: AssetId): AssetKeys {
   return { asset: keys.asset(slot, id), facts: keys.assetFacts(slot, id) };
-}
-
-/**
- * The notice for assets that visible content uses and that could not be
- * written into a file (missing, or damaged in the store), naming them; null
- * if there are none.
- */
-export function leftOutNotice(
-  snapshot: DocumentSnapshot,
-  written: ReadonlyMap<AssetId, unknown>,
-): Notice | null {
-  const names: string[] = [];
-  for (const id of assetsInUse(snapshot)) {
-    const info = snapshot.assets[id];
-    if (written.has(id) || info?.external !== undefined) continue;
-    names.push(
-      info?.name !== undefined && info.name !== "" ? info.name : id.slice(0, 15),
-    );
-  }
-  return names.length === 0
-    ? null
-    : notice("save-assets-left-out", { count: names.length, name: names.join(", ") });
 }
 
 /** The notice for a version that could not be kept. */

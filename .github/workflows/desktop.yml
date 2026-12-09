@@ -10,6 +10,11 @@
 # store with assets as Blobs (docs/adr/0065) in the app on the three
 # systems: calls carrying pieces of 1, 4 and 8 MiB each way, and as JSON
 # numbers; and the store's contract and the videos, which use it.
+#
+# Started by hand with `measure_files` set, it runs only the measurement of
+# saving and opening large files in the app (docs/adr/0067): a file with an
+# asset of 1 GiB and one of 4 GiB, each opened, saved over itself and opened
+# again, timed, with the program's memory (the check "large").
 
 name: desktop
 
@@ -23,6 +28,10 @@ on:
         description: Only the measurement of the store in the app (docs/adr/0065)
         type: boolean
         default: false
+      measure_files:
+        description: Only the measurement of saving and opening large files (docs/adr/0067)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,7 +43,7 @@ concurrency:
 jobs:
   crates:
     name: Rust crates (licences, two weeks)
-    if: ${{ !inputs.measure }}
+    if: ${{ !inputs.measure && !inputs.measure_files }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -78,7 +87,9 @@ jobs:
     name: app (${{ matrix.os }})
     env:
       # Only the checks the measurement needs, when it is asked for.
-      GALATSA_DESKTOP_CHECKS: ${{ inputs.measure && 'contract,media,pieces' || '' }}
+      GALATSA_DESKTOP_CHECKS: ${{ inputs.measure && 'contract,media,pieces' || inputs.measure_files && 'large' || '' }}
+      # The large files' sizes in GiB; without the measurement, one small file.
+      GALATSA_LARGE_GIB: ${{ inputs.measure_files && '1,4' || '' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -112,6 +123,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential file \
             libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev xvfb dbus-x11 xdotool
+
+      # A file of 4 GiB is there three times at once (the file, its copy in
+      # the store, the file being saved); a Linux runner's disk has room for
+      # that once tools it does not use are removed.
+      - name: Make room on the disk (Linux, the measurement of large files)
+        if: ${{ inputs.measure_files && runner.os == 'Linux' }}
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          df -h
 
       - name: Show tool versions
         run: |

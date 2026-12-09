@@ -227,7 +227,7 @@ export class BlobCollector {
   static readonly FLUSH_BYTES = 4 * 1024 * 1024;
   readonly #type: string;
   #blob: Blob;
-  #parts: Uint8Array<ArrayBuffer>[] = [];
+  #parts: (Uint8Array<ArrayBuffer> | Blob)[] = [];
   #pending = 0;
   #size = 0;
 
@@ -236,7 +236,18 @@ export class BlobCollector {
     this.#blob = new Blob([], { type });
   }
 
-  add(chunk: Uint8Array): void {
+  /**
+   * Adds bytes, or a Blob (an asset's handle, since 2.1), which joins the
+   * file as it is: its content is not read here.
+   */
+  add(chunk: Uint8Array | Blob): void {
+    if (chunk instanceof Blob) {
+      if (chunk.size === 0) return;
+      this.#parts.push(chunk);
+      this.#size += chunk.size;
+      this.#flush();
+      return;
+    }
     if (!(chunk instanceof Uint8Array)) throw new TypeError("An export writes bytes");
     if (chunk.length === 0) return;
     this.#parts.push(chunk as Uint8Array<ArrayBuffer>);
@@ -754,6 +765,13 @@ export class ExportController {
             if (files !== null)
               throw new Error("An export of several files writes each through file()");
             collector.add(chunk);
+          },
+          writeBlob: async (blob) => {
+            if (abort.signal.aborted) throw new CancelledError();
+            if (files !== null)
+              throw new Error("An export of several files writes each through file()");
+            if (!(blob instanceof Blob)) throw new TypeError("writeBlob takes a Blob");
+            collector.add(blob);
           },
           ...(files !== null
             ? {

@@ -20,6 +20,9 @@ export type NoticeCode =
   | "stored-damaged"
   | "stored-missing"
   | "storage-unavailable"
+  | "open-cancelled"
+  | "open-storage-full"
+  | "open-storage-failed"
   // It opened, but something is worth knowing.
   | "restored-previous-copy"
   | "changes-lost"
@@ -44,6 +47,10 @@ export type NoticeCode =
   | "save-without-previews"
   | "save-assets-left-out"
   | "save-out-of-memory"
+  | "save-cancelled"
+  | "save-file-system-limit"
+  | "save-store-no-answer"
+  | "save-large-file"
   // Versions.
   | "version-unreadable"
   | "version-not-saved";
@@ -69,6 +76,9 @@ const SEVERITY: Record<NoticeCode, Severity> = {
   "stored-damaged": "error",
   "stored-missing": "error",
   "storage-unavailable": "error",
+  "open-cancelled": "info",
+  "open-storage-full": "error",
+  "open-storage-failed": "error",
   "restored-previous-copy": "warning",
   "changes-lost": "warning",
   "changes-incomplete": "warning",
@@ -91,6 +101,10 @@ const SEVERITY: Record<NoticeCode, Severity> = {
   "save-without-previews": "info",
   "save-assets-left-out": "warning",
   "save-out-of-memory": "error",
+  "save-cancelled": "info",
+  "save-file-system-limit": "error",
+  "save-store-no-answer": "error",
+  "save-large-file": "info",
   "version-unreadable": "error",
   "version-not-saved": "error",
 };

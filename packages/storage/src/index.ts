@@ -11,7 +11,7 @@ export {
   type StorageBackend,
   type StorageErrorKind,
 } from "./backend.ts";
-export { digestBlob, type AssetDigest } from "./digest.ts";
+export { Crc32, digestBlob, type AssetDigest } from "./digest.ts";
 export {
   encodeCheckpoint,
   encodeCheckpointFile,
@@ -32,6 +32,13 @@ export {
   type Scheduler,
 } from "./environment.ts";
 export {
+  AssetChangedError,
+  FileSystemLimitError,
+  WriteCheckError,
+  blobFile,
+  bytesFile,
+  isAbort,
+  openFileSource,
   canSaveInPlace,
   downloadTarget,
   fileHandleTarget,
@@ -45,9 +52,14 @@ export {
   type FileSource,
   type FileStamp,
   type FileTarget,
+  type FileWriter,
   type MemoryFile,
+  type OpenedFile,
+  type Progress,
   type SaveFileType,
+  type SavePart,
 } from "./files.ts";
+export { FAT32_MAX_FILE, checkWritten, writeFileParts } from "./stream.ts";
 export {
   indexedDbBackend,
   isStoragePersisted,

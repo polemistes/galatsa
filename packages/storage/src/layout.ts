@@ -111,9 +111,10 @@ export interface SlotInfo {
    */
   unsavedToFile: boolean;
   /**
-   * The SHA-256 (hex) of the file's bytes as last opened or saved, while the
-   * stored document is the same as that file (`unsavedToFile` false); null
-   * otherwise or where it could not be computed.
+   * The SHA-256 (hex) of the file as last opened or saved, without its
+   * assets' content (docs/adr/0067: the bytes the layer made, which name each
+   * asset by its id), while the stored document is the same as that file
+   * (`unsavedToFile` false); null otherwise or where it could not be computed.
    */
   fileHash: string | null;
   /**
@@ -121,6 +122,11 @@ export interface SlotInfo {
    * null where it is not known (described by an earlier version).
    */
   empty: boolean | null;
+  /**
+   * The file the user was told about, once, that a USB stick formatted as
+   * FAT32 does not take it (it is 4 GiB or more, docs/adr/0067); null for none.
+   */
+  largeFileTold: string | null;
 }
 
 /**
@@ -228,6 +234,7 @@ export function decodeInfo(bytes: Uint8Array | undefined): SlotInfo {
         : num(raw["changedAt"], 0) > (numOrNull(raw["savedToFileAt"]) ?? 0),
     fileHash: typeof raw["fileHash"] === "string" ? raw["fileHash"] : null,
     empty: typeof raw["empty"] === "boolean" ? raw["empty"] : null,
+    largeFileTold: typeof raw["largeFileTold"] === "string" ? raw["largeFileTold"] : null,
   };
 }
 

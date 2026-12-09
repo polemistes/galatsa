@@ -187,6 +187,75 @@ describe("closing a document", () => {
     expect(doc.state.phase).toBe("closed");
   });
 
+  it("waits for a save to a file before closing, shows its progress, and can cancel it", async () => {
+    const { storage, i18n } = setup();
+    const session = await storage.create({ title: "Talk" });
+    const file = memoryFile("talk.galatsa");
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const slow = {
+      ...file,
+      writer: async () => {
+        const writer = await file.writer!();
+        return {
+          ...writer,
+          write: async (data: Uint8Array | Blob) => {
+            await held;
+            await writer.write(data);
+          },
+        };
+      },
+    };
+    const doc = new EditorDocument(session, {
+      i18n,
+      pickTarget: async () => slow,
+      warnOnUnload: false,
+    });
+    addBox(session.doc);
+    const saving = doc.saveAsFile();
+    await vi.waitFor(() => expect(doc.state.savingFile).toBe(true));
+    expect(doc.wouldLoseWork()).toBe(true);
+    let closed = false;
+    const closing = doc.close().then((phase) => {
+      closed = true;
+      return phase;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(closed).toBe(false);
+    expect(statusMessage(doc.state)?.key).toMatch(/^editor:status\.savingFile/);
+    release();
+    expect((await saving)?.ok).toBe(true);
+    expect(await closing).toBe("closed");
+    expect(file.bytes).not.toBeNull();
+
+    // Cancelled: the file stays as it was.
+    const second = await storage.create({ title: "Again" });
+    const other = memoryFile("again.galatsa");
+    const doc2 = new EditorDocument(second, {
+      i18n,
+      pickTarget: async () => ({
+        ...other,
+        writer: async () => {
+          const writer = await other.writer!();
+          return {
+            ...writer,
+            write: async (data: Uint8Array | Blob) => {
+              doc2.cancelSave();
+              await writer.write(data);
+            },
+          };
+        },
+      }),
+      warnOnUnload: false,
+    });
+    addBox(second.doc);
+    const cancelled = await doc2.saveAsFile();
+    expect(cancelled?.ok === false && cancelled.problem.code).toBe("save-cancelled");
+    expect(other.bytes).toBeNull();
+    await doc2.whenSaved();
+    expect(doc2.state.savingFile).toBe(false);
+  });
+
   it("lets the canvas take input only while the document is open", () => {
     expect(acceptsInput("open")).toBe(true);
     expect(acceptsInput("closing")).toBe(false);

@@ -13,14 +13,21 @@ import {
   trackWork,
 } from "@galatsa/core/ydoc";
 import {
-  assetIdOf,
-  assetsToWrite,
-  readGalatsaFile,
-  writeGalatsaFile,
+  readGalatsaFileFrom,
+  type AssetInFile,
   type AssetPreview,
+  type FileWarning,
+  type ReadFromResult,
 } from "@galatsa/format";
 import * as Y from "yjs";
-import { checkedBlob, storeAsset } from "./assets.ts";
+import {
+  checkStored,
+  checkedBlob,
+  copyAssetFromFile,
+  encodeAssetFacts,
+  storeAsset,
+} from "./assets.ts";
+import { storedForFile, writeDocumentFile } from "./save.ts";
 import type { StorageBackend } from "./backend.ts";
 import { digestBlob } from "./digest.ts";
 import {
@@ -39,7 +46,17 @@ import {
   type Liveness,
   type Scheduler,
 } from "./environment.ts";
-import type { FileSource } from "./files.ts";
+import {
+  bytesFile,
+  isAbort,
+  memoryFile,
+  openFileSource,
+  type FileSource,
+  type FileTarget,
+  type OpenedFile,
+  type Progress,
+} from "./files.ts";
+import { fileSkeletonHash } from "./stream.ts";
 import { readPreviews, storePreviews } from "./previews.ts";
 import { FRAME_KIND, decodeFrame } from "./frame.ts";
 import {
@@ -53,7 +70,6 @@ import {
   libraryName,
   libraryTags,
   randomId,
-  sha256,
   type LibraryInfo,
   type SessionRecord,
   type SlotInfo,
@@ -75,6 +91,7 @@ import {
   openChannel,
   type AutosaveTiming,
   type OpenChannel,
+  type SaveResult,
   type SessionContext,
   type SessionStart,
 } from "./session.ts";
@@ -207,6 +224,20 @@ export type DiscardResult =
   /** Nothing was discarded: the file could not be opened (`problem` says why). */
   | { ok: false; reason: "file-failed"; problem: Notice };
 
+/** An asset of a file being opened: where it is in the file. */
+interface IncomingAsset {
+  readonly file: OpenedFile;
+  readonly at: AssetInFile;
+}
+
+/**
+ * An asset of a copy made in the store (a version, a template): the key of
+ * the copy it comes from, which the backend copies itself (`copyKey`).
+ */
+interface StoredAsset {
+  readonly storedAt: string;
+}
+
 interface Loaded {
   doc: Y.Doc;
   checkpoint: LoadedCheckpoint;
@@ -267,19 +298,54 @@ export class DocumentStorage implements PresentationLibrary {
     const doc = new Y.Doc();
     initDocument(doc, init.title === undefined ? {} : { title: init.title });
     const slot = await this.#newSlot(doc, null, new Map(), new Map());
+    if ("problem" in slot)
+      throw new Error("A new document without assets has no copying to fail");
     return this.#start(slot.start);
   }
 
   /**
-   * Opens a Galatsa file's bytes as a new stored document. If the file cannot be
-   * opened, the result says why and offers the copies kept of a file with the
-   * same name.
+   * Opens a Galatsa file's bytes as a new stored document (a file made in
+   * memory; `openFile` is how the user's files are opened). If the file
+   * cannot be opened, the result says why and offers the copies kept of a
+   * file with the same name.
    */
   async importFile(bytes: Uint8Array, from: { name?: string } = {}): Promise<OpenResult> {
-    const name = from.name ?? null;
-    let read;
+    return this.#openFrom(bytesFile(bytes), from.name ?? null, {});
+  }
+
+  /**
+   * Opens a file the user chose as a new stored document, reading it a piece
+   * at a time (docs/adr/0067-saving-and-opening-in-pieces.md): the
+   * directory and the document first, then each asset copied into the store
+   * and the copy checked against its id, and only then the stored document
+   * written, so that none is ever without the assets its file had (an
+   * opening that is stopped or fails leaves nothing). `control` reports the
+   * bytes copied and checked, and stops it ("open-cancelled"). If the file
+   * cannot be opened, the result says why and offers the copies kept of a
+   * file with the same name.
+   */
+  async openFile(source: FileSource, control: Progress = {}): Promise<OpenResult> {
+    let file: OpenedFile;
     try {
-      read = await readGalatsaFile(bytes);
+      file = await openFileSource(source);
+    } catch (error) {
+      return {
+        ok: false,
+        problem: notice("file-unreadable", { name: source.name }, error),
+        lastGood: await this.#lastGood(source.name),
+      };
+    }
+    return this.#openFrom(file, source.name, control);
+  }
+
+  async #openFrom(
+    file: OpenedFile,
+    name: string | null,
+    control: Progress,
+  ): Promise<OpenResult> {
+    let read: ReadFromResult;
+    try {
+      read = await readGalatsaFileFrom(file);
     } catch (error) {
       return {
         ok: false,
@@ -289,11 +355,21 @@ export class DocumentStorage implements PresentationLibrary {
     }
     // The same file opened again, and its stored copy not changed since: that
     // copy opens, rather than a second one of the same presentation. Only for
-    // a file that read without a word, so nothing it says is lost.
-    const fileHash = name === null ? null : await sha256(bytes);
+    // a file that read without a word, so nothing it says is lost. The file
+    // is told by everything but its assets' content, which the directory
+    // names by their ids (docs/adr/0067).
+    const ranges: { offset: number; size: number }[] = [];
+    for (const at of read.assets.values()) if (at.kind === "range") ranges.push(at);
+    const fileHash =
+      name === null ? null : await fileSkeletonHash(file, ranges).catch(() => null);
     if (name !== null && fileHash !== null && read.warnings.length === 0) {
       const same = await this.#identicalCopy(name, fileHash).catch(() => null);
-      if (same !== null) {
+      // Only if that copy has every asset the file has, at its size: one
+      // lost since (a damaged copy removed) is opened from the file anew.
+      if (
+        same !== null &&
+        (await this.#hasAssets(same, read.assets).catch(() => false))
+      ) {
         const reopened = await this.open(same);
         if (reopened.ok) {
           read.doc.destroy();
@@ -301,31 +377,31 @@ export class DocumentStorage implements PresentationLibrary {
         }
       }
     }
-    // The file's assets as Blobs, for the store; the file is in memory
-    // already (it is read whole).
-    const assets = new Map<AssetId, Blob>();
-    for (const [id, data] of read.assets)
-      assets.set(id, new Blob([data as Uint8Array<ArrayBuffer>]));
-    const slot = await this.#newSlot(read.doc, name, assets, read.previews, fileHash);
-    const session = await this.#start(slot.start);
-    const notices = fileNotices(read.warnings);
-    if (session.status.problem) notices.push(session.status.problem);
-    return { ok: true, session, notices };
-  }
-
-  /** Reads a file the user chose and opens it (see importFile). */
-  async openFile(source: FileSource): Promise<OpenResult> {
-    let bytes: Uint8Array;
-    try {
-      bytes = await source.read();
-    } catch (error) {
+    const assets = new Map<AssetId, IncomingAsset>();
+    for (const [id, at] of read.assets) assets.set(id, { file, at });
+    const warnings: FileWarning[] = [...read.warnings];
+    const made = await this.#newSlot(read.doc, name, assets, read.previews, fileHash, {
+      control,
+      damaged: (id) =>
+        warnings.push({
+          code: "asset-damaged",
+          // i18n-ignore: for developers; users see the notice (fileNotices)
+          message: `The asset ${id} is damaged.`,
+        }),
+    });
+    if ("problem" in made) {
+      read.doc.destroy();
       return {
         ok: false,
-        problem: notice("file-unreadable", { name: source.name }, error),
-        lastGood: await this.#lastGood(source.name),
+        problem: made.problem,
+        lastGood:
+          made.problem.code === "open-cancelled" ? [] : await this.#lastGood(name),
       };
     }
-    return this.importFile(bytes, { name: source.name });
+    const session = await this.#start(made.start);
+    const notices = fileNotices(warnings);
+    if (session.status.problem) notices.push(session.status.problem);
+    return { ok: true, session, notices };
   }
 
   /**
@@ -391,6 +467,7 @@ export class DocumentStorage implements PresentationLibrary {
    * changes are cleared. A session that cannot be told stopped is not offered.
    */
   async recoverable(): Promise<RecoveryOffer[]> {
+    await this.#removeUnfinished().catch(() => undefined);
     const offers: RecoveryOffer[] = [];
     for (const entry of await this.#survey()) {
       const stopped = entry.sessions.filter((s) => !s.alive);
@@ -553,18 +630,25 @@ export class DocumentStorage implements PresentationLibrary {
       return null;
     }
     try {
-      const assets = new Map<AssetId, Blob>();
+      const assets = new Map<AssetId, Blob | StoredAsset>();
       const previews = new Map<AssetId, AssetPreview[]>();
       for (const id of Object.keys(snapshot.assets) as AssetId[]) {
-        const blob = await this.backend
-          .readBlob(keys.asset(slot, id))
-          .catch(() => undefined);
-        if (blob) assets.set(id, blob);
+        if (this.backend.copyKey !== undefined) {
+          // The app copies it from file to file; the page never holds it.
+          assets.set(id, { storedAt: keys.asset(slot, id) });
+        } else {
+          const blob = await this.backend
+            .readBlob(keys.asset(slot, id))
+            .catch(() => undefined);
+          if (blob) assets.set(id, blob);
+        }
         const list = await readPreviews(this.backend, slot, id).catch(() => []);
         if (list.length > 0) previews.set(id, list);
       }
       const made = await this.#newSlot(copy, null, assets, previews, null);
+      if ("problem" in made) return null;
       const to = made.start.slot;
+      made.start.opening?.();
       if (made.start.generation === 0 || (made.start.assets?.size ?? 0) > 0) {
         await this.backend.remove(await this.backend.list(keys.slot(to))).catch(() => {});
         return null;
@@ -653,32 +737,58 @@ export class DocumentStorage implements PresentationLibrary {
   }
 
   /**
-   * The stored document as a Galatsa file, with its assets: to save a kept copy
-   * somewhere else. Throws a FileFormatError if it cannot be written, and
-   * returns null if it cannot be read.
+   * Writes a stored document, with its assets, as a Galatsa file to a target,
+   * the way a session saves (docs/adr/0067): a piece at a time, checked. To
+   * save a kept copy somewhere else. Null if the stored document cannot be
+   * read. The stored document is not changed, nor its description.
    */
-  async exportFile(slot: string): Promise<Uint8Array | null> {
-    const loaded = await this.#load(slot);
-    if (!("doc" in loaded)) return null;
+  async exportFileTo(
+    slot: string,
+    target: FileTarget,
+    control: Progress = {},
+  ): Promise<SaveResult | null> {
+    const loaded = await this.#load(slot).catch(() => null);
+    if (loaded === null || !("doc" in loaded)) return null;
+    const backend = this.backend;
     try {
-      const assets = new Map<AssetId, Uint8Array>();
-      const previews = new Map<AssetId, AssetPreview[]>();
-      for (const id of assetsToWrite(toSnapshot(loaded.doc))) {
-        const bytes = await this.backend
-          .read(keys.asset(slot, id))
-          .catch(() => undefined);
-        // Checked against its id as it is written; a damaged copy is left out.
-        if (bytes && (await assetIdOf(bytes)) === id) assets.set(id, bytes);
-        const list = await readPreviews(this.backend, slot, id).catch(() => []);
-        if (list.length > 0) previews.set(id, list);
-      }
-      return writeGalatsaFile(loaded.doc, (id) => assets.get(id), {
-        generator: this.#ctx.generator,
-        previews: (id) => previews.get(id),
-      }).bytes;
+      const written = await writeDocumentFile(
+        loaded.doc,
+        target,
+        {
+          get: (id, check) =>
+            storedForFile(backend, assetKeys(slot, id), id, check).catch((error) => {
+              if (isAbort(error)) throw error;
+              return undefined;
+            }),
+          damaged: async (id) => {
+            const checked = await checkStored(backend, assetKeys(slot, id), id);
+            return checked === "damaged" || checked === "missing";
+          },
+          previews: (id) => readPreviews(backend, slot, id),
+        },
+        { ...control, generator: this.#ctx.generator },
+      );
+      return written.ok ? { ok: true, notices: written.notices } : written;
     } finally {
       loaded.doc.destroy();
     }
+  }
+
+  /**
+   * The stored document as a Galatsa file's bytes, with its assets (through
+   * `exportFileTo` and a file in memory): for small documents and tests.
+   * Throws a FileFormatError if it cannot be written, and returns null if it
+   * cannot be read.
+   */
+  async exportFile(slot: string): Promise<Uint8Array | null> {
+    const file = memoryFile("export.galatsa");
+    const result = await this.exportFileTo(slot, file);
+    if (result === null) return null;
+    if (!result.ok) {
+      const cause = result.problem.cause;
+      throw cause instanceof Error ? cause : new Error(result.problem.code);
+    }
+    return file.bytes;
   }
 
   /**
@@ -774,16 +884,29 @@ export class DocumentStorage implements PresentationLibrary {
 
   /**
    * Writes a new slot: its assets, its description and two checkpoints, so that
-   * a last good copy exists from the start. Never fails because of the store;
-   * whatever could not be written is written later by the session.
+   * a last good copy exists from the start. Never fails because of the store
+   * for assets given as Blobs; whatever could not be written is written later
+   * by the session. Assets from a file being opened (`{ file, at }`) must all
+   * be taken: if the store fails with one, or the work is stopped, everything
+   * written of the slot is removed and the problem is the result (rule 3 of
+   * docs/adr/0067: no stored document without the assets its file had).
+   *
+   * While assets are copied, the slot has a record of a session of its own
+   * that is running (a lock or heartbeats), so that a start meanwhile does
+   * not take it for one left behind; a slot left without checkpoints by a
+   * program that stopped is removed at the next start (`recoverable`).
    */
   async #newSlot(
     doc: Y.Doc,
     fileName: string | null,
-    assets: ReadonlyMap<AssetId, Blob>,
+    assets: ReadonlyMap<AssetId, Blob | IncomingAsset | StoredAsset>,
     previews: ReadonlyMap<AssetId, readonly AssetPreview[]>,
     fileHash: string | null = null,
-  ): Promise<{ start: SessionStart }> {
+    options: {
+      control?: Progress;
+      damaged?: (id: AssetId) => void;
+    } = {},
+  ): Promise<{ start: SessionStart } | { problem: Notice }> {
     trackWork(doc);
     const slot = randomId();
     const now = this.#ctx.scheduler.now();
@@ -799,21 +922,97 @@ export class DocumentStorage implements PresentationLibrary {
       unsavedToFile: false,
       fileHash,
       empty: isEmptyDoc(doc),
+      largeFileTold: null,
     };
     let problem: Notice | null = null;
     // What the store does not take is kept, as the Blob it came as, by the
     // session, which writes it later.
     const unstored = new Map<AssetId, Blob>();
-    for (const [id, blob] of assets) {
-      const digest = await digestBlob(blob).catch(() => null);
-      // A copy that does not read, or not as its id (damaged), is left out.
-      if (digest === null || digest.id !== id) continue;
-      try {
-        await storeAsset(this.backend, assetKeys(slot, id), blob, digest);
-      } catch (error) {
-        unstored.set(id, blob);
-        problem ??= autosaveProblem(error);
+    const opening = assets.size > 0 ? await this.#markOpening(slot) : null;
+    try {
+      const control = options.control ?? {};
+      let total = 0;
+      for (const asset of assets.values())
+        if (!(asset instanceof Blob) && !("storedAt" in asset))
+          total +=
+            2 * (asset.at.kind === "range" ? asset.at.size : asset.at.bytes.length);
+      let done = 0;
+      const report = (bytes: number): void => {
+        done += bytes;
+        control.progress?.(Math.min(done, total), total);
+      };
+      for (const [id, asset] of assets) {
+        let content: Blob | IncomingAsset | undefined = asset as Blob | IncomingAsset;
+        if ("storedAt" in asset) {
+          const to = assetKeys(slot, id);
+          const copied = await this.backend.copyKey!(asset.storedAt, to.asset, id).catch(
+            () => "failed" as const,
+          );
+          // A copy that is gone or damaged is left out, as below.
+          if (copied === "missing" || copied === "damaged") continue;
+          if (copied === "exists") {
+            if ((await checkStored(this.backend, to, id)) !== "damaged") continue;
+          } else if (copied !== "failed") {
+            await this.backend.write(
+              to.facts,
+              encodeAssetFacts({ size: copied.size, crc32: copied.crc32 }),
+            );
+            continue;
+          }
+          // The copy failed: through a handle, which the session keeps if
+          // the store does not take it.
+          content = await this.backend.readBlob(asset.storedAt).catch(() => undefined);
+          if (content === undefined) continue;
+        }
+        if (!(content instanceof Blob)) {
+          const asset = content;
+          const before = done;
+          const copied = await copyAssetFromFile(
+            this.backend,
+            assetKeys(slot, id),
+            id,
+            asset.file,
+            asset.at,
+            { progress: report, ...(control.signal ? { signal: control.signal } : {}) },
+          );
+          if (copied === "damaged") options.damaged?.(id);
+          const size = asset.at.kind === "range" ? asset.at.size : asset.at.bytes.length;
+          done = before;
+          report(2 * size);
+          continue;
+        }
+        const blob = content;
+        const digest = await digestBlob(blob).catch(() => null);
+        // A copy that does not read, or not as its id (damaged), is left out.
+        if (digest === null || digest.id !== id) continue;
+        try {
+          await storeAsset(this.backend, assetKeys(slot, id), blob, digest);
+        } catch (error) {
+          unstored.set(id, blob);
+          problem ??= autosaveProblem(error);
+        }
       }
+      control.signal?.throwIfAborted();
+    } catch (error) {
+      // An opening that was stopped, or whose assets the store did not take:
+      // nothing of it stays.
+      try {
+        await this.backend.remove(await this.backend.list(keys.slot(slot)));
+      } catch {
+        // A store that fails: the next start removes it (`recoverable`).
+      }
+      opening?.release();
+      if (isAbort(error))
+        return { problem: notice("open-cancelled", { name: fileName ?? "" }) };
+      return {
+        problem: notice(
+          autosaveProblem(error).code === "storage-full"
+            ? "open-storage-full"
+            : "open-storage-failed",
+          { name: fileName ?? "" },
+          error,
+        ),
+      };
     }
     // Previews are a cache: one that cannot be stored now is stored later.
     const unstoredPreviews = new Set<AssetId>();
@@ -862,6 +1061,52 @@ export class DocumentStorage implements PresentationLibrary {
         previews,
         unstoredPreviews,
         problem,
+        ...(opening ? { opening: opening.release } : {}),
+      },
+    };
+  }
+
+  /**
+   * Marks a slot being made as running: a session record of its own, held
+   * by the liveness (a lock) and kept alive by heartbeats while it is made.
+   * `release` removes it.
+   */
+  async #markOpening(slot: string): Promise<{ release: () => void }> {
+    const id = randomId();
+    let unhold: () => void = () => {};
+    try {
+      unhold = (await this.#ctx.liveness?.hold(id)) ?? (() => {});
+    } catch {
+      // Heartbeats tell instead.
+    }
+    const key = keys.session(slot, id);
+    const scheduler = this.#ctx.scheduler;
+    const record = (): Uint8Array =>
+      encodeJson({
+        startedAt: now,
+        heartbeatAt: scheduler.now(),
+        changedAt: null,
+        unsaved: false,
+      } satisfies SessionRecord);
+    const now = scheduler.now();
+    await this.backend.write(key, record()).catch(() => undefined);
+    let timer: unknown = null;
+    let released = false;
+    const beat = (): void => {
+      timer = scheduler.setTimeout(() => {
+        if (released) return;
+        void this.backend.write(key, record()).catch(() => undefined);
+        beat();
+      }, this.#ctx.timing.heartbeatInterval);
+    };
+    beat();
+    return {
+      release: () => {
+        if (released) return;
+        released = true;
+        if (timer !== null) scheduler.clearTimeout(timer);
+        unhold();
+        void this.backend.remove([key]).catch(() => undefined);
       },
     };
   }
@@ -874,6 +1119,9 @@ export class DocumentStorage implements PresentationLibrary {
     trackWork(start.doc);
     const session = new StorageSession(this.#ctx, start, randomId());
     await session.start();
+    // The session's own record is there now: the one of the slot being
+    // made can go.
+    start.opening?.();
     return session;
   }
 
@@ -1065,6 +1313,18 @@ export class DocumentStorage implements PresentationLibrary {
     return out.sort((a, b) => b.document.changedAt - a.document.changedAt);
   }
 
+  /** True if the stored document has every one of these assets, at its size. */
+  async #hasAssets(
+    slot: string,
+    assets: ReadonlyMap<AssetId, AssetInFile>,
+  ): Promise<boolean> {
+    for (const [id, at] of assets) {
+      const size = at.kind === "range" ? at.size : at.bytes.length;
+      if ((await this.backend.size(assetKeys(slot, id).asset)) !== size) return false;
+    }
+    return true;
+  }
+
   /**
    * A stored copy of the file `name` with these bytes (`fileHash`) that has
    * not changed since, and that no session has open or left behind.
@@ -1107,6 +1367,19 @@ export class DocumentStorage implements PresentationLibrary {
     const ids =
       groupKeys(await this.backend.list(keys.sessions(slot))).get(slot)?.sessions ?? [];
     return (await this.#sessionsOf(slot, ids)).some((s) => s.alive);
+  }
+
+  /**
+   * Removes what a program that stopped while it made a slot left of it:
+   * slots without a checkpoint that no running session has (an opening of
+   * a file stopped while its assets were copied leaves them, gigabytes
+   * perhaps). A slot being made has a running session (`#markOpening`).
+   */
+  async #removeUnfinished(): Promise<void> {
+    for (const entry of groupKeys(await this.backend.list(DOC_PREFIX)).values()) {
+      if (entry.checkpoints.length > 0) continue;
+      await this.#removeSlot(entry.slot);
+    }
   }
 
   /** Removes a slot, unless a session has it open or that cannot be told. */

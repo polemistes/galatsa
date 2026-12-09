@@ -392,6 +392,49 @@ await check("pieces", (data) =>
   plain("pieces", data),
 );
 
+/**
+ * The sizes of the large files, in GiB (GALATSA_LARGE_GIB, separated by
+ * commas): by default one small file (64 MiB), which tries the way a large
+ * one goes in a few seconds; the measurement in the desktop workflow asks
+ * for 1 and 4 GiB.
+ */
+const largeSizes = (process.env["GALATSA_LARGE_GIB"] || "0.0625")
+  .split(",")
+  .map((n) => Number(n.trim()))
+  .filter((n) => n > 0);
+
+/** Runs bench/src/large-file.ts; its JSON. */
+function largeFile(args: string[]): Record<string, unknown> {
+  const run = spawnSync(
+    process.execPath,
+    ["--conditions=@galatsa/source", join("bench", "src", "large-file.ts"), ...args],
+    { encoding: "utf8" },
+  );
+  if (run.status !== 0) throw new Error(`large-file.ts ${args[0]}: ${run.stderr}`);
+  return JSON.parse(run.stdout) as Record<string, unknown>;
+}
+
+await check("large", async (data) => {
+  // Saving and opening a large file (docs/adr/0067): a file with one large
+  // asset opened, saved over itself and opened again in the app, timed and
+  // with its memory; then the saved file read and its asset checked.
+  const results: Record<string, unknown>[] = [];
+  let ok = true;
+  for (const gib of largeSizes) {
+    const file = join(data, `Large ${gib} GiB.galatsa`);
+    const made = largeFile(["make", file, String(Math.round(gib * 2 ** 30))]);
+    const outcome = await plain("large", join(data, `app-${gib}`), {
+      GALATSA_CHECK_FILE: file,
+    });
+    const checked =
+      outcome["ok"] === true ? largeFile(["check", file, String(made["id"])]) : {};
+    ok &&= outcome["ok"] === true && checked["ok"] === true;
+    results.push({ gib, fileSize: made["fileSize"], ...outcome, checked: checked["ok"] });
+    rmSync(file, { force: true });
+  }
+  return { ok, results };
+});
+
 if (failures.length > 0) {
   console.error(`Failed: ${failures.join(", ")}`);
   process.exit(1);

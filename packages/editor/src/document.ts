@@ -51,6 +51,11 @@ export interface DocumentState {
   readonly notices: readonly Notice[];
   /** A save to a file is running. */
   readonly savingFile: boolean;
+  /**
+   * How far that save has come, in per cent (writing and checking the
+   * file), or null when it has not told yet. `cancelSave` stops it.
+   */
+  readonly savePercent: number | null;
   /** The store is in memory only: nothing survives a reload (`DocumentOptions.volatile`). */
   readonly volatile: boolean;
   /**
@@ -70,10 +75,17 @@ export interface DocumentState {
 /** The save status in words: a message key of the editor or the storage layer, and its values. */
 export function statusMessage(
   state: DocumentState,
-): { readonly key: string; readonly values?: { readonly when: number } } | null {
+): { readonly key: string; readonly values?: Readonly<Record<string, number>> } | null {
   const s = state.status;
+  // A save to a file first: closing waits for it, and it can be stopped.
+  if (state.savingFile)
+    return state.savePercent === null
+      ? { key: "editor:status.savingFile" }
+      : {
+          key: "editor:status.savingFileProgress",
+          values: { percent: state.savePercent },
+        };
   if (state.phase === "closing") return { key: "editor:status.closing" };
-  if (state.savingFile) return { key: "editor:status.savingFile" };
   if (state.volatile) {
     // Only a file keeps the work: "stored" in memory is not saved.
     return s.unsavedToFile || s.fileName === null
@@ -142,6 +154,9 @@ export class EditorDocument {
   #fileStamp: FileStamp | null;
   /** The save that ran into a changed file came from the offer before closing. */
   #closeAfterConflict = false;
+  /** The save to a file that is running, settled when it ends; and its stop. */
+  #saving: Promise<void> | null = null;
+  #saveControl: AbortController | null = null;
 
   constructor(
     session: StorageSession,
@@ -158,6 +173,7 @@ export class EditorDocument {
       status: session.status,
       notices: [...notices],
       savingFile: false,
+      savePercent: null,
       volatile: options.volatile === true,
       file: this.#file?.name ?? null,
       fileConflict: false,
@@ -188,10 +204,12 @@ export class EditorDocument {
   /**
    * True if work would be lost if the page went now: changes not in the store
    * (or a store with a problem), or, with a store in memory only, changes not
-   * saved to a file.
+   * saved to a file. A save to a file that is running counts too: the file
+   * would stay as it was, which the user does not expect after saving.
    */
   wouldLoseWork(): boolean {
     if (this.#state.phase === "closed") return false;
+    if (this.#state.savingFile) return true;
     const { pending, problem, unsavedToFile } = this.session.status;
     return pending || problem !== null || (this.#state.volatile && unsavedToFile);
   }
@@ -290,11 +308,42 @@ export class EditorDocument {
     return this.#saveTo(target, { checkChanged: false });
   }
 
-  async #saveTo(
+  /**
+   * Stops the save to a file that is running, if any: the file stays as it
+   * was, and the save's result says it was cancelled.
+   */
+  cancelSave(): void {
+    this.#saveControl?.abort();
+  }
+
+  /** Settles when no save to a file is running (at once if none is). */
+  async whenSaved(): Promise<void> {
+    while (this.#saving !== null) await this.#saving;
+  }
+
+  #saveTo(
     target: FileTarget,
     options: { checkChanged: boolean },
   ): Promise<SaveResult | null> {
-    this.#set({ savingFile: true });
+    const saving = this.#runSave(target, options);
+    const running = saving.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.#saving = running;
+    void running.then(() => {
+      if (this.#saving === running) this.#saving = null;
+    });
+    return saving;
+  }
+
+  async #runSave(
+    target: FileTarget,
+    options: { checkChanged: boolean },
+  ): Promise<SaveResult | null> {
+    const control = new AbortController();
+    this.#saveControl = control;
+    this.#set({ savingFile: true, savePercent: null });
     try {
       // Permission first, while the user's click is fresh: the browser may
       // refuse to ask after the save's heavier work.
@@ -311,7 +360,13 @@ export class EditorDocument {
         this.#set({ fileConflict: true });
         return null;
       }
-      const result = await this.session.saveToFile(target);
+      const result = await this.session.saveToFile(target, {
+        signal: control.signal,
+        progress: (done, total) => {
+          const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
+          if (percent !== this.#state.savePercent) this.#set({ savePercent: percent });
+        },
+      });
       this.addNotices(result.ok ? result.notices : [result.problem]);
       if (result.ok && inPlace(target) !== null) {
         this.#options.onSavedTo?.(target);
@@ -321,7 +376,8 @@ export class EditorDocument {
       }
       return result;
     } finally {
-      this.#set({ savingFile: false });
+      if (this.#saveControl === control) this.#saveControl = null;
+      this.#set({ savingFile: false, savePercent: null });
     }
   }
 
@@ -339,9 +395,13 @@ export class EditorDocument {
    * or `keepOpen`.
    */
   async close(): Promise<DocumentPhase> {
-    if (this.#state.phase !== "open" || this.#state.savingFile) return this.#state.phase;
+    if (this.#state.phase !== "open") return this.#state.phase;
     this.#set({ phase: "closing" });
     try {
+      // A save to a file that is running is waited for (it can be stopped
+      // meanwhile, `cancelSave`): what it wrote, or that it did not, is
+      // known before the document closes.
+      while (this.#saving !== null) await this.#saving;
       let status = this.session.status;
       if (status.problem === null && status.pending) {
         await Promise.race([

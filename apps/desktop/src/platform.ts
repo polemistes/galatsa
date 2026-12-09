@@ -16,7 +16,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { EditorApp } from "@galatsa/editor";
 import {
+  AssetChangedError,
+  Crc32,
+  FileSystemLimitError,
+  WriteCheckError,
+  isAbort,
   useFilePickers,
+  type OpenedFile,
+  type Progress,
+  type SavePart,
   type FileSource,
   type FileStamp,
   type RecentFile,
@@ -45,6 +53,14 @@ const bytesOf = (value: unknown): Uint8Array =>
  * Linux, Windows and macOS (docs/adr/0065, "Measurements").
  */
 export const DESKTOP_PIECE_BYTES = 8 * 1024 * 1024;
+
+/**
+ * How many bytes one call copies when the program copies an asset itself,
+ * from a file into the store or from the store into a file (64 MiB, the most
+ * the program reads in one call): the bytes do not pass through the page, so
+ * the size only sets how often progress moves and how soon a stop is seen.
+ */
+export const DESKTOP_COPY_BYTES = 64 * 1024 * 1024;
 
 /** The store in the app's library folder (docs/adr/0006, section 3). */
 export function desktopBackend(): StorageBackend {
@@ -124,6 +140,50 @@ export function desktopBackend(): StorageBackend {
         throw new Error(String(error), { cause: error });
       }
     },
+    // An asset in a file the user opened: the program copies it into the
+    // store and makes its SHA-256 and CRC-32 in the same pass
+    // (docs/adr/0067); the page never holds it.
+    async copyFromFile(key, path, range, control = {}) {
+      const write = await invoke<number | null>("store_begin", { key });
+      if (write === null) return "exists";
+      try {
+        const size = range.end - range.start;
+        let at = 0;
+        do {
+          control.signal?.throwIfAborted();
+          const end = Math.min(size, at + DESKTOP_COPY_BYTES);
+          await invoke("store_copy_from_file", {
+            write,
+            path,
+            at: range.start,
+            start: at,
+            end,
+          });
+          at = end;
+          control.progress?.(at);
+        } while (at < size);
+        const checked = await invoke<{
+          result: "made" | "exists" | "damaged";
+          crc32: number;
+        }>("store_commit_checked", { write, id: range.id });
+        return checked.result === "made"
+          ? { made: true, crc32: checked.crc32 }
+          : checked.result;
+      } catch (error) {
+        await invoke("store_abort", { write }).catch(() => {});
+        throw isAbort(error) ? error : new Error(String(error), { cause: error });
+      }
+    },
+    async copyKey(from, to, id) {
+      const copied = await invoke<{
+        result: "made" | "exists" | "damaged" | "missing";
+        crc32: number;
+        size: number;
+      }>("store_copy_key", { from, to, id });
+      return copied.result === "made"
+        ? { made: true, crc32: copied.crc32, size: copied.size }
+        : copied.result;
+    },
     async list(prefix) {
       return invoke<string[]>("store_list", { prefix });
     },
@@ -159,16 +219,174 @@ export function pathTarget(path: string): FileTarget {
         headers: { "x-path": encodeURIComponent(path) },
       });
     },
-    async writeBlob(blob: Blob) {
-      await invoke("file_write", new Uint8Array(await blob.arrayBuffer()), {
-        headers: { "x-path": encodeURIComponent(path) },
-      });
-    },
+    // An export: its pieces go to the program one at a time, never the
+    // whole file at once (docs/adr/0067).
+    writeBlob: (blob: Blob) => writeBlobTo(path, blob),
     async stat(): Promise<FileStamp> {
       const s = await invoke<{ modified: number; size: number }>("file_stat", { path });
       return { lastModified: s.modified, size: s.size };
     },
+    // Read a piece at a time; the program copies its assets into the store
+    // from the path itself (docs/adr/0067).
+    async open(): Promise<OpenedFile> {
+      const { size } = await invoke<{ size: number }>("file_stat", { path });
+      return {
+        size,
+        path,
+        async read(start, end) {
+          const pieces: Uint8Array[] = [];
+          let length = 0;
+          for (let at = start; at < end; at += DESKTOP_COPY_BYTES) {
+            const piece = bytesOf(
+              await invoke("file_read_range", {
+                path,
+                start: at,
+                end: Math.min(end, at + DESKTOP_COPY_BYTES),
+              }),
+            );
+            pieces.push(piece);
+            length += piece.length;
+            if (piece.length < Math.min(end, at + DESKTOP_COPY_BYTES) - at) break;
+          }
+          if (pieces.length === 1) return pieces[0]!;
+          const out = new Uint8Array(length);
+          let at = 0;
+          for (const piece of pieces) {
+            out.set(piece, at);
+            at += piece.length;
+          }
+          return out;
+        },
+      };
+    },
+    writeParts: (parts, control) => writePartsTo(path, parts, control),
   };
+}
+
+/**
+ * A presentation saved to the file at `path` from its parts
+ * (docs/adr/0067): the bytes the layer made go to the program a piece at a
+ * time; an asset in the store is copied by the program from there; one only
+ * in the page (not yet stored) goes as bytes, its CRC-32 checked as it goes.
+ * The program writes a temporary file, reads it through and checks it, and
+ * only then renames it over the user's file. Progress counts writing and
+ * checking: twice the file's size.
+ */
+async function writePartsTo(
+  path: string,
+  parts: readonly SavePart[],
+  control: Progress,
+): Promise<void> {
+  let total = 0;
+  for (const part of parts)
+    total += part.kind === "bytes" ? part.bytes.length : part.size;
+  const report = (done: number): void => control.progress?.(done, total * 2);
+  const signal = control.signal;
+  signal?.throwIfAborted();
+  const save = await invoke<number>("save_begin", { path });
+  const sendBytes = async (bytes: Uint8Array): Promise<void> => {
+    await invoke("save_bytes", bytes, { headers: { "x-save": String(save) } });
+  };
+  let done = 0;
+  try {
+    for (const part of parts) {
+      if (part.kind === "bytes") {
+        for (let at = 0; at < part.bytes.length; at += DESKTOP_PIECE_BYTES) {
+          signal?.throwIfAborted();
+          const piece = part.bytes.subarray(at, at + DESKTOP_PIECE_BYTES);
+          await sendBytes(piece);
+          done += piece.length;
+          report(done);
+        }
+      } else if (part.storeKey !== null) {
+        let at = 0;
+        do {
+          signal?.throwIfAborted();
+          const end = Math.min(part.size, at + DESKTOP_COPY_BYTES);
+          await invoke("save_asset", {
+            save,
+            key: part.storeKey,
+            id: part.id,
+            size: part.size,
+            crc32: part.crc32,
+            start: at,
+            end,
+          });
+          done += end - at;
+          at = end;
+          report(done);
+        } while (at < part.size);
+      } else {
+        const blob = await part.blob();
+        if (blob.size !== part.size) throw new AssetChangedError(part.id);
+        const crc = new Crc32();
+        for (let at = 0; at < part.size; at += DESKTOP_PIECE_BYTES) {
+          signal?.throwIfAborted();
+          const piece = new Uint8Array(
+            await blob
+              .slice(at, Math.min(part.size, at + DESKTOP_PIECE_BYTES))
+              .arrayBuffer(),
+          );
+          crc.update(piece);
+          await sendBytes(piece);
+          done += piece.length;
+          report(done);
+        }
+        if (crc.value() !== part.crc32) throw new AssetChangedError(part.id);
+      }
+    }
+    for (;;) {
+      signal?.throwIfAborted();
+      const checked = await invoke<{ done: number; total: number }>("save_check", {
+        save,
+      });
+      report(total + checked.done);
+      if (checked.done >= checked.total) break;
+    }
+    await invoke("save_finish", { save });
+  } catch (error) {
+    // The program gives a save up by itself when one of its calls fails.
+    await invoke("save_abort", { save }).catch(() => {});
+    throw saveError(error);
+  }
+}
+
+/**
+ * A Blob (an export) saved to the file at `path` as `writePartsTo` saves a
+ * presentation: a piece at a time, checked, then put in place.
+ */
+async function writeBlobTo(path: string, blob: Blob): Promise<void> {
+  const save = await invoke<number>("save_begin", { path });
+  try {
+    for (let at = 0; at < blob.size; at += DESKTOP_PIECE_BYTES) {
+      const end = Math.min(blob.size, at + DESKTOP_PIECE_BYTES);
+      const piece = new Uint8Array(await blob.slice(at, end).arrayBuffer());
+      await invoke("save_bytes", piece, { headers: { "x-save": String(save) } });
+    }
+    for (;;) {
+      const checked = await invoke<{ done: number; total: number }>("save_check", {
+        save,
+      });
+      if (checked.done >= checked.total) break;
+    }
+    await invoke("save_finish", { save });
+  } catch (error) {
+    await invoke("save_abort", { save }).catch(() => {});
+    throw saveError(error);
+  }
+}
+
+/** An error of a save in the program, as the storage layer's kind. */
+function saveError(error: unknown): unknown {
+  if (isAbort(error) || error instanceof Error) return error;
+  const text = String(error);
+  const changed = /^asset-changed: (sha256-[0-9a-f]{64})$/.exec(text);
+  if (changed !== null)
+    return new AssetChangedError(changed[1] as AssetChangedError["id"]);
+  if (text.startsWith("write-check")) return new WriteCheckError(text);
+  if (text.startsWith("file-system-limit"))
+    return new FileSystemLimitError(text, { cause: error });
+  return new Error(text, { cause: error });
 }
 
 /** The system's dialogs, for every place the program opens or saves a file. */

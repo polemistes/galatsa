@@ -1,21 +1,160 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The user's own files: where a presentation is opened from and saved to.
-// Section 6 of docs/adr/0006-storage.md.
+// Section 6 of docs/adr/0006-storage.md; read and written a piece at a time
+// since docs/adr/0067-saving-and-opening-in-pieces.md.
 
-import { FILE_EXTENSION, MIMETYPE } from "@galatsa/format";
+import type { AssetId } from "@galatsa/core";
+import {
+  FILE_EXTENSION,
+  MIMETYPE,
+  bytesSource,
+  type RandomAccessSource,
+} from "@galatsa/format";
 import { StorageError } from "./backend.ts";
+
+/** A file opened to be read a piece at a time, never whole. */
+export interface OpenedFile extends RandomAccessSource {
+  /**
+   * A part of the file as a Blob, without reading it (a browser's `File`):
+   * what an asset is copied into the store from. Missing where the platform
+   * has none.
+   */
+  slice?(start: number, end: number): Blob;
+  /**
+   * The file's path on the disk, for a store that copies from it itself
+   * (the app, `StorageBackend.copyFromFile`). Missing in a browser.
+   */
+  readonly path?: string;
+}
 
 /** A file the user chose to open. */
 export interface FileSource {
   /** The file name, for messages and to find the copy the layer kept of it. */
   readonly name: string;
+  /** The whole file in one buffer: for small files and tests. `open` is how files are read. */
   read(): Promise<Uint8Array>;
+  /** The file, to be read a piece at a time. Where missing, `read` stands in. */
+  open?(): Promise<OpenedFile>;
   /**
    * A way back to the file another time, for the list of recent files (a
    * FileSystemFileHandle in a browser); missing where there is none.
    */
   readonly handle?: unknown;
+}
+
+/** A source opened, or read whole where it cannot be opened. */
+export async function openFileSource(source: FileSource): Promise<OpenedFile> {
+  if (source.open !== undefined) return source.open();
+  return bytesFile(await source.read());
+}
+
+/** Bytes in memory as a file opened for reading (tests, and sources without `open`). */
+export function bytesFile(bytes: Uint8Array): OpenedFile {
+  return {
+    ...bytesSource(bytes),
+    slice: (start, end) => new Blob([bytes.slice(start, end) as Uint8Array<ArrayBuffer>]),
+  };
+}
+
+/** A Blob (a browser's `File`) as a file opened for reading. */
+export function blobFile(blob: Blob): OpenedFile {
+  return {
+    size: blob.size,
+    async read(start, end) {
+      return new Uint8Array(await blob.slice(start, end).arrayBuffer());
+    },
+    slice: (start, end) => blob.slice(start, end),
+  };
+}
+
+/**
+ * A file being written a piece at a time. Nothing reaches the file until
+ * `close` succeeds; `abort` leaves it as it was (File System Access API: the
+ * browser writes to a temporary copy and swaps it in on close).
+ */
+export interface FileWriter {
+  write(data: Uint8Array | Blob): Promise<void>;
+  close(): Promise<void>;
+  abort(): Promise<void>;
+}
+
+/**
+ * A part of a file to save, in order: bytes the layer made, or an asset,
+ * whose content is in the store (`storeKey`: a target that reads the store
+ * itself, the app, copies it from there) or only in the session. `blob`
+ * gives a handle to it, for targets that write Blobs.
+ */
+export type SavePart =
+  | { readonly kind: "bytes"; readonly bytes: Uint8Array }
+  | {
+      readonly kind: "asset";
+      readonly id: AssetId;
+      readonly size: number;
+      readonly crc32: number;
+      readonly storeKey: string | null;
+      blob(): Promise<Blob>;
+    };
+
+/** How far a long save or opening has come, and a way to stop it. */
+export interface Progress {
+  /** Called now and then with the bytes done so far, of `total`. */
+  readonly progress?: (done: number, total: number) => void;
+  /** Stops the work; it then rejects with an "AbortError" and changes nothing. */
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * An asset's content in the file is not what its id and CRC-32 say: the copy
+ * it came from changed since it was checked (a damaged copy in the store).
+ */
+export class AssetChangedError extends Error {
+  readonly id: AssetId;
+
+  constructor(id: AssetId) {
+    super(`The content of ${id} is not what was checked`);
+    this.name = "AssetChangedError";
+    this.id = id;
+  }
+}
+
+/**
+ * The store did not answer in time when asked for an asset, and there is no
+ * other handle to it: the file cannot be written with it. Not the same as an
+ * asset the store says it does not have (that one is left out and named).
+ */
+export class StoreNoAnswerError extends Error {
+  readonly id: AssetId;
+
+  constructor(id: AssetId) {
+    super(`The store did not answer in time for ${id}`);
+    this.name = "StoreNoAnswerError";
+    this.id = id;
+  }
+}
+
+/** What was written reads back differently. */
+export class WriteCheckError extends Error {
+  constructor(detail: string) {
+    super(detail);
+    this.name = "WriteCheckError";
+  }
+}
+
+/**
+ * The file system does not take a file this large (FAT32 takes at most
+ * 4 GiB less one byte), as opposed to a disk that is full.
+ */
+export class FileSystemLimitError extends Error {
+  constructor(detail: string, options?: { cause?: unknown }) {
+    super(detail, options);
+    this.name = "FileSystemLimitError";
+  }
+}
+
+/** True for the error of work stopped by its AbortSignal. */
+export function isAbort(error: unknown): boolean {
+  return (error as { name?: unknown } | null)?.name === "AbortError";
 }
 
 /** A file the user chose to save to (and usually to open from). */
@@ -34,6 +173,20 @@ export interface FileTarget extends FileSource {
    * `write`.
    */
   writeBlob?(blob: Blob): Promise<void>;
+  /**
+   * Opens the file to be written a piece at a time, with the same atomicity
+   * as `write`. The layer writes a presentation this way, and then reads it
+   * back to check it.
+   */
+  writer?(): Promise<FileWriter>;
+  /**
+   * Writes a presentation given as parts, checks what was written, and puts
+   * it in place, atomically, by itself: the app, whose program copies the
+   * assets from the store, so that their bytes never pass through the page.
+   * Throws AssetChangedError, WriteCheckError, FileSystemLimitError, an
+   * "AbortError" or any other error; the file is then as it was.
+   */
+  writeParts?(parts: readonly SavePart[], control: Progress): Promise<void>;
   /** False for a target that cannot read back what it wrote, such as a download. */
   readonly canRead: boolean;
   /**
@@ -91,6 +244,10 @@ export function fileHandleTarget(handle: FileSystemFileHandle): FileTarget {
       const file = await handle.getFile();
       return new Uint8Array(await file.arrayBuffer());
     },
+    async open() {
+      await ensurePermission(handle, "read");
+      return blobFile(await handle.getFile());
+    },
     async stat() {
       await ensurePermission(handle, "read");
       const file = await handle.getFile();
@@ -106,6 +263,15 @@ export function fileHandleTarget(handle: FileSystemFileHandle): FileTarget {
     },
     write: (bytes) => writeHandle(handle, bytes as Uint8Array<ArrayBuffer>),
     writeBlob: (blob) => writeHandle(handle, blob),
+    async writer() {
+      await ensurePermission(handle, "readwrite");
+      const writable = await handle.createWritable({ keepExistingData: false });
+      return {
+        write: (data) => writable.write(data as Uint8Array<ArrayBuffer> | Blob),
+        close: () => writable.close(),
+        abort: () => writable.abort(),
+      };
+    },
   };
 }
 
@@ -133,6 +299,7 @@ export function uploadedFile(file: Blob & { name: string }): FileSource {
     async read() {
       return new Uint8Array(await file.arrayBuffer());
     },
+    open: async () => blobFile(file),
   };
 }
 
@@ -311,23 +478,39 @@ export interface MemoryFile extends FileTarget {
   tearNextWrite(atByte: number): void;
   /** The next write fails and changes nothing. */
   failNextWrite(): void;
+  /**
+   * The next write a piece at a time (`writer`) fails after `count` pieces,
+   * as a program stopped there would: the file is as it was.
+   */
+  stopAfterPieces(count: number): void;
+  /** The pieces of the last write a piece at a time, as they were given. */
+  readonly pieces: readonly (Uint8Array | Blob)[];
 }
 
 export function memoryFile(name: string, bytes: Uint8Array | null = null): MemoryFile {
   let tearAt: number | null = null;
   let fail = false;
+  let stopAfter: number | null = null;
   // Counts writes, as a file system's modification time would change.
   let written = 0;
+  let pieces: (Uint8Array | Blob)[] = [];
   const file: MemoryFile = {
     name,
     bytes,
     canRead: true,
+    get pieces() {
+      return pieces;
+    },
     async stat() {
       return { lastModified: written, size: file.bytes?.length ?? 0 };
     },
     async read() {
       if (!file.bytes) throw new StorageError("failed", "The file does not exist");
       return file.bytes.slice();
+    },
+    async open() {
+      if (!file.bytes) throw new StorageError("failed", "The file does not exist");
+      return bytesFile(file.bytes.slice());
     },
     async write(data) {
       await Promise.resolve();
@@ -343,11 +526,70 @@ export function memoryFile(name: string, bytes: Uint8Array | null = null): Memor
       file.bytes = data.slice();
       written++;
     },
+    async writer() {
+      await Promise.resolve();
+      // A tear writes in place, as a file system without atomic replacement;
+      // otherwise the pieces go to a copy that `close` puts in place.
+      const torn = tearAt;
+      tearAt = null;
+      const failing = fail;
+      fail = false;
+      const stop = stopAfter;
+      stopAfter = null;
+      const parts: Uint8Array[] = [];
+      let length = 0;
+      let done = false;
+      pieces = [];
+      const joined = (): Uint8Array => {
+        const out = new Uint8Array(length);
+        let at = 0;
+        for (const part of parts) {
+          out.set(part, at);
+          at += part.length;
+        }
+        return out;
+      };
+      return {
+        async write(data) {
+          if (done) throw new StorageError("failed", "The write has ended");
+          if (failing) throw new StorageError("failed", "Simulated write failure");
+          if (stop !== null && pieces.length >= stop)
+            throw new StorageError("failed", "Simulated stop between pieces");
+          pieces.push(data);
+          const bytes =
+            data instanceof Uint8Array ? data : new Uint8Array(await data.arrayBuffer());
+          parts.push(bytes.slice());
+          length += bytes.length;
+          if (torn !== null && length >= torn) {
+            done = true;
+            file.bytes = joined().slice(0, torn);
+            throw new StorageError("failed", "Simulated torn write");
+          }
+        },
+        async close() {
+          if (done) throw new StorageError("failed", "The write has ended");
+          done = true;
+          if (torn !== null) {
+            // Torn past its end: all of it is there.
+            file.bytes = joined();
+            throw new StorageError("failed", "Simulated torn write");
+          }
+          file.bytes = joined();
+          written++;
+        },
+        async abort() {
+          done = true;
+        },
+      };
+    },
     tearNextWrite(atByte) {
       tearAt = atByte;
     },
     failNextWrite() {
       fail = true;
+    },
+    stopAfterPieces(count) {
+      stopAfter = count;
     },
   };
   return file;

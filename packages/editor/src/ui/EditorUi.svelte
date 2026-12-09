@@ -363,7 +363,18 @@
   {#if appState.phase === "library"}
     <LibraryPage {app} />
   {/if}
-  {#if appState.phase === "starting" || appState.phase === "opening"}
+  {#if appState.reading !== null}
+    <!-- A file being read: its assets copied into the store and checked. -->
+    <div role="status" class="card reading galatsa-reading">
+      {t("editor:status.openingFile", {
+        name: appState.reading.name,
+        percent: appState.reading.percent,
+      })}
+      <button type="button" onclick={() => app.cancelOpen()}>
+        {t("editor:action.cancelOpen")}
+      </button>
+    </div>
+  {:else if appState.phase === "starting" || appState.phase === "opening"}
     <div role="status" class="card top">{t("editor:status.opening")}</div>
   {:else if appState.phase === "failed" && appState.problem !== null}
     <div role="alert" class="card top">{noticeText(i18n, appState.problem)}</div>
@@ -669,7 +680,12 @@
     left: 8px;
     top: 8px;
   }
-  /* The offer of the quick guide: at the top of an empty canvas, in the middle. */
+  /*
+    A file being read, and its Cancel button: at the top of the canvas, in
+    the middle, below the toolbar (as the guide's offer), so it can be
+    pressed while the open document stays.
+  */
+  .reading,
   .guide-offer {
     top: calc(var(--galatsa-stage-top, 0px) + 12px);
     left: calc(
@@ -682,6 +698,13 @@
       28rem,
       calc(100% - var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px) - 32px)
     );
+  }
+  .reading {
+    /* Over the guide's offer, which an empty canvas shows in the same place. */
+    z-index: 1;
+    display: flex;
+    gap: 12px;
+    align-items: center;
   }
   .guide-offer p {
     margin: 0 0 8px;
