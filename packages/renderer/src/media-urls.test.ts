@@ -60,6 +60,36 @@ describe("media URLs", () => {
     expect(first.released).toBe(1);
   });
 
+  it("falls back to a Blob when an address does not open, keeping every hold", async () => {
+    const given = address("http://127.0.0.1:5/refused");
+    const asked: boolean[] = [];
+    const urls = new MediaUrls(async (_asset, { address: fromAddress }) => {
+      asked.push(fromAddress);
+      return fromAddress ? given : new Blob([new Uint8Array([1])], { type: "video/mp4" });
+    });
+    // Two players hold it (the canvas and the stage).
+    expect(await urls.acquire("a")).toBe(given.url);
+    await urls.acquire("a");
+    expect(urls.fallBack("a", "http://127.0.0.1:5/other")).toBe(false);
+    expect(urls.fallBack("a", given.url)).toBe(true);
+    expect(given.released).toBe(1);
+    // The other player's error with the same address: also a fall back.
+    expect(urls.fallBack("a", given.url)).toBe(true);
+    // A player asks again before letting go of its hold.
+    const blob = await urls.acquire("a");
+    expect(blob).toMatch(/^blob:/);
+    urls.release("a");
+    urls.release("a");
+    expect(await urls.acquire("a")).toBe(blob);
+    urls.release("a");
+    urls.release("a");
+    // Let go by all: asked again, never from an address.
+    expect(await urls.acquire("a")).toMatch(/^blob:/);
+    expect(asked).toEqual([true, false, false]);
+    expect(given.released).toBe(1);
+    urls.dispose();
+  });
+
   it("makes a Blob URL of a Blob, and none for a missing file", async () => {
     const urls = new MediaUrls(async (asset) =>
       asset === "a"

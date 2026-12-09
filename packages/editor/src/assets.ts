@@ -160,11 +160,14 @@ export function sessionAssetStore(
       if (isAvType(given.mediaType)) {
         // In the app, the file is tried where the store keeps it, played
         // from the disk: the page holds none of it (docs/adr/0068).
+        // One the engine does not play from there is tried from a Blob,
+        // as before (an engine that refuses the address).
         const address = await access.playFrom?.(id, given.mediaType);
         if (address !== undefined) {
           try {
             const at = { url: address.url, type: given.mediaType };
-            return await putMedia(access, id, at, content.size, given, make, probe);
+            const put = await putMedia(access, id, at, content.size, given, make, probe);
+            if (put.media.playable) return put;
           } finally {
             address.release();
           }

@@ -428,4 +428,30 @@ describe("videos and sounds in the store (docs/adr/0064)", () => {
       "http://127.0.0.1:9/k",
     );
   });
+
+  it("are tried from a Blob, as before, where the engine does not play them from the address", async () => {
+    const base = memoryAccess();
+    let released = 0;
+    const access: AssetAccess = {
+      ...base,
+      playFrom: async () => ({
+        url: "http://127.0.0.1:9/refused",
+        release: () => {
+          released++;
+        },
+      }),
+    };
+    const tried: string[] = [];
+    const store = sessionAssetStore(access, fakePreviews, undefined, async (file) => {
+      tried.push("url" in file ? "address" : "blob");
+      return "url" in file
+        ? { playable: false }
+        : { playable: true, width: 8, height: 8 };
+    });
+    const put = await store.put(blob(new Uint8Array([5, 5])), { mediaType: "video/mp4" });
+    expect(tried).toEqual(["address", "blob"]);
+    expect(released).toBe(1);
+    expect(put.media).toEqual({ playable: true });
+    expect(put.info).toMatchObject({ byteLength: 2 });
+  });
 });

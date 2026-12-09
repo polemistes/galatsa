@@ -493,9 +493,11 @@ export class Editor {
     // docs/adr/0006 section 4.4). In the app, an address it plays from
     // straight from the disk, with the media type of the asset's
     // description (docs/adr/0068).
-    const mediaUrls = new MediaUrls(async (asset) => {
+    const mediaUrls = new MediaUrls(async (asset, { address: fromAddress }) => {
       const mediaType = assetMediaType(doc, asset);
-      const address = await this.#assetStore?.playFrom?.(asset as AssetId, mediaType);
+      const address = fromAddress
+        ? await this.#assetStore?.playFrom?.(asset as AssetId, mediaType)
+        : undefined;
       if (address !== undefined) return address;
       const content = await this.#assetStore?.get(asset as AssetId);
       if (content === undefined) return undefined;

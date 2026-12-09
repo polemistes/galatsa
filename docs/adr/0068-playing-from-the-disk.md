@@ -15,24 +15,26 @@ The plan fixed five rules for a local server; the users were told this might be 
 
 The check `play` in the app (`check.ts`), in a build for the measurement (the feature `measure-play`, never a build for users, with `measure-play.conf.json` adding the scheme and `file:` to `media-src`): the two small test videos (H.264 in MP4, VP8 in WebM) tried each way in a video element asking as CORS, played, drawn into a canvas and read back. "Plays" means loaded, played, and the test video's red and blue read from the canvas (so the canvas is not tainted). Linux: this machine (Arch, WebKitGTK 2.54.4, under Xvfb), 2026-12-09, and GitHub's Ubuntu; Windows (WebView2) and macOS (WKWebView): GitHub, desktop run 48348341123.
 
-| Way                                         | Linux (WebKitGTK)                      | Windows (WebView2)                                       | macOS (WKWebView) |
-| ------------------------------------------- | -------------------------------------- | -------------------------------------------------------- | ----------------- |
-| (b) the server, `http://127.0.0.1:<port>/…` | plays                                  | plays                                                    | MACSERVER         |
-| a Blob URL (as before)                      | plays                                  | plays                                                    | MACBLOB           |
-| the app's own scheme (`galatsa-media`)      | refused (`MEDIA_ERR_SRC_NOT_SUPPORTED`) | plays (`http://galatsa-media.localhost/…`)              | MACSCHEME         |
-| (a) `file://` to the store's file           | refused (`MEDIA_ERR_SRC_NOT_SUPPORTED`) | refused ("Media load rejected by URL safety check")      | MACFILE           |
+| Way                                         | Linux (WebKitGTK)                       | Windows (WebView2)                                  | macOS (WKWebView) |
+| ------------------------------------------- | --------------------------------------- | --------------------------------------------------- | ----------------- |
+| (b) the server, `http://127.0.0.1:<port>/…` | plays                                   | plays                                               | not measured      |
+| a Blob URL (as before)                      | plays                                   | plays                                               | plays (0064)      |
+| the app's own scheme (`galatsa-media`)      | refused (`MEDIA_ERR_SRC_NOT_SUPPORTED`) | plays (`http://galatsa-media.localhost/…`)          | not measured      |
+| (a) `file://` to the store's file           | refused (`MEDIA_ERR_SRC_NOT_SUPPORTED`) | refused ("Media load rejected by URL safety check") | not measured      |
+
+**macOS was not measured**: its job in GitHub stood without a machine twice (15 minutes each, then cancelled; runs 48348341123 and its rerun), as the order foresaw on a day of little capacity there. What is known for macOS is below, under "Decision".
 
 Each cell holds for both test videos where the engine plays the format at all (GitHub's Ubuntu has no H.264 for GStreamer, [0064](0064-video-and-sound.md); there only the WebM was tried). On Linux the scheme fails as the finding about `isProtocolAllowed` said; the page's origin (`tauri://localhost`) was allowed to load from `http://127.0.0.1` with CORS, so WebKitGTK does not treat it as mixed content.
 
 **A long video to its end** (the plan: another Tauri user saw playing stop half way), played on the canvas as the editor plays it, from the server, with the whole program's memory (all its processes, `memory.rs`) just before Play and at its highest while it played:
 
-| System                         | Video                               | Played to the end | Waits for data | Memory before → highest |
-| ------------------------------ | ----------------------------------- | ----------------- | -------------- | ----------------------- |
-| Linux, this machine (Xvfb)     | VP8 1080p, 50 s, 250 MB             | yes               | 0              | 429 → 445 MiB           |
-| Linux, this machine (Xvfb)     | VP8 1080p, 200 s, 1 GB              | yes               | 0              | 581 → 649 MiB           |
-| Linux, GitHub's Ubuntu (Xvfb)  | VP8 1080p, 240 s, 241 MB            | yes               | 0              | 757 → 864 MiB           |
-| Windows, GitHub's              | H.264 1080p, 240 s, 240 MB          | yes               | 1              | 480 → 1018 MiB          |
-| macOS, GitHub's                | H.264 1080p, 240 s, 240 MB          | MACLONG           |                |                         |
+| System                        | Video                      | Played to the end | Waits for data | Memory before → highest |
+| ----------------------------- | -------------------------- | ----------------- | -------------- | ----------------------- |
+| Linux, this machine (Xvfb)    | VP8 1080p, 50 s, 250 MB    | yes               | 0              | 429 → 445 MiB           |
+| Linux, this machine (Xvfb)    | VP8 1080p, 200 s, 1 GB     | yes               | 0              | 581 → 649 MiB           |
+| Linux, GitHub's Ubuntu (Xvfb) | VP8 1080p, 240 s, 241 MB   | yes               | 0              | 757 → 864 MiB           |
+| Windows, GitHub's             | H.264 1080p, 240 s, 240 MB | yes               | 1              | 480 → 1018 MiB          |
+| macOS, GitHub's               | H.264 1080p, 240 s, 240 MB | not measured      |                |                         |
 
 The same two videos on this machine played as before, from a Blob built in the page (`GALATSA_CHECK_VALUE=blob`): 250 MB 921 → 1386 MiB, 1 GB 2349 → 2388 MiB (the Blob is built when the video is first drawn, before the first sample). So the 1 GB video took about 1.7 GB less from the disk than from a Blob, and the rise while playing from the disk does not follow the file's size (+16 MiB for 250 MB, +68 MiB for 1 GB): it is the player's and the decoder's. WINBLOB
 
@@ -40,7 +42,9 @@ The large video files are made by FFmpeg (the lines are in `.github/workflows/de
 
 ## Decision
 
-**One way on all three systems: the server (b).** It plays on Linux, Windows and macOS (above), so the plan's rule "one mechanism for all three if it holds" decides it; neither the app's own scheme nor Tauri's plugin is used.
+**One way on all three systems: the server (b), with the Blob as before where an engine will not open it.** It plays on Linux and Windows (above), so the plan's rule "one mechanism for all three if it holds" decides it; neither the app's own scheme nor Tauri's plugin is used.
+
+**macOS, not measured** (A33, the users away: the safest choice for their work). WebKit is known to treat `http://127.0.0.1` as mixed content in a page it counts as secure ([WebKit bug 171934](https://bugs.webkit.org/show_bug.cgi?id=171934), open; [218623](https://bugs.webkit.org/show_bug.cgi?id=218623)); whether WKWebView counts Tauri's `tauri://localhost` as secure was not found in a source, and WebKitGTK, the same engine, did not (it played above). So the server may play on macOS or may be refused. Either way the user gets a video that plays: **a video whose address the engine will not open is played from a Blob, as before** (`MediaUrls.fallBack`, the players reload it; and the import's try at playing it is made again from a Blob). Tried on Linux with the server shut out by the page's policy: both test videos then played from a Blob, with their still pictures. On macOS that costs the memory it cost before (a video in the page while it plays) and nothing else. The orchestrator's run of the whole check set on macOS (the check `media` requires `from: "disk"`) tells which it is; if it is the Blob, the next step is the app's own scheme there (it played on Windows), which the plan names as the way where the server is refused.
 
 ### The server
 
@@ -58,14 +62,14 @@ The large video files are made by FFmpeg (the lines are in `.github/workflows/de
 
 ### The page
 
-The storage backend may offer `playFrom(key, mediaType)` (`backend.ts`), which gives an address and a way to release it; the app's backend does, through `media_url` and `media_release`. The session's `playFrom(id, mediaType)` asks it for an asset in the store; for one that waits in the session (the store has not taken it) it gives none, and the players use the handle as before. The editor's players ask for an address first and a Blob only where there is none (`MediaUrls` takes either and releases the address when the last player lets go of it). When a video or a sound comes in, the import's try at playing it, and its still picture, use the address too (`probeMedia` takes one), so the file is never read into the page; its size is the size of the file given. The browsers are unchanged: they have no `playFrom`, and IndexedDB's handles are already on the disk (0065). The presentation shares the editor's `MediaUrls`, so it plays from the server too; the HTML file and the player outside the app are unchanged.
+The storage backend may offer `playFrom(key, mediaType)` (`backend.ts`), which gives an address and a way to release it; the app's backend does, through `media_url` and `media_release`. The session's `playFrom(id, mediaType)` asks it for an asset in the store; for one that waits in the session (the store has not taken it) it gives none, and the players use the handle as before. The editor's players ask for an address first and a Blob only where there is none (`MediaUrls` takes either and releases the address when the last player lets go of it). An address the engine will not open (an error before the video loaded) makes `MediaUrls` play that asset from a Blob for the rest of the run, keeping the holds of every player that shares it; the player that saw the error asks again in place, so a video meant to start on arrival still starts. When a video or a sound comes in, the import's try at playing it, and its still picture, use the address too (`probeMedia` takes one), so the file is never read into the page; its size is the size of the file given. One that does not play from the address is tried once more from a Blob, as before. The browsers are unchanged: they have no `playFrom`, and IndexedDB's handles are already on the disk (0065). The presentation shares the editor's `MediaUrls`, so it plays from the server too; the HTML file and the player outside the app are unchanged.
 
 ## Choices about the users' behaviour (Claude's)
 
 - **The server starts when a video or a sound is first drawn or comes in**, not only at the press of Play: the player opens the file to show its first picture and size. A presentation without media opens no port.
-- **A video that does not play from the server is not tried another way.** The players fall back to a Blob only where the program gives no address (an asset that is not in the store yet). If the server cannot start (no port), the page plays the Blob as before.
+- **A video the engine will not open from the server is played from a Blob, as before**, once per asset and program run, without a word to the user: it plays, as it did before this change, at the cost of its memory in the page. A file that does not play from the Blob either gets the message it got before (0064). If the server cannot start (no port), the page plays the Blob as before.
 - **Nothing is said to the user about the port.** It is the machine's own address, unseen from the network; the users were told in the plan.
-- **Where the plan said "stop and ask"** (A33, the users away): nothing in this part needed it. The fallback (c) was not built: the server holds on all three systems.
+- **Where the plan said "stop and ask"** (A33, the users away): nothing in this part needed it. For macOS, not measured, the safest choice was taken (above): the server, with the Blob behind it. The fallback (c) was not built: the server holds on Linux and Windows.
 
 ## Known limitations
 
