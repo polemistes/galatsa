@@ -24,11 +24,13 @@ import { cssFamily, type FontFamilies, type FontWaiter } from "./fonts.ts";
 import {
   fontPrefix,
   fragmentRanges,
+  lineSize,
   lineText,
   LIST_INDENT_EM,
   paragraphsKey,
   paragraphStyle,
   parseRichText,
+  runSize,
   type RichText,
 } from "./rich-text.ts";
 import {
@@ -77,10 +79,12 @@ function hash53(text: string, seed: number): string {
  * family, the line height, the alignment, the width in font sizes, and per
  * paragraph its list, its own style where it has one (family, line height
  * and size to the text's, alignment; docs/adr/0057) and its runs with their
- * fonts. Not the colour, nor the font size apart from its ratio to the
+ * fonts and the size of their own, where they have one (as a factor of the
+ * paragraph's, docs/adr/next-character-sizes.md). Not the colour, nor the font size apart from its ratio to the
  * width: a text scaled as a whole, or coloured, keeps its lines. A paragraph
- * in the text's style adds nothing, so the key of a text without paragraph
- * styles is what it was before they were.
+ * in the text's style adds nothing, and a run without a size of its own
+ * neither, so the key of a text without them is what it was before they
+ * were.
  */
 export function layoutBasis(
   rich: RichText,
@@ -101,7 +105,8 @@ export function layoutBasis(
     const ps = paragraphStyle(style, p);
     if (ps !== style)
       out += `\u0004${cssFamily(families, ps.fontFamily)}|${lineHeightOf(ps) / style.fontSize}|${ps.fontSize / style.fontSize}|${ps.align}`;
-    for (const run of p.runs) out += `\u0002${fontPrefix(ps, run)}\u0003${run.text}`;
+    for (const run of p.runs)
+      out += `\u0002${fontPrefix(ps, run)}${run.size === null ? "" : `\u0005${run.size}`}\u0003${run.text}`;
   }
   return out;
 }
@@ -213,6 +218,7 @@ export function readStoredLayout(
           width: w,
           prefix: fontPrefix(ps),
           family,
+          fontSize: ps.fontSize,
           color: null,
           underline: false,
           link: null,
@@ -231,23 +237,26 @@ export function readStoredLayout(
           width: w,
           prefix: fontPrefix(ps, run),
           family,
+          fontSize: runSize(ps.fontSize, run),
           color: run.color,
           underline: run.underline,
           link: run.link,
         };
       });
       if (!(right > left)) left = right = indent;
+      // As tall as its largest characters (docs/adr/next-character-sizes.md).
+      const size = lineSize(paragraph, ps.fontSize, start, stop);
       out.push({
         start,
         top: numbers[1]! * scale,
-        height: lh,
+        height: lh * (size / ps.fontSize),
         baseline: numbers[2]! * scale,
         x: left,
         width: right - left,
         fragments,
         marker,
         text: lineText(paragraph, start, stop),
-        fontSize: ps.fontSize,
+        fontSize: size,
         color: lineColor,
       });
     }

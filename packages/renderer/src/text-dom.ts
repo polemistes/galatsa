@@ -18,12 +18,15 @@ import { cssFamily, type FontFamilies, type FontWaiter } from "./fonts.ts";
 import {
   fontPrefix,
   fragmentRanges,
+  hasSizedRuns,
+  lineSize,
   lineText,
   LIST_GAP_EM,
   LIST_INDENT_EM,
   paragraphStyle,
   paragraphText,
   parseRichText,
+  runSize,
   type Paragraph,
   type RichText,
 } from "./rich-text.ts";
@@ -151,9 +154,27 @@ export function fillTextRoot(
     const block = doc.createElement("div");
     block.style.cssText = "display: block; margin: 0; padding: 0; position: relative";
     if (ps !== style) styleParagraph(block, ps, style, families, color);
+    // Characters with a size of their own (docs/adr/next-character-sizes.md):
+    // each run has its size and a line height in proportion, and the block
+    // none, with the font of its smallest run, so that a line is as tall as
+    // its largest characters need and no taller.
+    const sized = hasSizedRuns(paragraph);
+    const ref = (ps.fontSize * REFERENCE_SIZE) / style.fontSize;
+    const lineRatio = lineHeightOf(ps) / ps.fontSize;
+    if (sized) {
+      let smallest = Infinity;
+      for (const run of paragraph.runs) smallest = Math.min(smallest, runSize(ref, run));
+      block.style.fontSize = `${smallest}px`;
+      block.style.lineHeight = "0";
+      block.dataset["sized"] = "";
+      block.style.setProperty("--galatsa-marker-size", `${ref}px`);
+      block.style.setProperty("--galatsa-marker-line", `${ref * lineRatio}px`);
+    }
     if (paragraph.list !== null) {
       // In em of the paragraph's own size: the root's is REFERENCE_SIZE.
-      block.style.paddingLeft = `${LIST_INDENT_EM}em`;
+      block.style.paddingLeft = sized
+        ? `${LIST_INDENT_EM * ref}px`
+        : `${LIST_INDENT_EM}em`;
       block.dataset["marker"] = paragraph.marker ?? "";
     }
     if (baselines) {
@@ -170,6 +191,11 @@ export function fillTextRoot(
       span.style.fontStyle = prefix.startsWith("italic") ? "italic" : "normal";
       if (run.color !== null) span.style.color = color(run.color);
       if (run.underline) span.style.textDecoration = "underline";
+      if (sized) {
+        const size = runSize(ref, run);
+        span.style.fontSize = `${size}px`;
+        span.style.lineHeight = `${size * lineRatio}px`;
+      }
       // A tab is shown as a space: the canvas draws it as one (fillText), and
       // the browser would widen it to a tab stop.
       span.textContent = run.text.replace(/\t/g, " ");
@@ -189,7 +215,11 @@ export function ensureEditStyles(doc: Document): void {
   sheet.textContent =
     `.${EDIT_CLASS} > div[data-marker]::before { content: attr(data-marker); ` +
     `position: absolute; left: 0; width: ${width}em; text-align: right; ` +
-    `font-weight: inherit; font-style: inherit; white-space: pre; }`;
+    `font-weight: inherit; font-style: inherit; white-space: pre; }` +
+    // A paragraph with characters of their own size has no font size and
+    // line height of its own: its marker has the paragraph's.
+    `.${EDIT_CLASS} > div[data-sized][data-marker]::before { ` +
+    `font-size: var(--galatsa-marker-size); line-height: var(--galatsa-marker-line); }`;
   (doc.head ?? doc.documentElement).append(sheet);
 }
 
@@ -303,6 +333,12 @@ export class DomTextEngine {
     const lines: Line[] = [];
     const blocks = [...root.children] as HTMLElement[];
     rich.paragraphs.forEach((paragraph, p) => {
+      if (hasSizedRuns(paragraph)) {
+        lines.push(
+          ...this.#sizedLines(paragraph, blocks[p]!, style, origin, scale, rectOf, ready),
+        );
+        return;
+      }
       // The paragraph's own style (docs/adr/0057); sizes here are the
       // root's reference pixels, `ref` per em of the paragraph.
       const ps = paragraphStyle(style, paragraph);
@@ -375,6 +411,7 @@ export class DomTextEngine {
             width: (x1 - x0) * scale,
             prefix: fontPrefix(ps, runStyle),
             family,
+            fontSize: ps.fontSize,
             color: runStyle.color,
             underline: runStyle.underline,
             link: runStyle.link,
@@ -441,10 +478,170 @@ export class DomTextEngine {
       width: width * scale,
       prefix,
       family,
+      fontSize: style.fontSize,
       color: null,
       underline: false,
       link: null,
     };
+  }
+
+  /** The ascent of each font, per pixel of its size (`#ascent`). */
+  readonly #ascents = new Map<string, number>();
+
+  /**
+   * How far above its baseline the text of a font begins, per pixel of
+   * its size, as the browser's ranges give a character's box: measured once
+   * per font, at the reference size, and kept once its fonts have loaded.
+   */
+  #ascent(font: string, ready: boolean): number {
+    const known = this.#ascents.get(font);
+    if (known !== undefined) return known;
+    const doc = this.#doc;
+    const box = doc.createElement("div");
+    box.style.cssText = `all: initial; position: absolute; white-space: pre; line-height: normal; font: ${font}`;
+    const probe = doc.createElement("span");
+    probe.style.cssText =
+      "display: inline-block; width: 0; height: 0; margin: 0; padding: 0; vertical-align: baseline";
+    const text = doc.createTextNode("x");
+    box.append(probe, text);
+    this.#host!.append(box);
+    const range = this.#range;
+    range.setStart(text, 0);
+    range.setEnd(text, 1);
+    const ratio =
+      (probe.getBoundingClientRect().bottom - range.getBoundingClientRect().top) /
+      REFERENCE_SIZE;
+    box.remove();
+    const out = Number.isFinite(ratio) && ratio > 0 ? ratio : 0.8;
+    if (ready) this.#ascents.set(font, out);
+    return out;
+  }
+
+  /**
+   * The lines of a paragraph whose characters have sizes of their own
+   * (docs/adr/next-character-sizes.md). Each line is as tall as its largest
+   * characters need (the line height in proportion to their size), so lines
+   * are not evenly spaced: a line ends where the next character's baseline
+   * (its box's top and its font's ascent) is lower, and the lines follow
+   * each other, each with its baseline as far down as its largest
+   * characters reach. Where the block is not as tall as that (a fallback
+   * font made a line taller), the characters' baselines place the lines.
+   */
+  #sizedLines(
+    paragraph: Paragraph,
+    block: HTMLElement,
+    style: TextStyle,
+    origin: DOMRect,
+    scale: number,
+    rectOf: (c: Cluster) => DOMRect,
+    ready: boolean,
+  ): Line[] {
+    const ps = paragraphStyle(style, paragraph);
+    const family = cssFamily(this.#families, ps.fontFamily);
+    const ref = (ps.fontSize * REFERENCE_SIZE) / style.fontSize;
+    const lineRatio = lineHeightOf(ps) / ps.fontSize;
+    const lineColor = ps === style ? null : ps.color;
+    const box = block.getBoundingClientRect();
+    const probe = block.querySelector<HTMLElement>("[data-probe]");
+    const clusters = clustersOf(block, paragraph);
+    const sizes = paragraph.runs.map((run) => runSize(ref, run));
+    const ascents = paragraph.runs.map((run) =>
+      this.#ascent(`${fontPrefix(ps, run)}${REFERENCE_SIZE}px ${family}`, ready),
+    );
+    const baselineOf = (c: Cluster): number =>
+      rectOf(c).top + ascents[c.run]! * sizes[c.run]!;
+    // Line starts, by binary search on the clusters' baselines.
+    const starts: number[] = [];
+    const baselines: number[] = [];
+    let at = 0;
+    while (at < clusters.length) {
+      const first = clusters[at]!;
+      const base =
+        at === 0 && probe !== null
+          ? probe.getBoundingClientRect().bottom
+          : baselineOf(first);
+      starts.push(at);
+      baselines.push(base);
+      let lo = at + 1;
+      let hi = clusters.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        const c = clusters[mid]!;
+        if (baselineOf(c) < base + 0.3 * lineRatio * sizes[c.run]!) lo = mid + 1;
+        else hi = mid;
+      }
+      at = lo;
+    }
+    const end = paragraph.start + paragraph.length;
+    const ranges = starts.map((first, k) => {
+      const start = clusters[first]!.index;
+      const next = starts[k + 1];
+      return { start, stop: next === undefined ? end : clusters[next]!.index };
+    });
+    const largest = ranges.map((r) => lineSize(paragraph, ref, r.start, r.stop));
+    const heights = largest.map((size) => size * lineRatio);
+    // Where the baseline stands in a line, per pixel of its largest size.
+    const below = (baselines[0]! - box.top) / largest[0]!;
+    const total = heights.reduce((a, b) => a + b, 0);
+    const uniform = Math.abs(box.height - total) < 0.5;
+    const indent = paragraph.list !== null ? LIST_INDENT_EM * ref : 0;
+    const clusterAt = (index: number): Cluster => {
+      let lo = 0;
+      let hi = clusters.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (clusters[mid]!.index <= index) lo = mid;
+        else hi = mid - 1;
+      }
+      return clusters[lo]!;
+    };
+    const lines: Line[] = [];
+    let top = box.top;
+    ranges.forEach(({ start, stop }, k) => {
+      const baseline = uniform ? top + below * largest[k]! : baselines[k]!;
+      const lineTop = uniform ? top : baseline - below * largest[k]!;
+      top += heights[k]!;
+      const fragments: LayoutFragment[] = [];
+      let left = Infinity;
+      let right = -Infinity;
+      for (const range of fragmentRanges(paragraph, start, stop)) {
+        const x0 = rectOf(clusterAt(range.from)).left - origin.left;
+        const x1 = rectOf(clusterAt(range.to - 1)).right - origin.left;
+        const run = paragraph.runs[range.run]!;
+        fragments.push({
+          text: range.text,
+          x: x0 * scale,
+          width: (x1 - x0) * scale,
+          prefix: fontPrefix(ps, run),
+          family,
+          fontSize: runSize(ps.fontSize, run),
+          color: run.color,
+          underline: run.underline,
+          link: run.link,
+        });
+        left = Math.min(left, x0);
+        right = Math.max(right, x1);
+      }
+      if (!(right > left)) left = right = indent;
+      const marker =
+        k === 0 && paragraph.marker !== null
+          ? this.#marker(paragraph.marker, ps, family, scale, ref)
+          : null;
+      lines.push({
+        start,
+        top: (lineTop - origin.top) * scale,
+        height: heights[k]! * scale,
+        baseline: (baseline - origin.top) * scale,
+        x: left * scale,
+        width: (right - left) * scale,
+        fragments,
+        marker,
+        text: lineText(paragraph, start, stop),
+        fontSize: largest[k]! * scale,
+        color: lineColor,
+      });
+    });
+    return lines;
   }
 
   dispose(): void {
