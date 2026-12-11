@@ -24,8 +24,15 @@ import {
   storeLayout,
   StoredLayouts,
 } from "./stored-layout.ts";
+import { domScale } from "./text-dom.ts";
 import { RecordingContext } from "./test-support.ts";
-import { DEFAULT_FAMILIES, estimateMeasurer, LayoutCache, layoutText } from "./text.ts";
+import {
+  DEFAULT_FAMILIES,
+  estimateMeasurer,
+  LayoutCache,
+  layoutText,
+  REFERENCE_SIZE,
+} from "./text.ts";
 
 const BODY: TextStyle = {
   fontFamily: "sans",
@@ -226,5 +233,16 @@ describe("characters with a size of their own", () => {
     ]);
     expect(size("big") / size("title")).toBeCloseTo(2, 0);
     expect(size("small") / size("Some")).toBeCloseTo(0.5, 0);
+  });
+
+  it("keep the browser's elements under the size Firefox draws at", () => {
+    // Firefox draws no text larger than 2000 CSS pixels; up to twice the
+    // text's size the scale is the reference one, as before.
+    const plain = parseRichText({ $y: "text", delta: [{ insert: "Body\n" }] });
+    expect(domScale(plain, STYLE)).toBe(REFERENCE_SIZE / 20);
+    // A title twice the size: still the reference scale.
+    expect(domScale(parseRichText(TEXT), BODY)).toBe(REFERENCE_SIZE / 20);
+    // A word twice as large in a title twice as large: 80 is 2000 pixels.
+    expect(domScale(parseRichText(TEXT), STYLE)).toBe(2000 / 80);
   });
 });

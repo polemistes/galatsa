@@ -2,7 +2,7 @@
 // i18n-ignore-file: styles and element structure for laying text out; no text users read.
 
 // The browser's text layout (docs/adr/0011-text.md): rich text is laid out in
-// a hidden element at REFERENCE_SIZE, and the lines, their baselines and where
+// a hidden element at REFERENCE_SIZE (`domScale`), and the lines, their baselines and where
 // each run starts on a line are read back with ranges. The in-place editing
 // element (text-edit.ts) is built by the same function with the same styles
 // and scaled to the screen, so the browser breaks its lines exactly where the
@@ -43,9 +43,28 @@ export const EDIT_CLASS = "galatsa-text-edit";
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-/** The width of a text box at the reference size, in CSS pixels. */
-export function referenceWidth(style: TextStyle, width: number): number {
-  return (width * REFERENCE_SIZE) / style.fontSize;
+/**
+ * The largest font size a browser is trusted to draw at, in CSS pixels:
+ * Firefox draws text no larger than 2000 pixels, however large its font
+ * size (measured, 2026-12-11), while its layout keeps the size it was given.
+ */
+const LARGEST_DOM_SIZE = 2000;
+
+/**
+ * CSS pixels per unit of the text's own size, for the hidden layout element
+ * and the editing element alike: REFERENCE_SIZE pixels to the em of the
+ * text's style, less where a paragraph or characters larger than twice that
+ * (docs/adr/next-character-sizes.md) would pass LARGEST_DOM_SIZE.
+ */
+export function domScale(rich: RichText, style: TextStyle): number {
+  let largest = style.fontSize;
+  for (const paragraph of rich.paragraphs) {
+    const ps = paragraphStyle(style, paragraph);
+    largest = Math.max(largest, ps.fontSize);
+    for (const run of paragraph.runs)
+      largest = Math.max(largest, runSize(ps.fontSize, run));
+  }
+  return Math.min(REFERENCE_SIZE / style.fontSize, LARGEST_DOM_SIZE / largest);
 }
 
 /**
@@ -62,11 +81,13 @@ export function styleTextRoot(
   root: HTMLElement,
   style: TextStyle,
   width: number,
+  /** CSS pixels per unit of size (`domScale`). */
+  px: number,
   families: FontFamilies,
   /** The colour to show for a colour of the text: a colour of the palette looked up (docs/adr/0059). */
   color: (color: string) => string = plainColor,
 ): void {
-  const lh = (lineHeightOf(style) * REFERENCE_SIZE) / style.fontSize;
+  const lh = lineHeightOf(style) * px;
   const s = root.style;
   s.cssText = "all: initial";
   Object.assign(s, {
@@ -75,12 +96,12 @@ export function styleTextRoot(
     left: "0",
     top: "0",
     boxSizing: "content-box",
-    width: `${referenceWidth(style, width)}px`,
+    width: `${width * px}px`,
     margin: "0",
     padding: "0",
     border: "0",
     fontFamily: cssFamily(families, style.fontFamily),
-    fontSize: `${REFERENCE_SIZE}px`,
+    fontSize: `${style.fontSize * px}px`,
     fontWeight: style.bold ? "700" : "400",
     fontStyle: style.italic ? "italic" : "normal",
     lineHeight: `${lh}px`,
@@ -114,11 +135,10 @@ export function styleTextRoot(
 function styleParagraph(
   block: HTMLElement,
   ps: TextStyle,
-  style: TextStyle,
+  k: number,
   families: FontFamilies,
   color: (color: string) => string,
 ): void {
-  const k = REFERENCE_SIZE / style.fontSize;
   Object.assign(block.style, {
     fontFamily: cssFamily(families, ps.fontFamily),
     fontSize: `${ps.fontSize * k}px`,
@@ -142,6 +162,8 @@ export function fillTextRoot(
   root: HTMLElement,
   rich: RichText,
   style: TextStyle,
+  /** As for `styleTextRoot`. */
+  px: number,
   baselines: boolean,
   families: FontFamilies,
   /** As for `styleTextRoot`. */
@@ -153,13 +175,13 @@ export function fillTextRoot(
     const ps = paragraphStyle(style, paragraph);
     const block = doc.createElement("div");
     block.style.cssText = "display: block; margin: 0; padding: 0; position: relative";
-    if (ps !== style) styleParagraph(block, ps, style, families, color);
+    if (ps !== style) styleParagraph(block, ps, px, families, color);
     // Characters with a size of their own (docs/adr/next-character-sizes.md):
     // each run has its size and a line height in proportion, and the block
     // none, with the font of its smallest run, so that a line is as tall as
     // its largest characters need and no taller.
     const sized = hasSizedRuns(paragraph);
-    const ref = (ps.fontSize * REFERENCE_SIZE) / style.fontSize;
+    const ref = ps.fontSize * px;
     const lineRatio = lineHeightOf(ps) / ps.fontSize;
     if (sized) {
       let smallest = Infinity;
@@ -171,7 +193,7 @@ export function fillTextRoot(
       block.style.setProperty("--galatsa-marker-line", `${ref * lineRatio}px`);
     }
     if (paragraph.list !== null) {
-      // In em of the paragraph's own size: the root's is REFERENCE_SIZE.
+      // In em of the paragraph's own size: the root's is the text's.
       block.style.paddingLeft = sized
         ? `${LIST_INDENT_EM * ref}px`
         : `${LIST_INDENT_EM}em`;
@@ -320,9 +342,10 @@ export class DomTextEngine {
       all.slice(0, 4096) || " ",
     );
     const root = this.#element();
-    styleTextRoot(root, style, width, this.#families);
-    fillTextRoot(root, rich, style, true, this.#families);
-    const scale = style.fontSize / REFERENCE_SIZE;
+    const px = domScale(rich, style);
+    styleTextRoot(root, style, width, px, this.#families);
+    fillTextRoot(root, rich, style, px, true, this.#families);
+    const scale = 1 / px;
     const origin = root.getBoundingClientRect();
     const range = this.#range;
     const rectOf = (c: Cluster): DOMRect => {
@@ -335,16 +358,16 @@ export class DomTextEngine {
     rich.paragraphs.forEach((paragraph, p) => {
       if (hasSizedRuns(paragraph)) {
         lines.push(
-          ...this.#sizedLines(paragraph, blocks[p]!, style, origin, scale, rectOf, ready),
+          ...this.#sizedLines(paragraph, blocks[p]!, style, origin, px, rectOf, ready),
         );
         return;
       }
       // The paragraph's own style (docs/adr/0057); sizes here are the
-      // root's reference pixels, `ref` per em of the paragraph.
+      // root's CSS pixels, `ref` per em of the paragraph.
       const ps = paragraphStyle(style, paragraph);
       const family = cssFamily(this.#families, ps.fontFamily);
-      const ref = (ps.fontSize * REFERENCE_SIZE) / style.fontSize;
-      const lh = (lineHeightOf(ps) * REFERENCE_SIZE) / style.fontSize;
+      const ref = ps.fontSize * px;
+      const lh = lineHeightOf(ps) * px;
       const lineColor = ps === style ? null : ps.color;
       const block = blocks[p]!;
       const box = block.getBoundingClientRect();
@@ -532,13 +555,14 @@ export class DomTextEngine {
     block: HTMLElement,
     style: TextStyle,
     origin: DOMRect,
-    scale: number,
+    px: number,
     rectOf: (c: Cluster) => DOMRect,
     ready: boolean,
   ): Line[] {
+    const scale = 1 / px;
     const ps = paragraphStyle(style, paragraph);
     const family = cssFamily(this.#families, ps.fontFamily);
-    const ref = (ps.fontSize * REFERENCE_SIZE) / style.fontSize;
+    const ref = ps.fontSize * px;
     const lineRatio = lineHeightOf(ps) / ps.fontSize;
     const lineColor = ps === style ? null : ps.color;
     const box = block.getBoundingClientRect();

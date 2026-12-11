@@ -94,13 +94,13 @@ test("text being composed survives others' changes and the end of editing", asyn
   const id = await newBox(page, 200, 200);
   await page.keyboard.type("start");
   await compose(page, cdp, "かな");
-  // Someone else changes the box's size and colour while the user composes.
+  // Someone else changes the box's font and colour while the user composes.
   await page.evaluate((elementId) => {
     const editor = (window as unknown as Dev).galatsaDev.editor() as DevEditor;
     editor.run("galatsa.text/set-style", {
       ids: [elementId],
-      key: "fontSize",
-      value: 40,
+      key: "fontFamily",
+      value: "serif",
     });
     editor.run("galatsa.text/set-style", {
       ids: [elementId],

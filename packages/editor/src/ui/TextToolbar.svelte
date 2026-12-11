@@ -91,7 +91,8 @@
     if (field.control.kind !== "number") return;
     const input = event.currentTarget as HTMLInputElement;
     const shown = (): void => {
-      input.value = typeof field.value === "number" ? String(field.value) : "";
+      input.value =
+        field.mixed || typeof field.value !== "number" ? "" : String(field.value);
     };
     const number = Number(input.value);
     if (input.value.trim() === "" || !Number.isFinite(number)) {
@@ -176,7 +177,8 @@
             min={field.control.min}
             max={field.control.max}
             step={field.control.step ?? "any"}
-            value={typeof field.value === "number" ? field.value : ""}
+            value={field.mixed || typeof field.value !== "number" ? "" : field.value}
+            placeholder={field.mixed ? t("editor:properties.mixed") : ""}
             disabled={field.disabled}
             onchange={(event) => setNumber(field, event)}
             onkeydown={(event) => {

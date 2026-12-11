@@ -13,85 +13,20 @@
 // The caret is hidden and the overlay (selection and editing outlines) is
 // turned off, so that only the text is compared.
 
-import { expect, test, type Page } from "@playwright/test";
-import { frames, openEmpty, type Dev, type DevEditor } from "./text-support.ts";
+import { expect, test } from "@playwright/test";
+import {
+  difference,
+  frames,
+  openEmpty,
+  type Dev,
+  type DevEditor,
+} from "./text-support.ts";
 
 const TEXT =
   "Bold and italic words with Galatsa, wrapping nicely along.\n" +
   "A list item that is long enough to wrap onto two lines\n" +
   "Another item\n" +
   "The end. Æøå ÆØÅ fi ffl";
-
-/** How two screenshots differ, compared in the page. */
-interface Difference {
-  /** Pixels darker than mid-grey in the first picture (the text). */
-  readonly ink: number;
-  /** Pixels that differ by more than a quarter of the range from every pixel around them in the other. */
-  readonly differing: number;
-  /** How far the text's centre of mass moved, in pixels. */
-  readonly shift: readonly [number, number];
-}
-
-async function difference(page: Page, a: Buffer, b: Buffer): Promise<Difference> {
-  return page.evaluate(
-    async ([first, second]) => {
-      const load = async (base64: string): Promise<ImageData> => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${base64}`;
-        await image.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const ctx = canvas.getContext("2d")!;
-        ctx.drawImage(image, 0, 0);
-        return ctx.getImageData(0, 0, canvas.width, canvas.height);
-      };
-      const A = await load(first!);
-      const B = await load(second!);
-      const light = (d: ImageData, x: number, y: number): number => {
-        const i = (y * d.width + x) * 4;
-        return (d.data[i]! + d.data[i + 1]! + d.data[i + 2]!) / 3;
-      };
-      let ink = 0;
-      let differing = 0;
-      const mass = [0, 0, 0, 0, 0, 0];
-      for (let y = 0; y < A.height; y++)
-        for (let x = 0; x < A.width; x++) {
-          const a = light(A, x, y);
-          const b = light(B, x, y);
-          if (a < 160) {
-            ink++;
-            mass[0]! += x;
-            mass[1]! += y;
-            mass[2]!++;
-          }
-          if (b < 160) {
-            mass[3]! += x;
-            mass[4]! += y;
-            mass[5]!++;
-          }
-          let nearest = 255;
-          for (let dy = -1; dy <= 1; dy++)
-            for (let dx = -1; dx <= 1; dx++) {
-              const nx = x + dx;
-              const ny = y + dy;
-              if (nx < 0 || ny < 0 || nx >= B.width || ny >= B.height) continue;
-              nearest = Math.min(nearest, Math.abs(a - light(B, nx, ny)));
-            }
-          if (nearest > 64) differing++;
-        }
-      return {
-        ink,
-        differing,
-        shift: [
-          mass[3]! / Math.max(1, mass[5]!) - mass[0]! / Math.max(1, mass[2]!),
-          mass[4]! / Math.max(1, mass[5]!) - mass[1]! / Math.max(1, mass[2]!),
-        ] as const,
-      };
-    },
-    [a.toString("base64"), b.toString("base64")] as const,
-  );
-}
 
 test("text looks the same while it is edited, at zoom 0.1, 1, 8 and 40", async ({
   page,

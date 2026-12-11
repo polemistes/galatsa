@@ -26,8 +26,14 @@ import type { TextContent, TextStyle } from "@galatsa/extension-api";
 import type { Rect } from "@galatsa/core";
 import { type FontFamilies } from "./fonts.ts";
 import { paragraphText, parseRichText, type RichText } from "./rich-text.ts";
-import { EDIT_CLASS, ensureEditStyles, fillTextRoot, styleTextRoot } from "./text-dom.ts";
-import { REFERENCE_SIZE } from "./text.ts";
+import {
+  domScale,
+  EDIT_CLASS,
+  ensureEditStyles,
+  fillTextRoot,
+  styleTextRoot,
+} from "./text-dom.ts";
+import { lineHeightOf } from "./text.ts";
 import type { Matrix } from "./transform.ts";
 
 /** A replacement of `length` characters at `index` by `text`. */
@@ -273,6 +279,10 @@ export class DomTextEditSession implements PlacedTextEditSession {
   #style: TextStyle;
   #box: Rect;
   #rich: RichText;
+  /** CSS pixels per unit of size (`domScale`), as the element is styled. */
+  #px = 1;
+  /** Where the element was last placed (`place`). */
+  #placed: { m: Matrix; ratio: number } | null = null;
   /** The content as shown, as one string. */
   #text: string;
   #composing = false;
@@ -312,7 +322,15 @@ export class DomTextEditSession implements PlacedTextEditSession {
     el.setAttribute("role", "textbox");
     el.setAttribute("aria-multiline", "true");
     el.setAttribute("autocapitalize", "off");
-    fillTextRoot(el, this.#rich, this.#style, false, this.#families, this.#color);
+    fillTextRoot(
+      el,
+      this.#rich,
+      this.#style,
+      this.#px,
+      false,
+      this.#families,
+      this.#color,
+    );
     container.append(el);
     this.#listen();
     el.focus({ preventScroll: true });
@@ -339,7 +357,8 @@ export class DomTextEditSession implements PlacedTextEditSession {
   #applyStyle(): void {
     const el = this.element;
     const transform = el.style.transform;
-    styleTextRoot(el, this.#style, this.#box.w, this.#families, this.#color);
+    this.#px = domScale(this.#rich, this.#style);
+    styleTextRoot(el, this.#style, this.#box.w, this.#px, this.#families, this.#color);
     Object.assign(el.style, {
       outline: "none",
       cursor: "text",
@@ -358,13 +377,13 @@ export class DomTextEditSession implements PlacedTextEditSession {
 
   /** A line, in the element's own pixels. */
   #lineHeight(): number {
-    return (this.#style.lineHeight ?? 1.2) * REFERENCE_SIZE;
+    return lineHeightOf(this.#style) * this.#px;
   }
 
   /** The element's least height: a line, or the box where it fills it (`fill`). */
   #minHeight(): string {
     const line = this.#lineHeight();
-    const r = this.#style.fontSize / REFERENCE_SIZE;
+    const r = 1 / this.#px;
     const box = this.#options.fill === true && r > 0 ? this.#box.h / r : 0;
     return `${Math.max(line, Number.isFinite(box) ? box : 0)}px`;
   }
@@ -380,12 +399,13 @@ export class DomTextEditSession implements PlacedTextEditSession {
    */
   place(m: Matrix | null, ratio: number): void {
     const el = this.element;
+    this.#placed = m === null ? null : { m, ratio };
     if (m === null) {
       el.style.visibility = "hidden";
       return;
     }
     el.style.visibility = "visible";
-    const r = this.#style.fontSize / REFERENCE_SIZE;
+    const r = 1 / this.#px;
     const k = 1 / ratio;
     // local -> CSS pixels, then the text area's offset, then reference px -> local.
     el.style.transform =
@@ -403,12 +423,16 @@ export class DomTextEditSession implements PlacedTextEditSession {
     this.#shows++;
     this.#rich = parseRichText(content);
     this.#text = stringOf(this.#rich);
+    // Characters of another size may give the element another scale.
+    const rescaled = domScale(this.#rich, this.#style) !== this.#px;
+    if (rescaled) this.#applyStyle();
     this.#rendering = true;
     try {
       fillTextRoot(
         this.element,
         this.#rich,
         this.#style,
+        this.#px,
         false,
         this.#families,
         this.#color,
@@ -416,6 +440,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
     } finally {
       this.#rendering = false;
     }
+    if (rescaled && this.#placed !== null) this.place(this.#placed.m, this.#placed.ratio);
     if (keep !== null && this.#hasFocus()) this.select(keep);
   }
 
@@ -437,6 +462,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
       return;
     }
     const keep = this.selection();
+    const px = this.#px;
     this.#applyStyle();
     this.#rendering = true;
     try {
@@ -444,6 +470,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
         this.element,
         this.#rich,
         this.#style,
+        this.#px,
         false,
         this.#families,
         this.#color,
@@ -451,6 +478,8 @@ export class DomTextEditSession implements PlacedTextEditSession {
     } finally {
       this.#rendering = false;
     }
+    if (this.#px !== px && this.#placed !== null)
+      this.place(this.#placed.m, this.#placed.ratio);
     if (keep !== null && this.#hasFocus()) this.select(keep);
   }
 
@@ -461,7 +490,7 @@ export class DomTextEditSession implements PlacedTextEditSession {
       this.#options.fill === true && last !== null
         ? Math.max(this.#lineHeight(), last.offsetTop + last.offsetHeight)
         : this.element.offsetHeight;
-    return bottom * (this.#style.fontSize / REFERENCE_SIZE);
+    return bottom / this.#px;
   }
 
   #hasFocus(): boolean {
