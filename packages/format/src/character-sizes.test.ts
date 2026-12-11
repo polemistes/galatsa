@@ -11,6 +11,7 @@ import { addElement, dataMap, edit, toSnapshot } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { readGalatsaFile, writeGalatsaFile as writeFile } from "./file.ts";
+import { fromUtf8 } from "./json.ts";
 import { readZip } from "./zip.ts";
 
 function sample(): Y.Doc {
@@ -80,8 +81,7 @@ describe("characters with a size of their own", () => {
     });
     // Nothing of what was deleted is in the file at all.
     const files = readZip(bytes);
-    for (const [, content] of files)
-      expect(new TextDecoder().decode(content)).not.toContain("gone");
+    for (const [, content] of files) expect(fromUtf8(content)).not.toContain("gone");
     expect(JSON.stringify(text)).not.toContain('"size":3');
   });
 });
