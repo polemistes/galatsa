@@ -426,7 +426,7 @@ export class TextEditController {
 
   /**
    * Gives the next characters typed at the caret these attributes, writing
-   * nothing now (docs/adr/next-character-sizes.md); null drops them.
+   * nothing now (docs/adr/0070-character-sizes.md); null drops them.
    */
   pend(attributes: { readonly [attribute: string]: Json } | null): void {
     const a = this.#active;

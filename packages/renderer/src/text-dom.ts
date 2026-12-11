@@ -54,7 +54,7 @@ const LARGEST_DOM_SIZE = 2000;
  * CSS pixels per unit of the text's own size, for the hidden layout element
  * and the editing element alike: REFERENCE_SIZE pixels to the em of the
  * text's style, less where a paragraph or characters larger than twice that
- * (docs/adr/next-character-sizes.md) would pass LARGEST_DOM_SIZE.
+ * (docs/adr/0070-character-sizes.md) would pass LARGEST_DOM_SIZE.
  */
 export function domScale(rich: RichText, style: TextStyle): number {
   let largest = style.fontSize;
@@ -176,7 +176,7 @@ export function fillTextRoot(
     const block = doc.createElement("div");
     block.style.cssText = "display: block; margin: 0; padding: 0; position: relative";
     if (ps !== style) styleParagraph(block, ps, px, families, color);
-    // Characters with a size of their own (docs/adr/next-character-sizes.md):
+    // Characters with a size of their own (docs/adr/0070-character-sizes.md):
     // each run has its size and a line height in proportion, and the block
     // none, with the font of its smallest run, so that a line is as tall as
     // its largest characters need and no taller.
@@ -542,7 +542,7 @@ export class DomTextEngine {
 
   /**
    * The lines of a paragraph whose characters have sizes of their own
-   * (docs/adr/next-character-sizes.md). Each line is as tall as its largest
+   * (docs/adr/0070-character-sizes.md). Each line is as tall as its largest
    * characters need (the line height in proportion to their size), so lines
    * are not evenly spaced: a line ends where the next character's baseline
    * (its box's top and its font's ascent) is lower, and the lines follow

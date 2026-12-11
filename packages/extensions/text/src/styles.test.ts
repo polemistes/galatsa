@@ -333,7 +333,7 @@ describe("what a text sets itself", () => {
   it("is reset to the style as one undo step: the box's keys and the characters' formatting", () => {
     const { insert, must, run, model, doc, undo } = setup();
     // A size of its own, from an import (the size field sets characters'
-    // sizes only: docs/adr/next-character-sizes.md).
+    // sizes only: docs/adr/0070-character-sizes.md).
     const id = insert({ text: "one two", fontSize: 50 });
     must(TEXT_COMMANDS.setStyle, { ids: [id], key: "italic", value: true });
     const text = dataMap(doc, id).get("text") as Y.Text;

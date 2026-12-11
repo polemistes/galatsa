@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Save and open give the same document with characters of a size of their
-// own (docs/adr/next-character-sizes.md): the attribute `size` of shared
+// own (docs/adr/0070-character-sizes.md): the attribute `size` of shared
 // text, a factor of the paragraph's size, kept as it is; the format needs
 // nothing new for it (docs/adr/0001). A file for sharing has no sized
 // characters that were deleted.

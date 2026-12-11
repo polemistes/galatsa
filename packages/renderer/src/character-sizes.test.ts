@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Characters with a size of their own (docs/adr/next-character-sizes.md): the
+// Characters with a size of their own (docs/adr/0070-character-sizes.md): the
 // attribute `size` on characters is a factor of their paragraph's size. It is
 // read leniently (anything but a number in range is no size), laid out by the
 // simple engine with each run at its size and each line as tall as its

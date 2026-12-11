@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
-// The sizes of a text's characters (docs/adr/next-character-sizes.md). A
+// The sizes of a text's characters (docs/adr/0070-character-sizes.md). A
 // character may have a size of its own: the attribute `size` on it, a factor
 // of its paragraph's size (the size of the paragraph's style at the text's
 // scale, or the text's own `fontSize`, as the renderer lays the paragraph

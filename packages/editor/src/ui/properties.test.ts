@@ -246,7 +246,7 @@ describe("a type's commands and panels of fields (docs/adr/0023)", () => {
       [TEXT_COMMANDS.editStyle]: true,
       [TEXT_COMMANDS.updateStyle]: false,
     });
-    // No size for a box selected as a whole (docs/adr/next-character-sizes.md).
+    // No size for a box selected as a whole (docs/adr/0070-character-sizes.md).
     expect(section!.fields.some((f) => f.key === "fontSize")).toBe(false);
     changeField(
       editor,
@@ -301,7 +301,7 @@ describe("a type's commands and panels of fields (docs/adr/0023)", () => {
     expect(editor.undo.undoStack.length).toBe(steps + 1);
     expect(fields().find((f) => f.key === "fontSize")!.value).toBe(30);
     // The text follows its style; its size is not a field of the box
-    // selected as a whole (docs/adr/next-character-sizes.md).
+    // selected as a whole (docs/adr/0070-character-sizes.md).
     expect(
       propertiesModel(editor)[0]!.fields.find((f) => f.key === "fontSize"),
     ).toBeUndefined();

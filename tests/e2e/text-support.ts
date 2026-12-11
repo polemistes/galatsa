@@ -115,7 +115,7 @@ export async function delta(page: Page, id: string): Promise<unknown[]> {
 /**
  * Gives characters of a text box their own size, as a user does: the text
  * edited, the characters selected, the size chosen, the editing ended
- * (docs/adr/next-character-sizes.md). The command also fits the box and
+ * (docs/adr/0070-character-sizes.md). The command also fits the box and
  * stores its lines, as the exports read them.
  */
 export async function sizeCharacters(

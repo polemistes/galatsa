@@ -272,7 +272,7 @@ function readField(
   try {
     if (field.applies !== undefined && !models.every((m) => field.applies!(m)))
       return null;
-    // Only for the text being edited (docs/adr/next-character-sizes.md).
+    // Only for the text being edited (docs/adr/0070-character-sizes.md).
     if (field.whileEditing === true && (text === null || models.length !== 1))
       return null;
     if (text !== null && field.textValue !== undefined && models.length === 1)

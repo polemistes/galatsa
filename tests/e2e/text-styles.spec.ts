@@ -266,7 +266,7 @@ test("what a text sets itself wins, updates its style and is reset, with the key
   await styleField.focus();
 
   // No size for a text selected as a whole: the users decided that a size
-  // is set only in the text (docs/adr/next-character-sizes.md).
+  // is set only in the text (docs/adr/0070-character-sizes.md).
   await expect(properties.locator('[data-key="fontSize"]')).toHaveCount(0);
   // The font set on the text: it wins over the style.
   const family = properties.locator('[data-key="fontFamily"] select');

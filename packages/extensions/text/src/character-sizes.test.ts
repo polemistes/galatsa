@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The size of selected characters (docs/adr/next-character-sizes.md): the
+// The size of selected characters (docs/adr/0070-character-sizes.md): the
 // attribute `size` on characters, a factor of their paragraph's size. The
 // reader is total (any value of it, and any data, gives sizes that can be
 // shown, never an error); the size field is offered only while a text is

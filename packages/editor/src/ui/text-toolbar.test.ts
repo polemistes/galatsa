@@ -157,7 +157,7 @@ describe("the toolbar over the text being edited", () => {
   });
 
   it("the size is the selected characters', exactly; with a caret, what is typed next", () => {
-    // docs/adr/next-character-sizes.md
+    // docs/adr/0070-character-sizes.md
     const { editor, text, data, delta, field } = setup();
     const id = text("Title words\nBody\n", { style: "body" });
     editor.editText(id);

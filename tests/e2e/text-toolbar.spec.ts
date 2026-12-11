@@ -191,7 +191,7 @@ test("the toolbar over the text changes the style, the font, the size, the colou
 
   // The size with only a caret: typed, set with Enter, the keyboard is the
   // text's again, and what is typed next has it, in the typing's step
-  // (docs/adr/next-character-sizes.md).
+  // (docs/adr/0070-character-sizes.md).
   const size = bar.locator('[data-field="fontSize"]');
   const stepsBefore = await undoSteps(page);
   await size.fill("48");

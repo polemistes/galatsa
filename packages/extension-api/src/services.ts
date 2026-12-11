@@ -135,10 +135,10 @@ export interface TextEditingState {
   readonly index: number;
   readonly length: number;
   /**
-   * Since next. Character attributes the next characters typed at the caret
+   * Since 2.3. Character attributes the next characters typed at the caret
    * get (`TextEditingService.pend`), where the caret has not moved since
    * they were given: a size chosen with only a caret
-   * (docs/adr/next-character-sizes.md).
+   * (docs/adr/0070-character-sizes.md).
    */
   readonly pending?: { readonly [attribute: string]: Json };
 }
@@ -149,7 +149,7 @@ export interface TextEditingService {
   /** Moves the caret or the selection in the text being edited. */
   select(index: number, length: number): void;
   /**
-   * Since next. Gives the next characters typed at the caret of the text
+   * Since 2.3. Gives the next characters typed at the caret of the text
    * being edited these character attributes, over those they take from the
    * character before them (null takes one off), writing nothing now. They
    * are dropped when the caret moves, characters are selected, or editing

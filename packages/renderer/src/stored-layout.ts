@@ -80,7 +80,7 @@ function hash53(text: string, seed: number): string {
  * paragraph its list, its own style where it has one (family, line height
  * and size to the text's, alignment; docs/adr/0057) and its runs with their
  * fonts and the size of their own, where they have one (as a factor of the
- * paragraph's, docs/adr/next-character-sizes.md). Not the colour, nor the font size apart from its ratio to the
+ * paragraph's, docs/adr/0070-character-sizes.md). Not the colour, nor the font size apart from its ratio to the
  * width: a text scaled as a whole, or coloured, keeps its lines. A paragraph
  * in the text's style adds nothing, and a run without a size of its own
  * neither, so the key of a text without them is what it was before they
@@ -244,7 +244,7 @@ export function readStoredLayout(
         };
       });
       if (!(right > left)) left = right = indent;
-      // As tall as its largest characters (docs/adr/next-character-sizes.md).
+      // As tall as its largest characters (docs/adr/0070-character-sizes.md).
       const size = lineSize(paragraph, ps.fontSize, start, stop);
       out.push({
         start,

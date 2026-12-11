@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The size of selected characters (docs/adr/next-character-sizes.md), in
+// The size of selected characters (docs/adr/0070-character-sizes.md), in
 // the development page in a real browser. A word of a heading selected and
 // given a size in the toolbar over the text: only that word changes, in the
 // editing element, in the drawn text after editing (the line as tall as the

@@ -308,7 +308,7 @@ describe("editing in place", () => {
   });
 
   it("gives what is typed after a size chosen at the caret that size, in the typing's step", () => {
-    // docs/adr/next-character-sizes.md
+    // docs/adr/0070-character-sizes.md
     const { editor, session, ytext, click } = setup();
     const id = click(100, 100);
     const s = session();

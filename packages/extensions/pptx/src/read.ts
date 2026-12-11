@@ -196,7 +196,7 @@ function textNode(
     item.role === "title" ? "title" : item.role === "subtitle" ? "subtitle" : "body";
   const base = DEFAULT_STYLES[style];
   // The size most of the text has is the box's; runs of other sizes keep
-  // theirs as a factor of it (docs/adr/next-character-sizes.md).
+  // theirs as a factor of it (docs/adr/0070-character-sizes.md).
   const sizePt = mostCommon(runs, (r) => r.size) ?? 18;
   const fontSize = sizePt * EMU_PER_POINT * scale;
   if (!(fontSize > 0) || !Number.isFinite(fontSize)) return null;

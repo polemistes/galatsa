@@ -554,7 +554,7 @@ describe("the PowerPoint importer", () => {
     expect(readFragment(JSON.parse(JSON.stringify(fragment))).problems).toEqual([]);
     expect(keys(notices)).toContain("notice.levels");
     // Runs of another size than the box's keep theirs, as a factor of it
-    // (docs/adr/next-character-sizes.md): the second level is 24 pt in 28.
+    // (docs/adr/0070-character-sizes.md): the second level is 24 pt in 28.
     expect(delta).toContainEqual({ insert: "Nivå to", attributes: { size: 24 / 28 } });
     expect(keys(notices)).not.toContain("notice.sizes");
     expect(

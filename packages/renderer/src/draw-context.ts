@@ -446,7 +446,7 @@ export class CanvasDrawContext implements DrawContext {
         );
     };
     // Each fragment in its own size: its paragraph's, or its characters'
-    // own (docs/adr/next-character-sizes.md).
+    // own (docs/adr/0070-character-sizes.md).
     const drawSized = (f: LayoutFragment, line: Line): void => {
       const px = f.fontSize * s;
       if (px < BAR_BELOW_PX) {

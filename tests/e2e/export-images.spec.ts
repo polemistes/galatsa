@@ -286,7 +286,7 @@ async function scene(page: Page): Promise<void> {
     parent: frame,
     text: "Καλημέρα, Galatsa",
   })) as string;
-  // A word half as large again (docs/adr/next-character-sizes.md).
+  // A word half as large again (docs/adr/0070-character-sizes.md).
   await sizeCharacters(page, greeting, 10, 7, 96);
   // A stroke of a pen with pressure (docs/adr/0062): the export draws the
   // same band the presentation does.

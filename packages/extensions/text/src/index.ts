@@ -435,7 +435,7 @@ export const textEditing = defineElementEditing(textView, {
       // The size is the selected characters', or what is typed next at the
       // caret, and only while the text is edited: the users decided that a
       // text's size is not set from outside the box
-      // (docs/adr/next-character-sizes.md).
+      // (docs/adr/0070-character-sizes.md).
       ...(key === "fontSize"
         ? {
             whileEditing: true,
@@ -1060,7 +1060,7 @@ function colorTarget(ctx: CommandContext, change: FieldChange): Target | null {
 
 /**
  * Where a size chosen for the text being edited goes
- * (docs/adr/next-character-sizes.md): the selected characters, each of
+ * (docs/adr/0070-character-sizes.md): the selected characters, each of
  * which gets exactly that size (its factor worked out from its own
  * paragraph's size); or, with only a caret, what is typed next there. Only
  * while that text is edited and the field is for it alone; undefined
@@ -1251,7 +1251,7 @@ const setStyle = defineCommand<unknown, void>({
       const target = sizeTarget(ctx, change)!;
       if (target.kind === "caret") {
         // Nothing is written now: the characters typed next carry it, in
-        // the typing's undo step (docs/adr/next-character-sizes.md).
+        // the typing's undo step (docs/adr/0070-character-sizes.md).
         ctx.services.text.pend({ size: target.factor });
         return;
       }

@@ -332,7 +332,7 @@ async function scene(page: Page): Promise<void> {
     parent: frame,
     text: "Καλημέρα, Galatsa",
   })) as string;
-  // A word half as large again as the rest (docs/adr/next-character-sizes.md).
+  // A word half as large again as the rest (docs/adr/0070-character-sizes.md).
   await sizeCharacters(page, greeting, 10, 7, 96);
   // A table with a header row (docs/adr/0048-tables.md).
   const table = (await run(page, "galatsa.table/insert", {

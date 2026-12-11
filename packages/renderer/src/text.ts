@@ -105,7 +105,7 @@ export interface LayoutFragment {
   readonly family: string;
   /**
    * Its font size, in world units: its paragraph's, or its characters' own
-   * (docs/adr/next-character-sizes.md).
+   * (docs/adr/0070-character-sizes.md).
    */
   readonly fontSize: number;
   /**
@@ -140,7 +140,7 @@ export interface Line {
    * The font size of its largest characters, in world units: its
    * paragraph's style's (the layout's, or its paragraph's own,
    * `TextStyle.paragraphs`, docs/adr/0057), or larger or smaller where its
-   * characters have a size of their own (docs/adr/next-character-sizes.md).
+   * characters have a size of their own (docs/adr/0070-character-sizes.md).
    */
   readonly fontSize: number;
   /**
@@ -390,7 +390,7 @@ export function layoutText(
         x1 = Math.max(x1, f.x + f.width);
       }
       if (!(x1 > x0)) x0 = x1 = indent;
-      // As tall as its largest characters (docs/adr/next-character-sizes.md).
+      // As tall as its largest characters (docs/adr/0070-character-sizes.md).
       const size = lineSize(paragraph, ps.fontSize, start, stop);
       const tall = size / ps.fontSize;
       const top = y;

@@ -13,7 +13,7 @@
 //   `link: {url} | {stop}` (docs/adr/0057; read with core's `readLink`, so
 //   only http, https and mailto addresses are links), and `size: <factor>`,
 //   the characters' size as a factor of their paragraph's size (its style's
-//   size, docs/adr/next-character-sizes.md): a number from MIN_SIZE_FACTOR
+//   size, docs/adr/0070-character-sizes.md): a number from MIN_SIZE_FACTOR
 //   to MAX_SIZE_FACTOR, anything else read as none.
 // - On a paragraph's terminating "\n": `list: "bullet" | "ordered"`, and
 //   `style: "<name>"`, the paragraph's own style, which the text's style
@@ -46,7 +46,7 @@ export interface TextRun {
   readonly link: Link | null;
   /**
    * The characters' size as a factor of their paragraph's size, or null for
-   * the paragraph's own (docs/adr/next-character-sizes.md).
+   * the paragraph's own (docs/adr/0070-character-sizes.md).
    */
   readonly size: number | null;
 }
@@ -332,7 +332,7 @@ export function runSize(size: number, run: TextRun): number {
  * index `start` to `end`, spaces included, in the units of the paragraph's
  * size `size`; the paragraph's size where the line has no characters. A
  * line is as tall as its largest characters need
- * (docs/adr/next-character-sizes.md).
+ * (docs/adr/0070-character-sizes.md).
  */
 export function lineSize(
   paragraph: Paragraph,
