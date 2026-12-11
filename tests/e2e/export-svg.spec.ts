@@ -15,6 +15,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { WEB_PORT } from "./playwright.config.ts";
+import { sizeCharacters } from "./text-support.ts";
 
 // Advanced mode, for the conversion to a free shape.
 const PAGE = `http://localhost:${WEB_PORT}/?scene=empty&lang=en&mode=advanced`;
@@ -320,7 +321,7 @@ async function scene(page: Page): Promise<void> {
       smoothing: 0.5,
       ...stroke,
     });
-  await run(page, "galatsa.text/insert", {
+  const greeting = (await run(page, "galatsa.text/insert", {
     x: 80,
     y: 80,
     w: 900,
@@ -330,7 +331,9 @@ async function scene(page: Page): Promise<void> {
     italic: true,
     parent: frame,
     text: "Καλημέρα, Galatsa",
-  });
+  })) as string;
+  // A word half as large again as the rest (docs/adr/0070-character-sizes.md).
+  await sizeCharacters(page, greeting, 10, 7, 96);
   // A table with a header row (docs/adr/0048-tables.md).
   const table = (await run(page, "galatsa.table/insert", {
     x: 80,
@@ -493,6 +496,17 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(text).toMatch(new RegExp(`<svg [^>]*width="${WIDTH}" height="${size.height}"`));
   // Text is text, with its font embedded; the image file is embedded.
   expect(text).toContain("Καλημέρα");
+  // The word in its own size is drawn half as large again: the size of a
+  // text in the file is its font size times the scale of its matrix.
+  const drawnSize = (word: string): number => {
+    const tag = new RegExp(
+      `<text [^>]*transform="matrix\\(([^)]*)\\)"[^>]*font-size="([\\d.]+)"[^>]*>${word}</text>`,
+    ).exec(text);
+    expect(tag, word).not.toBeNull();
+    const [a, b] = tag![1]!.split(" ").map(Number);
+    return Number(tag![2]) * Math.hypot(a!, b!);
+  };
+  expect(drawnSize("Galatsa") / drawnSize("Καλημέρα,")).toBeCloseTo(1.5, 1);
   expect(text).toContain("Sommer");
   expect(text).toContain("@font-face");
   expect(text).toContain("data:image/png;base64,");

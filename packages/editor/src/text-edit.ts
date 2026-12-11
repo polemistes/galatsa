@@ -24,7 +24,7 @@
 //   arrow keys at the edge of the text go to another, as the type says
 //   (`textMove`), after a command where it asks for one (a new row).
 
-import type { ElementId, LiveResolver } from "@galatsa/core";
+import type { ElementId, Json, LiveResolver } from "@galatsa/core";
 import {
   dataMap,
   edit,
@@ -151,7 +151,15 @@ function paragraphAttributes(attrs: Attributes | undefined): Attributes {
  * instead of joining it to the paragraph before. Runs inside a transaction
  * of the caller's.
  */
-export function applyTextEdit(ytext: Y.Text, change: TextEdit): number {
+export function applyTextEdit(
+  ytext: Y.Text,
+  change: TextEdit,
+  /**
+   * Character attributes the inserted characters get over those they take
+   * (`TextEditingService.pend`); null in it takes one off.
+   */
+  pending?: Attributes,
+): number {
   const { text, attrs } = attributesAt(ytext);
   const index = Math.max(0, Math.min(text.length, change.index));
   const length = Math.max(0, Math.min(text.length - index, change.length));
@@ -187,7 +195,17 @@ export function applyTextEdit(ytext: Y.Text, change: TextEdit): number {
     after.text[index] !== undefined && after.text[index] !== "\n"
       ? after.attrs[index]
       : undefined;
-  const chars = charAttributes(before ?? next);
+  const taken = charAttributes(before ?? next);
+  const chars: Attributes = { ...taken };
+  for (const [key, value] of Object.entries(charAttributes(pending))) {
+    if (value === null) delete chars[key];
+    else chars[key] = value;
+  }
+  // A pending attribute taken off: written as null, so the insert does not
+  // take it from the characters around it.
+  const unset: Attributes = {};
+  for (const [key, value] of Object.entries(pending ?? {}))
+    if (value === null && !PARAGRAPH_ATTRIBUTES.includes(key)) unset[key] = null;
   const end = after.text.indexOf("\n", index);
   const paragraph = paragraphAttributes(end < 0 ? undefined : after.attrs[end]);
   let at = index;
@@ -198,7 +216,7 @@ export function applyTextEdit(ytext: Y.Text, change: TextEdit): number {
       at += 1;
     }
     if (part !== "") {
-      ytext.insert(at, part, { ...nullParagraph(), ...chars });
+      ytext.insert(at, part, { ...nullParagraph(), ...unset, ...chars });
       at += part.length;
     }
   });
@@ -343,6 +361,11 @@ interface Active {
    * when the focus goes elsewhere (a panel that formats the text).
    */
   selection: TextSelection | null;
+  /**
+   * Character attributes for the next characters typed at `at`
+   * (`TextEditingService.pend`), while the caret stays there.
+   */
+  pending: { readonly at: number; readonly attributes: Attributes } | null;
 }
 
 export class TextEditController {
@@ -371,18 +394,47 @@ export class TextEditController {
     part?: string;
     index: number;
     length: number;
+    pending?: { readonly [attribute: string]: Json };
   } | null {
     const a = this.#active;
     if (a === null) return null;
-    const sel = a.session.selection() ??
-      a.selection ?? { index: a.ytext.length, length: 0 };
+    const sel = this.#selection(a);
+    const pending = this.#pending(a);
     return {
       id: a.id,
       key: a.key,
       ...(a.part !== undefined ? { part: a.part } : {}),
       index: sel.index,
       length: sel.length,
+      ...(pending !== null ? { pending: pending as { [key: string]: Json } } : {}),
     };
+  }
+
+  #selection(a: Active): TextSelection {
+    return a.session.selection() ?? a.selection ?? { index: a.ytext.length, length: 0 };
+  }
+
+  /** The pending attributes, where the caret is still where they were given. */
+  #pending(a: Active): Attributes | null {
+    const p = a.pending;
+    if (p === null) return null;
+    const sel = this.#selection(a);
+    if (sel.length === 0 && sel.index === p.at) return p.attributes;
+    a.pending = null;
+    return null;
+  }
+
+  /**
+   * Gives the next characters typed at the caret these attributes, writing
+   * nothing now (docs/adr/0070-character-sizes.md); null drops them.
+   */
+  pend(attributes: { readonly [attribute: string]: Json } | null): void {
+    const a = this.#active;
+    if (a === null) return;
+    const sel = this.#selection(a);
+    a.pending =
+      attributes === null || sel.length > 0 ? null : { at: sel.index, attributes };
+    this.#host.changed();
   }
 
   select(index: number, length: number): void {
@@ -578,6 +630,7 @@ export class TextEditController {
       fresh: options.fresh ?? null,
       caret: null,
       selection: null,
+      pending: null,
     };
     ytext.observe(observer);
     this.#active = active;
@@ -601,10 +654,19 @@ export class TextEditController {
     // A paste or composed text is an undo step of its own (with the height
     // that follows it).
     if (change.step) this.#host.undo.stopCapturing();
+    // Typed where attributes were given for it: the characters get them.
+    // The edit's own place is compared, not the caret, which the browser
+    // may already have moved past what was typed.
+    const p = active.pending;
+    const typed =
+      p !== null && change.length === 0 && change.index === p.at
+        ? p.attributes
+        : undefined;
+    active.pending = null;
     edit(
       doc,
       () => {
-        active.caret = applyTextEdit(active.ytext, change);
+        active.caret = applyTextEdit(active.ytext, change, typed);
       },
       { origin: TEXT_ORIGIN },
     );

@@ -24,7 +24,7 @@ export default {
     "Skrifter fra «{name}» som Galatsa ikke har, vises med programmets skrift med fast bredde: {fonts}.",
   "notice.levels": "Lister med flere nivåer i «{name}» ble gjort om til ett nivå.",
   "notice.sizes":
-    "Tekstbokser i «{name}» med tekst i ulike størrelser fikk én størrelse hver ({count}).",
+    "Tabeller i «{name}» med tekst i ulike størrelser fikk én størrelse hver ({count}).",
   "notice.underline": "Understreking i «{name}» ble ikke tatt med.",
   "notice.colors":
     "Noen fargevarianter i «{name}» ble ikke forstått, og fargene har temaets grunnfarge (lysbilde {slides}).",

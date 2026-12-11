@@ -18,6 +18,7 @@ const LONG = "A title long enough to wrap over lines";
 interface Shown {
   readonly h: number;
   readonly fontSize: number;
+  readonly fontFamily: string;
   readonly own: Record<string, unknown>;
 }
 
@@ -61,9 +62,15 @@ async function shown(page: Page, id: string): Promise<Shown> {
       (key: string) => settings.get(key),
     ) as {
       fontSize: number;
+      fontFamily: string;
       own: Record<string, unknown>;
     };
-    return { h: json.size.h, fontSize: model.fontSize, own: model.own };
+    return {
+      h: json.size.h,
+      fontSize: model.fontSize,
+      fontFamily: model.fontFamily,
+      own: model.own,
+    };
   }, id);
 }
 
@@ -258,22 +265,25 @@ test("what a text sets itself wins, updates its style and is reset, with the key
   const styleField = properties.locator('[data-key="style"] select');
   await styleField.focus();
 
-  // The size set on the text: it wins over the style.
-  const size = properties.locator('[data-key="fontSize"] input');
-  await tabTo(page, size);
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.type("40");
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await shown(page, a)).own).toEqual({ fontSize: 40 });
-  expect((await shown(page, b)).fontSize).toBe(64);
+  // No size for a text selected as a whole: the users decided that a size
+  // is set only in the text (docs/adr/0070-character-sizes.md).
+  await expect(properties.locator('[data-key="fontSize"]')).toHaveCount(0);
+  // The font set on the text: it wins over the style.
+  const family = properties.locator('[data-key="fontFamily"] select');
+  await tabTo(page, family);
+  await family.selectOption({ label: "Serif (Noto Serif)" });
+  await expect
+    .poll(async () => (await shown(page, a)).own)
+    .toEqual({ fontFamily: "serif" });
+  expect((await shown(page, b)).fontFamily).toBe("sans");
   // A change of the style does not reach what the text set itself.
   await run(page, "galatsa.text/change-style", {
     ids: [],
-    key: "title.fontSize",
-    value: 70,
+    key: "title.fontFamily",
+    value: "mono",
   });
-  expect((await shown(page, a)).fontSize).toBe(40);
-  expect((await shown(page, b)).fontSize).toBe(70);
+  expect((await shown(page, a)).fontFamily).toBe("serif");
+  expect((await shown(page, b)).fontFamily).toBe("mono");
 
   // "Update the style from this text": every text of the style takes it.
   const update = properties.getByRole("button", {
@@ -282,9 +292,9 @@ test("what a text sets itself wins, updates its style and is reset, with the key
   await tabTo(page, update);
   const before = await steps(page);
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await shown(page, b)).fontSize).toBe(40);
+  await expect.poll(async () => (await shown(page, b)).fontFamily).toBe("serif");
   expect(await steps(page)).toBe(before + 1);
-  expect(await shown(page, a)).toMatchObject({ fontSize: 40, own: {} });
+  expect(await shown(page, a)).toMatchObject({ fontFamily: "serif", own: {} });
   await expect(update).toBeDisabled();
 
   // A colour and italic set on the text, then "Reset to the style".

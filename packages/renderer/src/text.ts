@@ -28,12 +28,14 @@ import {
   contentString,
   fontPrefix,
   fragmentRanges,
+  lineSize,
   lineText,
   LIST_GAP_EM,
   LIST_INDENT_EM,
   paragraphsKey,
   paragraphStyle,
   parseRichText,
+  runSize,
 } from "./rich-text.ts";
 
 export type { FontFamilies } from "./fonts.ts";
@@ -102,6 +104,11 @@ export interface LayoutFragment {
   /** End of the CSS font string: the family. */
   readonly family: string;
   /**
+   * Its font size, in world units: its paragraph's, or its characters' own
+   * (docs/adr/0070-character-sizes.md).
+   */
+  readonly fontSize: number;
+  /**
    * The run's own colour, or null for the layout's (the style's): so a
    * layout serves a style in another colour unchanged (docs/adr/0023).
    */
@@ -130,8 +137,10 @@ export interface Line {
   /** The line's characters, fragments joined (for tests and accessibility). */
   readonly text: string;
   /**
-   * The font size of its paragraph's style, in world units: the layout's,
-   * or its paragraph's own (`TextStyle.paragraphs`, docs/adr/0057).
+   * The font size of its largest characters, in world units: its
+   * paragraph's style's (the layout's, or its paragraph's own,
+   * `TextStyle.paragraphs`, docs/adr/0057), or larger or smaller where its
+   * characters have a size of their own (docs/adr/0070-character-sizes.md).
    */
   readonly fontSize: number;
   /**
@@ -209,6 +218,8 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 interface Piece {
   readonly text: string;
   readonly prefix: string;
+  /** Its font size, in world units. */
+  readonly size: number;
   readonly color: string | null;
   /** Index of its first character in the content. */
   readonly index: number;
@@ -233,19 +244,21 @@ export function layoutText(
     // The paragraph's own style, where it names one (docs/adr/0057).
     const ps = paragraphStyle(style, paragraph);
     const family = cssFamily(families, ps.fontFamily);
-    const scale = ps.fontSize / REFERENCE_SIZE;
     const lh = lineHeightOf(ps);
     // Baseline: half the leading above an ascent of about 0.8 em.
     const baselineIn = (lh - ps.fontSize) / 2 + ps.fontSize * 0.8;
     // A paragraph of its own style has that style's colour (not the
     // layout's, which `withColor` changes for the text's own paragraphs).
     const lineColor = ps === style ? null : ps.color;
-    const w = (prefix: string, s: string): number => {
+    // Width at a font size: measured at the reference size and scaled.
+    const w = (prefix: string, size: number, s: string): number => {
       if (s.length === 0) return 0;
-      const key = `${prefix}|${family}|${scale}|${s}`;
+      const key = `${prefix}|${family}|${size}|${s}`;
       let v = cache.get(key);
       if (v === undefined) {
-        v = measurer.width(`${prefix}${REFERENCE_SIZE}px ${family}`, s) * scale;
+        v =
+          measurer.width(`${prefix}${REFERENCE_SIZE}px ${family}`, s) *
+          (size / REFERENCE_SIZE);
         cache.set(key, v);
       }
       return v;
@@ -259,6 +272,7 @@ export function layoutText(
     let at = paragraph.start;
     for (const run of paragraph.runs) {
       const prefix = fontPrefix(ps, run);
+      const size = runSize(ps.fontSize, run);
       const color = run.color;
       for (const part of run.text.match(/[^ \t]+|[ \t]+/g) ?? []) {
         const isSpace = /^[ \t]/.test(part);
@@ -266,14 +280,14 @@ export function layoutText(
           words.push(word);
           word = { pieces: [], space: [], width: 0, spaceWidth: 0 };
         }
-        const piece = { text: part, prefix, color, index: at };
+        const piece = { text: part, prefix, size, color, index: at };
         at += part.length;
         if (isSpace) {
           word.space.push(piece);
-          word.spaceWidth += w(prefix, part);
+          word.spaceWidth += w(prefix, size, part);
         } else {
           word.pieces.push(piece);
-          word.width += w(prefix, part);
+          word.width += w(prefix, size, part);
         }
       }
     }
@@ -297,12 +311,12 @@ export function layoutText(
           for (const { segment, index } of graphemes.segment(piece.text)) {
             const next = chunk + segment;
             if (
-              row.width + w(piece.prefix, next) > width &&
+              row.width + w(piece.prefix, piece.size, next) > width &&
               (chunk !== "" || row.pieces.length > 0)
             ) {
               if (chunk !== "") {
                 row.pieces.push({ ...piece, text: chunk, index: piece.index + from });
-                row.width += w(piece.prefix, chunk);
+                row.width += w(piece.prefix, piece.size, chunk);
               }
               flush();
               chunk = segment;
@@ -311,7 +325,7 @@ export function layoutText(
           }
           if (chunk !== "") {
             row.pieces.push({ ...piece, text: chunk, index: piece.index + from });
-            row.width += w(piece.prefix, chunk);
+            row.width += w(piece.prefix, piece.size, chunk);
           }
         }
       } else {
@@ -326,6 +340,7 @@ export function layoutText(
     const starts = rows.map((r) => r.pieces[0]?.index ?? paragraph.start);
     const end = paragraph.start + paragraph.length;
     const prefixes = paragraph.runs.map((run) => fontPrefix(ps, run));
+    const sizes = paragraph.runs.map((run) => runSize(ps.fontSize, run));
     // Width of the line's characters from `start` up to `at`, run by run.
     const advance = (start: number, at: number): number => {
       let sum = 0;
@@ -334,7 +349,11 @@ export function layoutText(
         const from = Math.max(start, runStart);
         const to = Math.min(at, runStart + run.text.length);
         if (to > from)
-          sum += w(prefixes[k]!, run.text.slice(from - runStart, to - runStart));
+          sum += w(
+            prefixes[k]!,
+            sizes[k]!,
+            run.text.slice(from - runStart, to - runStart),
+          );
         runStart += run.text.length;
       });
       return sum;
@@ -355,9 +374,10 @@ export function layoutText(
         (range) => ({
           text: range.text,
           x: left + advance(start, range.from),
-          width: w(prefixes[range.run]!, range.text),
+          width: w(prefixes[range.run]!, sizes[range.run]!, range.text),
           prefix: prefixes[range.run]!,
           family,
+          fontSize: sizes[range.run]!,
           color: paragraph.runs[range.run]!.color,
           underline: paragraph.runs[range.run]!.underline,
           link: paragraph.runs[range.run]!.link,
@@ -370,23 +390,32 @@ export function layoutText(
         x1 = Math.max(x1, f.x + f.width);
       }
       if (!(x1 > x0)) x0 = x1 = indent;
+      // As tall as its largest characters (docs/adr/0070-character-sizes.md).
+      const size = lineSize(paragraph, ps.fontSize, start, stop);
+      const tall = size / ps.fontSize;
       const top = y;
-      y += lh;
+      y += lh * tall;
       const marker =
         i === 0 && paragraph.marker !== null
-          ? markerFragment(paragraph.marker, ps, family, w, indent)
+          ? markerFragment(
+              paragraph.marker,
+              ps,
+              family,
+              (prefix, s) => w(prefix, ps.fontSize, s),
+              indent,
+            )
           : null;
       lines.push({
         start,
         top,
-        height: lh,
-        baseline: top + baselineIn,
+        height: lh * tall,
+        baseline: top + baselineIn * tall,
         x: x0,
         width: x1 - x0,
         fragments,
         marker,
         text: lineText(paragraph, start, stop),
-        fontSize: ps.fontSize,
+        fontSize: size,
         color: lineColor,
       });
     });
@@ -416,6 +445,7 @@ export function markerFragment(
     width: mw,
     prefix,
     family,
+    fontSize: style.fontSize,
     color: null,
     underline: false,
     link: null,

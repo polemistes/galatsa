@@ -329,7 +329,7 @@ export default {
   "guide.canvas.select":
     "Klikk på noe for å velge det. Hold {shift} og dra over flere elementer for å velge alle sammen.",
   "guide.canvas.text":
-    "Tekst: velg Tekst ({tool}) og klikk der teksten skal stå, eller dra for å tegne et tekstfelt. Du kan også dobbeltklikke på et tomt sted. Mens du skriver, står ei verktøylinje over teksten, der du velger stil, skrift, størrelse og farge. Et felt du har tegnet, beholder høyden og vokser nedover når teksten trenger mer plass. Klikk utenfor når du er ferdig.",
+    "Tekst: velg Tekst ({tool}) og klikk der teksten skal stå, eller dra for å tegne et tekstfelt. Du kan også dobbeltklikke på et tomt sted. Mens du skriver, står ei verktøylinje over teksten, der du velger stil, skrift, størrelse og farge. Størrelsen gjelder bokstavene du har markert, eller det du skriver videre fra markøren. Et felt du har tegnet, beholder høyden og vokser nedover når teksten trenger mer plass. Klikk utenfor når du er ferdig.",
   "guide.canvas.shapes":
     "Former: velg en form i verktøylinja, og dra på lerretet for å tegne den.",
   "guide.canvas.images":

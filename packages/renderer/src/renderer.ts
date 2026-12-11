@@ -1103,14 +1103,41 @@ export class CanvasRenderer {
     id: ElementId,
     part?: string,
   ): {
-    readonly lines: readonly { readonly start: number; readonly text: string }[];
+    readonly lines: readonly {
+      readonly start: number;
+      readonly text: string;
+      /** Where the line stands and how large its largest characters are (world units). */
+      readonly top: number;
+      readonly height: number;
+      readonly baseline: number;
+      readonly fontSize: number;
+      readonly fragments: readonly {
+        readonly text: string;
+        readonly x: number;
+        readonly width: number;
+        readonly fontSize: number;
+      }[];
+    }[];
     readonly height: number;
     readonly stored: boolean;
   } | null {
     const layout = this.#layouts.last(part === undefined ? id : partOwner(id, part));
     if (layout === undefined) return null;
     return {
-      lines: layout.lines.map((line) => ({ start: line.start, text: line.text })),
+      lines: layout.lines.map((line) => ({
+        start: line.start,
+        text: line.text,
+        top: line.top,
+        height: line.height,
+        baseline: line.baseline,
+        fontSize: line.fontSize,
+        fragments: line.fragments.map((f) => ({
+          text: f.text,
+          x: f.x,
+          width: f.width,
+          fontSize: f.fontSize,
+        })),
+      })),
       height: layout.height,
       stored: layout.stored,
     };

@@ -690,6 +690,7 @@ export class Editor {
         text: {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),
+          pend: (attributes) => this.textEdit.pend(attributes),
         },
         rulers: {
           lines: (space) => this.rulers.lines(space),

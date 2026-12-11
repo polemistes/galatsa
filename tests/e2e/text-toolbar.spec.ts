@@ -189,17 +189,24 @@ test("the toolbar over the text changes the style, the font, the size, the colou
   await expect.poll(async () => (await boxOf(page, id)).data["align"]).toBe("center");
   await expect(editing(page)).toHaveCSS("text-align", "center");
 
-  // The size: typed, set with Enter, and the keyboard is the text's again.
+  // The size with only a caret: typed, set with Enter, the keyboard is the
+  // text's again, and what is typed next has it, in the typing's step
+  // (docs/adr/0070-character-sizes.md).
   const size = bar.locator('[data-field="fontSize"]');
   const stepsBefore = await undoSteps(page);
   await size.fill("48");
   await size.press("Enter");
-  await expect.poll(async () => (await boxOf(page, id)).data["fontSize"]).toBe(48);
-  // One change, one step to undo (the field losing the keyboard sets nothing again).
-  expect(await undoSteps(page)).toBe(stepsBefore + 1);
   await expect(editing(page)).toBeFocused();
+  // Nothing written yet (the field losing the keyboard sets nothing either).
+  expect(await undoSteps(page)).toBe(stepsBefore);
+  expect((await boxOf(page, id)).data["fontSize"]).toBeUndefined();
   await page.keyboard.type("!");
   expect((await textState(page)).texts[0]!.text).toBe("Hello world!\n");
+  const sized = (await delta(page, id)) as { insert: string; attributes?: object }[];
+  expect(sized[1]!.insert).toBe("!");
+  // A factor of the title's size, 64.
+  expect(sized[1]!.attributes).toEqual({ size: 48 / 64 });
+  await expect(size).toHaveValue("48");
 
   // A colour with nothing selected is the whole box's.
   await bar.locator('[data-id="field-color"]').click();
@@ -207,7 +214,7 @@ test("the toolbar over the text changes the style, the font, the size, the colou
   await expect(page.locator(".galatsa-color-panel")).toHaveCount(0);
   const boxColor = (await boxOf(page, id)).data["color"];
   expect(typeof boxColor).toBe("string");
-  expect(await delta(page, id)).toEqual([{ insert: "Hello world!\n" }]);
+  expect(await delta(page, id)).toEqual(sized);
   await expect(editing(page)).toBeFocused();
 
   // With characters selected, it is theirs alone.
@@ -220,7 +227,7 @@ test("the toolbar over the text changes the style, the font, the size, the colou
   });
   await bar.locator('[data-id="field-color"]').click();
   await page.locator('.galatsa-color-panel [data-palette="5"]').click();
-  await expect.poll(async () => (await delta(page, id)).length).toBe(2);
+  await expect.poll(async () => (await delta(page, id)).length).toBe(4);
   const colored = (await delta(page, id)) as {
     insert: string;
     attributes?: { color?: string };
@@ -228,7 +235,7 @@ test("the toolbar over the text changes the style, the font, the size, the colou
   expect(colored[0]!.insert).toBe("Hello");
   expect(colored[0]!.attributes?.color).toBe("palette:5");
   expect(colored[0]!.attributes?.color).not.toBe(boxColor);
-  expect(colored[1]).toEqual({ insert: " world!\n" });
+  expect(colored[1]).toEqual({ insert: " world" });
   expect((await boxOf(page, id)).data["color"]).toBe(boxColor);
   await expect(editing(page)).toBeFocused();
 

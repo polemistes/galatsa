@@ -26,7 +26,7 @@ export default {
     "Fonts from “{name}” that Galatsa does not have are shown in the program's monospaced font: {fonts}.",
   "notice.levels": "Lists with several levels in “{name}” were made into one level.",
   "notice.sizes":
-    "Text boxes in “{name}” with text in different sizes got one size each ({count}).",
+    "Tables in “{name}” with text in different sizes got one size each ({count}).",
   "notice.underline": "Underlining in “{name}” was not kept.",
   "notice.colors":
     "Some colour variants in “{name}” were not understood, and those colours have the theme's base colour (slide {slides}).",

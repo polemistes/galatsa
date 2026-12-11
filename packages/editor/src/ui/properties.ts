@@ -44,6 +44,8 @@ export interface PropertyField {
   readonly section?: Label;
   /** Also shown over the element's text while it is edited (`FieldDefinition.textToolbar`). */
   readonly textToolbar?: boolean;
+  /** Only for the text being edited (`FieldDefinition.whileEditing`): a text's size. */
+  readonly whileEditing?: boolean;
 }
 
 export interface PropertySection {
@@ -204,6 +206,7 @@ function describe(field: FieldDefinition<unknown>, ctx: { readonly doc: Editor["
     command: field.command,
     ...(field.section !== undefined ? { section: field.section } : {}),
     ...(field.textToolbar === true ? { textToolbar: true } : {}),
+    ...(field.whileEditing === true ? { whileEditing: true } : {}),
   };
 }
 
@@ -269,8 +272,14 @@ function readField(
   try {
     if (field.applies !== undefined && !models.every((m) => field.applies!(m)))
       return null;
+    // Only for the text being edited (docs/adr/0070-character-sizes.md).
+    if (field.whileEditing === true && (text === null || models.length !== 1))
+      return null;
     if (text !== null && field.textValue !== undefined && models.length === 1)
-      return { value: field.textValue(models[0], text), mixed: false };
+      return {
+        value: field.textValue(models[0], text),
+        mixed: field.textMixed?.(models[0], text) ?? false,
+      };
     const values = models.map((m) => field.get(m));
     const first = values[0] ?? null;
     return { value: first, mixed: values.some((v) => !same(v, first)) };

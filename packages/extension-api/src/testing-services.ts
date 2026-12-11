@@ -228,7 +228,15 @@ export function createTestServices(
     text: {
       current: () => state.text,
       select: (index, length) => {
-        if (state.text) state.text = { ...state.text, index, length };
+        if (state.text) {
+          const { pending: _dropped, ...rest } = state.text;
+          state.text = { ...rest, index, length };
+        }
+      },
+      pend: (attributes) => {
+        if (state.text === null || state.text.length > 0) return;
+        const { pending: _dropped, ...rest } = state.text;
+        state.text = attributes === null ? rest : { ...rest, pending: attributes };
       },
       height: (content, style) => fakeHeight(content, style),
       // No line breaking to store: a fake host has no renderer.

@@ -33,7 +33,8 @@
 // color, align). A missing or unfitting one is the default's (DEFAULT_STYLES).
 //
 // Rich text attributes: `bold` and `italic` (true or false: false makes a
-// character upright or regular in a bold or italic text) and `color` on
+// character upright or regular in a bold or italic text), `color` and `size`
+// (a factor of the paragraph's size, docs/adr/0070-character-sizes.md) on
 // characters; `list: "bullet" | "ordered"` on the "\n" that ends a paragraph.
 // New text ends with "\n", so every paragraph has one; text without it is read
 // the same (its last paragraph has no list).

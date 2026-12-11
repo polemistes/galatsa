@@ -112,6 +112,40 @@ export async function delta(page: Page, id: string): Promise<unknown[]> {
   }, id);
 }
 
+/**
+ * Gives characters of a text box their own size, as a user does: the text
+ * edited, the characters selected, the size chosen, the editing ended
+ * (docs/adr/0070-character-sizes.md). The command also fits the box and
+ * stores its lines, as the exports read them.
+ */
+export async function sizeCharacters(
+  page: Page,
+  id: string,
+  index: number,
+  length: number,
+  size: number,
+): Promise<void> {
+  await page.evaluate(
+    ([elementId, at, n, value]) => {
+      const editor = (window as unknown as Dev).galatsaDev.editor() as DevEditor & {
+        editText(id: string): void;
+        textEdit: { end(): void };
+        services: { text: { select(index: number, length: number): void } };
+      };
+      editor.editText(elementId);
+      editor.services.text.select(at, n);
+      const done = editor.run("galatsa.text/set-style", {
+        ids: [elementId],
+        key: "fontSize",
+        value,
+      });
+      editor.textEdit.end();
+      if (!done.ok) throw new Error("the size was refused");
+    },
+    [id, index, length, size] as const,
+  );
+}
+
 /** Waits for two frames, so the canvas shows the last change. */
 export async function frames(page: Page): Promise<void> {
   await page.evaluate(
@@ -119,5 +153,81 @@ export async function frames(page: Page): Promise<void> {
       new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
       ),
+  );
+}
+
+/** How two screenshots differ, compared in the page. */
+export interface Difference {
+  /** Pixels darker than mid-grey in the first picture (the text). */
+  readonly ink: number;
+  /** Pixels that differ by more than a quarter of the range from every pixel around them in the other. */
+  readonly differing: number;
+  /** How far the text's centre of mass moved, in pixels. */
+  readonly shift: readonly [number, number];
+}
+
+/**
+ * How two screenshots of the same place differ (text-visual.spec.ts): the
+ * text's pixels, those that differ from every pixel around them in the
+ * other, and how far the text's centre of mass moved.
+ */
+export async function difference(page: Page, a: Buffer, b: Buffer): Promise<Difference> {
+  return page.evaluate(
+    async ([first, second]) => {
+      const load = async (base64: string): Promise<ImageData> => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${base64}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext("2d")!;
+        ctx.drawImage(image, 0, 0);
+        return ctx.getImageData(0, 0, canvas.width, canvas.height);
+      };
+      const A = await load(first!);
+      const B = await load(second!);
+      const light = (d: ImageData, x: number, y: number): number => {
+        const i = (y * d.width + x) * 4;
+        return (d.data[i]! + d.data[i + 1]! + d.data[i + 2]!) / 3;
+      };
+      let ink = 0;
+      let differing = 0;
+      const mass = [0, 0, 0, 0, 0, 0];
+      for (let y = 0; y < A.height; y++)
+        for (let x = 0; x < A.width; x++) {
+          const a = light(A, x, y);
+          const b = light(B, x, y);
+          if (a < 160) {
+            ink++;
+            mass[0]! += x;
+            mass[1]! += y;
+            mass[2]!++;
+          }
+          if (b < 160) {
+            mass[3]! += x;
+            mass[4]! += y;
+            mass[5]!++;
+          }
+          let nearest = 255;
+          for (let dy = -1; dy <= 1; dy++)
+            for (let dx = -1; dx <= 1; dx++) {
+              const nx = x + dx;
+              const ny = y + dy;
+              if (nx < 0 || ny < 0 || nx >= B.width || ny >= B.height) continue;
+              nearest = Math.min(nearest, Math.abs(a - light(B, nx, ny)));
+            }
+          if (nearest > 64) differing++;
+        }
+      return {
+        ink,
+        differing,
+        shift: [
+          mass[3]! / Math.max(1, mass[5]!) - mass[0]! / Math.max(1, mass[2]!),
+          mass[4]! / Math.max(1, mass[5]!) - mass[1]! / Math.max(1, mass[2]!),
+        ] as const,
+      };
+    },
+    [a.toString("base64"), b.toString("base64")] as const,
   );
 }

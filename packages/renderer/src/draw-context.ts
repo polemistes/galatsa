@@ -445,6 +445,19 @@ export class CanvasDrawContext implements DrawContext {
           Math.max(drawPx * UNDERLINE_THICKNESS, 1 / k),
         );
     };
+    // Each fragment in its own size: its paragraph's, or its characters'
+    // own (docs/adr/0070-character-sizes.md).
+    const drawSized = (f: LayoutFragment, line: Line): void => {
+      const px = f.fontSize * s;
+      if (px < BAR_BELOW_PX) {
+        // Too small to read beside larger text: a bar where it is.
+        if (f.x > view.x + view.w || f.x + f.width < view.x) return;
+        this.#drawFragmentBar(f, line, m, f.color ?? lineColor ?? layout.color);
+        return;
+      }
+      if (px !== sizedFor) sized(px);
+      draw(f, line);
+    };
     for (const line of layout.lines) {
       if (line.top > view.y + view.h || line.top + line.height < view.y) continue;
       const px = line.fontSize * s;
@@ -454,10 +467,22 @@ export class CanvasDrawContext implements DrawContext {
         this.#drawLineBar(line, m, line.color ?? layout.color);
         continue;
       }
-      if (px !== sizedFor) sized(px);
-      if (line.marker) draw(line.marker, line);
-      for (const f of line.fragments) draw(f, line);
+      if (line.marker) drawSized(line.marker, line);
+      for (const f of line.fragments) drawSized(f, line);
     }
+  }
+
+  /** A fragment too small to read, on a line that is not: a faint bar. */
+  #drawFragmentBar(f: LayoutFragment, line: Line, m: Matrix, color: string): void {
+    if (!(f.width > 0)) return;
+    const state = this.#env.state;
+    this.counters.textBars++;
+    state.fill(color);
+    state.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    const alpha = state.alpha;
+    state.setAlpha(alpha * 0.35);
+    state.ctx.fillRect(f.x, line.baseline - f.fontSize * 0.6, f.width, f.fontSize * 0.48);
+    state.setAlpha(alpha);
   }
 
   /** One line too small to read, among lines that are not: a faint bar. */

@@ -12,6 +12,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { WEB_PORT } from "./playwright.config.ts";
+import { sizeCharacters } from "./text-support.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
 
@@ -122,7 +123,7 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
     await run(page, "galatsa.basics/set-frame", { ids: [id], key: "fill", value: fill });
     frames.push(id);
   }
-  await run(page, "galatsa.text/insert", {
+  const greeting = (await run(page, "galatsa.text/insert", {
     x: 100,
     y: 100,
     w: 1400,
@@ -130,7 +131,9 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
     fontSize: 64,
     parent: frames[0],
     text: "Blåbærsyltetøy og καλημέρα",
-  });
+  })) as string;
+  // A word half as large again (docs/adr/0070-character-sizes.md).
+  await sizeCharacters(page, greeting, 18, 8, 96);
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as {
@@ -166,6 +169,8 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
     })
       .replace(/\s+/g, " ")
       .trim();
+  // The line with a word in its own size is found whole: the page is the
+  // canvas's picture, and the text to search one run per line (0038).
   expect(text(2)).toContain("Blåbærsyltetøy og καλημέρα");
   expect(text(2)).toContain("Husk å si hei på gresk: γειά σου");
   expect(text(1)).toMatch(/1[\s\S]*2[\s\S]*3/);

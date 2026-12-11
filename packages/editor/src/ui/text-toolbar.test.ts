@@ -137,7 +137,7 @@ describe("the toolbar over the text being edited", () => {
     expect(textToolbarGeometry(editor)).toBeNull();
   });
 
-  it("a field changes the whole box, as one undo step, and the editing goes on", () => {
+  it("a field changes the whole box, as one undo step, and the editing goes on (not the size)", () => {
     const { editor, text, data, field } = setup();
     const id = text("Hello world");
     editor.editText(id);
@@ -147,18 +147,64 @@ describe("the toolbar over the text being edited", () => {
     expect(data(id, "style")).toBe("title");
     expect(field("style").value).toBe("title");
     expect(changeField(editor, field("fontFamily"), "serif").ok).toBe(true);
-    expect(changeField(editor, field("fontSize"), 48).ok).toBe(true);
     expect(changeField(editor, field("align"), "center").ok).toBe(true);
-    expect([data(id, "fontFamily"), data(id, "fontSize"), data(id, "align")]).toEqual([
-      "serif",
-      48,
-      "center",
-    ]);
-    expect(editor.undo.undoStack.length).toBe(steps + 4);
+    expect([data(id, "fontFamily"), data(id, "align")]).toEqual(["serif", "center"]);
+    expect(editor.undo.undoStack.length).toBe(steps + 3);
     expect(editor.textEdit.id).toBe(id);
     // A value that is not the field's is refused, and nothing changes.
     expect(changeField(editor, field("fontSize"), 0).ok).toBe(false);
-    expect(data(id, "fontSize")).toBe(48);
+    expect(data(id, "fontSize")).toBeUndefined();
+  });
+
+  it("the size is the selected characters', exactly; with a caret, what is typed next", () => {
+    // docs/adr/0070-character-sizes.md
+    const { editor, text, data, delta, field } = setup();
+    const id = text("Title words\nBody\n", { style: "body" });
+    editor.editText(id);
+    // A heading paragraph (64) and body text (24).
+    editor.services.text.select(0, 1);
+    expect(changeField(editor, field("style"), "title").ok).toBe(true);
+    editor.services.text.select(6, 5);
+    expect(field("fontSize")).toMatchObject({ value: 64, mixed: false });
+    const steps = editor.undo.undoStack.length;
+    expect(changeField(editor, field("fontSize"), 32).ok).toBe(true);
+    expect(editor.undo.undoStack.length).toBe(steps + 1);
+    expect(delta(id)).toEqual([
+      { insert: "Title " },
+      { insert: "words", attributes: { size: 0.5 } },
+      { insert: "\n", attributes: { style: "title" } },
+      { insert: "Body\n" },
+    ]);
+    expect(field("fontSize")).toMatchObject({ value: 32, mixed: false });
+    // The box keeps no size of its own.
+    expect(data(id, "fontSize")).toBeUndefined();
+    // Across the heading and the body: mixed, and then one size for all.
+    editor.services.text.select(0, 16);
+    expect(field("fontSize").mixed).toBe(true);
+    expect(changeField(editor, field("fontSize"), 24).ok).toBe(true);
+    expect(delta(id)).toEqual([
+      { insert: "Title words", attributes: { size: 0.375 } },
+      { insert: "\n", attributes: { style: "title" } },
+      { insert: "Body\n" },
+    ]);
+    expect(field("fontSize")).toMatchObject({ value: 24, mixed: false });
+    // The same again is not offered.
+    expect(changeField(editor, field("fontSize"), 24).ok).toBe(false);
+    editor.undo.undo();
+    expect(delta(id)[1]).toEqual({ insert: "words", attributes: { size: 0.5 } });
+    // With only a caret: nothing changes now, and the field shows what
+    // will be typed.
+    editor.services.text.select(16, 0);
+    const before = editor.undo.undoStack.length;
+    expect(changeField(editor, field("fontSize"), 40).ok).toBe(true);
+    expect(editor.undo.undoStack.length).toBe(before);
+    expect(delta(id)).toHaveLength(4);
+    expect(field("fontSize").value).toBe(40);
+    expect(editor.services.text.current()!.pending).toEqual({ size: 40 / 24 });
+    // Moving the caret drops it.
+    editor.services.text.select(15, 0);
+    expect(editor.services.text.current()!.pending).toBeUndefined();
+    expect(field("fontSize").value).toBe(24);
   });
 
   it("a colour is the selected characters' alone, and the box's with only a caret", () => {

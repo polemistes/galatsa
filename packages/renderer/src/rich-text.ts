@@ -11,7 +11,10 @@
 // - On characters: `bold` and `italic` (true; or false, regular or upright in
 //   a bold or italic style), `underline: true`, `color: "<css colour>"`,
 //   `link: {url} | {stop}` (docs/adr/0057; read with core's `readLink`, so
-//   only http, https and mailto addresses are links).
+//   only http, https and mailto addresses are links), and `size: <factor>`,
+//   the characters' size as a factor of their paragraph's size (its style's
+//   size, docs/adr/0070-character-sizes.md): a number from MIN_SIZE_FACTOR
+//   to MAX_SIZE_FACTOR, anything else read as none.
 // - On a paragraph's terminating "\n": `list: "bullet" | "ordered"`, and
 //   `style: "<name>"`, the paragraph's own style, which the text's style
 //   lists in its `paragraphs` (docs/adr/0057).
@@ -41,6 +44,11 @@ export interface TextRun {
   readonly underline: boolean;
   /** Where the characters link to (docs/adr/0057), or null. */
   readonly link: Link | null;
+  /**
+   * The characters' size as a factor of their paragraph's size, or null for
+   * the paragraph's own (docs/adr/0070-character-sizes.md).
+   */
+  readonly size: number | null;
 }
 
 export interface Paragraph {
@@ -67,6 +75,23 @@ export interface RichText {
 /** Attributes that belong to a paragraph (on its "\n"), not to characters. */
 export const PARAGRAPH_ATTRIBUTES: readonly string[] = ["list", "style"];
 
+/**
+ * The range of a character's size factor (`size`): wider than any size the
+ * size field can give a text of any style, within the precision budget.
+ */
+export const MIN_SIZE_FACTOR = 2 ** -20;
+export const MAX_SIZE_FACTOR = 2 ** 20;
+
+/** Whether a value is a size factor the renderer reads. */
+export function isSizeFactor(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= MIN_SIZE_FACTOR &&
+    value <= MAX_SIZE_FACTOR
+  );
+}
+
 /** Width of the list indent, in em. */
 export const LIST_INDENT_EM = 1.5;
 /** Space between a list marker and the text, in em. */
@@ -84,6 +109,7 @@ function flag(value: unknown): boolean | null {
 
 function runStyle(attributes: Attributes | undefined): Omit<TextRun, "text"> {
   const color = attributes?.["color"];
+  const size = attributes?.["size"];
   return {
     bold: flag(attributes?.["bold"]),
     italic: flag(attributes?.["italic"]),
@@ -91,6 +117,7 @@ function runStyle(attributes: Attributes | undefined): Omit<TextRun, "text"> {
       typeof color === "string" && color.length > 0 && color.length <= 64 ? color : null,
     underline: attributes?.["underline"] === true,
     link: readLink(attributes?.["link"]),
+    size: isSizeFactor(size) ? size : null,
   };
 }
 
@@ -164,6 +191,7 @@ export function parseRichText(content: TextContent): RichText {
       last.italic === style.italic &&
       last.color === style.color &&
       last.underline === style.underline &&
+      last.size === style.size &&
       sameLink(last.link, style.link)
     )
       runs[runs.length - 1] = { ...last, text: last.text + text };
@@ -287,4 +315,38 @@ export function lineText(paragraph: Paragraph, start: number, end: number): stri
     if (to > from) out += run.text.slice(from - runStart, to - runStart);
   }
   return out;
+}
+
+/** Whether any run of a paragraph has a size of its own. */
+export function hasSizedRuns(paragraph: Paragraph): boolean {
+  return paragraph.runs.some((run) => run.size !== null);
+}
+
+/** The size a run is drawn at, in the units of its paragraph's size `size`. */
+export function runSize(size: number, run: TextRun): number {
+  return run.size === null ? size : size * run.size;
+}
+
+/**
+ * The largest size of the characters of the line of `paragraph` from content
+ * index `start` to `end`, spaces included, in the units of the paragraph's
+ * size `size`; the paragraph's size where the line has no characters. A
+ * line is as tall as its largest characters need
+ * (docs/adr/0070-character-sizes.md).
+ */
+export function lineSize(
+  paragraph: Paragraph,
+  size: number,
+  start: number,
+  end: number,
+): number {
+  let largest = 0;
+  let at = paragraph.start;
+  for (const run of paragraph.runs) {
+    const runStart = at;
+    at += run.text.length;
+    if (Math.min(end, at) > Math.max(start, runStart))
+      largest = Math.max(largest, runSize(size, run));
+  }
+  return largest > 0 ? largest : size;
 }
