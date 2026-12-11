@@ -86,6 +86,14 @@ import {
 } from "./styles.ts";
 import { textTool } from "./tool.ts";
 import {
+  editedSize,
+  factorFor,
+  mixedSizes,
+  paragraphSizeAt,
+  sameSize,
+  selectedSizes,
+} from "./sizes.ts";
+import {
   ADD_FONTS,
   FONT_FILE_ACCEPT,
   fontImporter,
@@ -132,6 +140,18 @@ import {
 } from "./view.ts";
 
 export * from "./view.ts";
+export {
+  caretSize,
+  editedSize,
+  factorFor,
+  isSizeFactor,
+  MAX_SIZE_FACTOR,
+  MIN_SIZE_FACTOR,
+  mixedSizes,
+  paragraphSizeAt,
+  selectedSizes,
+  shownSize,
+} from "./sizes.ts";
 export {
   choosableStyles,
   chosenStyle,
@@ -197,7 +217,7 @@ export const STYLES_PANEL: ContributionId = `${TEXT_EXTENSION}/styles`;
 /** Width of new text, in font sizes. */
 export const NEW_TEXT_WIDTH = 12;
 /** The character attributes "Reset to the style" takes away. */
-const CHAR_STYLE_ATTRIBUTES = ["bold", "italic", "underline", "color"] as const;
+const CHAR_STYLE_ATTRIBUTES = ["bold", "italic", "underline", "color", "size"] as const;
 
 // ---------------------------------------------------------------------------
 // Reading texts and styles
@@ -412,6 +432,17 @@ export const textEditing = defineElementEditing(textView, {
       // Over the text while it is edited (docs/adr/0052): all but bold and
       // italic, which are buttons there, for the selected characters.
       ...(key === "bold" || key === "italic" ? {} : { textToolbar: true }),
+      // The size is the selected characters', or what is typed next at the
+      // caret, and only while the text is edited: the users decided that a
+      // text's size is not set from outside the box
+      // (docs/adr/next-character-sizes.md).
+      ...(key === "fontSize"
+        ? {
+            whileEditing: true,
+            textValue: (m: TextModel, state: TextEditingState) => editedSize(m, state),
+            textMixed: (m: TextModel, state: TextEditingState) => mixedSizes(m, state),
+          }
+        : {}),
     })),
   ],
   // The height follows the lines, as they are laid out now (docs/adr/0023),
@@ -975,6 +1006,8 @@ function fieldWrites(
   change: FieldChange,
 ): Map<ElementId, Record<string, Json>> | undefined {
   const { key, value } = change;
+  // A size is the edited text's characters' (`sizeTarget`), never a whole box's.
+  if (key === "fontSize") return undefined;
   if (key === "style") {
     if (!isChoosableStyle(documentSettings(ctx), value)) return undefined;
   } else if (!isLookKey(key) || !isLookValue(key, value)) return undefined;
@@ -1023,6 +1056,72 @@ function colorTarget(ctx: CommandContext, change: FieldChange): Target | null {
     whole: false,
   };
   return hasChars(target) ? target : null;
+}
+
+/**
+ * Where a size chosen for the text being edited goes
+ * (docs/adr/next-character-sizes.md): the selected characters, each of
+ * which gets exactly that size (its factor worked out from its own
+ * paragraph's size); or, with only a caret, what is typed next there. Only
+ * while that text is edited and the field is for it alone; undefined
+ * otherwise, and where the size is not one a character can have there.
+ */
+type SizeTarget =
+  | {
+      readonly kind: "chars";
+      readonly id: ElementId;
+      readonly text: Y.Text;
+      /** The ranges to format, each with its factor (null: the paragraph's size). */
+      readonly ranges: readonly {
+        readonly index: number;
+        readonly length: number;
+        readonly factor: number | null;
+      }[];
+      /** Whether every selected character has the size already. */
+      readonly done: boolean;
+    }
+  | {
+      readonly kind: "caret";
+      readonly factor: number | null;
+      /** Whether what is typed there would get the size already. */
+      readonly done: boolean;
+    };
+
+function sizeTarget(ctx: CommandContext, change: FieldChange): SizeTarget | undefined {
+  if (change.key !== "fontSize" || change.ids.length !== 1) return undefined;
+  if (!isLookValue("fontSize", change.value)) return undefined;
+  const size = change.value as number;
+  const state = ctx.services.text.current();
+  if (state === null || state.id !== change.ids[0]) return undefined;
+  if (state.part !== undefined || state.key !== "text") return undefined;
+  if (!allEditableText(ctx, change.ids)) return undefined;
+  const text = sharedText(ctx, state.id, state.key);
+  if (text === null) return undefined;
+  const model = modelOf(ctx, state.id);
+  if (state.length > 0) {
+    const sizes = selectedSizes(model, state.index, state.length);
+    if (sizes.length === 0) return undefined;
+    const plain = text.toString();
+    const ranges: { index: number; length: number; factor: number | null }[] = [];
+    for (const p of paragraphsIn(plain, state.index, state.length)) {
+      const from = Math.max(p.start, state.index);
+      const to = Math.min(p.end, state.index + state.length);
+      if (to <= from) continue;
+      const factor = factorFor(size, paragraphSizeAt(model, from));
+      if (factor === undefined) return undefined;
+      ranges.push({ index: from, length: to - from, factor });
+    }
+    return {
+      kind: "chars",
+      id: state.id,
+      text,
+      ranges,
+      done: sizes.every((s) => sameSize(s, size)),
+    };
+  }
+  const factor = factorFor(size, paragraphSizeAt(model, state.index));
+  if (factor === undefined) return undefined;
+  return { kind: "caret", factor, done: sameSize(editedSize(model, state), size) };
 }
 
 /**
@@ -1119,6 +1218,10 @@ const setStyle = defineCommand<unknown, void>({
   enabled(ctx, args) {
     const change = readFieldChange(args);
     if (change === undefined) return false;
+    if (change.key === "fontSize") {
+      const target = sizeTarget(ctx, change);
+      return target !== undefined && !target.done;
+    }
     const chars = colorTarget(ctx, change);
     if (chars !== null)
       return (
@@ -1144,6 +1247,22 @@ const setStyle = defineCommand<unknown, void>({
   },
   execute(ctx, args) {
     const change = readFieldChange(args)!;
+    if (change.key === "fontSize") {
+      const target = sizeTarget(ctx, change)!;
+      if (target.kind === "caret") {
+        // Nothing is written now: the characters typed next carry it, in
+        // the typing's undo step (docs/adr/next-character-sizes.md).
+        ctx.services.text.pend({ size: target.factor });
+        return;
+      }
+      edit(ctx.doc, () => {
+        for (const r of target.ranges)
+          formatChars(target.text, r.index, r.length, { size: r.factor });
+        // The lines and the height follow the new sizes, in this step.
+        fitHeights(ctx, [target.id]);
+      });
+      return;
+    }
     const paragraphs = paragraphTarget(ctx, change);
     if (paragraphs !== null) {
       const want = paragraphWant(ctx, paragraphs, change.value as StyleId);
@@ -1220,6 +1339,7 @@ const resetToStyle = defineCommand<{ readonly ids: readonly ElementId[] }, void>
             italic: null,
             underline: null,
             color: null,
+            size: null,
           });
       }
       fitHeights(ctx, ids);

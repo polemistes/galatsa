@@ -238,7 +238,7 @@ describe("links on whole elements", () => {
     expect(refs(a)).toEqual([end]);
     expect(read("stop")).toBe(end);
     // An edit of the data keeps the link's stop among the references.
-    must(TEXT_COMMANDS.setStyle, { ids: [a], key: "fontSize", value: 30 });
+    must(TEXT_COMMANDS.setStyle, { ids: [a], key: "fontFamily", value: "serif" });
     expect(refs(a)).toEqual([end]);
     // An address in place of the stop: the stop leaves the references.
     setLink("url", "https://example.com");

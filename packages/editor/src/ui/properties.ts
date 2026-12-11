@@ -269,8 +269,14 @@ function readField(
   try {
     if (field.applies !== undefined && !models.every((m) => field.applies!(m)))
       return null;
+    // Only for the text being edited (docs/adr/next-character-sizes.md).
+    if (field.whileEditing === true && (text === null || models.length !== 1))
+      return null;
     if (text !== null && field.textValue !== undefined && models.length === 1)
-      return { value: field.textValue(models[0], text), mixed: false };
+      return {
+        value: field.textValue(models[0], text),
+        mixed: field.textMixed?.(models[0], text) ?? false,
+      };
     const values = models.map((m) => field.get(m));
     const first = values[0] ?? null;
     return { value: first, mixed: values.some((v) => !same(v, first)) };

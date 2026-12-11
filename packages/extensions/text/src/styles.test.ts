@@ -332,12 +332,13 @@ describe("what a text sets itself", () => {
 
   it("is reset to the style as one undo step: the box's keys and the characters' formatting", () => {
     const { insert, must, run, model, doc, undo } = setup();
-    const id = insert({ text: "one two" });
-    must(TEXT_COMMANDS.setStyle, { ids: [id], key: "fontSize", value: 50 });
+    // A size of its own, from an import (the size field sets characters'
+    // sizes only: docs/adr/next-character-sizes.md).
+    const id = insert({ text: "one two", fontSize: 50 });
     must(TEXT_COMMANDS.setStyle, { ids: [id], key: "italic", value: true });
     const text = dataMap(doc, id).get("text") as Y.Text;
     edit(doc, () => {
-      text.format(0, 3, { bold: true, color: "#ff0000" });
+      text.format(0, 3, { bold: true, color: "#ff0000", size: 2 });
       text.format(7, 1, { list: "bullet" });
     });
     const steps = undo.undoStack.length;
@@ -356,15 +357,14 @@ describe("what a text sets itself", () => {
     expect(model(id).fontSize).toBe(50);
     expect(text.toDelta()[0]).toEqual({
       insert: "one",
-      attributes: { bold: true, color: "#ff0000" },
+      attributes: { bold: true, color: "#ff0000", size: 2 },
     });
   });
 
   it("updates the style with a size it can hold, from a text made far zoomed in", () => {
     const { insert, must, doc, model } = setup();
-    const tiny = insert({ style: "title", scale: 2 ** -40 });
+    const tiny = insert({ style: "title", scale: 2 ** -40, fontSize: 1000 });
     const other = insert({ style: "title" });
-    must(TEXT_COMMANDS.setStyle, { ids: [tiny], key: "fontSize", value: 1000 });
     must(TEXT_COMMANDS.updateStyle, { ids: [tiny] });
     expect(roots(doc).settings.get(styleSetting("title", "fontSize"))).toBe(MAX_SIZE);
     expect(model(other).fontSize).toBe(MAX_SIZE);
@@ -372,10 +372,9 @@ describe("what a text sets itself", () => {
 
   it("updates the style it uses: every text of the style changes, as one undo step", () => {
     const { insert, must, run, model, doc, undo, height } = setup();
-    const source = insert({ style: "title", scale: 0.5 });
+    const source = insert({ style: "title", scale: 0.5, fontSize: 20 });
     const other = insert({ style: "title" });
     const own = insert({ style: "title", color: "#ff0000" });
-    must(TEXT_COMMANDS.setStyle, { ids: [source], key: "fontSize", value: 20 });
     must(TEXT_COMMANDS.setStyle, { ids: [source], key: "color", value: "#123456" });
     // Nothing set on it: nothing to update the style with.
     expect(run(TEXT_COMMANDS.updateStyle, { ids: [other] }).ok).toBe(false);

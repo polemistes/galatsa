@@ -121,6 +121,18 @@ export interface FieldDefinition<S> {
    */
   textValue?(source: S, text: TextEditingState): Json;
   /**
+   * Since next. With `textValue`: whether the selected text has several
+   * values (characters of several sizes), shown as a mixed state, as for
+   * elements whose values differ.
+   */
+  textMixed?(source: S, text: TextEditingState): boolean;
+  /**
+   * Since next. Offered only while the element's text is edited in place
+   * and the field is for it alone (the size of a text's characters,
+   * docs/adr/next-character-sizes.md): not for elements selected as wholes.
+   */
+  readonly whileEditing?: boolean;
+  /**
    * Whether the field applies to this source (since 1.4). An element type with
    * several variants (the shape type's kinds) lists every field once and says
    * here which elements each one is for: corner rounding only for kinds with

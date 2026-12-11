@@ -134,6 +134,13 @@ export interface TextEditingState {
   /** Start of the selection (the caret when `length` is 0), in characters. */
   readonly index: number;
   readonly length: number;
+  /**
+   * Since next. Character attributes the next characters typed at the caret
+   * get (`TextEditingService.pend`), where the caret has not moved since
+   * they were given: a size chosen with only a caret
+   * (docs/adr/next-character-sizes.md).
+   */
+  readonly pending?: { readonly [attribute: string]: Json };
 }
 
 export interface TextEditingService {
@@ -141,6 +148,16 @@ export interface TextEditingService {
   current(): TextEditingState | null;
   /** Moves the caret or the selection in the text being edited. */
   select(index: number, length: number): void;
+  /**
+   * Since next. Gives the next characters typed at the caret of the text
+   * being edited these character attributes, over those they take from the
+   * character before them (null takes one off), writing nothing now. They
+   * are dropped when the caret moves, characters are selected, or editing
+   * ends; after typing, the typed characters carry them, and characters
+   * typed after those take them from there. Null drops them. Nothing where
+   * no text is edited or characters are selected.
+   */
+  pend(attributes: { readonly [attribute: string]: Json } | null): void;
   /**
    * How tall text is when laid out in `style` at `width` (world units), as
    * the renderer lays it out (docs/adr/0011): what a command that changes

@@ -307,6 +307,52 @@ describe("editing in place", () => {
     expect(editor.undo.trackedOrigins.has(TEXT_ORIGIN)).toBe(true);
   });
 
+  it("gives what is typed after a size chosen at the caret that size, in the typing's step", () => {
+    // docs/adr/next-character-sizes.md
+    const { editor, session, ytext, click } = setup();
+    const id = click(100, 100);
+    const s = session();
+    s.type("ab");
+    const steps = editor.undo.undoStack.length;
+    expect(
+      editor.run(TEXT_COMMANDS.setStyle, { ids: [id], key: "fontSize", value: 48 }).ok,
+    ).toBe(true);
+    // Nothing is written yet.
+    expect(editor.undo.undoStack.length).toBe(steps);
+    expect(ytext(id).toDelta()).toEqual([{ insert: "ab\n" }]);
+    s.type("c");
+    s.type("d");
+    expect(ytext(id).toDelta()).toEqual([
+      { insert: "ab" },
+      { insert: "cd", attributes: { size: 2 } },
+      { insert: "\n" },
+    ]);
+    // Moving the caret drops a size not yet typed.
+    expect(
+      editor.run(TEXT_COMMANDS.setStyle, { ids: [id], key: "fontSize", value: 12 }).ok,
+    ).toBe(true);
+    s.select({ index: 1, length: 0 });
+    s.options.onSelection?.({ index: 1, length: 0 });
+    s.type("x");
+    expect(ytext(id).toDelta()[0]).toEqual({ insert: "axb" });
+    // Back to the paragraph's size at a caret after sized text: no attribute.
+    s.select({ index: 5, length: 0 });
+    expect(
+      editor.run(TEXT_COMMANDS.setStyle, { ids: [id], key: "fontSize", value: 24 }).ok,
+    ).toBe(true);
+    const typing = editor.undo.undoStack.length;
+    s.type("e");
+    expect(ytext(id).toDelta()).toEqual([
+      { insert: "axb" },
+      { insert: "cd", attributes: { size: 2 } },
+      { insert: "e\n" },
+    ]);
+    // Undo takes back the typing (here each transaction is a step: the
+    // capture time is 0); the size was never a step of its own.
+    while (editor.undo.undoStack.length > typing) editor.undo.undo();
+    expect(ytext(id).toString()).toBe("axbcd\n");
+  });
+
   it("runs the type's own shortcuts and undo while editing, and leaves the rest to the element", () => {
     const { editor, session, ytext, click } = setup();
     const id = click(100, 100);
@@ -468,7 +514,8 @@ describe("editing in place", () => {
     expect(s.sel).toEqual({ index: 4, length: 0 });
     const targets = s.targets;
     expect(
-      editor.run(TEXT_COMMANDS.setStyle, { ids: [id], key: "fontSize", value: 40 }).ok,
+      editor.run(TEXT_COMMANDS.setStyle, { ids: [id], key: "fontFamily", value: "serif" })
+        .ok,
     ).toBe(true);
     expect(s.targets).toBe(targets + 1);
     // The element going away ends the editing.
