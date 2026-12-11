@@ -655,10 +655,12 @@ export class TextEditController {
     // that follows it).
     if (change.step) this.#host.undo.stopCapturing();
     // Typed where attributes were given for it: the characters get them.
-    const pending = this.#pending(active);
+    // The edit's own place is compared, not the caret, which the browser
+    // may already have moved past what was typed.
+    const p = active.pending;
     const typed =
-      pending !== null && change.length === 0 && change.index === active.pending?.at
-        ? pending
+      p !== null && change.length === 0 && change.index === p.at
+        ? p.attributes
         : undefined;
     active.pending = null;
     edit(

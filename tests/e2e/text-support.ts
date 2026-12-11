@@ -112,6 +112,28 @@ export async function delta(page: Page, id: string): Promise<unknown[]> {
   }, id);
 }
 
+/**
+ * Gives characters of a text box attributes, as another user's change would:
+ * `size` 1.5 makes them half as large again as their paragraph
+ * (docs/adr/next-character-sizes.md).
+ */
+export async function formatText(
+  page: Page,
+  id: string,
+  index: number,
+  length: number,
+  attributes: Record<string, unknown>,
+): Promise<void> {
+  await page.evaluate(
+    ([elementId, at, n, a]) => {
+      const editor = (window as unknown as Dev).galatsaDev.editor() as DevEditor;
+      const text = editor.doc.getMap("elements").get(elementId).get("data").get("text");
+      editor.doc.transact(() => text.format(at, n, a));
+    },
+    [id, index, length, attributes] as const,
+  );
+}
+
 /** Waits for two frames, so the canvas shows the last change. */
 export async function frames(page: Page): Promise<void> {
   await page.evaluate(

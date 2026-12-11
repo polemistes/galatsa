@@ -23,6 +23,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { WEB_PORT } from "./playwright.config.ts";
+import { formatText } from "./text-support.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
 
@@ -274,7 +275,7 @@ async function scene(page: Page): Promise<void> {
   });
   // In serif italic and Greek, which nothing has drawn yet: the export
   // must wait for the font.
-  await run(page, "galatsa.text/insert", {
+  const greeting = (await run(page, "galatsa.text/insert", {
     x: 120,
     y: 160,
     w: 700,
@@ -284,7 +285,9 @@ async function scene(page: Page): Promise<void> {
     italic: true,
     parent: frame,
     text: "Καλημέρα, Galatsa",
-  });
+  })) as string;
+  // A word half as large again (docs/adr/next-character-sizes.md).
+  await formatText(page, greeting, 10, 7, { size: 1.5 });
   // A stroke of a pen with pressure (docs/adr/0062): the export draws the
   // same band the presentation does.
   await run(page, "galatsa.freehand/insert", {
