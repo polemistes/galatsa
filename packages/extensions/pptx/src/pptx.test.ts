@@ -553,7 +553,10 @@ describe("the PowerPoint importer", () => {
     expect(box!.data["fontSize"]).toBeCloseTo(12 * 12700 * SCALE, 6);
     expect(readFragment(JSON.parse(JSON.stringify(fragment))).problems).toEqual([]);
     expect(keys(notices)).toContain("notice.levels");
-    expect(keys(notices)).toContain("notice.sizes");
+    // Runs of another size than the box's keep theirs, as a factor of it
+    // (docs/adr/next-character-sizes.md): the second level is 24 pt in 28.
+    expect(delta).toContainEqual({ insert: "Nivå to", attributes: { size: 24 / 28 } });
+    expect(keys(notices)).not.toContain("notice.sizes");
     expect(
       notices.find((n) => n.message === "galatsa.pptx:notice.fonts-sans")?.values,
     ).toEqual({ name: "Foredrag.pptx", fonts: "Calibri, Calibri Light" });

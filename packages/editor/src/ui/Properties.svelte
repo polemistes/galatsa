@@ -112,7 +112,13 @@
       colorDrag.commit(field, value);
       return true;
     }
-    return changeField(editor, field, value).ok;
+    const ok = changeField(editor, field, value).ok;
+    // A field of the text being edited (its characters' size, which with
+    // only a caret is for what is typed next): the keyboard back to the
+    // text, where the caret was (docs/adr/next-character-sizes.md).
+    if (field.whileEditing === true && editor.textEdit.id !== null)
+      editor.textEdit.focus();
+    return ok;
   }
 </script>
 

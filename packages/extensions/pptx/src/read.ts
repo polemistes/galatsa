@@ -34,6 +34,7 @@ import { IMAGE_TYPE, imageView } from "@galatsa/extension-image/view";
 import { baseName, pagePlaces, pageScale } from "@galatsa/extension-pdf/layout";
 import {
   DEFAULT_STYLES,
+  isSizeFactor,
   LINE_HEIGHT,
   newTextData,
   TEXT_TYPE,
@@ -194,8 +195,9 @@ function textNode(
   const style: BuiltInStyle =
     item.role === "title" ? "title" : item.role === "subtitle" ? "subtitle" : "body";
   const base = DEFAULT_STYLES[style];
+  // The size most of the text has is the box's; runs of other sizes keep
+  // theirs as a factor of it (docs/adr/next-character-sizes.md).
   const sizePt = mostCommon(runs, (r) => r.size) ?? 18;
-  if (runs.some((r) => Math.abs(r.size - sizePt) > sizePt * 0.01)) findings.sizes++;
   const fontSize = sizePt * EMU_PER_POINT * scale;
   if (!(fontSize > 0) || !Number.isFinite(fontSize)) return null;
   const fontNameUsed = mostCommon(runs, (r) => r.font ?? "");
@@ -218,9 +220,10 @@ function textNode(
   const align = [...alignCounts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "left";
 
   // The text, with what each run sets over the box as attributes.
-  const delta: { insert: string; attributes?: Record<string, string | boolean> }[] = [];
+  type Attributes = Record<string, string | boolean | number>;
+  const delta: { insert: string; attributes?: Attributes }[] = [];
   // Runs with the same attributes are one run, as the text keeps them.
-  const push = (insert: string, attributes?: Record<string, string | boolean>): void => {
+  const push = (insert: string, attributes?: Attributes): void => {
     const last = delta.at(-1);
     if (
       last !== undefined &&
@@ -247,10 +250,13 @@ function textNode(
         end();
         continue;
       }
-      const attributes: Record<string, string | boolean> = {};
+      const attributes: Attributes = {};
       if (run.bold !== bold) attributes["bold"] = run.bold;
       if (run.italic !== italic) attributes["italic"] = run.italic;
       if (run.color !== color) attributes["color"] = run.color;
+      const factor = run.size / sizePt;
+      if (Math.abs(factor - 1) > 1e-9 && isSizeFactor(factor))
+        attributes["size"] = factor;
       push(run.text, Object.keys(attributes).length > 0 ? attributes : undefined);
     }
     end();

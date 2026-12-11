@@ -44,6 +44,8 @@ export interface PropertyField {
   readonly section?: Label;
   /** Also shown over the element's text while it is edited (`FieldDefinition.textToolbar`). */
   readonly textToolbar?: boolean;
+  /** Only for the text being edited (`FieldDefinition.whileEditing`): a text's size. */
+  readonly whileEditing?: boolean;
 }
 
 export interface PropertySection {
@@ -204,6 +206,7 @@ function describe(field: FieldDefinition<unknown>, ctx: { readonly doc: Editor["
     command: field.command,
     ...(field.section !== undefined ? { section: field.section } : {}),
     ...(field.textToolbar === true ? { textToolbar: true } : {}),
+    ...(field.whileEditing === true ? { whileEditing: true } : {}),
   };
 }
 
