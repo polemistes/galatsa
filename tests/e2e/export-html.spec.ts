@@ -20,7 +20,7 @@ import { expect, test, type Browser, type Page, type TestInfo } from "@playwrigh
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { WEB_PORT } from "./playwright.config.ts";
-import { formatText } from "./text-support.ts";
+import { sizeCharacters } from "./text-support.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
 
@@ -155,7 +155,7 @@ async function presentation(page: Page): Promise<void> {
     text: "Blåbærsyltetøy og καλημέρα",
   })) as string;
   // A word half as large again (docs/adr/next-character-sizes.md).
-  await formatText(page, greeting, 18, 8, { size: 1.5 });
+  await sizeCharacters(page, greeting, 18, 8, 96);
   const box = (await run(page, "galatsa.shape/insert", {
     kind: "rect",
     x: 500,

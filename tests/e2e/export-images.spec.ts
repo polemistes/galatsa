@@ -23,7 +23,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
 import { WEB_PORT } from "./playwright.config.ts";
-import { formatText } from "./text-support.ts";
+import { sizeCharacters } from "./text-support.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
 
@@ -287,7 +287,7 @@ async function scene(page: Page): Promise<void> {
     text: "Καλημέρα, Galatsa",
   })) as string;
   // A word half as large again (docs/adr/next-character-sizes.md).
-  await formatText(page, greeting, 10, 7, { size: 1.5 });
+  await sizeCharacters(page, greeting, 10, 7, 96);
   // A stroke of a pen with pressure (docs/adr/0062): the export draws the
   // same band the presentation does.
   await run(page, "galatsa.freehand/insert", {

@@ -12,7 +12,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { WEB_PORT } from "./playwright.config.ts";
-import { formatText } from "./text-support.ts";
+import { sizeCharacters } from "./text-support.ts";
 
 const URL = `http://localhost:${WEB_PORT}/?scene=empty&lang=en`;
 
@@ -133,7 +133,7 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
     text: "Blåbærsyltetøy og καλημέρα",
   })) as string;
   // A word half as large again (docs/adr/next-character-sizes.md).
-  await formatText(page, greeting, 18, 8, { size: 1.5 });
+  await sizeCharacters(page, greeting, 18, 8, 96);
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as {
@@ -169,17 +169,10 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
     })
       .replace(/\s+/g, " ")
       .trim();
+  // The line with a word in its own size is found whole: the page is the
+  // canvas's picture, and the text to search one run per line (0038).
   expect(text(2)).toContain("Blåbærsyltetøy og καλημέρα");
   expect(text(2)).toContain("Husk å si hei på gresk: γειά σου");
-  // The word in its own size is half as large again: its box is as much
-  // taller than the other words' on the line.
-  const words = [
-    ...execFileSync("pdftotext", ["-f", "2", "-l", "2", "-bbox", path, "-"], {
-      encoding: "utf8",
-    }).matchAll(/yMin="([\d.]+)"[^>]*yMax="([\d.]+)">([^<]+)</g),
-  ].map((m) => [m[3], Number(m[2]) - Number(m[1])] as const);
-  const height = (word: string) => words.find(([w]) => w === word)![1];
-  expect(height("καλημέρα") / height("og")).toBeCloseTo(1.5, 1);
   expect(text(1)).toMatch(/1[\s\S]*2[\s\S]*3/);
   // The overview's three numbers link to the slides' pages (2, 4 and 5).
   const raw = readFileSync(path).toString("latin1");

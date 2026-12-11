@@ -113,24 +113,36 @@ export async function delta(page: Page, id: string): Promise<unknown[]> {
 }
 
 /**
- * Gives characters of a text box attributes, as another user's change would:
- * `size` 1.5 makes them half as large again as their paragraph
- * (docs/adr/next-character-sizes.md).
+ * Gives characters of a text box their own size, as a user does: the text
+ * edited, the characters selected, the size chosen, the editing ended
+ * (docs/adr/next-character-sizes.md). The command also fits the box and
+ * stores its lines, as the exports read them.
  */
-export async function formatText(
+export async function sizeCharacters(
   page: Page,
   id: string,
   index: number,
   length: number,
-  attributes: Record<string, unknown>,
+  size: number,
 ): Promise<void> {
   await page.evaluate(
-    ([elementId, at, n, a]) => {
-      const editor = (window as unknown as Dev).galatsaDev.editor() as DevEditor;
-      const text = editor.doc.getMap("elements").get(elementId).get("data").get("text");
-      editor.doc.transact(() => text.format(at, n, a));
+    ([elementId, at, n, value]) => {
+      const editor = (window as unknown as Dev).galatsaDev.editor() as DevEditor & {
+        editText(id: string): void;
+        textEdit: { end(): void };
+        services: { text: { select(index: number, length: number): void } };
+      };
+      editor.editText(elementId);
+      editor.services.text.select(at, n);
+      const done = editor.run("galatsa.text/set-style", {
+        ids: [elementId],
+        key: "fontSize",
+        value,
+      });
+      editor.textEdit.end();
+      if (!done.ok) throw new Error("the size was refused");
     },
-    [id, index, length, attributes] as const,
+    [id, index, length, size] as const,
   );
 }
 
