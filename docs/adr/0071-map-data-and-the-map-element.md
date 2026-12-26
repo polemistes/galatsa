@@ -255,20 +255,20 @@ After each command, in the same undo step (`AfterCommand`):
 
 The renderer maps every point of every path in JavaScript each frame (`packages/renderer/src/path.ts`). Measured with the real renderer and a prototype element, 1 280 × 720, headless, without a graphics card, `render()` median / 95th percentile in ms; the targets of [0004](0004-rendering-engine.md) are 16.7 (Chromium) and 33 (Firefox):
 
-| Map                                                     | Chromium 158 | Firefox 159  |
-| ------------------------------------------------------- | ------------ | ------------ |
-| Europe, every point drawn                               | about 300    | 83 / 91      |
-| Europe: land, ice, water, borders, disputed areas       | 5.4 / 6.9    | 12 / 14      |
-| … and towns and roads                                   | 12.5 / 17.4  | 20 / 26      |
-| … and provinces                                         | 12.2 / 14.2  | 35 / 41      |
-| 1 000 km, every layer                                   | 2.4 / 3.1    | 12 / 16      |
-| 1 000 km at 1 920 × 1 080, with height bands and forest | 3.4 / 3.8    | not measured |
+| Map                                                     | Chromium 158 | Firefox 159 |
+| ------------------------------------------------------- | ------------ | ----------- |
+| Europe, every point and layer drawn                     | 56 / 63      | 126 / 134   |
+| Europe: land, ice, water, borders, disputed areas       | 5.4 / 6.9    | 12 / 14     |
+| … and towns and roads                                   | 12.5 / 17.4  | 20 / 26     |
+| … and provinces                                         | 12.2 / 14.2  | 35 / 41     |
+| 1 000 km, every layer                                   | 2.4 / 3.1    | 12 / 16     |
+| 1 000 km at 1 920 × 1 080, with height bands and forest | 4.8 / 5.5    | 23 / 25     |
 
 So **the targets hold without a new cache in the renderer**, if the element:
 
 - leaves out points that matter less than a pixel, with the thinned arcs kept per doubling of the zoom;
 - skips what is outside the view, and rings smaller than two pixels;
-- **fills small areas in batches of about 50 per path**: Chromium took 25 ms for 4 000 towns in one path and 2 ms in batches;
+- **fills small areas in batches of about 50 per path**: Chromium took 25 ms for Europe's 4 000 towns in one path and 2 ms in batches, and about 300 ms for every point of Europe;
 - turns provinces and minor roads on only where the map's scale has room for them (Natural Earth's `min_zoom`): all of them over the whole of Europe is past the target in Firefox.
 
 While the view is being chosen, the editor projects the 1:110m data every frame (4–5 ms) and the 1:50m when the map rests (47–63 ms; both in Node).
