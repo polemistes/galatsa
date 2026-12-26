@@ -19,8 +19,8 @@ import { themeOf } from "./theme.ts";
 
 const ACCENT = "#2563eb";
 /** The line round what is picked, and the light line under it that parts it from the map, in CSS pixels. */
-const LINE = 2;
-const UNDER = 5;
+const LINE = 1.75;
+const UNDER = 4.25;
 
 /** The map's data, when it has been read. */
 export function cutOfMap(

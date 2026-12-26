@@ -248,7 +248,7 @@
           {/each}
         </select>
         {#if state.picked === null}
-          <p class="hint">{t(mapLabel("areas.hint"))}</p>
+          <p class="hint">{t(mapLabel(isPicking ? "areas.hint.tool" : "areas.hint"))}</p>
         {:else}
           {@const picked = state.picked}
           {@const id = state.ids[0]!}
@@ -548,7 +548,7 @@
                 type="button"
                 class="more"
                 aria-expanded={open === layer}
-                aria-controls="{id}-more"
+                aria-controls={open === layer ? `${id}-more` : undefined}
                 aria-label={t(mapLabel("layers.more"), { layer: name })}
                 title={t(mapLabel("layers.more"), { layer: name })}
                 onclick={() => (open = open === layer ? null : layer)}
@@ -604,8 +604,8 @@
           {#each quick as field (field.property)}
             {@render fieldRow(field)}
           {/each}
-          {#if more.length > 0}
-            <div id="{id}-more" hidden={open !== layer}>
+          {#if more.length > 0 && open === layer}
+            <div id="{id}-more">
               {#each more as field (field.property)}
                 {@render fieldRow(field)}
               {/each}

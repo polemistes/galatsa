@@ -985,15 +985,17 @@
   .galatsa-color-panel > :global(*) {
     flex-shrink: 0;
   }
+  /* On two lines where the four kinds do not fit: the last was cut off in Norwegian. */
   .modes {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
     padding: 2px;
     background: #f1f5f9;
     border-radius: 6px;
   }
   .mode {
-    flex: 1;
+    flex: 1 1 auto;
     position: relative;
     text-align: center;
     padding: 3px 2px;

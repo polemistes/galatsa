@@ -289,7 +289,8 @@ const pickAreas = defineCommand<unknown, boolean>({
   icon: "map-colour",
   quick: true,
   undoable: false,
-  selectionToolbar: {},
+  // The short name: the description is a sentence, and the button would be read as it.
+  selectionToolbar: { label: mapLabel("areas.tool") },
   selectionMenu: { group: "map" },
   visible: (ctx) => mapOf(ctx, ctx.services.selection.get()) !== null,
   active: (ctx) => ctx.services.tools.current() === AREAS_TOOL,

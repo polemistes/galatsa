@@ -36,6 +36,8 @@ export default {
   "areas.disputed": "Disputed territories",
   "areas.provinces": "Provinces",
   "areas.hint": "Or click it on the map. Hold Shift to choose more.",
+  "areas.hint.tool":
+    "Click countries and territories on the map, or drag over them. Escape when you are done.",
   "areas.palette": "Colour {number} of the palette",
   "areas.colour": "Colour",
   "areas.colour.step": "colour on the map",

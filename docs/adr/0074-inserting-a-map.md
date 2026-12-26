@@ -21,7 +21,7 @@ Everything below is Claude's choice, unless it says otherwise.
 
 The map says that it fills its frame (`ElementTypeEditing.fillsFrame`, `FrameFilling`). From that:
 
-- its properties and commands stand under the frame's when the frame is selected;
+- its properties and commands stand under the frame's when the frame is selected (since [0078](0078-layers-colours-and-disputed-areas.md) a map has a panel of its own over them);
 - the background dialog does not list it;
 - the selection tool's preview gives it all of the frame while a side is dragged (`fillPreview`).
 

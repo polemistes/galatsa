@@ -32,6 +32,8 @@ export default {
   "areas.disputed": "Omstridte områder",
   "areas.provinces": "Provinser",
   "areas.hint": "Eller klikk på det i kartet. Hold Shift for å velge flere.",
+  "areas.hint.tool":
+    "Klikk på land og områder i kartet, eller dra over dem. Escape når du er ferdig.",
   "areas.palette": "Farge {number} i paletten",
   "areas.colour": "Farge",
   "areas.colour.step": "farge på område",
