@@ -81,6 +81,7 @@ describe("precacheFiles", () => {
       "assets/index.js",
       "assets/land-110m.gmd",
       "assets/land-50m-Cd-4.gmd",
+      "assets/languages-50m.gmd",
       "assets/later.js",
       "assets/names-50m.gmd",
       "assets/shared.js",
@@ -92,7 +93,6 @@ describe("precacheFiles", () => {
     expect(filesKeptWhenUsed(bundle)).toEqual([
       "assets/forest-50m.gmd",
       "assets/land-10m-Ab3_.gmd",
-      "assets/languages-50m.gmd",
       "assets/names-10m.gmd",
     ]);
   });

@@ -43,6 +43,9 @@ function sizesFrom(largest: number, least: number, times: number): number[] {
   return [...new Set([...sizes, least])].map((size) => size * times);
 }
 
+/** As Math.hypot, whose last decimals are each browser's own. */
+const far = (dx: number, dy: number): number => Math.sqrt(dx * dx + dy * dy);
+
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value));
 
@@ -350,7 +353,7 @@ function spotsAlong(
           continue;
         }
         const last = points.length - 2;
-        if (last >= 0) length += Math.hypot(x - points[last]!, y - points[last + 1]!);
+        if (last >= 0) length += far(x - points[last]!, y - points[last + 1]!);
         points.push(x, y);
       }
     }
@@ -366,10 +369,7 @@ function spotsAlong(
     let left = share * length;
     let i = 0;
     for (; i + 3 < points.length - 2; i += 2) {
-      const step = Math.hypot(
-        points[i + 2]! - points[i]!,
-        points[i + 3]! - points[i + 1]!,
-      );
+      const step = far(points[i + 2]! - points[i]!, points[i + 3]! - points[i + 1]!);
       if (left <= step) break;
       left -= step;
     }

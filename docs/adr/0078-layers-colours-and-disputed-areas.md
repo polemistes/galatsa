@@ -48,7 +48,7 @@ Each set also has the colour of the forest, and eight colours for the bands of h
 
 ### Picking a country
 
-Interface 2.6 lets a type have **parts that are picked one by one** (`ElementTypeEditing.picking`): the part at a point, how the picked ones are shown, and what Delete does with them. The selection tool does the rest, as a click in an open table goes to its cells: a click on the element that is selected already picks the part there, Shift one more or one less, a drag moves the element as ever. The background a frame is filled with counts as the frame. A double click on a map picks as well: the first of the two selected it, where an empty frame would get a text. Escape lets go of the parts first, and Delete is for them and never for the map.
+Interface 2.6 lets a type have **parts that are picked one by one** (`ElementTypeEditing.picking`): the part at a point, how the picked ones are shown, and what Delete does with them. The selection tool does the rest, as a click in an open table goes to its cells: a click on the element that is selected already picks the part there, Shift one more or one less, a drag moves the element as ever. The background a frame is filled with counts as the frame. A double click on a map picks as well: the first of the two selected it, where an empty frame would get a text. Escape lets go of the parts first, and Delete is for them and never for the map. Since [0080](0080-names-on-a-map.md) names are parts too, and can be dragged.
 
 The parts are in the `parts` service, with a list (`parts`) beside the range that table cells have, and the frame that is selected meanwhile (`frame`).
 

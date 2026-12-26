@@ -34,11 +34,11 @@ export interface PrecacheOptions {
 
 /**
  * The map data (`.gmd`) that comes with the first visit: the two coarser
- * levels and their names, some 3.5 MB, enough to make a map of any place without
- * a network (docs/adr/0074-inserting-a-map.md). Not the forest, nor the names
- * in other languages, which no map has yet.
+ * levels and their names, some 4.5 MB, enough to make a map of any place without
+ * a network (docs/adr/0074-inserting-a-map.md), in any language a map may have
+ * (docs/adr/0080-names-on-a-map.md). Not the forest, which no map has yet.
  */
-const COARSE_MAPS = /(?:^|\/)(?!forest-|languages-)[a-z]+-(?:50m|110m)\b[^/]*\.gmd$/;
+const COARSE_MAPS = /(?:^|\/)(?!forest-)[a-z]+-(?:50m|110m)\b[^/]*\.gmd$/;
 /** The rest of the levels: kept once a map has needed them. Not the heights, which none does yet. */
 const MAPS = /(?:^|\/)[a-z]+-(?:10m|50m|110m)\b[^/]*\.gmd$/;
 
