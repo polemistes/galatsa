@@ -123,6 +123,19 @@ async function landOrSea(
   );
 }
 
+/** All of the canvas as it is two frames from now, to be compared with itself. */
+function picture(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const canvas = document.querySelector<HTMLCanvasElement>(".galatsa-canvas canvas")!;
+    const { data } = canvas
+      .getContext("2d")!
+      .getImageData(0, 0, canvas.width, canvas.height);
+    const digest = await crypto.subtle.digest("SHA-256", data);
+    return [...new Uint8Array(digest)].join();
+  });
+}
+
 /** Where the selected frame is on the page. */
 async function frameOnPage(
   page: Page,
@@ -263,6 +276,7 @@ test("a frame is drawn, the world moved in it, and each step undone with the pic
     [0.8, 0.7],
   ] as const;
   const before = await landOrSea(page, inside);
+  const african = await picture(page);
   const share = (frame.w + 50) / frame.w;
   await drag(page, [frame.x + frame.w, middle[1]], [frame.x + frame.w + 50, middle[1]]);
   const wide = await doneMap(page);
@@ -276,9 +290,10 @@ test("a frame is drawn, the world moved in it, and each step undone with the pic
     ),
   ).toEqual(before);
 
+  // The very picture from before, in the next frames: nothing is made again.
   await page.keyboard.press("Control+z");
+  expect(await picture(page)).toBe(african);
   expect((await maps(page))[0]).toEqual(africa);
-  expect(await landOrSea(page, inside)).toEqual(before);
   await page.keyboard.press("Control+z");
   expect((await maps(page))[0]).toEqual(world);
 

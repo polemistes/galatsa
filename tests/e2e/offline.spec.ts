@@ -313,6 +313,81 @@ test.describe("the web edition without a network", () => {
     await site.stop();
   });
 
+  test("after one visit, a map is made with the network off, of the coarser data that came with it", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const context = await browser.newContext();
+    const requests = collectRequests(context);
+    const page = await context.newPage();
+    const errors = collectErrors(page);
+    await page.goto(PAGE);
+    await editorReady(page);
+    await workerReady(page);
+    // The finer map data and the heights did not come with the visit.
+    const fetched = site.requests.filter((path) => path.endsWith(".gmd"));
+    expect(fetched.some((path) => path.includes("land-50m"))).toBe(true);
+    expect(fetched.filter((path) => !/-(50m|110m)\b/.test(path))).toEqual([]);
+
+    await context.setOffline(true);
+    await site.stop();
+    await page.reload();
+    await editorReady(page);
+    const make = async (place: string): Promise<void> => {
+      await page.getByRole("button", { name: "Insert", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "Map" }).click();
+      await page.keyboard.type(place);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("region", { name: "What the map shows" })).toBeHidden();
+      // Selected, with its data made for what it shows.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const editor = (window as unknown as Dev).galatsaDev.editor()!;
+              const maps = [...editor.live.ids()]
+                .filter((id) => !editor.live.isGone(id))
+                .map((id) => editor.scene.element(id) as { type: string; data?: unknown })
+                .filter(({ type }) => type === "galatsa.map/map")
+                .map(
+                  ({ data }) => data as { cut: { for: string }; view: { id: string } },
+                );
+              return maps.length > 0 && maps.every((m) => m.cut?.for === m.view.id);
+            }),
+          { timeout: 60_000 },
+        )
+        .toBe(true);
+    };
+    await make("Caucasus");
+    // The user is told why the lines are coarse.
+    await expect(page.getByText("The map is drawn with coarser lines")).toBeVisible();
+
+    // With the network back, the finer data is fetched when a map needs it, and
+    // kept for the next time without.
+    await site.start();
+    await context.setOffline(false);
+    await make("Norway");
+    await expect
+      .poll(() => site.requests.some((path) => path.includes("land-10m")))
+      .toBe(true);
+    await context.setOffline(true);
+    await site.stop();
+    await page.reload();
+    // What was made is not saved as a file, and is offered first.
+    const offer = page.getByRole("dialog", { name: "Unsaved work" });
+    await expect(offer).toBeVisible({ timeout: 90_000 });
+    await offer.getByRole("button", { name: "Not now" }).click();
+    await editorReady(page);
+    await make("Georgia");
+    await expect(page.getByText("The map is drawn with coarser lines")).toBeHidden();
+    expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
+    // The browser tells of the files that could not be fetched.
+    expect(errors.filter((error) => !/Failed to load|fetch|ERR_/i.test(error))).toEqual(
+      [],
+    );
+    await context.close();
+  });
+
   test("after one visit, the page starts and a presentation is opened and saved with the network off", async ({
     browser,
     browserName,
