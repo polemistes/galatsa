@@ -4,7 +4,8 @@
 Steps of tests/e2e/map-insert.spec.ts, with real input sent to the X server
 with xdotool, in the system's WebKitGTK (the engine of the Linux desktop
 app): Insert, Map, "Kaukasus" and Enter give a map with its data, made in the
-worker from the map data; then its view is changed with the button over the
+worker from the map data, and its relief drawn over it
+(docs/adr/0079-map-topography.md); then its view is changed with the button over the
 selection, a drag of the world, the wheel, and Enter, as one undo step; and
 Ctrl+Z has the first view back with its data at once. Then a colour set is
 chosen, a country picked with a click and coloured
@@ -40,9 +41,10 @@ base.PROBE = """
   const maps = [...live.ids()]
     .filter((id) => !live.isGone(id) && live.get(id).type === "galatsa.map/map")
     .map((id) => {
-      const { view, cut } = editor.scene.stored(id).data;
+      const { view, cut, relief, theme } = editor.scene.stored(id).data;
       const name = editor.doc.getMap("elements").get(live.parentOf(id)).get("name");
-      return { name, view, done: cut !== null && cut.for === view.id };
+      const shaded = (theme ?? "atlas") !== "atlas" || relief?.for === view.id;
+      return { name, view, done: cut?.for === view.id && shaded };
     });
   const [map] = [...live.ids()].filter(
     (id) => !live.isGone(id) && live.get(id).type === "galatsa.map/map",
@@ -56,9 +58,18 @@ base.PROBE = """
     const r = el.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   };
+  // How many points of a grid over the canvas are dark: slopes in the shade.
+  const { data: pixels } = canvas
+    .getContext("2d")
+    .getImageData(0, 0, canvas.width, canvas.height);
+  let shade = 0;
+  for (let i = 0; i < pixels.length; i += 4 * 17)
+    if (pixels[i] + pixels[i + 1] + pixels[i + 2] < 420) shade++;
   const field = document.querySelector(".view-panel input[role=combobox]");
   return JSON.stringify({
     maps,
+    shade,
+    drawn: !editor.renderer.stats.imagesIncomplete,
     tool: editor.tools.current,
     steps: editor.undo.undoStack.length,
     zoom: editor.camera.zoom,
@@ -69,6 +80,7 @@ base.PROBE = """
     field: field === null ? null : { text: field.value, focus: field === document.activeElement },
     notice: editor.notice,
     look: data && { theme: data.theme ?? "atlas", areas: data.areas.entries },
+    relief: data?.relief ?? null,
     picked: editor.services.parts.get()?.parts ?? null,
     theme: box('.map-panel [data-theme="political"]'),
     swatch: box(".map-panel .swatch:nth-child(4)"),
@@ -98,7 +110,7 @@ def scenario():
         """Waits until the map there is has the data for what it shows."""
         for _ in range(120):
             state = yield ("probe",)
-            if len(state["maps"]) == 1 and state["maps"][0]["done"]:
+            if len(state["maps"]) == 1 and state["maps"][0]["done"] and state["drawn"]:
                 return state
             yield ("wait", 250)
         raise AssertionError(state)
@@ -125,6 +137,10 @@ def scenario():
     assert 42 < first["view"]["center"][0] < 46, state
     assert state["field"] is None and state["tool"] == "galatsa.select/select", state
     assert state["steps"] == 1 and state["notice"] is None, state
+    # The mountains are there, in light and shade.
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["relief"] is not None and state["shade"] > 80, state
 
     assert state["changeView"] is not None, state
     yield page(state["changeView"]["x"], state["changeView"]["y"])
@@ -167,6 +183,8 @@ def scenario():
     yield ("wait", 300)
     state = yield ("probe",)
     assert state["look"]["theme"] == "political", state
+    # It has no relief: the picture is out of the map.
+    assert state["relief"] is None, state
     assert len(state["picked"]) == 1 and state["swatch"] is not None, state
     yield page(state["swatch"]["x"], state["swatch"]["y"])
     yield ("xdo", ["click", "1"])
