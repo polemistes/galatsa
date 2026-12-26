@@ -7,6 +7,1826 @@
     "bytes": 16691,
     "sha256": "980d296ff4a4c7083def21768b9d74dfacacde8b8be578fcbbac263d833bd8ad"
   },
+  "forest-10m.gmd": {
+    "bytes": 7180691,
+    "sha256": "95ccefb06c3fc755937c60b82224e803e91f1b8a97bd96758ad54b9e903568c7"
+  },
+  "forest-50m.gmd": {
+    "bytes": 634401,
+    "sha256": "d9d48c67f99974207bac3b73e1a84e8a945637bd20301920cb3a5df4af09f861"
+  },
+  "heights-240s.gmd": {
+    "bytes": 4371908,
+    "sha256": "f2c6bb678e87d3b4f50588be945fa76677babbab39bec06782f500703df0de86"
+  },
+  "heights-60s/N00E000.gmd": {
+    "bytes": 143692,
+    "sha256": "514574f14f896b5c83d73f4feff56b8a2df4e4bfc045ef467b4e60519ef95e10"
+  },
+  "heights-60s/N00E010.gmd": {
+    "bytes": 286550,
+    "sha256": "4bb4e589efc7de61aed8b5a94892f797ed6fe818ee98e13e31e5c0e27a6f7e62"
+  },
+  "heights-60s/N00E020.gmd": {
+    "bytes": 260046,
+    "sha256": "e9aa6dd11f6e761f428106a767f2061016ee274c097f2ed99c957ca475dc95a9"
+  },
+  "heights-60s/N00E030.gmd": {
+    "bytes": 291915,
+    "sha256": "a9625910542deb404bbd2dae6ce5793a56df523417583bbf9ffe535dd92a4907"
+  },
+  "heights-60s/N00E040.gmd": {
+    "bytes": 200133,
+    "sha256": "c253b9cb62cc6455e5d3a852fee30739daa222e7c65a3b4b13f7b0bba4e24a2c"
+  },
+  "heights-60s/N00E050.gmd": {
+    "bytes": 4326,
+    "sha256": "528cc07f7ad594998f097ab0f22b36a7e98af5ee3197dd28aa9bcd24f13a67f0"
+  },
+  "heights-60s/N00E070.gmd": {
+    "bytes": 15157,
+    "sha256": "c61ad820964a91cea00bdd35519c1a8ed12467fdc9e1d06a72875be7ad24cb91"
+  },
+  "heights-60s/N00E080.gmd": {
+    "bytes": 18831,
+    "sha256": "61a4c470dddcfb4482a1af18d5b6222678d73f55af263917549a082418de5243"
+  },
+  "heights-60s/N00E090.gmd": {
+    "bytes": 60173,
+    "sha256": "c17629b5d07466989a580d25f1a717a464a6fc4d07a27c73ea7c76cc9ab48382"
+  },
+  "heights-60s/N00E100.gmd": {
+    "bytes": 75840,
+    "sha256": "c1f199f9d5d40f872c370d79f6a8b9a233e46a3de98c7a6141c36f19a8ea2bbd"
+  },
+  "heights-60s/N00E110.gmd": {
+    "bytes": 142628,
+    "sha256": "b9fba641e3182bdf6872f42a46d1cd6c4a7608a09718ac85356c0b6391b7598f"
+  },
+  "heights-60s/N00E120.gmd": {
+    "bytes": 65214,
+    "sha256": "e1527d18dea5e762059ba0a4e1dcb4233f5909debc54456b469dd7a5e08361a7"
+  },
+  "heights-60s/N00E130.gmd": {
+    "bytes": 876,
+    "sha256": "f6e28d7f79bc99adef5fbd0b26acc4e9b7a8242ad64d52df78c2f747a0ee0b2a"
+  },
+  "heights-60s/N00E140.gmd": {
+    "bytes": 528,
+    "sha256": "abbbcb96c29f0095f11d35226fa10419beaadd66e2a093d380434822d48de80c"
+  },
+  "heights-60s/N00E150.gmd": {
+    "bytes": 853,
+    "sha256": "514e4723cb63cd31eb9955fcabbb389e88d2584085af68a1bacd1044d4677348"
+  },
+  "heights-60s/N00E160.gmd": {
+    "bytes": 718,
+    "sha256": "768ab82905001c60336f36e30104f6d9c519f28b65c850876d412c1b3759f909"
+  },
+  "heights-60s/N00E170.gmd": {
+    "bytes": 691,
+    "sha256": "f3124b2b64c900e43da2f8e86e0e56de47ac5d7ead6bd0577e82892c37373aba"
+  },
+  "heights-60s/N00W010.gmd": {
+    "bytes": 141763,
+    "sha256": "ccea0d1b069ecd85165afd6004dd14537376281a84f8a45a74e14c281b0f4527"
+  },
+  "heights-60s/N00W020.gmd": {
+    "bytes": 33825,
+    "sha256": "70a8cfb13f6b86e5fc6f51dd510e949c9cdeab39397b8633c688805a09f61ee8"
+  },
+  "heights-60s/N00W050.gmd": {
+    "bytes": 1342,
+    "sha256": "5e2d1f1ebfacc8926df3da7aa559cb565c23069171ea40cf5628777f0a78785d"
+  },
+  "heights-60s/N00W060.gmd": {
+    "bytes": 163208,
+    "sha256": "2fded66469af51a7305c00312cdf2e9d16e51be46b476caba62d2b15a947cf4c"
+  },
+  "heights-60s/N00W070.gmd": {
+    "bytes": 284212,
+    "sha256": "457f9ab119bb48df57ab6c2b5ef21da00363dcc7cd1f51a91e50badde1813d5d"
+  },
+  "heights-60s/N00W080.gmd": {
+    "bytes": 283866,
+    "sha256": "6bacac165cb880c434ed8bbb57a9a84d9fb17d94942d0ea96f8d464ab8260f30"
+  },
+  "heights-60s/N00W090.gmd": {
+    "bytes": 27219,
+    "sha256": "36fb6a73c0db3cc1c3ee1960c5383638b496b9089597b14570f7b25b93f35e8f"
+  },
+  "heights-60s/N00W100.gmd": {
+    "bytes": 907,
+    "sha256": "5d08d4fdbf29682f957ee3bd082ea00861c0e59ecaf3797f529942a16731f867"
+  },
+  "heights-60s/N00W160.gmd": {
+    "bytes": 753,
+    "sha256": "dfd61a24a57f5a2ef219246675a720734bda026201c4904a35b38d0d1bac0687"
+  },
+  "heights-60s/N00W170.gmd": {
+    "bytes": 540,
+    "sha256": "918f588b7823cc1c3fd69a86ed5ea315516ec50682b2cf5110b6ec6e09ab8934"
+  },
+  "heights-60s/N10E000.gmd": {
+    "bytes": 240106,
+    "sha256": "4b9219f19e94e5e9c1089795d175b7df00e1a4db2c60cdeb3d26c76851bdc10d"
+  },
+  "heights-60s/N10E010.gmd": {
+    "bytes": 189989,
+    "sha256": "d532b16625ad442946e76dcda19eaa3b21f6579f3723f4248dda7e1c63dc42b3"
+  },
+  "heights-60s/N10E020.gmd": {
+    "bytes": 229257,
+    "sha256": "56df843ffbde07340521dba9e045f7cc4958e96b4f57ac2318e34377a3484915"
+  },
+  "heights-60s/N10E030.gmd": {
+    "bytes": 262673,
+    "sha256": "46808e50e6212f1b15eaf4f3e7337f690d4bd84eaf6ba4710386b66e6d8c5b87"
+  },
+  "heights-60s/N10E040.gmd": {
+    "bytes": 233458,
+    "sha256": "2c6fd098d02615f33c504921545fd24777d1142d050498c596e4586ab184d13f"
+  },
+  "heights-60s/N10E050.gmd": {
+    "bytes": 77891,
+    "sha256": "c5eaea9b9e839f51c83973f4e6e53d420c37bc5adb3ba2967ca091426eba23d4"
+  },
+  "heights-60s/N10E070.gmd": {
+    "bytes": 181024,
+    "sha256": "b2e6725d885c36c526f31846c633c78003766eda3daad6ec609dbf39c5d7a57a"
+  },
+  "heights-60s/N10E080.gmd": {
+    "bytes": 54130,
+    "sha256": "c3741dcfec9c5e0c979e51f5951805435ebe2318d02f534e0520be5991aec7fa"
+  },
+  "heights-60s/N10E090.gmd": {
+    "bytes": 121021,
+    "sha256": "36fb318101d6bb9c0340ffb929d5aec0a64c584ea9b4a91f6201823b5c2183fb"
+  },
+  "heights-60s/N10E100.gmd": {
+    "bytes": 238554,
+    "sha256": "3748156fc67a036ace8aed145f43cf427b5eb93d53deec97de497b00a949240c"
+  },
+  "heights-60s/N10E110.gmd": {
+    "bytes": 8157,
+    "sha256": "1edd378fec85fb3b344798cae6341051aa50b136c30aa4bb980b321f9ab2883b"
+  },
+  "heights-60s/N10E120.gmd": {
+    "bytes": 65147,
+    "sha256": "f2ed395cd0dbfb019060eccd8322070bec6307e708bb043a05ae981a5d054c0f"
+  },
+  "heights-60s/N10E140.gmd": {
+    "bytes": 1222,
+    "sha256": "54d56836a92b3279f3986aba384519fd97b65ec3d2c6821694f74b3df14c0d8d"
+  },
+  "heights-60s/N10E160.gmd": {
+    "bytes": 548,
+    "sha256": "f09893d71a4fc5ddffba303a16487910934ff36a0a4af354fcd95627dfa02180"
+  },
+  "heights-60s/N10W010.gmd": {
+    "bytes": 209621,
+    "sha256": "15e1f0663e8aa74f3bbf556bf3d6bd0b529d554d64bfe7c3bae2942bc10695c9"
+  },
+  "heights-60s/N10W020.gmd": {
+    "bytes": 167814,
+    "sha256": "4601c8dba7d4234e1e2a745cb47968297a42d0ff869645277e24b6ec7c4a084c"
+  },
+  "heights-60s/N10W030.gmd": {
+    "bytes": 2845,
+    "sha256": "804e733a29f3ef4d2c6007c435ca97241d117506facad0c2f887ef19c919599f"
+  },
+  "heights-60s/N10W060.gmd": {
+    "bytes": 760,
+    "sha256": "7929eae44c57c911df7a42fcb9acca655c020925d897f4cb4fd3697241c0364b"
+  },
+  "heights-60s/N10W070.gmd": {
+    "bytes": 37885,
+    "sha256": "bb35dc638bb687381ce837f0827c2ba228f1f2f425f346377282edbeaaa2adf6"
+  },
+  "heights-60s/N10W080.gmd": {
+    "bytes": 58074,
+    "sha256": "fc7e15f2290fc03298f930def798fda964d4c91dfa3859cf36763904280c538a"
+  },
+  "heights-60s/N10W090.gmd": {
+    "bytes": 123546,
+    "sha256": "d1a2329ff15eae431e6dca9a35a6259d8ae74ed4b4c3730cda1f104956ec6602"
+  },
+  "heights-60s/N10W100.gmd": {
+    "bytes": 147125,
+    "sha256": "555f04bfedc842aa6cb8fd2d9e7dadd0e3e1c0a9ef3c3d60160fd3da2813dfd5"
+  },
+  "heights-60s/N10W110.gmd": {
+    "bytes": 47763,
+    "sha256": "11da16397c1ccbf6d51c2f56e82dbed27f69c7e0ab72a3f5676ad898e9cc0f88"
+  },
+  "heights-60s/N10W120.gmd": {
+    "bytes": 673,
+    "sha256": "9e4c77c2f19a7c0b35a7c85cb604d18eaa24a42a42efda106d20fbecd7640f14"
+  },
+  "heights-60s/N10W160.gmd": {
+    "bytes": 4498,
+    "sha256": "615e70b694c71c9b5c61c420a09d6e377852392e3fdbadb83c0481c9da428430"
+  },
+  "heights-60s/N10W170.gmd": {
+    "bytes": 528,
+    "sha256": "7328961a91b7bed27590ff2c8554c3867052211890ae7b7b22d0b906405e601f"
+  },
+  "heights-60s/N20E000.gmd": {
+    "bytes": 263754,
+    "sha256": "913f6820d5145241c9a8b1bcb8d8db961bc0860de1bf83fe929f1584d8b5c475"
+  },
+  "heights-60s/N20E010.gmd": {
+    "bytes": 260750,
+    "sha256": "3fac19ecc37d497a4141421c6cc5474eaa3d3e8cced12e4210ddccc2379736d7"
+  },
+  "heights-60s/N20E020.gmd": {
+    "bytes": 228523,
+    "sha256": "10297de42d32399bb207990d363506bc196fafbe809001b3bdda79c3ceb2427d"
+  },
+  "heights-60s/N20E030.gmd": {
+    "bytes": 249772,
+    "sha256": "c2628dcad87db1c3d0e7893fddd860d6e1fe2b83dec41e8eefedc55caf3149bc"
+  },
+  "heights-60s/N20E040.gmd": {
+    "bytes": 229977,
+    "sha256": "88726ca6ae66d78c2a019e0107ca001a020960e2adf07976a07ae614417b3ac0"
+  },
+  "heights-60s/N20E050.gmd": {
+    "bytes": 218043,
+    "sha256": "fa6e13821c866f4c37dfa6f381dae20e54737936f2445ffe1848bef6f7c0bc30"
+  },
+  "heights-60s/N20E060.gmd": {
+    "bytes": 159706,
+    "sha256": "d3da633bf52620c7e50f044cd1fe6009b77e08456f6e1f06eead634df732ca5b"
+  },
+  "heights-60s/N20E070.gmd": {
+    "bytes": 228972,
+    "sha256": "0d39d05477f74728b20718d6b9f4d6fc9262f5342747ca9d6269a1338653f9f6"
+  },
+  "heights-60s/N20E080.gmd": {
+    "bytes": 292896,
+    "sha256": "0c4a93f1e5b1ff84cdccfc92323a46a566c05b5b7cae56e4859a333372e855b4"
+  },
+  "heights-60s/N20E090.gmd": {
+    "bytes": 410535,
+    "sha256": "006171123edd3675a4dbb4de74363a38d235324e4f8f15958544a3625dfd265c"
+  },
+  "heights-60s/N20E100.gmd": {
+    "bytes": 430055,
+    "sha256": "9a0c816098f7d860aed7144d47709f472fd683d2848db0307ecb24bae0954b39"
+  },
+  "heights-60s/N20E110.gmd": {
+    "bytes": 286680,
+    "sha256": "8d2b0f0ed0b5f7f43ea50f5a55b71b561df74693aedd56e3462e37be02e7b498"
+  },
+  "heights-60s/N20E120.gmd": {
+    "bytes": 38140,
+    "sha256": "c7d31cb2a6d3b13784cc97f73df044485b3616757b27fb392e200786a10577da"
+  },
+  "heights-60s/N20E130.gmd": {
+    "bytes": 578,
+    "sha256": "7e2a98e9a9c01a19defd60b0cfa7ad4fc4e0a636a37926fb8a330da6cd85fc5b"
+  },
+  "heights-60s/N20E140.gmd": {
+    "bytes": 670,
+    "sha256": "2aff89bdfe16900369e40f7a824d5abee2559fa5b8c9af32b646c3e9b2f0802a"
+  },
+  "heights-60s/N20W010.gmd": {
+    "bytes": 227730,
+    "sha256": "723fcb4718d44c96cdf5e7e855c6a0cc3453f8c7bd89507b1232775b644c0c6e"
+  },
+  "heights-60s/N20W020.gmd": {
+    "bytes": 110738,
+    "sha256": "af5097f4a85fcea621bab273607faaae36c5efd80968aedf11a65894a85b1c33"
+  },
+  "heights-60s/N20W080.gmd": {
+    "bytes": 24742,
+    "sha256": "c5ec379dc22ae176d87424d7235d3ab1a043d452d6db68fd3bac4fb779a7f63f"
+  },
+  "heights-60s/N20W090.gmd": {
+    "bytes": 37005,
+    "sha256": "91322be49bd57e4c8a3ba9cd992e93d4ea5db205f1acd7477755252d928321d4"
+  },
+  "heights-60s/N20W100.gmd": {
+    "bytes": 92920,
+    "sha256": "4d1fc9e879774635a0cd9c426b494893345816bba40bbe5da2ca92b8b231369a"
+  },
+  "heights-60s/N20W110.gmd": {
+    "bytes": 301313,
+    "sha256": "865cf3b811835c34cddcae846bcfa30ce2316fa2151e349580b94618660ef59c"
+  },
+  "heights-60s/N20W120.gmd": {
+    "bytes": 51315,
+    "sha256": "44d7496157377c468e422042c828aa807b3f9aeb944e85cdc2c7f552b0ad56a7"
+  },
+  "heights-60s/N20W160.gmd": {
+    "bytes": 4291,
+    "sha256": "8ec6d427939c36583549bfaf9d426f9e1d969e6c5900b7b55b9bd36aa402c31e"
+  },
+  "heights-60s/N20W170.gmd": {
+    "bytes": 677,
+    "sha256": "4ec2b3fc660deb15da2a12457bb48df54fa24be40cf3ffd1ebe79f5fdff07714"
+  },
+  "heights-60s/N20W180.gmd": {
+    "bytes": 544,
+    "sha256": "2d14ded36019726acb89bf74fd6a3e9cd367e75ec22cbfb7246927a70392ba6d"
+  },
+  "heights-60s/N30E000.gmd": {
+    "bytes": 201804,
+    "sha256": "b8515deeb216a406bf0bb660b49461017ed05110045318e70892c90afcec7ef8"
+  },
+  "heights-60s/N30E010.gmd": {
+    "bytes": 81241,
+    "sha256": "59f2798cd22269ca8ed113217ba5506e03a60f594e3ea055eebe7803653d1b0e"
+  },
+  "heights-60s/N30E020.gmd": {
+    "bytes": 135827,
+    "sha256": "8c02a02d5a07278764557860edbce0f80d8d2934e0f904cbc69148537a5c29a6"
+  },
+  "heights-60s/N30E030.gmd": {
+    "bytes": 245692,
+    "sha256": "4f24b771e132c6bc1e2b26e8823282516cecce1628508c6c119664c01183bd21"
+  },
+  "heights-60s/N30E040.gmd": {
+    "bytes": 309246,
+    "sha256": "0c10784cc49a5dffb235beef2fedd3e70e425ddec50ac72430929ee6b086077c"
+  },
+  "heights-60s/N30E050.gmd": {
+    "bytes": 279880,
+    "sha256": "a333034f07f7d6d1751e86122b6d09cc556c18fa60c37ea752f5aa71740880e3"
+  },
+  "heights-60s/N30E060.gmd": {
+    "bytes": 345461,
+    "sha256": "548f6271ac849d4419d65daa0560558c7ccc3a21d053d969030922f0696c332d"
+  },
+  "heights-60s/N30E070.gmd": {
+    "bytes": 423298,
+    "sha256": "05c648d413ae5ee1c70a9c5e9c49ac411383cfc90c7519771099da4af26b14a9"
+  },
+  "heights-60s/N30E080.gmd": {
+    "bytes": 360922,
+    "sha256": "c2cdbe604ab8b4bd6c8a09e5f660629b7a0ba39903c532d20773f5c27a0554a7"
+  },
+  "heights-60s/N30E090.gmd": {
+    "bytes": 402585,
+    "sha256": "35a833d2df7c8dea50bbd8e2f1c83693c9be413cb4181ea3fc3fdde9fbdd374e"
+  },
+  "heights-60s/N30E100.gmd": {
+    "bytes": 401272,
+    "sha256": "a4948e4b1f6904977fb6012912fd4eaf933c10370261251d2ca8c165572655db"
+  },
+  "heights-60s/N30E110.gmd": {
+    "bytes": 277116,
+    "sha256": "f7a180abf6a18db6068591823bf5ac165f4d92103a9518bd21673f16266afdd7"
+  },
+  "heights-60s/N30E120.gmd": {
+    "bytes": 93175,
+    "sha256": "ca9f1d6f186c0e5186007b08cce8f27e566f53ec7a158dd64efe2303dede3144"
+  },
+  "heights-60s/N30E130.gmd": {
+    "bytes": 100442,
+    "sha256": "a065d0ee75f2c3cb92893a72835b7b7ee6c95e5f4840b4fe148141e23b9e4155"
+  },
+  "heights-60s/N30E140.gmd": {
+    "bytes": 24194,
+    "sha256": "0727f2fd432c09808d107fffea07571b076a22f3774941419431106e2ca49a72"
+  },
+  "heights-60s/N30W010.gmd": {
+    "bytes": 252896,
+    "sha256": "a6d94e8def55ee103814c016180c5d38a6ab086c4bfcb6abcce071f3a6fb0b74"
+  },
+  "heights-60s/N30W020.gmd": {
+    "bytes": 1186,
+    "sha256": "61e37504f8820b6f6b244797ae67a069d5725eacd6c1d2d227bf0ea755950f01"
+  },
+  "heights-60s/N30W030.gmd": {
+    "bytes": 2215,
+    "sha256": "ac4fb0a2575bcf7ca6476a480fec08da3a834388279dd814ae0fa02f7b4aa988"
+  },
+  "heights-60s/N30W040.gmd": {
+    "bytes": 740,
+    "sha256": "0ba2ce7583920917146f4e98b5a4cf0e77f7824660cc4f2607375ac904a4ec28"
+  },
+  "heights-60s/N30W070.gmd": {
+    "bytes": 593,
+    "sha256": "239eb2d7ec92e5f7152014fb62938d295fc690345beedfbb8cdba9fd4f9e7269"
+  },
+  "heights-60s/N30W080.gmd": {
+    "bytes": 75240,
+    "sha256": "f9ccb014b50216496e5bb4e7cace02a541affe9e459a3d3c2d992ef7530d171e"
+  },
+  "heights-60s/N30W090.gmd": {
+    "bytes": 269612,
+    "sha256": "58939056b5145b32f319df2a0c7161bfa05d9d84150419453d9cdffd763d6f48"
+  },
+  "heights-60s/N30W100.gmd": {
+    "bytes": 252675,
+    "sha256": "2644adbf644e57f8957a76fe66cad635e8352aebb28cd75d35fecb49719f4c35"
+  },
+  "heights-60s/N30W110.gmd": {
+    "bytes": 318597,
+    "sha256": "4548489d0484def85914159cc7c650ac03204ac5f524ab5c324f373ab4c118dd"
+  },
+  "heights-60s/N30W120.gmd": {
+    "bytes": 312767,
+    "sha256": "34c17b20b08e958eca19b8fbaaa2bb79572ca00be54543c92820d17052c80683"
+  },
+  "heights-60s/N30W130.gmd": {
+    "bytes": 51129,
+    "sha256": "463b2554d279619742b750748bc3baebd4a9e54df6fa40e9ff376ae9a5da69eb"
+  },
+  "heights-60s/N40E000.gmd": {
+    "bytes": 272905,
+    "sha256": "65a390e4fe8cc43807cc74049b51fd963389fc781375e7ec9e73f268f7420ac0"
+  },
+  "heights-60s/N40E010.gmd": {
+    "bytes": 287786,
+    "sha256": "5251e3ed4a9fc191b62f7c1461d1d1f94c456e83ca78e1b0ac59bc74b5ad0df1"
+  },
+  "heights-60s/N40E020.gmd": {
+    "bytes": 312996,
+    "sha256": "821ba220bf1e132937f3cc374db36d1ece30721b8d8f361a964258c2d6f8eb51"
+  },
+  "heights-60s/N40E030.gmd": {
+    "bytes": 181965,
+    "sha256": "a741e2c6f8e9c142e3e7c24ad27e2b2708f7c24559f49df4c559e854a26f0f4a"
+  },
+  "heights-60s/N40E040.gmd": {
+    "bytes": 241859,
+    "sha256": "25a3024f69c880d0dd74b08d0b30b25d632572cd1a13b0341d1b1c199fd3fe93"
+  },
+  "heights-60s/N40E050.gmd": {
+    "bytes": 164808,
+    "sha256": "636d236b63b66f2f0c192fb539dd2b8a372adf5ad6a0abfadf2c1e617ad886db"
+  },
+  "heights-60s/N40E060.gmd": {
+    "bytes": 211883,
+    "sha256": "6d519a379fa1330e8a77fd46520938ebba088af7b2f21e2725e8de08d062f9d8"
+  },
+  "heights-60s/N40E070.gmd": {
+    "bytes": 304979,
+    "sha256": "f6ea59bf9db8b41d8887367c40a4ca125b920b2197d9047e83b91dc5c37a7864"
+  },
+  "heights-60s/N40E080.gmd": {
+    "bytes": 330781,
+    "sha256": "a1a9ccd1d36b74db547c4ca9c3da7c172724fcc1203898379403b14071503072"
+  },
+  "heights-60s/N40E090.gmd": {
+    "bytes": 319829,
+    "sha256": "a8bc0dea2bb2fcb352944e3f7efd9f40849cdccc608d8d4d5c8e4a39e47ca56c"
+  },
+  "heights-60s/N40E100.gmd": {
+    "bytes": 306625,
+    "sha256": "989e82544debd4d4091996bc16934a2d44515e89bd50ea7e46fd586dd481ba07"
+  },
+  "heights-60s/N40E110.gmd": {
+    "bytes": 306795,
+    "sha256": "a26f4613de243db0a72ad55f4af6cb212eaa03ac4b54e071a6ad9a90e963b00b"
+  },
+  "heights-60s/N40E120.gmd": {
+    "bytes": 313240,
+    "sha256": "3930c1ce088012870459f20356dc0ecc84cd2490460119623008b90afba8e02e"
+  },
+  "heights-60s/N40E130.gmd": {
+    "bytes": 200461,
+    "sha256": "113f10d171f45c0c4d966662c3e0186556830238758b9bd1b0ed663057ce2d03"
+  },
+  "heights-60s/N40E140.gmd": {
+    "bytes": 68166,
+    "sha256": "f2aaee40afdabecdf7002efb75bc90f1fb1369687117350f57f82a6ecbbf96f0"
+  },
+  "heights-60s/N40E150.gmd": {
+    "bytes": 2409,
+    "sha256": "218e1a66f4d9911043b4e1e0d4ecd32208a17a2c03470af7cf539abbc1ce9836"
+  },
+  "heights-60s/N40W010.gmd": {
+    "bytes": 155909,
+    "sha256": "b652f59d3f70e16f0fe92bcf6693a0f3653a48248935f54b55754471b7dad279"
+  },
+  "heights-60s/N40W060.gmd": {
+    "bytes": 44436,
+    "sha256": "e760ce6b7543af50f43a63e48736a83aad8e0635a6cb44bb5340df27e80411dc"
+  },
+  "heights-60s/N40W070.gmd": {
+    "bytes": 111330,
+    "sha256": "d446da401545202effe34c59d8660b9638616b755ad4f515b8937d8eabdb6d4a"
+  },
+  "heights-60s/N40W080.gmd": {
+    "bytes": 290942,
+    "sha256": "8bf7fd4031aacdf3c46373dc032891cb36a6348d9b695552cb56a92ca0513ce5"
+  },
+  "heights-60s/N40W090.gmd": {
+    "bytes": 196360,
+    "sha256": "4091cb69b62f2ad3dab13bd56ae09563572104aa65cbc83d256d2a55d63dc89d"
+  },
+  "heights-60s/N40W100.gmd": {
+    "bytes": 230015,
+    "sha256": "70550e7fbb530573cffd80671767d168edc44aebebf1c9443e014f02201c5367"
+  },
+  "heights-60s/N40W110.gmd": {
+    "bytes": 296937,
+    "sha256": "4165650c263ec80d9d94015a278ee171b17a9d6f54267ec618e69369222b8107"
+  },
+  "heights-60s/N40W120.gmd": {
+    "bytes": 393084,
+    "sha256": "c44194cd3bb001572f983d7998c74d4fc96ead10dd6813a6787b91e65ad0f920"
+  },
+  "heights-60s/N40W130.gmd": {
+    "bytes": 193337,
+    "sha256": "30b95cb8f46294b6ef4483456c9c26026b4008680ea2dce18e6a8c3fd68d371f"
+  },
+  "heights-60s/N50E000.gmd": {
+    "bytes": 113030,
+    "sha256": "7875a6640dc8d5fc2834c36a903e2d0024d73e32cad1bc8422e0a954b222c3c2"
+  },
+  "heights-60s/N50E010.gmd": {
+    "bytes": 187976,
+    "sha256": "bd6b6e83eccbc1206d405ae5c02e53786b9bc8ea322869770e7798bb0c03b386"
+  },
+  "heights-60s/N50E020.gmd": {
+    "bytes": 186268,
+    "sha256": "1249c69a10bee858a64ead1679da0dd4984df989a0e988445650e0959149deab"
+  },
+  "heights-60s/N50E030.gmd": {
+    "bytes": 234017,
+    "sha256": "0e1699af75f40c4c569f345a9007d7d4aec9fc81014fab06956efe14ff5a36ea"
+  },
+  "heights-60s/N50E040.gmd": {
+    "bytes": 246591,
+    "sha256": "f2f5fb61f8ff9bac2c8f62c516b0e1024142a1603b8d12699c000bfe5916bd19"
+  },
+  "heights-60s/N50E050.gmd": {
+    "bytes": 283354,
+    "sha256": "d96547f1a489aac2d51909abb3be26c70c1a4450b31bc429e6ef21b835c835c5"
+  },
+  "heights-60s/N50E060.gmd": {
+    "bytes": 197580,
+    "sha256": "fd19cb4f83850413d062c36d5d3650465bb4611d91ee14df12e17429ccff0a27"
+  },
+  "heights-60s/N50E070.gmd": {
+    "bytes": 175120,
+    "sha256": "af0c253f2a0def6c8280f77c647d46bebdf135ec2213127e97e8d944286ead3a"
+  },
+  "heights-60s/N50E080.gmd": {
+    "bytes": 280057,
+    "sha256": "18e3aa77c031560f6ee12debaaccd290c9b0845d37fe5428f68f6ae8788f5e76"
+  },
+  "heights-60s/N50E090.gmd": {
+    "bytes": 363875,
+    "sha256": "c541efaa0b8e5de150f43100d12ba0327a98fd1d90ecfdb73f97506225df471c"
+  },
+  "heights-60s/N50E100.gmd": {
+    "bytes": 344368,
+    "sha256": "16f6e5581216efa0de95b6085f705f5225b097fe0e0b3276e986e828f5a8a345"
+  },
+  "heights-60s/N50E110.gmd": {
+    "bytes": 399400,
+    "sha256": "2d70260b6ea7bef58a0b06ba33d715f18752636f1bc9bdca7a71c02d8ddcb222"
+  },
+  "heights-60s/N50E120.gmd": {
+    "bytes": 363303,
+    "sha256": "16a95cf908d2468b4e4f281e2a4403c5e584a40dc59c875c0354bca163a8c56a"
+  },
+  "heights-60s/N50E130.gmd": {
+    "bytes": 363673,
+    "sha256": "52a3c1950e0dfa36d0d735c851f60e6af71d90456641b099e13a64d4dc3da690"
+  },
+  "heights-60s/N50E140.gmd": {
+    "bytes": 69539,
+    "sha256": "9451f1ca1a0fada6b3eb0f6c95e360c99b14c9d2bb4de2e132c7680198e56a19"
+  },
+  "heights-60s/N50E150.gmd": {
+    "bytes": 110698,
+    "sha256": "920c08fb4ff078b62abef9a785490fed0bcead396c76b4e143c678db11d10635"
+  },
+  "heights-60s/N50E160.gmd": {
+    "bytes": 62785,
+    "sha256": "4436e9810b25b42cc5452899d4517c9c7de23a9a79cbed71a3c2221839e4fe67"
+  },
+  "heights-60s/N50E170.gmd": {
+    "bytes": 2729,
+    "sha256": "6038523da1fb1434acdb297796e37e075fedd5d5e22ca43319093bc4e4134dd4"
+  },
+  "heights-60s/N50W010.gmd": {
+    "bytes": 142409,
+    "sha256": "99cb295f48d50c12d484c38fc099414abe0a0b88a6ca96658920cdb53a3e7d49"
+  },
+  "heights-60s/N50W020.gmd": {
+    "bytes": 1869,
+    "sha256": "ecaeaa938d5c8e684dbe116b04b2351c7825938505f117db305ea4ada89cb5f3"
+  },
+  "heights-60s/N50W050.gmd": {
+    "bytes": 1689,
+    "sha256": "4fc49bede80bd11fb7aa5c4994cda50cbe1f7be5368868b55e8e48cb5ecd1708"
+  },
+  "heights-60s/N50W060.gmd": {
+    "bytes": 50914,
+    "sha256": "32fdae9b483fb500505ee94dbef658a9e4a9cd19ff357ed305a5fc061c03d514"
+  },
+  "heights-60s/N50W070.gmd": {
+    "bytes": 269676,
+    "sha256": "29c9b8e34b7447c730988ee9695aa0781f506f6e62eab3e0a781fa5168b6b9f6"
+  },
+  "heights-60s/N50W080.gmd": {
+    "bytes": 229254,
+    "sha256": "839705876654eaca5ac5f00de09ae705eef44f7d2fdc1651ae60b60233e29381"
+  },
+  "heights-60s/N50W090.gmd": {
+    "bytes": 89053,
+    "sha256": "3e6e908189414c411968c3f905190abb03197dd6b36266806928ae5dda436ebb"
+  },
+  "heights-60s/N50W100.gmd": {
+    "bytes": 181106,
+    "sha256": "5b8ded0da5574bc1580984513ce7172c75982ce310b181b715bc26c38cfa2250"
+  },
+  "heights-60s/N50W110.gmd": {
+    "bytes": 234846,
+    "sha256": "12c832d2ea4f2426c9d1cdc6230f4ceba60c81ebe904643dbe7cd1a1eeaabe31"
+  },
+  "heights-60s/N50W120.gmd": {
+    "bytes": 301812,
+    "sha256": "6f69c5c8a866a6cc0a114182c87a1985bd6d1d46abdcf8622b922028e0397d0a"
+  },
+  "heights-60s/N50W130.gmd": {
+    "bytes": 409050,
+    "sha256": "b1dcd4f3290c5a558803b79c75c57e8cf989f7a56b522ae20667d2886bb19cba"
+  },
+  "heights-60s/N50W140.gmd": {
+    "bytes": 153494,
+    "sha256": "d519c5c5b4b2387053b8267596a80d416b2244e882fcb37b7fcc154f24430f16"
+  },
+  "heights-60s/N50W150.gmd": {
+    "bytes": 3988,
+    "sha256": "fd76d5878a944ecafc262512369b6c22c13311e0908d19c5a283d2a9771bda34"
+  },
+  "heights-60s/N50W160.gmd": {
+    "bytes": 73217,
+    "sha256": "48d646cbfef47d36ac19f3db84d5b91923f6e6ff1616eb3d9176c2d7206d91b7"
+  },
+  "heights-60s/N50W170.gmd": {
+    "bytes": 26963,
+    "sha256": "121886b2bd176cbed97ed03c20d5e13dac1076906a792e9b778ceb83230c7f67"
+  },
+  "heights-60s/N50W180.gmd": {
+    "bytes": 4641,
+    "sha256": "4096c22bc07ab53a2d0ba9fcb4bfdaec7d1f94cd10b459fc9d271f3f71687bec"
+  },
+  "heights-60s/N60E000.gmd": {
+    "bytes": 69543,
+    "sha256": "c7a16a84c146872e3eeb295096278884844bb69cc0fe5d70fec09ad0be7405ea"
+  },
+  "heights-60s/N60E010.gmd": {
+    "bytes": 249637,
+    "sha256": "f0e0d582a0b35fb923e3041f86efadb2407c3b70c6ea343644fa3d175c2d19b0"
+  },
+  "heights-60s/N60E020.gmd": {
+    "bytes": 234965,
+    "sha256": "b21bb55dfaa532bd72d0c74ab2e253321a86aa580b5dc583dc4942f6e2a1b360"
+  },
+  "heights-60s/N60E030.gmd": {
+    "bytes": 200295,
+    "sha256": "9ff3f9d3ef424587e865c4d12f22a2cac88503d931ca584c06c835c78a377da9"
+  },
+  "heights-60s/N60E040.gmd": {
+    "bytes": 173045,
+    "sha256": "62c5be0f16d0c97645257248aadc62bba976cda9a8afac0e78068745a61d420b"
+  },
+  "heights-60s/N60E050.gmd": {
+    "bytes": 221315,
+    "sha256": "d2dad8697674c5733c9ac3f9a47307d8f2eba089b379f56ee3f2d70a91bfd6ac"
+  },
+  "heights-60s/N60E060.gmd": {
+    "bytes": 226419,
+    "sha256": "3564af78a0dd4ad014a205342f15a61083fec076aa17f16bcf1ab941610f2ce5"
+  },
+  "heights-60s/N60E070.gmd": {
+    "bytes": 161334,
+    "sha256": "ef8a5af6b9676d8ff48075d0d75eb982b28bad7c1ae7466bdd298a349691eea7"
+  },
+  "heights-60s/N60E080.gmd": {
+    "bytes": 229946,
+    "sha256": "7528978d1897f4935c706614f194ffc51924775a66b9329a76dcb0a4d27c4cf4"
+  },
+  "heights-60s/N60E090.gmd": {
+    "bytes": 348699,
+    "sha256": "99ef809c57667f40c896e65b604e29227484a4c6aa56a912b9e746b747954e96"
+  },
+  "heights-60s/N60E100.gmd": {
+    "bytes": 287441,
+    "sha256": "5a2010bcd3cc1475d39ab2641072f4123c953c23e77929a88de85b2712a1cd36"
+  },
+  "heights-60s/N60E110.gmd": {
+    "bytes": 279630,
+    "sha256": "3604247a11d5df61e9c6cea3dacd10eaf0614e10f03ebfc0e1e44461d4e0825a"
+  },
+  "heights-60s/N60E120.gmd": {
+    "bytes": 300870,
+    "sha256": "5122a7bc7084eaa7ced2297425a48872e71ef9f19e7a721ba9f5d89483371b4f"
+  },
+  "heights-60s/N60E130.gmd": {
+    "bytes": 366503,
+    "sha256": "4caf7dd63e1dc5fd071bc390a30bbd924e80c60a4e8e1c7aae5edc1379d11185"
+  },
+  "heights-60s/N60E140.gmd": {
+    "bytes": 375102,
+    "sha256": "64beac971d8088e011f04db84398c6a666cd409c54e781dee5f04099e499a0df"
+  },
+  "heights-60s/N60E150.gmd": {
+    "bytes": 301443,
+    "sha256": "569c169c2e84c8db0811a2344d0f29633f50a60412565a9124cfc1d4557677d9"
+  },
+  "heights-60s/N60E160.gmd": {
+    "bytes": 326668,
+    "sha256": "1db26fd110ef779616f98caa342897782629bb16e0a56c041a19899754b713bc"
+  },
+  "heights-60s/N60E170.gmd": {
+    "bytes": 275022,
+    "sha256": "b95dbc8884d08825b02de26a15abd2b2fa1c6fed3f51ecaf0fcb9e835c7f2cdb"
+  },
+  "heights-60s/N60W010.gmd": {
+    "bytes": 3611,
+    "sha256": "b9b2e7e24944f95b1440a96854e5d3fc0efb342d14395840066b9fa6d9eb26fd"
+  },
+  "heights-60s/N60W020.gmd": {
+    "bytes": 52223,
+    "sha256": "8f4c6d718ea926df43b17101c13ebafd6525b245c26ce3711931d24c91dbe023"
+  },
+  "heights-60s/N60W030.gmd": {
+    "bytes": 61829,
+    "sha256": "b9e136cf8d1e7c7a48b4f55ba5f0732fc1971878c3367b376d21dde1ccc061e4"
+  },
+  "heights-60s/N60W040.gmd": {
+    "bytes": 92965,
+    "sha256": "69db818bc3ea86a5e0851ffcb8bd46b8887eec57cb47688eeadad6d2817bbbde"
+  },
+  "heights-60s/N60W050.gmd": {
+    "bytes": 208320,
+    "sha256": "598af013793373983ce1f0451d480d47221e76fc18ce9c335384959bb17009e5"
+  },
+  "heights-60s/N60W060.gmd": {
+    "bytes": 75033,
+    "sha256": "ab1c05c54a3f476c4dc3b94aac1be5f24a6d05f7ccad39e7fa7769cf33e37b95"
+  },
+  "heights-60s/N60W070.gmd": {
+    "bytes": 146668,
+    "sha256": "331b128d9a2937ee2357dafc92f63451a37898c6b5b140a2be6cdd681ecc625b"
+  },
+  "heights-60s/N60W080.gmd": {
+    "bytes": 139793,
+    "sha256": "0b3ba7d692a0dac3efe63dc49d02ef5098377b15f3c41927375a9b7a2a0a5751"
+  },
+  "heights-60s/N60W090.gmd": {
+    "bytes": 104723,
+    "sha256": "26886244303d5e3741ad60b1c1b1763e008ba9613de211db920d246cd5532c40"
+  },
+  "heights-60s/N60W100.gmd": {
+    "bytes": 196745,
+    "sha256": "b2808e6d10834fbb5f3744bad360610c4ef1133f7abf7448b571ee8b33ba2995"
+  },
+  "heights-60s/N60W110.gmd": {
+    "bytes": 220522,
+    "sha256": "8c6cdeffa567202d338e9d73bf8473556eb600334a04c5fc138f77b061fdce0e"
+  },
+  "heights-60s/N60W120.gmd": {
+    "bytes": 214438,
+    "sha256": "a1a14c02a1d3ff8b674c1e0e686dd2eab02bd9b46b5160a90eb1092e91645e3c"
+  },
+  "heights-60s/N60W130.gmd": {
+    "bytes": 303030,
+    "sha256": "a921df78be2fe5673ab2e71e129ced8f90b31e80dd243f82a0e6ff39f0425e05"
+  },
+  "heights-60s/N60W140.gmd": {
+    "bytes": 357578,
+    "sha256": "41e81d49ad2f9b50b8e73010e7a7b1d85f572650cd4210eebc9fb488ca17ec1a"
+  },
+  "heights-60s/N60W150.gmd": {
+    "bytes": 378759,
+    "sha256": "026e4a7617618f28554c5ec935a145938eaa4e88d3033f2b29332384d5d46987"
+  },
+  "heights-60s/N60W160.gmd": {
+    "bytes": 348716,
+    "sha256": "8d4654cc78445405ca29240e3328801a42ff082e0947a74a886c97aed72499d9"
+  },
+  "heights-60s/N60W170.gmd": {
+    "bytes": 136334,
+    "sha256": "9e145dd028fa0b3fd21c254a7901c286256576251947dcfc7106e36b8e3e3a11"
+  },
+  "heights-60s/N60W180.gmd": {
+    "bytes": 87299,
+    "sha256": "b76ac9b1e6f49009a07ff1617ff1f2dcc350f134c32d4eff21ce28bee245b8be"
+  },
+  "heights-60s/N70E010.gmd": {
+    "bytes": 64119,
+    "sha256": "c1eb3d37ef0e8da3c2eda403e005faeb47350aecab6d143c5a51f40928cba0b4"
+  },
+  "heights-60s/N70E020.gmd": {
+    "bytes": 45812,
+    "sha256": "5c653bab9e5962c5c77b9edd5022b31670416cff60968592a6e134004f084223"
+  },
+  "heights-60s/N70E030.gmd": {
+    "bytes": 2173,
+    "sha256": "5a1c06aa5d06718f748917e713b27a78f0313b3e6c7c12897faaab17dee9c571"
+  },
+  "heights-60s/N70E050.gmd": {
+    "bytes": 62283,
+    "sha256": "804fed6c6ded1aa9d2239ab5137d7454b91459122aa11c45e4540936ac28674b"
+  },
+  "heights-60s/N70E060.gmd": {
+    "bytes": 36586,
+    "sha256": "6e6a4e775a4394c151491f95593c1ede26ede806a9c7f56e086f2ab158570ccf"
+  },
+  "heights-60s/N70E070.gmd": {
+    "bytes": 46585,
+    "sha256": "ff1604c5605d16a6afe5316dc691d8f2f8c60b6d2897e02ae7642ef35eedcc69"
+  },
+  "heights-60s/N70E080.gmd": {
+    "bytes": 99528,
+    "sha256": "9a224e97e12583a7bf7e1ce63823e4ac1b1922bce87e1b40bd7ca5dad592ffa5"
+  },
+  "heights-60s/N70E090.gmd": {
+    "bytes": 171594,
+    "sha256": "49c69f531b27f51270b77b387b1795182e9e05a0c8f26d7e93fd40c5bbaaae51"
+  },
+  "heights-60s/N70E100.gmd": {
+    "bytes": 201563,
+    "sha256": "ba4618e0b3771b35e4136a57fd38194614b08b135e3bcc73d56654c6c308c6cb"
+  },
+  "heights-60s/N70E110.gmd": {
+    "bytes": 113056,
+    "sha256": "bfb39bc4b1dd62bf13ac9c85d2d079c9209f3b1cfffc8e12fec7f16cc5fe054c"
+  },
+  "heights-60s/N70E120.gmd": {
+    "bytes": 89165,
+    "sha256": "814c7ebe4bf4211bfc73199c61f7a478280a1bfd36139dd2dd333692dc5fc892"
+  },
+  "heights-60s/N70E130.gmd": {
+    "bytes": 48672,
+    "sha256": "853fd8c7caa41519c3b2e6949fc464aeab4008bdd8a3d9e017cd44378bb35f64"
+  },
+  "heights-60s/N70E140.gmd": {
+    "bytes": 65208,
+    "sha256": "aca3c36ac6e6235cd827dd76b3178eacbbfd9df5d4564f7375a61f16a494dd2b"
+  },
+  "heights-60s/N70E150.gmd": {
+    "bytes": 21956,
+    "sha256": "8b0657a95e6a9b089225cc24cdc46c42b526aba9cf2f9f19b8cb41bfa96de628"
+  },
+  "heights-60s/N70E160.gmd": {
+    "bytes": 953,
+    "sha256": "de3b6a83946c5a36aefbafed19e772a617dbdeaed22ca91d03fae81b26b5ff99"
+  },
+  "heights-60s/N70E170.gmd": {
+    "bytes": 3657,
+    "sha256": "211c5442ac82a015f2ddcf38318c70771936d2b0f8d10ca120e089e869d4eb7d"
+  },
+  "heights-60s/N70W010.gmd": {
+    "bytes": 1147,
+    "sha256": "f265ba52d3eec578f12de7d77370525cde9a08fd7e96fe5b5a9c96a639360ee1"
+  },
+  "heights-60s/N70W020.gmd": {
+    "bytes": 15368,
+    "sha256": "a0440ac8566c73f99cd3b30cf9df8f6a53d108fdb2918891faec5b86bb495dc6"
+  },
+  "heights-60s/N70W030.gmd": {
+    "bytes": 264609,
+    "sha256": "ac648ed91ba1f4436d26080fe13fd719ce6861681324c5e67f2d01a573aafb15"
+  },
+  "heights-60s/N70W040.gmd": {
+    "bytes": 112571,
+    "sha256": "9d12f30ce5f72575cd92732e2d985bea3e29545d34caa45cce3554d7917a3ef9"
+  },
+  "heights-60s/N70W050.gmd": {
+    "bytes": 94440,
+    "sha256": "5d382765a98a5eb504a13edb979c7a8a4fce2ce50c8cab0d992280e665cf069e"
+  },
+  "heights-60s/N70W060.gmd": {
+    "bytes": 138367,
+    "sha256": "e83b72d8f390c77845ae928eebe2940d43a515fd1e03c0b931b77337c49db92f"
+  },
+  "heights-60s/N70W070.gmd": {
+    "bytes": 77499,
+    "sha256": "24b6d498895ab40001ea50d322f7a0f5eaece9e920310e58ddc65e864d947f51"
+  },
+  "heights-60s/N70W080.gmd": {
+    "bytes": 148940,
+    "sha256": "5eb8f81071325e95dea9ba0dc00f95b3eef8c0a36e53eb014dfe979667faefe4"
+  },
+  "heights-60s/N70W090.gmd": {
+    "bytes": 235659,
+    "sha256": "9fc8e0173ce0a711539bec8c6c35b08d5d94545bddb7050f1d124535545bbaf1"
+  },
+  "heights-60s/N70W100.gmd": {
+    "bytes": 138284,
+    "sha256": "4c43170a76f763ce1763a6508633b0b789d7ec27aaeccde25e90de49c9b5795e"
+  },
+  "heights-60s/N70W110.gmd": {
+    "bytes": 90344,
+    "sha256": "6cb7ebe962ef3f3d50e6af362c41688bd8dd92718ca20644e8602a823c6223e3"
+  },
+  "heights-60s/N70W120.gmd": {
+    "bytes": 122546,
+    "sha256": "cc9a5c5ff9b6bdb270375d020174eec5db52df6d642a52b341c284e9e9ba7c91"
+  },
+  "heights-60s/N70W130.gmd": {
+    "bytes": 44449,
+    "sha256": "865d3a3efcb20bdf86419f76b9fe6003455fa8923c70bfa6cbca9e5523835701"
+  },
+  "heights-60s/N70W140.gmd": {
+    "bytes": 862,
+    "sha256": "d312586ba174476cd5a44017ab33ce1223d3403e3a9bded42cc1a6d72817bf1d"
+  },
+  "heights-60s/N70W150.gmd": {
+    "bytes": 3423,
+    "sha256": "08bc425746bb0a897d6f794f2b3eadc04ebf9b84883ab8f15e4d6c3708c185ca"
+  },
+  "heights-60s/N70W160.gmd": {
+    "bytes": 15810,
+    "sha256": "6cc2edef8c3e25eb35d7267ae406c094e0be7767cff26fbdc1988f6fcebb3180"
+  },
+  "heights-60s/N70W170.gmd": {
+    "bytes": 2865,
+    "sha256": "c6d1f0a36e93c6c0d61e3c3fe960a03562ec225a0529399780c009ece3d23b6f"
+  },
+  "heights-60s/N70W180.gmd": {
+    "bytes": 4961,
+    "sha256": "7cd9ed5affee3abe9e9042c406ff720da155f8cbbbbfbe7a675828678c638465"
+  },
+  "heights-60s/N80E010.gmd": {
+    "bytes": 2869,
+    "sha256": "25ec4617e4b4b3f54d68a01f325f047026c1bf49736f5457ee10e5324aa30090"
+  },
+  "heights-60s/N80E020.gmd": {
+    "bytes": 7190,
+    "sha256": "33b3011627bed0af98fae20b1064b26a76df2c2e3d62925aebc24a40a60438dc"
+  },
+  "heights-60s/N80E030.gmd": {
+    "bytes": 1004,
+    "sha256": "24a14816c6ade4d44741fcfa585514c34b6dcdd2d060b657701ac48f32ae8ee7"
+  },
+  "heights-60s/N80E040.gmd": {
+    "bytes": 5823,
+    "sha256": "9a702f15ef5e4b1b104bb8b92c731d9033df8b3a8a70ed184eeaad204e79646e"
+  },
+  "heights-60s/N80E050.gmd": {
+    "bytes": 15033,
+    "sha256": "8587a549fc568411a049c147f25eefc39cc27cb0c6f120f5363328590c565405"
+  },
+  "heights-60s/N80E060.gmd": {
+    "bytes": 6437,
+    "sha256": "8c133c8b2070753a063d0829347c0ecafd52bb97748b033cc7715c17032a1cc6"
+  },
+  "heights-60s/N80E070.gmd": {
+    "bytes": 1033,
+    "sha256": "6380fe50b5931208641b7d2d0cedeb57cc364d4f628d6bce0ed32d176446f0ca"
+  },
+  "heights-60s/N80E080.gmd": {
+    "bytes": 730,
+    "sha256": "c3383fba536e2a63f78fd6be1a77c222fe1c4599c620f60271736b2b63d1dccd"
+  },
+  "heights-60s/N80E090.gmd": {
+    "bytes": 12983,
+    "sha256": "95cfe30094c84535353df5599a2d7ad4d4dfb392c6b9bda51130019dd81a4dc3"
+  },
+  "heights-60s/N80W020.gmd": {
+    "bytes": 25735,
+    "sha256": "ad14e1b2c7d2318ddcfecdfa73fd501209d68e4ea76ee54f29ee01d6a771c63f"
+  },
+  "heights-60s/N80W030.gmd": {
+    "bytes": 79505,
+    "sha256": "fe671cd0c1d08cef9340782b2b972beeb9dd3d51f7718f172b1d0bf65f26cb94"
+  },
+  "heights-60s/N80W040.gmd": {
+    "bytes": 79201,
+    "sha256": "8f7d0038b69464db28031af9e640ee5d0a31ffeff53c79ff8d7d30247eeb542f"
+  },
+  "heights-60s/N80W050.gmd": {
+    "bytes": 58186,
+    "sha256": "9cb1ebe9d18cb1fad4175d5f2f8530f57e0488d06efff914c07deea2527c8c9b"
+  },
+  "heights-60s/N80W060.gmd": {
+    "bytes": 50416,
+    "sha256": "e8e6323b171cf675731aac23dd6a8eff3e42d2db21c3e8821f00fb9602cd5231"
+  },
+  "heights-60s/N80W070.gmd": {
+    "bytes": 69088,
+    "sha256": "58876a9e2fa262eada358f6de627cb1d1c0fdccd1d09d47b9c4c7fd721920943"
+  },
+  "heights-60s/N80W080.gmd": {
+    "bytes": 99113,
+    "sha256": "c2bea4d2aafcb052f8c918ca00e9a9c6334d3e4b2a93132244ca790e21e0ab32"
+  },
+  "heights-60s/N80W090.gmd": {
+    "bytes": 66919,
+    "sha256": "75c55bca84282a54bcb2e0761f78d976a3cb4121b145ac380ea9e471551634fd"
+  },
+  "heights-60s/N80W100.gmd": {
+    "bytes": 24088,
+    "sha256": "014f73742dc38de3c35debf15c89a5472b5bbe3e977ede88a629dc12435bd688"
+  },
+  "heights-60s/N80W110.gmd": {
+    "bytes": 586,
+    "sha256": "c1ef2495de15d8d6df70bddb5323ba059606c23bc64cf35f2fe7dfed099d34bc"
+  },
+  "heights-60s/S10E000.gmd": {
+    "bytes": 7087,
+    "sha256": "f91dce59c80ba1392d760507e3646b66fb7e74a026fd6367dd7f4d6bba162ce9"
+  },
+  "heights-60s/S10E010.gmd": {
+    "bytes": 260337,
+    "sha256": "8998783566ae1d244f108b738272882b0f95c18a2c40b2970f012e983528f1bf"
+  },
+  "heights-60s/S10E020.gmd": {
+    "bytes": 308075,
+    "sha256": "842b42232773f265dc1204069a8476ce34e4a311f9b83df5584d7b73d7247a8d"
+  },
+  "heights-60s/S10E030.gmd": {
+    "bytes": 290912,
+    "sha256": "c4a4936c725e43c29cf3bb9a57b08dd9446df34ee969eb31626f07094c1c3b70"
+  },
+  "heights-60s/S10E040.gmd": {
+    "bytes": 11167,
+    "sha256": "89a0f4497182d0b326b3293d87686ed27562283b3af061bff9f4f7499d0b7506"
+  },
+  "heights-60s/S10E050.gmd": {
+    "bytes": 858,
+    "sha256": "be9b93e5f3efd0148462d3ef21f355a4aa0efcb346c5d23ce70c7321518ee2f5"
+  },
+  "heights-60s/S10E070.gmd": {
+    "bytes": 579,
+    "sha256": "491b8496716efa3f4d1b37d205144525e7badf23984f46bea231ce6fba7f8147"
+  },
+  "heights-60s/S10E090.gmd": {
+    "bytes": 3136,
+    "sha256": "b8cb8491290bbfd4fe8ff57870fb4139228e63eb422d6c1e4f27a752e5ae2272"
+  },
+  "heights-60s/S10E100.gmd": {
+    "bytes": 92580,
+    "sha256": "162802274b6f02d8695c241a2bdbba55f4c1335349eab9921253f747403b7e05"
+  },
+  "heights-60s/S10E110.gmd": {
+    "bytes": 122487,
+    "sha256": "51da0ea64a0e0de70c23c4c9e02110b8355c405a3dcf4f4896f841749b58940d"
+  },
+  "heights-60s/S10E120.gmd": {
+    "bytes": 79088,
+    "sha256": "f70ebc6447d2cceb4917336967c228dbd5479ec301157469c6a910b868e6495b"
+  },
+  "heights-60s/S10E130.gmd": {
+    "bytes": 109229,
+    "sha256": "83d26384dd412246f950c26e9c0a550133f7210d917183fdf317d80d8b9da65c"
+  },
+  "heights-60s/S10E140.gmd": {
+    "bytes": 152934,
+    "sha256": "ca0744ce62c00095699918e3a9d6054a69eafcb0f88ddfce3fd37bf96adc7f28"
+  },
+  "heights-60s/S10E150.gmd": {
+    "bytes": 27395,
+    "sha256": "7ac515550067a3bafa3fd797c4e6fc113b873ccf2aa83dc6dcdefe03eda4834f"
+  },
+  "heights-60s/S10E160.gmd": {
+    "bytes": 4726,
+    "sha256": "12614d439e0c189337cd0c0a53e2faed8e51feda436f86565679d5804d4e6ef8"
+  },
+  "heights-60s/S10E170.gmd": {
+    "bytes": 578,
+    "sha256": "017c9ddd55f4d30578fac07826f5e656a2bf3b9eb20d9ec20e7b3f43a50d658e"
+  },
+  "heights-60s/S10W020.gmd": {
+    "bytes": 601,
+    "sha256": "7358a06ed337f1ba06ac2e56c6a623e15ea3dc0bf45745d6f11b718f520a14ab"
+  },
+  "heights-60s/S10W040.gmd": {
+    "bytes": 89777,
+    "sha256": "1164d016dcd004eb3cdac27a0768349140190e4cd3122e2ae9f0ab44f60d9c5a"
+  },
+  "heights-60s/S10W050.gmd": {
+    "bytes": 237663,
+    "sha256": "cec9e6fa9f7fb81a0b1e69e72c65d12f3b7308fdf8cc4ec6faf3c1af3df9a41c"
+  },
+  "heights-60s/S10W060.gmd": {
+    "bytes": 283231,
+    "sha256": "0ff9b6b9fd6c1a051dde255e0c0cdd949b0807ae12de353431244a5eb818e35a"
+  },
+  "heights-60s/S10W070.gmd": {
+    "bytes": 211850,
+    "sha256": "1ec3804b1f14681b6d03dface9d5eda4ee57b929016145cbb175465798661dd9"
+  },
+  "heights-60s/S10W080.gmd": {
+    "bytes": 312117,
+    "sha256": "f289415b287c444690abfd629679d4e63d220d67d11e20513c041619dd2036ee"
+  },
+  "heights-60s/S10W090.gmd": {
+    "bytes": 19441,
+    "sha256": "ea31e8677a59a869948ed9c8fb0da06433699bc78d4e2b39bc487f311285d529"
+  },
+  "heights-60s/S10W100.gmd": {
+    "bytes": 3306,
+    "sha256": "0d0555bdd989076631eb85fc49c14f60913c630945bbab199a0a1ad167a9a4df"
+  },
+  "heights-60s/S10W140.gmd": {
+    "bytes": 917,
+    "sha256": "2a9328fd1b0e33d876743fa506e26b1783dc19b8f84d25bcdbc1e4dd84e2b0aa"
+  },
+  "heights-60s/S10W150.gmd": {
+    "bytes": 903,
+    "sha256": "c21efb6ec1a9a1b7cc90307eaceb7b9f7f8ae97403bb1caa36036e5d38630c84"
+  },
+  "heights-60s/S10W160.gmd": {
+    "bytes": 554,
+    "sha256": "cd69883ab5b4e231460d154220b4d4fed10aa2f14de224a96953552dc2caac9d"
+  },
+  "heights-60s/S10W180.gmd": {
+    "bytes": 527,
+    "sha256": "78d4d642de0f6ff275a873f65ec5016fad3abc910a34357a84b98ffb086273b8"
+  },
+  "heights-60s/S20E010.gmd": {
+    "bytes": 210207,
+    "sha256": "de59753f03d6980ae4e162fd0e34333f6ef9a3fc14ccbcd2a74f1c595b0ff6ae"
+  },
+  "heights-60s/S20E020.gmd": {
+    "bytes": 242936,
+    "sha256": "3a5c4b0f5aa4dca3227d176e0bb524aeaa602214119e611b2df31c44f8d3388a"
+  },
+  "heights-60s/S20E030.gmd": {
+    "bytes": 273193,
+    "sha256": "7eec8919c4369d88c64477e37125cfbb63c7ccf97748333cb124d9686b7d6bb6"
+  },
+  "heights-60s/S20E040.gmd": {
+    "bytes": 116738,
+    "sha256": "65c1d15a9db4689845f28a7cdcee813fc3a2e9c2a7a8a6043febcf4755a284b8"
+  },
+  "heights-60s/S20E050.gmd": {
+    "bytes": 3975,
+    "sha256": "bc5463b6873a8f82187d161043b5cdb963fab14abf6ea3b824a5486a27edd666"
+  },
+  "heights-60s/S20E060.gmd": {
+    "bytes": 607,
+    "sha256": "bf13a6518f7de17a10e51338a4c879f608dce3558ae2dff78954017e4b115a7c"
+  },
+  "heights-60s/S20E100.gmd": {
+    "bytes": 596,
+    "sha256": "cf3687da5d2fdc1de5dbf7dee8a8683e09c502f6df7b9c12b7a2d680f7b08ac7"
+  },
+  "heights-60s/S20E110.gmd": {
+    "bytes": 666,
+    "sha256": "3e4b7922b4c703e8fa4ed195b8f84edb823c36170a179e87917e6a6ae9d21e39"
+  },
+  "heights-60s/S20E120.gmd": {
+    "bytes": 112940,
+    "sha256": "a1bfee6322871fd31c66207b716f52c1da6590ef4407317f424656cccf1064d0"
+  },
+  "heights-60s/S20E130.gmd": {
+    "bytes": 152168,
+    "sha256": "cf4f13c1d5b0f8a2d7c464d4504c17dad014cf802832ddc139683725bdce7820"
+  },
+  "heights-60s/S20E140.gmd": {
+    "bytes": 93882,
+    "sha256": "79812fdc024b14f7c33ca0bfb9bcc78b9ad565ea1e75e46b6eaf5fb5d73b12cf"
+  },
+  "heights-60s/S20E150.gmd": {
+    "bytes": 3594,
+    "sha256": "2aad84ccf07be81cc46fe1d050bf49cdb71c3ec0512ebb4083e1d79945312d39"
+  },
+  "heights-60s/S20E160.gmd": {
+    "bytes": 9111,
+    "sha256": "9e24d3a8e4b8569f5f05815bf7805d63b5e9d4d7f8b3dc8f5f77e5f79d67ef7d"
+  },
+  "heights-60s/S20E170.gmd": {
+    "bytes": 8715,
+    "sha256": "cce3eef751e1a9be24e5967d79f5fe3b2f9acbf63a72167645f9bc61bac57e04"
+  },
+  "heights-60s/S20W010.gmd": {
+    "bytes": 657,
+    "sha256": "3827b9142ee872db226647259c064020c85a98ab7add2d68bfc572603afa25e5"
+  },
+  "heights-60s/S20W040.gmd": {
+    "bytes": 45213,
+    "sha256": "19c921acd46a00d00282ce3d8b04e5dceb74b5d43bd36a4c82cf6d9f7fe8c5c5"
+  },
+  "heights-60s/S20W050.gmd": {
+    "bytes": 328752,
+    "sha256": "46f63283be29a02dc7820b8dffa11aef9795b954fd916a276a62f09f73d73f99"
+  },
+  "heights-60s/S20W060.gmd": {
+    "bytes": 271116,
+    "sha256": "0cd2961e49093079468bba802b170a4467763eef07a99d5305fad404f3f121a9"
+  },
+  "heights-60s/S20W070.gmd": {
+    "bytes": 301748,
+    "sha256": "911e18ebf8f955525de8569130f039803bbc88cca45a7a4d8bcac8e47d423843"
+  },
+  "heights-60s/S20W080.gmd": {
+    "bytes": 202051,
+    "sha256": "d423fb146150bf1e02c70cbc1151ee443054a656f6ab25c639113dfc6e9a5271"
+  },
+  "heights-60s/S20W140.gmd": {
+    "bytes": 711,
+    "sha256": "2fcbf530cac3958dd917cfb98b56247e369ea2cc685145b4d0a364ee42912867"
+  },
+  "heights-60s/S20W150.gmd": {
+    "bytes": 1745,
+    "sha256": "26f3cbbd9a20ee6b2122f7a7da2fdeb99483a6518fe7f2cf4e533ac10c171f35"
+  },
+  "heights-60s/S20W160.gmd": {
+    "bytes": 901,
+    "sha256": "810bb762560ad12958d733007fd8e105289e21912f8d7388aac3db4d0b3e6f54"
+  },
+  "heights-60s/S20W170.gmd": {
+    "bytes": 707,
+    "sha256": "2ede66a9cc2898fbd65c765fb9abbbd1c8fe4b33ea7df16658b49e4618790480"
+  },
+  "heights-60s/S20W180.gmd": {
+    "bytes": 2959,
+    "sha256": "7c1e06915823184507850ee9103bf5ae702f1666a8628d8928ee82c31dc94a3c"
+  },
+  "heights-60s/S30E010.gmd": {
+    "bytes": 148133,
+    "sha256": "1ed424eeb5a9d53468b45a6fef364e4669a88f6856b2953ba00b1be347bfd971"
+  },
+  "heights-60s/S30E020.gmd": {
+    "bytes": 237770,
+    "sha256": "a06c20632da759c8307c4e898676cd2f6faf1fb6c840775c3e7db4b4e93dc4d0"
+  },
+  "heights-60s/S30E030.gmd": {
+    "bytes": 119741,
+    "sha256": "c594e9c6d3fc4d494214d16c88b2e02a830d0c84efb28fcfaf21e761b3f62509"
+  },
+  "heights-60s/S30E040.gmd": {
+    "bytes": 78919,
+    "sha256": "c6a725950c4ca59ccf6b430475731cb834705d197b17a83c3a536d64ba5fc984"
+  },
+  "heights-60s/S30E050.gmd": {
+    "bytes": 2727,
+    "sha256": "d602243d62eaa03026e5f8e68ab38adae994a5014f0e06bc7c6b4192ebab0b1f"
+  },
+  "heights-60s/S30E110.gmd": {
+    "bytes": 138580,
+    "sha256": "913109e43a2504738596721de0efea900921ca6527570ab90761ce6fc1c285d1"
+  },
+  "heights-60s/S30E120.gmd": {
+    "bytes": 224246,
+    "sha256": "5709566e3aaca331fbd03cd7136468aa9c3f10450b9e1745346eabb16879b0c0"
+  },
+  "heights-60s/S30E130.gmd": {
+    "bytes": 215295,
+    "sha256": "a14c87860207bf5686568d0c6f7d78a953b0063618e6dd62f413f276673cbf72"
+  },
+  "heights-60s/S30E140.gmd": {
+    "bytes": 223797,
+    "sha256": "64bffac4f6d83607de661f9eaf6c35281994d596201bf91d3b804ad661d6296d"
+  },
+  "heights-60s/S30E150.gmd": {
+    "bytes": 67374,
+    "sha256": "b5368607b7bd93a3b72aa8e244da602e28a443d9ac6b3072713232698cc2a35c"
+  },
+  "heights-60s/S30E160.gmd": {
+    "bytes": 9739,
+    "sha256": "87e4a1ca68a2f60ca404c684ab0b3c53097ed6f143aad857adf5a8a8ba63408f"
+  },
+  "heights-60s/S30W050.gmd": {
+    "bytes": 149973,
+    "sha256": "e85ddf53902bbe22da1233e69ab1bf861d0fdc48d9da503e38c8e116ba80e5e4"
+  },
+  "heights-60s/S30W060.gmd": {
+    "bytes": 268453,
+    "sha256": "1051db83d8cba855d6fdb4ecb0d9b4da9066543f89ba6abc1d2cd76b6b95a914"
+  },
+  "heights-60s/S30W070.gmd": {
+    "bytes": 297188,
+    "sha256": "77355bdc665164a11dfbb9ce34436c5cfa84d9d360450c3452dde959ac260be9"
+  },
+  "heights-60s/S30W080.gmd": {
+    "bytes": 33300,
+    "sha256": "91205273b5a60c2e90abd42242b36d2229e7cccb0addfd4fb1dda34d1f2f0f2e"
+  },
+  "heights-60s/S30W110.gmd": {
+    "bytes": 669,
+    "sha256": "d6d670534f9febcbb0317df412d8d2b8208e18beae6d136525c8aa458d946775"
+  },
+  "heights-60s/S30W130.gmd": {
+    "bytes": 555,
+    "sha256": "49fc620bc1c6c20ab0ac1a39b9cf827c9cc14ac26d6af9d4ffcbe40fb5da60d0"
+  },
+  "heights-60s/S30W140.gmd": {
+    "bytes": 642,
+    "sha256": "b9d007966f1a19fef1b23908fc41424ebae3663f27bdebd75cfd657ee7fbd9a3"
+  },
+  "heights-60s/S30W150.gmd": {
+    "bytes": 653,
+    "sha256": "a9c0ea9ff89a61030de832f89d9908950a41157637a7a7c50f16a745f9c34a9a"
+  },
+  "heights-60s/S30W160.gmd": {
+    "bytes": 654,
+    "sha256": "e1b3c5d81adc4bcda8565217328f03b1adc00061014d1f206f7861283c15da76"
+  },
+  "heights-60s/S30W180.gmd": {
+    "bytes": 798,
+    "sha256": "e883ad7f2c9f06c2f37c7de7fe74a9c51293fd69c2da176ae4dafea08d5f215b"
+  },
+  "heights-60s/S40E010.gmd": {
+    "bytes": 34912,
+    "sha256": "3b6d5729574a23869b142168548196b4b93af2805ccfa5b172f1946546e677d8"
+  },
+  "heights-60s/S40E020.gmd": {
+    "bytes": 130124,
+    "sha256": "2d9f27f16c6120e4c54a07dff25d2a765c31b1ca1da2c4c1f1029376c5a70ab6"
+  },
+  "heights-60s/S40E030.gmd": {
+    "bytes": 3922,
+    "sha256": "a0ed3a4edac4cf7577922d98a65d5db5a17c1ba9d21874124c162db51b24f626"
+  },
+  "heights-60s/S40E070.gmd": {
+    "bytes": 606,
+    "sha256": "ff9fec69206c8d0bae7e132935cd37a62e342e7d052aa4bdc609b1e274564ef5"
+  },
+  "heights-60s/S40E110.gmd": {
+    "bytes": 62999,
+    "sha256": "c6baf56418dd1a06cf0dc824e0195827cecff9c6387febe3c2724e6fe4b6af37"
+  },
+  "heights-60s/S40E120.gmd": {
+    "bytes": 62787,
+    "sha256": "4108f638a84b91513a16feda65469766d114e10b0c49ef37dd5cd7ae2833ff95"
+  },
+  "heights-60s/S40E130.gmd": {
+    "bytes": 92834,
+    "sha256": "2a6e5e0a6a150b0f1bfcf1e260fc2862060c115d399b8490cbcba47af53eb3bb"
+  },
+  "heights-60s/S40E140.gmd": {
+    "bytes": 211753,
+    "sha256": "98c48a63de39189152f348f67d2294a4d41773a2a2d7fbb612809548aa59e3ac"
+  },
+  "heights-60s/S40E150.gmd": {
+    "bytes": 45756,
+    "sha256": "37bb452de1885d6729176da83577c56b8da7c1da2e55d9d4402648b0fcb006fc"
+  },
+  "heights-60s/S40E170.gmd": {
+    "bytes": 41578,
+    "sha256": "ca1036c76d75fef803f0ab79529f232a04fea09c1596d408326d752c0f1f2453"
+  },
+  "heights-60s/S40W020.gmd": {
+    "bytes": 631,
+    "sha256": "f139111e94458e3901c7abe5f8c3149afcb52db96ee05f829873ba49b0e31da3"
+  },
+  "heights-60s/S40W060.gmd": {
+    "bytes": 112259,
+    "sha256": "fc034773f96278c4832c57cbf6ec95bc018f382a372cbeca1252c4bc09a336b4"
+  },
+  "heights-60s/S40W070.gmd": {
+    "bytes": 228630,
+    "sha256": "a1719a2b205af1c87cf0e6939de99d2a2be5556784ebec89a5553d64a3926964"
+  },
+  "heights-60s/S40W080.gmd": {
+    "bytes": 113872,
+    "sha256": "0096c6b4692758244183fe036f22bb1cef4c2018cc9a96709a26c5c107934d60"
+  },
+  "heights-60s/S50E030.gmd": {
+    "bytes": 818,
+    "sha256": "8c83fa76246701000dd9780afaffc2535735d4cb207e715d4aa2dee4f1ee9fed"
+  },
+  "heights-60s/S50E050.gmd": {
+    "bytes": 737,
+    "sha256": "8387f26f939b27c0e0422295a72076b3fd90d1779fb7d9cd44511125c837188e"
+  },
+  "heights-60s/S50E060.gmd": {
+    "bytes": 4921,
+    "sha256": "026138093454816086bfb0d640d99966d633369e740bf98636fd9b17f8fc7eb9"
+  },
+  "heights-60s/S50E070.gmd": {
+    "bytes": 1621,
+    "sha256": "dcb1cb8ba40d8892459a981dbdc3c3f469b0e07315aa6a154dde588572554fbb"
+  },
+  "heights-60s/S50E140.gmd": {
+    "bytes": 32000,
+    "sha256": "f532e29fe68b0b63317041935b421ea355970f39cf656a393ad60b75342642da"
+  },
+  "heights-60s/S50E160.gmd": {
+    "bytes": 37403,
+    "sha256": "d210c9ef4e9eae95d50e3ccf6638ce7b6444dcbe80a033d503493f99507122c5"
+  },
+  "heights-60s/S50E170.gmd": {
+    "bytes": 56052,
+    "sha256": "bcd5e9ef003805ef3bd8d39fede39a39cdfe226e86cbd93ef01847d3d6befe07"
+  },
+  "heights-60s/S50W010.gmd": {
+    "bytes": 599,
+    "sha256": "88fc538c6edca2c726eb85984fa8d6427bd1b1e9d0561cc2ecdfc09c2cb22ecc"
+  },
+  "heights-60s/S50W020.gmd": {
+    "bytes": 550,
+    "sha256": "3b9533bf3a6ebaa5c03ee1db1b401db45b6e7337d060dd2c7030c6cc48ca596b"
+  },
+  "heights-60s/S50W070.gmd": {
+    "bytes": 131360,
+    "sha256": "74c25aad6f702e88495f08857eddba907323234c404d1d590cfccef2a2846b2d"
+  },
+  "heights-60s/S50W080.gmd": {
+    "bytes": 188449,
+    "sha256": "2c8ad9402e564b97995b02c6b3bb3e30781134a714748d05798de842ef89e531"
+  },
+  "heights-60s/S50W180.gmd": {
+    "bytes": 1086,
+    "sha256": "4b11d618e1dbd5516241d70a3ca4c80cd10da73f5f4203c288be566af9cbd88a"
+  },
+  "heights-60s/S60E000.gmd": {
+    "bytes": 584,
+    "sha256": "3b8713435b5380a93eed26e941f2b572d6b6bd57a50075552be500f4aac15c73"
+  },
+  "heights-60s/S60E070.gmd": {
+    "bytes": 959,
+    "sha256": "dd6e3351bf201113b7ca16c2c6c74e024586721124f12cda12a7482e06c6ad88"
+  },
+  "heights-60s/S60E150.gmd": {
+    "bytes": 655,
+    "sha256": "a0c41138d41c9466125c700a0485e1d169fe7fa28edce2a1cd4cd16c1188a513"
+  },
+  "heights-60s/S60E160.gmd": {
+    "bytes": 1218,
+    "sha256": "eee94a4ae815f3f8e67ffc4841849890b88a1f3c672b05a312851db31a998704"
+  },
+  "heights-60s/S60W030.gmd": {
+    "bytes": 886,
+    "sha256": "3974a58219a3d9d2395cab7702a05aa54eabc1d09de0f67b4782aba30ee546b1"
+  },
+  "heights-60s/S60W040.gmd": {
+    "bytes": 3907,
+    "sha256": "4b14f21e7c50a93eab23fc0264ea0ba1a01ffb3b66cbb80ed9ff6e5046b8dcba"
+  },
+  "heights-60s/S60W060.gmd": {
+    "bytes": 5573,
+    "sha256": "a8e11d480209ca1a4db8d3a5a0a320c15dffca15ca225041c0c12e7a83530fba"
+  },
+  "heights-60s/S60W070.gmd": {
+    "bytes": 41160,
+    "sha256": "c87142c4d662c2224bd6312e049db8a4412e311ba0b4d7e2b7c3925e3da4715e"
+  },
+  "heights-60s/S60W080.gmd": {
+    "bytes": 74007,
+    "sha256": "b82e109f36113e237f5a408e86dc9fb193691e983849119f975e550742bbf26a"
+  },
+  "heights-60s/S70E010.gmd": {
+    "bytes": 1193,
+    "sha256": "69589d1722f3b72adeec9a3e950ab3da4c183291c4247a94bca21cc2d8b68c96"
+  },
+  "heights-60s/S70E030.gmd": {
+    "bytes": 12551,
+    "sha256": "6c3d35b7763df0276991eb34096625f687e3ddaf681ac31a8d98445924bf8c0b"
+  },
+  "heights-60s/S70E040.gmd": {
+    "bytes": 48901,
+    "sha256": "86b5024e91940a3d6b1d209513f2dc62e2eba15d1271991fe43d902f29aa2a02"
+  },
+  "heights-60s/S70E050.gmd": {
+    "bytes": 74688,
+    "sha256": "056423adffc5b276e6708a9d7cf2a286c23485abb077f9f6e297c94656a14ac1"
+  },
+  "heights-60s/S70E060.gmd": {
+    "bytes": 49975,
+    "sha256": "259dc76668d9481dbddf83e0331395095bb35dcee5f022598355b541bfcbe407"
+  },
+  "heights-60s/S70E070.gmd": {
+    "bytes": 15095,
+    "sha256": "0edf6cfd1735759c240906f4cca14d14dfd14b5f202583b3f285f6d31d8b12aa"
+  },
+  "heights-60s/S70E080.gmd": {
+    "bytes": 48195,
+    "sha256": "9ef6a1f43fd01fec555663315c869af5edaf8990a3ab5ba9206e510ded0f5395"
+  },
+  "heights-60s/S70E090.gmd": {
+    "bytes": 60199,
+    "sha256": "8495be80073489fcd134b96e2982a8665aa4b2f78cf7bfb4bdbca50564466a0a"
+  },
+  "heights-60s/S70E100.gmd": {
+    "bytes": 60722,
+    "sha256": "baaf482cb414ae73d1a0509b1e931e17abbd9cbaefff57fbe95ac1c96527ec80"
+  },
+  "heights-60s/S70E110.gmd": {
+    "bytes": 61370,
+    "sha256": "b179e4e2db4f25395a8a1e7acc41f5793de71a0e6e4d8bf51b4f3631689c9ca6"
+  },
+  "heights-60s/S70E120.gmd": {
+    "bytes": 54181,
+    "sha256": "24592394e9d56acf6078a199007b8abd52dbbf1b995783a4af010f32029f8b11"
+  },
+  "heights-60s/S70E130.gmd": {
+    "bytes": 61216,
+    "sha256": "0ce9cb7497f29ab0bf171713d5da995830f372744de202e52a0ef963e90c87ae"
+  },
+  "heights-60s/S70E140.gmd": {
+    "bytes": 49134,
+    "sha256": "f242d9872fa4a684f0750f96b2013bfac1d6958c343436dbd47c1c8d2b744051"
+  },
+  "heights-60s/S70E150.gmd": {
+    "bytes": 27922,
+    "sha256": "04b6e3e3f72130a5638b83227b148769cf8f8c1f638dc9a0219a02c94acd5496"
+  },
+  "heights-60s/S70E160.gmd": {
+    "bytes": 1834,
+    "sha256": "a64fe345635c00ad8373c94480fd7325f3fc9a84e61f6e960aa7993accf4ab9b"
+  },
+  "heights-60s/S70W050.gmd": {
+    "bytes": 1256,
+    "sha256": "8930336bb63f88cbcec750ce187210c4c5d9ed477d9ff3f1606ada8957b2b212"
+  },
+  "heights-60s/S70W060.gmd": {
+    "bytes": 14738,
+    "sha256": "b3b60d216e04167fae6ea1b9d29ccb9eda719796850695229773fad06036312f"
+  },
+  "heights-60s/S70W070.gmd": {
+    "bytes": 81731,
+    "sha256": "b17fda07a5e2ddf25e1880d0c1a156ab7ce6ff795d854ea6a9c5acd1de260b4f"
+  },
+  "heights-60s/S70W080.gmd": {
+    "bytes": 11716,
+    "sha256": "c750576078c19e913cf871307e2c3af281b5418da5ad8559ba061442ee7ba817"
+  },
+  "heights-60s/S70W100.gmd": {
+    "bytes": 584,
+    "sha256": "4b273db96cdf991c8838f02aabff6acd93c81f01be0e8ca8c08b2811714bdbd8"
+  },
+  "heights-60s/S80E000.gmd": {
+    "bytes": 119148,
+    "sha256": "0daf2ca0289a0aeb6e172e97acaa624ca627bee9a6f71275a669fa5e9ebd4875"
+  },
+  "heights-60s/S80E010.gmd": {
+    "bytes": 113716,
+    "sha256": "68c6e19b65a9e047570b5b0ed975602788c67f61c78cc422842999b8d6b42a9a"
+  },
+  "heights-60s/S80E020.gmd": {
+    "bytes": 113685,
+    "sha256": "c015a96262a473ae3bd025f836d3c8db6c715fbbb0914d0b4a06f6d3895c16ca"
+  },
+  "heights-60s/S80E030.gmd": {
+    "bytes": 114405,
+    "sha256": "82fc7b0241871311d5427d5aeb6366a097bd6a7d6ba9496c7792a3f53aed1ddd"
+  },
+  "heights-60s/S80E040.gmd": {
+    "bytes": 96867,
+    "sha256": "e0f4c26d373b216b62423034d737d4b34d74fbc4be2d4ec7d454811f6299201d"
+  },
+  "heights-60s/S80E050.gmd": {
+    "bytes": 105922,
+    "sha256": "ad1bc9e7cb5c28b590575bbd9db85ebd00971006b34c7376b8db96211cb07d62"
+  },
+  "heights-60s/S80E060.gmd": {
+    "bytes": 156599,
+    "sha256": "6464033727f3f844c714661100de8d5755482f5bb8f3a31b9151a0b5d4766e3b"
+  },
+  "heights-60s/S80E070.gmd": {
+    "bytes": 144414,
+    "sha256": "67d2d8a41c3135c7ed0b337d5fc6479e86ec4123e83fcf2428a6ec4d49ee0050"
+  },
+  "heights-60s/S80E080.gmd": {
+    "bytes": 92876,
+    "sha256": "b8093f6722cf9fc8d1e010ede36b6a1b2c4e5602e7ba78d6698cb644d3955e30"
+  },
+  "heights-60s/S80E090.gmd": {
+    "bytes": 78694,
+    "sha256": "7a7cb50a2655d8f5d9a97ba4d3bf4289856946ba74d7fc1850f5797524f2d8e8"
+  },
+  "heights-60s/S80E100.gmd": {
+    "bytes": 78824,
+    "sha256": "5dc7889f6cbd3b288841c3d149a5f1bfdde9533dbbf9699ba0874e572d2e4016"
+  },
+  "heights-60s/S80E110.gmd": {
+    "bytes": 80301,
+    "sha256": "a3fb89720dbe0b7db4dc718e2ee0155febec1889e6c3bc7ef31502516ff0c0c1"
+  },
+  "heights-60s/S80E120.gmd": {
+    "bytes": 83090,
+    "sha256": "b044489154b926118b53c5d9070e3111901924eff01edf0b0477253239a477fa"
+  },
+  "heights-60s/S80E130.gmd": {
+    "bytes": 97332,
+    "sha256": "0e1e8c444b354e2db75f28ffedc136f57d6b2a3f632cd875aded1bfc9e1c4531"
+  },
+  "heights-60s/S80E140.gmd": {
+    "bytes": 92042,
+    "sha256": "2eb18502ec8aa96268e3337406f76deab6dd742a36d84034072a177a8ccad612"
+  },
+  "heights-60s/S80E150.gmd": {
+    "bytes": 149777,
+    "sha256": "1e452422fa7fc57a2c0cc47def726fe2c877259b4af23d90578e51242135433f"
+  },
+  "heights-60s/S80E160.gmd": {
+    "bytes": 171482,
+    "sha256": "24c9e7044f0db8b2df2c89fd4c82bad84386b55548d936d6f6152ab59e32192d"
+  },
+  "heights-60s/S80E170.gmd": {
+    "bytes": 3038,
+    "sha256": "529042e1c95247b7d9d2eaea46ea82dc4de40a44ca1d7452a86507c7a1067e0e"
+  },
+  "heights-60s/S80W010.gmd": {
+    "bytes": 124576,
+    "sha256": "04783dcbc89a6f2d6766f756034b2c9f05a78b4ba8d58fa588af0705da9c3726"
+  },
+  "heights-60s/S80W020.gmd": {
+    "bytes": 104569,
+    "sha256": "0c72ade566e39e0f6f9ab7d95f7923f692b3e27a51da7f4ff79acb9c281d581b"
+  },
+  "heights-60s/S80W030.gmd": {
+    "bytes": 57070,
+    "sha256": "d767774dde106b2c08914892bc792fa143ee64e9049662fef687a3ef774c6c8a"
+  },
+  "heights-60s/S80W040.gmd": {
+    "bytes": 21781,
+    "sha256": "958acb91d7962bdd9500c41f7396ff48481f4bf9375b6e9204941896ce157ffc"
+  },
+  "heights-60s/S80W050.gmd": {
+    "bytes": 17036,
+    "sha256": "5162e08d8775825ad6cd09a76651637cf23134cb82bd90e02e5dd18b5ea1eed5"
+  },
+  "heights-60s/S80W060.gmd": {
+    "bytes": 3005,
+    "sha256": "18c0e15c90f7c72853a997174bad078dd79535f81f47b5863ae481a22de5b9c7"
+  },
+  "heights-60s/S80W070.gmd": {
+    "bytes": 139230,
+    "sha256": "6e7c8e1d2f9184246d9aaff2772fe47c8821ef6241d35a15a4512de4ffe4c3ad"
+  },
+  "heights-60s/S80W080.gmd": {
+    "bytes": 104140,
+    "sha256": "df01b807ff7d07f1713b0eccc4085eacf6145cc5c212ac0227ba13d01e6bae6f"
+  },
+  "heights-60s/S80W090.gmd": {
+    "bytes": 114951,
+    "sha256": "597d7d4afc5d62fd878c655d3f19db11e9f8c4aa4511ccb3e4eae00137fff522"
+  },
+  "heights-60s/S80W100.gmd": {
+    "bytes": 100878,
+    "sha256": "c2473c247d2000e8362f1c0b7458b14d103e504504b40c0d75aa2ac51e31fcc5"
+  },
+  "heights-60s/S80W110.gmd": {
+    "bytes": 67260,
+    "sha256": "ea2963bddfef459e0575b5befbe6f3d0328eac3f40a86d9fcd435ff832b0a5e9"
+  },
+  "heights-60s/S80W120.gmd": {
+    "bytes": 80749,
+    "sha256": "4d3364d1f1eaf0748b23960a04bf7a364fab6d3950030db835ffda81d7a20e2f"
+  },
+  "heights-60s/S80W130.gmd": {
+    "bytes": 83561,
+    "sha256": "e39f916b0c0831504bcf2393e7e2cf5b99186d6bac99db493d3c29b51c26f391"
+  },
+  "heights-60s/S80W140.gmd": {
+    "bytes": 81894,
+    "sha256": "49e2b1656ed3506443bed2bec4fdfdeff77ef7d9aad26e35d1aa3c80ba62b195"
+  },
+  "heights-60s/S80W150.gmd": {
+    "bytes": 68753,
+    "sha256": "a62cc686ab4c42c6e18409627caf411cbe27b400616cdbfa1d4eb5763e677fe8"
+  },
+  "heights-60s/S80W160.gmd": {
+    "bytes": 30119,
+    "sha256": "5b294e9696e297f5505588b5fb8bbf069124ade8948a24262bae671352bc260d"
+  },
+  "heights-60s/S80W170.gmd": {
+    "bytes": 5711,
+    "sha256": "4a34b144de3d7a5d9774107afe460ab5f3ec3cb55fb1240b7227b756de5aefeb"
+  },
+  "heights-60s/S90E000.gmd": {
+    "bytes": 73115,
+    "sha256": "d357b83102726724725f4dc6c3a33db4c7457ec98ef8d98959963d68ef1003e7"
+  },
+  "heights-60s/S90E010.gmd": {
+    "bytes": 66621,
+    "sha256": "ce4590ac116f59d6054213f2929ed87f5df07338c3e9a93a6339af32558f2774"
+  },
+  "heights-60s/S90E020.gmd": {
+    "bytes": 76767,
+    "sha256": "cd803f1f87a17a6a5e76ee55c74c3a5d9552cbbee5f178f776b12d1fe6583e54"
+  },
+  "heights-60s/S90E030.gmd": {
+    "bytes": 83606,
+    "sha256": "00c40e08e4089fa9c5f94555849e49a9bb55dec27524ca16b5e21f5d923672ba"
+  },
+  "heights-60s/S90E040.gmd": {
+    "bytes": 66743,
+    "sha256": "c9da2672a6c1e1173a5ec160069f7eee818a30d782000327216cc64b5c54073b"
+  },
+  "heights-60s/S90E050.gmd": {
+    "bytes": 58994,
+    "sha256": "0dc09e38296c26cf72b3030b7f714237930c4a7d8795b194ee0780569d837677"
+  },
+  "heights-60s/S90E060.gmd": {
+    "bytes": 57617,
+    "sha256": "6b76e6c281f4b6ff1020f3f02ba0c6ffe693bb03427511b8a6674345f03262c8"
+  },
+  "heights-60s/S90E070.gmd": {
+    "bytes": 58654,
+    "sha256": "2f3497e07f40846451898220eabf6964905fae3fc5b60d27d97aec7a3714d21c"
+  },
+  "heights-60s/S90E080.gmd": {
+    "bytes": 59063,
+    "sha256": "1b5d771551dba9dea16fe4554e821eb36ab6c3a908ff59c0895433c7ac11280c"
+  },
+  "heights-60s/S90E090.gmd": {
+    "bytes": 60955,
+    "sha256": "73cccda4ecf3603b286a1c7bd929094554b0920e8f1d1d13c11fb5fce636216d"
+  },
+  "heights-60s/S90E100.gmd": {
+    "bytes": 73082,
+    "sha256": "8f17846df8ce4b4ee65bcc888fdfed3be1d46a62a571da596ff29368d9278b6e"
+  },
+  "heights-60s/S90E110.gmd": {
+    "bytes": 75685,
+    "sha256": "c92fa14ac4fb7a9262123067a0c5de8c6f9ca69e857ccc0fb198b620dfe56e5a"
+  },
+  "heights-60s/S90E120.gmd": {
+    "bytes": 74904,
+    "sha256": "eeb025a9a63136bf053d5e3b4f7d542d58bf7f4fbc9735ca4c3dc74bc19b9589"
+  },
+  "heights-60s/S90E130.gmd": {
+    "bytes": 78520,
+    "sha256": "22f0ee7698f222e095df82b569a14dd5b17be0da7ec2a7db5e344a89fcda8b71"
+  },
+  "heights-60s/S90E140.gmd": {
+    "bytes": 82684,
+    "sha256": "221026bd1e29a118a65a64a5dc753a53654153cbf508d8db9daee175fc17fb6c"
+  },
+  "heights-60s/S90E150.gmd": {
+    "bytes": 123428,
+    "sha256": "481b4ed54455f1e7e65331a0be6d99bac1d13081ac80966282619e3bac4756c9"
+  },
+  "heights-60s/S90E160.gmd": {
+    "bytes": 112301,
+    "sha256": "bfc12c9fd85e1ac7a7b0954d52da2d4c397568bece6c3ff5e4c2c1600f7714f4"
+  },
+  "heights-60s/S90E170.gmd": {
+    "bytes": 73787,
+    "sha256": "005b6f5fa35d781d96714e5ad0190be094227dd2d8470b527878e4d728c68052"
+  },
+  "heights-60s/S90W010.gmd": {
+    "bytes": 81327,
+    "sha256": "029d46974672219bea990e26b6d7cf6c397574d8af916d105ce8b737c033f0f5"
+  },
+  "heights-60s/S90W020.gmd": {
+    "bytes": 90811,
+    "sha256": "55745dcd3daf15c339d274d7744a74f480984657237c5e7164730632c74d88c0"
+  },
+  "heights-60s/S90W030.gmd": {
+    "bytes": 93695,
+    "sha256": "1486f887bca7b59b154a397811bc58de4d19ecdfddd73917bda2acfd88fd280f"
+  },
+  "heights-60s/S90W040.gmd": {
+    "bytes": 84416,
+    "sha256": "88a8b4f7d9537c483e5f25576d644f0893d7fdb2a9afa015df6031658721c821"
+  },
+  "heights-60s/S90W050.gmd": {
+    "bytes": 78727,
+    "sha256": "3a449d4889ed2df90e2eff35cece10d8393767f57e9ce27378a1e3acc990dde5"
+  },
+  "heights-60s/S90W060.gmd": {
+    "bytes": 77182,
+    "sha256": "78592bd7c63a018abc055b05d8656b85df3d0ec4ea17f6a158a337f5660bab52"
+  },
+  "heights-60s/S90W070.gmd": {
+    "bytes": 78444,
+    "sha256": "c949abfba4eaac0d55f85b78a27294cf992db018330ff7b7bc9038b8b6dbbc34"
+  },
+  "heights-60s/S90W080.gmd": {
+    "bytes": 84732,
+    "sha256": "aeb87415d88986b8ce2f2b7c38e27b0d032a08234e2456e50a06a8150c3a072b"
+  },
+  "heights-60s/S90W090.gmd": {
+    "bytes": 98858,
+    "sha256": "676ed595c1c65c7d8d6a332b6998c00f652d4b1fd5d0ecbdc10126c822728830"
+  },
+  "heights-60s/S90W100.gmd": {
+    "bytes": 90743,
+    "sha256": "894d138a3d52ee1b10d7b752beae6bf7a7b15e15087adf26d446d1943bb38bd9"
+  },
+  "heights-60s/S90W110.gmd": {
+    "bytes": 82385,
+    "sha256": "75db4072d6ed5eb63698aea8b42c50d635dcba3da753305a4f2be727223fc5d3"
+  },
+  "heights-60s/S90W120.gmd": {
+    "bytes": 89633,
+    "sha256": "2f51d1d8d66629cb635f460db5e7382d54ad5008714499a4541848ad7e1715d1"
+  },
+  "heights-60s/S90W130.gmd": {
+    "bytes": 97298,
+    "sha256": "5c7b1e572678a9bb134b4a0340e505004f50935d1b1161756749d06b904ed86d"
+  },
+  "heights-60s/S90W140.gmd": {
+    "bytes": 99682,
+    "sha256": "dd13d377610fc120328e1e6b4fe1cce49b1d14e0b04f670c62105b29af876a98"
+  },
+  "heights-60s/S90W150.gmd": {
+    "bytes": 97190,
+    "sha256": "31d013bbb65b31c0e9fffc4931a697bacbd2aec153df9d5761ad50fc8285ee63"
+  },
+  "heights-60s/S90W160.gmd": {
+    "bytes": 88251,
+    "sha256": "d61b1c27a0c70421e02da2f8f4184c88b5bf04f24ad9672d7c283a39399b09cc"
+  },
+  "heights-60s/S90W170.gmd": {
+    "bytes": 74827,
+    "sha256": "539c162a05e9be47710687a99eeba94053b583667fd9564ecc6523fc06fb4ada"
+  },
+  "heights-60s/S90W180.gmd": {
+    "bytes": 68002,
+    "sha256": "bc4f53389e6e25663d334f073030ae939ed15adf83b581a8317efcf6593eb649"
+  },
   "ice-10m.gmd": {
     "bytes": 857963,
     "sha256": "b56bad251c0c1b0a712cf888c01f950c69bdb62297ef390c1aea65173dd38610"

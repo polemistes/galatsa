@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Written by scripts/build-data.ts. An address for each rectangle of heights; those
-// that are not here have only sea. See files.ts.
+// that are not here have only sea. See files.ts. Vite puts files under 4 kB in the
+// script, and there are ninety of them, so each says that it is not to be.
 
 export const HEIGHT_TILES: Readonly<Record<string, URL>> = {
   N00E000: new URL("../data/heights-60s/N00E000.gmd?no-inline", import.meta.url),

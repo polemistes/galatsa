@@ -62,7 +62,7 @@ Sizes are told since they decide how the web edition divides its downloads; they
 
 ### Building
 
-`node scripts/build-data.ts forest heights` builds these two, from what they need and nothing else: the pictures (74 MB) or NOAA's file (466 MB), and the land, lakes and seas already in `data/`. Without a name the script builds the rest, as before. `--check` compares, also for one part. The forest takes about five minutes and 4 GB of memory, the heights two minutes.
+`node scripts/build-data.ts forest heights` builds these two, from what they need and nothing else: the 4 355 pictures (77 MB) or NOAA's file (466 MB), and the land, lakes and seas already in `data/`. Without a name the script builds the rest, as before. `--check` compares, also for one part. The forest takes about five minutes and 4 GB of memory, the heights two minutes.
 
 The forest is cut along the land and the lakes in `data/`, so it is to be built again when the coast or a lake changes; a test finds forest in the water at any of 6.5 million places.
 

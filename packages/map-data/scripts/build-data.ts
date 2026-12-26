@@ -16,7 +16,7 @@
 // The same sources give the same bytes: the order is fixed, no time is written, and the
 // packing is done by a library with a fixed version. Source files are fetched the first
 // time a part needs them and kept in downloads/, which git ignores: 236 MB for the base,
-// 60 MB for the forest and 466 MB for the heights. The forest is cut along the land and
+// 77 MB for the forest and 466 MB for the heights. The forest is cut along the land and
 // the lakes in data/, and the heights follow that coast, so they are built after those.
 
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";

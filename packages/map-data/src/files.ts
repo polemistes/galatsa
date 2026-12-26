@@ -97,6 +97,7 @@ export function heightFiles(
   level: HeightLevel,
 ): URL[] {
   if (level === "240s") return [WHOLE_GLOBE];
+  if (![west, south, east, north].every(Number.isFinite)) return [];
   const columns = new Set<number>();
   const last = Math.floor(Math.min(east, west + 360) / TILE);
   for (let column = Math.floor(west / TILE); column <= last; column++) {
