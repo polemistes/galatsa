@@ -244,8 +244,8 @@ describe("DrawContext.decoded", () => {
   });
 
   it("asks again when the host says that the asset's bytes arrived", async () => {
-    let bytes: Uint8Array | undefined;
-    const { renderer, drawn } = reader({ assetBytes: () => bytes });
+    const stored = new Map<string, Uint8Array>();
+    const { renderer, drawn } = reader({ assetBytes: (asset) => stored.get(asset) });
     renderer.attach(new RecordingContext(), {
       width: 100,
       height: 100,
@@ -255,7 +255,7 @@ describe("DrawContext.decoded", () => {
     await flush();
     renderer.render();
     expect(drawn[1]).toEqual({ state: "missing" });
-    bytes = new Uint8Array([9]);
+    stored.set(A, new Uint8Array([9]));
     renderer.imagesChanged([A]);
     renderer.render();
     await flush();
@@ -319,6 +319,23 @@ describe("DrawContext.view", () => {
     expect(views).toEqual([
       { x: -50, y: 0, w: 200, h: 100 },
       { x: -60, y: -20, w: 200, h: 100 },
+    ]);
+  });
+
+  it("is the whole picture's where that is drawn in tiles", async () => {
+    const { renderer, views } = reader({});
+    const picture = { width: 400, height: 400 };
+    for (const tile of [
+      { x: 0, y: 0, width: 400, height: 100 },
+      { x: 100, y: 300, width: 50, height: 100 },
+    ])
+      await renderer
+        .renderTile(REGION, picture, tile)
+        // The recording canvas has no pixels to give.
+        .catch(() => {});
+    expect(views.filter((_, i) => i % 2 === 0)).toEqual([
+      { x: 0, y: 0, w: 100, h: 100 },
+      { x: 0, y: 0, w: 100, h: 100 },
     ]);
   });
 

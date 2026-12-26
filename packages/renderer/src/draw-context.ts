@@ -73,6 +73,12 @@ export interface DrawEnvironment {
   readonly state: CanvasState;
   /** Visible device rectangle [x0, y0, x1, y1]. */
   readonly view: readonly number[];
+  /**
+   * The device rectangle of the whole picture, where `view` is a tile of a
+   * larger one (`renderTile`): what element types are told is seen, so that
+   * what they work out from it is the same in every tile. Left out: `view`.
+   */
+  readonly picture?: readonly number[];
   readonly images: ImageCache | null;
   /** What element types read from the bytes of assets. */
   readonly decoded?: DecodedCache | null;
@@ -173,7 +179,7 @@ export class CanvasDrawContext implements DrawContext {
   }
 
   get view(): Rect {
-    return this.#localView(0);
+    return this.#localView(0, this.#env.picture);
   }
 
   createPath(): Path {
@@ -237,9 +243,8 @@ export class CanvasDrawContext implements DrawContext {
     }
   }
 
-  /** The visible device rectangle in the current local coordinates. */
-  #localView(margin: number): Rect {
-    const v = this.#env.view;
+  /** The visible device rectangle, or another, in the current local coordinates. */
+  #localView(margin: number, v = this.#env.view): Rect {
     return localBoundsOf(this.#matrix, {
       x: v[0]! - margin,
       y: v[1]! - margin,

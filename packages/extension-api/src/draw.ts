@@ -236,7 +236,9 @@ export interface DrawContext {
   /**
    * Since 2.4. What can be seen: the visible rectangle in the coordinates
    * being drawn, not cut to the element's box, for leaving out what is
-   * outside it. Of a turned element, the rectangle round what is seen.
+   * outside it, and for what is to keep its size in the picture. All of the
+   * picture where it is drawn in pieces (a large export), so that the pieces
+   * fit together. Of a turned element, the rectangle round what is seen.
    */
   readonly view: Rect;
   createPath(): Path;

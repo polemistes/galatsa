@@ -4,11 +4,19 @@
 // viewing part by name and shares its model type. See
 // docs/adr/0005-extension-interface.md, section 3.
 
-import type { ElementData, ElementId, Json, Point, Rect, Size } from "@galatsa/core";
+import type {
+  AssetId,
+  ElementData,
+  ElementId,
+  Json,
+  Point,
+  Rect,
+  Size,
+} from "@galatsa/core";
 import type { ElementBox, ElementTypeView } from "./element-type.ts";
 import type { DrawContext, TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
-import type { ContributionId, ExtensionId } from "./ids.ts";
+import type { ContributionId, ExtensionId, Label } from "./ids.ts";
 import type { ToolPointerEvent, ToolSession } from "./tool.ts";
 import type { EditorServices } from "./services.ts";
 import type { PastedContent } from "./transfer.ts";
@@ -166,6 +174,14 @@ export interface ElementTypeEditing<M> {
    * line. Null or absent: none. Asked each time the selection tool draws.
    */
   handles?(model: M, box: ElementBox): ElementHandles | null;
+
+  /**
+   * Since 2.4. What one of the assets the element shows is called in the list
+   * of the presentation's files, where the program made it and it has no file
+   * name (a map's data, docs/adr/0073-the-map-element.md): a message that may
+   * take `{name}`, the name of the element. Undefined: the asset's own name.
+   */
+  assetLabel?(model: M, asset: AssetId): Label | undefined;
 
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;

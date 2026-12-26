@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// From longitude and latitude to a map's window, with d3-geo: the projections
+// `view.projection` names, and the part of the world a window shows. d3-geo
+// cuts at the date line and at the edge of the globe, bends long lines and cuts
+// at the window's edge.
+
+import {
+  geoAzimuthalEqualArea,
+  geoConicConformal,
+  geoEqualEarth,
+  geoMercator,
+  geoOrthographic,
+  type GeoProjection,
+} from "d3-geo";
+import type { MapWindow } from "../model.ts";
+
+/** West, south, east and north in degrees; east is past 180 across the date line. */
+export type DegreeBox = readonly [
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+];
+
+/**
+ * How far a line may lie from the curve it stands for, in widths of the map: a
+ * fifth of a pixel on a full HD screen.
+ */
+const BEND = 0.0001;
+
+/** The projection of a view by its name; one this version does not know as `equal-area`. */
+function named(view: MapWindow): GeoProjection {
+  const [longitude, latitude] = view.center;
+  switch (view.projection) {
+    case "world":
+      return geoEqualEarth().rotate([-longitude, 0]).center([0, latitude]);
+    case "mercator":
+      return geoMercator().rotate([-longitude, 0]).center([0, latitude]);
+    case "conformal":
+      return geoConicConformal()
+        .parallels([...(view.parallels ?? [latitude, latitude])])
+        .rotate([-longitude, 0])
+        .center([0, latitude]);
+    case "globe":
+      return geoOrthographic().rotate([-longitude, -latitude]);
+    default:
+      return geoAzimuthalEqualArea().rotate([-longitude, -latitude]);
+  }
+}
+
+/**
+ * The projection of a window: its left edge at 0 and its right at 1, its top
+ * at 0 and its bottom at `aspect`. `margin` is how far outside it lines go on.
+ */
+export function projectionOf(
+  view: MapWindow,
+  aspect: number,
+  margin: number,
+): GeoProjection {
+  const scale = 1 / view.width;
+  return (
+    named(view)
+      .scale(scale)
+      // d3-geo turns against the clock on a screen for a positive angle.
+      .angle(-view.turn)
+      .translate([0.5 - view.offset[0] * scale, aspect / 2 - view.offset[1] * scale])
+      .precision(BEND)
+      .clipExtent([
+        [-margin, -margin],
+        [1 + margin, aspect + margin],
+      ])
+  );
+}
+
+/** Points along each side of the window that are looked up on the globe. */
+const LOOKS = 48;
+
+/**
+ * A rectangle of the globe that holds all the window shows; a little more, so
+ * that nothing between the points looked at is missed.
+ */
+export function boundsOf(view: MapWindow, aspect: number): DegreeBox {
+  const project = projectionOf(view, aspect, 0);
+  const longitudes: number[] = [];
+  let south = 90;
+  let north = -90;
+  for (let i = 0; i <= LOOKS; i++)
+    for (let j = 0; j <= LOOKS; j++) {
+      const at: [number, number] = [i / LOOKS, (j / LOOKS) * aspect];
+      const found = project.invert?.(at);
+      // Off the globe a projection gives no place, or one that is not there.
+      const back = found && found.every(Number.isFinite) ? project(found) : null;
+      // Near its edge a small step on the map is a long way: all of it then.
+      if (!found || !back || Math.hypot(back[0] - at[0], back[1] - at[1]) > 1e-6)
+        return [-180, -90, 180, 90];
+      longitudes.push(found[0]);
+      south = Math.min(south, found[1]);
+      north = Math.max(north, found[1]);
+    }
+  // As far again as from one point looked at to the next, at the least.
+  const height = Math.max(north - south, 1e-6);
+  const spare = (2 * height) / LOOKS;
+  const inside = (latitude: number): boolean => {
+    const pole = project([0, latitude]);
+    return (
+      pole !== null && pole[0] >= 0 && pole[0] <= 1 && pole[1] >= 0 && pole[1] <= aspect
+    );
+  };
+  const [bottom, top] = [inside(-90), inside(90)];
+  south = bottom ? -90 : Math.max(-90, south - spare);
+  north = top ? 90 : Math.min(90, north + spare);
+  if (bottom || top) return [-180, south, 180, north];
+  // Round the globe, the longest stretch without a point is what is not shown.
+  longitudes.sort((a, b) => a - b);
+  let gap = longitudes[0]! + 360 - longitudes[longitudes.length - 1]!;
+  let west = longitudes[0]!;
+  let east = longitudes[longitudes.length - 1]!;
+  for (let i = 1; i < longitudes.length; i++) {
+    const step = longitudes[i]! - longitudes[i - 1]!;
+    if (step > gap) {
+      gap = step;
+      west = longitudes[i]!;
+      east = longitudes[i - 1]! + 360;
+    }
+  }
+  const wide = east - west;
+  const more = (2 * Math.max(wide, 1e-6)) / LOOKS;
+  if (wide + 2 * more >= 360) return [-180, south, 180, north];
+  return [west - more, south, east + more, north];
+}

@@ -1,0 +1,47 @@
+{
+  "name": "@galatsa/extension-map",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in map extension: maps that carry their own piece of the map data, drawn as vectors, and the code that makes that piece from the world's data",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./view": {
+      "@galatsa/source": "./src/view.ts",
+      "types": "./dist/view.d.ts",
+      "default": "./dist/view.js"
+    },
+    "./make": {
+      "@galatsa/source": "./src/make/index.ts",
+      "types": "./dist/make/index.d.ts",
+      "default": "./dist/make/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@galatsa/core": "workspace:*",
+    "@galatsa/extension-api": "workspace:*",
+    "@galatsa/i18n": "workspace:*",
+    "d3-geo": "3.1.2"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "3.1.1",
+    "typescript": "6.0.3",
+    "vitest": "catalog:",
+    "yjs": "13.6.33"
+  }
+}

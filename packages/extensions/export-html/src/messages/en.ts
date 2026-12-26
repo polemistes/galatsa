@@ -22,6 +22,8 @@ export default {
   "images.small": "Small (sharp on a laptop)",
   "notice.missing":
     "{count, plural, one {# version of an image file could not be read and is missing from the file.} other {# versions of image files could not be read and are missing from the file.}}",
+  "notice.data-missing":
+    "{count, plural, one {The data of # map could not be read. The map is empty in the file.} other {The data of # maps could not be read. The maps are empty in the file.}}",
   "notice.no-fonts":
     "The program's fonts could not be read, so the file shows its text in the viewer's own fonts.",
 };

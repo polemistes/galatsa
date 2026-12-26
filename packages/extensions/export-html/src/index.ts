@@ -188,6 +188,11 @@ export function presentationExporter(
         progress: (fraction) => context.progress(fraction),
       });
       const notices: Notice[] = [];
+      if (result.dataMissing > 0)
+        notices.push({
+          message: label("notice.data-missing"),
+          values: { count: result.dataMissing },
+        });
       if (result.missing > 0)
         notices.push({
           message: label("notice.missing"),

@@ -341,6 +341,45 @@ describe("the page", () => {
     }
   });
 
+  it("carries a map's data as it is, whatever the quality, and counts what it cannot read", async () => {
+    const CUT = `sha256-${"12".repeat(32)}` as AssetId;
+    const OTHER = `sha256-${"34".repeat(32)}` as AssetId;
+    const snapshot = presentation();
+    const withMap = {
+      ...snapshot,
+      elements: {
+        ...snapshot.elements,
+        m: base("galatsa.map/map", { cut: { asset: CUT, for: "v" } }),
+        // A file of a kind the page does not know: left out, as before.
+        x: base("other.thing/thing", { file: OTHER }),
+      },
+      assets: {
+        ...snapshot.assets,
+        [CUT]: { mediaType: "application/vnd.galatsa.map-cut", byteLength: 5 },
+        [OTHER]: { mediaType: "application/x-thing", byteLength: 1 },
+      },
+    } as DocumentSnapshot;
+    const bytes = new Uint8Array([71, 77, 67, 49, 0]);
+    const from = (cut: Blob | undefined): ExportAssets => ({
+      ...assets(),
+      get: (id) => (id === CUT ? Promise.resolve(cut) : assets().get(id)),
+    });
+    for (const quality of ["small", "optimized", "full"] as const) {
+      const { page, result } = await write(withMap, {
+        quality,
+        assets: from(new Blob([bytes])),
+      });
+      const { data, part } = read(page);
+      expect([...data.files.keys()]).toEqual([CUT]);
+      expect(part(data.files.get(CUT)!)).toEqual(bytes);
+      expect(result).toMatchObject({ dataMissing: 0, missing: 0, fonts: true });
+    }
+    const { page, result } = await write(withMap, { assets: from(undefined) });
+    expect(result).toMatchObject({ dataMissing: 1, missing: 0, fonts: true });
+    const { data, part } = read(page);
+    expect(part(data.files.get(CUT)!)).toEqual(new Uint8Array());
+  });
+
   it("keeps the originals too with full quality", async () => {
     const { page } = await write(presentation(), { quality: "full" });
     const { data, part } = read(page);

@@ -561,6 +561,16 @@ export class CanvasRenderer {
       {
         state,
         view: [0, 0, widthPx, heightPx],
+        ...(target.backdrop !== undefined
+          ? {
+              picture: [
+                target.backdrop.x,
+                target.backdrop.y,
+                target.backdrop.x + target.backdrop.w,
+                target.backdrop.y + target.backdrop.h,
+              ],
+            }
+          : {}),
         images,
         decoded,
         imageSize: (asset) => assets?.imageSize(asset) ?? this.#naturalSize(asset),

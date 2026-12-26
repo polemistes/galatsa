@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Where the maker of cuts gets the world's data: a small interface of its own,
+// so that the tests can use a world drawn by hand, and so that another source
+// can take the place of @galatsa/map-data later.
+
+import type { CutItemData, CutRecognition, CutSource } from "../cut.ts";
+import type { DegreeBox } from "./project.ts";
+
+export type Position = [longitude: number, latitude: number];
+
+/**
+ * A shape in degrees, as GeoJSON has it, but with the rings the way round
+ * d3-geo wants: outer ones clockwise as seen on a map, holes the other way.
+ */
+export type SourceGeometry =
+  | { readonly type: "MultiPolygon"; readonly coordinates: Position[][][] }
+  | { readonly type: "MultiLineString"; readonly coordinates: Position[][] }
+  | { readonly type: "Point"; readonly coordinates: Position };
+
+/** An item of a layer: what a cut says of it, with its shape on the globe. */
+export interface SourceItem extends Omit<CutItemData, "kind" | "arcs" | "at" | "room"> {
+  /** Null for a country that is only referred to. */
+  readonly geometry: SourceGeometry | null;
+  /**
+   * The shape is only where a name goes (a sea, a mountain range): the cut has
+   * a point for it, with the room there is.
+   */
+  readonly nameOnly?: boolean;
+}
+
+/** What a layer is asked for. */
+export interface LayerRequest {
+  /** The rectangle of the globe that is shown. */
+  readonly box: DegreeBox;
+  /** The width of the view in radii of the globe: how fine the data must be. */
+  readonly width: number;
+  /**
+   * The zoom of a web map up to which things are shown at this scale. Data of
+   * a higher rank than a map may ever show here need not be given.
+   */
+  readonly rank: number;
+  /** The languages of the names, in order. */
+  readonly languages: readonly string[];
+}
+
+export interface MapSource {
+  /** The name of the data set ("ne5.1.2-1"). */
+  readonly data: string;
+  readonly sources: readonly CutSource[];
+  /** The sets of borders, with their names in `languages`, the default one first. */
+  recognitions(languages: readonly string[]): Promise<readonly CutRecognition[]>;
+  /** The layers of a cut, by name, with what is in or near the rectangle, in a fixed order. */
+  layers(request: LayerRequest): Promise<ReadonlyMap<string, readonly SourceItem[]>>;
+}

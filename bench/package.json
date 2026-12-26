@@ -37,6 +37,7 @@
   "dependencies": {
     "@galatsa/core": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-map": "workspace:*",
     "@galatsa/format": "workspace:*",
     "@galatsa/renderer": "workspace:*",
     "@galatsa/storage": "workspace:*",
