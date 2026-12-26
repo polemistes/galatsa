@@ -1,29 +1,65 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The map measurement page (bench/map.html): one map, drawn by the real
-// renderer, and how long a frame takes while the camera flies over it. See
-// docs/adr/0073-the-map-element.md for what it is held to.
+// The map measurement page (bench/map.html): one of the test maps, made in the
+// page as the program makes it, drawn by the real renderer, and how long a frame
+// takes while the camera flies over it. docs/adr/0073-the-map-element.md says
+// what it is held to; tests/e2e/bench-map.spec.ts measures it, and
+// tests/e2e/map-visual.spec.ts compares its pictures.
 //
-// Query parameters: `cut=<address>` a cut's file; `width` the canvas's width in
-// pixels (default 1280, 16:9); `layers=all` turns every layer on that a new map
-// has off; `set` the map's own `layers` as JSON ({"coast/on": false}), to find out
-// what a layer costs.
+// Query parameters: `map`, one of MAPS (default "europe"); `view`, JSON with what
+// is to be otherwise in its view ({"projection": "mercator"}); `width`, the canvas's
+// width in pixels (default 1280, 16:9); `layers=all` turns every layer on that a
+// new map has off; `set` gives the map's own `layers` as JSON
+// ({"coast/on": false}), to find out what a layer costs; `recognition`, the set
+// of borders.
 
 import type { DocumentSnapshot, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
-import { LAYERS, MAP_TYPE, mapViewExtension, readCut } from "@galatsa/extension-map/view";
+import { CutMaker, newMapData } from "@galatsa/extension-map";
+import {
+  LAYERS,
+  MAP_TYPE,
+  WORLD_VIEW,
+  mapViewExtension,
+  type MapView,
+} from "@galatsa/extension-map/view";
 import { CanvasRenderer, sceneFromSnapshot } from "@galatsa/renderer";
 import { frameStats, type FrameStats } from "./stats.ts";
 
+const near = (longitude: number, latitude: number, kilometres: number): MapView => ({
+  ...WORLD_VIEW,
+  id: "bench",
+  projection: "equal-area",
+  center: [longitude, latitude],
+  width: kilometres / 6371,
+});
+
+/**
+ * The test maps: a continent; the size of map the users asked for, parts of
+ * several countries; islands across the date line; the world; and an area whose
+ * borders the United Nations leave open.
+ */
+const MAPS: { readonly [name: string]: MapView } = {
+  europe: near(15, 54, 4600),
+  caucasus: near(44, 41.8, 1000),
+  fiji: near(179.5, -17.5, 900),
+  world: WORLD_VIEW,
+  kashmir: near(76, 34, 1500),
+};
+
 export interface MapMeasurement {
-  /** Milliseconds in `render()`, per movement, without the first five frames. */
-  readonly [movement: string]: FrameStats & { readonly first: number };
+  /** Milliseconds from asking for the cut until it is there: the first time, and once the data is read. */
+  readonly made: { readonly first: number; readonly again: number };
+  /** The bytes of the cut. */
+  readonly bytes: number;
+  /** Milliseconds in `render()` for each movement, without the first five frames. */
+  readonly frames: { readonly [movement: string]: FrameStats };
 }
 
 declare global {
   interface Window {
     galatsaMap?: {
-      /** Resolves when the map's data has been read and drawn once. */
+      /** Resolves when the map has been made, read and drawn once. */
       readonly ready: Promise<void>;
       /** Draws the map with a point of it (0 to 1 both ways) in the middle, `zoom` times as large as it fits. */
       show(x: number, y: number, zoom: number): void;
@@ -36,16 +72,23 @@ const query = new URLSearchParams(location.search);
 const canvas = document.querySelector("canvas")!;
 canvas.width = Number(query.get("width") ?? 1280);
 canvas.height = Math.round((canvas.width * 9) / 16);
-const view = { width: canvas.width, height: canvas.height, devicePixelRatio: 1 };
+const screen_ = { width: canvas.width, height: canvas.height, devicePixelRatio: 1 };
+const size = { w: 1920, h: 1080 };
 
-const response = await fetch(query.get("cut") ?? "");
-if (!response.ok) throw new Error("No cut at the address given");
-const bytes = new Uint8Array(await response.arrayBuffer());
-const cut = await readCut(bytes);
-if (cut === null) throw new Error("The file is not a map's cut");
+const named = MAPS[query.get("map") ?? "europe"];
+if (named === undefined) throw new Error("No such test map");
+const view: MapView = {
+  ...named,
+  ...(JSON.parse(query.get("view") ?? "{}") as Partial<MapView>),
+};
+const maker = new CutMaker();
+const make = async (): Promise<{ bytes: Uint8Array; time: number }> => {
+  const start = performance.now();
+  const languages = ["nb", "nn", "en"];
+  const bytes = await maker.make({ view, aspect: size.h / size.w, languages });
+  return { bytes, time: performance.now() - start };
+};
 
-const asset = `sha256-${"0".repeat(64)}`;
-const size = { w: 1920, h: 1920 * cut.aspect };
 const layers = {
   ...(query.get("layers") === "all"
     ? Object.fromEntries(
@@ -60,18 +103,20 @@ const layers = {
 const host = new ViewHost();
 const problems = host.load([mapViewExtension]);
 if (problems.length > 0) throw new Error(problems.map((p) => p.detail).join("; "));
+
 let arrived = (): void => {};
-const ready = new Promise<void>((resolve) => (arrived = resolve));
+const drawn = new Promise<void>((resolve) => (arrived = resolve));
+const first = make();
 const renderer = new CanvasRenderer({
   host,
   background: "#ffffff",
-  assetBytes: () => bytes,
+  assetBytes: async () => (await first).bytes,
   onInvalidate: () => {
     renderer.render();
     if (!renderer.stats.imagesIncomplete) arrived();
   },
 });
-renderer.attach(canvas.getContext("2d")!, view);
+renderer.attach(canvas.getContext("2d")!, screen_);
 renderer.setScene(
   sceneFromSnapshot({
     elements: {
@@ -85,8 +130,12 @@ renderer.setScene(
         size,
         rot: 0,
         data: {
-          view: { id: "bench", auto: true, ...cut.projection },
-          cut: { asset, for: "bench" },
+          ...newMapData({
+            view,
+            cut: `sha256-${"0".repeat(64)}`,
+            language: "nb",
+            recognition: query.get("recognition") ?? undefined,
+          }),
           layers: { $y: "map", entries: layers },
         },
       },
@@ -94,7 +143,7 @@ renderer.setScene(
   } as unknown as DocumentSnapshot),
 );
 
-const fit = Math.min(view.width / size.w, view.height / size.h);
+const fit = Math.min(screen_.width / size.w, screen_.height / size.h);
 function frame(x: number, y: number, zoom: number): number {
   const start = performance.now();
   renderer.setCamera({ space: null, cx: x * size.w, cy: y * size.h, zoom: fit * zoom });
@@ -113,20 +162,23 @@ const MOVEMENTS: { readonly [name: string]: (t: number) => [number, number, numb
 const FRAMES = 150;
 const WARM_UP = 5;
 
+const ready = Promise.all([drawn, first]).then(() => {});
 window.galatsaMap = {
   ready,
   show: (x, y, zoom) => void frame(x, y, zoom),
   async measure() {
     await ready;
-    const result: Record<string, FrameStats & { first: number }> = {};
+    const { bytes, time } = await first;
+    const again = await make();
+    const frames: Record<string, FrameStats> = {};
     for (const [name, pose] of Object.entries(MOVEMENTS)) {
       const times: number[] = [];
       for (let i = 0; i < FRAMES; i++) {
         times.push(frame(...pose(i / (FRAMES - 1))));
         await new Promise((next) => requestAnimationFrame(next));
       }
-      result[name] = { ...frameStats(times.slice(WARM_UP)), first: times[0]! };
+      frames[name] = frameStats(times.slice(WARM_UP));
     }
-    return result;
+    return { made: { first: time, again: again.time }, bytes: bytes.length, frames };
   },
 };

@@ -708,6 +708,9 @@ importers:
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n
+      '@galatsa/map-data':
+        specifier: workspace:*
+        version: link:../../map-data
       d3-geo:
         specifier: 3.1.2
         version: 3.1.2

@@ -15,7 +15,15 @@ import { mapCommands } from "./commands.ts";
 import { mapLabel, mapView, mapViewExtension } from "./view.ts";
 
 export * from "./view.ts";
-export { MAP_COMMANDS, newMapData, type InsertMapArgs } from "./commands.ts";
+export {
+  MAP_COMMANDS,
+  cutLanguages,
+  newMapData,
+  type InsertMapArgs,
+  type MakeMapArgs,
+} from "./commands.ts";
+export { CutMaker } from "./make/client.ts";
+export type { CutRequest } from "./make/cut.ts";
 
 export const mapEditing = defineElementEditing(mapView, {
   assetLabel: (model, asset) =>

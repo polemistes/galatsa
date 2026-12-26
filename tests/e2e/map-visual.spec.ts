@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Pictures of maps made from the real map data by the page itself
+// (bench/map.html, docs/adr/0073-the-map-element.md): Europe, the Caucasus,
+// Fiji across the date line, the world, and Kashmir with its areas hatched.
+// Every engine is compared with the same stored pictures (fixtures/maps, drawn
+// by Chromium): a map must look the same wherever it is opened. Runs in the
+// "chromium", "editor-firefox" and "editor-webkit" projects.
+//
+// To draw the stored pictures again, look at them, and check them in:
+//   GALATSA_DRAW_MAPS=1 pnpm --filter @galatsa/e2e exec playwright test map-visual --project chromium
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "@playwright/test";
+import { differingShare } from "./picture-support.ts";
+import { BENCH_PORT } from "./playwright.config.ts";
+
+const PICTURES = join(import.meta.dirname, "fixtures", "maps");
+const SIZE = { width: 1280, height: 720 };
+/**
+ * The share of pixels that may look different (threshold 0.1): each engine
+ * smooths edges its own way. Measured when this was written: at most 0.0 % in
+ * Firefox. A tripwire for something drawn wrong or not at all, not a limit of
+ * what is good enough.
+ */
+const MOST_DIFFERING = 0.01;
+
+for (const map of ["europe", "caucasus", "fiji", "world", "kashmir"])
+  test(`the map "${map}" looks the same in every browser`, async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(String(error)));
+    await page.goto(`http://localhost:${BENCH_PORT}/map.html?map=${map}`);
+    await page.waitForFunction(() => window.galatsaMap !== undefined, null, {
+      timeout: 60_000,
+    });
+    const data = await page.evaluate(async () => {
+      await window.galatsaMap!.ready;
+      window.galatsaMap!.show(0.5, 0.5, 1);
+      return document.querySelector("canvas")!.toDataURL("image/png");
+    });
+    const drawn = Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
+    writeFileSync(testInfo.outputPath(`${map}.png`), drawn);
+    const stored = join(PICTURES, `${map}.png`);
+    if (process.env["GALATSA_DRAW_MAPS"] === "1") {
+      mkdirSync(PICTURES, { recursive: true });
+      writeFileSync(stored, drawn);
+    }
+    expect(existsSync(stored), `${stored} is there`).toBe(true);
+    const mediaType = "image/png";
+    const share = await differingShare(
+      page,
+      [
+        { bytes: drawn, mediaType },
+        { bytes: readFileSync(stored), mediaType },
+      ],
+      SIZE,
+      0.1,
+    );
+    testInfo.annotations.push({
+      type: "differing share",
+      description: share.toFixed(5),
+    });
+    console.log(`${testInfo.project.name}, ${map}: ${(100 * share).toFixed(3)} %`);
+    expect(share).toBeLessThan(MOST_DIFFERING);
+    expect(errors).toEqual([]);
+  });

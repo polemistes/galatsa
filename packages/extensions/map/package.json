@@ -36,6 +36,7 @@
     "@galatsa/core": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
     "@galatsa/i18n": "workspace:*",
+    "@galatsa/map-data": "workspace:*",
     "d3-geo": "3.1.2"
   },
   "devDependencies": {

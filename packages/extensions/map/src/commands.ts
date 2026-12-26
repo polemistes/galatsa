@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The map's commands (docs/adr/0073-the-map-element.md). So far one, which
-// puts a map with its data in the document. No part of the interface runs it
-// yet: making the data takes a moment, so whoever makes it runs the command
-// when it is done.
+// The map's commands (docs/adr/0073-the-map-element.md). `insert` puts a map
+// with its data in the document. `make` makes the data for a view first, as work
+// the editor's imports run (with progress and a way to cancel), since that takes
+// a moment, and then runs `insert`. No part of the interface runs either yet.
 
 import {
   ASSET_ID_PATTERN,
@@ -13,7 +13,12 @@ import {
   type ElementId,
 } from "@galatsa/core";
 import { addAsset } from "@galatsa/core/ydoc";
-import { defineCommand, insertElement } from "@galatsa/extension-api/editing";
+import {
+  defineCommand,
+  insertElement,
+  throwIfCancelled,
+} from "@galatsa/extension-api/editing";
+import { CutMaker } from "./make/client.ts";
 import {
   CUT_MEDIA_TYPE,
   MAP_EXTENSION,
@@ -26,6 +31,7 @@ import { mapLabel } from "./view.ts";
 
 export const MAP_COMMANDS = {
   insert: `${MAP_EXTENSION}/insert`,
+  make: `${MAP_EXTENSION}/make`,
 } as const;
 
 export interface InsertMapArgs {
@@ -43,6 +49,17 @@ export interface InsertMapArgs {
   readonly language?: string;
   /** The set of borders the map follows (default the United Nations'). */
   readonly recognition?: string;
+}
+
+/** What `make` gets: as `insert`, without the cut it makes. */
+export type MakeMapArgs = Omit<InsertMapArgs, "cut">;
+
+/** The languages a cut's names are kept in, beside the map's own. */
+const CUT_LANGUAGES = ["nb", "nn", "en"] as const;
+
+/** The languages of the names in the cut of a map in `language`. */
+export function cutLanguages(language: string): string[] {
+  return [...new Set<string>([...CUT_LANGUAGES, language])];
 }
 
 /**
@@ -71,15 +88,21 @@ export function newMapData(options: {
 }
 
 function isInsert(args: unknown): args is InsertMapArgs {
+  const cut = isMake(args) ? (args as Partial<InsertMapArgs>).cut : undefined;
+  return (
+    typeof cut?.asset === "string" &&
+    ASSET_ID_PATTERN.test(cut.asset) &&
+    cut.info?.mediaType === CUT_MEDIA_TYPE
+  );
+}
+
+function isMake(args: unknown): args is MakeMapArgs {
   if (args === null || typeof args !== "object") return false;
-  const { view, cut, x, y, w, h, recognition } = args as Partial<InsertMapArgs>;
+  const { view, x, y, w, h, recognition } = args as Partial<MakeMapArgs>;
   const optional = (value: unknown): boolean =>
     value === undefined || (typeof value === "number" && Number.isFinite(value));
   return (
     isView(view) &&
-    typeof cut?.asset === "string" &&
-    ASSET_ID_PATTERN.test(cut.asset) &&
-    cut.info?.mediaType === CUT_MEDIA_TYPE &&
     [w, h].every((n) => typeof n === "number" && Number.isFinite(n) && n > 0) &&
     [x, y].every(optional) &&
     (recognition === undefined || isRecognition(recognition))
@@ -116,4 +139,48 @@ const insert = defineCommand<unknown, ElementId>({
   },
 });
 
-export const mapCommands = [insert];
+/** Made with the first map, and kept: it has the map data it has read. */
+let maker: CutMaker | null = null;
+
+const make = defineCommand<unknown, boolean>({
+  name: "make",
+  label: mapLabel("insert"),
+  quick: true,
+  internal: true,
+  // `insert` is the undo step.
+  undoable: false,
+  enabled: (ctx, args) => isMake(args) && !ctx.services.imports.running(),
+  execute(ctx, args) {
+    const map = args as MakeMapArgs;
+    const language = map.language ?? ctx.services.language.locale();
+    return ctx.services.imports.start({
+      async read(context) {
+        const stop = new AbortController();
+        const forget = context.cancellation.onCancel(() => stop.abort());
+        maker ??= new CutMaker();
+        const bytes = await maker
+          .make(
+            { view: map.view, aspect: map.h / map.w, languages: cutLanguages(language) },
+            stop.signal,
+          )
+          .catch((error: unknown) => {
+            throwIfCancelled(context.cancellation);
+            throw error;
+          })
+          .finally(forget);
+        const { id, info } = await context.assets.put(
+          new Blob([bytes], { type: CUT_MEDIA_TYPE }),
+          { mediaType: CUT_MEDIA_TYPE },
+        );
+        const insertion: InsertMapArgs = {
+          ...map,
+          language,
+          cut: { asset: id, info },
+        };
+        return { command: MAP_COMMANDS.insert, args: insertion, notices: [] };
+      },
+    });
+  },
+});
+
+export const mapCommands = [insert, make];
