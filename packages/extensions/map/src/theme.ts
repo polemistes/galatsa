@@ -117,7 +117,7 @@ const WIDTHS: MapTheme["widths"] = {
   grid: 0.7,
 };
 // A road map is not what most want behind a talk: the larger roads only.
-const RANKS: MapTheme["ranks"] = { roads: -1.5, rail: -1.5, rivers: -0.5 };
+const RANKS: MapTheme["ranks"] = { roads: -1.5, rail: -1.5, rivers: -0.5, places: -0.5 };
 
 /** Muted colours of nature: what a new map has. */
 const ATLAS: MapTheme = {
@@ -328,4 +328,21 @@ export const isThemeName = (name: unknown): name is ThemeName =>
 /** A theme by its name; one this version does not have is drawn as `atlas`. */
 export function themeOf(name: string): MapTheme {
   return isThemeName(name) ? THEMES[name] : ATLAS;
+}
+
+/** How bright a colour is, from 0 to 1 (https://www.w3.org/TR/WCAG22/#dfn-relative-luminance). */
+function luminance(color: string): number {
+  const hex = /^#([0-9a-f]{6}|[0-9a-f]{3})/i.exec(color)?.[1] ?? "000000";
+  const full = hex.length === 3 ? hex.replace(/./g, "$&$&") : hex;
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((at) => {
+    const part = parseInt(full.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The contrast of two colours, 1 to 21 (https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio). */
+export function contrast(a: string, b: string): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high! + 0.05) / (low! + 0.05);
 }

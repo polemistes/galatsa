@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
+
+// Draws the names on a map, and its towns (docs/adr/0080-names-on-a-map.md), where
+// names-on-map.ts has them. Each name has a thin line round it in the colour it
+// stands on: it is not seen there, but it parts the letters from the borders, roads,
+// woods and shaded hills under them.
+
+import type { DrawContext, ElementBox, Fill, TextStyle } from "@galatsa/extension-api";
+import type { MapCut } from "./cut.ts";
+import { layersOf, lineUnit, placeCut } from "./draw.ts";
+import { FACE_STYLES, LEADING, lineWidth } from "./letters.ts";
+import type { MapModel } from "./model.ts";
+import { namesOn, OWN_LANGUAGES } from "./names-on-map.ts";
+import type { MapName, NameLayer } from "./place-names.ts";
+import { contrast, themeOf } from "./theme.ts";
+
+/** Names smaller than this many device pixels are not drawn: nobody could read them. */
+const SMALLEST_PX = 4.5;
+/** Symbols smaller than this across, in device pixels, neither. */
+const SMALLEST_SYMBOL_PX = 1.5;
+/** The line round the letters: how wide all of it is, in the size of the name. */
+const OUTLINE = 0.24;
+/** The size names are laid out in, once for all sizes they are drawn in. */
+const LAID_OUT = 100;
+/** From the top of a line that is laid out to its baseline, in the size of the font: Noto's ascent, with a line height of 1.2. */
+const BASELINE = 0.988;
+/** The least contrast a name may have to the line round it; else that is another colour. */
+const LEAST_CONTRAST = 3;
+
+/** The layers whose names are on water. */
+const ON_WATER: readonly NameLayer[] = ["seaNames", "lakeNames"];
+
+/** The colour of the line round a name: what it stands on, where that sets it off. */
+function haloOf(color: string, under: readonly (Fill | undefined)[]): string {
+  const colours = [...under, "#ffffff", "#101418"].filter(
+    (one): one is string => typeof one === "string" && one.startsWith("#"),
+  );
+  return colours.find((one) => contrast(color, one) >= LEAST_CONTRAST) ?? "#ffffff";
+}
+
+/** How a line of a name is laid out, and how wide it is laid out: no browser makes it so wide that it is broken. */
+export function lineLayout(
+  name: Pick<MapName, "face" | "align">,
+  text: string,
+  color: string,
+): { readonly style: TextStyle; readonly width: number } {
+  return {
+    style: { ...FACE_STYLES[name.face], fontSize: LAID_OUT, color, align: name.align },
+    width: Math.ceil(1.3 * lineWidth(text, name.face) + 2) * LAID_OUT,
+  };
+}
+
+/** Whether a map's data has names to draw: a draft has none. */
+export const hasNames = ({ languages }: Pick<MapCut, "languages">): boolean =>
+  languages.length > 0;
+
+export { OWN_LANGUAGES };
+
+/** Draws the towns and the names of a map. */
+export function drawNames(
+  model: MapModel,
+  ctx: DrawContext,
+  box: ElementBox,
+  cut: MapCut,
+): void {
+  if (ctx.detail !== "full" || !hasNames(cut)) return;
+  const { names, towns } = namesOn(model, cut, box);
+  if (names.length === 0 && towns.length === 0) return;
+  const theme = themeOf(model.theme);
+  const look = layersOf(model, theme);
+  const unit = lineUnit(box);
+  const { view, scale } = ctx;
+  const sees = (x0: number, y0: number, x1: number, y1: number): boolean =>
+    x0 * unit <= view.x + view.w &&
+    x1 * unit >= view.x &&
+    y0 * unit <= view.y + view.h &&
+    y1 * unit >= view.y;
+  const halos = new Map<NameLayer, string>();
+  const haloFor = (layer: NameLayer): string => {
+    let halo = halos.get(layer);
+    if (halo === undefined) {
+      const under = ON_WATER.includes(layer)
+        ? [look.sea.fill, theme.layers.sea.fill]
+        : [look.land.fill, theme.layers.land.fill];
+      halos.set(layer, (halo = haloOf(look[layer].color, under)));
+    }
+    return halo;
+  };
+
+  const ink = look.placeNames.color;
+  const paper = haloFor("placeNames");
+  for (const { x, y, radius, symbol } of towns) {
+    if (2 * radius * unit * scale < SMALLEST_SYMBOL_PX) continue;
+    if (!sees(x - 2 * radius, y - 2 * radius, x + 2 * radius, y + 2 * radius)) continue;
+    const disc = (r: number, color: string): void => {
+      const path = ctx.createPath();
+      path.arc(x * unit, y * unit, r * unit, 0, 2 * Math.PI);
+      path.closePath();
+      ctx.fill(path, color);
+    };
+    disc(radius + 1.1, paper);
+    disc(radius, ink);
+    if (symbol === "capital") {
+      disc(0.66 * radius, paper);
+      disc(0.36 * radius, ink);
+    }
+  }
+
+  for (const name of names) {
+    const size = name.size * unit;
+    if (size * scale < SMALLEST_PX || !sees(...name.box)) continue;
+    const { color } = look[name.layer];
+    for (const [i, { text, x, y }] of name.lines.entries()) {
+      const { style, width } = lineLayout(name, text, color);
+      const layout = ctx.layoutText(text, style, width, { part: `${name.id}/${i}` });
+      const times = size / LAID_OUT;
+      const left =
+        name.align === "left" ? 0 : name.align === "center" ? width / 2 : width;
+      ctx.drawText(layout, x * unit - left * times, y * unit - BASELINE * size, {
+        scale: times,
+        outline: { color: haloFor(name.layer), width: OUTLINE * size },
+      });
+    }
+  }
+}
+void LEADING;
+void placeCut;

@@ -34,6 +34,7 @@ import {
   type MapCut,
 } from "./cut.ts";
 import { draftOf } from "./drafts.ts";
+import { drawNames, hasNames } from "./draw-names.ts";
 import { mapMessages } from "./messages/index.ts";
 import {
   ALL_MARKED,
@@ -681,6 +682,9 @@ export function drawMap(model: MapModel, ctx: DrawContext, box: ElementBox): voi
       reach.rect(x, y, w, h);
       ctx.withClip(reach, () => drawCut(model, ctx, box, cut));
     }
+    // The names of the best of them: a draft has none.
+    const named = cuts.findLast(hasNames);
+    if (named !== undefined) drawNames(model, ctx, box, named);
   });
 }
 
