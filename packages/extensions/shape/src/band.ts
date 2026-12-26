@@ -9,10 +9,20 @@
 // line turns more sharply than half its width, the inner side runs backwards
 // for a stretch and crosses itself; the loop that makes is cut off where it
 // crosses (`cutLoops`), so the outline is clean, also when the shape is made a
-// free shape, and no loop cancels out and leaves a hole in the fill.
+// free shape. An outline that still leaves some of the band out is not used:
+// the band is then drawn as many small areas (`covers`).
 
 import type { Path } from "@galatsa/extension-api";
-import { cubicAt, segmentCount, segmentOf, type NodeXY, type SubPath } from "./nodes.ts";
+import { insideFill } from "./geometry.ts";
+import {
+  cubicAt,
+  segmentCount,
+  segmentOf,
+  traceRun,
+  type NodePoint,
+  type NodeXY,
+  type SubPath,
+} from "./nodes.ts";
 
 type Cubic = readonly [NodeXY, NodeXY, NodeXY, NodeXY];
 
@@ -291,14 +301,35 @@ interface Piece {
   readonly line: boolean;
   /** It runs backwards: the inner side of a turn sharper than half the width. */
   readonly back: boolean;
+  /** How much the course turns along it (radians, positive clockwise on screen). */
+  readonly turn: number;
 }
 
-/** A band's two sides, from its start to its end. */
-export interface Band {
-  /** On the right of the way along the course, as seen on screen. */
-  readonly right: readonly Piece[];
-  /** On its left. */
-  readonly left: readonly Piece[];
+/**
+ * What a band is drawn as: one outline, or, where that would leave some of it
+ * out (a line that turns back on itself in less room than the band is wide),
+ * parts that cover it together.
+ */
+export type Band =
+  | {
+      /** The sides from the band's start to its end, as seen on screen going along it. */
+      readonly right: readonly NodePoint[];
+      readonly left: readonly NodePoint[];
+    }
+  | {
+      readonly parts: readonly (readonly NodePoint[])[];
+      /** Its corners, from its left side at the start round to the right one: where what is beyond its ends begins and stops. */
+      readonly corners: readonly [NodeXY, NodeXY, NodeXY, NodeXY];
+    };
+
+/** A piece of the band between two places on the course, or round a corner of it. */
+interface Slice {
+  /** The course from the one to the other; one point for a corner. */
+  readonly course: readonly NodePoint[];
+  /** The middle of it. */
+  readonly middle: NodeXY;
+  /** What is on each side of it; the inside of a corner has nothing. */
+  readonly sides: readonly Piece[];
 }
 
 /** 1: the right side (as seen on screen, y down); -1: the left. */
@@ -331,6 +362,7 @@ export function band(
 ): Band {
   const right: Piece[] = [];
   const left: Piece[] = [];
+  const slices: Slice[] = [];
   const tolerance = width / 250;
 
   const sideAt = (side: Side, rib: Rib, s: number): SidePoint => {
@@ -394,12 +426,24 @@ export function band(
         return;
       }
     }
+    const turn = Math.atan2(
+      a.rib.tx * b.rib.ty - a.rib.ty * b.rib.tx,
+      a.rib.tx * b.rib.tx + a.rib.ty * b.rib.ty,
+    );
     sides.forEach(({ key, pieces }, i) => {
       pieces.push({
         curve: curves[i]!,
         line: false,
+        turn,
         back: a[key].along <= 0 || b[key].along <= 0 || inner[1]![key].along <= 0,
       });
+    });
+    slices.push({
+      course: sidePoints([
+        { ...right[right.length - 1]!, curve: part(segment.curve, a.t, b.t) },
+      ]),
+      middle: inner[1]!.rib,
+      sides: [right[right.length - 1]!, left[left.length - 1]!],
     });
   };
 
@@ -407,14 +451,188 @@ export function band(
   for (const { segment, to } of course.upTo(end)) {
     const a = station(segment, 0);
     const b = station(segment, to);
-    if (before !== null) corner(right, left, before.rib, a.rib, half(segment.from));
+    if (before !== null)
+      corner(right, left, slices, before.rib, a.rib, half(segment.from));
     if (segment.straight) {
-      right.push({ curve: straight(a.right, b.right), line: true, back: false });
-      left.push({ curve: straight(a.left, b.left), line: true, back: false });
+      const sides = [a.right, b.right, a.left, b.left] as const;
+      const flat = { line: true, back: false, turn: 0 };
+      right.push({ curve: straight(sides[0], sides[1]), ...flat });
+      left.push({ curve: straight(sides[2], sides[3]), ...flat });
+      slices.push({
+        course: [
+          { x: a.rib.x, y: a.rib.y },
+          { x: b.rib.x, y: b.rib.y },
+        ],
+        middle: { x: (a.rib.x + b.rib.x) / 2, y: (a.rib.y + b.rib.y) / 2 },
+        sides: [right[right.length - 1]!, left[left.length - 1]!],
+      });
     } else follow(segment, a, b, 0);
     before = b;
   }
-  return { right: cutLoops(right, 1, width / 2), left: cutLoops(left, -1, width / 2) };
+  const whole = {
+    right: sidePoints(cutLoops(right, 1)),
+    left: sidePoints(cutLoops(left, -1)),
+  };
+  if (covers(whole, slices)) return whole;
+  const corners = [left[0], left[left.length - 1], right[right.length - 1], right[0]].map(
+    (piece, i) => piece!.curve[i === 0 || i === 3 ? 0 : 3],
+  ) as [NodeXY, NodeXY, NodeXY, NodeXY];
+  return { parts: slices.flatMap(partsOf), corners };
+}
+
+/** The points of a side's pieces, one after the other. */
+function sidePoints(pieces: readonly Piece[]): NodePoint[] {
+  const out: NodePoint[] = [];
+  for (const { curve, line } of pieces) {
+    const [from, c1, c2, to] = curve;
+    const last = out.pop() ?? { x: from.x, y: from.y };
+    out.push(line ? last : { ...last, out: { x: c1.x, y: c1.y } });
+    out.push({ x: to.x, y: to.y, ...(line ? {} : { in: { x: c2.x, y: c2.y } }) });
+  }
+  return out;
+}
+
+/** The most work (points tried times edges) the check of a band's outline is given. */
+const MOST_CHECKING = 2e6;
+/** How far out on each side the check looks, as a part of the band's half width. */
+const CHECKED = [0.6, 0.05];
+
+/**
+ * True if an outline covers the band: a point in the middle of each slice and
+ * two on each side of it are inside. A line of very many points (a coast) is
+ * not checked: it is drawn thin beside its length, and the check would take
+ * longer than drawing it.
+ */
+function covers(
+  { right, left }: { readonly right: NodePoint[]; readonly left: NodePoint[] },
+  slices: readonly Slice[],
+): boolean {
+  if (right.length === 0 || left.length === 0) return false;
+  const outline: number[] = [];
+  const points = joined(left, reversed(right));
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length]!;
+    outline.push(a.x, a.y);
+    if (a.out === undefined && b.in === undefined) return;
+    const curve: Cubic = [a, a.out ?? a, b.in ?? b, b];
+    for (const t of [0.25, 0.5, 0.75]) {
+      const p = cubicAt(curve, t);
+      outline.push(p.x, p.y);
+    }
+  });
+  if (slices.length * 4 * outline.length > MOST_CHECKING) return true;
+  const lines = [{ points: outline, closed: true }];
+  return slices.every(({ middle: { x, y }, sides }) =>
+    sides.every(({ curve, back }) => {
+      const side = cubicAt(curve, 0.5);
+      // Where it runs backwards, only close to the course.
+      return CHECKED.slice(back ? 1 : 0).every((out) =>
+        insideFill(lines, x + (side.x - x) * out, y + (side.y - y) * out),
+      );
+    }),
+  );
+}
+
+/** A slice as areas: what is on each side of the course, in two where the side runs backwards. */
+function partsOf({ course, sides }: Slice): NodePoint[][] {
+  const back = reversed(course);
+  return sides.flatMap((piece) => {
+    const side = sidePoints([piece]);
+    if (!piece.back) return [[...side, ...back]];
+    const at = ({ x, y }: NodeXY): NodePoint => ({ x, y });
+    const [a, b] = [at(side[0]!), at(side[side.length - 1]!)];
+    return [
+      [...course, b],
+      [at(course[0]!), b, a],
+    ];
+  });
+}
+
+/** One run of points after another; two that meet become one point. */
+function joined(a: readonly NodePoint[], b: readonly NodePoint[]): NodePoint[] {
+  const last = a[a.length - 1];
+  const first = b[0];
+  if (last === undefined || first === undefined) return [...a, ...b];
+  const size = Math.max(Math.abs(last.x), Math.abs(last.y));
+  if (Math.hypot(last.x - first.x, last.y - first.y) > size * 1e-9) return [...a, ...b];
+  const { out: _out, ...rest } = last;
+  return [
+    ...a.slice(0, -1),
+    first.out === undefined ? rest : { ...rest, out: first.out },
+    ...b.slice(1),
+  ];
+}
+
+/** A run of points the other way. */
+function reversed(points: readonly NodePoint[]): NodePoint[] {
+  return points.toReversed().map((p) => ({
+    x: p.x,
+    y: p.y,
+    ...(p.out !== undefined ? { in: p.out } : {}),
+    ...(p.in !== undefined ? { out: p.in } : {}),
+  }));
+}
+
+/**
+ * Adds a band to a path as one area with what is beyond its two ends: `ahead`
+ * from its left side round to its right, `behind` back from its right side to
+ * its left.
+ */
+export function drawBand(
+  path: Path,
+  drawn: Band,
+  ahead: readonly NodePoint[],
+  behind: readonly NodePoint[],
+): void {
+  if ("parts" in drawn) {
+    for (const part of drawn.parts) drawArea(path, part);
+    const [startLeft, endLeft, endRight, startRight] = drawn.corners;
+    if (ahead.length > 0) drawArea(path, [endLeft, ...ahead, endRight]);
+    if (behind.length > 0) drawArea(path, [startRight, ...behind, startLeft]);
+    return;
+  }
+  const { left, right } = drawn;
+  const points = joined(joined(joined(left, ahead), reversed(right)), behind);
+  traceRun(path, { closed: true, points });
+}
+
+/** The half circle beyond an end of a band: from its left round to its right at the end, back at the start. */
+export function roundEnd(p: CoursePoint, radius: number, end: boolean): NodePoint[] {
+  const way = end ? 1 : -1;
+  const [tx, ty] = [p.tx * way * radius, p.ty * way * radius];
+  const k = (4 / 3) * Math.tan(Math.PI / 8);
+  const at = (along: number, right: number): NodeXY => ({
+    x: p.x + tx * along - ty * right,
+    y: p.y + ty * along + tx * right,
+  });
+  return [
+    { ...at(0, -1), out: at(k, -1) },
+    { ...at(1, 0), in: at(1, -k), out: at(1, k) },
+    { ...at(0, 1), in: at(k, 1) },
+  ];
+}
+
+/** Twice the area of a polygon, positive when it goes clockwise on screen. */
+export function turnOf(points: readonly NodeXY[]): number {
+  const o = points[0]!;
+  let sum = 0;
+  for (let i = 1; i + 1 < points.length; i += 1) {
+    const p = points[i]!;
+    const q = points[i + 1]!;
+    sum += (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
+  }
+  return sum;
+}
+
+/**
+ * Adds an area to a path, turned clockwise on screen as a band is, so that
+ * areas over each other add up in the fill and never cancel out.
+ */
+export function drawArea(path: Path, points: readonly NodePoint[]): void {
+  if (points.length < 3) return;
+  const turn = turnOf(points);
+  if (turn === 0) return;
+  traceRun(path, { closed: true, points: turn > 0 ? points : reversed(points) });
 }
 
 /** A straight line as a cubic that goes along it evenly. */
@@ -426,7 +644,14 @@ const straight = (a: NodeXY, b: NodeXY): Cubic => [
 ];
 
 /** The band's sides around a corner of the course: rounded on the outside, a jump back on the inside. */
-function corner(right: Piece[], left: Piece[], a: Rib, b: Rib, h: number): void {
+function corner(
+  right: Piece[],
+  left: Piece[],
+  slices: Slice[],
+  a: Rib,
+  b: Rib,
+  h: number,
+): void {
   const turn = Math.atan2(a.tx * b.ty - a.ty * b.tx, a.tx * b.tx + a.ty * b.ty);
   if (Math.abs(turn) < 1e-6 || !(h > 0)) return;
   const outer: Side = turn > 0 ? -1 : 1;
@@ -455,6 +680,12 @@ function corner(right: Piece[], left: Piece[], a: Rib, b: Rib, h: number): void 
       ],
       line: false,
       back: false,
+      turn: step,
+    });
+    slices.push({
+      course: [{ x: b.x, y: b.y }],
+      middle: b,
+      sides: [round[round.length - 1]!],
     });
   }
   const inside: Side = outer === 1 ? -1 : 1;
@@ -462,6 +693,7 @@ function corner(right: Piece[], left: Piece[], a: Rib, b: Rib, h: number): void 
     curve: straight(on(inside, a.tx, a.ty), on(inside, b.tx, b.ty)),
     line: true,
     back: true,
+    turn,
   });
 }
 
@@ -471,6 +703,8 @@ function corner(right: Piece[], left: Piece[], a: Rib, b: Rib, h: number): void 
 
 /** How many pieces away from a stretch that runs backwards its crossing is looked for. */
 const CROSSING_REACH = 48;
+/** How much longer than the straight way a loop's two sides may be. */
+const STRAIGHT = 1.25;
 
 /**
  * A side without the loops it makes where it runs backwards: the piece before
@@ -478,7 +712,7 @@ const CROSSING_REACH = 48;
  * the very start or end is left out. Where nothing crosses (the line beside the
  * turn is shorter than the band is wide), the side goes straight across.
  */
-function cutLoops(pieces: readonly Piece[], side: Side, reach: number): Piece[] {
+function cutLoops(pieces: readonly Piece[], side: Side): Piece[] {
   const done: Piece[] = [];
   let k = 0;
   /** What is left of piece `k` after a cut. */
@@ -497,7 +731,7 @@ function cutLoops(pieces: readonly Piece[], side: Side, reach: number): Piece[] 
       k = end + 1;
       continue;
     }
-    const cut = nearestCrossing(done, pieces, k, end, side, reach);
+    const cut = nearestCrossing(done, pieces, k, end, side);
     if (cut !== null) {
       done.length = cut.a + 1;
       done[cut.a] = cutPiece(done[cut.a]!, 0, cut.ta);
@@ -505,10 +739,13 @@ function cutLoops(pieces: readonly Piece[], side: Side, reach: number): Piece[] 
       rest = cutPiece(pieces[cut.b]!, cut.tb, 1);
       continue;
     }
+    let turn = 0;
+    for (let j = k; j <= end; j += 1) turn += pieces[j]!.turn;
     done.push({
       curve: straight(piece.curve[0], pieces[end]!.curve[3]),
       line: true,
       back: false,
+      turn,
     });
     k = end + 1;
   }
@@ -531,11 +768,11 @@ function nearestCrossing(
   from: number,
   to: number,
   side: Side,
-  reach: number,
 ): Crossing | null {
   const most = Math.min(CROSSING_REACH, done.length);
   const mostAfter = Math.min(CROSSING_REACH, pieces.length - 1 - to);
   const at = pieces[from]!.curve[0];
+  const on = pieces[to]!.curve[3];
   for (let sum = 0; sum <= most + mostAfter - 2; sum += 1)
     for (let i = Math.max(0, sum - mostAfter + 1); i <= Math.min(sum, most - 1); i += 1) {
       const a = done.length - 1 - i;
@@ -545,55 +782,58 @@ function nearestCrossing(
       if (after.back) continue;
       const hit = crossing(before.curve, after.curve);
       if (hit === null) continue;
+      // The course between the cuts turns towards this side, by less than half
+      // a turn. A line that goes round and crosses itself turns by more.
+      let turn =
+        turnBetween(before.curve, hit.ta, 1) + turnBetween(after.curve, 0, hit.tb);
+      for (let j = a + 1; j < done.length; j += 1) turn += done[j]!.turn;
+      for (let j = from; j < b; j += 1) turn += pieces[j]!.turn;
+      if (turn * side <= 0 || turn * side >= Math.PI) continue;
+      // And what is cut off goes nearly straight to the turn and back: not a
+      // way round through other turns.
       const x = cubicAt(before.curve, hit.ta);
-      // The loop turns against the side it is on; a line that crosses itself
-      // further along turns the other way, and is not cut.
-      const loop: NodeXY[] = [x, before.curve[3]];
-      for (let j = a + 1; j < done.length; j += 1) loop.push(done[j]!.curve[3]);
-      for (let j = from; j < b; j += 1) loop.push(pieces[j]!.curve[3]);
-      if (signedArea(loop) * side >= 0) continue;
-      // Not further away than the sides of a corner this sharp meet.
-      const d0 = direction(before.curve, hit.ta, sizeOf(before.curve));
-      const d1 = direction(after.curve, hit.tb, sizeOf(after.curve));
-      const cos = d0.x * d1.x + d0.y * d1.y;
-      const lean = Math.sqrt(Math.max(0, 1 - cos) / Math.max(1e-9, 1 + cos));
-      if (Math.hypot(x.x - at.x, x.y - at.y) > 3 * reach * (1 + lean)) continue;
+      let there = sizeOf(cutPiece(before, hit.ta, 1).curve);
+      for (let j = a + 1; j < done.length; j += 1) there += sizeOf(done[j]!.curve);
+      let back = sizeOf(cutPiece(after, 0, hit.tb).curve);
+      for (let j = to + 1; j < b; j += 1) back += sizeOf(pieces[j]!.curve);
+      if (there > STRAIGHT * Math.hypot(x.x - at.x, x.y - at.y)) continue;
+      if (back > STRAIGHT * Math.hypot(x.x - on.x, x.y - on.y)) continue;
       return { a, ta: hit.ta, b, tb: hit.tb };
     }
   return null;
 }
 
-/** Twice the area of a polygon, positive when it goes clockwise on screen. */
-function signedArea(points: readonly NodeXY[]): number {
-  let sum = 0;
-  const o = points[0]!;
-  for (let i = 1; i + 1 < points.length; i += 1) {
-    const p = points[i]!;
-    const q = points[i + 1]!;
-    sum += (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
-  }
-  return sum;
+/** The angle from one direction to another, positive clockwise on screen. */
+function angleBetween(a: NodeXY, b: NodeXY): number {
+  return Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
 }
 
-/** The part of a piece from t0 to t1. */
-function cutPiece(piece: Piece, t0: number, t1: number): Piece {
-  if (t0 === 0 && t1 === 1) return piece;
-  const [p0, , , p3] = piece.curve;
-  const v0 = velocity(piece.curve, t0);
-  const v1 = velocity(piece.curve, t1);
-  const a = t0 === 0 ? p0 : cubicAt(piece.curve, t0);
-  const b = t1 === 1 ? p3 : cubicAt(piece.curve, t1);
-  const k = (t1 - t0) / 3;
-  return {
-    ...piece,
-    curve: [
-      a,
-      { x: a.x + v0.x * k, y: a.y + v0.y * k },
-      { x: b.x - v1.x * k, y: b.y - v1.y * k },
-      b,
-    ],
-  };
+/** How much a curve turns from t0 to t1, for one that turns less than half a turn. */
+function turnBetween(curve: Cubic, t0: number, t1: number): number {
+  const size = sizeOf(curve);
+  return angleBetween(direction(curve, t0, size), direction(curve, t1, size));
 }
+
+/** The part of a curve from t0 to t1. */
+function part(curve: Cubic, t0: number, t1: number): Cubic {
+  if (t0 === 0 && t1 === 1) return curve;
+  const v0 = velocity(curve, t0);
+  const v1 = velocity(curve, t1);
+  const a = t0 === 0 ? curve[0] : cubicAt(curve, t0);
+  const b = t1 === 1 ? curve[3] : cubicAt(curve, t1);
+  const k = (t1 - t0) / 3;
+  return [
+    a,
+    { x: a.x + v0.x * k, y: a.y + v0.y * k },
+    { x: b.x - v1.x * k, y: b.y - v1.y * k },
+    b,
+  ];
+}
+
+const cutPiece = (piece: Piece, t0: number, t1: number): Piece => ({
+  ...piece,
+  curve: part(piece.curve, t0, t1),
+});
 
 /** Where two curves cross, looked for between chords of both and then made exact. */
 function crossing(a: Cubic, b: Cubic): { ta: number; tb: number } | null {
@@ -667,37 +907,4 @@ function refined(a: Cubic, b: Cubic, ta: number, tb: number): { ta: number; tb: 
     off = nextOff;
   }
   return best;
-}
-
-// ---------------------------------------------------------------------------
-// Drawing the sides
-// ---------------------------------------------------------------------------
-
-/** Where a side starts, or undefined for one with nothing in it. */
-export function sideStart(pieces: readonly Piece[]): NodeXY | undefined {
-  return pieces[0]?.curve[0];
-}
-
-/** Where a side ends. */
-export function sideEnd(pieces: readonly Piece[]): NodeXY | undefined {
-  return pieces[pieces.length - 1]?.curve[3];
-}
-
-/** Draws a side on from its start, which the path is at. */
-export function drawAlong(path: Path, pieces: readonly Piece[]): void {
-  for (const { curve, line } of pieces) {
-    const [, c1, c2, to] = curve;
-    if (line) path.lineTo(to.x, to.y);
-    else path.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, to.x, to.y);
-  }
-}
-
-/** Draws a side back from its end, which the path is at, to its start. */
-export function drawBack(path: Path, pieces: readonly Piece[]): void {
-  for (let i = pieces.length - 1; i >= 0; i -= 1) {
-    const { curve, line } = pieces[i]!;
-    const [to, c1, c2] = curve;
-    if (line) path.lineTo(to.x, to.y);
-    else path.bezierCurveTo(c2.x, c2.y, c1.x, c1.y, to.x, to.y);
-  }
 }

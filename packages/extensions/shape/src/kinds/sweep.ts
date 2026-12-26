@@ -7,7 +7,7 @@
 // much it narrows are measured in that width, so they stay right when the
 // arrow is stretched. An arrow too short for its tip is drawn smaller, whole.
 
-import { band, Course, drawAlong, drawBack, sideEnd, sideStart } from "../band.ts";
+import { band, Course, drawBand } from "../band.ts";
 import { defineShapeKind, shapeLabel, type ShapeParam } from "../kind.ts";
 import { nodesToLocal, type PathNodes } from "../nodes.ts";
 import { BOW, COURSE_NODES, courseEnds } from "./course.ts";
@@ -48,7 +48,7 @@ const TAPER: ShapeParam = {
 };
 
 /** The tip takes at most this part of the arrow's length. */
-const MOST_TIP = 0.6;
+const MOST_TIP = 0.5;
 
 export const sweep = defineShapeKind({
   kind: "sweep",
@@ -73,13 +73,7 @@ export const sweep = defineShapeKind({
     const narrow = 1 - (params["taper"] as number);
     const half = (s: number) =>
       (width / 2) * (narrow + (1 - narrow) * Math.min(1, s / foot));
-    const { right, left } = band(
-      course,
-      foot,
-      half,
-      ((width / 2) * (1 - narrow)) / foot,
-      width,
-    );
+    const body = band(course, foot, half, ((width / 2) * (1 - narrow)) / foot, width);
     // The tip points from its foot to the end of the course.
     const base = course.at(foot);
     const end = course.at(course.length);
@@ -94,15 +88,11 @@ export const sweep = defineShapeKind({
       uy = end.ty;
     }
     const spread = ((params["tipWidth"] as number) * width) / 2;
-    const start = sideStart(left) ?? base;
-    marks.moveTo(start.x, start.y);
-    drawAlong(marks, left);
-    marks.lineTo(base.x + uy * spread, base.y - ux * spread);
-    marks.lineTo(end.x, end.y);
-    marks.lineTo(base.x - uy * spread, base.y + ux * spread);
-    const back = sideEnd(right);
-    if (back !== undefined) marks.lineTo(back.x, back.y);
-    drawBack(marks, right);
-    marks.closePath();
+    const tip = [
+      { x: base.x + uy * spread, y: base.y - ux * spread },
+      { x: end.x, y: end.y },
+      { x: base.x - uy * spread, y: base.y + ux * spread },
+    ];
+    drawBand(marks, body, tip, []);
   },
 });

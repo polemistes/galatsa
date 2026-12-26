@@ -12,20 +12,14 @@ import type { Path } from "@galatsa/extension-api";
 import {
   band,
   Course,
-  drawAlong,
-  drawBack,
-  sideEnd,
-  sideStart,
+  drawArea,
+  drawBand,
+  roundEnd,
+  turnOf,
   type CoursePoint,
 } from "../band.ts";
 import { defineShapeKind, shapeLabel, type DataParam, type ShapeParam } from "../kind.ts";
-import {
-  nodesToLocal,
-  traceRun,
-  type NodePoint,
-  type NodeXY,
-  type PathNodes,
-} from "../nodes.ts";
+import { nodesToLocal, type NodePoint, type NodeXY, type PathNodes } from "../nodes.ts";
 import { COURSE_NODES, courseEnds } from "./course.ts";
 import { END_PARAMS } from "./ends.ts";
 import { NODES_KEY } from "./path.ts";
@@ -107,7 +101,13 @@ export const front = defineShapeKind({
     const course = new Course(nodesToLocal(params[NODES_KEY] as PathNodes, w, h)[0]!);
     if (!(course.length > 0)) return;
     const radius = strokeWidth / 2;
-    drawLine(marks, course, radius);
+    // The line itself, with round ends.
+    drawBand(
+      marks,
+      band(course, course.length, () => radius, 0, strokeWidth),
+      roundEnd(course.at(course.length), radius, true),
+      roundEnd(course.at(0), radius, false),
+    );
     const tooth = params["tooth"] as (typeof TEETH)[number];
     if (tooth === "none") return;
     // A line shorter than a tooth has one, as wide as the line is long.
@@ -158,28 +158,6 @@ function places(course: Course, size: number, count: number): Place[] {
       out.push({ at: from + ((k + 0.5) * (to - from)) / here, from, to });
   }
   return out;
-}
-
-/** The line itself, with round ends, as one area. */
-function drawLine(path: Path, course: Course, radius: number): void {
-  const { right, left } = band(course, course.length, () => radius, 0, 2 * radius);
-  const a = course.at(0);
-  const b = course.at(course.length);
-  const start = sideStart(left) ?? a;
-  path.moveTo(start.x, start.y);
-  drawAlong(path, left);
-  cap(path, b, radius, 1);
-  const back = sideEnd(right);
-  if (back !== undefined) path.lineTo(back.x, back.y);
-  drawBack(path, right);
-  cap(path, a, radius, -1);
-  path.closePath();
-}
-
-/** A half circle round an end of the line: from its left to its right at the end, back at the start. */
-function cap(path: Path, p: CoursePoint, radius: number, way: 1 | -1): void {
-  const angle = Math.atan2(p.ty, p.tx) - (way * Math.PI) / 2;
-  path.arc(p.x, p.y, radius, angle, angle + Math.PI);
 }
 
 interface Tooth extends Place {
@@ -239,41 +217,12 @@ function drawTooth(path: Path, course: Course, tooth: Tooth): void {
   const pieces = foot.slice(1).map((q, i) => [foot[i]!, q, middle] as const);
   // The foot of a tooth on a sharp corner may fold: then each part by itself,
   // since parts that turn different ways would cancel out.
-  if (pieces.every((part) => turnOf(part) * side <= 0)) area(path, [...foot, ...over]);
+  if (pieces.every((part) => turnOf(part) * side <= 0))
+    drawArea(path, [...foot, ...over]);
   else {
-    for (const part of pieces) area(path, part);
-    if (round) area(path, over);
+    for (const part of pieces) drawArea(path, part);
+    if (round) drawArea(path, over);
   }
-}
-
-/** Twice the area of a polygon, positive when it goes clockwise on screen. */
-function turnOf(points: readonly NodeXY[]): number {
-  const o = points[0]!;
-  let sum = 0;
-  for (let i = 1; i + 1 < points.length; i += 1) {
-    const p = points[i]!;
-    const q = points[i + 1]!;
-    sum += (p.x - o.x) * (q.y - o.y) - (p.y - o.y) * (q.x - o.x);
-  }
-  return sum;
-}
-
-/** Adds an area that turns clockwise, as the line's own does, so that they add up in the fill. */
-function area(path: Path, points: readonly NodePoint[]): void {
-  const turn = turnOf(points);
-  if (turn === 0) return;
-  traceRun(path, {
-    closed: true,
-    points:
-      turn > 0
-        ? points
-        : points.toReversed().map((p) => ({
-            x: p.x,
-            y: p.y,
-            ...(p.out !== undefined ? { in: p.out } : {}),
-            ...(p.in !== undefined ? { out: p.in } : {}),
-          })),
-  });
 }
 
 /**
