@@ -22,6 +22,8 @@ export default {
     "Video og lyd var for store til å legges i HTML-fila, så de ligger ved siden av den i mappa. Send og flytt hele mappa.",
   "notice.missing":
     "{count, plural, one {# utgave av en bildefil kunne ikke leses og mangler i fila.} other {# utgaver av bildefiler kunne ikke leses og mangler i fila.}}",
+  "notice.data-missing":
+    "{count, plural, one {Dataene til # kart kunne ikke leses. Kartet er tomt i fila.} other {Dataene til # kart kunne ikke leses. Kartene er tomme i fila.}}",
   "notice.no-fonts":
     "Programmets skrifter kunne ikke leses, så fila viser teksten med skriftene til den som ser den.",
 };

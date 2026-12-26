@@ -280,6 +280,22 @@ export function placedContext(ctx: DrawContext, placement: Placement): DrawConte
     get detail() {
       return ctx.detail;
     },
+    get view() {
+      // The rectangle round the visible one, turned back.
+      const { x, y, w, h } = ctx.view;
+      const cos = Math.cos(current.rot);
+      const sin = Math.sin(current.rot);
+      const cx = x + w / 2 - current.dx;
+      const cy = y + h / 2 - current.dy;
+      const width = Math.abs(w * cos) + Math.abs(h * sin);
+      const height = Math.abs(w * sin) + Math.abs(h * cos);
+      return {
+        x: cx * cos + cy * sin - width / 2,
+        y: cy * cos - cx * sin - height / 2,
+        w: width,
+        h: height,
+      };
+    },
     createPath: () => new PlacedPath(ctx.createPath(), current),
     // A gradient's box is not turned with the path: previews are of new,
     // unturned shapes, or show the colours only roughly while turning.
@@ -304,6 +320,7 @@ export function placedContext(ctx: DrawContext, placement: Placement): DrawConte
       }
     },
     drawImage: () => "missing",
+    decoded: (asset, decoder) => ctx.decoded(asset, decoder),
     layoutText: (content, style, width) => ctx.layoutText(content, style, width),
     drawText: () => {},
     t: (label, values) => ctx.t(label, values),

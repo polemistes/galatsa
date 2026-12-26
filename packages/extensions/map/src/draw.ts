@@ -1,0 +1,666 @@
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
+
+// Draws a map from its cut (docs/adr/0073-the-map-element.md). What is drawn,
+// in which order and in which colours, is worked out once for a map's data and
+// its cut (`mapScene`), and each frame then draws the part that is seen, with
+// the points that matter at its scale:
+//
+// - points that matter less than a pixel are left out (`Arcs.at`), and rings
+//   smaller than two pixels;
+// - rings and lines outside the view are left out, and an arc of a ring that is
+//   outside it is drawn as the straight line between its ends: both lie inside
+//   the arc's own rectangle, so nothing in the view changes side;
+// - many small areas are filled some at a time: Chromium takes far longer for
+//   thousands of them in one path (measured, docs/adr/0071).
+
+import {
+  dashStyle,
+  messageKey,
+  type DrawContext,
+  type ElementBox,
+  type Fill,
+  type Path,
+  type StrokeDash,
+} from "@galatsa/extension-api";
+import type { Rect } from "@galatsa/core";
+import {
+  cutDecoder,
+  ENDS_ONLY,
+  GRID,
+  zoomOf,
+  type Arcs,
+  type CutItem,
+  type CutPart,
+  type MapCut,
+} from "./cut.ts";
+import { mapMessages } from "./messages/index.ts";
+import {
+  DEFAULT_RECOGNITION,
+  type LayerName,
+  type LayerSet,
+  type MapModel,
+  type MapProjection,
+  type MapWindow,
+  type Placing,
+} from "./model.ts";
+import { themeOf, type LineLayer, type MapTheme } from "./theme.ts";
+
+/** Rings and lines smaller than this many device pixels both ways are left out. */
+const SMALLEST_PX = 2;
+/**
+ * Lines thinner than this many device pixels have no round joins and ends:
+ * they cannot be seen, and Firefox takes three times as long for them.
+ */
+const ROUND_PX = 3;
+/** How many small areas are filled at a time. */
+const BATCH = 50;
+/** How far apart the lines of the hatching over a disputed area are, in line units. */
+const HATCH = 9;
+const HATCH_ANGLE = 45;
+/** How wide a river that runs dry a part of the year is, beside one that does not. */
+const DRY_WIDTH = 0.6;
+
+// ---------------------------------------------------------------------------
+// What is drawn
+// ---------------------------------------------------------------------------
+
+type Step =
+  | {
+      readonly kind: "fill";
+      readonly items: readonly CutItem[];
+      readonly fill: Fill;
+      /** What a gradient spans: the whole map, or the items' own bounds. */
+      readonly over: "map" | "items";
+      /** Small areas that do not touch: filled some at a time. */
+      readonly apart: boolean;
+    }
+  | {
+      readonly kind: "hatch";
+      readonly items: readonly CutItem[];
+      readonly color: string;
+    }
+  | {
+      readonly kind: "line";
+      readonly items: readonly CutItem[];
+      readonly color: string;
+      /** In line units (`lineUnit`). */
+      readonly width: number;
+      readonly dash: StrokeDash;
+    };
+
+export interface MapScene {
+  /** The sea where the map goes past the edge of the world; null: all of the box. */
+  readonly sea: readonly CutItem[] | null;
+  readonly seaFill: Fill;
+  readonly steps: readonly Step[];
+}
+
+/** The layers' properties, the user's over the theme's. */
+export function layersOf(model: Pick<MapModel, "layers">, theme: MapTheme): LayerSet {
+  const layers: Record<string, unknown> = {};
+  for (const [name, values] of Object.entries(theme.layers))
+    layers[name] = { ...values, ...model.layers[name as LayerName] };
+  return layers as LayerSet;
+}
+
+/** How an area is shown (`shownAs`). */
+export interface Shown {
+  /** The country or the area it is part of: the one whose colour it has. */
+  readonly as: string;
+  /** Whether it is hatched, with a dashed border. */
+  readonly marked: boolean;
+}
+
+/** How an area is placed: the user's choice, else the set's the map follows, else the UN's. */
+export function placingOf(
+  model: Pick<MapModel, "disputed" | "recognition">,
+  item: Pick<CutItem, "id" | "placements">,
+): Placing | undefined {
+  const { id, placements } = item;
+  const chosen = id === undefined ? undefined : model.disputed.get(id);
+  if (chosen !== undefined) return chosen;
+  if (placements === undefined) return undefined;
+  for (const set of [model.recognition, DEFAULT_RECOGNITION])
+    if (Object.hasOwn(placements, set)) return placements[set];
+  return "own";
+}
+
+/** What an area is shown as part of, and whether it is marked as disputed. */
+export function shownAs(
+  model: Pick<MapModel, "disputed" | "recognition">,
+  item: Pick<CutItem, "id" | "placements" | "country">,
+): Shown {
+  const id = item.id ?? "";
+  const placing = placingOf(model, item);
+  if (placing === "marked") return { as: id, marked: true };
+  if (placing === undefined || placing === "own")
+    return { as: item.country ?? id, marked: false };
+  return { as: placing.slice(3), marked: false };
+}
+
+/**
+ * Everything a map draws, bottom first: sea, land, forest, towns, ice, the
+ * hatching of disputed areas, lakes, rivers, ferries, roads, railways,
+ * provinces, borders, coast, the grid.
+ */
+export function mapScene(model: MapModel, cut: MapCut): MapScene {
+  const theme = themeOf(model.theme);
+  const look = layersOf(model, theme);
+  const zoom = zoomOf(cut.projection.width);
+  const steps: Step[] = [];
+  const all = (layer: string): readonly CutItem[] => cut.layers.get(layer) ?? [];
+  /** The items of a layer there is room for at the map's scale. */
+  const shown = (layer: LayerName): readonly CutItem[] => {
+    const chosen = (look[layer] as { readonly rank?: number }).rank ?? 0;
+    const limit = zoom + (theme.ranks[layer] ?? 0) + chosen;
+    return all(layer).filter((item) => item.rank <= limit);
+  };
+  /** Fills areas, those the user gave a fill of their own each by itself, over the rest. */
+  const areas = (items: readonly CutItem[], fill: Fill | null, apart: boolean): void => {
+    const rest: CutItem[] = [];
+    const own: Step[] = [];
+    for (const item of items) {
+      const chosen = item.id === undefined ? undefined : model.areas.get(item.id);
+      if (item.kind !== "area" || item.box === null) continue;
+      if (chosen === undefined) rest.push(item);
+      else
+        own.push({
+          kind: "fill",
+          items: [item],
+          fill: chosen.fill,
+          over: "items",
+          apart: false,
+        });
+    }
+    if (fill !== null && rest.length > 0)
+      steps.push({ kind: "fill", items: rest, fill, over: "map", apart });
+    steps.push(...own);
+  };
+  const lines = (
+    layer: LineLayer,
+    items: readonly CutItem[],
+    style: {
+      readonly color: string;
+      readonly width?: number;
+      readonly dash?: StrokeDash;
+    },
+  ): void => {
+    const kept = items.filter((item) => item.kind === "line" && item.box !== null);
+    const width = theme.widths[layer] * (style.width ?? 1);
+    if (kept.length > 0 && width > 0)
+      steps.push({
+        kind: "line",
+        items: kept,
+        color: style.color,
+        width,
+        dash: style.dash ?? "solid",
+      });
+  };
+
+  // The land: areas of one colour together, so that no line shows between them.
+  const land = all("land").filter((item) => item.kind === "area");
+  const byId = new Map(
+    land.flatMap((item) => (item.id === undefined ? [] : [[item.id, item]])),
+  );
+  const standing = new Map<CutItem, Shown>();
+  const marked: CutItem[] = [];
+  const colours = new Map<string, { fill: Fill; own: boolean; items: CutItem[] }>();
+  for (const item of land) {
+    const shows = shownAs(model, item);
+    standing.set(item, shows);
+    if (item.box === null) continue;
+    if (shows.marked) marked.push(item);
+    const chosen = model.areas.get(item.id ?? "") ?? model.areas.get(shows.as);
+    const tint = byId.get(shows.as)?.tint ?? item.tint;
+    const fill =
+      chosen?.fill ??
+      (look.land.by === "country" && tint !== undefined
+        ? theme.tints[tint % theme.tints.length]!
+        : look.land.fill);
+    // A gradient spans each country by itself, but the whole map as the land's own.
+    const key = JSON.stringify([fill, chosen === undefined ? "" : shows.as]);
+    const group = colours.get(key);
+    if (group === undefined)
+      colours.set(key, { fill, own: chosen !== undefined, items: [item] });
+    else group.items.push(item);
+  }
+  const islands = islandsOf(land, cut.arcs);
+  for (const { fill, own, items } of colours.values()) {
+    const over = own ? "items" : "map";
+    // What a gradient spans is one thing, whatever it is drawn in.
+    if (own && typeof fill !== "string") {
+      steps.push({ kind: "fill", items, fill, over, apart: false });
+      continue;
+    }
+    const mainland = items.map((item) => islands.get(item)?.rest ?? item);
+    steps.push({ kind: "fill", items: mainland, fill, over, apart: false });
+    const small = items.flatMap((item) => islands.get(item)?.islands ?? []);
+    if (small.length > 0)
+      steps.push({ kind: "fill", items: small, fill, over, apart: true });
+  }
+
+  areas(all("provinces"), null, false);
+  if (look.forest.on) areas(shown("forest"), look.forest.fill, true);
+  if (look.urban.on) areas(shown("urban"), look.urban.fill, true);
+  if (look.ice.on) areas(shown("ice"), look.ice.fill, true);
+  if (marked.length > 0)
+    steps.push({ kind: "hatch", items: marked, color: look.disputed.color });
+  if (look.rivers.on)
+    // Through a lake a river is only the lake, where the lake is shown.
+    lines("rivers", ofClass(shown("rivers"), "lake-centerline"), look.rivers);
+  if (look.lakes.on) areas(shown("lakes"), look.lakes.fill, true);
+  if (look.rivers.on) {
+    const dry = ofClass(shown("rivers"), "intermittent-river");
+    const rivers = shown("rivers").filter(
+      (item) => item.class !== "lake-centerline" && item.class !== "intermittent-river",
+    );
+    lines("rivers", rivers, look.rivers);
+    lines("rivers", dry, { ...look.rivers, width: look.rivers.width * DRY_WIDTH });
+  }
+  for (const layer of ["ferries", "roads", "rail"] as const)
+    if (look[layer].on) lines(layer, shown(layer), look[layer]);
+  if (look.provinces.on) lines("provinces", all("provinces"), look.provinces);
+  if (look.borders.on) {
+    const { plain, broken, disputed } = bordersOf(all("borders"), byId, standing);
+    lines("borders", plain, look.borders);
+    lines("borders", broken, {
+      ...look.borders,
+      dash: look.borders.dash === "solid" ? "dash" : look.borders.dash,
+    });
+    lines("disputed", disputed, { ...look.disputed, width: look.borders.width });
+  }
+  if (look.coast.on) lines("coast", all("coast"), look.coast);
+  if (look.grid.on) lines("grid", all("grid"), look.grid);
+  return { sea: cut.layers.get("sea") ?? null, seaFill: look.sea.fill, steps };
+}
+
+function ofClass(items: readonly CutItem[], name: string): CutItem[] {
+  return items.filter((item) => item.class === name);
+}
+
+/** An item with some of its parts only, and their bounds. */
+function withParts(item: CutItem, parts: readonly CutPart[], arcs: Arcs): CutItem {
+  const box = parts.length === 0 ? null : arcs.bounds(parts.flatMap((part) => part.arcs));
+  return { ...item, parts, box };
+}
+
+/**
+ * The islands of areas that have many: rings no other area shares an edge with,
+ * which can then be filled some at a time without a line showing. An area with
+ * a hole in it is left whole, since a hole is one only beside the ring round it.
+ */
+function islandsOf(
+  land: readonly CutItem[],
+  arcs: Arcs,
+): Map<CutItem, { rest: CutItem; islands: CutItem[] }> {
+  const uses = new Uint8Array(arcs.length);
+  for (const { parts } of land)
+    for (const part of parts)
+      for (const ref of part.arcs) {
+        const arc = ref < 0 ? ~ref : ref;
+        if (uses[arc]! < 2) uses[arc]!++;
+      }
+  const out = new Map<CutItem, { rest: CutItem; islands: CutItem[] }>();
+  for (const item of land) {
+    if (item.parts.length < BATCH) continue;
+    const alone = item.parts.filter((part) =>
+      part.arcs.every((ref) => uses[ref < 0 ? ~ref : ref] === 1),
+    );
+    if (alone.length < BATCH || item.parts.some((part) => arcs.turn(part.arcs) < 0))
+      continue;
+    const set = new Set(alone);
+    const islands: CutItem[] = [];
+    for (let i = 0; i < alone.length; i += BATCH)
+      islands.push(withParts(item, alone.slice(i, i + BATCH), arcs));
+    const rest = item.parts.filter((part) => !set.has(part));
+    out.set(item, { rest: withParts(item, rest, arcs), islands });
+  }
+  return out;
+}
+
+/**
+ * The borders as they are drawn: none between two areas shown as one country,
+ * dashed about an area marked as disputed, and dashed where the map data says
+ * that a line between two countries is not settled (a ceasefire line).
+ */
+function bordersOf(
+  borders: readonly CutItem[],
+  byId: ReadonlyMap<string, CutItem>,
+  standing: ReadonlyMap<CutItem, Shown>,
+): { plain: CutItem[]; broken: CutItem[]; disputed: CutItem[] } {
+  const plain: CutItem[] = [];
+  const broken: CutItem[] = [];
+  const disputed: CutItem[] = [];
+  for (const line of borders) {
+    const sides = (line.between ?? []).map((id) => {
+      const item = id === null ? undefined : byId.get(id);
+      return {
+        shows: item === undefined ? { as: id, marked: false } : standing.get(item)!,
+        placed: item?.placements !== undefined,
+      };
+    });
+    const [a, b] = sides;
+    if (a !== undefined && b !== undefined && a.shows.as === b.shows.as) continue;
+    if (sides.some(({ shows }) => shows.marked)) disputed.push(line);
+    // Once an area has been placed, its borders are borders like others.
+    else if (
+      line.class !== undefined &&
+      line.class !== "border" &&
+      !sides.some(({ placed }) => placed)
+    )
+      broken.push(line);
+    else plain.push(line);
+  }
+  return { plain, broken, disputed };
+}
+
+// ---------------------------------------------------------------------------
+// Where it is drawn
+// ---------------------------------------------------------------------------
+
+/** From the grid's steps to the element's box: `x * k + dx`, `y * k + dy`. */
+export interface Placed {
+  readonly k: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+
+function sameProjection(a: MapProjection, b: MapProjection): boolean {
+  const flat = ({ projection, center, turn, parallels }: MapProjection): string =>
+    JSON.stringify([projection, center, turn, parallels]);
+  return flat(a) === flat(b);
+}
+
+/**
+ * Where the cut goes in the box. The box shows the view; a cut made for
+ * another part of the same projection's plane (the map was just made wider,
+ * and its new cut is on its way) is drawn where that part is. One of another
+ * projection fills the box's width as it did when it was made.
+ */
+export function placeCut(
+  view: MapWindow,
+  cut: Pick<MapCut, "projection" | "aspect">,
+  box: Pick<ElementBox, "w" | "h">,
+): Placed {
+  const made = cut.projection;
+  const shown = sameProjection(view, made) ? view : made;
+  /** The box's units per radius of the globe. */
+  const scale = box.w / shown.width;
+  const left = made.offset[0] - made.width / 2 - shown.offset[0];
+  const top = made.offset[1] - (made.width * cut.aspect) / 2 - shown.offset[1];
+  return {
+    k: (made.width / GRID) * scale,
+    dx: box.w / 2 + left * scale,
+    dy: box.h / 2 + top * scale,
+  };
+}
+
+/**
+ * What lines and symbols on a map are measured in: one pixel on a map of
+ * 1 920 by 1 080. It follows the map when a corner makes all of it larger, and
+ * changes the least when a side shows more of the world.
+ */
+export function lineUnit(box: Pick<ElementBox, "w" | "h">): number {
+  return Math.sqrt(box.w * box.h) / Math.sqrt(1920 * 1080);
+}
+
+/**
+ * How much thinner lines are drawn when the camera is close: as the square
+ * root of how much of the map's height is seen. A border that is two pixels on
+ * the whole map is eight, not thirty-two, when the camera has flown in to a
+ * sixteenth of it. Measured in the picture's height and not in pixels, so that
+ * a large export looks as the screen does.
+ */
+export function closeness(view: Rect, box: Pick<ElementBox, "w" | "h">): number {
+  return Math.sqrt(Math.min(1, view.h / box.h));
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+
+/** Draws the part of a cut that is seen, at the detail of the screen. */
+class CutPainter {
+  readonly #ctx: DrawContext;
+  readonly #arcs: Arcs;
+  readonly #at: Placed;
+  /** What is seen, in the grid's steps. */
+  readonly #view: readonly [number, number, number, number];
+  /** Grid steps per device pixel. */
+  readonly #pixel: number;
+  /** The detail of the arcs (`Arcs.at`): what is smaller than a pixel is left out. */
+  readonly #level: number;
+
+  constructor(ctx: DrawContext, arcs: Arcs, at: Placed) {
+    this.#ctx = ctx;
+    this.#arcs = arcs;
+    this.#at = at;
+    const { x, y, w, h } = ctx.view;
+    this.#view = [
+      (x - at.dx) / at.k,
+      (y - at.dy) / at.k,
+      (x + w - at.dx) / at.k,
+      (y + h - at.dy) / at.k,
+    ];
+    this.#pixel = 1 / (at.k * ctx.scale);
+    this.#level = Math.min(40, Math.max(-1, Math.floor(2 * Math.log2(this.#pixel))));
+  }
+
+  /** Whether a rectangle is seen, with `reach` steps to spare. */
+  #sees(box: ArrayLike<number>, at: number, reach: number): boolean {
+    const [x0, y0, x1, y1] = this.#view;
+    return (
+      box[at]! <= x1 + reach &&
+      box[at + 2]! >= x0 - reach &&
+      box[at + 1]! <= y1 + reach &&
+      box[at + 3]! >= y0 - reach
+    );
+  }
+
+  #small({ box }: CutPart): boolean {
+    const least = SMALLEST_PX * this.#pixel;
+    return box[2] - box[0] < least && box[3] - box[1] < least;
+  }
+
+  /** Adds a ring to a path. */
+  #ring(path: Path, part: CutPart): void {
+    const { k, dx, dy } = this.#at;
+    let first = true;
+    for (const ref of part.arcs) {
+      const back = ref < 0;
+      const arc = back ? ~ref : ref;
+      const seen = this.#sees(this.#arcs.boxes, 4 * arc, 0);
+      const { points, start, count } = this.#arcs.at(seen ? this.#level : ENDS_ONLY, arc);
+      // Each arc begins where the one before ended.
+      for (let n = first ? 0 : 1; n < count; n++) {
+        const i = 2 * (start + (back ? count - 1 - n : n));
+        const x = points[i]! * k + dx;
+        const y = points[i + 1]! * k + dy;
+        if (first) path.moveTo(x, y);
+        else path.lineTo(x, y);
+        first = false;
+      }
+    }
+    path.closePath();
+  }
+
+  /** Adds a line to a path: its arcs that are seen, or all of it at full detail. */
+  #line(path: Path, part: CutPart, reach: number, whole: boolean): void {
+    const { k, dx, dy } = this.#at;
+    let lifted = true;
+    for (const ref of part.arcs) {
+      const back = ref < 0;
+      const arc = back ? ~ref : ref;
+      if (!whole && !this.#sees(this.#arcs.boxes, 4 * arc, reach)) {
+        lifted = true;
+        continue;
+      }
+      const { points, start, count } = this.#arcs.at(whole ? -1 : this.#level, arc);
+      for (let n = lifted ? 0 : 1; n < count; n++) {
+        const i = 2 * (start + (back ? count - 1 - n : n));
+        const x = points[i]! * k + dx;
+        const y = points[i + 1]! * k + dy;
+        if (lifted) path.moveTo(x, y);
+        else path.lineTo(x, y);
+        lifted = false;
+      }
+    }
+  }
+
+  /** Fills areas; `apart` in batches. */
+  areas(items: readonly CutItem[], paint: (path: Path) => void, apart: boolean): void {
+    let path: Path | null = null;
+    let rings = 0;
+    for (const item of items) {
+      if (item.box === null || !this.#sees(item.box, 0, 0)) continue;
+      if (apart && rings >= BATCH && path !== null) {
+        paint(path);
+        path = null;
+        rings = 0;
+      }
+      for (const part of item.parts) {
+        if (!this.#sees(part.box, 0, 0) || this.#small(part)) continue;
+        this.#ring((path ??= this.#ctx.createPath()), part);
+        rings++;
+      }
+    }
+    if (path !== null) paint(path);
+  }
+
+  /**
+   * Strokes lines of `width` in the box's units; the dashes are as those of a
+   * line `dashed` wide.
+   */
+  lines(
+    items: readonly CutItem[],
+    color: string,
+    width: number,
+    dash: StrokeDash,
+    dashed: number,
+  ): void {
+    // Joins and ends reach half the width beyond the line.
+    const reach = width / this.#at.k + this.#pixel;
+    // Dashes begin at the start of each line, so a line of dashes is drawn
+    // whole and always through the same points: they would creep along it as
+    // the camera moves otherwise.
+    const whole = dash !== "solid";
+    let path: Path | null = null;
+    for (const item of items) {
+      if (item.box === null || !this.#sees(item.box, 0, reach)) continue;
+      for (const part of item.parts) {
+        if (!this.#sees(part.box, 0, reach) || this.#small(part)) continue;
+        this.#line((path ??= this.#ctx.createPath()), part, reach, whole);
+      }
+    }
+    const round = width * this.#ctx.scale >= ROUND_PX;
+    if (path !== null)
+      this.#ctx.stroke(path, {
+        color,
+        width,
+        join: round ? "round" : "bevel",
+        cap: round && !whole ? "round" : "butt",
+        ...dashStyle(dash, dashed),
+      });
+  }
+
+  /** The bounds of items in the box's units. */
+  bounds(items: readonly CutItem[]): Rect {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { box } of items)
+      if (box !== null) {
+        x0 = Math.min(x0, box[0]);
+        y0 = Math.min(y0, box[1]);
+        x1 = Math.max(x1, box[2]);
+        y1 = Math.max(y1, box[3]);
+      }
+    const { k, dx, dy } = this.#at;
+    return { x: x0 * k + dx, y: y0 * k + dy, w: (x1 - x0) * k, h: (y1 - y0) * k };
+  }
+}
+
+/** Says in the middle of the map that its data is missing. */
+function sayMissing(ctx: DrawContext, box: ElementBox): void {
+  if (ctx.detail !== "full") return;
+  const fontSize = Math.min(14 / ctx.scale, box.h / 4);
+  const text = ctx.layoutText(
+    ctx.t(messageKey(mapMessages, "missing")),
+    { fontFamily: "sans", fontSize, color: "#3f3a46", align: "center" },
+    box.w,
+  );
+  ctx.drawText(text, 0, (box.h - text.height) / 2);
+}
+
+/** The scene of a map as it was last drawn; its data and its cut decide it. */
+const scenes = new WeakMap<
+  MapModel,
+  { readonly cut: MapCut; readonly scene: MapScene }
+>();
+
+function sceneOf(model: MapModel, cut: MapCut): MapScene {
+  const known = scenes.get(model);
+  if (known?.cut === cut) return known.scene;
+  const scene = mapScene(model, cut);
+  scenes.set(model, { cut, scene });
+  return scene;
+}
+
+/** Draws a map in its box. */
+export function drawMap(model: MapModel, ctx: DrawContext, box: ElementBox): void {
+  const whole = { x: 0, y: 0, w: box.w, h: box.h };
+  const frame = ctx.createPath();
+  frame.rect(0, 0, box.w, box.h);
+  const read =
+    model.cut === null || ctx.detail === "box"
+      ? null
+      : ctx.decoded(model.cut.asset, cutDecoder);
+  if (read?.state !== "ready") {
+    // Nothing but sea: too small to be anything else, no data yet, or on its way.
+    ctx.fill(frame, layersOf(model, themeOf(model.theme)).sea.fill, whole);
+    if (read?.state === "missing") sayMissing(ctx, box);
+    return;
+  }
+  const cut = read.value;
+  const { sea, seaFill, steps } = sceneOf(model, cut);
+  const painter = new CutPainter(ctx, cut.arcs, placeCut(model.view, cut, box));
+  const unit = lineUnit(box);
+  const thinner = closeness(ctx.view, box);
+  ctx.withClip(frame, () => {
+    if (sea === null) ctx.fill(frame, seaFill, whole);
+    else painter.areas(sea, (path) => ctx.fill(path, seaFill, whole), false);
+    for (const step of steps)
+      switch (step.kind) {
+        case "fill": {
+          const over = step.over === "map" ? whole : painter.bounds(step.items);
+          painter.areas(
+            step.items,
+            (path) => ctx.fill(path, step.fill, over),
+            step.apart,
+          );
+          break;
+        }
+        case "hatch": {
+          const fill: Fill = {
+            kind: "pattern",
+            pattern: "hatch",
+            color: step.color,
+            background: null,
+            scale: HATCH * unit,
+            angle: HATCH_ANGLE,
+          };
+          // Each by itself: the lines are drawn over all of a path's bounds. They
+          // start at the map's corner, so those of two neighbours meet.
+          for (const item of step.items)
+            painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
+          break;
+        }
+        case "line":
+          // Too small for more than land and water.
+          if (ctx.detail === "full") {
+            const width = step.width * unit;
+            // The dashes keep their place on the map while the line gets thinner.
+            painter.lines(step.items, step.color, width * thinner, step.dash, width);
+          }
+          break;
+      }
+  });
+}

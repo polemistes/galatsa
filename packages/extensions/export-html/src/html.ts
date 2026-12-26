@@ -11,7 +11,7 @@
 // docs/adr/0035-html-export.md.
 
 import { referencedAssets, type AssetId, type DocumentSnapshot } from "@galatsa/core";
-import { mediaFileName } from "@galatsa/format";
+import { isProgramData, mediaFileName } from "@galatsa/format";
 import {
   FONT_FACES,
   fontIdOfKey,
@@ -85,6 +85,21 @@ export function mediaAssetsOf(snapshot: DocumentSnapshot): MediaAsset[] {
     out.push({ asset, mediaType: info.mediaType, byteLength: info.byteLength });
   }
   return out;
+}
+
+/**
+ * The program's own data that elements are drawn from (a map's piece of the map
+ * data, docs/adr/0073-the-map-element.md): carried as it is, whatever the
+ * quality of the images, since the page can get it from nowhere else.
+ */
+export function dataAssetsOf(snapshot: DocumentSnapshot): AssetId[] {
+  return [...referencedAssets(snapshot)]
+    .sort()
+    .filter(
+      (asset) =>
+        Object.hasOwn(snapshot.assets, asset) &&
+        isProgramData(snapshot.assets[asset]!.mediaType),
+    );
 }
 
 /** The code point ranges of a CSS unicode-range ("U+0-FF, U+131, U+4??"). */
@@ -324,6 +339,8 @@ export interface PresentationResult {
   readonly fonts: boolean;
   readonly fontFiles: number;
   readonly imageParts: number;
+  /** Maps' data that could not be read (written empty; the map says that it is missing). */
+  readonly dataMissing: number;
   /** Videos and sounds that could not be read: the page shows their still pictures. */
   readonly mediaMissing: number;
   /** The files written beside the page. */
@@ -358,6 +375,7 @@ export async function writePresentation(
   const ownFiles = [
     ...new Set(own.flatMap((font) => FONT_FACES.map((face) => font.faces[face]))),
   ].filter((asset): asset is AssetId => asset !== undefined);
+  const dataFiles = dataAssetsOf(snapshot);
 
   let part = 0;
   const fonts: EmbeddedFont[] = fontFiles.map((file) => ({
@@ -371,8 +389,8 @@ export async function writePresentation(
   for (const image of images)
     (levels[image.asset] ??= []).push({ part: part++, ...image.level });
 
-  const fontFileParts: Record<string, number> = {};
-  for (const asset of ownFiles) fontFileParts[asset] = part++;
+  const fileParts: Record<string, number> = {};
+  for (const asset of [...ownFiles, ...dataFiles]) fileParts[asset] ??= part++;
 
   // The videos and sounds: their handles first (nothing is read yet), so
   // that the data can say where each is.
@@ -426,22 +444,19 @@ export async function writePresentation(
       document: snapshot,
       images: levels,
       fonts,
-      ...(ownFiles.length > 0 ? { fontFiles: fontFileParts } : {}),
+      ...(Object.keys(fileParts).length > 0 ? { files: fileParts } : {}),
       ...(Object.keys(media).length > 0 ? { media } : {}),
     })}\n`,
   );
-  let missing = 0;
-  let fontsMissing = 0;
+  /** Parts of each kind that could not be read; a video's pieces are counted where they are read. */
+  const missing = { image: 0, font: 0, data: 0, media: 0 };
   const writePart = async (
     number: number,
     bytes: Uint8Array | undefined,
-    image: boolean | null,
+    kind: keyof typeof missing,
   ): Promise<void> => {
     throwIfCancelled(cancellation);
-    if (bytes === undefined) {
-      if (image === true) missing += 1;
-      else if (image === false) fontsMissing += 1;
-    }
+    if (bytes === undefined) missing[kind] += 1;
     await text(
       `<script type="application/octet-stream" id="${PART_ELEMENT_PREFIX}${number}">`,
     );
@@ -461,7 +476,7 @@ export async function writePresentation(
     }
   };
   for (let i = 0; i < fontFiles.length; i++)
-    await writePart(i, await read(() => fontFiles[i]!.bytes()), false);
+    await writePart(i, await read(() => fontFiles[i]!.bytes()), "font");
   for (let i = 0; i < images.length; i++) {
     const image = images[i]!;
     const source = image.source;
@@ -472,13 +487,14 @@ export async function writePresentation(
           ? new Uint8Array(await source.blob.arrayBuffer())
           : (input.assets.version?.(image.asset, source.version) ?? undefined),
     );
-    await writePart(fontFiles.length + i, bytes, true);
+    await writePart(fontFiles.length + i, bytes, "image");
   }
-  for (const asset of ownFiles)
+  const data = new Set<string>(dataFiles);
+  for (const [asset, number] of Object.entries(fileParts))
     await writePart(
-      fontFileParts[asset]!,
-      await read(async () => contentBytes(await input.assets.get(asset))),
-      false,
+      number,
+      await read(async () => contentBytes(await input.assets.get(asset as AssetId))),
+      data.has(asset) ? "data" : "font",
     );
   // A video or sound a piece at a time, read from its handle. One that
   // cannot be read is written empty: the player shows its still picture.
@@ -503,7 +519,7 @@ export async function writePresentation(
         failed = true;
         mediaMissing += 1;
       }
-      await writePart(first + i, bytes, null);
+      await writePart(first + i, bytes, "media");
     }
   }
   throwIfCancelled(cancellation);
@@ -514,10 +530,11 @@ export async function writePresentation(
     await input.writeFile!(file.name, file.blob);
   }
   return {
-    missing,
-    fonts: fontsRead && fontsMissing === 0,
+    missing: missing.image,
+    fonts: fontsRead && missing.font === 0,
     fontFiles: fontFiles.length,
     imageParts: images.length,
+    dataMissing: missing.data,
     mediaMissing,
     besideFiles: besides.length,
   };

@@ -69,7 +69,7 @@ export function unite(areas: readonly SourceArea[]): Overlay {
 }
 
 /** Points nearer to each other than this many steps (about 12 metres) become one. */
-const POINT_TOLERANCE = 3;
+export const POINT_TOLERANCE = 3;
 /**
  * A segment that passes nearer to a point than this goes through it. Less than the
  * tolerance of points: a point put on a segment is then always so far from its ends
@@ -104,7 +104,7 @@ function emptySegments(layers: number): Segments {
 }
 
 function segmentKey(a: number, b: number): number {
-  return a * 4_194_304 + b;
+  return a * 2 ** 26 + b;
 }
 
 function addRing(
@@ -175,6 +175,12 @@ function addSegment(
 /** The width of a cell in steps; a whole number of cells goes round the globe. */
 const CELL = 500;
 
+/** The two ends of each segment, as point numbers. */
+interface Ends {
+  readonly from: ArrayLike<number>;
+  readonly to: ArrayLike<number>;
+}
+
 /** Divides the segments where they cross or pass close by a point, until none does. */
 function divide(start: Segments, points: Points, layers: number): Segments {
   let segments = start;
@@ -202,10 +208,17 @@ function divide(start: Segments, points: Points, layers: number): Segments {
   }
 }
 
-/** The points each segment has to go through, in order from its start. */
-function findCuts(segments: Segments, points: Points): Map<number, number[]> {
+/**
+ * The points each segment has to go through, in order from its start. Short segments are
+ * looked for in small cells and long ones in large.
+ */
+export function findCuts(
+  segments: Ends,
+  points: Points,
+  size = CELL,
+): Map<number, number[]> {
   const cellOf = (x: number, y: number): number =>
-    (Math.floor(x / CELL) + 20_000) * 65_536 + Math.floor(y / CELL) + 20_000;
+    (Math.floor(x / size) + 20_000) * 65_536 + Math.floor(y / size) + 20_000;
   // Each segment and point in the cells it touches.
   const segmentCells = new Map<number, number[]>();
   const pointCells = new Map<number, number[]>();
@@ -238,8 +251,8 @@ function findCuts(segments: Segments, points: Points): Map<number, number[]> {
     const dx = points.dx(a, b);
     const dy = points.dy(a, b);
     const squared = dx * dx + dy * dy;
-    for (const [cx, cy] of cellsAlong(ax, ay, dx, dy)) {
-      const cell = cellOf(wrap(cx * CELL), cy * CELL);
+    for (const [cx, cy] of cellsAlong(ax, ay, dx, dy, size)) {
+      const cell = cellOf(wrap(cx * size), cy * size);
       // Points that lie on the segment, or nearly.
       for (const p of pointCells.get(cell) ?? []) {
         if (p === a || p === b) continue;
@@ -296,24 +309,25 @@ function* cellsAlong(
   y: number,
   dx: number,
   dy: number,
+  size: number,
 ): Generator<readonly [number, number]> {
   const left = Math.min(x, x + dx) - LINE_TOLERANCE;
   const right = Math.max(x, x + dx) + LINE_TOLERANCE;
   const slope = dx === 0 ? 0 : dy / dx;
-  for (let cx = Math.floor(left / CELL); cx <= Math.floor(right / CELL); cx++) {
+  for (let cx = Math.floor(left / size); cx <= Math.floor(right / size); cx++) {
     let low = Math.min(y, y + dy);
     let high = Math.max(y, y + dy);
     if (dx !== 0) {
       // The part of the segment inside this column of cells.
       const at = (column: number): number =>
         y + slope * (Math.max(left, Math.min(right, column)) - x);
-      const one = at(cx * CELL);
-      const two = at((cx + 1) * CELL);
+      const one = at(cx * size);
+      const two = at((cx + 1) * size);
       low = Math.max(low, Math.min(one, two));
       high = Math.min(high, Math.max(one, two));
     }
-    const bottom = Math.floor((low - LINE_TOLERANCE) / CELL);
-    const top = Math.floor((high + LINE_TOLERANCE) / CELL);
+    const bottom = Math.floor((low - LINE_TOLERANCE) / size);
+    const top = Math.floor((high + LINE_TOLERANCE) / size);
     for (let cy = bottom; cy <= top; cy++) yield [cx, cy];
   }
 }

@@ -1,0 +1,11 @@
+{
+  // Browser library: the cuts are made in a worker (DOM types). What draws a map
+  // and what reads its data touch no DOM, so the tests run in Node.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.mts", "src/**/*.cts"]
+}

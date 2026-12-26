@@ -180,7 +180,7 @@ function presentVersion(
   settings: UserSettings,
   version: DocumentSnapshot,
 ): MountedPlayer {
-  const { images, fontFiles, mediaUrls } = editor.viewing;
+  const { images, assetBytes, mediaUrls } = editor.viewing;
   return mountPlayer(parent, {
     host: editor.host,
     i18n,
@@ -188,7 +188,7 @@ function presentVersion(
     scene: sceneFromSnapshot(version),
     assets: assetsFromSnapshot(version),
     ...(images !== undefined ? { images } : {}),
-    ...(fontFiles !== undefined ? { fontFiles } : {}),
+    ...(assetBytes !== undefined ? { assetBytes } : {}),
     ...(mediaUrls !== undefined ? { media: mediaUrls } : {}),
     background: backgroundOf(version.settings),
     ...(request.route !== undefined ? { route: request.route } : {}),

@@ -305,6 +305,9 @@ importers:
       '@galatsa/extension-image':
         specifier: workspace:*
         version: link:../../packages/extensions/image
+      '@galatsa/extension-map':
+        specifier: workspace:*
+        version: link:../../packages/extensions/map
       '@galatsa/extension-media':
         specifier: workspace:*
         version: link:../../packages/extensions/media
@@ -384,6 +387,9 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../packages/extension-api
+      '@galatsa/extension-map':
+        specifier: workspace:*
+        version: link:../packages/extensions/map
       '@galatsa/format':
         specifier: workspace:*
         version: link:../packages/format
@@ -690,6 +696,40 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
+
+  packages/extensions/map:
+    dependencies:
+      '@galatsa/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@galatsa/extension-api':
+        specifier: workspace:*
+        version: link:../../extension-api
+      '@galatsa/i18n':
+        specifier: workspace:*
+        version: link:../../i18n
+      '@galatsa/map-data':
+        specifier: workspace:*
+        version: link:../../map-data
+      d3-geo:
+        specifier: 3.1.2
+        version: 3.1.2
+    devDependencies:
+      '@types/d3-geo':
+        specifier: 3.1.1
+        version: 3.1.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))
+      yjs:
+        specifier: 13.6.33
+        version: 13.6.33
 
   packages/extensions/media:
     dependencies:
@@ -1083,6 +1123,9 @@ importers:
       '@galatsa/extension-image':
         specifier: workspace:*
         version: link:../extensions/image
+      '@galatsa/extension-map':
+        specifier: workspace:*
+        version: link:../extensions/map
       '@galatsa/extension-media':
         specifier: workspace:*
         version: link:../extensions/media

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The path as PDF (docs/adr/0038-pdf-export.md): three slides, the second
-// far from the first, a text in Norwegian and Greek, notes on the first;
+// far from the first, a text in Norwegian and Greek, notes on the first, a
+// map on the last;
 // exported from the export menu with the notes, saved, and read with qpdf
 // (strict check, the pages, the links) and pdftotext. The page count is the
 // slides plus the overview plus one page between; the text can be found;
@@ -12,6 +13,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { MAP_COLOURS, insertMap } from "./map-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -44,6 +46,27 @@ function saveOverPrivateFiles(): void {
     const root = await navigator.storage.getDirectory();
     return root.getFileHandle(options.suggestedName, { create: true });
   };
+}
+
+/** The pixels of a PNG, red, green and blue. */
+async function colourCounts(
+  page: Page,
+  png: Buffer,
+): Promise<[number, number, number][]> {
+  return page.evaluate(
+    async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      const out: [number, number, number][] = [];
+      for (let i = 0; i < data.length; i += 4)
+        out.push([data[i]!, data[i + 1]!, data[i + 2]!]);
+      return out;
+    },
+    [...png],
+  );
 }
 
 /** Exports the path as PDF with the notes; the saved file. */
@@ -135,7 +158,8 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   })) as string;
   // A word half as large again (docs/adr/0070-character-sizes.md).
   await sizeCharacters(page, greeting, 18, 8, 96);
-  // On the last slide, a curved arrow and a front line (docs/adr/0076).
+  await insertMap(page, { parent: frames[2]!, x: 0, y: 0, w: 1600, h: 900 });
+  // Over the map, a curved arrow and a front line (docs/adr/0076).
   for (const [kind, y, stroke, strokeWidth] of [
     ["sweep", 100, "#facc15", 120],
     ["front", 600, "#111827", 24],
@@ -189,31 +213,22 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   expect(text(2)).toContain("Blåbærsyltetøy og καλημέρα");
   expect(text(2)).toContain("Husk å si hei på gresk: γειά σου");
   expect(text(1)).toMatch(/1[\s\S]*2[\s\S]*3/);
-  // The last slide's picture has the arrow's colour and the front line's.
-  const picture = testInfo.outputPath("slide");
-  execFileSync("pdftoppm", [
-    "-f",
-    "5",
-    "-l",
-    "5",
-    "-r",
-    "40",
-    "-singlefile",
-    path,
-    picture,
-  ]);
-  const ppm = readFileSync(`${picture}.ppm`);
-  const near = (r: number, g: number, b: number) => {
-    let count = 0;
-    // After the header, three bytes per pixel; the header is far shorter than a row.
-    for (let i = ppm.length - 3; i > 32; i -= 3)
-      if (
-        Math.abs(ppm[i]! - r) + Math.abs(ppm[i + 1]! - g) + Math.abs(ppm[i + 2]! - b) <
-        30
-      )
-        count += 1;
-    return count;
-  };
+  // The map is on the last page, in its colours (a picture packed as JPEG may
+  // be a little off).
+  const picture = testInfo.outputPath("last");
+  execFileSync("pdftoppm", ["-r", "40", "-f", "5", "-l", "5", "-png", path, picture]);
+  const drawn = await colourCounts(page, readFileSync(`${picture}-5.png`));
+  for (const [what, { colour }] of Object.entries(MAP_COLOURS)) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+    const like = drawn.filter(
+      ([x, y, z]) => Math.max(Math.abs(x - r!), Math.abs(y - g!), Math.abs(z - b!)) <= 6,
+    );
+    expect(like.length / drawn.length, what).toBeGreaterThan(0.1);
+  }
+  // So are the arrow and the front line over it.
+  const near = (r: number, g: number, b: number) =>
+    drawn.filter(([x, y, z]) => Math.abs(x - r) + Math.abs(y - g) + Math.abs(z - b) < 30)
+      .length;
   expect(near(0xfa, 0xcc, 0x15)).toBeGreaterThan(200);
   expect(near(0x11, 0x18, 0x27)).toBeGreaterThan(50);
   // The overview's three numbers link to the slides' pages (2, 4 and 5).
