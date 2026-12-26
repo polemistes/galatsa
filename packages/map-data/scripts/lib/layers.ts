@@ -18,6 +18,7 @@ import {
   ringSize,
   ringsOf,
   thinRings,
+  unitedRings,
 } from "./shapes.ts";
 import { squareKilometres, thin } from "./thin.ts";
 import {
@@ -38,15 +39,45 @@ export interface Level {
   readonly pieces: number;
   /** How far, in kilometres, a line may bend away from the source's straight one. */
   readonly straight: number;
-  /** Things with a higher rank go. */
-  readonly rank: number;
+  /** The highest rank that is in a layer; without a value here, everything is. */
+  readonly ranks: Readonly<Record<string, number>>;
 }
 
+/**
+ * The points left out are about two pixels wide on a map as large as the level is meant
+ * for: 2 500 km and up for 1:50m, the whole world for 1:110m. The ranks are where Natural
+ * Earth's own coarser files stop, but for roads and railways, which those do not have.
+ */
 export const LEVELS: readonly Level[] = [
-  { name: "10m", points: 0, pieces: 0, straight: 0.1, rank: Infinity },
-  { name: "50m", points: 4, pieces: 6, straight: 1, rank: 5 },
-  { name: "110m", points: 150, pieces: 400, straight: 6, rank: 2 },
+  // Pieces of a hundredth are splinters, too thin to have an inside.
+  { name: "10m", points: 0, pieces: 0.01, straight: 0.1, ranks: {} },
+  {
+    name: "50m",
+    points: 6,
+    pieces: 8,
+    straight: 1,
+    ranks: {
+      lakes: 5,
+      ice: 5,
+      seas: 5.7,
+      regions: 5.3,
+      rivers: 5,
+      places: 5.6,
+      urban: 5,
+      roads: 4,
+      rail: 4,
+    },
+  },
+  {
+    name: "110m",
+    points: 250,
+    pieces: 800,
+    straight: 6,
+    ranks: { lakes: 2, ice: 2.1, seas: 2, regions: 2, rivers: 2.1, places: 4 },
+  },
 ];
+
+const highest = (level: Level, layer: string): number => level.ranks[layer] ?? Infinity;
 
 type Draft = Omit<LayerFile, "data">;
 
@@ -214,8 +245,9 @@ function boxOfPolygons(
 export interface AreaLayer {
   readonly layer: string;
   readonly features: readonly Feature[];
-  /** The id of a feature, the same for features that are one thing. */
   readonly id?: (feature: Feature) => string | undefined;
+  /** Features with the same text here lie side by side and become one, without lines. */
+  readonly unite?: (feature: Feature) => string | undefined;
   readonly class: (feature: Feature) => string;
   readonly rank: (feature: Feature) => number;
   /** Seas and regions are only where a name goes: they are never drawn. */
@@ -224,58 +256,49 @@ export interface AreaLayer {
 
 export function areaLayer(source: AreaLayer, level: Level): Draft {
   const points = new Points(0);
-  const groups = new Map<
-    string,
-    { id?: string; class: string; rank: number; rings: number[][] }
-  >();
+  const groups = new Map<string, Feature[]>();
   for (const [index, feature] of source.features.entries()) {
-    const id = source.id?.(feature);
-    const rank = source.rank(feature);
-    if (rank > level.rank) continue;
-    const key = id ?? String(index);
-    const group = groups.get(key) ?? {
-      ...(id === undefined ? {} : { id }),
-      class: source.class(feature),
-      rank,
-      rings: [],
-    };
-    groups.set(key, group);
-    group.rings.push(...ringsOf(points, feature));
+    if (source.rank(feature) > highest(level, source.layer)) continue;
+    const key = source.id?.(feature) ?? source.unite?.(feature) ?? String(index);
+    const group = groups.get(key);
+    if (group) group.push(feature);
+    else groups.set(key, [feature]);
   }
   const limits = source.forNames
     ? { points: Math.max(level.points, 25), pieces: Math.max(level.pieces, 25) }
     : level;
   const arcs: Arc[] = [];
   const items: Item[] = [];
-  for (const group of groups.values()) {
-    const largest = Math.max(...group.rings.map((ring) => ringSize(points, ring)));
-    let rings = group.rings;
-    if (limits.points > 0) {
+  for (const features of groups.values()) {
+    const first = features[0]!;
+    const id = source.id?.(first);
+    const all =
+      features.length > 1 && source.unite?.(first) !== undefined
+        ? unitedRings(points, features)
+        : features.flatMap((feature) => ringsOf(points, feature));
+    const largest = Math.max(...all.map((ring) => ringSize(points, ring)));
+    let rings = all;
+    if (limits.pieces > 0) {
       const whole = rings.filter((ring) => ringSize(points, ring) === largest);
       const rest = rings.filter((ring) => ringSize(points, ring) !== largest);
       rings = [
         // Something with an id stays, however small.
-        ...thinRings(
-          points,
-          whole,
-          limits.points,
-          group.id === undefined ? limits.pieces : 0,
-        ),
+        ...thinRings(points, whole, limits.points, id === undefined ? limits.pieces : 0),
         ...thinRings(points, rest, limits.points, limits.pieces),
       ];
     }
     if (rings.length === 0) continue;
     const straight = rings.map((ring) => keepStraight(points, ring, level.straight));
-    const first = arcs.length;
+    const before = arcs.length;
     const own = ringArcs(straight, 0);
     arcs.push(...own);
     const polygons = polygonsOf(points, own, (label) => label)
       .get(0)!
-      .map((polygon) => polygon.map((ring) => ring.map((ref) => shift(ref, first))));
+      .map((polygon) => polygon.map((ring) => ring.map((ref) => shift(ref, before))));
     items.push({
-      ...(group.id === undefined ? {} : { id: group.id }),
-      class: group.class,
-      rank: group.rank,
+      ...(id === undefined ? {} : { id }),
+      class: source.class(first),
+      rank: Math.min(...features.map(source.rank)),
       polygons,
       box: boxOfPolygons(points, arcs, polygons),
     });
@@ -310,7 +333,7 @@ export function lineLayer(source: LineLayer, level: Level): Draft {
   const points = new Points(0);
   const kinds = new Map<string, { id?: string; class: string; rank: number }>();
   const pieces = source.features
-    .filter((feature) => source.rank(feature) <= level.rank)
+    .filter((feature) => source.rank(feature) <= highest(level, source.layer))
     .map((feature) => {
       const id = source.id?.(feature);
       const kind = { class: source.class(feature), rank: source.rank(feature) };
@@ -370,7 +393,7 @@ export function placeLayer(
 ): Draft {
   const points = new Points(0);
   const items = source.features
-    .filter((feature) => source.rank(feature) <= level.rank)
+    .filter((feature) => source.rank(feature) <= highest(level, "places"))
     .map((feature): Item => {
       const [longitude, latitude] = feature.coordinates as [number, number];
       const area = source.in(feature);

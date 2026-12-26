@@ -5,10 +5,18 @@
 // and are joined, since a short piece would be left out as too small when the map is
 // drawn from far away.
 
-import { type Points, POLE, STEPS } from "./grid.ts";
+import { type Points, STEPS } from "./grid.ts";
 import { type Feature, lines, polygons } from "./natural-earth.ts";
 import { squareKilometres, thin } from "./thin.ts";
-import { type Arc, joinRings, ringMeasure } from "./topology.ts";
+import {
+  type Arc,
+  arcsOf,
+  joinRings,
+  polygonsOf,
+  ringMeasure,
+  ringPoints,
+} from "./topology.ts";
+import { unite } from "./overlay.ts";
 
 /** An area as rings of point numbers, the area on the right of each. */
 export function ringsOf(points: Points, feature: Feature): number[][] {
@@ -31,14 +39,32 @@ export function ringsOf(points: Points, feature: Feature): number[][] {
       }
       if (list.length < 4 || area === 0) continue;
       if (area < 0 !== (number === 0)) list.reverse();
-      cut ||= list.some(
-        (point) =>
-          points.xs[point] === -STEPS / 2 || Math.abs(points.ys[point]!) === POLE,
-      );
+      cut ||= list.some((point) => points.xs[point] === -STEPS / 2);
       rings.push(list);
     }
   }
   return cut ? joinRings(points, rings) : rings;
+}
+
+/** The rings of several features that lie side by side, without the lines between. */
+export function unitedRings(points: Points, features: readonly Feature[]): number[][] {
+  const whole = unite(features.map((feature) => ({ polygons: polygons(feature) })));
+  const side = (half: number): number => whole.loops[whole.loopOf[half]!]!.labels[0]!;
+  const segments = [...whole.from.keys()];
+  const arcs = arcsOf(
+    whole.points,
+    whole.from,
+    whole.to,
+    Int32Array.from(segments, (segment) => side(2 * segment)),
+    Int32Array.from(segments, (segment) => side(2 * segment + 1)),
+  );
+  return [...polygonsOf(whole.points, arcs, (label) => label).values()]
+    .flat(2)
+    .map((ring) =>
+      ringPoints(arcs, ring).map((point) =>
+        points.add(whole.points.xs[point]!, whole.points.ys[point]!),
+      ),
+    );
 }
 
 /** Rings as closed arcs, for polygonsOf(). */
@@ -167,7 +193,8 @@ export function keepStraight(
   const result = [line[0]!];
   const add = (a: number, b: number): void => {
     const dx = points.dx(a, b);
-    if (Math.abs(dx) > 1000 && bend(points, a, b) > limit) {
+    if (points.atPole(a) || points.atPole(b)) result.push(b);
+    else if (Math.abs(dx) > 1000 && bend(points, a, b) > limit) {
       const middle = points.add(
         points.xs[a]! + dx / 2,
         points.ys[a]! + points.dy(a, b) / 2,

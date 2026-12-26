@@ -60,6 +60,14 @@ interface Segments {
   readonly index: Map<number, number>;
 }
 
+/**
+ * One area made of several that lie side by side: the lines between them go. They must
+ * not lie over each other.
+ */
+export function unite(areas: readonly SourceArea[]): Overlay {
+  return overlay([[{ polygons: areas.flatMap((area) => area.polygons) }]]);
+}
+
 /** Points nearer to each other than this many steps (about 12 metres) become one. */
 const POINT_TOLERANCE = 3;
 /**
@@ -121,6 +129,11 @@ function addRing(
   for (let i = 1; i < ordered.length; i++) {
     const point = points.add(ordered[i]![0], ordered[i]![1]);
     if (point === previous) continue;
+    if (points.atPole(previous) && points.atPole(point)) {
+      // Along the edge of the flat map, which is no line on the globe.
+      previous = point;
+      continue;
+    }
     const side = [UNKNOWN, UNKNOWN];
     side[previous < point ? 1 : 0] = label;
     addSegment(segments, previous, point, layer, side[0]!, side[1]!);

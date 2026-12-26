@@ -96,6 +96,8 @@ export function thin(
     const ay = points.dy(b, a);
     const cx = points.dx(b, c);
     const cy = points.dy(b, c);
+    // A line along a parallel keeps points enough to say which way round it goes.
+    if (Math.abs(cx - ax) > STEPS / 12) return true;
     const area = ax * cy - cx * ay;
     if (area === 0) return false;
     const bx = points.xs[b]!;

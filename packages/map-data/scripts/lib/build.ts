@@ -7,7 +7,7 @@ import { DATA_SET } from "../../src/format.ts";
 import type { Placing, Recognition, Standing } from "../../src/standings.ts";
 import { AreaFinder, type Place, ViewBoxes } from "./finding.ts";
 import { joinBoxes } from "./boxes.ts";
-import { toSteps, wrap } from "./grid.ts";
+import { POLE, toSteps, wrap } from "./grid.ts";
 import type { KnownId } from "./ids.ts";
 import {
   areaOfLabel,
@@ -20,14 +20,13 @@ import {
   type AreaLayer,
   areaLayer,
   landLayers,
-  type Level,
   LEVELS,
   lineLayer,
   placeLayer,
 } from "./layers.ts";
 import { type Named, namesFiles } from "./names-files.ts";
 import { type Names, namesOf, type OwnName } from "./names.ts";
-import { type Feature, number, readFeatures, text } from "./natural-earth.ts";
+import { type Feature, number, polygons, readFeatures, text } from "./natural-earth.ts";
 import { riverIds } from "./rivers.ts";
 import type { Labels } from "./wikidata.ts";
 import { type LayerFile, writeLayer } from "./write.ts";
@@ -291,6 +290,8 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
       features: ice,
       class: (area) =>
         /shelf/i.test(text(area, "featurecla")) ? "ice-shelf" : "glacier",
+      // The ice on Antarctica comes in three pieces that meet at the pole.
+      unite: (area) => (reachesSouthPole(area) ? "south-pole" : undefined),
       rank: rankOf("min_zoom", 5),
     },
     {
@@ -358,9 +359,6 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
         level,
       ),
     );
-    // Natural Earth has so many roads and railways at its first ranks that the coarser
-    // level has only those.
-    const busy: Level = level.name === "50m" ? { ...level, rank: 4 } : level;
     write(
       lineLayer(
         {
@@ -369,7 +367,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
           class: roadClass,
           rank: rankOf("min_zoom", 7),
         },
-        busy,
+        level,
       ),
     );
     write(
@@ -392,7 +390,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
           // Railways have no zoom of their own, only an order from 4 to 10.
           rank: rankOf("scalerank", 10),
         },
-        busy,
+        level,
       ),
     );
   }
@@ -588,6 +586,9 @@ export function standingsOf(areas: AreasFile): {
   }
   return { recognitions: areas.recognitions, areas: standings, replaced: areas.replaced };
 }
+
+const reachesSouthPole = (area: Feature): boolean =>
+  polygons(area).some(([outer]) => outer!.some(([, y]) => Math.round(y) <= -POLE));
 
 /** Where a nameless lake is, so that the list of ids tells it from the others. */
 function whereIs(feature: Feature): string {

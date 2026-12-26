@@ -5,8 +5,7 @@
 // 10,000,000 steps go round the globe (about 4 metres at the equator), and the same
 // step is used from south to north. The grid is a cylinder: the longitudes 180° west
 // and 180° east are the same point, so a country that reaches across the date line is
-// one piece, and the cut that the sources have there disappears by itself. All points
-// at a pole are one point too.
+// one piece, and the cut that the sources have there disappears by itself.
 
 /** Steps round the globe. */
 export const STEPS = 10_000_000;
@@ -46,7 +45,7 @@ export class Points {
   /** The point at a place in steps (rounded here), made if it is new. */
   add(x: number, y: number): number {
     const ry = Math.max(-POLE, Math.min(POLE, Math.round(y)));
-    const rx = Math.abs(ry) === POLE ? 0 : wrap(Math.round(x));
+    const rx = wrap(Math.round(x));
     const key = pointKey(rx, ry);
     const known = this.#index.get(key);
     if (known !== undefined) return known;
@@ -68,6 +67,11 @@ export class Points {
       else this.#cells.set(cell, [index]);
     }
     return index;
+  }
+
+  /** Whether a point is at a pole. There all longitudes are the same place. */
+  atPole(point: number): boolean {
+    return Math.abs(this.ys[point]!) === POLE;
   }
 
   /** The way east from one point to another, the short way round. */

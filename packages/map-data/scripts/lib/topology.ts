@@ -6,7 +6,7 @@
 // round when no such place is on it. It has one area on each side all along.
 
 import { nextHalves } from "./overlay.ts";
-import { Points, POLE, STEPS, wrap } from "./grid.ts";
+import { Points, STEPS, wrap } from "./grid.ts";
 
 export interface Arc {
   /** Point numbers. An arc that closes on itself ends with the point it starts with. */
@@ -337,6 +337,16 @@ function nest(points: Points, arcs: readonly Arc[], rings: RingRefs[]): PolygonR
       outer.push({ ring, list, size: -area, northern: false, holes: [] });
     } else holes.push({ ring, list });
   }
+  // Two rings round the globe are a belt: what is south of the one and north of the
+  // other, like the Southern Ocean.
+  const belts = outer.filter(({ size }) => size === Infinity);
+  const [south, north] = [false, true].map((side) =>
+    belts.find(({ northern }) => northern === side),
+  );
+  if (south && north) {
+    south.holes.push(north.ring);
+    outer.splice(outer.indexOf(north), 1);
+  }
   outer.sort((a, b) => b.size - a.size);
   for (const hole of holes) {
     // The smallest ring round it. A point of the hole may lie on that ring (they touch
@@ -373,14 +383,18 @@ export function joinRings(
     points,
     source.map((ring) => ring.map(own)),
   );
-  return rings.map((ring) => ring.map((point) => known.get(point)!));
+  return (
+    rings
+      // The edge of the flat map along a pole, all the way round, is no line.
+      .filter((ring) => !ring.every((point) => points.atPole(point)))
+      .map((ring) => ring.map((point) => known.get(point)!))
+  );
 }
 
 function joinOwn(points: Points, uneven: readonly (readonly number[])[]): number[][] {
   // The two sides of the cut can have their points in different places. Every segment
   // along the cut is divided at all of them, so that both sides have the same ones.
-  const onCut = (point: number): boolean =>
-    points.xs[point] === -STEPS / 2 || Math.abs(points.ys[point]!) === POLE;
+  const onCut = (point: number): boolean => points.xs[point] === -STEPS / 2;
   const cut = [...points.xs.keys()]
     .filter(onCut)
     .sort((a, b) => points.ys[a]! - points.ys[b]!);

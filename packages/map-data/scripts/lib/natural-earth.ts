@@ -3,7 +3,7 @@
 // Reads Natural Earth's GeoJSON files. Their property names are in capitals in some
 // files and not in others; here they are all small letters.
 
-import { toSteps } from "./grid.ts";
+import { POLE, STEPS, toSteps } from "./grid.ts";
 import type { SourcePolygon } from "./overlay.ts";
 
 export type Properties = Readonly<Record<string, unknown>>;
@@ -50,10 +50,41 @@ export function number(feature: Feature, key: string): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-const steps = (position: Position): readonly [number, number] => [
-  toSteps(position[0]!),
-  toSteps(position[1]!),
-];
+/**
+ * A line without leaps: a segment that goes a third of the way round the globe or more
+ * (the Southern Ocean's edge at 60° south is one segment from 180° west to 180° east)
+ * is divided, since on the globe its two ends can be the same place.
+ */
+function withoutLeaps(
+  line: readonly (readonly [number, number])[],
+): (readonly [number, number])[] {
+  const result = [line[0]!];
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = line[i - 1]!;
+    const [bx, by] = line[i]!;
+    const parts = Math.abs(bx - ax) < STEPS / 3 ? 1 : 36;
+    for (let part = 1; part < parts; part++) {
+      const t = part / parts;
+      result.push([ax + (bx - ax) * t, ay + (by - ay) * t]);
+    }
+    result.push([bx, by]);
+  }
+  return result;
+}
+
+/** Some edges at the date line are a few metres short of it, */
+const DATE_LINE = STEPS / 2 - 5;
+/** and some at the pole a few kilometres. */
+const NEARLY_POLE = POLE - 3000;
+
+function steps(position: Position): readonly [number, number] {
+  const x = toSteps(position[0]!);
+  const y = toSteps(position[1]!);
+  return [
+    Math.abs(x) >= DATE_LINE ? (Math.sign(x) * STEPS) / 2 : x,
+    Math.abs(y) >= NEARLY_POLE ? Math.sign(y) * POLE : y,
+  ];
+}
 
 /** The polygons of an area, in steps. */
 export function polygons(feature: Feature): SourcePolygon[] {
@@ -61,7 +92,7 @@ export function polygons(feature: Feature): SourcePolygon[] {
   const list = (
     feature.type === "Polygon" ? [feature.coordinates] : feature.coordinates
   ) as Position[][][];
-  return list.map((polygon) => polygon.map((ring) => ring.map(steps)));
+  return list.map((polygon) => polygon.map((ring) => withoutLeaps(ring.map(steps))));
 }
 
 /** The lines of a line feature, in steps. */
