@@ -117,8 +117,8 @@
         label: null,
         sets: inOrder(isListed ? first : [...first, model.recognition]),
       },
-      { label: "borders.parties" as const, sets: inOrder(parties) },
-      { label: "borders.countries" as const, sets: inOrder(others) },
+      { label: mapLabel("borders.parties"), sets: inOrder(parties) },
+      { label: mapLabel("borders.countries"), sets: inOrder(others) },
     ].filter(({ sets }) => sets.length > 0);
   });
   const asked = $derived.by(() => {
@@ -419,7 +419,7 @@
               {#if label === null}
                 {@render setOptions(sets)}
               {:else}
-                <optgroup label={t(mapLabel(label))}>{@render setOptions(sets)}</optgroup>
+                <optgroup label={t(label)}>{@render setOptions(sets)}</optgroup>
               {/if}
             {/each}
           </select>
@@ -501,7 +501,7 @@
       {#each layerRows(isAdvanced) as row (row.layer)}
         {@const { layer } = row}
         {@const id = `${uid}-${layer}`}
-        {@const name = t(mapLabel(row.label))}
+        {@const name = t(row.label)}
         {@const isUsed =
           layer === "land"
             ? layerValue(state, layer, "by").value === "one"
@@ -577,14 +577,14 @@
             {@const value = layerValue(state, layer, field.property)}
             {@const isBox = field.control.kind === "toggle"}
             <div class="field" class:box={isBox} data-property={field.property}>
-              <label for="{id}-{field.property}">{t(mapLabel(field.label))}</label>
+              <label for="{id}-{field.property}">{t(field.label)}</label>
               <div class="control">
                 <Control
                   id="{id}-{field.property}"
                   control={field.control}
                   value={fieldValue(field, value.value)}
                   mixed={value.isMixed}
-                  label={t(mapLabel(field.label))}
+                  label={t(field.label)}
                   onchange={(next) =>
                     actions.setLayer(state.ids, layer, {
                       [field.property]: storedValue(field, next),

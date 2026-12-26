@@ -6,18 +6,15 @@
 // on and off and its colour, and the rest of its properties under it, in
 // advanced mode. A new layer is a new row here, and its name in the messages.
 
+import type { Label } from "@galatsa/extension-api";
 import type { Control } from "@galatsa/extension-api/editing";
-import type { BundleKey } from "@galatsa/i18n";
-import type { mapMessages } from "./messages/index.ts";
 import type { LayerName } from "./model.ts";
 import { mapLabel } from "./view.ts";
-
-type MessageKey = BundleKey<typeof mapMessages>;
 
 /** A property of a layer that is not its box or its colour. */
 export interface LayerField {
   readonly property: string;
-  readonly label: MessageKey;
+  readonly label: Label;
   readonly control: Control;
   /** For a box to tick, where the property is not true or false: what it is without and with the tick. */
   readonly values?: readonly [off: string, on: string];
@@ -27,7 +24,7 @@ export interface LayerField {
 
 export interface LayerRow {
   readonly layer: LayerName;
-  readonly label: MessageKey;
+  readonly label: Label;
   /** Offered in quick mode too. */
   readonly quick?: boolean;
   /** Whether it can be turned off (`on`). */
@@ -42,12 +39,12 @@ export interface LayerRow {
 /** A share of the colour set's own: from a quarter of it to four times. */
 const width: LayerField = {
   property: "width",
-  label: "layers.width",
+  label: mapLabel("layers.width"),
   control: { kind: "range", min: 0.25, max: 4, step: 0.05, percent: true },
 };
 const dash: LayerField = {
   property: "dash",
-  label: "layers.dash",
+  label: mapLabel("layers.dash"),
   control: {
     kind: "select",
     options: [
@@ -60,12 +57,12 @@ const dash: LayerField = {
 /** The data has things up to three doublings of the scale beyond those shown (`SPARE_RANKS`). */
 const rank: LayerField = {
   property: "rank",
-  label: "layers.rank",
+  label: mapLabel("layers.rank"),
   control: { kind: "range", min: -3, max: 3, step: 0.5 },
 };
 const strength: LayerField = {
   property: "strength",
-  label: "layers.strength",
+  label: mapLabel("layers.strength"),
   control: { kind: "range", min: 0, max: 1, step: 0.05, percent: true },
   quick: true,
 };
@@ -75,17 +72,23 @@ const line = { toggles: true, colour: "color", fields: [width, dash] } as const;
 const ranked = { toggles: true, colour: "color", fields: [width, dash, rank] } as const;
 
 export const LAYER_ROWS: readonly LayerRow[] = [
-  { layer: "sea", label: "layer.sea", quick: true, toggles: false, colour: "fill" },
+  {
+    layer: "sea",
+    label: mapLabel("layer.sea"),
+    quick: true,
+    toggles: false,
+    colour: "fill",
+  },
   {
     layer: "land",
-    label: "layer.land",
+    label: mapLabel("layer.land"),
     quick: true,
     toggles: false,
     colour: "fill",
     fields: [
       {
         property: "by",
-        label: "layers.by",
+        label: mapLabel("layers.by"),
         control: { kind: "toggle" },
         values: ["one", "country"],
         quick: true,
@@ -94,39 +97,45 @@ export const LAYER_ROWS: readonly LayerRow[] = [
   },
   {
     layer: "heights",
-    label: "layer.heights",
+    label: mapLabel("layer.heights"),
     quick: true,
     toggles: true,
     fields: [strength],
     isToCome: true,
   },
-  { layer: "forest", label: "layer.forest", quick: true, ...area, isToCome: true },
-  { layer: "urban", label: "layer.urban", quick: true, ...area },
-  { layer: "ice", label: "layer.ice", quick: true, ...area },
+  {
+    layer: "forest",
+    label: mapLabel("layer.forest"),
+    quick: true,
+    ...area,
+    isToCome: true,
+  },
+  { layer: "urban", label: mapLabel("layer.urban"), quick: true, ...area },
+  { layer: "ice", label: mapLabel("layer.ice"), quick: true, ...area },
   {
     layer: "relief",
-    label: "layer.relief",
+    label: mapLabel("layer.relief"),
     quick: true,
     toggles: true,
     fields: [strength],
     isToCome: true,
   },
-  { layer: "lakes", label: "layer.lakes", quick: true, ...area },
-  { layer: "rivers", label: "layer.rivers", quick: true, ...ranked },
-  { layer: "roads", label: "layer.roads", quick: true, ...ranked },
-  { layer: "rail", label: "layer.rail", quick: true, ...ranked },
-  { layer: "ferries", label: "layer.ferries", quick: true, ...line },
-  { layer: "provinces", label: "layer.provinces", ...line },
-  { layer: "borders", label: "layer.borders", quick: true, ...line },
+  { layer: "lakes", label: mapLabel("layer.lakes"), quick: true, ...area },
+  { layer: "rivers", label: mapLabel("layer.rivers"), quick: true, ...ranked },
+  { layer: "roads", label: mapLabel("layer.roads"), quick: true, ...ranked },
+  { layer: "rail", label: mapLabel("layer.rail"), quick: true, ...ranked },
+  { layer: "ferries", label: mapLabel("layer.ferries"), quick: true, ...line },
+  { layer: "provinces", label: mapLabel("layer.provinces"), ...line },
+  { layer: "borders", label: mapLabel("layer.borders"), quick: true, ...line },
   {
     layer: "disputed",
-    label: "layer.disputed",
+    label: mapLabel("layer.disputed"),
     toggles: false,
     colour: "color",
     fields: [dash],
   },
-  { layer: "coast", label: "layer.coast", ...line },
-  { layer: "grid", label: "layer.grid", toggles: true, colour: "color" },
+  { layer: "coast", label: mapLabel("layer.coast"), ...line },
+  { layer: "grid", label: mapLabel("layer.grid"), toggles: true, colour: "color" },
 ];
 
 /** The rows of a mode. */
