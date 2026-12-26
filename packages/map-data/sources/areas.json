@@ -19259,6 +19259,30 @@
       "name": "Tromelin, Rockall, Navassa, Bajo Nuevo, Serranilla, Bird Island, Wake, Matthew and Hunter, Swains",
       "stays": "the state that holds them",
       "reason": "Under 5 km²."
+    },
+    {
+      "codes": [],
+      "name": "Limpiyadhura and Lipulekh",
+      "stays": "c:IND",
+      "reason": "Small, and not in Natural Earth: with Kalapani about 335 km². Nepal counts them with Kalapani, which is an area of its own here."
+    },
+    {
+      "codes": [],
+      "name": "Dramana and Shakhatoe",
+      "stays": "c:BTN",
+      "reason": "Small, about 150 km², and not in Natural Earth. Between Bhutan and China, beside Doklam."
+    },
+    {
+      "codes": [],
+      "name": "Greater and Lesser Tunb",
+      "stays": "c:IRN",
+      "reason": "Small islands beside Abu Musa. Who has them is a part of the same dispute, and those who take a side take it for all three."
+    },
+    {
+      "codes": [],
+      "name": "Ecuador's Antarctic territory (84°30' to 96°30' west)",
+      "stays": "d:antarctica-80-90w, d:peter-i-island and c:ATA",
+      "reason": "Declared in 1967. Not among the seven claims that the Antarctic Treaty system counts."
     }
   ]
 }

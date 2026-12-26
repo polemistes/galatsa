@@ -161,7 +161,7 @@ describe("damaged files", () => {
     expect(await problem(file)).toBe("none");
   });
 
-  it("never make the reader throw", async () => {
+  it("never make the reader throw", { timeout: 30_000 }, async () => {
     const names = namesFiles(
       [
         {

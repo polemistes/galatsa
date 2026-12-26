@@ -32,16 +32,16 @@
     "sha256": "ee8159093e99cfd6b8926a44b605a6e69748215c75e4a01afac9b8ad8fa8b741"
   },
   "land-10m.gmd": {
-    "bytes": 1697335,
-    "sha256": "63c4ea7f3e114e605da8dc42f74725e4e36faa83411a5ce28a1a548d859eff72"
+    "bytes": 1697811,
+    "sha256": "8bd3ddce229e9bdaf4baa3a7938a29552777fe969204b2c5dab99a92ad48cc2f"
   },
   "land-110m.gmd": {
-    "bytes": 103206,
-    "sha256": "39fc67e6e576c90573cde6d00ce29b88a1481dcefa8252c1ed2ae65692b8dfea"
+    "bytes": 103766,
+    "sha256": "9d84432ad231ce7313144dd1ad0d6719676e7d11430af1169aae71d1d85c676f"
   },
   "land-50m.gmd": {
-    "bytes": 579557,
-    "sha256": "8a1733545abe76a67157cfd897d08c321480736086b82edbc1ce7c998c232ea1"
+    "bytes": 580041,
+    "sha256": "a9058fd80162f7c9c7643e5541a89d1b808735fa0aa558d0ed17d436e1da1476"
   },
   "languages-10m.gmd": {
     "bytes": 866697,
