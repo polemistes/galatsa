@@ -35,12 +35,18 @@ const CONTINENTS = 5;
 /** How much less important a capital may be than the other towns there are: doublings of the scale. */
 const MORE_CAPITALS = 1;
 
-/** Sizes from `largest` down to `least`, each a little smaller than the one before. */
+/**
+ * The sizes names are written in, in line units. A few, as in an atlas: how important
+ * something is can be seen, and a browser makes each letter in each of them once.
+ */
+const SIZES = [38, 32, 27, 23, 20, 18, SMALLEST, 14] as const;
+
+/** The sizes from `largest` down to `least`, `times` as large as the map's own. */
 function sizesFrom(largest: number, least: number, times: number): number[] {
-  const sizes: number[] = [];
-  for (let size = Math.max(largest, least); size > least; size *= 0.86)
-    sizes.push(Math.round(size * 2) / 2);
-  return [...new Set([...sizes, least])].map((size) => size * times);
+  const most = Math.max(largest, least);
+  return SIZES.filter((size) => size <= most && size >= least).map(
+    (size) => size * times,
+  );
 }
 
 /** As Math.hypot, whose last decimals are each browser's own. */
@@ -157,7 +163,7 @@ function wishesOf(
         across: isTiny ? 0 : across,
         wish: {
           ...said,
-          sizes: sizesFrom(largest, marked ? SMALLEST - 1 : SMALLEST, size),
+          sizes: sizesFrom(largest, SMALLEST, size),
           room: { kind: "area", ground, areas, spot, most: 0.5 },
         },
       });
@@ -207,7 +213,7 @@ function wishesOf(
       const radius = (isCapital ? 4.2 : 2.6 + 0.4 * above) * symbolSize;
       (item.rank <= most ? wishes : later).push({
         ...said,
-        sizes: [(SMALLEST + 0.6 * above + (isCapital ? 1.5 : 0)) * size],
+        sizes: [(isCapital || above >= 2 ? 18 : SMALLEST) * size],
         room: { kind: "town", x, y, radius, symbol: isCapital ? "capital" : "town" },
         ...(on ? {} : { isSilent: true }),
       });
@@ -235,7 +241,7 @@ function wishesOf(
         ...said,
         sizes: sizesFrom(
           clamp(0.24 * room, SMALLEST, item.class === "continent" ? 38 : 24),
-          SMALLEST - 1,
+          SMALLEST,
           size,
         ),
         room: { kind: "about", x, y, room: Math.min(room, 200) },
@@ -254,7 +260,7 @@ function wishesOf(
       seen.add(said.text);
       wishes.push({
         ...said,
-        sizes: sizesFrom(clamp(0.2 * Math.min(spot.w, 2 * spot.h), 13, 22), 13, size),
+        sizes: sizesFrom(clamp(0.2 * Math.min(spot.w, 2 * spot.h), 14, 23), 14, size),
         room: { kind: "beside", spots: [spot], isRoomy: true },
       });
     }
@@ -273,7 +279,7 @@ function wishesOf(
         across,
         wish: {
           ...said,
-          sizes: sizesFrom(clamp(0.16 * across, 13, 20), 13, size),
+          sizes: sizesFrom(clamp(0.16 * across, 14, 20), 14, size),
           room: { kind: "area", ground: provinces, areas, spot: null, most: 0.3 },
         },
       });
@@ -294,7 +300,7 @@ function wishesOf(
       seen.add(said.text);
       wishes.push({
         ...said,
-        sizes: [13 * size],
+        sizes: [14 * size],
         room: { kind: "beside", spots, isRoomy: false },
       });
     }

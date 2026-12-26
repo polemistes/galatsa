@@ -54,6 +54,15 @@ const fits = new WeakMap<
   { readonly px: number; readonly ratio: number }
 >();
 
+/**
+ * Text with a line round its letters is not stretched to the width of its layout
+ * when it is this near (a share of it): a browser keeps the letters it has made
+ * for one text for the next, but only in the same shape, and a line round a
+ * letter takes it ten times as long to make as the letter. A hundred names on a
+ * map took Firefox 30 ms in each frame of a flight, and 6 without.
+ */
+const SAME_WIDTH = 0.01;
+
 /** Elements smaller than this many device pixels get detail "box". */
 export const BOX_BELOW_PX = 4;
 /** Where an underline stands, below the baseline, in font sizes. */
@@ -463,7 +472,8 @@ export class CanvasDrawContext implements DrawContext {
         state.stroke(outline!.color);
         state.lineWidth((outline!.width * this.#scale) / k);
       } else state.fill(f.color ?? lineColor ?? layout.color);
-      const fit = this.#fit(f, drawPx, s, k);
+      let fit = this.#fit(f, drawPx, s, k);
+      if (outline !== null && Math.abs(fit - 1) < SAME_WIDTH) fit = 1;
       state.transform(
         cos * fit,
         sin * fit,

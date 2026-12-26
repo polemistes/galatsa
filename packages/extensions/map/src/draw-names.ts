@@ -10,6 +10,7 @@ import type {
   DrawnText,
   ElementBox,
   Fill,
+  Path,
   TextAbout,
   TextStyle,
 } from "@galatsa/extension-api";
@@ -17,8 +18,8 @@ import { cutDecoder, type MapCut } from "./cut.ts";
 import { landFill, layersOf, lineUnit, shownAs } from "./draw.ts";
 import { FACE_STYLES, lineWidth } from "./letters.ts";
 import type { MapModel } from "./model.ts";
-import { namesOn } from "./names-on-map.ts";
-import type { MapName, NameBox } from "./place-names.ts";
+import { namesOn, type NamesOnMap } from "./names-on-map.ts";
+import type { MapName, MapTown, NameBox } from "./place-names.ts";
 import { contrast, themeOf } from "./theme.ts";
 
 /** Names smaller than this many device pixels are not drawn: nobody could read them. */
@@ -79,28 +80,49 @@ export function nameTexts(
   );
 }
 
-/** Draws the towns and the names of a map. */
-export function drawNames(
-  model: MapModel,
-  ctx: DrawContext,
-  box: ElementBox,
-  cut: MapCut,
-): void {
-  if (ctx.detail !== "full" || !hasNames(cut)) return;
-  const plan = namesOn(model, cut, box);
-  const { names, towns } = plan;
-  if (names.length === 0 && towns.length === 0) return;
+// ---------------------------------------------------------------------------
+// Worked out once
+// ---------------------------------------------------------------------------
+
+/** A line of a name, ready to be laid out and drawn; its place in line units. */
+interface Line {
+  readonly text: string;
+  /** Which of the map's texts it is, for the renderer's store of layouts. */
+  readonly part: string;
+  readonly style: TextStyle;
+  readonly width: number;
+  /** How far into the layout it is held. */
+  readonly held: number;
+  readonly x: number;
+  readonly y: number;
+}
+
+interface Painted {
+  readonly names: readonly {
+    readonly box: NameBox;
+    readonly size: number;
+    readonly halo: string;
+    readonly lines: readonly Line[];
+  }[];
+  readonly towns: readonly {
+    readonly town: MapTown;
+    /** How large its name is; 0 for one without. */
+    readonly size: number;
+    readonly ink: string;
+    readonly halo: string;
+  }[];
+}
+
+/** The names of a map in their colours, by the names they are of: the same until something of the map changes. */
+const painted = new WeakMap<NamesOnMap, Painted>();
+
+function paintedOf(model: MapModel, cut: MapCut, plan: NamesOnMap): Painted {
+  const known = painted.get(plan);
+  if (known !== undefined) return known;
   const theme = themeOf(model.theme);
   const look = layersOf(model, theme);
-  const unit = lineUnit(box);
-  const { view, scale } = ctx;
-  const sees = (x0: number, y0: number, x1: number, y1: number): boolean =>
-    x0 * unit <= view.x + view.w &&
-    x1 * unit >= view.x &&
-    y0 * unit <= view.y + view.h &&
-    y1 * unit >= view.y;
   const byId = new Map((cut.layers.get("land") ?? []).map((item) => [item.id, item]));
-  /** What a name stands on, as it is coloured. */
+  /** The colours there may be under a box, the first the one it stands on. */
   const groundOf = (at: NameBox): readonly (Fill | undefined)[] => {
     const under = plan.under(at);
     if (under === "sea") return [look.sea.fill, theme.layers.sea.fill];
@@ -110,45 +132,114 @@ export function drawNames(
     const { as } = shownAs(model, under);
     return [landFill(model, under, as, byId.get(as)).fill, theme.layers.land.fill];
   };
-
-  const ink = look.placeNames.color;
-  const named = new Map(names.map(({ id, size }) => [id, size]));
-  for (const { id, x, y, radius, symbol } of towns) {
-    // A town whose name is too small to read is a speck without a meaning.
-    const size = named.get(id);
-    if (size !== undefined && size * unit * scale < SMALLEST_PX) continue;
-    if (2 * radius * unit * scale < SMALLEST_SYMBOL_PX) continue;
-    if (!sees(x - 2 * radius, y - 2 * radius, x + 2 * radius, y + 2 * radius)) continue;
-    const paper = haloOf(ink, groundOf([x, y, x, y]));
-    const disc = (r: number, color: string): void => {
-      const path = ctx.createPath();
-      path.arc(x * unit, y * unit, r * unit, 0, 2 * Math.PI);
-      path.closePath();
-      ctx.fill(path, color);
+  const names = plan.names.map((name) => {
+    const { id, layer, align, box, size } = name;
+    const { color } = look[layer];
+    return {
+      box,
+      size,
+      face: name.face,
+      halo: haloOf(color, groundOf(box)),
+      lines: name.lines.map(({ text, x, y }, i): Line => {
+        const { style, width } = lineLayout(name, text, color);
+        const held = align === "left" ? 0 : align === "center" ? width / 2 : width;
+        return { text, part: `${id}/${i}`, style, width, held, x, y };
+      }),
     };
-    disc(radius + 1.1, paper);
-    disc(radius, ink);
-    if (symbol === "capital") {
-      disc(0.66 * radius, paper);
-      disc(0.36 * radius, ink);
-    }
+  });
+  // Those in the same letters after each other: a change of font takes a browser
+  // longer than a name, and none is over another.
+  names.sort((a, b) => (a.face === b.face ? a.size - b.size : a.face < b.face ? -1 : 1));
+  const sizes = new Map(plan.names.map(({ id, size }) => [id, size]));
+  const ink = look.placeNames.color;
+  const towns = plan.towns.map((town) => {
+    const { id, x, y } = town;
+    return {
+      town,
+      size: sizes.get(id) ?? 0,
+      ink,
+      halo: haloOf(ink, groundOf([x, y, x, y])),
+    };
+  });
+  const all: Painted = { names, towns };
+  painted.set(plan, all);
+  return all;
+}
+
+// ---------------------------------------------------------------------------
+// Drawn
+// ---------------------------------------------------------------------------
+
+/** Discs in one path for each colour: a map has a hundred towns, and each is a few discs. */
+class Discs {
+  readonly #ctx: DrawContext;
+  readonly #unit: number;
+  readonly #paths = new Map<string, Path>();
+
+  constructor(ctx: DrawContext, unit: number) {
+    this.#ctx = ctx;
+    this.#unit = unit;
   }
 
-  for (const name of names) {
-    const size = name.size * unit;
-    if (size * scale < SMALLEST_PX || !sees(...name.box)) continue;
-    const { color } = look[name.layer];
-    const outline = { color: haloOf(color, groundOf(name.box)), width: OUTLINE * size };
-    for (const [i, { text, x, y }] of name.lines.entries()) {
-      const { style, width } = lineLayout(name, text, color);
-      const layout = ctx.layoutText(text, style, width, { part: `${name.id}/${i}` });
-      const times = size / LAID_OUT;
-      const left =
-        name.align === "left" ? 0 : name.align === "center" ? width / 2 : width;
-      ctx.drawText(layout, x * unit - left * times, y * unit - BASELINE * size, {
-        scale: times,
-        outline,
-      });
+  add({ x, y }: MapTown, radius: number, color: string): void {
+    let path = this.#paths.get(color);
+    if (path === undefined) this.#paths.set(color, (path = this.#ctx.createPath()));
+    const unit = this.#unit;
+    path.moveTo((x + radius) * unit, y * unit);
+    path.arc(x * unit, y * unit, radius * unit, 0, 2 * Math.PI);
+    path.closePath();
+  }
+
+  fill(): void {
+    for (const [color, path] of this.#paths) this.#ctx.fill(path, color);
+  }
+}
+
+/** Draws the towns and the names of a map. */
+export function drawNames(
+  model: MapModel,
+  ctx: DrawContext,
+  box: ElementBox,
+  cut: MapCut,
+): void {
+  if (ctx.detail !== "full" || !hasNames(cut)) return;
+  const { names, towns } = paintedOf(model, cut, namesOn(model, cut, box));
+  const unit = lineUnit(box);
+  const { view, scale } = ctx;
+  const sees = (x0: number, y0: number, x1: number, y1: number): boolean =>
+    x0 * unit <= view.x + view.w &&
+    x1 * unit >= view.x &&
+    y0 * unit <= view.y + view.h &&
+    y1 * unit >= view.y;
+
+  const discs = Array.from({ length: 4 }, () => new Discs(ctx, unit));
+  const [rims, dots, rings, hearts] = discs;
+  for (const { town, size, ink, halo } of towns) {
+    const { x, y, radius, symbol } = town;
+    // A town whose name is too small to read is a speck without a meaning.
+    if (size > 0 && size * unit * scale < SMALLEST_PX) continue;
+    if (2 * radius * unit * scale < SMALLEST_SYMBOL_PX) continue;
+    if (!sees(x - 2 * radius, y - 2 * radius, x + 2 * radius, y + 2 * radius)) continue;
+    rims!.add(town, radius + 1.1, halo);
+    dots!.add(town, radius, ink);
+    if (symbol === "capital") {
+      rings!.add(town, 0.66 * radius, halo);
+      hearts!.add(town, 0.36 * radius, ink);
     }
+  }
+  for (const layer of discs) layer.fill();
+
+  for (const { box: at, size: units, halo, lines } of names) {
+    const size = units * unit;
+    if (size * scale < SMALLEST_PX || !sees(...at)) continue;
+    const times = size / LAID_OUT;
+    const options = { scale: times, outline: { color: halo, width: OUTLINE * size } };
+    for (const { text, part, style, width, held, x, y } of lines)
+      ctx.drawText(
+        ctx.layoutText(text, style, width, { part }),
+        x * unit - held * times,
+        y * unit - BASELINE * size,
+        options,
+      );
   }
 }

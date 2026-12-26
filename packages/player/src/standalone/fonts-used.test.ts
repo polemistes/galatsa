@@ -3,7 +3,13 @@
 // Which faces and characters a presentation's text needs (fonts-used.ts),
 // and the page's frame and comment for an exporter (embed.ts).
 
-import type { DocumentSnapshot, Element } from "@galatsa/core";
+import type { AssetId, DocumentSnapshot, Element } from "@galatsa/core";
+import {
+  EXTENSION_API_VERSION,
+  ViewHost,
+  defineElementView,
+  defineViewExtension,
+} from "@galatsa/extension-api";
 import { describe, expect, it } from "vitest";
 import { htmlComment, pageFrame, playerPage } from "./embed.ts";
 import { fontsUsed } from "./fonts-used.ts";
@@ -100,6 +106,64 @@ describe("fontsUsed", () => {
     expect(serif?.text).toContain("•");
     expect(serif?.text).toContain("P");
     expect(used.find((u) => u.family === "Noto Sans Mono")?.text).toBe("deko");
+  });
+
+  it("asks a type for the words that are in its assets, until it has read them", async () => {
+    // Its words are in two assets, the second named by the first: a map's names are in its data.
+    const decoder = {
+      decode: (bytes: Uint8Array) => new TextDecoder().decode(bytes),
+      bytes: () => 1,
+    };
+    const signs = defineElementView<string>({
+      name: "sign",
+      label: "test.signs:sign",
+      typeVersion: 1,
+      read: (data) => String((data as { asset?: unknown }).asset),
+      draw() {},
+      texts(asset, _box, { decoded }) {
+        const first = decoded(asset as AssetId, decoder);
+        if (first.state !== "ready") return [];
+        const second = decoded(first.value as AssetId, decoder);
+        if (second.state !== "ready") return [];
+        const style = { fontFamily: "serif", fontSize: 1, color: "#000000" };
+        return [
+          { content: second.value, style: { ...style, align: "left", bold: true } },
+        ];
+      },
+    });
+    const host = new ViewHost();
+    const problems = host.load([
+      defineViewExtension({
+        id: "test.signs",
+        version: "0.0.0",
+        api: EXTENSION_API_VERSION,
+        messages: [],
+        elementTypes: [signs],
+      }),
+    ]);
+    expect(problems).toEqual([]);
+    const files: Record<string, string> = { one: "two", two: "Київ Ελλάδα" };
+    const asked: string[] = [];
+    const sign = { ...textElement([], "body"), type: "test.signs/sign" } as Element;
+    const of = (asset: string) =>
+      fontsUsed(doc({ a: { ...sign, data: { asset } } as Element }), {
+        host,
+        bytes: async (id) => {
+          asked.push(id);
+          return id in files ? new TextEncoder().encode(files[id]) : undefined;
+        },
+      });
+    expect(await of("one")).toEqual([
+      {
+        family: "Noto Serif",
+        weight: "700",
+        style: "normal",
+        text: [...new Set("Київ Ελλάδα")].sort().join(""),
+      },
+    ]);
+    expect(asked).toEqual(["one", "two"]);
+    // What cannot be read has no words, and holds nothing up.
+    expect(await of("gone")).toEqual([]);
   });
 
   it("finds nothing where there is no text, and the samples' text where there is", async () => {
