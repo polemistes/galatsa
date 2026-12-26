@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Runs the same checks as `pnpm check` on Linux, Windows and macOS, then builds.
+# Runs the same checks as `pnpm check` on Linux and Windows, then builds. On
+# macOS too when it is started by hand with `mac` set: GitHub has too few such
+# machines for every run to wait for one.
 #
 # Started by hand with `zip64` set, it runs only the test of a real file over
 # 4 GiB: Galatsa files that need zip64 are written to the disk and read with
@@ -18,6 +20,10 @@ on:
     inputs:
       zip64:
         description: Only the test of a real file over 4 GiB (zip64)
+        type: boolean
+        default: false
+      mac:
+        description: Also on macOS (left out while GitHub has few machines for it)
         type: boolean
         default: false
 
@@ -39,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.mac && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     steps:
       # Actions are pinned to the full commit SHA of a release that was at least two
       # weeks old when chosen (2026-11-26); the tag is in the comment. A tag can be
