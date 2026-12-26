@@ -192,7 +192,7 @@ for (const [language, words] of Object.entries(WORDS))
     const panel = page.getByRole("region", { name: words.map, exact: true });
     let made = await steps(page);
     /** What was done is one undo step, and gives this. */
-    const expectLook = async (wanted: object, by = 1): Promise<void> => {
+    const expectLook = async (wanted: Record<string, unknown>, by = 1): Promise<void> => {
       await expect.poll(async () => (await look(page)) as object).toMatchObject(wanted);
       made += by;
       expect(await steps(page)).toBe(made);

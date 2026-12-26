@@ -33,7 +33,11 @@ beforeAll(async () => {
 const map = (entries: object) => ({ $y: "map", entries });
 const model = (data: Record<string, unknown> = {}): MapModel =>
   readMap(
-    { view: TEST_VIEW, cut: { asset: ASSET, for: "v1" }, ...data } as ElementData,
+    {
+      view: TEST_VIEW,
+      cut: { asset: ASSET, for: "v1" },
+      ...data,
+    } as unknown as ElementData,
     () => {},
   );
 const at = (

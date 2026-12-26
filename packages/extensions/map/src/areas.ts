@@ -23,10 +23,7 @@ const LINE = 1.75;
 const UNDER = 4.25;
 
 /** The map's data, when it has been read. */
-export function cutOfMap(
-  model: Pick<MapModel, "cut">,
-  decoded: DecodedService,
-): MapCut | null {
+function cutOfMap(model: Pick<MapModel, "cut">, decoded: DecodedService): MapCut | null {
   if (model.cut === null) return null;
   const read = decoded.get(model.cut.asset, cutDecoder);
   return read.state === "ready" ? read.value : null;

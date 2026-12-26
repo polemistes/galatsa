@@ -83,7 +83,18 @@ The part about borders is there when a disputed area is on the map. In it:
 
 ## Measured
 
-MEASURED
+On one laptop that others used at the same time (load 7 to 20 on 16 processors), 2026-12-26, no window and no graphics card, 1 280 by 720 (`apps/web/map.html`, the page of [0073](0073-the-map-element.md)); milliseconds in `render()`, median / 95 %. The targets of [0004](0004-rendering-engine.md) are 16.7 and 33 for 95 % of the frames.
+
+| Europe, all of it / in, from 1 to 30 times | Chromium              | Firefox               |
+| ------------------------------------------ | --------------------- | --------------------- |
+| `atlas`                                    | 8.2 / 10.7; 2.5 / 8.0 | 22 / 25; 9 / 21       |
+| `political`                                | 6.4 / 10.5; 2.2 / 6.0 | 15 / 20; 6 / 19       |
+| `plain`                                    | 7.9 / 10.3; 1.8 / 6.0 | 12 / 16; 5 / 13       |
+| `dark`                                     | 6.2 / 7.6; 2.1 / 6.5  | 22 / 27; 9 / 22       |
+| `atlas`, every disputed area marked        | 6.7 / 8.1; 2.1 / 6.1  | 25 / 32; 9 / 23       |
+| 1 000 km with every layer on               | 1.8 / 2.4; 0.8 / 1.8  | not in a quiet moment |
+
+In the same program a change (a colour set, a layer, a country's colour, a set of borders, a country picked) on a map of Europe takes 46 to 55 ms in Chromium and 65 to 83 in Firefox, from the command to the next frame, with the panel open and its small maps drawn again (development build, median of seven). With the machine busier the numbers in Firefox were twice as high.
 
 ## User behaviour (Claude's choices)
 

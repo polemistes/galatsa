@@ -11,6 +11,8 @@
 
 import { FRAME_TYPE, type ElementId } from "@galatsa/core";
 import {
+  dataMap,
+  edit,
   forkDoc,
   initDocument,
   syncDocs,
@@ -855,6 +857,31 @@ describe("how a map looks", () => {
     actions.clearPreview();
     expect(shown(editor, map)).toEqual(stored(editor, map));
     expect(editor.undo.undoStack).toHaveLength(steps);
+  });
+
+  it("can be changed also where the map's data is missing, and the panel does not wait for it", async () => {
+    const editor = open();
+    const { frame, map } = insert(editor);
+    await editor.settled();
+    editor.services.selection.set([frame]);
+    const context = () => editor.host.commands.context(editor.environment());
+    expect(panelState(context())).toMatchObject({ cut: null, isReading: true });
+    await editor.services.decoded.settled();
+    expect(panelState(context())).toMatchObject({ isReading: false });
+    expect(panelState(context())!.cut).not.toBeNull();
+    const { cut } = stored(editor, map);
+    const doc = forkDoc(editor.doc);
+    edit(doc, () =>
+      dataMap(doc, map).set("cut", { ...cut!, asset: `sha256-${"0".repeat(64)}` }),
+    );
+    const other = open(doc);
+    other.services.selection.set([frame]);
+    const state = () => panelState(other.host.commands.context(other.environment()))!;
+    expect(state().isReading).toBe(true);
+    await other.services.decoded.settled();
+    expect(state()).toMatchObject({ cut: null, isReading: false, names: null });
+    run(other, MAP_COMMANDS.setTheme, { ids: [map], theme: "dark" });
+    expect(state().model.theme).toBe("dark");
   });
 
   it("is changed for all the maps that are selected", async () => {

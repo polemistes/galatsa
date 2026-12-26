@@ -9,7 +9,6 @@
 -->
 <script lang="ts">
   import type { Json } from "@galatsa/core";
-  import { onDestroy } from "svelte";
   import { MAP_COMMANDS, AREAS_TOOL } from "./commands.ts";
   import {
     layerFields,
@@ -44,17 +43,25 @@
     return panelState(context);
   });
   const actions = new MapPanelActions(() => context);
-  onDestroy(() => actions.clearPreview());
 
   // What is shown of the map's data is there when it has been read.
+  const isReading = $derived(now?.isReading ?? false);
   $effect(() => {
-    if (now === null || now.cut !== null || now.model.cut === null || now.ids.length > 1)
-      return;
+    if (!isReading) return;
     let isWaiting = true;
     void context.services.decoded.settled().then(() => {
       if (isWaiting) read++;
     });
     return () => (isWaiting = false);
+  });
+
+  // A colour being dragged is for the maps and the areas it was begun with.
+  const subject = $derived(
+    now === null ? "" : JSON.stringify([now.ids, now.picked?.parts ?? null]),
+  );
+  $effect(() => {
+    void subject;
+    return () => actions.clearPreview();
   });
 
   const isAdvanced = $derived(context.mode === "advanced");

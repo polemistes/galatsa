@@ -18,8 +18,7 @@ import {
   type CommandContext,
 } from "@galatsa/extension-api/editing";
 import { MAP_COMMANDS, mapOf } from "./commands.ts";
-import { cutOfMap } from "./areas.ts";
-import type { CutItem, MapCut } from "./cut.ts";
+import { cutDecoder, type CutItem, type MapCut } from "./cut.ts";
 import {
   NO_SETS,
   NamesOn,
@@ -92,6 +91,8 @@ export interface MapPanelState {
   readonly model: MapModel;
   /** The first map's data; null until it is there, and for several maps. */
   readonly cut: MapCut | null;
+  /** That data is being read; when it has been, or cannot be, the panel is to look again. */
+  readonly isReading: boolean;
   readonly names: NamesOn | null;
   readonly sets: SetsOnMap;
   /** How many disputed areas are on the map. */
@@ -197,7 +198,11 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     readMap(services.scene.shown(id) ?? readData(ctx, id), () => {}),
   );
   const model = models[0]!;
-  const cut = ids.length > 1 ? null : cutOfMap(model, services.decoded);
+  const read =
+    ids.length > 1 || model.cut === null
+      ? null
+      : services.decoded.get(model.cut.asset, cutDecoder);
+  const cut = read?.state === "ready" ? read.value : null;
   const names = cut === null ? null : new NamesOn(cut, services.language.locale());
   const { sets, disputed } =
     cut === null ? { sets: NO_SETS, disputed: [] } : knownOf(cut);
@@ -208,6 +213,7 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     models,
     model,
     cut,
+    isReading: read?.state === "loading",
     names,
     sets,
     disputed,
