@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The form of the data files, shared by the script that writes them and the reader.
+// docs/adr/0072-the-map-data-package.md describes it. The files are read only by the
+// version of the program they come with, so the form can be changed with the reader.
+//
+//   bytes 0-3   "GMD1"
+//   the rest    raw deflate of: the header's length (32 bits, little endian), the
+//               header (JSON, UTF-8), and the blocks it lists, one after the other
+//
+// All numbers in the blocks are variable-length whole numbers: seven bits per byte, the
+// lowest first, the top bit set on all but the last. Numbers that can be negative are
+// folded first (0, -1, 1, -2, …).
+
+export const MAGIC = "GMD1";
+
+/** Steps round the globe in the files; the same step is used from south to north. */
+export const STEPS = 10_000_000;
+
+/**
+ * A file that unpacks to more than this is not one of ours. A trip wire against damaged
+ * bytes, not a limit on the data: the largest file unpacks to about 6 MB.
+ */
+export const MAX_UNPACKED = 128 * 1024 * 1024;
+
+export type ItemKind = "area" | "line" | "point";
+
+export interface Header {
+  readonly v: 1;
+  /** Name of the data set, which maps carry along. */
+  readonly data: string;
+  readonly layer: string;
+  readonly level: string;
+  /** How many items and arcs the blocks have. */
+  readonly items: number;
+  readonly arcs: number;
+  /** Name and kind of each class an item can have. */
+  readonly classes: readonly (readonly [name: string, kind: ItemKind])[];
+  /** Ids of the first items. Items beyond the list have none. */
+  readonly ids: readonly string[];
+  /** Ids that `between` and `in` point to; when missing, `ids`. */
+  readonly refs?: readonly string[];
+  /** Name and length in bytes of each block, in the order they lie. */
+  readonly blocks: readonly (readonly [name: BlockName, bytes: number])[];
+  /** What a layer has beside its items. */
+  readonly extra?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * - `class`: per item, its place in `classes`
+ * - `rank`: per item, ten times its rank
+ * - `box`: per item that is not a point, west and south (folded, from the item before),
+ *   width and height
+ * - `shape`: per item. A point: x and y, folded, from the point before. A line: the
+ *   number of arcs, then the arcs. An area: the number of polygons, for each the number
+ *   of rings, for each the number of arcs, then the arcs. An arc is its number folded
+ *   from the number before it in the item, times two, plus one when it runs backwards
+ * - `between`: per item of kind line, two places in `refs` plus one; 0 is no area
+ * - `in`: per item, a place in `refs` plus one; 0 is none
+ * - `population`: per item
+ * - `tint`: per item of kind area
+ * - `lengths`: per arc, its bytes in `points`
+ * - `points`: per arc, x and y of the first point, then the steps to each next point;
+ *   all folded
+ */
+export type BlockName =
+  | "class"
+  | "rank"
+  | "box"
+  | "shape"
+  | "between"
+  | "in"
+  | "population"
+  | "tint"
+  | "lengths"
+  | "points";
+
+export const fold = (value: number): number => (value < 0 ? -2 * value - 1 : 2 * value);
+export const unfold = (value: number): number =>
+  value % 2 === 0 ? value / 2 : -(value + 1) / 2;
+
+/** A longitude in steps as the same longitude in [-STEPS / 2, STEPS / 2). */
+export function wrapSteps(x: number): number {
+  const half = STEPS / 2;
+  if (x >= -half && x < half) return x;
+  return ((((x + half) % STEPS) + STEPS) % STEPS) - half;
+}
