@@ -55,6 +55,12 @@ const PLAIN = [
 /** Those the data has shapes for only to tell where a name goes. */
 const NAMES_ONLY: readonly string[] = ["seas", "regions"];
 
+/**
+ * What the layers here come from: a map names nobody it has nothing from. The
+ * forest and the heights, which are not in cuts yet, have sources of their own.
+ */
+const SOURCES: readonly string[] = ["Natural Earth", "Wikidata"];
+
 /** The names of a data level: a file of what the coarser levels have, and one of the rest. */
 interface Names {
   readonly names: readonly MapNames[];
@@ -63,9 +69,9 @@ interface Names {
 
 export class WorldSource implements MapSource {
   readonly data = DATA_SET;
-  readonly sources: readonly CutSource[] = MAP_DATA_SOURCES.map(
-    ({ name, license, credit }) => ({ name, license, credit }),
-  );
+  readonly sources: readonly CutSource[] = MAP_DATA_SOURCES.filter(({ name }) =>
+    SOURCES.includes(name),
+  ).map(({ name, license, credit }) => ({ name, license, credit }));
   readonly #read: (file: URL) => Promise<Uint8Array>;
   readonly #opened = new Map<string, Promise<unknown>>();
 

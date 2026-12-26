@@ -80,7 +80,8 @@ describe("cuts of the real map data", () => {
       expect(item.controlledBy!.length + item.claimedBy!.length).toBeGreaterThan(0);
     }
     expect(cut.recognitions[0]).toMatchObject({ id: "un", names: ["FN", "FN", "UN"] });
-    expect(cut.sources.map((s) => s.name)).toContain("Natural Earth");
+    // Those its layers come from, and no others the map data has.
+    expect(cut.sources.map((s) => s.name)).toEqual(["Natural Earth", "Wikidata"]);
     for (const layer of ["lakes", "ice", "urban", "rivers", "roads", "rail", "places"])
       expect(items(cut, layer).length, layer).toBeGreaterThan(0);
     expect(items(cut, "provinces").length).toBeGreaterThan(20);
