@@ -4,6 +4,7 @@
 // The addresses of the files are in "@galatsa/map-data/files".
 
 export { DATA_SET, STEPS } from "./format.ts";
+export { Heights, HeightTile, openHeights } from "./heights.ts";
 export {
   type ArcRef,
   type DegreeBox,

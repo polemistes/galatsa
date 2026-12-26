@@ -48,7 +48,7 @@ export function thin(
   }
   const segments = new Set<number>();
   const segmentKey = (a: number, b: number): number =>
-    Math.min(a, b) * 4_194_304 + Math.max(a, b);
+    Math.min(a, b) * 2 ** 26 + Math.max(a, b);
   for (const line of lines) {
     for (let i = 1; i < line.length; i++)
       segments.add(segmentKey(line[i - 1]!, line[i]!));

@@ -98,7 +98,7 @@ Importing a GeoJSON file as areas on the map opens all of them to the users at l
 
 ### The choice
 
-**The first edition's maps are made of Natural Earth 1:10m, 1:50m and 1:110m, names from Wikidata, forest from MODIS and heights from ETOPO 2022.** All are free of conditions, so nothing follows a presentation the users share. The two coarser levels are made from the finest one ([0072](0072-the-map-data-package.md)), not taken from Natural Earth's own files for them, which lack most of the disputed areas. The plan's proposal of Natural Earth alone would have left out forest and usable topography, which the users asked for by name.
+**The first edition's maps are made of Natural Earth 1:10m, 1:50m and 1:110m, names from Wikidata, forest from MODIS and heights from ETOPO 2022.** All are free of conditions, so nothing follows a presentation the users share. Which year of the forest and which steps of the heights the package holds is in [0075](0075-forest-and-heights.md); the numbers above are the measurements made before it. The two coarser levels are made from the finest one ([0072](0072-the-map-data-package.md)), not taken from Natural Earth's own files for them, which lack most of the disputed areas. The plan's proposal of Natural Earth alone would have left out forest and usable topography, which the users asked for by name.
 
 ## 2. Where a map's data is
 

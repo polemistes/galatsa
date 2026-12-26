@@ -79,6 +79,9 @@ export interface NamesHeader {
  * - `lengths`: per arc, its bytes in `points`
  * - `points`: per arc, x and y of the first point, then the steps to each next point;
  *   all folded
+ * - `heights`: the only block of a file of heights (heights.ts), whose header also has
+ *   `west`, `south`, `east` and `north` in degrees, `perDegree` and `step`. Per cell,
+ *   row by row from the north-west, the difference from what is expected, folded
  */
 export type BlockName =
   | "class"
@@ -90,7 +93,8 @@ export type BlockName =
   | "population"
   | "tint"
   | "lengths"
-  | "points";
+  | "points"
+  | "heights";
 
 export const fold = (value: number): number => (value < 0 ? -2 * value - 1 : 2 * value);
 export const unfold = (value: number): number =>

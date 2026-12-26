@@ -210,7 +210,7 @@ const firstPoint = (arcs: readonly Arc[], ref: number): number =>
 const lastPoint = (arcs: readonly Arc[], ref: number): number => firstPoint(arcs, ~ref);
 
 /** Joins directed arcs with the area on their right into rings. */
-function ringsOf(
+export function ringsOf(
   points: Points,
   arcs: readonly Arc[],
   refs: readonly number[],
