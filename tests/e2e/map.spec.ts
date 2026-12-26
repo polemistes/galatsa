@@ -4,8 +4,8 @@
 // from the data it carries, also deep in a zoom and after an undo and a redo;
 // in the presentation, and in the picture of its slide; named in the list of
 // the presentation's files; and drawn as a sea with a word where its data is
-// missing or damaged, with everything else still there. No requests leave the
-// page.
+// missing or damaged, with everything else still there; and made by the program
+// itself, from the map data that comes with it. No requests leave the page.
 
 import { expect, test, type Page } from "@playwright/test";
 import { MAP_COLOURS, insertMap } from "./map-support.ts";
@@ -21,6 +21,9 @@ interface Editor {
     readonly stats: { imagesIncomplete: boolean };
     imagesChanged(assets: string[]): void;
   };
+  readonly importing: boolean;
+  cancelImport(): void;
+  readonly live: { ids(): Iterable<string>; isGone(id: string): boolean };
   readonly services: {
     camera: { set(view: object): void };
     selection: { set(ids: string[]): void };
@@ -209,6 +212,65 @@ test("a map is there in the presentation and in the picture of its slide, and na
     )
     .toBe(land.colour);
   expect(errors).toEqual([]);
+});
+
+test("a map is made from the map data that comes with the program, or stopped on the way", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    const { hostname, protocol } = new URL(request.url());
+    if (protocol.startsWith("http") && hostname !== "localhost")
+      outside.push(request.url());
+  });
+  const errors = await openEmpty(page);
+  const make = (center: readonly [number, number], width: number): Promise<boolean> =>
+    withEditor(
+      page,
+      (editor, [map, at, radii]) =>
+        editor.run("galatsa.map/make", {
+          ...map,
+          view: {
+            id: "made",
+            projection: "equal-area",
+            auto: true,
+            center: at,
+            turn: 0,
+            parallels: null,
+            width: radii,
+            offset: [0, 0],
+          },
+        }).ok,
+      [MAP, center, width] as const,
+    );
+  const elements = (): Promise<number> =>
+    withEditor(
+      page,
+      ({ live }) => [...live.ids()].filter((id) => !live.isGone(id)).length,
+      null,
+    );
+  const idle = (): Promise<void> =>
+    expect.poll(() => withEditor(page, (editor) => editor.importing, null)).toBe(false);
+
+  // All of Asia takes seconds; it is stopped at once.
+  expect(await make([90, 40], 1)).toBe(true);
+  await withEditor(page, (editor) => editor.cancelImport(), null);
+  await idle();
+  expect(await elements()).toBe(0);
+
+  // The south of Norway, 900 km across: land in the middle, sea in the west.
+  expect(await make([10, 61], 900 / 6371)).toBe(true);
+  await expect.poll(elements, { timeout: 60_000 }).toBe(1);
+  await look(page, [0.5, 0.5], 60);
+  await expect.poll(() => middle(page)).toBe(land.colour);
+  await look(page, [0.05, 0.5], 60);
+  await expect.poll(() => middle(page)).toBe(sea.colour);
+  await idle();
+  await withEditor(page, (editor) => editor.undo.undo(), null);
+  expect(await elements()).toBe(0);
+  expect(errors).toEqual([]);
+  expect(outside).toEqual([]);
 });
 
 test("a map whose data is missing or damaged is a sea, and what lies on it is there", async ({
