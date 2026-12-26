@@ -86,14 +86,21 @@ export const RELIEF_PIXELS = 2560 * 1440;
 /** The most places the bands' heights are looked up at. */
 export const BAND_PLACES = 1600 * 900;
 /** Pixels to a cell of the heights: more would show nothing more. */
-export const PIXELS_PER_CELL = 2;
-/** The finest heights a map of this many radii of the globe or less is made of, in cells to a radius. */
-const FINE_CELLS = 60 * (180 / Math.PI);
+const PIXELS_PER_CELL = 2;
+/** The most pixels one way, for a map that is a strip: more, and some browsers decode no picture. */
+const MOST_ACROSS = 8192;
 
-/** How many pixels wide the picture of a view is at the most, where all it shows is `most` of them. */
-function pixelsAcross(width: number, aspect: number, most: number): number {
-  return Math.min(width * FINE_CELLS * PIXELS_PER_CELL, Math.sqrt(most / aspect));
+/**
+ * How many pixels wide the picture of a view is that is `cells` of the heights
+ * wide, and has `most` pixels at the most.
+ */
+export function pixelsAcross(cells: number, aspect: number, most: number): number {
+  const wanted = Math.min(cells * PIXELS_PER_CELL, Math.sqrt(most / aspect));
+  return Math.min(wanted, MOST_ACROSS, MOST_ACROSS / aspect);
 }
+
+/** The finest heights there are, in cells to a radius of the globe. */
+const FINE_CELLS = 60 * (180 / Math.PI);
 
 /**
  * Both have nothing at sea, to the pixel. So the shore has to be drawn sharp
@@ -109,7 +116,7 @@ function needsShore(
   place: Rect,
   most: number,
 ): boolean {
-  const pixels = pixelsAcross(projection.width, aspect, most);
+  const pixels = pixelsAcross(projection.width * FINE_CELLS, aspect, most);
   return (place.w * ctx.scale) / pixels > SEEN_PIXEL;
 }
 

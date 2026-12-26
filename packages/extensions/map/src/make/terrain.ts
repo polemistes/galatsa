@@ -7,6 +7,7 @@
 import type { breather } from "../breather.ts";
 import type { MapWindow } from "../model.ts";
 import { projectionOf } from "./project.ts";
+import { pixelsAcross } from "../topography.ts";
 import type { HeightField } from "./source.ts";
 
 /** Degrees to a radius of the globe, along a meridian. */
@@ -18,20 +19,16 @@ export interface Raster {
   readonly height: number;
 }
 
-/**
- * A picture of a view whose pixels are `apart` degrees of latitude, or as
- * large as it takes for no more than `most` pixels in all.
- */
+/** The picture of a view, made of heights with a cell of `cell` degrees, with `most` pixels at the most. */
 export function rasterOf(
   view: MapWindow,
   aspect: number,
-  apart: number,
+  cell: number,
   most: number,
 ): Raster {
-  const wanted = (view.width * DEGREES) / apart;
-  const width = Math.min(wanted, Math.sqrt(most / aspect));
-  const at = (side: number): number => Math.max(1, Math.min(most, Math.round(side)));
-  return { width: at(width), height: at(width * aspect) };
+  const width = pixelsAcross((view.width * DEGREES) / cell, aspect, most);
+  const whole = (side: number): number => Math.max(1, Math.round(side));
+  return { width: whole(width), height: whole(width * aspect) };
 }
 
 /** How long a pixel of a picture is, in degrees of latitude. */
@@ -44,6 +41,8 @@ export const DEGREE_METRES = 111_195;
 
 /** Near a pole a step to the east is any number of degrees: this many times that at the equator at the most. */
 const MOST_EAST = 60;
+
+const MOST_LOOKS = 8;
 
 /**
  * The heights under the pixels of a picture, in metres, row by row, with one
@@ -65,8 +64,9 @@ export async function heightsUnder(
   const { width, height } = raster;
   const project = projectionOf(view, aspect, 0);
   const about = Math.max(pixelOf(view, raster), field.cell);
-  // Two each way are enough up to a cell; then one for every cell.
-  const looks = Math.max(2, Math.ceil(about / field.cell));
+  // Two each way are enough up to a cell; then one for every cell, but for a
+  // map that is a strip, whose few pixels each hold a country.
+  const looks = Math.max(2, Math.min(MOST_LOOKS, Math.ceil(about / field.cell)));
   const away = Array.from({ length: looks }, (_, i) => ((i + 0.5) / looks - 0.5) * about);
   const out = new Float32Array((width + 2) * (height + 2));
   const at: [number, number] = [0, 0];

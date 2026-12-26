@@ -28,6 +28,8 @@ What stays as it is in the code:
 | map                        | kart                         | the element type of `galatsa.map`                                  | A map of a part of the world, drawn from the data it carries.                                                                          |
 | map data for (a map)       | kartdata for (et kart)       | `cut`, `MapCut`                                                    | The map's own piece of the map data, a file in the presentation.                                                                       |
 | area (of a map)            | utsnitt                      | `view`, `MapView`; `Look` while it is chosen                       | The part of the world a map shows.                                                                                                     |
+| shaded relief              | skyggerelieff                | `relief`                                                           | Mountains on a map as light and shade.                                                                                                 |
+| height colours             | høydefarger                  | `heights`, "bands"                                                 | The land of a map coloured by how high it lies.                                                                                        |
 | territory (of a map)       | område                       | `area`, `CutItem`; `d:` ids for disputed ones                      | A country, a disputed area or a province that can be picked and coloured. Not "area" in English, which is the part of the world shown. |
 
 ## Where the words are kept

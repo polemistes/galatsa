@@ -8,7 +8,7 @@
 import { geoStream, type GeoStream } from "d3-geo";
 import { breather } from "../breather.ts";
 import type { MapWindow } from "../model.ts";
-import { PIXELS_PER_CELL, RELIEF_PIXELS } from "../topography.ts";
+import { RELIEF_PIXELS } from "../topography.ts";
 import { Coverage } from "./coverage.ts";
 import { writePng } from "./png.ts";
 import { boundsOf, projectionOf } from "./project.ts";
@@ -81,7 +81,7 @@ export async function makeRelief(
     source.land({ box, width }),
   ]);
   signal?.throwIfAborted();
-  const raster = rasterOf(view, aspect, field.cell / PIXELS_PER_CELL, RELIEF_PIXELS);
+  const raster = rasterOf(view, aspect, field.cell, RELIEF_PIXELS);
   const pause = breather();
   const heights = await heightsUnder(view, aspect, raster, field, pause, signal);
   const cover = coverOf(land, view, aspect, raster);

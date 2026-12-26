@@ -108,6 +108,17 @@ describe("the relief", () => {
     await expect(made).rejects.toThrow();
   });
 
+  it("is no wider or higher than browsers can read, for a map that is a strip", async () => {
+    for (const [aspect, wide, width, height] of [
+      [500, 0.3, 16, 8192],
+      [1 / 500, 3, 8192, 16],
+    ] as const) {
+      const strip = { ...TEST_VIEW, width: wide };
+      const made = await makeRelief({ view: strip, aspect }, testHeights(1 / 60));
+      expect(made).toMatchObject({ width, height });
+    }
+  });
+
   it("is made of the whole world, over the poles and past its edge", async () => {
     const { width, pixels } = await relief(WORLD_VIEW, testHeights(1 / 4));
     expect(pixels).toHaveLength(width * Math.round(width * ASPECT));

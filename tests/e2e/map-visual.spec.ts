@@ -23,6 +23,8 @@ import { WEB_PORT } from "./playwright.config.ts";
 
 const PICTURES = join(import.meta.dirname, "fixtures", "maps");
 const SIZE = { width: 1280, height: 720 };
+/** With mountains and forest a picture is 1.5 MB as PNG, and 0.2 as this, which looks the same. */
+const STORED_QUALITY = 0.92;
 /**
  * The share of pixels that may look different (threshold 0.1): each engine
  * smooths edges its own way. Measured when this was written: at most 0.0 % in
@@ -74,30 +76,33 @@ for (const [map, query] of Object.entries(MAPS))
       { timeout: 60_000 },
     );
     const look = LOOKS[map] ?? ([0.5, 0.5, 1] as const);
-    const data = await page.evaluate(
-      async ([x, y, zoom]) => {
+    const [png, webp] = await page.evaluate(
+      async ([x, y, zoom, quality]) => {
         const { settled, ready, show } = (window as unknown as MapPage).galatsaMap!;
         await ready;
         show(x, y, zoom);
         await settled();
-        return document.querySelector("canvas")!.toDataURL("image/png");
+        const canvas = document.querySelector("canvas")!;
+        return ["image/png", "image/webp"].map((type) => {
+          const url = canvas.toDataURL(type, quality);
+          return url.slice(url.indexOf(",") + 1);
+        });
       },
-      [...look] as [number, number, number],
+      [...look, STORED_QUALITY] as [number, number, number, number],
     );
-    const drawn = Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
+    const drawn = Buffer.from(png!, "base64");
     writeFileSync(testInfo.outputPath(`${map}.png`), drawn);
-    const stored = join(PICTURES, `${map}.png`);
+    const stored = join(PICTURES, `${map}.webp`);
     if (process.env["GALATSA_DRAW_MAPS"] === "1") {
       mkdirSync(PICTURES, { recursive: true });
-      writeFileSync(stored, drawn);
+      writeFileSync(stored, Buffer.from(webp!, "base64"));
     }
     expect(existsSync(stored), `${stored} is there`).toBe(true);
-    const mediaType = "image/png";
     const share = await differingShare(
       page,
       [
-        { bytes: drawn, mediaType },
-        { bytes: readFileSync(stored), mediaType },
+        { bytes: drawn, mediaType: "image/png" },
+        { bytes: readFileSync(stored), mediaType: "image/webp" },
       ],
       SIZE,
       0.1,

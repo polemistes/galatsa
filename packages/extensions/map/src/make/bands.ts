@@ -8,7 +8,7 @@
 import { breather } from "../breather.ts";
 import { CUT_VERSION, GRID, type CutItemData } from "../cut.ts";
 import { HEIGHT_BANDS } from "../model.ts";
-import { BAND_PLACES, PIXELS_PER_CELL } from "../topography.ts";
+import { BAND_PLACES } from "../topography.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { areasOf, ringsOf, type Ring } from "./contour.ts";
 import { boundsOf } from "./project.ts";
@@ -29,7 +29,7 @@ export async function makeBands(
   const area = { box: boundsOf(view, aspect), width: view.width };
   const [field, land] = await Promise.all([source.heights(area), source.land(area)]);
   signal?.throwIfAborted();
-  const raster = rasterOf(view, aspect, field.cell / PIXELS_PER_CELL, BAND_PLACES);
+  const raster = rasterOf(view, aspect, field.cell, BAND_PLACES);
   const pause = breather();
   const heights = await heightsUnder(view, aspect, raster, field, pause, signal);
   const columns = raster.width + 2;
