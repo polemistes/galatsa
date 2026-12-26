@@ -87,6 +87,16 @@ const hideNames = defineCommand<unknown, void>({
   execute(ctx, args) {
     const { id, names } = targetOf(ctx, args)!;
     write(ctx, id, Object.fromEntries(names.map((name) => [`${name}/hide`, true])));
+    // They are let go of: there is nothing left to see.
+    const { parts } = ctx.services;
+    const picked = parts.get();
+    if (picked?.id !== id || picked.parts === undefined) return;
+    const left = picked.parts.filter((part) => !names.includes(namedBy(part) ?? ""));
+    parts.set(
+      left.length === 0
+        ? null
+        : { ...picked, anchor: left[0]!, focus: left.at(-1)!, parts: left },
+    );
   },
 });
 

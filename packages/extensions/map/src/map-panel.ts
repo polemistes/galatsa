@@ -365,11 +365,8 @@ export class MapPanelActions {
     return this.#run(MAP_COMMANDS.rename, { id, part, text });
   }
 
-  /** Hides names, and lets go of them: there is nothing left to see. */
   hideNames(id: ElementId, parts: readonly string[]): boolean {
-    const isHidden = this.#run(MAP_COMMANDS.hideNames, { id, parts });
-    if (isHidden) this.#context().services.parts.set(null);
-    return isHidden;
+    return this.#run(MAP_COMMANDS.hideNames, { id, parts });
   }
 
   /** Names as the map has them. */

@@ -254,16 +254,18 @@
       {@const size = actions.nameSize(map)}
       <div class="field" data-property="size">
         <label for="{uid}-size">{t(mapLabel("names.size"))}</label>
-        <Control
-          id="{uid}-size"
-          control={NAME_SIZE}
-          value={size.value}
-          mixed={size.isMixed}
-          label={t(mapLabel("names.size"))}
-          onchange={(value) => actions.sizeNames(map.ids, value as number)}
-          onpreview={(value) => actions.previewNameSize(map, value as number)}
-          oncancel={() => actions.clearPreview()}
-        />
+        <div class="control">
+          <Control
+            id="{uid}-size"
+            control={NAME_SIZE}
+            value={size.value}
+            mixed={size.isMixed}
+            label={t(mapLabel("names.size"))}
+            onchange={(value) => actions.sizeNames(map.ids, value as number)}
+            onpreview={(value) => actions.previewNameSize(map, value as number)}
+            oncancel={() => actions.clearPreview()}
+          />
+        </div>
       </div>
     {/if}
 
@@ -312,16 +314,18 @@
   {@const value = layerValue(map, layer, property)}
   <div class="field" data-property="{layer}/{property}">
     <label for="{uid}-{layer}-{property}">{t(label)}</label>
-    <Control
-      id="{uid}-{layer}-{property}"
-      {control}
-      value={value.value}
-      mixed={value.isMixed}
-      label={t(label)}
-      onchange={(next: Json) => actions.setLayer(map.ids, layer, { [property]: next })}
-      onpreview={(next: Json) => actions.previewLayer(map, layer, property, next)}
-      oncancel={() => actions.clearPreview()}
-    />
+    <div class="control">
+      <Control
+        id="{uid}-{layer}-{property}"
+        {control}
+        value={value.value}
+        mixed={value.isMixed}
+        label={t(label)}
+        onchange={(next: Json) => actions.setLayer(map.ids, layer, { [property]: next })}
+        onpreview={(next: Json) => actions.previewLayer(map, layer, property, next)}
+        oncancel={() => actions.clearPreview()}
+      />
+    </div>
   </div>
 {/snippet}
 
@@ -481,6 +485,12 @@
     gap: 6px;
     margin: 4px 0;
     font-size: 13px;
+  }
+  .control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
   }
   .layer .field,
   .check {

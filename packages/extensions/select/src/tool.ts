@@ -91,6 +91,7 @@ import {
   dragPicked,
   drawPicked,
   dropPicked,
+  isOnMovable,
   nudgePicked,
   pickUnder,
   removePicked,
@@ -1619,6 +1620,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       if (f === null) return false;
       if (handleUnder(f, event.world) !== null || ownHandleUnder(f, event.world) >= 0)
         return true;
+      // A name on a map that was just picked: the second press may be a drag of it.
+      if (isOnMovable(session, event)) return true;
       // Between the selection's elements, where a drag moves the selection.
       if (!f.move || !insideBox(f.box, event.world)) return false;
       const found = services().scene.elementAt(event.world, PICK / zoom());

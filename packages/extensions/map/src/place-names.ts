@@ -626,7 +626,9 @@ class Planner {
   #choose(choices: ReadonlyMap<string, NameChoice>, wishes: readonly Wish[]): void {
     const held = new Set<Given>();
     for (const wish of wishes) {
-      const { move, text: own } = choices.get(wish.id) ?? {};
+      const { move, text: own, hide } = choices.get(wish.id) ?? {};
+      // What is not seen is in nobody's way.
+      if (hide === true) continue;
       if ((move === undefined && own === undefined) || wish.isSilent === true) continue;
       let one = this.given.find((other) => other.wish === wish);
       const known = one?.stand ?? null;

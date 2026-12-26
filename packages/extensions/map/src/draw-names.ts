@@ -22,7 +22,7 @@ import type { MapName, NameBox } from "./place-names.ts";
 import { contrast, themeOf } from "./theme.ts";
 
 /** Names smaller than this many device pixels are not drawn: nobody could read them. */
-const SMALLEST_PX = 4.5;
+const SMALLEST_PX = 5;
 /** Symbols smaller than this across, in device pixels, neither. */
 const SMALLEST_SYMBOL_PX = 1.5;
 /** The line round the letters: how wide all of it is, in the size of the name. */
@@ -107,7 +107,11 @@ export function drawNames(
   };
 
   const ink = look.placeNames.color;
-  for (const { x, y, radius, symbol } of towns) {
+  const named = new Map(names.map(({ id, size }) => [id, size]));
+  for (const { id, x, y, radius, symbol } of towns) {
+    // A town whose name is too small to read is a speck without a meaning.
+    const size = named.get(id);
+    if (size !== undefined && size * unit * scale < SMALLEST_PX) continue;
     if (2 * radius * unit * scale < SMALLEST_SYMBOL_PX) continue;
     if (!sees(x - 2 * radius, y - 2 * radius, x + 2 * radius, y + 2 * radius)) continue;
     const paper = haloOf(ink, groundOf([x, y, x, y]));
