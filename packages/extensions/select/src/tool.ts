@@ -42,6 +42,11 @@
 //   pointer in the camera's space (`local`), so they are exact at any zoom.
 //   Mod held during the drag turns them off; the user's setting turns them
 //   off altogether.
+// - Parts (docs/adr/0078-layers-colours-and-disputed-areas.md): a click on the
+//   one element that is selected already picks the part of it that is there,
+//   where its type has any (the countries of a map); with Shift, one more. A
+//   drag moves the element as ever. Escape lets go of them first, and Delete
+//   is for them, not for the element.
 
 import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
@@ -82,6 +87,13 @@ import {
   type DropPlan,
   type ShownFrame,
 } from "./frames.ts";
+import {
+  drawPicked,
+  dropPicked,
+  pickUnder,
+  removePicked,
+  selectedPickable,
+} from "./parts.ts";
 import {
   CORNERS,
   SIDES,
@@ -206,6 +218,8 @@ type Drag =
       readonly ids: readonly ElementId[];
       /** A selected element that was clicked: a click without a move selects it alone. */
       readonly clicked: ElementId | null;
+      /** The press was on the one element that was selected before it: a click picks a part of it. */
+      readonly picks: boolean;
       gesture: Gesture | null;
       offset: Point;
       /** Where the selection can go, worked out when the drag starts. */
@@ -729,6 +743,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     event: ToolPointerEvent,
     ids: readonly ElementId[],
     clicked: ElementId | null,
+    picks = false,
   ): void => {
     const moving = outermost(resolver(), ids);
     drag = {
@@ -737,6 +752,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       items: placed(moving),
       ids,
       clicked,
+      picks,
       gesture: null,
       offset: { x: 0, y: 0 },
       plan: null,
@@ -1236,6 +1252,12 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           };
           return;
         }
+        // One more part of the element that is selected, where it has any.
+        const element = selectedPickable(session);
+        if (element !== null && element.id === hit) {
+          pickUnder(session, element, event, true);
+          return;
+        }
         if (hit !== null) {
           s.selection.set(
             selection.includes(hit)
@@ -1262,7 +1284,12 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         const ids = already ? selection : [hit];
         if (!already) s.selection.set(ids);
         if (session.isEnabled(BASICS.move, { ids: [...ids], dx: 1, dy: 0 }))
-          startMove(event, ids, already && selection.length > 1 ? hit : null);
+          startMove(
+            event,
+            ids,
+            already && selection.length > 1 ? hit : null,
+            already && selection.length === 1 && name === null,
+          );
         return;
       }
       if (inside) {
@@ -1323,6 +1350,12 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           // the bounding box of a turned or round element covers.
           if (still) {
             const id = d.within;
+            // One more country of the map that is selected, or one less.
+            const element = selectedPickable(session);
+            if (element !== null && id === (element.frame ?? element.id)) {
+              pickUnder(session, element, d.start, true);
+              return;
+            }
             if (id !== undefined) {
               const now = s.selection.get();
               s.selection.set(
@@ -1349,6 +1382,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         case "move":
           if (d.gesture === null) {
             if (d.clicked !== null) services().selection.set([d.clicked]);
+            const element = d.picks ? selectedPickable(session) : null;
+            if (element !== null) pickUnder(session, element, d.start, false);
             return;
           }
           d.gesture.commit(BASICS.move, {
@@ -1407,12 +1442,15 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           hidePadlock();
           return true;
         }
+        if (dropPicked(session)) return true;
         if (services().selection.get().length > 0) {
           services().selection.set([]);
           return true;
         }
         return false;
       }
+      if (event.key === "Delete" || event.key === "Backspace")
+        return drag === null && removePicked(session);
       // Enter while the padlock is shown unlocks, as a click on it does
       // (docs/adr/0026).
       if (event.key === "Enter" && drag === null && padlockAt() !== null) {
@@ -1491,6 +1529,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       if (drag !== null && (drag.kind !== "move" || drag.gesture !== null)) return;
       const f = frame();
       if (f === null) return;
+      drawPicked(session, ctx, inSpace);
       const box = f.box;
       if (f.ids.length > 1 || f.single === null) {
         const outline = ctx.createPath();

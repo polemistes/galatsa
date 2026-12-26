@@ -12,7 +12,7 @@
 // | `theme`       | The name of a colour set                                               | `"atlas"`        |
 // | `layers`      | Shared map of flat keys `"<layer>/<property>"`                         | The theme's      |
 // | `areas`       | Shared map: area id -> `{fill}`                                        | The theme's      |
-// | `recognition` | Which set of borders is followed: `"un"`, `"eu"` or a country's id     | `"un"`           |
+// | `recognition` | Which set of borders is followed: `"un"`, `"eu"` or a country's id; `"marked"`: none, every disputed area is marked | `"un"` |
 // | `disputed`    | Shared map: area id -> `"marked"`, `"own"` or `"of:<country id>"`      | As the set has it |
 // | `names`       | Shared map of flat keys `"<id>/hide"`, `"<id>/move"`, `"<id>/text"`    | Shown, placed by the program |
 // | `language`    | The language of the names                                              | `"en"`           |
@@ -260,6 +260,11 @@ export interface MapModel {
 export const DEFAULT_THEME = "atlas";
 /** The set of borders a map follows when it says nothing: the United Nations'. */
 export const DEFAULT_RECOGNITION = "un";
+/**
+ * In place of a set: every disputed area is marked as such, whoever's it is
+ * (docs/adr/0078-layers-colours-and-disputed-areas.md). Not an id a set can have.
+ */
+export const ALL_MARKED = "marked";
 export const DEFAULT_LANGUAGE = "en";
 /** The longest name the user can write on the map (characters). */
 export const MAX_NAME = 1000;

@@ -70,6 +70,8 @@ import {
   CancelledError,
   fitElementSize,
   isBackground,
+  pickPart,
+  pickableIn,
 } from "@galatsa/extension-api/editing";
 import {
   BASICS,
@@ -82,6 +84,7 @@ import {
   SELECT_TOOL,
   frameAtExactly,
   labelAt,
+  partUnder,
   shownFrames,
 } from "@galatsa/extension-select";
 import type { I18n, MessageValues } from "@galatsa/i18n";
@@ -1480,6 +1483,13 @@ export class Editor {
       // the tool's.
       if (last.hit !== hit || last.owned || owned) return false;
       if (!this.#emptyForDoubleClick(point, hit)) return false;
+      // On what a frame is filled with, one of its parts (a country of a map,
+      // since 2.6): the first click selected the map, the second picks in it.
+      if (hit !== null && this.#pickPartAt(hit, e)) {
+        this.#lastPress = null;
+        this.#swallow = true;
+        return true;
+      }
       const action = this.canvasActions().find((c) => c.definition.canvas?.doubleClick);
       if (action === undefined) return false;
       this.#lastPress = null;
@@ -1521,6 +1531,18 @@ export class Editor {
     if (tool === null || !this.tools.available().some((t) => t.id === tool)) return false;
     this.services.selection.set([id]);
     return this.tools.select(tool);
+  }
+
+  /** Picks the part of an element, or of what fills it, that is at a point on screen. */
+  #pickPartAt(id: ElementId, e: PointerInput): boolean {
+    const env = { ...this.environment(), extensions: this.host };
+    const element = pickableIn(env, id);
+    if (element === null) return false;
+    const session = { environment: () => env, extensions: this.host };
+    const part = partUnder(session, element, this.#toolEvent(e));
+    if (part === null) return false;
+    pickPart(env, element, part);
+    return true;
   }
 
   /**

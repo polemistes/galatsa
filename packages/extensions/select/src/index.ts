@@ -53,6 +53,16 @@ export {
   startSelectTool,
   type Placed,
 } from "./tool.ts";
+export {
+  PART_REACH,
+  drawParts,
+  drawPicked,
+  dropPicked,
+  partUnder,
+  pickUnder,
+  removePicked,
+  selectedPickable,
+} from "./parts.ts";
 export * from "./geometry.ts";
 export { CLICK_FRAME, startFrameTool } from "./frame-tool.ts";
 export {

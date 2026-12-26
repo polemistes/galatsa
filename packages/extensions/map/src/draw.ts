@@ -36,6 +36,7 @@ import {
 import { draftOf } from "./drafts.ts";
 import { mapMessages } from "./messages/index.ts";
 import {
+  ALL_MARKED,
   DEFAULT_RECOGNITION,
   isMadeFor,
   type LayerName,
@@ -113,15 +114,23 @@ export interface Shown {
   readonly marked: boolean;
 }
 
-/** How an area is placed: the user's choice, else the set's the map follows, else the UN's. */
+/** Whether an area is disputed: others that have placements are territories far away. */
+export const isDisputed = ({ class: kind }: Pick<CutItem, "class">): boolean =>
+  kind === "disputed";
+
+/**
+ * How an area is placed: the user's choice, else the set's the map follows, else the UN's.
+ * Where the map marks every disputed area, that comes in the place of the set's.
+ */
 export function placingOf(
   model: Pick<MapModel, "disputed" | "recognition">,
-  item: Pick<CutItem, "id" | "placements">,
+  item: Pick<CutItem, "id" | "placements" | "class">,
 ): Placing | undefined {
   const { id, placements } = item;
   const chosen = id === undefined ? undefined : model.disputed.get(id);
   if (chosen !== undefined) return chosen;
   if (placements === undefined) return undefined;
+  if (model.recognition === ALL_MARKED && isDisputed(item)) return "marked";
   for (const set of [model.recognition, DEFAULT_RECOGNITION])
     if (Object.hasOwn(placements, set)) return placements[set];
   return "own";
@@ -130,7 +139,7 @@ export function placingOf(
 /** What an area is shown as part of, and whether it is marked as disputed. */
 export function shownAs(
   model: Pick<MapModel, "disputed" | "recognition">,
-  item: Pick<CutItem, "id" | "placements" | "country">,
+  item: Pick<CutItem, "id" | "placements" | "country" | "class">,
 ): Shown {
   const id = item.id ?? "";
   const placing = placingOf(model, item);
@@ -141,9 +150,9 @@ export function shownAs(
 }
 
 /**
- * Everything a map draws, bottom first: sea, land, forest, towns, ice, the
- * hatching of disputed areas, lakes, rivers, ferries, roads, railways,
- * provinces, borders, coast, the grid.
+ * Everything a map draws, bottom first: sea, land, forest, towns, coast, ice,
+ * the hatching of disputed areas, lakes, rivers, ferries, roads, railways,
+ * provinces, borders, the grid.
  */
 export function mapScene(model: MapModel, cut: MapCut): MapScene {
   const theme = themeOf(model.theme);
@@ -244,6 +253,9 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   areas(all("provinces"), null, false);
   if (look.forest.on) areas(shown("forest"), look.forest.fill, true);
   if (look.urban.on) areas(shown("urban"), look.urban.fill, true);
+  // Under the ice, which goes on over the sea in Antarctica: over it, the line
+  // where the land ends there was one across the white.
+  if (look.coast.on) lines("coast", all("coast"), look.coast);
   if (look.ice.on) areas(shown("ice"), look.ice.fill, true);
   if (marked.length > 0)
     steps.push({ kind: "hatch", items: marked, color: look.disputed.color });
@@ -271,7 +283,6 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     });
     lines("disputed", disputed, { ...look.disputed, width: look.borders.width });
   }
-  if (look.coast.on) lines("coast", all("coast"), look.coast);
   if (look.grid.on) lines("grid", all("grid"), look.grid);
   return { sea: cut.layers.get("sea") ?? null, seaFill: look.sea.fill, steps };
 }
