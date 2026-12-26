@@ -30,7 +30,9 @@ import {
   type CommandContext,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
+import { nodesEditable } from "./convert.ts";
 import type { ShapeKind } from "./kind.ts";
+import { isCourse } from "./kinds/course.ts";
 import {
   boxToParent,
   endsOf,
@@ -173,11 +175,15 @@ function routeFor(
 export function placeLine(
   kind: ShapeKind,
   params: ShapeModel["params"],
-  now: { readonly rot: number; readonly h: number },
+  now: PlacedBox,
   points: readonly [Point, Point],
   leaving: readonly [Leaving | null, Leaving | null],
 ): EndsPlace {
-  const placed = endsOf(kind)!.place(points[0], points[1], now);
+  const placed = endsOf(kind)!.place(points[0], points[1], {
+    rot: now.rot,
+    h: now.h,
+    line: { box: now, params },
+  });
   if (!(kind.params ?? []).some((p) => p.key === "route")) return placed;
   const route = routeFor(params["route"] as string, leaving);
   return route === params["route"]
@@ -219,6 +225,8 @@ export function lineState(
   const model = readShape(table, data, () => {});
   const kind = table.kinds.get(model.kind);
   if (kind === undefined || endsOf(kind) === undefined) return undefined;
+  // Points a later version wrote with more than this one writes are left alone.
+  if (isCourse(kind) && !nodesEditable(data, kind)) return undefined;
   const at = r.localPosition(id);
   return {
     id,
@@ -311,6 +319,13 @@ function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (Array.isArray(a) && Array.isArray(b))
     return a.length === b.length && a.every((v, i) => sameJson(v, b[i]));
+  if (isRecord(a) && isRecord(b)) {
+    const keys = Object.keys(a);
+    return (
+      keys.length === Object.keys(b).length &&
+      keys.every((key) => Object.hasOwn(b, key) && sameJson(a[key], b[key]))
+    );
+  }
   return false;
 }
 

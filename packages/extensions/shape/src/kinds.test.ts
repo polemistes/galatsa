@@ -258,14 +258,14 @@ describe.each(ALL.map((kind) => [kind.kind, kind] as const))(
         // Every point of the outline is inside the bounds, and is hit.
         const body = new RecordingPath();
         const open = new RecordingPath();
-        kind.outline(
-          { body, lines: open, marks: new RecordingPath() },
-          geometryOf(kind, model, box),
-        );
+        const marks = new RecordingPath();
+        kind.outline({ body, lines: open, marks }, geometryOf(kind, model, box));
         const bounds = view.bounds!(model, box);
         const lines = [
           ...flatten(body.ops, 0.01).lines,
           ...flatten(open.ops, 0.01).lines,
+          // A kind that is one area in the outline's colour has only marks.
+          ...(kind.solid === true ? flatten(marks.ops, 0.01).lines : []),
         ];
         const outline = extent(lines)!;
         expect(outline.x).toBeGreaterThanOrEqual(bounds.x - 1e-9);
@@ -274,7 +274,8 @@ describe.each(ALL.map((kind) => [kind.kind, kind] as const))(
         expect(outline.y + outline.h).toBeLessThanOrEqual(bounds.y + bounds.h + 1e-9);
         // What the stroke covers is inside the bounds: half the outline width
         // around every point, and the tips of miter joins.
-        const half = model.stroke !== null ? model.strokeWidth / 2 : 0;
+        const half =
+          model.stroke !== null && kind.solid !== true ? model.strokeWidth / 2 : 0;
         const inside = (x: number, y: number) =>
           x >= bounds.x - 1e-6 &&
           y >= bounds.y - 1e-6 &&
@@ -315,8 +316,9 @@ describe.each(ALL.map((kind) => [kind.kind, kind] as const))(
       const once = new RecordingPath();
       const twice = new RecordingPath();
       const g = geometryOf(kind, model, { w: 70, h: 30 });
-      kind.outline({ body: once, lines: once, marks: new RecordingPath() }, g);
-      kind.outline({ body: twice, lines: twice, marks: new RecordingPath() }, g);
+      kind.outline({ body: once, lines: once, marks: once }, g);
+      kind.outline({ body: twice, lines: twice, marks: twice }, g);
+      expect(once.ops.length).toBeGreaterThan(0);
       expect(twice.ops).toEqual(once.ops);
     });
 
