@@ -41,6 +41,14 @@
       }
     },
     {
+      "id": "c:AUS",
+      "names": {
+        "nb": "Australia",
+        "nn": "Australia",
+        "en": "Australia"
+      }
+    },
+    {
       "id": "c:BLZ",
       "names": {
         "nb": "Belize",
@@ -225,6 +233,14 @@
       }
     },
     {
+      "id": "c:NZL",
+      "names": {
+        "nb": "New Zealand",
+        "nn": "New Zealand",
+        "en": "New Zealand"
+      }
+    },
+    {
       "id": "c:PAK",
       "names": {
         "nb": "Pakistan",
@@ -302,6 +318,14 @@
         "nb": "Sør-Sudan",
         "nn": "Sør-Sudan",
         "en": "South Sudan"
+      }
+    },
+    {
+      "id": "c:ESP",
+      "names": {
+        "nb": "Spania",
+        "nn": "Spania",
+        "en": "Spain"
       }
     },
     {
@@ -461,6 +485,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2014 for the resolution on the territorial integrity of Ukraine, which asks states not to recognize a change of status for Crimea.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 68/262 (A/68/PV.80)",
+              "url": "https://docs.un.org/en/A/68/PV.80",
+              "date": "2014-03-27"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BTN": {
           "as": "of:c:UKR",
           "note": "Voted in 2014 for the resolution on the territorial integrity of Ukraine, which asks states not to recognize a change of status for Crimea.",
@@ -608,6 +644,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2014 for the resolution on the territorial integrity of Ukraine, which asks states not to recognize a change of status for Crimea.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 68/262 (A/68/PV.80)",
+              "url": "https://docs.un.org/en/A/68/PV.80",
+              "date": "2014-03-27"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PHL": {
           "as": "of:c:UKR",
           "note": "Voted in 2014 for the resolution on the territorial integrity of Ukraine, which asks states not to recognize a change of status for Crimea. Abstained in 2024 on a resolution on the occupied areas.",
@@ -684,6 +732,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2014 for the resolution on the territorial integrity of Ukraine, which asks states not to recognize a change of status for Crimea.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 68/262 (A/68/PV.80)",
+              "url": "https://docs.un.org/en/A/68/PV.80",
+              "date": "2014-03-27"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:UKR",
           "note": "Voted in 2014 for the resolution on the territorial integrity of Ukraine, which asks states not to recognize a change of status for Crimea.",
           "sources": [
@@ -818,6 +878,18 @@
           "read": "2026-12-26"
         },
         "c:ARG": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
           "sources": [
@@ -1069,6 +1141,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PHL": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
@@ -1135,6 +1219,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
           "sources": [
@@ -1309,6 +1405,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BLZ": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
@@ -1549,6 +1657,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PHL": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
@@ -1615,6 +1735,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
           "sources": [
@@ -1789,6 +1921,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BLZ": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
@@ -2029,6 +2173,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PHL": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
@@ -2095,6 +2251,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
           "sources": [
@@ -2269,6 +2437,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BLZ": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
@@ -2509,6 +2689,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PHL": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
@@ -2575,6 +2767,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:UKR",
+          "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution ES-11/4 (A/ES-11/PV.14)",
+              "url": "https://docs.un.org/en/A/ES-11/PV.14",
+              "date": "2022-10-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:UKR",
           "note": "Voted in 2022 for the resolution that calls Russia's annexation of the region invalid.",
           "sources": [
@@ -2732,6 +2936,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "of:c:MDA",
+          "note": "Voted in 2018 for the resolution that asks for the withdrawal of foreign forces from the territory of the Republic of Moldova.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 72/282 (A/72/PV.98)",
+              "url": "https://docs.un.org/en/A/72/PV.98",
+              "date": "2018-06-22"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BLZ": {
           "as": "of:c:MDA",
           "note": "Voted in 2018 for the resolution that asks for the withdrawal of foreign forces from the territory of the Republic of Moldova.",
@@ -2821,7 +3037,31 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:MDA",
+          "note": "Voted in 2018 for the resolution that asks for the withdrawal of foreign forces from the territory of the Republic of Moldova.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 72/282 (A/72/PV.98)",
+              "url": "https://docs.un.org/en/A/72/PV.98",
+              "date": "2018-06-22"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:SAU": {
+          "as": "of:c:MDA",
+          "note": "Voted in 2018 for the resolution that asks for the withdrawal of foreign forces from the territory of the Republic of Moldova.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 72/282 (A/72/PV.98)",
+              "url": "https://docs.un.org/en/A/72/PV.98",
+              "date": "2018-06-22"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:MDA",
           "note": "Voted in 2018 for the resolution that asks for the withdrawal of foreign forces from the territory of the Republic of Moldova.",
           "sources": [
@@ -2950,6 +3190,18 @@
           "read": "2026-12-26"
         },
         "c:ARG": {
+          "as": "of:c:GEO",
+          "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/292 (A/79/PV.74)",
+              "url": "https://docs.un.org/en/A/79/PV.74",
+              "date": "2025-06-03"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
           "as": "of:c:GEO",
           "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
           "sources": [
@@ -3090,6 +3342,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:GEO",
+          "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/292 (A/79/PV.74)",
+              "url": "https://docs.un.org/en/A/79/PV.74",
+              "date": "2025-06-03"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PHL": {
           "as": "of:c:GEO",
           "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
@@ -3120,6 +3384,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:GEO",
+          "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/292 (A/79/PV.74)",
+              "url": "https://docs.un.org/en/A/79/PV.74",
+              "date": "2025-06-03"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:GEO",
           "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
           "sources": [
@@ -3315,6 +3591,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "of:c:GEO",
+          "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/292 (A/79/PV.74)",
+              "url": "https://docs.un.org/en/A/79/PV.74",
+              "date": "2025-06-03"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BLZ": {
           "as": "of:c:GEO",
           "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
@@ -3444,6 +3732,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:GEO",
+          "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/292 (A/79/PV.74)",
+              "url": "https://docs.un.org/en/A/79/PV.74",
+              "date": "2025-06-03"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PHL": {
           "as": "of:c:GEO",
           "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
@@ -3474,6 +3774,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:GEO",
+          "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/292 (A/79/PV.74)",
+              "url": "https://docs.un.org/en/A/79/PV.74",
+              "date": "2025-06-03"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:GEO",
           "note": "Voted in 2025 for the resolution on refugees from the two regions, which names them as part of Georgia.",
           "sources": [
@@ -3677,6 +3989,18 @@
               "title": "Which countries recognize Kosovo, Orbis",
               "url": "https://learnorbis.com/world/un-votes/kosovo-recognition",
               "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "own",
+          "note": "Recognized the Republic of Kosovo as an independent state (2008-02-19).",
+          "sources": [
+            {
+              "title": "List of recognitions, Ministry of Foreign Affairs of Kosovo",
+              "url": "https://mfa-ks.net/lista-e-njohjeve/",
+              "date": "2008-02-19"
             }
           ],
           "read": "2026-12-26"
@@ -3981,6 +4305,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "own",
+          "note": "Recognized the Republic of Kosovo as an independent state (2009-11-09).",
+          "sources": [
+            {
+              "title": "List of recognitions, Ministry of Foreign Affairs of Kosovo",
+              "url": "https://mfa-ks.net/lista-e-njohjeve/",
+              "date": "2009-11-09"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "own",
           "note": "Recognized the Republic of Kosovo as an independent state (2012-12-25).",
@@ -4098,6 +4434,22 @@
           "read": "2026-12-26"
         },
         "c:SSD": {
+          "as": "of:c:SRB",
+          "note": "Not among the states that have recognized Kosovo.",
+          "sources": [
+            {
+              "title": "List of recognitions, Ministry of Foreign Affairs of Kosovo",
+              "url": "https://mfa-ks.net/lista-e-njohjeve/"
+            },
+            {
+              "title": "Which countries recognize Kosovo, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/kosovo-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:SRB",
           "note": "Not among the states that have recognized Kosovo.",
           "sources": [
@@ -4321,6 +4673,18 @@
           "read": "2026-12-26"
         },
         "c:ARG": {
+          "as": "of:c:CYP",
+          "note": "Does not recognize Northern Cyprus.",
+          "sources": [
+            {
+              "title": "Which countries recognize Northern Cyprus, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/northern-cyprus-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
           "as": "of:c:CYP",
           "note": "Does not recognize Northern Cyprus.",
           "sources": [
@@ -4608,6 +4972,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:CYP",
+          "note": "Does not recognize Northern Cyprus.",
+          "sources": [
+            {
+              "title": "Which countries recognize Northern Cyprus, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/northern-cyprus-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "of:c:CYP",
           "note": "Does not recognize Northern Cyprus.",
@@ -4698,6 +5074,18 @@
           "read": "2026-12-26"
         },
         "c:SSD": {
+          "as": "of:c:CYP",
+          "note": "Does not recognize Northern Cyprus.",
+          "sources": [
+            {
+              "title": "Which countries recognize Northern Cyprus, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/northern-cyprus-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:CYP",
           "note": "Does not recognize Northern Cyprus.",
           "sources": [
@@ -4914,6 +5302,23 @@
               "title": "Written answer by the Minister of Foreign Affairs, stortinget.no",
               "url": "https://www.stortinget.no/no/Saker-og-publikasjoner/Sporsmal/Skriftlige-sporsmal-og-svar/Skriftlig-sporsmal/?qnid=30778",
               "date": "2011-06-23"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/90 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:SYR",
+          "note": "\"There is no change in our position that the Golan Heights are occupied by Israel, as determined by the UN Security Council\" (the foreign ministry, July 2024). Abstained in 2024 on the resolution that calls Israel's laws there null and void.",
+          "sources": [
+            {
+              "title": "Australian government affirms policy on Golan Heights (Arab News)",
+              "url": "https://www.arabnews.com/middle-east/australian-government-affirms-policy-on-golan-heights-after-fm-references-israeli-town-2560111",
+              "date": "2024-07-31"
             },
             {
               "title": "Vote in the General Assembly on resolution 79/90 (A/79/PV.47)",
@@ -5156,6 +5561,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:SYR",
+          "note": "Voted in 2024 for the resolution that calls Israel's laws in the occupied Syrian Golan null and void.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/90 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "of:c:SYR",
           "note": "Voted in 2024 for the resolution that calls Israel's laws in the occupied Syrian Golan null and void.",
@@ -5229,6 +5646,18 @@
           "read": "2026-12-26"
         },
         "c:KOR": {
+          "as": "of:c:SYR",
+          "note": "Voted in 2024 for the resolution that calls Israel's laws in the occupied Syrian Golan null and void.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 79/90 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:SYR",
           "note": "Voted in 2024 for the resolution that calls Israel's laws in the occupied Syrian Golan null and void.",
           "sources": [
@@ -5447,6 +5876,23 @@
               "title": "Vote in the General Assembly on resolution ES-10/23 (A/ES-10/PV.49)",
               "url": "https://docs.un.org/en/A/ES-10/PV.49",
               "date": "2024-05-10"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:PSE",
+          "note": "Recognizes \"the independent and sovereign State of Palestine\" since 21 September 2025. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Australia recognises the state of Palestine, statement by the prime minister",
+              "url": "https://www.globalsecurity.org/military/library/news/2025/09/mil-250921-australia-pm01.htm",
+              "date": "2025-09-21"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
             }
           ],
           "read": "2026-12-26"
@@ -5815,6 +6261,23 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "marked",
+          "note": "Does not recognize Palestine as a state. Voted in 2024 for the resolution on the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Which countries recognize Palestine, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
+              "date": "2026-12"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "of:c:PSE",
           "note": "Recognizes the State of Palestine. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
@@ -5964,6 +6427,23 @@
               "title": "Which countries recognize Palestine, Orbis",
               "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
               "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "of:c:PSE",
+          "note": "Recognizes the State of Palestine. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Which countries recognize Palestine, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
+              "date": "2026-12"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
             }
           ],
           "read": "2026-12-26"
@@ -6235,6 +6715,23 @@
               "title": "Vote in the General Assembly on resolution ES-10/23 (A/ES-10/PV.49)",
               "url": "https://docs.un.org/en/A/ES-10/PV.49",
               "date": "2024-05-10"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:PSE",
+          "note": "Recognizes \"the independent and sovereign State of Palestine\" since 21 September 2025. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Australia recognises the state of Palestine, statement by the prime minister",
+              "url": "https://www.globalsecurity.org/military/library/news/2025/09/mil-250921-australia-pm01.htm",
+              "date": "2025-09-21"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
             }
           ],
           "read": "2026-12-26"
@@ -6604,6 +7101,23 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "marked",
+          "note": "Does not recognize Palestine as a state. Voted in 2024 for the resolution on the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Which countries recognize Palestine, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
+              "date": "2026-12"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "of:c:PSE",
           "note": "Recognizes the State of Palestine. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
@@ -6753,6 +7267,23 @@
               "title": "Which countries recognize Palestine, Orbis",
               "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
               "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "of:c:PSE",
+          "note": "Recognizes the State of Palestine. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Which countries recognize Palestine, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
+              "date": "2026-12"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
             }
           ],
           "read": "2026-12-26"
@@ -7028,6 +7559,23 @@
               "title": "Vote in the General Assembly on resolution ES-10/23 (A/ES-10/PV.49)",
               "url": "https://docs.un.org/en/A/ES-10/PV.49",
               "date": "2024-05-10"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:PSE",
+          "note": "Recognizes \"the independent and sovereign State of Palestine\" since 21 September 2025. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Australia recognises the state of Palestine, statement by the prime minister",
+              "url": "https://www.globalsecurity.org/military/library/news/2025/09/mil-250921-australia-pm01.htm",
+              "date": "2025-09-21"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
             }
           ],
           "read": "2026-12-26"
@@ -7392,6 +7940,23 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "marked",
+          "note": "Does not recognize Palestine as a state. Voted in 2024 for the resolution on the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Which countries recognize Palestine, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
+              "date": "2026-12"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "of:c:PSE",
           "note": "Recognizes the State of Palestine. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
@@ -7541,6 +8106,23 @@
               "title": "Which countries recognize Palestine, Orbis",
               "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
               "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "of:c:PSE",
+          "note": "Recognizes the State of Palestine. Voted in 2024 for the resolution on Israel's settlements in the Palestinian territory occupied since 1967, with East Jerusalem.",
+          "sources": [
+            {
+              "title": "Which countries recognize Palestine, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/palestine-recognition",
+              "date": "2026-12"
+            },
+            {
+              "title": "Vote in the General Assembly on resolution 79/91 (A/79/PV.47)",
+              "url": "https://docs.un.org/en/A/79/PV.47",
+              "date": "2024-12-04"
             }
           ],
           "read": "2026-12-26"
@@ -7801,6 +8383,22 @@
             {
               "title": "Sahara Policy Index, Argentina",
               "url": "https://saharapolicyindex.com/en/pays/argentine-ar"
+            },
+            {
+              "title": "Which countries recognize Western Sahara, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/western-sahara-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "marked",
+          "note": "Calls it a non-self-governing territory.",
+          "sources": [
+            {
+              "title": "Sahara Policy Index, Australia",
+              "url": "https://saharapolicyindex.com/en/pays/australie-au"
             },
             {
               "title": "Which countries recognize Western Sahara, Orbis",
@@ -8134,6 +8732,22 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "marked",
+          "note": "Supports the UN's process and has recognized no sovereignty over the area.",
+          "sources": [
+            {
+              "title": "Sahara Policy Index, New Zealand",
+              "url": "https://saharapolicyindex.com/en/pays/nouvelle-zelande-nz"
+            },
+            {
+              "title": "Which countries recognize Western Sahara, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/western-sahara-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "marked",
           "note": "Abstained in the Security Council in October 2025; supports self-determination under the UN.",
@@ -8283,6 +8897,22 @@
             {
               "title": "Sahara Policy Index, South Sudan",
               "url": "https://saharapolicyindex.com/en/pays/soudan-du-sud-ss"
+            },
+            {
+              "title": "Which countries recognize Western Sahara, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/western-sahara-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "marked",
+          "note": "Calls Morocco's autonomy plan \"the most serious, realistic and credible basis\" (April 2022); has recognized neither Morocco's sovereignty nor the Sahrawi republic.",
+          "sources": [
+            {
+              "title": "Sahara Policy Index, Spain",
+              "url": "https://saharapolicyindex.com/en/pays/espagne-es"
             },
             {
               "title": "Which countries recognize Western Sahara, Orbis",
@@ -8518,6 +9148,22 @@
             {
               "title": "Sahara Policy Index, Argentina",
               "url": "https://saharapolicyindex.com/en/pays/argentine-ar"
+            },
+            {
+              "title": "Which countries recognize Western Sahara, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/western-sahara-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "marked",
+          "note": "Calls it a non-self-governing territory.",
+          "sources": [
+            {
+              "title": "Sahara Policy Index, Australia",
+              "url": "https://saharapolicyindex.com/en/pays/australie-au"
             },
             {
               "title": "Which countries recognize Western Sahara, Orbis",
@@ -8851,6 +9497,22 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "marked",
+          "note": "Supports the UN's process and has recognized no sovereignty over the area.",
+          "sources": [
+            {
+              "title": "Sahara Policy Index, New Zealand",
+              "url": "https://saharapolicyindex.com/en/pays/nouvelle-zelande-nz"
+            },
+            {
+              "title": "Which countries recognize Western Sahara, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/western-sahara-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "marked",
           "note": "Abstained in the Security Council in October 2025; supports self-determination under the UN.",
@@ -9000,6 +9662,22 @@
             {
               "title": "Sahara Policy Index, South Sudan",
               "url": "https://saharapolicyindex.com/en/pays/soudan-du-sud-ss"
+            },
+            {
+              "title": "Which countries recognize Western Sahara, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/western-sahara-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "marked",
+          "note": "Calls Morocco's autonomy plan \"the most serious, realistic and credible basis\" (April 2022); has recognized neither Morocco's sovereignty nor the Sahrawi republic.",
+          "sources": [
+            {
+              "title": "Sahara Policy Index, Spain",
+              "url": "https://saharapolicyindex.com/en/pays/espagne-es"
             },
             {
               "title": "Which countries recognize Western Sahara, Orbis",
@@ -9212,6 +9890,18 @@
           "read": "2026-12-26"
         },
         "c:ARG": {
+          "as": "of:c:SOM",
+          "note": "Does not recognize Somaliland.",
+          "sources": [
+            {
+              "title": "Which countries recognize Somaliland, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/somaliland-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
           "as": "of:c:SOM",
           "note": "Does not recognize Somaliland.",
           "sources": [
@@ -9504,6 +10194,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:NZL": {
+          "as": "of:c:SOM",
+          "note": "Does not recognize Somaliland.",
+          "sources": [
+            {
+              "title": "Which countries recognize Somaliland, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/somaliland-recognition",
+              "date": "2026-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:PAK": {
           "as": "of:c:SOM",
           "note": "One of the 22 foreign ministers who in January 2026 supported the territorial integrity of Somalia and rejected Israel's recognition of Somaliland.",
@@ -9620,6 +10322,18 @@
               "title": "African Union, Assembly declaration 2(XXXIX) on Somalia",
               "url": "https://au.int/sites/default/files/decisions/46188-Assembly_Decisions_31_March_E.pdf",
               "date": "2026-02-15"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "of:c:SOM",
+          "note": "Does not recognize Somaliland.",
+          "sources": [
+            {
+              "title": "Which countries recognize Somaliland, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/somaliland-recognition",
+              "date": "2026-12"
             }
           ],
           "read": "2026-12-26"
@@ -9958,6 +10672,18 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:KEN",
+          "note": "The government's own maps are to have it \"as part of Kenyan territory\", for Kenya's control in fact, with a note that it is disputed.",
+          "sources": [
+            {
+              "title": "South Sudan, toponymic factfile, Permanent Committee on Geographical Names, GOV.UK",
+              "url": "https://assets.publishing.service.gov.uk/media/671267b5b40d67191077b398/South_Sudan_Toponymic_Factfile.pdf",
+              "date": "2024"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": ["c:KEN"],
@@ -10053,6 +10779,18 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:SDN",
+          "note": "The government holds that the 22nd parallel is the international boundary; where a colour is needed, the triangle has Sudan's.",
+          "sources": [
+            {
+              "title": "Sudan, toponymic factfile, Permanent Committee on Geographical Names, GOV.UK",
+              "url": "https://assets.publishing.service.gov.uk/media/671267bfb40d67191077b399/Sudan_Toponymic_Factfile.pdf",
+              "date": "2024"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": ["c:EGY"],
@@ -10135,6 +10873,18 @@
             {
               "title": "Hala'ib Triangle Dispute, GlobalSecurity",
               "url": "https://www.globalsecurity.org/military/world//war//eg-sd-halaib.htm"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:EGY",
+          "note": "The government holds that the 22nd parallel is the international boundary; where a colour is needed, the area has Egypt's.",
+          "sources": [
+            {
+              "title": "Sudan, toponymic factfile, Permanent Committee on Geographical Names, GOV.UK",
+              "url": "https://assets.publishing.service.gov.uk/media/671267bfb40d67191077b399/Sudan_Toponymic_Factfile.pdf",
+              "date": "2024"
             }
           ],
           "read": "2026-12-26"
@@ -12437,6 +13187,27 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "marked",
+          "note": "Australia recognizes the People's Republic as the only lawful government of China and since 1972 \"acknowledges\", but does not recognize, its position that Taiwan is a province of it. It does not recognize Taiwan as a state either. The foreign ministry's own page could not be opened.",
+          "sources": [
+            {
+              "title": "Where One Nation's foreign policy stands on Taiwan (ABC News)",
+              "url": "https://www.abc.net.au/news/2026-06-21/one-nation-foreign-policy-revealed/106822090",
+              "date": "2026-06-21"
+            },
+            {
+              "title": "Maybe China Hasn't Given Up on Economic Coercion in Australia (The Diplomat)",
+              "url": "https://thediplomat.com/2026/01/maybe-china-hasnt-given-up-on-economic-coercion-in-australia/",
+              "date": "2026-01"
+            },
+            {
+              "title": "Australia-Taiwan relations, quoting the communiqué of 1972 (United States Studies Centre)",
+              "url": "https://www.ussc.edu.au/australia-taiwan-relations-policy-options-and-priorities-for-engagement"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BLZ": {
           "as": "own",
           "note": "Belize recognizes the Republic of China (Taiwan) as a state.",
@@ -12587,6 +13358,23 @@
               "title": "Beijing Declaration of China and the African states, Ministry of Foreign Affairs of China",
               "url": "https://www.mfa.gov.cn/eng/xw/zyxw/202409/t20240905_11485993.html",
               "date": "2024-09-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "marked",
+          "note": "The foreign ministry said in 2026 that the country's policy acknowledges China's view that Taiwan is an inalienable part of it, and that this \"does not mean New Zealand accepts that position\", as the newspaper gives it. New Zealand does not recognize Taiwan as a state.",
+          "sources": [
+            {
+              "title": "China sanctions four New Zealand MPs who visited Taiwan (NZ Herald)",
+              "url": "https://www.nzherald.co.nz/nz/politics/china-sanctions-four-new-zealand-mps-who-visited-taiwan-in-political-first/premium/L6DCJWWWZVHTZCFIVT5AU6XHL4/",
+              "date": "2026"
+            },
+            {
+              "title": "Which countries recognize Taiwan, Orbis",
+              "url": "https://learnorbis.com/world/un-votes/taiwan-recognition",
+              "date": "2026-12"
             }
           ],
           "read": "2026-12-26"
@@ -13012,6 +13800,23 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "marked",
+          "note": "Australia takes no side in the disputes over sovereignty in the South China Sea. In 2020 it told the UN that it does not accept that China's claims to the Paracel and Spratly Islands are \"widely recognized\".",
+          "sources": [
+            {
+              "title": "Australia's note to the United Nations, No. 20/026",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/mys_12_12_2019/2020_07_23_AUS_NV_UN_001_OLA-2020-00373.pdf",
+              "date": "2020-07-23"
+            },
+            {
+              "title": "Why we're dipping our toe into the lawfare of the South China Sea (The Canberra Times)",
+              "url": "https://www.canberratimes.com.au/story/6852643/why-were-dipping-our-toe-into-the-lawfare-of-the-south-china-sea/",
+              "date": "2020"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:CHN": {
           "as": "of:c:CHN",
           "note": "\"Xisha Qundao is China's inherent territory, over which there is no dispute.\"",
@@ -13032,6 +13837,23 @@
               "title": "Written answer by the government, Senate, on China's territorial claims",
               "url": "https://www.senat.fr/questions/base/2023/qSEQ230908443.html",
               "date": "2023-11-02"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "marked",
+          "note": "New Zealand \"does not take a position on competing claims of territorial sovereignty in the South China Sea\" (its note to the UN in 2021; the foreign ministry said the same in 2025).",
+          "sources": [
+            {
+              "title": "NZ wades into South China Sea dispute (Newsroom)",
+              "url": "https://newsroom.co.nz/2021/08/15/nz-wades-into-south-china-sea-dispute/",
+              "date": "2021-08-15"
+            },
+            {
+              "title": "China asked New Zealand film festival not to screen West PH Sea documentary (Rappler)",
+              "url": "https://www.rappler.com/entertainment/movies/china-request-new-zealand-festival-drop-west-philippine-sea-documentary/",
+              "date": "2025"
             }
           ],
           "read": "2026-12-26"
@@ -13138,6 +13960,23 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "marked",
+          "note": "Australia takes no side in the disputes over sovereignty in the South China Sea. In 2020 it told the UN that it does not accept that China's claims to the Paracel and Spratly Islands are \"widely recognized\".",
+          "sources": [
+            {
+              "title": "Australia's note to the United Nations, No. 20/026",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/mys_12_12_2019/2020_07_23_AUS_NV_UN_001_OLA-2020-00373.pdf",
+              "date": "2020-07-23"
+            },
+            {
+              "title": "Why we're dipping our toe into the lawfare of the South China Sea (The Canberra Times)",
+              "url": "https://www.canberratimes.com.au/story/6852643/why-were-dipping-our-toe-into-the-lawfare-of-the-south-china-sea/",
+              "date": "2020"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BRN": {
           "as": "marked",
           "note": "Brunei claims the sea around one reef in the south and no islands. In the UN's set the group is unsettled.",
@@ -13185,6 +14024,23 @@
               "title": "Joint statement of Malaysia and China",
               "url": "https://be.china-embassy.gov.cn/eng/zxxx/202504/t20250417_11595814.htm",
               "date": "2025-04-17"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "marked",
+          "note": "New Zealand \"does not take a position on competing claims of territorial sovereignty in the South China Sea\" (its note to the UN in 2021; the foreign ministry said the same in 2025).",
+          "sources": [
+            {
+              "title": "NZ wades into South China Sea dispute (Newsroom)",
+              "url": "https://newsroom.co.nz/2021/08/15/nz-wades-into-south-china-sea-dispute/",
+              "date": "2021-08-15"
+            },
+            {
+              "title": "China asked New Zealand film festival not to screen West PH Sea documentary (Rappler)",
+              "url": "https://www.rappler.com/entertainment/movies/china-request-new-zealand-festival-drop-west-philippine-sea-documentary/",
+              "date": "2025"
             }
           ],
           "read": "2026-12-26"
@@ -13309,6 +14165,23 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "marked",
+          "note": "Australia takes no side in the disputes over sovereignty in the South China Sea. In 2020 it told the UN that it does not accept that China's claims to the Paracel and Spratly Islands are \"widely recognized\".",
+          "sources": [
+            {
+              "title": "Australia's note to the United Nations, No. 20/026",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/mys_12_12_2019/2020_07_23_AUS_NV_UN_001_OLA-2020-00373.pdf",
+              "date": "2020-07-23"
+            },
+            {
+              "title": "Why we're dipping our toe into the lawfare of the South China Sea (The Canberra Times)",
+              "url": "https://www.canberratimes.com.au/story/6852643/why-were-dipping-our-toe-into-the-lawfare-of-the-south-china-sea/",
+              "date": "2020"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:CHN": {
           "as": "of:c:CHN",
           "note": "\"Huangyan Dao is China's inherent territory. China has indisputable sovereignty over it.\"",
@@ -13329,6 +14202,23 @@
               "title": "Written answer by the government, Senate, on China's territorial claims",
               "url": "https://www.senat.fr/questions/base/2023/qSEQ230908443.html",
               "date": "2023-11-02"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "marked",
+          "note": "New Zealand \"does not take a position on competing claims of territorial sovereignty in the South China Sea\" (its note to the UN in 2021; the foreign ministry said the same in 2025).",
+          "sources": [
+            {
+              "title": "NZ wades into South China Sea dispute (Newsroom)",
+              "url": "https://newsroom.co.nz/2021/08/15/nz-wades-into-south-china-sea-dispute/",
+              "date": "2021-08-15"
+            },
+            {
+              "title": "China asked New Zealand film festival not to screen West PH Sea documentary (Rappler)",
+              "url": "https://www.rappler.com/entertainment/movies/china-request-new-zealand-festival-drop-west-philippine-sea-documentary/",
+              "date": "2025"
             }
           ],
           "read": "2026-12-26"
@@ -13762,6 +14652,18 @@
           ],
           "read": "2026-12-26"
         },
+        "c:AUS": {
+          "as": "of:c:COM",
+          "note": "Voted in 1994, the last time there was a vote, for the resolution that reaffirms the sovereignty of the Comoros over the island.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 49/18 (A/49/PV.69)",
+              "url": "https://docs.un.org/en/A/49/PV.69",
+              "date": "1994-11-28"
+            }
+          ],
+          "read": "2026-12-26"
+        },
         "c:BRN": {
           "as": "of:c:COM",
           "note": "Voted in 1994, the last time there was a vote, for the resolution that reaffirms the sovereignty of the Comoros over the island.",
@@ -13917,6 +14819,18 @@
           "read": "2026-12-26"
         },
         "c:NPL": {
+          "as": "of:c:COM",
+          "note": "Voted in 1994, the last time there was a vote, for the resolution that reaffirms the sovereignty of the Comoros over the island.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 49/18 (A/49/PV.69)",
+              "url": "https://docs.un.org/en/A/49/PV.69",
+              "date": "1994-11-28"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
           "as": "of:c:COM",
           "note": "Voted in 1994, the last time there was a vote, for the resolution that reaffirms the sovereignty of the Comoros over the island.",
           "sources": [
@@ -14335,6 +15249,18 @@
           "read": "2026-12-26"
         },
         "c:SSD": {
+          "as": "of:c:MUS",
+          "note": "Voted in 2019 for the resolution that calls the archipelago an integral part of Mauritius.",
+          "sources": [
+            {
+              "title": "Vote in the General Assembly on resolution 73/295 (A/73/PV.83)",
+              "url": "https://docs.un.org/en/A/73/PV.83",
+              "date": "2019-05-22"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
           "as": "of:c:MUS",
           "note": "Voted in 2019 for the resolution that calls the archipelago an integral part of Mauritius.",
           "sources": [
@@ -15394,6 +16320,187 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:MYS",
+          "note": "No statement found. The Commission's map data has the area in Malaysia.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:MYS",
+          "note": "No statement found. The State Department's boundary data has the area in Malaysia, without a mark.",
+          "sources": [
+            {
+              "title": "Large Scale International Boundaries 11.4, US Department of State",
+              "url": "https://data.geodata.state.gov/waf/iso/lsib.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:MYS",
+          "note": "The Ministry of Foreign Affairs gives its travel advice for Sabah under Malaysia, and the embassy in Kuala Lumpur has an honorary consulate there. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Utenriksdepartementet endrer reiseadvarselen for Malaysia, regjeringen.no",
+              "url": "https://www.regjeringen.no/no/aktuelt/utenriksdepartementet-endrer-reiseadvarselen-for-malaysia/id3196159/",
+              "date": "2026-12-07"
+            },
+            {
+              "title": "Om ambassaden, Norway in Malaysia",
+              "url": "https://www.norway.no/en/malaysia/for-nordmenn/om-ambassaden/"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:MYS",
+          "note": "Has an honorary consul in Kota Kinabalu, accredited by Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:BRN": {
+          "as": "of:c:MYS",
+          "note": "Has a consulate in Kota Kinabalu under its embassy in Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:CHN": {
+          "as": "of:c:MYS",
+          "note": "Has a consulate in Kota Kinabalu under its embassy in Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:MYS",
+          "note": "Has an honorary consul in Kota Kinabalu, accredited by Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:JPN": {
+          "as": "of:c:MYS",
+          "note": "Has a consulate in Kota Kinabalu under its embassy in Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:MYS": {
+          "as": "of:c:MYS",
+          "note": "\"Sabah's status is settled: it is an integral part of Malaysia\" (the foreign ministry, December 2026).",
+          "sources": [
+            {
+              "title": "Malaysia rejects Manila's Sabah claim, says status \"is settled\" (ASTIG)",
+              "url": "https://astig.ph/malaysia-rejects-philippines-sabah-claim-wisma-putra-2026/",
+              "date": "2026-12-25"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:PHL": {
+          "as": "of:c:PHL",
+          "note": "\"It has never relinquished its claim over such areas of North Borneo (Sabah) as an integral part of the Philippines\" (the foreign ministry, 23 December 2026).",
+          "sources": [
+            {
+              "title": "Manila reaffirms Sabah claim and vows aid for 7 Filipinos sentenced there (ASTIG)",
+              "url": "https://astig.ph/philippines-reaffirms-sabah-claim-aid-7-filipinos-sentenced-2026/",
+              "date": "2026-12-23"
+            },
+            {
+              "title": "DFA reasserts Philippines' claim over Sabah (Philippine News Agency)",
+              "url": "https://www.globalsecurity.org/military/library/news/2026/02/mil-260220-pna03.htm",
+              "date": "2026-02-20"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:MYS",
+          "note": "Has an honorary consul in Kota Kinabalu, accredited by Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:KOR": {
+          "as": "of:c:MYS",
+          "note": "Has a consulate in Kota Kinabalu under its embassy in Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "of:c:MYS",
+          "note": "Has an honorary consul in Kota Kinabalu, accredited by Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:MYS",
+          "note": "The Foreign Office's travel advice has Sabah in Malaysia. No statement on the dispute itself was found.",
+          "sources": [
+            {
+              "title": "Malaysia travel advice: regional risks, GOV.UK",
+              "url": "https://www.gov.uk/foreign-travel-advice/malaysia/regional-risks"
+            },
+            {
+              "title": "Foreign Consulates & Embassies in Kota Kinabalu, from the lists of Malaysia's foreign ministry and of the states (Sabah Guide)",
+              "url": "https://sabahguide.com/essentials/consulates/",
+              "date": "2026-12-24"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": ["c:MYS"],
@@ -15434,6 +16541,59 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:IND",
+          "note": "No statement found. The Commission's map data has the area in India.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:IND",
+          "note": "No statement found. The State Department's boundary data has the area in India, without a mark.",
+          "sources": [
+            {
+              "title": "Large Scale International Boundaries 11.4, US Department of State",
+              "url": "https://data.geodata.state.gov/waf/iso/lsib.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:IND": {
+          "as": "of:c:IND",
+          "note": "India calls Pakistan's map \"untenable claims to territories in the Indian State of Gujarat\" (2020).",
+          "sources": [
+            {
+              "title": "India rejects Pakistan's new political map (Deccan Chronicle)",
+              "url": "https://www.deccanchronicle.com/nation/politics/040820/india-rejects-pakistans-new-political-map.html",
+              "date": "2020-08-04"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:PAK": {
+          "as": "of:c:PAK",
+          "note": "On Pakistan's official map as Pakistani, with Manavadar. \"India's illegal occupation of it is a violation of the United Nations Charter\" (the foreign ministry, 2024).",
+          "sources": [
+            {
+              "title": "Political map of Pakistan, Survey of Pakistan",
+              "url": "https://nca.edu.pk/notice/political-map-pakistan.pdf",
+              "date": "2020"
+            },
+            {
+              "title": "Pakistan considers Junagadh issue as unfinished agenda (Daily Times)",
+              "url": "https://dailytimes.com.pk/1224062/pakistan-considers-junagadh-issue-as-unfinished-agenda-like-iiojk-fo/",
+              "date": "2024"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": ["c:IND"],
@@ -15470,6 +16630,64 @@
             {
               "title": "United Nations Geospatial, Clear Map, areas by status",
               "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ESP",
+          "note": "\"Ceuta and Melilla are EU territory and part of the bloc's external borders\" (the Commission's spokesperson, October 2026).",
+          "sources": [
+            {
+              "title": "EU says Moroccan warships' entry into Ceuta waters is a matter for Spain and Morocco (Hespress)",
+              "url": "https://en.hespress.com/147351-eu-says-moroccan-warships-entry-into-ceuta-waters-is-a-matter-for-spain-and-morocco.html",
+              "date": "2026-10"
+            },
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ESP",
+          "note": "The State Department supported Spain's sovereignty over the two towns in August 2026, after a committee of Congress had written that they lie in Moroccan territory.",
+          "sources": [
+            {
+              "title": "US reaffirms Spain's sovereignty over Ceuta, Melilla (Hespress)",
+              "url": "https://en.hespress.com/143499-us-reaffirms-spains-sovereignty-over-ceuta-melilla-distances-itself-from-congressional-report.html",
+              "date": "2026-08-09"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:MAR": {
+          "as": "of:c:MAR",
+          "note": "Morocco has regarded the two towns as occupied since it became independent in 1956. Its minister of justice spoke of Morocco's sovereignty over them in August 2026 and wants talks with Spain.",
+          "sources": [
+            {
+              "title": "Ouahbi reiterates Morocco's historical, geographical rights over Ceuta and Melilla (Hespress)",
+              "url": "https://en.hespress.com/144208-ouahbi-reiterates-moroccos-historical-geographical-rights-over-ceuta-and-melilla.html",
+              "date": "2026-08"
+            },
+            {
+              "title": "Spain rejects any discussion with Morocco over Ceuta and Melilla sovereignty (Assahifa)",
+              "url": "https://en.assahifa.com/africa/spain-morocco-ceuta-melilla/",
+              "date": "2026-08"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ESP": {
+          "as": "of:c:ESP",
+          "note": "Spain sees both towns as integral parts of its territory and rejects any talk about their status (August 2026).",
+          "sources": [
+            {
+              "title": "Spain rejects any discussion with Morocco over Ceuta and Melilla sovereignty (Assahifa)",
+              "url": "https://en.assahifa.com/africa/spain-morocco-ceuta-melilla/",
+              "date": "2026-08"
             }
           ],
           "read": "2026-12-26"
@@ -15578,6 +16796,81 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:SDN",
+          "note": "No statement found. The Commission's map data has the area in Sudan.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:SSD",
+          "note": "The State Department's boundary data has the line of 1956 as the international boundary, which leaves the area in South Sudan.",
+          "sources": [
+            {
+              "title": "Large Scale International Boundaries 11.4, US Department of State",
+              "url": "https://data.geodata.state.gov/waf/iso/lsib.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:SSD": {
+          "as": "of:c:SSD",
+          "note": "South Sudan claims it as part of Raja County, by the administrative line of 1956. A vice president named it as South Sudanese in August 2026.",
+          "sources": [
+            {
+              "title": "Kafia Kingi conference ends with calls for peaceful coexistence (Radio Tamazuj)",
+              "url": "https://www.radiotamazuj.org/en/news/article/kafia-kingi-conference-ends-with-calls-for-peaceful-coexistence",
+              "date": "2026-10-02"
+            },
+            {
+              "title": "South Sudan Vice President Challenges Kenya's Claim Over Ilemi Triangle (Kenyans.co.ke)",
+              "url": "https://www.kenyans.co.ke/news/126635-south-sudan-vice-president-challenges-kenyas-claim-over-ilemi-triangle",
+              "date": "2026-08"
+            },
+            {
+              "title": "South Sudan, toponymic factfile, Permanent Committee on Geographical Names, GOV.UK",
+              "url": "https://assets.publishing.service.gov.uk/media/671267b5b40d67191077b398/South_Sudan_Toponymic_Factfile.pdf",
+              "date": "2024"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:SDN": {
+          "as": "of:c:SDN",
+          "note": "Sudan governs it as part of South Darfur and claims it by a transfer of administrative areas in the 1960s.",
+          "sources": [
+            {
+              "title": "Kafia Kingi conference ends with calls for peaceful coexistence (Radio Tamazuj)",
+              "url": "https://www.radiotamazuj.org/en/news/article/kafia-kingi-conference-ends-with-calls-for-peaceful-coexistence",
+              "date": "2026-10-02"
+            },
+            {
+              "title": "South Sudan, toponymic factfile, Permanent Committee on Geographical Names, GOV.UK",
+              "url": "https://assets.publishing.service.gov.uk/media/671267b5b40d67191077b398/South_Sudan_Toponymic_Factfile.pdf",
+              "date": "2024"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:SSD",
+          "note": "The government advises \"that the South Sudanese claim be considered as de jure\" and that the area \"be shaded as part of South Sudan\", with a note that it is under Sudanese control.",
+          "sources": [
+            {
+              "title": "South Sudan, toponymic factfile, Permanent Committee on Geographical Names, GOV.UK",
+              "url": "https://assets.publishing.service.gov.uk/media/671267b5b40d67191077b398/South_Sudan_Toponymic_Factfile.pdf",
+              "date": "2024"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": ["c:SDN"],
@@ -15626,6 +16919,152 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:NOR",
+          "note": "A Norwegian dependency by Norwegian law. Norway holds to its claim, which rests while the Antarctic Treaty is in force.",
+          "sources": [
+            {
+              "title": "Bilandsloven (Act of 27 February 1930), § 1, Lovdata",
+              "url": "https://lovdata.no/dokument/NL/lov/1930-02-27-3"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by the United Kingdom's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": [],
@@ -15670,6 +17109,152 @@
             {
               "title": "United Nations Geospatial, Clear Map, areas by status",
               "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:NOR",
+          "note": "A Norwegian dependency by Norwegian law. Norway holds to its claim, which rests while the Antarctic Treaty is in force.",
+          "sources": [
+            {
+              "title": "Bilandsloven (Act of 27 February 1930), § 1, Lovdata",
+              "url": "https://lovdata.no/dokument/NL/lov/1930-02-27-3"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:NOR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by the United Kingdom's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
             }
           ],
           "read": "2026-12-26"
@@ -15723,6 +17308,143 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:AUS",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Norway's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:AUS",
+          "note": "Australia claims the area and exercises sovereign rights there by its own law.",
+          "sources": [
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:AUS",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:AUS",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:AUS",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by the United Kingdom's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": [],
@@ -15767,6 +17489,147 @@
             {
               "title": "United Nations Geospatial, Clear Map, areas by status",
               "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:FRA",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Norway's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:FRA",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:FRA",
+          "note": "A district of the French Southern and Antarctic Lands. France calls it the French claim, which the treaty has frozen.",
+          "sources": [
+            {
+              "title": "La terre Adélie, administration of the French Southern and Antarctic Lands",
+              "url": "https://taaf.fr/collectivites/presentation-des-territoires/la-terre-adelie/"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:FRA",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:FRA",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by the United Kingdom's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
             }
           ],
           "read": "2026-12-26"
@@ -15820,6 +17683,147 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:NZL",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Norway's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:NZL",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:NZL",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:NZL",
+          "note": "New Zealand has \"maintained a right of sovereignty over the Ross Dependency\" since 1923.",
+          "sources": [
+            {
+              "title": "Antarctica and the Southern Ocean, Ministry of Foreign Affairs and Trade",
+              "url": "https://www.mfat.govt.nz/en/environment/antarctica-and-the-southern-ocean"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:NZL",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by the United Kingdom's own government about this claim alone was opened.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": [],
@@ -15863,6 +17867,147 @@
             {
               "title": "United Nations Geospatial, Clear Map, areas by status",
               "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Norway's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:GBR",
+          "note": "A part of the British Antarctic Territory, 20° to 80° west. The claim is held in abeyance under the Antarctic Treaty.",
+          "sources": [
+            {
+              "title": "British Antarctic Territory, GOV.UK",
+              "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
             }
           ],
           "read": "2026-12-26"
@@ -15913,6 +18058,180 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Norway's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ARG": {
+          "as": "of:c:ARG",
+          "note": "A part of the Argentine Antarctic Sector, 25° to 74° west.",
+          "sources": [
+            {
+              "title": "Argentina's note to the Commission on the Limits of the Continental Shelf, ENAUN 899/2022",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/chl_89_2022/20221101ArgNvUn001Eng.pdf",
+              "date": "2022-11-01"
+            },
+            {
+              "title": "Reivindicación de soberanía argentina en la Antártida (AIDCA)",
+              "url": "https://aidca.org/ridca-antartida-argentina-reivindicacion-de-soberania-argentina-en-la-antartida-cortes/"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:CHL": {
+          "as": "of:c:ARG",
+          "note": "Chile and Argentina have recognized each other's rights in Antarctica since 1947 and 1948. A journal of the Chilean navy writes that Chile recognizes the part from 25° to 53° west as Argentine.",
+          "sources": [
+            {
+              "title": "Antártica de Chile, Revista de Marina",
+              "url": "https://revistamarina.cl/revistas/2019/1/jternicienn.pdf",
+              "date": "2019"
+            },
+            {
+              "title": "Argentina's note to the Commission on the Limits of the Continental Shelf, ENAUN 899/2022",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/chl_89_2022/20221101ArgNvUn001Eng.pdf",
+              "date": "2022-11-01"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:GBR",
+          "note": "A part of the British Antarctic Territory, 20° to 80° west. The claim is held in abeyance under the Antarctic Treaty.",
+          "sources": [
+            {
+              "title": "British Antarctic Territory, GOV.UK",
+              "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": [],
@@ -15957,6 +18276,175 @@
             {
               "title": "United Nations Geospatial, Clear Map, areas by status",
               "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Norway's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ARG": {
+          "as": "of:c:ARG",
+          "note": "A part of the Argentine Antarctic Sector, 25° to 74° west.",
+          "sources": [
+            {
+              "title": "Argentina's note to the Commission on the Limits of the Continental Shelf, ENAUN 899/2022",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/chl_89_2022/20221101ArgNvUn001Eng.pdf",
+              "date": "2022-11-01"
+            },
+            {
+              "title": "Reivindicación de soberanía argentina en la Antártida (AIDCA)",
+              "url": "https://aidca.org/ridca-antartida-argentina-reivindicacion-de-soberania-argentina-en-la-antartida-cortes/"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:CHL": {
+          "as": "of:c:CHL",
+          "note": "A part of the Chilean Antarctic Territory by Chilean law, 53° to 90° west.",
+          "sources": [
+            {
+              "title": "Ley 21.255, Estatuto Chileno Antártico, Article 2",
+              "url": "https://faolex.fao.org/docs/pdf/chi198435.pdf",
+              "date": "2020-09-17"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:GBR",
+          "note": "A part of the British Antarctic Territory, 20° to 80° west. The claim is held in abeyance under the Antarctic Treaty.",
+          "sources": [
+            {
+              "title": "British Antarctic Territory, GOV.UK",
+              "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
             }
           ],
           "read": "2026-12-26"
@@ -16012,6 +18500,175 @@
             }
           ],
           "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NOR": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Norway's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ARG": {
+          "as": "of:c:CHL",
+          "note": "Argentina and Chile have \"recognized each other's sovereign status in the Antarctic territory\", with the border still to be drawn. Argentina rejects Chile's claim only east of 74° west.",
+          "sources": [
+            {
+              "title": "Argentina's note to the Commission on the Limits of the Continental Shelf, ENAUN 899/2022",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/chl_89_2022/20221101ArgNvUn001Eng.pdf",
+              "date": "2022-11-01"
+            },
+            {
+              "title": "Reivindicación de soberanía argentina en la Antártida (AIDCA)",
+              "url": "https://aidca.org/ridca-antartida-argentina-reivindicacion-de-soberania-argentina-en-la-antartida-cortes/"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:AUS": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by Australia's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+              "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:CHL": {
+          "as": "of:c:CHL",
+          "note": "A part of the Chilean Antarctic Territory by Chilean law, 53° to 90° west.",
+          "sources": [
+            {
+              "title": "Ley 21.255, Estatuto Chileno Antártico, Article 2",
+              "url": "https://faolex.fao.org/docs/pdf/chi198435.pdf",
+              "date": "2020-09-17"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:FRA": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by France's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "Rapport n° 29 on the Protocol to the Antarctic Treaty, Sénat",
+              "url": "https://www.senat.fr/rap/1992-1993/i1992_1993_0029.pdf",
+              "date": "1992"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:NZL": {
+          "as": "of:c:GBR",
+          "note": "Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims in Antarctica. No statement by New Zealand's own government about this claim alone was opened. Argentina and Chile claim parts of the British area too.",
+          "sources": [
+            {
+              "title": "Visste du at syv land har kravområder i Antarktis?, Norsk Polarinstitutt",
+              "url": "https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html",
+              "date": "2011-11-28"
+            },
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:GBR": {
+          "as": "of:c:GBR",
+          "note": "A part of the British Antarctic Territory, 20° to 80° west. The claim is held in abeyance under the Antarctic Treaty.",
+          "sources": [
+            {
+              "title": "British Antarctic Territory, GOV.UK",
+              "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
+            }
+          ],
+          "read": "2026-12-26"
         }
       },
       "controlledBy": [],
@@ -16061,6 +18718,87 @@
             {
               "title": "United Nations Geospatial, Clear Map, areas by status",
               "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "eu": {
+          "as": "of:c:ATA",
+          "note": "No statement found by the EU itself; France's claim is one of the seven. The Commission's map data has Antarctica as one area, with its sovereignty unsettled.",
+          "sources": [
+            {
+              "title": "European Commission (GISCO), Countries 2027: map",
+              "url": "https://gisco-services.ec.europa.eu/distribution/v2/countries/geojson/CNTR_RG_01M_2027_4326.geojson",
+              "date": "2026-12-10"
+            },
+            {
+              "title": "Publications Office of the EU, Countries and territories: Antarctica",
+              "url": "http://publications.europa.eu/resource/authority/country/ATA"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:USA": {
+          "as": "of:c:ATA",
+          "note": "\"The United States and most other countries do not recognize those claims.\"",
+          "sources": [
+            {
+              "title": "Antarctic Region, US Department of State",
+              "url": "https://2021-2025.state.gov/key-topics-office-of-ocean-and-polar-affairs/antarctic/"
+            },
+            {
+              "title": "World Polygons 11.4, US Department of State: note on Antarctica",
+              "url": "https://data.geodata.state.gov/waf/iso/worldpolygons.xml",
+              "date": "2025-02-24"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:ARG": {
+          "as": "of:c:CHL",
+          "note": "Argentina and Chile have \"recognized each other's sovereign status in the Antarctic territory\", with the border still to be drawn. Argentina rejects Chile's claim only east of 74° west.",
+          "sources": [
+            {
+              "title": "Argentina's note to the Commission on the Limits of the Continental Shelf, ENAUN 899/2022",
+              "url": "https://static.un.org/depts/los/clcs_new/submissions_files/chl_89_2022/20221101ArgNvUn001Eng.pdf",
+              "date": "2022-11-01"
+            },
+            {
+              "title": "Reivindicación de soberanía argentina en la Antártida (AIDCA)",
+              "url": "https://aidca.org/ridca-antartida-argentina-reivindicacion-de-soberania-argentina-en-la-antartida-cortes/"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:CHL": {
+          "as": "of:c:CHL",
+          "note": "A part of the Chilean Antarctic Territory by Chilean law, 53° to 90° west.",
+          "sources": [
+            {
+              "title": "Ley 21.255, Estatuto Chileno Antártico, Article 2",
+              "url": "https://faolex.fao.org/docs/pdf/chi198435.pdf",
+              "date": "2020-09-17"
+            }
+          ],
+          "read": "2026-12-26"
+        },
+        "c:RUS": {
+          "as": "of:c:ATA",
+          "note": "Russia recognizes no other state's claim and keeps its own right to make one. The Soviet Union objected to the Norwegian claim of 1939.",
+          "sources": [
+            {
+              "title": "Antarctica: Environmental Protection, Research, and Conservation of Resources, Congressional Research Service 95-476",
+              "url": "https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html",
+              "date": "1995-04-05"
+            },
+            {
+              "title": "The Antarctic Treaty, Secretariat of the Antarctic Treaty",
+              "url": "https://www.ats.aq/e/antarctictreaty.html"
+            },
+            {
+              "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+              "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+              "date": "2015-06-12"
             }
           ],
           "read": "2026-12-26"
