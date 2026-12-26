@@ -42,6 +42,7 @@ import {
 } from "@galatsa/storage";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
+import { sessionAssetStore } from "./assets.ts";
 import { EditorDocument } from "./document.ts";
 import { SAVE_WAIT_MS, type Editor } from "./editor.ts";
 import { loadExtensions, registerEditorMessages } from "./extensions.ts";
@@ -177,7 +178,7 @@ function world() {
     },
   });
   const editors: Editor[] = [];
-  const open = (doc: Y.Doc): Editor => {
+  const open = (doc: Y.Doc, assetStore: AssetStore = store): Editor => {
     const i18n = testI18n();
     const loaded = loadExtensions(i18n, [extension]);
     expect(loaded.problems).toEqual([]);
@@ -185,7 +186,7 @@ function world() {
       doc,
       host: loaded.host,
       i18n,
-      assetStore: store,
+      assetStore,
       exportOptions: { pickTarget: async () => memoryFile("x"), noRenderer: true },
     });
     editors.push(editor);
@@ -418,6 +419,40 @@ describe("what came with the document, or from another user", () => {
     const { elements, assets } = w.inputs[0]!.snapshot;
     expect(elements[id]!.data).toEqual({ view: "two", made: forView("two") });
     expect(Object.keys(assets)).toEqual([assetFor("two")]);
+  });
+});
+
+describe("a file", () => {
+  it("has the asset for what the element is now, and none of those before", async () => {
+    const storage = new DocumentStorage({
+      backend: createMemoryStore().backend(),
+      liveness: memoryLiveness(),
+      channels: null,
+      lifecycle: false,
+      timing: { storeWait: 200, closeWait: 500 },
+    });
+    const session = await storage.create({ title: "Talk" });
+    const editor = w.open(session.doc, sessionAssetStore(session));
+    const id = w.insert(editor, "one");
+    const made: string[] = [];
+    for (const [i, name] of ["one", "two", "three"].entries()) {
+      if (i > 0) w.setView(editor, id, name);
+      await vi.waitFor(() => expect(w.asked).toHaveLength(i + 1));
+      w.asked[i]!.answer();
+      await editor.settled();
+      made.push(stored(editor.doc, id).made!.asset);
+    }
+    editor.undo.undo();
+    await soon();
+    const file = memoryFile("talk.galatsa");
+    expect((await session.saveToFile(file)).ok).toBe(true);
+    const read = await readGalatsaFile(file.bytes!);
+    expect(toSnapshot(read.doc).elements[id]!.data).toMatchObject({
+      view: "two",
+      made: { asset: made[1], for: "two" },
+    });
+    expect([...read.assets.keys()]).toEqual([made[1]]);
+    await session.close();
   });
 });
 

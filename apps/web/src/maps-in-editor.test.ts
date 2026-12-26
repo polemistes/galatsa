@@ -592,6 +592,16 @@ describe("the tool", () => {
     }
   });
 
+  it("writes what it holds also when something else has ended its gesture", async () => {
+    const { editor, map } = await choosing();
+    editor.keyDown(key("ArrowRight"));
+    const held = shown(editor, map).view;
+    // A colour dragged in the properties panel, and let go of.
+    editor.host.commands.beginGesture(editor.environment()).cancel();
+    editor.tools.select("galatsa.select/frame");
+    expect(stored(editor, map).view).toEqual(held);
+  });
+
   it("is put away when the map goes, and refused for a locked one", async () => {
     const { editor, frame, map } = await choosing();
     editor.undo.undo();

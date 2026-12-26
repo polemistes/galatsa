@@ -24,7 +24,8 @@ import {
   type Label,
 } from "@galatsa/extension-api";
 import {
-  frameFillers,
+  elementFacts,
+  isBackground,
   type CommandContext,
   type DrawContext,
   type EditorServices,
@@ -214,6 +215,18 @@ export function isInvisibleFrame(doc: Y.Doc, id: ElementId): boolean {
 }
 
 /**
+ * Whether a frame is all of something in it (`frameFillers`). Asked with every
+ * picture, so of the scene, which has the frame's children at hand.
+ */
+function isFilled(context: CommandContext, frame: ElementId): boolean {
+  return context.services.scene.children(frame).some((id) => {
+    if (!isBackground(context, id)) return false;
+    const { type } = elementFacts(context, id);
+    return context.extensions.elementType(type)?.editing?.fillsFrame !== undefined;
+  });
+}
+
+/**
  * Draws the name of every frame on screen, and the outline of every one that
  * draws nothing; not of one that is all map (`fillsFrame`, docs/adr/0074),
  * where it would look like something on the map.
@@ -225,12 +238,8 @@ export const frameOverlay: OverlayDefinition = {
     const zoom = context.services.camera.get().zoom;
     const px = 1 / zoom;
     const widths = widthsOf(context.doc);
-    const r = new Resolver(yLookup(context.doc));
     for (const { id, box } of shownFrames(context.services, context.doc)) {
-      if (
-        isInvisibleFrame(context.doc, id) &&
-        frameFillers(context, id, r).length === 0
-      ) {
+      if (isInvisibleFrame(context.doc, id) && !isFilled(context, id)) {
         const outline = ctx.createPath();
         outline.rect(box.x, box.y, box.w, box.h);
         ctx.stroke(outline, { color: OUTLINE, width: px, dash: [4 * px, 3 * px] });

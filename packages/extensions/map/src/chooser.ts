@@ -191,7 +191,7 @@ export class Chooser {
       () => this.#tell(),
     );
     mapMaker()
-      .search({ text: "", language: this.#language, limit: 1 })
+      .search({ text: "a", language: this.#language, limit: 1 })
       .catch(() => {});
   }
 
@@ -207,16 +207,6 @@ export class Chooser {
   /** The program chooses the projection. */
   get isAuto(): boolean {
     return this.#look.auto;
-  }
-
-  /** Whether something is held back that `finish` writes. */
-  get isChanged(): boolean {
-    return this.#shown !== null;
-  }
-
-  /** Whether the world can be moved: what does that is loaded. */
-  get isReady(): boolean {
-    return readyKit() !== null;
   }
 
   /** Where the map is, as the document has it; null when it is gone. */
@@ -449,11 +439,11 @@ export class Chooser {
       view,
       ...(this.#place === undefined ? {} : { place: this.#place }),
     };
-    // A gesture that something else ended leaves the view to be written all the same.
-    const outcome =
-      gesture?.active === true
-        ? gesture.commit(MAP_COMMANDS.setView, args)
-        : this.#session.run(MAP_COMMANDS.setView, args);
+    // Something else may have ended the gesture (a colour dragged in a panel);
+    // the view is written all the same. Through a gesture, not the session's
+    // `run`: that does nothing any more once the tool is being put away.
+    const open = gesture?.active === true ? gesture : this.#session.gesture();
+    const outcome = open.commit(MAP_COMMANDS.setView, args);
     if (outcome.ok) this.#stored = view;
     else {
       const { services } = this.#session.environment();
