@@ -34,6 +34,8 @@ export interface MapTheme {
   readonly ranks: { readonly [L in LayerName]?: number };
   /** The countries' colours, where each has its own (`land/by`): by its tint. */
   readonly tints: readonly ColorValue[];
+  /** The colours of the height bands, the lowest first: one for each of BAND_HEIGHTS. */
+  readonly heights: readonly ColorValue[];
 }
 
 const NAMES = { on: true, size: 1, color: "#3f3a46" } as const;
@@ -94,6 +96,16 @@ const ATLAS: MapTheme = {
     "#d6d6b0",
     "#e8d0b8",
     "#c8d8f0",
+  ],
+  heights: [
+    "#e2ebcf",
+    "#eff0cd",
+    "#f4e6b8",
+    "#eed4a2",
+    "#e4c08e",
+    "#d9ad7f",
+    "#d3b09c",
+    "#efeae6",
   ],
 };
 

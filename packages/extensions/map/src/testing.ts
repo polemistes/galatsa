@@ -7,11 +7,13 @@
 import { PlaceSearch } from "./view-panel.ts";
 import { chooserOf } from "./chooser.ts";
 import type { MadeCut } from "./make/client.ts";
+import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
+import { makeRelief } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { MapView } from "./model.ts";
-import { TEST_SOURCE } from "./test-world.ts";
+import { TEST_HEIGHTS, TEST_SOURCE } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { chooserOf, pageKit, PlaceSearch };
@@ -21,6 +23,8 @@ export type { FoundPlace };
 export interface TestMaker extends Maker {
   /** How many cuts it was asked for. */
   asked: number;
+  /** How many reliefs. */
+  reliefs: number;
   /** While true it answers nothing, as a worker that hangs. */
   isHung: boolean;
   /** What a search finds, after `searchTakes` turns of the event loop. */
@@ -37,20 +41,34 @@ async function fromDisk(file: URL): Promise<Uint8Array> {
   return new Uint8Array(await readFile(file));
 }
 
+/** What a worker that hangs gives: nothing, until it is stopped. */
+function never(signal?: AbortSignal): Promise<never> {
+  return new Promise((_, reject) =>
+    signal?.addEventListener("abort", () => reject(new Error("Stopped"))),
+  );
+}
+
 /** Puts a maker for tests in the place of the worker, and reads the map data from the disk. */
 export function equipForTests(): TestMaker {
   const maker: TestMaker = {
     asked: 0,
+    reliefs: 0,
     isHung: false,
     places: [],
     searchTakes: 0,
     async make(request, signal): Promise<MadeCut> {
       maker.asked++;
-      if (maker.isHung)
-        await new Promise((_, reject) =>
-          signal?.addEventListener("abort", () => reject(new Error("Stopped"))),
-        );
+      if (maker.isHung) await never(signal);
       return { bytes: await makeCut(request, TEST_SOURCE, signal), coarser: false };
+    },
+    async relief(request, signal) {
+      maker.reliefs++;
+      if (maker.isHung) await never(signal);
+      return { ...(await makeRelief(request, TEST_HEIGHTS, signal)), coarser: false };
+    },
+    async bands(request, signal) {
+      if (maker.isHung) await never(signal);
+      return { bytes: await makeBands(request, TEST_HEIGHTS, signal), coarser: false };
     },
     async search() {
       const { places } = maker;

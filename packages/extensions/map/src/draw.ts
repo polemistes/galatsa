@@ -41,11 +41,17 @@ import {
   type LayerName,
   type LayerSet,
   type MapModel,
-  type MapProjection,
   type MapWindow,
   type Placing,
 } from "./model.ts";
 import { themeOf, type LineLayer, type MapTheme } from "./theme.ts";
+import {
+  drawHeights,
+  drawRelief,
+  reliefWindow,
+  sameProjection,
+  type TopographyStep,
+} from "./topography.ts";
 
 /** Rings and lines smaller than this many device pixels both ways are left out. */
 const SMALLEST_PX = 2;
@@ -88,7 +94,8 @@ type Step =
       /** In line units (`lineUnit`). */
       readonly width: number;
       readonly dash: StrokeDash;
-    };
+    }
+  | TopographyStep;
 
 export interface MapScene {
   /** The sea where the map goes past the edge of the world; null: all of the box. */
@@ -141,9 +148,9 @@ export function shownAs(
 }
 
 /**
- * Everything a map draws, bottom first: sea, land, forest, towns, ice, the
- * hatching of disputed areas, lakes, rivers, ferries, roads, railways,
- * provinces, borders, coast, the grid.
+ * Everything a map draws, bottom first: sea, land, height bands, forest, towns,
+ * ice, the relief, the hatching of disputed areas, lakes, rivers, ferries,
+ * roads, railways, provinces, borders, coast, the grid.
  */
 export function mapScene(model: MapModel, cut: MapCut): MapScene {
   const theme = themeOf(model.theme);
@@ -227,7 +234,17 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     else group.items.push(item);
   }
   const islands = islandsOf(land, cut.arcs);
-  for (const { fill, own, items } of colours.values()) {
+  const shapes = land.filter((item) => item.box !== null);
+  const topography = (kind: TopographyStep["kind"]): void => {
+    const { on, strength } = look[kind];
+    if (on && strength > 0 && shapes.length > 0)
+      steps.push({ kind, strength, land: shapes } as TopographyStep);
+  };
+  // The countries the user gave a colour keep it: over the height bands.
+  const groups = [...colours.values()].sort((a, b) => Number(a.own) - Number(b.own));
+  const plain = groups.filter(({ own }) => !own).length;
+  for (const [i, { fill, own, items }] of groups.entries()) {
+    if (i === plain) topography("heights");
     const over = own ? "items" : "map";
     // What a gradient spans is one thing, whatever it is drawn in.
     if (own && typeof fill !== "string") {
@@ -240,11 +257,13 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     if (small.length > 0)
       steps.push({ kind: "fill", items: small, fill, over, apart: true });
   }
+  if (plain === groups.length) topography("heights");
 
   areas(all("provinces"), null, false);
   if (look.forest.on) areas(shown("forest"), look.forest.fill, true);
   if (look.urban.on) areas(shown("urban"), look.urban.fill, true);
   if (look.ice.on) areas(shown("ice"), look.ice.fill, true);
+  topography("relief");
   if (marked.length > 0)
     steps.push({ kind: "hatch", items: marked, color: look.disputed.color });
   if (look.rivers.on)
@@ -367,12 +386,6 @@ export interface Placed {
   readonly dy: number;
 }
 
-function sameProjection(a: MapProjection, b: MapProjection): boolean {
-  const flat = ({ projection, center, turn, parallels }: MapProjection): string =>
-    JSON.stringify([projection, center, turn, parallels]);
-  return flat(a) === flat(b);
-}
-
 /**
  * Where the cut goes in the box. The box shows the view; a cut made for
  * another part of the same projection's plane (the map was just made wider,
@@ -422,7 +435,7 @@ export function closeness(view: Rect, box: Pick<ElementBox, "w" | "h">): number 
 // ---------------------------------------------------------------------------
 
 /** Draws the part of a cut that is seen, at the detail of the screen. */
-class CutPainter {
+export class CutPainter {
   readonly #ctx: DrawContext;
   readonly #arcs: Arcs;
   readonly #at: Placed;
@@ -527,6 +540,38 @@ class CutPainter {
       }
     }
     if (path !== null) paint(path);
+  }
+
+  /** The outline of all that is seen of some areas, as one path; null for none. */
+  outline(items: readonly CutItem[]): Path | null {
+    return this.between(items, []);
+  }
+
+  /**
+   * What is inside `items` and not inside `without`, which lies in them, as
+   * one path; null for `items` is all there is.
+   */
+  between(items: readonly CutItem[] | null, without: readonly CutItem[]): Path | null {
+    let path: Path | null = null;
+    if (items === null) {
+      const [x0, y0, x1, y1] = this.#view;
+      const { k, dx, dy } = this.#at;
+      path = this.#ctx.createPath();
+      path.rect(x0 * k + dx, y0 * k + dy, (x1 - x0) * k, (y1 - y0) * k);
+    }
+    for (const [list, back] of [
+      [items ?? [], false],
+      [without, true],
+    ] as const)
+      for (const item of list) {
+        if (item.box === null || !this.#sees(item.box, 0, 0)) continue;
+        for (const part of item.parts) {
+          if (!this.#sees(part.box, 0, 0) || this.#small(part)) continue;
+          const arcs = back ? part.arcs.map((ref) => ~ref).reverse() : part.arcs;
+          this.#ring((path ??= this.#ctx.createPath()), { ...part, arcs });
+        }
+      }
+    return path;
   }
 
   /**
@@ -695,6 +740,28 @@ function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut
         // start at the map's corner, so those of two neighbours meet.
         for (const item of step.items)
           painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
+        break;
+      }
+      case "heights": {
+        const bands =
+          model.heights === null ? null : ctx.decoded(model.heights.asset, cutDecoder);
+        if (bands?.state !== "ready") break;
+        const { value } = bands;
+        if (!sameProjection(value.projection, cut.projection)) break;
+        const over = new CutPainter(ctx, value.arcs, placeCut(model.view, value, box));
+        const under = { painter, land: step.land, box };
+        const { heights } = themeOf(model.theme);
+        drawHeights(ctx, value, heights, step.strength, under, over);
+        break;
+      }
+      case "relief": {
+        const window = reliefWindow(model);
+        if (model.relief === null || window === null) break;
+        if (!sameProjection(window, cut.projection)) break;
+        const { asset, aspect } = model.relief;
+        const made = { projection: window, aspect };
+        const dest = windowOf(placeCut(model.view, made, box), made);
+        drawRelief(ctx, asset, dest, step.strength, painter, step.land);
         break;
       }
       case "line":

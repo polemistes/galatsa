@@ -59,3 +59,29 @@ export interface MapSource {
   /** The layers of a cut, by name, with what is in or near the rectangle, in a fixed order. */
   layers(request: LayerRequest): Promise<ReadonlyMap<string, readonly SourceItem[]>>;
 }
+
+/** Heights, in metres above the sea; the sea is 0, but so is some of the land. */
+export interface HeightField {
+  /** How long a cell of the data is, in degrees of latitude. */
+  readonly cell: number;
+  /** The finest data was not to be had: there is no network. */
+  readonly coarser: boolean;
+  at(longitude: number, latitude: number): number;
+}
+
+/** What a view's relief and height bands are made from. */
+export interface TerrainArea {
+  /** The rectangle of the globe that is shown. */
+  readonly box: DegreeBox;
+  /** The width of the view in radii of the globe. */
+  readonly width: number;
+}
+
+export interface HeightSource {
+  /** The name of the data set. */
+  readonly data: string;
+  readonly heightSources: readonly CutSource[];
+  heights(area: TerrainArea): Promise<HeightField>;
+  /** All the land in or near the rectangle, as fine as a cut of the view has it. */
+  land(area: TerrainArea): Promise<readonly SourceGeometry[]>;
+}

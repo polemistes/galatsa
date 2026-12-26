@@ -42,6 +42,19 @@ export const MAP_TYPE = `${MAP_EXTENSION}/map`;
 
 /** The media type of a cut: the map's own piece of the map data (cut.ts). */
 export const CUT_MEDIA_TYPE = "application/vnd.galatsa.map-cut";
+/**
+ * The media type of a map's relief: a PNG picture, but one the program made for
+ * the map, which stays in the file as its other data does
+ * (docs/adr/0079-map-topography.md).
+ */
+export const RELIEF_MEDIA_TYPE = "application/vnd.galatsa.map-relief+png";
+
+/**
+ * Where each height band begins, in metres; the lowest is all the land, also
+ * what lies below the sea. A theme has a colour for each. In `heights`, an area
+ * is all that is at least as high as its `class`, so the bands lie on each other.
+ */
+export const BAND_HEIGHTS = [0, 200, 500, 1000, 1500, 2000, 3000, 4000] as const;
 
 // ---------------------------------------------------------------------------
 // The view

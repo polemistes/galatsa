@@ -11,7 +11,8 @@
 // width in pixels (default 1280, 16:9); `layers=all` turns every layer on that a
 // new map has off; `set` gives the map's own `layers` as JSON
 // ({"coast/on": false}), to find out what a layer costs; `recognition`, the set
-// of borders.
+// of borders. The relief and the height bands are made where their layers are on
+// (docs/adr/0079-map-topography.md).
 
 import type { DocumentSnapshot, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
@@ -20,10 +21,18 @@ import {
   LAYERS,
   MAP_TYPE,
   WORLD_VIEW,
+  layersOf,
   mapViewExtension,
+  readMap,
+  themeOf,
   type MapView,
 } from "@galatsa/extension-map/view";
-import { CanvasRenderer, sceneFromSnapshot } from "@galatsa/renderer";
+import {
+  CanvasRenderer,
+  makeImagePreviews,
+  sceneFromSnapshot,
+  type ImageSource,
+} from "@galatsa/renderer";
 import { frameStats, type FrameStats } from "@galatsa/bench";
 
 const near = (longitude: number, latitude: number, kilometres: number): MapView => ({
@@ -54,6 +63,14 @@ export interface MapMeasurement {
   readonly made: { readonly first: number; readonly again: number };
   /** The bytes of the cut. */
   readonly bytes: number;
+  /** The same for the relief and the height bands, where the map shows them. */
+  readonly terrain: {
+    readonly [key: string]: {
+      readonly first: number;
+      readonly again: number;
+      readonly bytes: number;
+    };
+  };
   /** Milliseconds in `render()` for each movement, without the first five frames. */
   readonly frames: { readonly [movement: string]: FrameStats };
 }
@@ -84,12 +101,19 @@ const view: MapView = {
   ...(JSON.parse(query.get("view") ?? "{}") as Partial<MapView>),
 };
 const maker = new CutMaker();
-const make = async (): Promise<{ bytes: Uint8Array; time: number }> => {
+const aspect = size.h / size.w;
+interface Made {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  readonly time: number;
+}
+async function timed<T extends { readonly bytes: Uint8Array<ArrayBuffer> }>(
+  work: () => Promise<T>,
+): Promise<T & Made> {
   const start = performance.now();
-  const languages = ["nb", "nn", "en"];
-  const { bytes } = await maker.make({ view, aspect: size.h / size.w, languages });
-  return { bytes, time: performance.now() - start };
-};
+  return { ...(await work()), time: performance.now() - start };
+}
+const make = (): Promise<Made> =>
+  timed(() => maker.make({ view, aspect, languages: ["nb", "nn", "en"] }));
 
 const layers = {
   ...(query.get("layers") === "all"
@@ -109,10 +133,51 @@ if (problems.length > 0) throw new Error(problems.map((p) => p.detail).join("; "
 let arrived = (): void => {};
 const drawn = new Promise<void>((resolve) => (arrived = resolve));
 const first = make();
+const data = newMapData({
+  view,
+  cut: { asset: `sha256-${"0".repeat(64)}`, aspect },
+  language: "nb",
+  recognition: query.get("recognition") ?? undefined,
+});
+const RELIEF = `sha256-${"1".repeat(64)}`;
+const HEIGHTS = `sha256-${"2".repeat(64)}`;
+const model = readMap(
+  { ...data, layers: { $y: "map", entries: layers } } as Parameters<typeof readMap>[0],
+  () => {},
+);
+const look = layersOf(model, themeOf(model.theme));
+/** One after the other, as the program does it: the map's own data first. */
+const makeRelief = () => timed(() => maker.relief({ view, aspect }));
+const makeHeights = () => timed(() => maker.bands({ view, aspect }));
+const relief = look.relief.on ? first.then(makeRelief) : null;
+const heights = look.heights.on ? first.then(() => relief).then(makeHeights) : null;
+
+/** The relief as the program keeps it: with reduced versions, once they are made. */
+type Version = { readonly width: number; readonly height: number; readonly blob: Blob };
+let versions: Version[] | null = null;
+const images: ImageSource = {
+  busy: () => relief !== null && versions === null,
+  levels: (asset) => (asset === RELIEF ? (versions ?? undefined) : undefined),
+  blob: (_asset, level) => versions![level]!.blob,
+};
+const reduced = relief?.then(async ({ bytes, width, height }) => {
+  const blob = new Blob([bytes], { type: "image/png" });
+  const smaller = await makeImagePreviews(blob, { width, height });
+  versions = [
+    ...smaller.map((made) => ({
+      ...made,
+      blob: new Blob([made.bytes as Uint8Array<ArrayBuffer>], { type: made.mediaType }),
+    })),
+    { width, height, blob },
+  ];
+  renderer.imagesChanged([RELIEF]);
+});
+
 const renderer = new CanvasRenderer({
   host,
   background: "#ffffff",
-  assetBytes: async () => (await first).bytes,
+  images,
+  assetBytes: async (asset) => (await (asset === HEIGHTS ? heights! : first)).bytes,
   onInvalidate: () => {
     renderer.render();
     if (!renderer.stats.imagesIncomplete) arrived();
@@ -132,12 +197,11 @@ renderer.setScene(
         size,
         rot: 0,
         data: {
-          ...newMapData({
-            view,
-            cut: { asset: `sha256-${"0".repeat(64)}`, aspect: size.h / size.w },
-            language: "nb",
-            recognition: query.get("recognition") ?? undefined,
-          }),
+          ...data,
+          ...(relief === null ? {} : { relief: { asset: RELIEF, for: view.id, aspect } }),
+          ...(heights === null
+            ? {}
+            : { heights: { asset: HEIGHTS, for: view.id, aspect } }),
           layers: { $y: "map", entries: layers },
         },
       },
@@ -164,7 +228,13 @@ const MOVEMENTS: { readonly [name: string]: (t: number) => [number, number, numb
 const FRAMES = 150;
 const WARM_UP = 5;
 
-const ready = Promise.all([drawn, first]).then(() => {});
+const ready = Promise.all([drawn, first, reduced, heights]).then(async () => {
+  // Again until all of it is on the canvas: a version is decoded when it is drawn.
+  do {
+    await new Promise((next) => setTimeout(next, 50));
+    renderer.render();
+  } while (renderer.stats.imagesIncomplete);
+});
 window.galatsaMap = {
   ready,
   show: (x, y, zoom) => void frame(x, y, zoom),
@@ -172,6 +242,19 @@ window.galatsaMap = {
     await ready;
     const { bytes, time } = await first;
     const again = await make();
+    const terrain: Record<string, { first: number; again: number; bytes: number }> = {};
+    for (const [name, asked, repeat] of [
+      ["relief", relief, makeRelief],
+      ["heights", heights, makeHeights],
+    ] as const) {
+      const made: Made | null = await asked;
+      if (made === null) continue;
+      terrain[name] = {
+        first: made.time,
+        again: (await repeat()).time,
+        bytes: made.bytes.length,
+      };
+    }
     const frames: Record<string, FrameStats> = {};
     for (const [name, pose] of Object.entries(MOVEMENTS)) {
       const times: number[] = [];
@@ -181,6 +264,11 @@ window.galatsaMap = {
       }
       frames[name] = frameStats(times.slice(WARM_UP));
     }
-    return { made: { first: time, again: again.time }, bytes: bytes.length, frames };
+    return {
+      made: { first: time, again: again.time },
+      bytes: bytes.length,
+      terrain,
+      frames,
+    };
   },
 };

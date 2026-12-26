@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Height bands (docs/adr/0079-map-topography.md): the land above each of some
+// heights, as areas, in a cut of its own with one layer. Areas and not a
+// picture, so that they are sharp however far the camera flies in, and can have
+// other colours without being made again.
+
+import { breather } from "../breather.ts";
+import { CUT_VERSION, GRID, type CutItemData } from "../cut.ts";
+import { BAND_HEIGHTS } from "../model.ts";
+import { Lines, shareArcs } from "./arcs.ts";
+import { areasOf, ringsOf, type Ring } from "./contour.ts";
+import { boundsOf } from "./project.ts";
+import type { TerrainRequest } from "./relief.ts";
+import type { HeightSource } from "./source.ts";
+import { heightsUnder, rasterOf } from "./terrain.ts";
+import { writeCut } from "./write.ts";
+
+/** The most places a height is looked up at: a bend for every pixel of a full HD screen and more. */
+const MOST_PLACES = 1600 * 900;
+const PLACES_PER_CELL = 2;
+/** Hills and hollows smaller than this many of them are left out: they would be specks. */
+const LEAST = 12;
+
+/** Makes the bytes of a view's height bands. */
+export async function makeBands(
+  { view, aspect }: TerrainRequest,
+  source: HeightSource,
+  signal?: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const field = await source.heights({ box: boundsOf(view, aspect), width: view.width });
+  signal?.throwIfAborted();
+  const raster = rasterOf(view, aspect, field.cell / PLACES_PER_CELL, MOST_PLACES);
+  const pause = breather();
+  const heights = await heightsUnder(view, aspect, raster, field, pause, signal);
+  const columns = raster.width + 2;
+  // The first height is in the middle of the pixel outside the corner.
+  const across = GRID / raster.width;
+  const down = (GRID * aspect) / raster.height;
+  const lines = new Lines();
+  const add = (ring: Ring): number[] => {
+    for (let i = 0; i < ring.length; i += 2)
+      lines.add(
+        Math.round((ring[i]! - 0.5) * across),
+        Math.round((ring[i + 1]! - 0.5) * down),
+      );
+    const line = lines.end(true);
+    return line === null ? [] : [line];
+  };
+  const items: { readonly class: string; readonly lines: readonly number[] }[] = [];
+  // The lowest band is all the land, which the map has already.
+  for (const height of BAND_HEIGHTS.slice(1)) {
+    for (const { outer, holes } of areasOf(ringsOf(heights, columns, height, LEAST))) {
+      const own = add(outer);
+      if (own.length > 0)
+        items.push({ class: String(height), lines: [...own, ...holes.flatMap(add)] });
+    }
+    await pause();
+    signal?.throwIfAborted();
+  }
+  const { arcs, refs } = shareArcs(lines);
+  return writeCut(
+    {
+      v: CUT_VERSION,
+      data: source.data,
+      sources: source.heightSources,
+      projection: {
+        projection: view.projection,
+        center: view.center,
+        turn: view.turn,
+        parallels: view.parallels,
+        width: view.width,
+        offset: view.offset,
+      },
+      aspect,
+      languages: [],
+      recognitions: [],
+      layers: {
+        heights: items.map(({ class: name, lines: own }): CutItemData => ({
+          kind: "area",
+          class: name,
+          arcs: own.map((line) => refs[line]!),
+        })),
+      },
+    },
+    arcs,
+  );
+}

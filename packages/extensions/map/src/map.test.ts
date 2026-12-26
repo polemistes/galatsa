@@ -144,9 +144,12 @@ describe("putting a map in", () => {
     );
     expect(mapView.assets!(model)).toEqual([CUT, asset("c"), NEXT]);
     const label = (id: AssetId) => mapEditing.assetLabel!(model, id);
-    expect([CUT, NEXT].map(label)).toEqual(["galatsa.map:data", "galatsa.map:data"]);
-    // The relief is a picture, with a name of its own.
-    expect(label(asset("c"))).toBeUndefined();
+    expect([CUT, NEXT, asset("c"), asset("d")].map(label)).toEqual([
+      "galatsa.map:data",
+      "galatsa.map:data.heights",
+      "galatsa.map:data.relief",
+      undefined,
+    ]);
   });
 });
 
