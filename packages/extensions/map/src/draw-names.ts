@@ -31,8 +31,12 @@ const OUTLINE = 0.24;
 const LAID_OUT = 100;
 /** From the top of a line that is laid out to its baseline, in the size of the font: Noto's ascent, with a line height of 1.2. */
 const BASELINE = 0.988;
-/** The least contrast a name may have to the line round it; else that is another colour. */
-const LEAST_CONTRAST = 3;
+/**
+ * The least contrast a name may have to the line round it, as to what it stands on
+ * (theme.test.ts); where the user has coloured a country otherwise, the line has
+ * another colour, and the name can be read all the same.
+ */
+const LEAST_CONTRAST = 4.5;
 
 /** The colour of the line round a name: what it stands on, where that sets it off. */
 function haloOf(color: string, under: readonly (Fill | undefined)[]): string {
@@ -99,7 +103,8 @@ export function drawNames(
   /** What a name stands on, as it is coloured. */
   const groundOf = (at: NameBox): readonly (Fill | undefined)[] => {
     const under = plan.under(at);
-    if (under === "water") return [look.sea.fill, theme.layers.sea.fill];
+    if (under === "sea") return [look.sea.fill, theme.layers.sea.fill];
+    if (under === "lake") return [look.lakes.fill, theme.layers.lakes.fill];
     if (under === "ice") return [look.ice.fill, theme.layers.ice.fill];
     if (under === null) return [];
     const { as } = shownAs(model, under);

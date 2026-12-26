@@ -394,7 +394,7 @@ interface Kept {
 }
 
 /** What a name stands on: a colour it is parted from by a line of its own. */
-export type Under = "water" | "ice" | CutItem | null;
+export type Under = "sea" | "lake" | "ice" | CutItem | null;
 
 /** What the squares of a map show over the land, where it is not the land itself. */
 const [ICE, LAKE] = [1, 2];
@@ -485,9 +485,9 @@ function underOf(
     const col = clamp(Math.floor((x0 + share * (x1 - x0)) / CELL), 0, cols - 1);
     const at = row * cols + col;
     if (surface[at] === ICE && shows.ice) return "ice";
-    if (surface[at] === LAKE && shows.lakes) return "water";
+    if (surface[at] === LAKE && shows.lakes) return "lake";
     const area = owner[at]!;
-    return area >= 0 ? land[area]! : area === WATER ? "water" : null;
+    return area >= 0 ? land[area]! : area === WATER ? "sea" : null;
   });
   const count = (under: Under): number => found.filter((one) => one === under).length;
   return found.reduce((best, one) => (count(one) > count(best) ? one : best));

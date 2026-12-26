@@ -107,12 +107,16 @@ describe.each(THEME_NAMES)("the colour set %s", (name) => {
       layers.regionNames,
       layers.placeNames,
     ];
+    // On the sea too: the names of towns by the coast, and of small islands.
+    const sea = plain(layers.sea.fill);
     for (const { color } of names)
-      for (const ground of [...land, ...theme.tints, ...theme.heights])
+      for (const ground of [...land, ...theme.tints, ...theme.heights, sea])
         expect(contrast(color, ground), `${color} on ${ground}`).toBeGreaterThan(4.5);
     for (const [{ color }, ground] of [
       [layers.seaNames, layers.sea],
       [layers.lakeNames, layers.lakes],
+      [layers.lakeNames, layers.land],
+      [layers.lakeNames, layers.forest],
       [layers.riverNames, layers.land],
       [layers.riverNames, layers.forest],
     ] as const)

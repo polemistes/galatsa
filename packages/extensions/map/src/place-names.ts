@@ -13,7 +13,8 @@
 //    Bokmål, Nynorsk and English alike: a change between them moves nothing and
 //    takes no town away.
 // 2. The names are put there in the map's language. Another language may need more
-//    room, and is given another place where there is none.
+//    room, and is given another place where there is none, or smaller letters. The
+//    towns are the same in every language.
 // 3. What the user has moved or rewritten has its place, whatever is there, and
 //    what is in the way of it finds another. The rest stay where they were, and so
 //    they do when a name is hidden: no other takes its place.
@@ -145,6 +146,8 @@ const APART_TOWN = 2;
 const GAP = 0.28;
 /** From the middle of small letters to their baseline, in the size of the name. */
 const MIDDLE = 0.29;
+/** How much smaller a name may be written in a language it is too long in. */
+const SMALLER = [1, 0.9, 0.8, 0.7] as const;
 /** The first so many towns are those a country's name keeps clear of the most. */
 const IMPORTANT = 30;
 /** A name on an area is broken over this many lines at the most. */
@@ -577,16 +580,22 @@ class Planner {
     for (const one of [...this.given]) {
       const { wish, stand } = one;
       if (stand === null) continue;
-      const text = broken(wish.text, wish.face, stand.lines);
+      const { names, face, room } = wish;
+      const text = broken(wish.text, face, stand.lines);
       one.name = this.#named(one, stand, text);
-      if (wish.names.includes(wish.text)) continue;
-      const fits = this.#isFree(one.name.box, one);
-      if (fits || this.#again(one, text)) continue;
-      // A little smaller before it is left out.
-      const smaller = { ...stand, size: stand.size * 0.82 };
-      one.name = this.#named(one, smaller, text);
-      if (this.#isFree(one.name.box, one)) continue;
-      this.given.splice(this.given.indexOf(one), 1);
+      if (names.includes(wish.text) || this.#isFree(one.name.box, one)) continue;
+      // Longer than room is kept for: elsewhere, or a little smaller.
+      const isWritten = SMALLER.some((share) => {
+        one.stand = { ...stand, size: stand.size * share };
+        one.name = this.#named(one, one.stand, text);
+        return this.#isFree(one.name.box, one) || this.#again(one, text);
+      });
+      if (isWritten) continue;
+      if (room.kind === "town") {
+        // There is always room for this one, so a map has the same towns in every language.
+        one.stand = stand;
+        one.name = this.#named(one, stand, broken(names.at(-1)!, face, 1));
+      } else this.given.splice(this.given.indexOf(one), 1);
     }
   }
 
