@@ -580,6 +580,22 @@ export class SvgCanvas implements Canvas2D {
   // --- Text -----------------------------------------------------------------
 
   fillText(text: string, x: number, y: number): void {
+    this.#text(text, x, y, this.#paintAs("fill", this.#state.fill));
+  }
+
+  strokeText(text: string, x: number, y: number): void {
+    const s = this.#state;
+    this.#text(
+      text,
+      x,
+      y,
+      // Only seen: what is read out and copied is the text over it.
+      `aria-hidden="true" fill="none" ${this.#paintAs("stroke", s.stroke)} stroke-width="${n(s.lineWidth)}" stroke-linejoin="${s.lineJoin}"`,
+    );
+  }
+
+  /** A line of text, with how it is painted. */
+  #text(text: string, x: number, y: number, paint: string): void {
     if (text === "") return;
     const s = this.#state;
     const font = parseFont(s.font);
@@ -604,7 +620,7 @@ export class SvgCanvas implements Canvas2D {
         ? ` textLength="${n(width)}" lengthAdjust="spacingAndGlyphs"`
         : "";
     this.#body.push(
-      `<text x="${n(x)}" y="${n(y)}" transform="matrix(${s.matrix.map(n).join(" ")})" font-family="${esc(font.family)}" font-size="${n(font.size)}" font-weight="${esc(font.weight)}" font-style="${esc(font.style)}" ${this.#paintAs("fill", s.fill)}${anchor !== "start" ? ` text-anchor="${anchor}"` : ""}${baseline !== "" ? ` dominant-baseline="${baseline}"` : ""} xml:space="preserve"${length}${this.#opacity()}>${esc(text)}</text>`,
+      `<text x="${n(x)}" y="${n(y)}" transform="matrix(${s.matrix.map(n).join(" ")})" font-family="${esc(font.family)}" font-size="${n(font.size)}" font-weight="${esc(font.weight)}" font-style="${esc(font.style)}" ${paint}${anchor !== "start" ? ` text-anchor="${anchor}"` : ""}${baseline !== "" ? ` dominant-baseline="${baseline}"` : ""} xml:space="preserve"${length}${this.#opacity()}>${esc(text)}</text>`,
     );
   }
 

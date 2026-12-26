@@ -214,6 +214,9 @@ export class RecordingContext implements Canvas2D {
   fillText(text: string, x: number, y: number): void {
     this.#call("fillText", text, x, y);
   }
+  strokeText(text: string, x: number, y: number): void {
+    this.#call("strokeText", text, x, y);
+  }
   drawImage(image: CanvasImageSource, ...args: number[]): void {
     this.#call("drawImage", image, ...args);
   }

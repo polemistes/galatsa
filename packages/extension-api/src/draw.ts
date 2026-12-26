@@ -223,6 +223,22 @@ export interface TextLayoutOptions {
   readonly part?: string;
 }
 
+/** Since 2.7. How `DrawContext.drawText` draws a layout. */
+export interface TextDrawOptions {
+  /**
+   * How many times its size it is drawn at, about its top-left corner. A
+   * layout made once then serves every size: many small texts that change
+   * size with their element are not laid out again (default 1).
+   */
+  readonly scale?: number;
+  /**
+   * A line round the letters, under them, that parts them from what they
+   * stand on. `width` is the whole line's, in the coordinates being drawn:
+   * half of it is seen outside the letters.
+   */
+  readonly outline?: { readonly color: Color; readonly width: number };
+}
+
 /**
  * What an element type, a tool overlay or a placeholder draws through. Element
  * types draw in the element's local, unrotated box: (0, 0) is the top-left
@@ -293,7 +309,7 @@ export interface DrawContext {
     options?: TextLayoutOptions,
   ): TextLayout;
   /** Draws laid-out text with its top-left corner at (x, y). */
-  drawText(layout: TextLayout, x: number, y: number): void;
+  drawText(layout: TextLayout, x: number, y: number, options?: TextDrawOptions): void;
   /** Looks up a message in the current language, for text an element draws itself. */
   t(label: Label, values?: MessageValues): string;
 }

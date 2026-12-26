@@ -22,6 +22,7 @@ import type {
   Path,
   StrokeStyle,
   TextContent,
+  TextDrawOptions,
   TextLayout,
   TextLayoutOptions,
   TextStyle,
@@ -392,15 +393,21 @@ export class CanvasDrawContext implements DrawContext {
     return layout;
   }
 
-  drawText(layout: TextLayout, x: number, y: number): void {
+  drawText(layout: TextLayout, x: number, y: number, options?: TextDrawOptions): void {
     if (!(layout instanceof RichTextLayout) || layout.lineCount === 0) return;
     // The element's text is being edited in place: the editing element shows it.
     if (this.#skipText === true || this.#skipped.has(layout)) return;
     const env = this.#env;
     const state = env.state;
     const ctx = state.ctx;
-    const m = translate(this.#matrix, x, y);
-    const s = this.#scale;
+    const times = options?.scale ?? 1;
+    if (!(times > 0) || !Number.isFinite(times)) return;
+    const at = translate(this.#matrix, x, y);
+    const m: Matrix =
+      times === 1
+        ? at
+        : { ...at, a: at.a * times, b: at.b * times, c: at.c * times, d: at.d * times };
+    const s = this.#scale * times;
     // Paragraphs of their own style have lines of their own size
     // (docs/adr/0057): the largest decides whether the text is read at all.
     let largest = 0;
@@ -431,10 +438,17 @@ export class CanvasDrawContext implements DrawContext {
     };
     const links = env.links;
     const owner = this.#owner;
+    // The line round the letters comes under all of them, so that it covers
+    // no letter beside its own.
+    const outline =
+      options?.outline !== undefined && options.outline.width > 0
+        ? options.outline
+        : null;
+    let isUnder = outline !== null;
     const draw = (f: LayoutFragment, line: Line): void => {
       const baseline = line.baseline;
       if (f.x > view.x + view.w || f.x + f.width < view.x) return;
-      if (f.link !== null && links !== undefined && owner !== undefined)
+      if (f.link !== null && links !== undefined && owner !== undefined && !isUnder)
         links.push({
           owner,
           link: f.link,
@@ -445,7 +459,10 @@ export class CanvasDrawContext implements DrawContext {
           h: line.height,
         });
       state.font(`${f.prefix}${drawPx}px ${f.family}`);
-      state.fill(f.color ?? lineColor ?? layout.color);
+      if (isUnder) {
+        state.stroke(outline!.color);
+        state.lineWidth((outline!.width * this.#scale) / k);
+      } else state.fill(f.color ?? lineColor ?? layout.color);
       const fit = this.#fit(f, drawPx, s, k);
       state.transform(
         cos * fit,
@@ -455,6 +472,10 @@ export class CanvasDrawContext implements DrawContext {
         m.a * f.x + m.c * baseline + m.e,
         m.b * f.x + m.d * baseline + m.f,
       );
+      if (isUnder) {
+        ctx.strokeText(f.text, 0, 0);
+        return;
+      }
       ctx.fillText(f.text, 0, 0);
       this.counters.fillText++;
       // A line under it, a little below the baseline, as wide as the
@@ -474,6 +495,7 @@ export class CanvasDrawContext implements DrawContext {
       const px = f.fontSize * s;
       if (px < BAR_BELOW_PX) {
         // Too small to read beside larger text: a bar where it is.
+        if (isUnder) return;
         if (f.x > view.x + view.w || f.x + f.width < view.x) return;
         this.#drawFragmentBar(f, line, m, f.color ?? lineColor ?? layout.color);
         return;
@@ -481,18 +503,28 @@ export class CanvasDrawContext implements DrawContext {
       if (px !== sizedFor) sized(px);
       draw(f, line);
     };
-    for (const line of layout.lines) {
-      if (line.top > view.y + view.h || line.top + line.height < view.y) continue;
-      const px = line.fontSize * s;
-      lineColor = line.color;
-      if (px < BAR_BELOW_PX) {
-        // Too small to read beside larger lines: a bar where it is.
-        this.#drawLineBar(line, m, line.color ?? layout.color);
-        continue;
+    const drawLines = (): void => {
+      for (const line of layout.lines) {
+        if (line.top > view.y + view.h || line.top + line.height < view.y) continue;
+        const px = line.fontSize * s;
+        lineColor = line.color;
+        if (px < BAR_BELOW_PX) {
+          // Too small to read beside larger lines: a bar where it is.
+          if (!isUnder) this.#drawLineBar(line, m, line.color ?? layout.color);
+          continue;
+        }
+        if (line.marker) drawSized(line.marker, line);
+        for (const f of line.fragments) drawSized(f, line);
       }
-      if (line.marker) drawSized(line.marker, line);
-      for (const f of line.fragments) drawSized(f, line);
+    };
+    if (isUnder) {
+      // Round, or the sharp corners of letters stand out as thorns. A path
+      // sets its own when it is drawn.
+      ctx.lineJoin = "round";
+      drawLines();
+      isUnder = false;
     }
+    drawLines();
   }
 
   /** A fragment too small to read, on a line that is not: a faint bar. */
