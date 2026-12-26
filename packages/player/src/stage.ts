@@ -17,7 +17,7 @@ import type { MessageValues } from "@galatsa/i18n";
 import {
   CanvasRenderer,
   type ImageSource,
-  type FontFileSource,
+  type AssetBytesSource,
   type MediaFrames,
   type SceneAssets,
   type SceneSource,
@@ -32,7 +32,7 @@ export interface StageOptions {
   readonly scene: SceneSource;
   readonly images?: ImageSource;
   /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
-  readonly fontFiles?: FontFileSource;
+  readonly assetBytes?: AssetBytesSource;
   readonly assets?: SceneAssets;
   /** Looks up text that elements draw themselves. */
   readonly t: (label: Label, values?: MessageValues) => string;
@@ -110,7 +110,7 @@ export class Stage {
     this.renderer = new CanvasRenderer({
       host: options.host,
       ...(options.images ? { images: options.images } : {}),
-      ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
+      ...(options.assetBytes ? { assetBytes: options.assetBytes } : {}),
       ...(options.assets ? { assets: options.assets } : {}),
       ...(options.media ? { media: options.media } : {}),
       t: options.t,

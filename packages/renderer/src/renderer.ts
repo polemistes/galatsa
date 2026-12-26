@@ -41,6 +41,11 @@ import {
   type FrameCounters,
   type LinkArea,
 } from "./draw-context.ts";
+import {
+  DecodedCache,
+  type AssetBytesSource,
+  type DecodedCacheOptions,
+} from "./decoded.ts";
 import { ImageCache, type ImageCacheOptions, type ImageSource } from "./images.ts";
 import type { MediaFrames } from "./media.ts";
 import { paintScreen } from "./paint.ts";
@@ -59,7 +64,6 @@ import {
   pageFontFaces,
   type DocumentFontFaces,
   type DocumentFontState,
-  type FontFileSource,
 } from "./document-fonts.ts";
 import {
   canvasMeasurer,
@@ -155,10 +159,13 @@ export interface RendererOptions {
   readonly families?: FontFamilies;
   /**
    * The bytes of an asset, for the presentation's own fonts
-   * (docs/adr/0058-own-fonts.md). Without it, a text in one of them is drawn
-   * in the program's sans serif, as a font that is missing.
+   * (docs/adr/0058-own-fonts.md) and for what element types read themselves
+   * (`DrawContext.decoded`, docs/adr/0073-the-map-element.md). Without it, a
+   * text in such a font is drawn in the program's sans serif, as a font that
+   * is missing, and what an element type reads is missing.
    */
-  readonly fontFiles?: FontFileSource;
+  readonly assetBytes?: AssetBytesSource;
+  readonly decodedOptions?: Omit<DecodedCacheOptions, "onChange">;
   /**
    * Text measurement for the simple layout; default the canvas, or an
    * estimate where there is none.
@@ -241,6 +248,8 @@ export class CanvasRenderer {
   readonly #host: ViewHost;
   readonly #options: RendererOptions;
   readonly #images: ImageCache | null;
+  /** What element types read from the bytes of assets (`DrawContext.decoded`). */
+  readonly #decoded: DecodedCache | null;
   readonly #layouts = new LayoutCache(20000, (name) =>
     fontIdOf(name) === null ? name : cssFamily(this.#families, name),
   );
@@ -292,6 +301,12 @@ export class CanvasRenderer {
     this.#images = options.images
       ? new ImageCache(options.images, {
           ...options.imageOptions,
+          onChange: () => this.#options.onInvalidate?.(),
+        })
+      : null;
+    this.#decoded = options.assetBytes
+      ? new DecodedCache(options.assetBytes, {
+          ...options.decodedOptions,
           onChange: () => this.#options.onInvalidate?.(),
         })
       : null;
@@ -412,16 +427,20 @@ export class CanvasRenderer {
   }
 
   /**
-   * Says that image assets have changed: their bytes arrived (an image that was
+   * Says that assets have changed: their bytes arrived (an image that was
    * missing, or whose decode failed), changed, or went away. What was decoded or
-   * remembered about them is dropped, the next frame asks the image source
-   * again, and onInvalidate is called. Without this call a missing image is
-   * asked for again after a growing wait (1 s, doubling up to a minute).
+   * remembered about them is dropped, the next frame asks the source again, and
+   * onInvalidate is called. Without this call a missing asset is asked for
+   * again after a growing wait (1 s, doubling up to a minute).
    */
   imagesChanged(assets: Iterable<string>): void {
     const images = this.#images;
-    if (!images) return;
-    for (const asset of assets) images.forget(asset);
+    const decoded = this.#decoded;
+    if (!images && !decoded) return;
+    for (const asset of assets) {
+      images?.forget(asset);
+      decoded?.forget(asset);
+    }
     this.#options.onInvalidate?.();
   }
 
@@ -529,6 +548,8 @@ export class CanvasRenderer {
     };
     const images = this.#images;
     images?.beginFrame();
+    const decoded = this.#decoded;
+    decoded?.beginFrame();
     const media = target.screen === true ? this.#options.media : undefined;
     media?.beginFrame();
     const settings = this.#settings;
@@ -541,6 +562,7 @@ export class CanvasRenderer {
         state,
         view: [0, 0, widthPx, heightPx],
         images,
+        decoded,
         imageSize: (asset) => assets?.imageSize(asset) ?? this.#naturalSize(asset),
         measurer: this.#measurer,
         families: this.#families,
@@ -659,6 +681,7 @@ export class CanvasRenderer {
       }
     }
     images?.endFrame();
+    decoded?.endFrame();
     media?.endFrame();
     state.identity();
     stats.fillText = counters.fillText;
@@ -945,7 +968,7 @@ export class CanvasRenderer {
     const font = readDocumentFont(this.#settings, id);
     const faces = font === null ? null : this.#documentFaces();
     if (font === null || faces === null) return undefined;
-    const { family } = faces.ensure(font, this.#options.fontFiles ?? null);
+    const { family } = faces.ensure(font, this.#options.assetBytes ?? null);
     return `"${family}", ${cssFamily(base, "sans")}`;
   }
 
@@ -959,7 +982,7 @@ export class CanvasRenderer {
     if (font === null) return "missing";
     const faces = this.#documentFaces();
     if (faces === null) return "missing";
-    const state = faces.ensure(font, this.#options.fontFiles ?? null).state;
+    const state = faces.ensure(font, this.#options.assetBytes ?? null).state;
     return state === "failed" ? "missing" : state;
   }
 
@@ -1283,16 +1306,18 @@ export class CanvasRenderer {
     );
     // Counters of its own, so the frames on screen keep theirs.
     const stats: RenderStats = { ...this.stats };
-    // Drawn again until the images and the fonts it asked for have come:
-    // text laid out or drawn before its font is there would be in a
-    // fallback font in the picture.
+    // Drawn again until the images, the data element types read (a map's) and
+    // the fonts it asked for have come: text laid out or drawn before its
+    // font is there would be in a fallback font in the picture.
     for (let round = 0; round < 20; round++) {
       this.#draw(target, stats);
       const images =
         stats.imagesIncomplete && this.#images?.busy ? this.#images.settle() : null;
+      const decoded =
+        stats.imagesIncomplete && this.#decoded?.busy ? this.#decoded.settle() : null;
       const fonts = this.#options.textLayout === "simple" ? null : this.#fontsSettled();
-      if (images === null && fonts === null) break;
-      await Promise.all([images, fonts]);
+      if (images === null && decoded === null && fonts === null) break;
+      await Promise.all([images, decoded, fonts]);
     }
     this.#regionComplete = !stats.imagesIncomplete;
     return canvas;
@@ -1385,6 +1410,7 @@ export class CanvasRenderer {
     this.#state = null;
     this.#tree = null;
     this.#images?.dispose();
+    this.#decoded?.dispose();
     this.#layouts.clear();
   }
 }

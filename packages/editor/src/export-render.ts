@@ -34,7 +34,7 @@ import {
   CanvasRenderer,
   sceneFromSnapshot,
   type ImageSource,
-  type FontFileSource,
+  type AssetBytesSource,
   type SceneAssets,
   type SceneSource,
 } from "@galatsa/renderer";
@@ -244,7 +244,7 @@ export interface ExportRenderOptions {
   readonly host: ViewHost;
   readonly images?: ImageSource;
   /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
-  readonly fontFiles?: FontFileSource;
+  readonly assetBytes?: AssetBytesSource;
   readonly t: (label: Label, values?: MessageValues) => string;
   readonly cancellation: Cancellation;
   /** The program's fonts, embedded in an SVG for the text it has (docs/adr/0045). */
@@ -357,7 +357,7 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
       renderer = new CanvasRenderer({
         host: options.host,
         ...(options.images ? { images: options.images } : {}),
-        ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
+        ...(options.assetBytes ? { assetBytes: options.assetBytes } : {}),
         assets: snapshotAssets(options.snapshot),
         t: options.t,
         // As on the canvas: white where the document sets no background.

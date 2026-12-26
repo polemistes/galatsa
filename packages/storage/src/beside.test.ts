@@ -176,6 +176,37 @@ describe("turning the choice on", () => {
     expect(await session.getPreviews(image)).toEqual([reduced]);
   });
 
+  it("keeps the program's own data (a map's) in the file, so that it is there without the folder", async () => {
+    const s = await setUp(1);
+    const data = content(700, 5);
+    const cut = await s.session.putAsset(blobOf(data));
+    addAsset(s.session.doc, cut, {
+      mediaType: "application/vnd.galatsa.map-cut",
+      byteLength: data.length,
+    });
+    addElement(s.session.doc, {
+      type: "galatsa.map/map",
+      x: 0,
+      y: 0,
+      size: { w: 10, h: 10 },
+      data: { cut: { asset: cut, for: "v1" } },
+    });
+    const folder = await turnOn(s);
+    expect(assetsInFile(s.file.bytes!)).toEqual([cut]);
+    expect([...folder.files.keys()]).toEqual([mediaFileName(s.ids[0]!, "video/webm")]);
+    // Saved again, and with the folder gone: still in the file.
+    expect((await s.session.saveToFile(s.file)).ok).toBe(true);
+    expect(assetsInFile(s.file.bytes!)).toEqual([cut]);
+    folder.gone = true;
+    const { session } = await openAt(s, s.place, s.file);
+    expect(session.status.media).toMatchObject({ reachable: false });
+    expect(session.status.media?.missing.map((m) => m.name)).toEqual(["film0.webm"]);
+    expect(await bytesOf(await session.getAsset(cut))).toEqual(data);
+    const again = memoryFile("Talk.galatsa");
+    expect((await session.saveToFile(again)).ok).toBe(true);
+    expect(assetsInFile(again.bytes!)).toEqual([cut]);
+  });
+
   it("does not write the media again at the next save", async () => {
     const s = await setUp();
     const folder = await turnOn(s);

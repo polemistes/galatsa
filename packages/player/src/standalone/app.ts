@@ -308,8 +308,8 @@ export function runStandalone(
       images: embeddedImages(data.images, parts),
       ...(media !== undefined ? { media } : {}),
       // The presentation's own fonts, read from the page (docs/adr/0058).
-      fontFiles: (asset) => {
-        const part = data.fontFiles.get(asset as AssetId);
+      assetBytes: (asset) => {
+        const part = data.files.get(asset as AssetId);
         return part === undefined ? undefined : (parts(part) ?? undefined);
       },
       background: backgroundOf(snapshot.settings),

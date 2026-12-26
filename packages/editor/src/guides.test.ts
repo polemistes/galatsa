@@ -34,6 +34,7 @@ function recorder() {
   const make = (): DrawContext => ({
     scale: 1,
     detail: "full",
+    view: { x: 0, y: 0, w: 800, h: 600 },
     createPath: () => {
       const points: Point[] = [];
       const path = new Proxy({} as Path & { points: Point[] }, {
@@ -58,6 +59,7 @@ function recorder() {
     withClip: (_p, draw) => draw(),
     withOffset: (_x, _y, draw) => draw(),
     drawImage: () => "drawn",
+    decoded: () => ({ state: "missing" }),
     layoutText: () => ({ width: 10, height: 10, lineCount: 1 }),
     drawText: () => {},
     t: (label) => String(label),

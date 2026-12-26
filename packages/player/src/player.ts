@@ -30,7 +30,7 @@ import {
   Thumbnails,
   type MediaUrls,
   type ImageSource,
-  type FontFileSource,
+  type AssetBytesSource,
   type SceneAssets,
   type SceneSource,
 } from "@galatsa/renderer";
@@ -54,7 +54,7 @@ export interface PlayerOptions {
   readonly scene: SceneSource;
   readonly images?: ImageSource;
   /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
-  readonly fontFiles?: FontFileSource;
+  readonly assetBytes?: AssetBytesSource;
   readonly assets?: SceneAssets;
   /**
    * The files of videos and sounds (docs/adr/0064), shared with the editor
@@ -287,7 +287,7 @@ function start(
     scene: options.scene,
     ...(media !== null ? { media } : {}),
     ...(options.images ? { images: options.images } : {}),
-    ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
+    ...(options.assetBytes ? { assetBytes: options.assetBytes } : {}),
     ...(options.assets ? { assets: options.assets } : {}),
     t: (label, values) => i18n.t(label, values),
     background: backgroundNow(),
@@ -777,8 +777,7 @@ function start(
         host: options.host,
         scene: options.scene,
         ...(options.images ? { images: options.images } : {}),
-        ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
-        ...(options.fontFiles ? { fontFiles: options.fontFiles } : {}),
+        ...(options.assetBytes ? { assetBytes: options.assetBytes } : {}),
         ...(options.assets ? { assets: options.assets } : {}),
         t: (label, values) => i18n.t(label, values),
         background: backgroundNow(),

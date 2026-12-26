@@ -17,7 +17,7 @@ import type { MessageValues } from "@galatsa/i18n";
 import {
   Thumbnails,
   type ImageSource,
-  type FontFileSource,
+  type AssetBytesSource,
   type SceneAssets,
   type ThumbnailScheduler,
 } from "@galatsa/renderer";
@@ -31,7 +31,7 @@ export interface EditorThumbnailOptions {
   readonly viewing: {
     readonly images?: ImageSource;
     readonly assets: SceneAssets;
-    readonly fontFiles?: FontFileSource;
+    readonly assetBytes?: AssetBytesSource;
   };
   readonly t: (label: Label, values?: MessageValues) => string;
   readonly background?: Fill | null;

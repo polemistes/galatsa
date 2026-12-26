@@ -9,6 +9,8 @@
 import type { Link, Rect } from "@galatsa/core";
 import { isColorMatrix } from "@galatsa/extension-api";
 import type {
+  AssetDecoder,
+  DecodedAsset,
   DetailLevel,
   Fill,
   DrawContext,
@@ -26,6 +28,7 @@ import type {
 } from "@galatsa/extension-api";
 import type { MessageValues } from "@galatsa/i18n";
 import type { CanvasState } from "./canvas.ts";
+import type { DecodedCache } from "./decoded.ts";
 import type { ImageCache } from "./images.ts";
 import type { MediaFrames } from "./media.ts";
 import { paintPath, RecordedPath } from "./path.ts";
@@ -71,6 +74,8 @@ export interface DrawEnvironment {
   /** Visible device rectangle [x0, y0, x1, y1]. */
   readonly view: readonly number[];
   readonly images: ImageCache | null;
+  /** What element types read from the bytes of assets. */
+  readonly decoded?: DecodedCache | null;
   /** Natural pixel size of an image asset, if known. */
   imageSize(asset: string): { w: number; h: number } | undefined;
   readonly measurer: TextMeasurer;
@@ -112,7 +117,10 @@ export interface FrameCounters {
   fillText: number;
   textBars: number;
   images: number;
-  /** An image was drawn from another version than the right one, or not at all yet. */
+  /**
+   * An image was drawn from another version than the right one, or not at all
+   * yet; or data an element type draws from is not there (yet).
+   */
   imagesIncomplete: boolean;
 }
 
@@ -162,6 +170,10 @@ export class CanvasDrawContext implements DrawContext {
 
   get detail(): DetailLevel {
     return this.#detail;
+  }
+
+  get view(): Rect {
+    return this.#localView(0);
   }
 
   createPath(): Path {
@@ -284,6 +296,12 @@ export class CanvasDrawContext implements DrawContext {
     env.state.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     env.state.ctx.drawImage(d.image, sx, sy, sw, sh, 0, 0, visible.w, visible.h);
     return "drawn";
+  }
+
+  decoded<T>(asset: string, decoder: AssetDecoder<T>): DecodedAsset<T> {
+    const read = this.#env.decoded?.get(asset, decoder) ?? { state: "missing" };
+    if (read.state !== "ready") this.counters.imagesIncomplete = true;
+    return read;
   }
 
   drawMedia(media: MediaDrawRequest, dest: Rect): MediaDrawn | undefined {
