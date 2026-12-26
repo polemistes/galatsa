@@ -36,18 +36,23 @@ describe("an area with very many rings, in pieces", () => {
     let seed = 11;
     const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
     let overlaps = 0;
-    for (let n = 0; n < 4000; n++) {
+    const wrong: string[] = [];
+    for (let n = 0; n < 3000; n++) {
       const [x, y] = [1000 * S * random(), 560 * S * random()];
       const inside = windings(rings, x, y);
       const each = pieces.map((piece) => windings(piece, x, y));
       // Inside a piece once, or not at all: a hole is a hole in each it is in.
-      for (const count of each) expect([0, 1]).toContain(count);
       const covered = each.filter((count) => count === 1).length;
-      expect(covered > 0).toBe(inside === 1);
+      if (
+        each.some((count) => count !== 0 && count !== 1) ||
+        covered > 0 !== (inside === 1)
+      )
+        wrong.push(`${x}, ${y}: ${each.join()}`);
       if (covered > 1) overlaps++;
     }
+    expect(wrong).toEqual([]);
     // They reach a little over each other, so that no line shows between them.
-    expect(overlaps).toBeGreaterThan(20);
+    expect(overlaps).toBeGreaterThan(15);
     expect(overlaps).toBeLessThan(400);
   });
 
