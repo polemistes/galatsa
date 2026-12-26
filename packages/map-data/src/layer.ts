@@ -166,8 +166,10 @@ export class MapLayer {
   }
 
   /**
-   * The shape of an item in degrees. With a box, only the polygons and lines that meet
-   * it, each of them whole: Norway without Svalbard and the Antarctic islands.
+   * The shape of an item in degrees. With a box, only the polygons, holes and lines that
+   * meet it: Norway without Svalbard and the Antarctic islands. Inside the box they are
+   * as they are without one; outside it, polygons have only as many points as it takes
+   * for that, since the forest of Siberia is one polygon of ninety thousand.
    */
   geometry(item: MapItem, box?: DegreeBox): MapGeometry {
     const asked = box && toStepBox(box);
@@ -193,16 +195,18 @@ export class MapLayer {
       coordinates: this.polygons(item)
         .filter(([outer]) => isAsked(outer ?? []))
         .map((polygon) =>
-          polygon.map((ring) => {
-            const points: Position[] = [];
-            for (const ref of ring) {
-              const arc = this.arc(ref);
-              for (let i = points.length === 0 ? 0 : 1; i < arc.length; i++) {
-                points.push(arc[i]!);
+          polygon
+            .filter((ring, i) => i === 0 || isAsked(ring))
+            .map((ring) => {
+              const points: Position[] = [];
+              for (const ref of ring) {
+                const arc = this.arc(ref);
+                for (let i = points.length === 0 ? 0 : 1; i < arc.length; i++) {
+                  points.push(arc[i]!);
+                }
               }
-            }
-            return points;
-          }),
+              return box && points.length > 4 ? nearBox(points, box) : points;
+            }),
         ),
     };
   }
@@ -271,6 +275,46 @@ function meet(a: StepBox, b: StepBox): boolean {
   // How far east of the one's west side the other begins, going round.
   const from = (((b[0] - a[0]) % STEPS) + STEPS) % STEPS;
   return from <= a[2] || STEPS - from <= b[2];
+}
+
+/** How far outside a box, in degrees, points are kept as if they were in it. */
+const BESIDE = 0.1;
+/** No longer step along a parallel is made: the globe bends it less than BESIDE. */
+const LONGEST = 5;
+
+/**
+ * A ring without the points outside a box that make no difference inside it: a point
+ * goes when the ones before and after it are on the same side of the box as it is.
+ */
+function nearBox(ring: readonly Position[], box: DegreeBox): Position[] {
+  const [west, south, east, north] = box;
+  const width = east - west + 2 * BESIDE;
+  // One bit for each side of the box that a point is on; none when it is in it.
+  const sides = ([x, y]: Position): number => {
+    const from = (((x - west + BESIDE) % 360) + 360) % 360;
+    const across = from <= width ? 0 : from < (360 + width) / 2 ? 1 : 2;
+    return across | (y < south - BESIDE ? 4 : y > north + BESIDE ? 8 : 0);
+  };
+  const kept: Position[] = [];
+  let last = 0;
+  let here = sides(ring[0]!);
+  for (const [i, point] of ring.entries()) {
+    const next = ring[i + 1];
+    const after = next ? sides(next) : 0;
+    const before = kept.at(-1);
+    const isIdle =
+      before !== undefined &&
+      next !== undefined &&
+      (last & here & after) !== 0 &&
+      Math.abs(next[0] - before[0]) <= LONGEST;
+    // Four points are the least that make a ring.
+    if (!isIdle || kept.length + ring.length - i <= 4) {
+      kept.push(point);
+      last = here;
+    }
+    here = after;
+  }
+  return kept;
 }
 
 const toPosition = (x: number, y: number): Position => [

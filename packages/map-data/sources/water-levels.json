@@ -1,0 +1,53 @@
+{
+  "about": "The source of the heights has the bottom of these waters instead of their surface. The level is in metres above the sea.",
+  "waters": [
+    {
+      "id": "l:1159112991",
+      "name": "Lake Superior",
+      "level": 183,
+      "source": "https://apps.glerl.noaa.gov/coastwatch/webdata/statistic/physical.html"
+    },
+    {
+      "id": "l:1159113005",
+      "name": "Lake Michigan",
+      "level": 176,
+      "source": "https://apps.glerl.noaa.gov/coastwatch/webdata/statistic/physical.html"
+    },
+    {
+      "id": "l:1159113021",
+      "name": "Lake Huron",
+      "level": 176,
+      "source": "https://apps.glerl.noaa.gov/coastwatch/webdata/statistic/physical.html"
+    },
+    {
+      "id": "l:1159113081",
+      "name": "Georgian Bay, a part of Lake Huron",
+      "level": 176,
+      "source": "https://apps.glerl.noaa.gov/coastwatch/webdata/statistic/physical.html"
+    },
+    {
+      "id": "l:1159106757",
+      "name": "Lake Erie",
+      "level": 173,
+      "source": "https://apps.glerl.noaa.gov/coastwatch/webdata/statistic/physical.html"
+    },
+    {
+      "id": "l:1159106765",
+      "name": "Lake Ontario",
+      "level": 74,
+      "source": "https://apps.glerl.noaa.gov/coastwatch/webdata/statistic/physical.html"
+    },
+    {
+      "id": "l:1159113127",
+      "name": "Lake Baikal",
+      "level": 455,
+      "source": "https://snl.no/Bajkal"
+    },
+    {
+      "id": "m:1159115461",
+      "name": "Caspian Sea",
+      "level": -28,
+      "source": "https://snl.no/Kaspihavet"
+    }
+  ]
+}
