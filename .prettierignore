@@ -18,3 +18,6 @@ LICENSE
 # The desktop app's generated files and Rust build output
 apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/target/
+
+# Written by packages/map-data/scripts, which says when it has changed
+packages/map-data/data/

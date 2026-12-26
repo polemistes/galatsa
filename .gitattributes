@@ -1,3 +1,8 @@
 # Keep line endings as LF in the repository, also on Windows checkouts,
 # so that the format check gives the same result on every platform.
 * text=auto eol=lf
+# Packed map data, built by packages/map-data/scripts: never touched, never shown as text.
+*.gmd binary
+# Lists the same script writes. They are text, but nobody reads their changes line by line.
+packages/map-data/sources/ids.tsv linguist-generated
+packages/map-data/sources/wikidata.tsv linguist-generated

@@ -1,0 +1,116 @@
+{
+  "naturalEarth": {
+    "name": "Natural Earth",
+    "version": "5.1.2",
+    "address": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/",
+    "license": "Public domain",
+    "licenseAddress": "https://www.naturalearthdata.com/about/terms-of-use/",
+    "files": [
+      {
+        "name": "ne_10m_admin_0_boundary_lines_disputed_areas.geojson",
+        "bytes": 183831,
+        "sha256": "69f19da764e6982b43aebae4b1a356ffe74c33f2a3cdb462637c0ba8e969c30b"
+      },
+      {
+        "name": "ne_10m_admin_0_boundary_lines_land.geojson",
+        "bytes": 2284669,
+        "sha256": "74d9c16229c095fde65943a9919e337682f044bcebccb120764f38edf3b70f4a"
+      },
+      {
+        "name": "ne_10m_admin_0_countries.geojson",
+        "bytes": 13287234,
+        "sha256": "239eec57ac17f100a11e2536cffc56752c318b50ae765b0918ff7aab4ce8f255"
+      },
+      {
+        "name": "ne_10m_admin_0_disputed_areas.geojson",
+        "bytes": 701323,
+        "sha256": "9cafef8b7dfb6b164dc58f218f981f4ace9f716f6c03795d4c62d1ac9f3d50f5"
+      },
+      {
+        "name": "ne_10m_admin_1_states_provinces.geojson",
+        "bytes": 40726851,
+        "sha256": "22d0e3ad85eb3e27f17cabf8ba2d50e554fbc27a87796ff891d958185da62fb5"
+      },
+      {
+        "name": "ne_10m_antarctic_ice_shelves_polys.geojson",
+        "bytes": 561580,
+        "sha256": "8f9bf62368695f5664b5fcd9bc0e2baea66da295aea014ce0e9cf510f209898d"
+      },
+      {
+        "name": "ne_10m_geography_marine_polys.geojson",
+        "bytes": 1692635,
+        "sha256": "53f865e8ffa966cdd402145c82c5cd14ee7ce974cd0eb9a3f59f03a4cfd2d66c"
+      },
+      {
+        "name": "ne_10m_geography_regions_polys.geojson",
+        "bytes": 5583870,
+        "sha256": "b7b26e50ea917d3696aec87f932def2bf5f890f5770e441d59c162c6f4c92a77"
+      },
+      {
+        "name": "ne_10m_glaciated_areas.geojson",
+        "bytes": 5876193,
+        "sha256": "04fd2303d5f0ece2cf482af19d06731d745db9690501d7b0a2a4b7fe23a7726f"
+      },
+      {
+        "name": "ne_10m_lakes.geojson",
+        "bytes": 5043554,
+        "sha256": "2d036f53dedec578001c5c30c2959ee7d4eebc1306900fa4367c49929ec8f2d9"
+      },
+      {
+        "name": "ne_10m_lakes_australia.geojson",
+        "bytes": 204675,
+        "sha256": "29d5f4b1f3f9f38c7247e16d0a4b77f2bcf6d01c9410c39811b7a95d9b324c0e"
+      },
+      {
+        "name": "ne_10m_lakes_europe.geojson",
+        "bytes": 1008063,
+        "sha256": "b4dd9e7a5edd0d07b54768b5404d1ebe77f80b9d579c85fff65f90cf50369769"
+      },
+      {
+        "name": "ne_10m_lakes_north_america.geojson",
+        "bytes": 1810283,
+        "sha256": "76f49d4b698f3529e690136a989713bcd3c028ade150346f4b358de9815cfc43"
+      },
+      {
+        "name": "ne_10m_populated_places.geojson",
+        "bytes": 19359003,
+        "sha256": "9b8e3de09048ef00dfc70357dbb9fa324493f214b5e0ae4daf1aa79a8d10116b"
+      },
+      {
+        "name": "ne_10m_railroads.geojson",
+        "bytes": 39598080,
+        "sha256": "a0962d7866060ae3e24df255f6d662389ac9ba7e0df40cf329c2281190b861e6"
+      },
+      {
+        "name": "ne_10m_rivers_australia.geojson",
+        "bytes": 910565,
+        "sha256": "2ea77b867b1ff0440e996f5fab369af6a74fc2da6ebf4006654a96430c171ea7"
+      },
+      {
+        "name": "ne_10m_rivers_europe.geojson",
+        "bytes": 2534505,
+        "sha256": "90712202ac46985812e90840df9acd5101599a9c649868d5bc55ee96c2fedd4c"
+      },
+      {
+        "name": "ne_10m_rivers_lake_centerlines.geojson",
+        "bytes": 7307743,
+        "sha256": "bb854a900ecbd3b408df46d5e16e3e0f974ba55993f9d8b5c26e855273c0905a"
+      },
+      {
+        "name": "ne_10m_rivers_north_america.geojson",
+        "bytes": 8734704,
+        "sha256": "dcd2348655a5f3d0ea7be35024073ab24f09115d2e4efb77e7bc0a33567db682"
+      },
+      {
+        "name": "ne_10m_roads.geojson",
+        "bytes": 50474096,
+        "sha256": "66a0c7b438e92fd124822cc5921cfa11042f48c294ade5e0f03f2c6640fd0248"
+      },
+      {
+        "name": "ne_10m_urban_areas.geojson",
+        "bytes": 27943663,
+        "sha256": "5136ffd816a9b28c0f295e6797b4c03eaa421be80d78b90f542db4a932dd4497"
+      }
+    ]
+  }
+}
