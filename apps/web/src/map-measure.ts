@@ -11,9 +11,9 @@
 // width in pixels (default 1280, 16:9); `layers=all` turns every layer on that a
 // new map has off; `set` gives the map's own `layers` as JSON
 // ({"coast/on": false}), to find out what a layer costs; `theme`, the colour set;
-// `recognition`, the set of borders.
+// `recognition`, the set of borders; `language`, that of the names ("nb").
 
-import type { DocumentSnapshot, ElementId } from "@galatsa/core";
+import type { DocumentSnapshot, ElementData, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
 import { CutMaker, newMapData } from "@galatsa/extension-map/make";
 import {
@@ -22,7 +22,11 @@ import {
   MAP_TYPE,
   WORLD_VIEW,
   mapViewExtension,
+  namesOn,
+  readCut,
+  readMap,
   type MapView,
+  type NamePlan,
 } from "@galatsa/extension-map/view";
 import { CanvasRenderer, sceneFromSnapshot } from "@galatsa/renderer";
 import { frameStats, type FrameStats } from "@galatsa/bench";
@@ -70,6 +74,8 @@ declare global {
       /** Draws the map with a point of it (0 to 1 both ways) in the middle, `zoom` times as large as it fits. */
       show(x: number, y: number, zoom: number): void;
       measure(): Promise<MapMeasurement>;
+      /** What is written on the map, and where, on a map of 1 920 by 1 080. */
+      names(): Promise<NamePlan>;
     };
   }
 }
@@ -106,6 +112,17 @@ const layers = {
   ...(JSON.parse(query.get("set") ?? "{}") as object),
 };
 
+const data = {
+  ...newMapData({
+    view,
+    cut: { asset: `sha256-${"0".repeat(64)}`, aspect: size.h / size.w },
+    language: query.get("language") ?? "nb",
+    recognition: query.get("recognition") ?? undefined,
+  }),
+  layers: { $y: "map", entries: layers },
+  theme: query.get("theme") ?? DEFAULT_THEME,
+} as unknown as ElementData;
+
 const host = new ViewHost();
 const problems = host.load([mapViewExtension]);
 if (problems.length > 0) throw new Error(problems.map((p) => p.detail).join("; "));
@@ -135,16 +152,7 @@ renderer.setScene(
         locked: false,
         size,
         rot: 0,
-        data: {
-          ...newMapData({
-            view,
-            cut: { asset: `sha256-${"0".repeat(64)}`, aspect: size.h / size.w },
-            language: "nb",
-            recognition: query.get("recognition") ?? undefined,
-          }),
-          layers: { $y: "map", entries: layers },
-          theme: query.get("theme") ?? DEFAULT_THEME,
-        },
+        data,
       },
     },
   } as unknown as DocumentSnapshot),
@@ -173,6 +181,16 @@ const ready = Promise.all([drawn, first]).then(() => {});
 window.galatsaMap = {
   ready,
   show: (x, y, zoom) => void frame(x, y, zoom),
+  async names() {
+    const cut = await readCut((await first).bytes);
+    if (cut === null) throw new Error("Not a cut");
+    const { names, towns } = namesOn(
+      readMap(data, () => {}),
+      cut,
+      size,
+    );
+    return { names, towns };
+  },
   async measure() {
     await ready;
     const { bytes, time } = await first;
