@@ -26,7 +26,7 @@ Each claim is marked where it is not plain: **source** (a page opened on 2026-12
 
 So the finest level is small enough to come with the program, and a separate download is not needed for it.
 
-- **How coarse it is.** A view of 1 000 km (the size of the map the port asks for: parts of several countries) has 27 500 points and looks like an atlas. A view of 40 km on the border at Svinesund has 260 points in all layers together: a fjord drawn with about 25 straight lines. Natural Earth serves views from about 200 km and up (judgement).
+- **How coarse it is.** A view of 1 000 km (the size of the map the port asks for: parts of several countries) has 27 500 points and looks like an atlas. A view of 40 km on the border at Svinesund has 260 points in all layers together: a border drawn with about 20 straight lines. Natural Earth serves views from about 200 km and up (judgement).
 - **Roads cover the whole world**, which 0002 could not confirm: 25 505 lines in Asia, 9 849 in Europe, 9 237 in North America, 6 761 in Africa, 4 204 in South America, 856 in Oceania. Ferry routes are among them (`type`) and must be a choice of their own.
 - **Names** are in 26 languages, for cities, countries, provinces, lakes, seas and regions. **Norwegian is not one of them** (Swedish is). 98 % of the 7 342 places and all countries have a Wikidata id; rivers have neither languages nor ids.
 - **Traps found:** one glacier polygon has its ring the wrong way round, and becomes the whole globe in d3-geo (turn every polygon whose spherical area is over 2π); land borders come in 8 000 short pieces that must be joined, or they vanish when small things are left out; the disputed areas and the disputed lines are not from the same moment (around Nagorno-Karabakh).
@@ -133,7 +133,7 @@ The browser's own `CompressionStream` and `DecompressionStream` do the packing (
 
 ### Disputed areas
 
-- **Every disputed or breakaway area is an area of its own**, cut out of the countries around it, hatched and with a dashed border, whoever controls it. Nothing is silently given to one side, and nothing is hidden.
+- **Every disputed or breakaway area is an area of its own**, drawn over the countries around it, hatched and with a dashed border, whoever controls it. Nothing is silently given to one side, and nothing is hidden.
 - **The user decides per area** (click it, or a list in the panel): _disputed_ (the default), _an area of its own_, or _part of_ one of the countries that hold or claim it. That is a choice in the map, so everyone who sees it sees the same.
 - **The list is ours,** made from Natural Earth's by hand in the data package, each entry with a source: areas large enough to be seen, without leases, buffer zones and settled cases (Natural Earth is from 2022 and still has Nagorno-Karabakh as a breakaway area).
 - No choice of "point of view" by government: the files are uneven (part 1), and the choice per area does more.
@@ -142,7 +142,7 @@ It is laid before the users as a question, with this as the proposal.
 
 ### Projections
 
-d3-geo ([ISC](https://github.com/d3/d3-geo), 3.1.2, 2026-11-03) does the projecting, in the editor only, loaded with the first map. It cuts at the antimeridian, clips and resamples curves ([d3-geo](https://d3js.org/d3-geo)), which is the part that is easy to get wrong in code of our own.
+d3-geo (ISC, as its package says; 3.1.2, 2026-11-03) does the projecting, in the editor only, loaded with the first map. It cuts at the antimeridian, clips and resamples curves ([d3-geo](https://d3js.org/d3-geo)), which is the part that is easy to get wrong in code of our own.
 
 | Name in the data | Projection                                        | Chosen by itself for                |
 | ---------------- | ------------------------------------------------- | ----------------------------------- |
@@ -323,6 +323,7 @@ Where the fine heights would be fetched from is not decided: GitHub Pages holds 
 - A base name that is hidden, and layers that are off, are still in the cut in a shared file. They are public data; what the users write themselves is not in the cut.
 - After two users' changes are merged, something on the map can stand where the old view had it, until the next command that touches the map (as for fastened lines, 0063).
 - While a new cut is made after a side handle is let go, the new part of the map is empty for a moment.
+- Not measured: WebKit; hits; forest at 1 km for the whole world; heights at 15 arc-seconds for all land (sixteen times as many points as at 60).
 
 ## How it was measured
 
