@@ -21,6 +21,7 @@ import { MAP_COMMANDS, mapOf } from "./commands.ts";
 import { cutOfMap } from "./areas.ts";
 import type { CutItem, MapCut } from "./cut.ts";
 import {
+  NO_SETS,
   NamesOn,
   choiceNow,
   disputedOn,
@@ -100,8 +101,6 @@ export interface MapPanelState {
   readonly picked: Picked | null;
   readonly palette: readonly { readonly value: string; readonly colour: string }[];
 }
-
-const NO_SETS: SetsOnMap = { areas: [], offered: [], same: [], unknown: [] };
 
 /** What does not change with the map's look: worked out once for its data. */
 const known = new WeakMap<MapCut, { sets: SetsOnMap; disputed: CutItem[] }>();

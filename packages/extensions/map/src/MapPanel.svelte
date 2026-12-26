@@ -103,24 +103,35 @@
   const FEW = 6;
   let showsAll = $state(false);
   const isMarked = $derived(now?.model.recognition === ALL_MARKED);
+  /** The sets to choose between, in groups with a heading each but the first. */
   const choices = $derived.by(() => {
     if (now === null || now.names === null || now.sets.offered.length === 0) return [];
-    const { recognition } = now.model;
-    const { offered } = now.sets;
+    const { names, sets, model } = now;
+    const [first = [], parties = [], others = []] = sets.offered;
     // A set taken over from another map, that has nothing of its own to say here.
-    const all =
-      isMarked || offered.includes(recognition) ? offered : [...offered, recognition];
-    return all.map((id) => ({ id, name: now.names!.set(id) }));
+    const isListed = isMarked || sets.offered.flat().includes(model.recognition);
+    const inOrder = (ids: readonly string[]): { id: string; name: string }[] =>
+      names.sortedSets(ids).map((id) => ({ id, name: names.set(id) }));
+    return [
+      {
+        label: null,
+        sets: inOrder(isListed ? first : [...first, model.recognition]),
+      },
+      { label: "borders.parties" as const, sets: inOrder(parties) },
+      { label: "borders.countries" as const, sets: inOrder(others) },
+    ].filter(({ sets }) => sets.length > 0);
   });
   const asked = $derived.by(() => {
     if (now === null || now.names === null) return null;
     const { names, sets } = now;
-    const nameAll = (ids: readonly string[]): string =>
-      names.list(ids.map((id) => names.set(id)));
+    const listOf = (ids: readonly string[]): string | null =>
+      ids.length === 0
+        ? null
+        : names.list(names.sortedSets(ids).map((id) => names.set(id)));
     return {
-      areas: names.sorted(sets.areas.map(({ id }) => id!)),
-      same: sets.same.length === 0 ? null : nameAll(sets.same),
-      unknown: sets.unknown.length === 0 ? null : nameAll(sets.unknown),
+      areas: sets.areas.map(({ id }) => id!),
+      same: listOf(sets.same),
+      unknown: listOf(sets.unknown),
       own:
         now.ownPlacings.length === 0
           ? null
@@ -384,6 +395,15 @@
       >
     {/if}
 
+    {#snippet setOptions(sets: readonly { id: string; name: string }[])}
+      {#each sets as { id, name } (id)}
+        <option value={id}
+          >{(asked?.own ?? null) !== null && id === state.model.recognition
+            ? t(mapLabel("borders.changed"), { set: name })
+            : name}</option
+        >
+      {/each}
+    {/snippet}
     {#if state.disputed.length > 0 && asked !== null}
       <div data-part="borders">
         <h3>{t(mapLabel("borders"))}</h3>
@@ -395,12 +415,12 @@
             onchange={(event) =>
               actions.follow(state.ids, (event.currentTarget as HTMLSelectElement).value)}
           >
-            {#each choices as { id, name } (id)}
-              <option value={id}
-                >{asked.own !== null && id === state.model.recognition
-                  ? t(mapLabel("borders.changed"), { set: name })
-                  : name}</option
-              >
+            {#each choices as { label, sets } (label)}
+              {#if label === null}
+                {@render setOptions(sets)}
+              {:else}
+                <optgroup label={t(mapLabel(label))}>{@render setOptions(sets)}</optgroup>
+              {/if}
             {/each}
           </select>
           {#if asked.same !== null || asked.unknown !== null}
@@ -482,7 +502,10 @@
         {@const { layer } = row}
         {@const id = `${uid}-${layer}`}
         {@const name = t(mapLabel(row.label))}
-        {@const isOn = !row.toggles || layerValue(state, layer, "on").value === true}
+        {@const isUsed =
+          layer === "land"
+            ? layerValue(state, layer, "by").value === "one"
+            : !row.toggles || layerValue(state, layer, "on").value === true}
         {@const fields = layerFields(row, isAdvanced)}
         {@const quick = fields.filter((field) => field.quick)}
         {@const more = fields.filter((field) => !field.quick)}
@@ -535,7 +558,7 @@
             {#if row.colour !== undefined && has(row, row.colour)}
               {@const property = row.colour}
               {@const value = layerValue(state, layer, property)}
-              <span class="colour" class:faded={!isOn}>
+              <span class="colour" class:faded={!isUsed}>
                 <Control
                   id="{id}-colour"
                   control={{ kind: property }}
@@ -552,7 +575,8 @@
           </div>
           {#snippet fieldRow(field: LayerField)}
             {@const value = layerValue(state, layer, field.property)}
-            <div class="field" data-property={field.property}>
+            {@const isBox = field.control.kind === "toggle"}
+            <div class="field" class:box={isBox} data-property={field.property}>
               <label for="{id}-{field.property}">{t(mapLabel(field.label))}</label>
               <div class="control">
                 <Control
@@ -880,6 +904,13 @@
     gap: 6px;
     margin: 2px 0 4px 22px;
     font-size: 13px;
+  }
+  /* A box to tick, before what it says. */
+  .field.box {
+    grid-template-columns: auto 1fr;
+  }
+  .field.box .control {
+    order: -1;
   }
   .control {
     display: flex;

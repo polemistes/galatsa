@@ -57,9 +57,18 @@ const SMALLEST_PX = 2;
 const ROUND_PX = 3;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
-/** How far apart the lines of the hatching over a disputed area are, in line units. */
+/**
+ * How far apart the lines of the hatching over a disputed area are, in line
+ * units; and, in device pixels, the least and the most they are apart in the
+ * picture. The hatching says that the area is disputed, so it must be seen also
+ * on a small map, where the renderer would draw its average colour (under four
+ * pixels, docs/adr/0059).
+ */
 const HATCH = 9;
+const HATCH_PX = [7, 56] as const;
 const HATCH_ANGLE = 45;
+/** The hatching lets the map under it through: names and roads are to be read there too. */
+const HATCH_OPACITY = 0.6;
 /** How wide a river that runs dry a part of the year is, beside one that does not. */
 const DRY_WIDTH = 0.6;
 
@@ -675,6 +684,20 @@ export function drawMap(model: MapModel, ctx: DrawContext, box: ElementBox): voi
   });
 }
 
+/**
+ * How far apart the hatching's lines are, in the box's units: doubled or halved
+ * until it is hatching in the picture. Every other line is then left out, or one
+ * put in between, and the rest keep their place on the map.
+ */
+export function hatchOf(unit: number, scale: number): number {
+  const [least, most] = HATCH_PX;
+  let apart = HATCH * unit;
+  if (!(apart * scale > 0 && Number.isFinite(apart * scale))) return HATCH;
+  while (apart * scale < least) apart *= 2;
+  while (apart * scale >= most) apart /= 2;
+  return apart;
+}
+
 function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut): void {
   const whole = { x: 0, y: 0, w: box.w, h: box.h };
   const { sea, seaFill, steps } = sceneOf(model, cut);
@@ -699,13 +722,15 @@ function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut
           pattern: "hatch",
           color: step.color,
           background: null,
-          scale: HATCH * unit,
+          scale: hatchOf(unit, ctx.scale),
           angle: HATCH_ANGLE,
         };
         // Each by itself: the lines are drawn over all of a path's bounds. They
         // start at the map's corner, so those of two neighbours meet.
-        for (const item of step.items)
-          painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
+        ctx.withOpacity(HATCH_OPACITY, () => {
+          for (const item of step.items)
+            painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
+        });
         break;
       }
       case "line":

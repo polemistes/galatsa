@@ -29,15 +29,27 @@ export function isSeen(
   return x1 > 0 && y1 > 0 && x0 < GRID && y0 < GRID * cut.aspect;
 }
 
-/** The disputed areas on a map. */
-export function disputedOn(cut: MapCut): CutItem[] {
-  return (cut.layers.get("land") ?? []).filter(
-    (item) =>
-      isDisputed(item) &&
-      item.id !== undefined &&
-      item.placements !== undefined &&
-      isSeen(item, cut),
+/** How much of the map an area's rectangle takes, in squares of the grid's steps. */
+function sizeOn({ box }: CutItem, { aspect }: Pick<MapCut, "aspect">): number {
+  if (box === null) return 0;
+  const [x0, y0, x1, y1] = box;
+  return (
+    (Math.min(x1, GRID) - Math.max(x0, 0)) *
+    (Math.min(y1, GRID * aspect) - Math.max(y0, 0))
   );
+}
+
+/** The disputed areas on a map, those that take most of it first. */
+export function disputedOn(cut: MapCut): CutItem[] {
+  return (cut.layers.get("land") ?? [])
+    .filter(
+      (item) =>
+        isDisputed(item) &&
+        item.id !== undefined &&
+        item.placements !== undefined &&
+        isSeen(item, cut),
+    )
+    .sort((a, b) => sizeOn(b, cut) - sizeOn(a, cut));
 }
 
 const same = (a: Shown, b: Shown): boolean => a.as === b.as && a.marked === b.marked;
@@ -59,39 +71,48 @@ export interface SetsOnMap {
   /** The areas they do not agree on; empty: there is no choice to make. */
   readonly areas: readonly CutItem[];
   /**
-   * The sets that have some of them otherwise than the United Nations, which
-   * is first: the EU's, the USA's and Norway's, the parties to these very
-   * conflicts, and the others.
+   * The sets to choose between: the United Nations', and those that have some
+   * of these areas otherwise. In three groups: the ones the users asked for by
+   * name, the parties to these very conflicts, and the others.
    */
-  readonly offered: readonly string[];
-  /** Those that are known to have them as the United Nations do, as far as sources were found. */
+  readonly offered: readonly (readonly string[])[];
+  /** Those that are known to have every one of these areas as the United Nations do. */
   readonly same: readonly string[];
-  /** Those no source was found for on any of these areas: they are shown as the United Nations have them. */
+  /**
+   * Those that have them so as far as sources were found, which is not for all
+   * of them, or for none: nothing can be said of what they hold.
+   */
   readonly unknown: readonly string[];
 }
 
+export const NO_SETS: SetsOnMap = { areas: [], offered: [], same: [], unknown: [] };
+
 export function setsOn(cut: MapCut): SetsOnMap {
-  const sets = cut.recognitions.map(({ id }) => id);
-  const others = sets.filter((id) => id !== DEFAULT_RECOGNITION);
-  const areas = disputedOn(cut).filter((item) =>
-    others.some((set) => differs(item, set)),
-  );
-  if (areas.length === 0) return { areas, offered: [], same: [], unknown: [] };
+  const sets = cut.recognitions
+    .map(({ id }) => id)
+    .filter((id) => id !== DEFAULT_RECOGNITION);
+  const areas = disputedOn(cut).filter((item) => sets.some((set) => differs(item, set)));
+  if (areas.length === 0) return NO_SETS;
   const parties = new Set(
     areas.flatMap(({ controlledBy = [], claimedBy = [] }) => [
       ...controlledBy,
       ...claimedBy,
     ]),
   );
-  const order = [...new Set<string>([...FIRST, ...parties, ...others])].filter((set) =>
-    others.includes(set),
-  );
-  const offered = order.filter((set) => areas.some((item) => differs(item, set)));
-  const rest = order.filter((set) => !offered.includes(set));
-  const isSourced = (set: string): boolean => areas.some((item) => isKnown(item, set));
+  const first: readonly string[] = FIRST.filter((set) => sets.includes(set));
+  const other = sets.filter((set) => !first.includes(set));
+  const groups = [
+    first,
+    other.filter((set) => parties.has(set)),
+    other.filter((set) => !parties.has(set)),
+  ];
+  const isOffered = (set: string): boolean => areas.some((item) => differs(item, set));
+  const [asked = [], ...more] = groups.map((group) => group.filter(isOffered));
+  const rest = groups.flat().filter((set) => !isOffered(set));
+  const isSourced = (set: string): boolean => areas.every((item) => isKnown(item, set));
   return {
     areas,
-    offered: [DEFAULT_RECOGNITION, ...offered],
+    offered: [[DEFAULT_RECOGNITION, ...asked], ...more],
     same: rest.filter(isSourced),
     unknown: rest.filter((set) => !isSourced(set)),
   };
@@ -217,9 +238,21 @@ export class NamesOn {
     return new Intl.ListFormat(this.#language, { type: "conjunction" }).format(names);
   }
 
-  /** In the order of the alphabet. */
+  /** Areas in the order of the alphabet. */
   sorted(ids: readonly string[]): string[] {
     const { compare } = new Intl.Collator(this.#language);
     return [...ids].sort((a, b) => compare(this.area(a), this.area(b)));
+  }
+
+  /** Sets in the order of the alphabet, after those the users asked for by name. */
+  sortedSets(ids: readonly string[]): string[] {
+    const { compare } = new Intl.Collator(this.#language);
+    const first: readonly string[] = [DEFAULT_RECOGNITION, ...FIRST];
+    return [
+      ...first.filter((id) => ids.includes(id)),
+      ...ids
+        .filter((id) => !first.includes(id))
+        .sort((a, b) => compare(this.set(a), this.set(b))),
+    ];
   }
 }
