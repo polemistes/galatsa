@@ -46,8 +46,8 @@ const near = (longitude: number, latitude: number, kilometres: number): MapView 
 /**
  * The test maps: a continent; the size of map the users asked for, parts of
  * several countries; islands across the date line; the world; an area whose
- * borders the United Nations leave open; and the ice round the South Pole,
- * where some states have claims.
+ * borders the United Nations leave open; the ice round the South Pole, where
+ * some states have claims; and mountains that rise from a shore of islands.
  */
 const MAPS: { readonly [name: string]: MapView } = {
   europe: near(15, 54, 4600),
@@ -56,6 +56,7 @@ const MAPS: { readonly [name: string]: MapView } = {
   world: WORLD_VIEW,
   kashmir: near(76, 34, 1500),
   antarctica: near(0, -90, 10_500),
+  norway: near(9, 61, 900),
 };
 
 export interface MapMeasurement {
@@ -80,6 +81,8 @@ declare global {
     galatsaMap?: {
       /** Resolves when the map has been made, read and drawn once. */
       readonly ready: Promise<void>;
+      /** Resolves when all of what is shown is on the canvas. */
+      settled(): Promise<void>;
       /** Draws the map with a point of it (0 to 1 both ways) in the middle, `zoom` times as large as it fits. */
       show(x: number, y: number, zoom: number): void;
       measure(): Promise<MapMeasurement>;
@@ -228,15 +231,17 @@ const MOVEMENTS: { readonly [name: string]: (t: number) => [number, number, numb
 const FRAMES = 150;
 const WARM_UP = 5;
 
-const ready = Promise.all([drawn, first, reduced, heights]).then(async () => {
-  // Again until all of it is on the canvas: a version is decoded when it is drawn.
+/** Draws again until all of it is there: a version of a picture is decoded when it is drawn. */
+async function settled(): Promise<void> {
   do {
     await new Promise((next) => setTimeout(next, 50));
     renderer.render();
   } while (renderer.stats.imagesIncomplete);
-});
+}
+const ready = Promise.all([drawn, first, reduced, heights]).then(settled);
 window.galatsaMap = {
   ready,
+  settled,
   show: (x, y, zoom) => void frame(x, y, zoom),
   async measure() {
     await ready;

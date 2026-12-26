@@ -4,7 +4,10 @@
 // (apps/web/map.html, docs/adr/0073-the-map-element.md): Europe, the Caucasus,
 // Fiji across the date line, the world, Kashmir with its areas hatched, and
 // Antarctica: one area of ice as the United Nations have it, and with borders
-// over the ice as the states with claims there do.
+// over the ice as the states with claims there do. They have relief and forest, as
+// new maps have (docs/adr/0079-map-topography.md); one also has the colours of
+// heights, at full strength and half, and one is close up, with the shore drawn
+// sharp over both.
 // Every engine is compared with the same stored pictures (fixtures/maps, drawn
 // by Chromium): a map must look the same wherever it is opened. Runs in the
 // "chromium", "editor-firefox" and "editor-webkit" projects.
@@ -28,6 +31,7 @@ const SIZE = { width: 1280, height: 720 };
  */
 const MOST_DIFFERING = 0.01;
 
+const set = (layers: object): string => encodeURIComponent(JSON.stringify(layers));
 const MAPS = {
   europe: "map=europe",
   caucasus: "map=caucasus",
@@ -36,12 +40,20 @@ const MAPS = {
   kashmir: "map=kashmir",
   antarctica: "map=antarctica",
   "antarctica-claims": "map=antarctica&recognition=c:NOR",
+  "caucasus-heights": `map=caucasus&set=${set({ "heights/on": true, "forest/on": false })}`,
+  "caucasus-half": `map=caucasus&set=${set({ "heights/on": true, "heights/strength": 0.5 })}`,
+  "norway-close": `map=norway&set=${set({ "heights/on": true })}`,
+};
+/** What a map has to be looked at close up: the point in the middle, and the zoom. */
+const LOOKS: { readonly [map: string]: readonly [number, number, number] } = {
+  "norway-close": [0.42, 0.62, 5],
 };
 
 /** What the page puts on `window` (apps/web/src/map-measure.ts). */
 interface MapPage {
   readonly galatsaMap?: {
     readonly ready: Promise<void>;
+    settled(): Promise<void>;
     show(x: number, y: number, zoom: number): void;
   };
 }
@@ -57,12 +69,17 @@ for (const [map, query] of Object.entries(MAPS))
       null,
       { timeout: 60_000 },
     );
-    const data = await page.evaluate(async () => {
-      const { ready, show } = (window as unknown as MapPage).galatsaMap!;
-      await ready;
-      show(0.5, 0.5, 1);
-      return document.querySelector("canvas")!.toDataURL("image/png");
-    });
+    const look = LOOKS[map] ?? ([0.5, 0.5, 1] as const);
+    const data = await page.evaluate(
+      async ([x, y, zoom]) => {
+        const { settled, ready, show } = (window as unknown as MapPage).galatsaMap!;
+        await ready;
+        show(x, y, zoom);
+        await settled();
+        return document.querySelector("canvas")!.toDataURL("image/png");
+      },
+      [...look] as [number, number, number],
+    );
     const drawn = Buffer.from(data.slice(data.indexOf(",") + 1), "base64");
     writeFileSync(testInfo.outputPath(`${map}.png`), drawn);
     const stored = join(PICTURES, `${map}.png`);
