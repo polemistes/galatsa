@@ -56,8 +56,5 @@ export function piecesOf(rings: readonly Ring[]): (readonly Ring[])[] {
   const middle = (low + high) / 2;
   const half = (at: number, side: 1 | -1): Ring[] =>
     rings.map((ring) => halfOf(ring, axis, at, side)).filter((ring) => ring.length > 0);
-  return [
-    ...piecesOf(half(-(middle + OVER), -1)),
-    ...piecesOf(half(middle - OVER, 1)),
-  ];
+  return [...piecesOf(half(-(middle + OVER), -1)), ...piecesOf(half(middle - OVER, 1))];
 }

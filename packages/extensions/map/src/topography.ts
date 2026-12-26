@@ -6,7 +6,7 @@
 // are assets of their own; what is made for another view is drawn where it
 // belongs when that is the same projection, and else not at all.
 
-import type { ColorValue, DrawContext, ElementBox } from "@galatsa/extension-api";
+import type { ColorValue, DrawContext, Path } from "@galatsa/extension-api";
 import type { CutItem, MapCut } from "./cut.ts";
 import {
   BAND_HEIGHTS,
@@ -15,18 +15,30 @@ import {
   type MapView,
   type MapWindow,
 } from "./model.ts";
-import type { CutPainter } from "./draw.ts";
-import type { Rect } from "@galatsa/core";
+import type { CutPainter, FillStep } from "./draw.ts";
+import type { AssetId, Rect } from "@galatsa/core";
 
-/** One of the two layers as a scene has it. */
-interface TopographyLayer<K> {
-  readonly kind: K;
+export interface HeightsStep {
+  readonly kind: "heights";
   /** 0 to 1. */
   readonly strength: number;
-  /** All the land: neither goes outside it. */
-  readonly land: readonly CutItem[];
+  readonly land: LandShapes;
+  /** The land as it is without them: drawn under them, and in their place until they are there. */
+  readonly plain: readonly FillStep[];
 }
-export type TopographyStep = TopographyLayer<"heights"> | TopographyLayer<"relief">;
+
+export interface ReliefStep {
+  readonly kind: "relief";
+  /** 0 to 1. */
+  readonly strength: number;
+  readonly land: LandShapes;
+}
+
+/** All the land, which neither goes outside: what hangs together, and islands, which are filled some at a time. */
+export interface LandShapes {
+  readonly mainland: readonly CutItem[];
+  readonly islands: readonly CutItem[];
+}
 
 export function sameProjection(a: MapProjection, b: MapProjection): boolean {
   const flat = ({ projection, center, turn, parallels }: MapProjection): string =>
@@ -66,80 +78,150 @@ export function reliefWindow({ relief, view }: MapModel): MapWindow | null {
 }
 
 // ---------------------------------------------------------------------------
+// How fine they are
+// ---------------------------------------------------------------------------
+
+/** The most pixels a relief has: 2 560 by 1 440, a third more each way than a full HD screen. */
+export const RELIEF_PIXELS = 2560 * 1440;
+/** The most places the bands' heights are looked up at. */
+export const BAND_PLACES = 1600 * 900;
+/** Pixels to a cell of the heights: more would show nothing more. */
+export const PIXELS_PER_CELL = 2;
+/** The finest heights a map of this many radii of the globe or less is made of, in cells to a radius. */
+const FINE_CELLS = 60 * (180 / Math.PI);
+
+/** How many pixels wide the picture of a view is at the most, where all it shows is `most` of them. */
+function pixelsAcross(width: number, aspect: number, most: number): number {
+  return Math.min(width * FINE_CELLS * PIXELS_PER_CELL, Math.sqrt(most / aspect));
+}
+
+/**
+ * Both have nothing at sea, to the pixel. So the shore has to be drawn sharp
+ * only where their pixels are seen: when one is larger than this many of the
+ * screen's. It takes long for a whole continent, and little for the part of it
+ * that is seen by then.
+ */
+const SEEN_PIXEL = 1.5;
+
+function needsShore(
+  ctx: DrawContext,
+  { projection, aspect }: Pick<MapCut, "projection" | "aspect">,
+  place: Rect,
+  most: number,
+): boolean {
+  const pixels = pixelsAcross(projection.width, aspect, most);
+  return (place.w * ctx.scale) / pixels > SEEN_PIXEL;
+}
+
+// ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
 
-/** Draws the relief over `dest`, on the land only. */
+/** Runs `draw` on the land only, where it matters. */
+function onLand(
+  ctx: DrawContext,
+  painter: CutPainter,
+  { mainland, islands }: LandShapes,
+  matters: boolean,
+  draw: () => void,
+): void {
+  if (!matters) {
+    draw();
+    return;
+  }
+  const outline = painter.outline([...mainland, ...islands]);
+  if (outline !== null) ctx.withClip(outline, draw);
+}
+
+/** Draws the relief, a picture of the window `made`, at `place`. */
 export function drawRelief(
   ctx: DrawContext,
-  asset: string,
-  dest: Rect,
-  strength: number,
+  asset: AssetId,
+  made: Pick<MapCut, "projection" | "aspect">,
+  place: Rect,
+  { strength, land }: ReliefStep,
   painter: CutPainter,
-  land: readonly CutItem[],
 ): void {
-  const outline = painter.outline(land);
-  if (outline === null) return;
-  ctx.withOpacity(strength, () =>
-    ctx.withClip(outline, () => {
-      ctx.drawImage(asset as Parameters<DrawContext["drawImage"]>[0], dest);
+  const shore = needsShore(ctx, made, place, RELIEF_PIXELS);
+  onLand(ctx, painter, land, shore, () =>
+    ctx.withOpacity(strength, () => {
+      ctx.drawImage(asset, place);
     }),
   );
 }
 
-/** The areas of each band, the lowest first; the lowest of all is the land itself. */
-function bandsOf(cut: MapCut): CutItem[][] {
-  const items = cut.layers.get("heights") ?? [];
-  return BAND_HEIGHTS.slice(1).map((height) =>
-    items.filter((item) => item.class === String(height)),
-  );
+/** The areas of each band but the lowest, which is the land itself. */
+function bandsOf(cut: MapCut): readonly (readonly CutItem[])[] {
+  let levels = bands.get(cut);
+  if (levels === undefined) {
+    const items = cut.layers.get("heights") ?? [];
+    levels = BAND_HEIGHTS.slice(1).map((height) =>
+      items.filter((item) => item.class === String(height)),
+    );
+    bands.set(cut, levels);
+  }
+  return levels;
 }
 
-const bands = new WeakMap<MapCut, CutItem[][]>();
+const bands = new WeakMap<MapCut, readonly (readonly CutItem[])[]>();
 
-/** Draws the height bands of `cut`, on the land only. */
+/**
+ * Draws the height bands of `cut`. `painter` draws the map's own data, `over`
+ * the bands', and `plain` the land without them.
+ */
 export function drawHeights(
   ctx: DrawContext,
   cut: MapCut,
   colours: readonly ColorValue[],
-  strength: number,
+  { strength, land }: HeightsStep,
   {
     painter,
-    land,
-    box,
+    over,
+    whole,
+    place,
+    plain,
   }: {
-    /** Draws the map's own data. */
     readonly painter: CutPainter;
-    readonly land: readonly CutItem[];
-    readonly box: Pick<ElementBox, "w" | "h">;
+    readonly over: CutPainter;
+    /** The map's box, which a gradient spans. */
+    readonly whole: Rect;
+    /** Where the bands' own window is. */
+    readonly place: Rect;
+    plain(): void;
   },
-  /** Draws the bands' own. */
-  over: CutPainter,
 ): void {
-  const outline = painter.outline(land);
-  if (outline === null) return;
-  const whole = { x: 0, y: 0, w: box.w, h: box.h };
-  let levels = bands.get(cut);
-  if (levels === undefined) bands.set(cut, (levels = bandsOf(cut)));
-  const colour = (level: number): ColorValue =>
-    colours[Math.min(level, colours.length - 1)]!;
+  const levels = bandsOf(cut);
+  const fill =
+    (level: number) =>
+    (path: Path): void =>
+      ctx.fill(path, colours[Math.min(level, colours.length - 1)]!, whole);
+  const shore = needsShore(ctx, cut, place, BAND_PLACES);
   if (strength >= 1) {
     // Each over the one below, so that no line shows where two meet.
-    ctx.fill(outline, colour(0), whole);
-    ctx.withClip(outline, () => {
-      for (const [i, items] of levels.entries())
-        over.areas(items, (path) => ctx.fill(path, colour(i + 1), whole), true);
+    painter.areas(land.mainland, fill(0), false);
+    painter.areas(land.islands, fill(0), true);
+    onLand(ctx, painter, land, shore, () => {
+      for (const [i, items] of levels.entries()) over.areas(items, fill(i + 1), true);
     });
     return;
   }
-  // What is under them shows, so none may lie on another: each without those above it.
-  ctx.withOpacity(strength, () =>
-    ctx.withClip(outline, () => {
-      for (let i = 0; i <= levels.length; i++) {
-        const lower = i === 0 ? null : levels[i - 1]!;
-        const path = over.between(lower, levels[i] ?? []);
-        if (path !== null) ctx.fill(path, colour(i), whole);
+  plain();
+  // What is under them shows through, so none may lie on another: each without
+  // those above it, and the lowest the land without all of them.
+  ctx.withOpacity(strength, () => {
+    onLand(ctx, painter, land, shore, () => {
+      const lowest = shore
+        ? painter.everything()
+        : painter.outline([...land.mainland, ...land.islands]);
+      if (lowest === null) return;
+      over.without(lowest, levels[0]!);
+      fill(0)(lowest);
+      for (const [i, items] of levels.entries()) {
+        const path = over.outline(items);
+        if (path === null) continue;
+        over.without(path, levels[i + 1] ?? []);
+        fill(i + 1)(path);
       }
-    }),
-  );
+    });
+  });
 }

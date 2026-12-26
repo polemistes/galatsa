@@ -5,6 +5,9 @@
 
 import type nb from "./nb.ts";
 
+/** The word for the part of the world a map shows, written once so it can be changed (docs/terminology.md). */
+const AREA = "area";
+
 export default {
   name: "Map",
   insert: "Insert map",
@@ -14,8 +17,7 @@ export default {
   "data.relief": "Shaded relief for {name}",
   "data.heights": "Height colours for {name}",
   missing: "The data of this map is missing",
-  coarser:
-    "The map is drawn with coarser lines, as you are offline. Change its view a little once you are online again, and it will be fine.",
+  coarser: `The map is drawn with coarser lines, as you are offline. Change its ${AREA} a little once you are online again, and it will be fine.`,
   terrain: "Terrain",
   "terrain.relief": "Shaded relief",
   "terrain.relief.strength": "Strength of the shading",
@@ -24,16 +26,15 @@ export default {
   "terrain.forest": "Forest",
   "terrain.set": "Change the terrain on the map",
   "terrain.set.step": "change of terrain",
-  "terrain.coarser":
-    "The mountains are drawn from coarser heights, as you are offline. Change the view a little once you are online again, and they will be fine.",
+  "terrain.coarser": `The mountains are drawn from coarser heights, as you are offline. Change the map's ${AREA} a little once you are online again, and they will be fine.`,
   text: "Map",
   "text.named": "Map: {name}",
   "text.places": "{map}. Shows {places}.",
   tool: "Map",
   "tool.description": "A map of any place in the world",
-  "change-view": "Change the view",
-  "change-view.step": "change of view",
-  "change-view.failed": "The view could not be changed. The frame may be locked.",
+  "change-view": `Change the ${AREA}`,
+  "change-view.step": `change of ${AREA}`,
+  "change-view.failed": `The ${AREA} could not be changed. The frame may be locked.`,
 
   "panel.label": "What the map shows",
   "panel.search": "Search for a place",
@@ -68,7 +69,7 @@ export default {
 
   "kind.part": "part of the world",
   "kind.country": "country",
-  "kind.area": "area",
+  "kind.area": "region",
   "kind.region": "landscape",
   "kind.province": "province",
   "kind.town": "town",

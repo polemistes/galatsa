@@ -8,6 +8,7 @@
 import { geoStream, type GeoStream } from "d3-geo";
 import { breather } from "../breather.ts";
 import type { MapWindow } from "../model.ts";
+import { PIXELS_PER_CELL, RELIEF_PIXELS } from "../topography.ts";
 import { Coverage } from "./coverage.ts";
 import { writePng } from "./png.ts";
 import { boundsOf, projectionOf } from "./project.ts";
@@ -25,13 +26,6 @@ export interface TerrainRequest {
   /** The height of the map divided by its width. */
   readonly aspect: number;
 }
-
-/**
- * The most pixels: 2 560 by 1 440, a third more each way than a full HD screen.
- */
-const MOST_PIXELS = 2560 * 1440;
-/** Pixels to a cell of the heights: more would show nothing more. */
-const PIXELS_PER_CELL = 2;
 
 /**
  * How much the heights are exaggerated. By their own slopes: they are made so
@@ -87,7 +81,7 @@ export async function makeRelief(
     source.land({ box, width }),
   ]);
   signal?.throwIfAborted();
-  const raster = rasterOf(view, aspect, field.cell / PIXELS_PER_CELL, MOST_PIXELS);
+  const raster = rasterOf(view, aspect, field.cell / PIXELS_PER_CELL, RELIEF_PIXELS);
   const pause = breather();
   const heights = await heightsUnder(view, aspect, raster, field, pause, signal);
   const cover = coverOf(land, view, aspect, raster);

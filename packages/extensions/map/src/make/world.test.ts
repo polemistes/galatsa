@@ -86,7 +86,16 @@ describe("cuts of the real map data", () => {
       "Wikidata",
       "MODIS Land Cover Type (MCD12Q1)",
     ]);
-    for (const layer of ["forest", "lakes", "ice", "urban", "rivers", "roads", "rail", "places"])
+    for (const layer of [
+      "forest",
+      "lakes",
+      "ice",
+      "urban",
+      "rivers",
+      "roads",
+      "rail",
+      "places",
+    ])
       expect(items(cut, layer).length, layer).toBeGreaterThan(0);
     expect(items(cut, "provinces").length).toBeGreaterThan(20);
     expect(nameOf(cut, "c:GEO", "en")).toBe("Georgia");

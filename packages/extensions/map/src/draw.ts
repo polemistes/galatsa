@@ -50,7 +50,9 @@ import {
   drawRelief,
   reliefWindow,
   sameProjection,
-  type TopographyStep,
+  type HeightsStep,
+  type LandShapes,
+  type ReliefStep,
 } from "./topography.ts";
 
 /** Rings and lines smaller than this many device pixels both ways are left out. */
@@ -60,6 +62,9 @@ const SMALLEST_PX = 2;
  * they cannot be seen, and Firefox takes three times as long for them.
  */
 const ROUND_PX = 3;
+/** The forest has thousands of them: they are left out sooner, and so are its points, by levels of `Arcs.at`. */
+const SMALLEST_ROUGH_PX = 3;
+const ROUGH_LEVELS = 1;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
 /** How far apart the lines of the hatching over a disputed area are, in line units. */
@@ -72,16 +77,20 @@ const DRY_WIDTH = 0.6;
 // What is drawn
 // ---------------------------------------------------------------------------
 
+export interface FillStep {
+  readonly kind: "fill";
+  readonly items: readonly CutItem[];
+  readonly fill: Fill;
+  /** What a gradient spans: the whole map, or the items' own bounds. */
+  readonly over: "map" | "items";
+  /** Small areas that do not touch: filled some at a time. */
+  readonly apart: boolean;
+  /** Seen as a texture more than by its shapes: drawn with fewer points and specks. */
+  readonly rough?: boolean;
+}
+
 type Step =
-  | {
-      readonly kind: "fill";
-      readonly items: readonly CutItem[];
-      readonly fill: Fill;
-      /** What a gradient spans: the whole map, or the items' own bounds. */
-      readonly over: "map" | "items";
-      /** Small areas that do not touch: filled some at a time. */
-      readonly apart: boolean;
-    }
+  | FillStep
   | {
       readonly kind: "hatch";
       readonly items: readonly CutItem[];
@@ -95,7 +104,8 @@ type Step =
       readonly width: number;
       readonly dash: StrokeDash;
     }
-  | TopographyStep;
+  | HeightsStep
+  | ReliefStep;
 
 export interface MapScene {
   /** The sea where the map goes past the edge of the world; null: all of the box. */
@@ -165,7 +175,12 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     return all(layer).filter((item) => item.rank <= limit);
   };
   /** Fills areas, those the user gave a fill of their own each by itself, over the rest. */
-  const areas = (items: readonly CutItem[], fill: Fill | null, apart: boolean): void => {
+  const areas = (
+    items: readonly CutItem[],
+    fill: Fill | null,
+    apart: boolean,
+    rough = false,
+  ): void => {
     const rest: CutItem[] = [];
     const own: Step[] = [];
     for (const item of items) {
@@ -182,7 +197,7 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
         });
     }
     if (fill !== null && rest.length > 0)
-      steps.push({ kind: "fill", items: rest, fill, over: "map", apart });
+      steps.push({ kind: "fill", items: rest, fill, over: "map", apart, rough });
     steps.push(...own);
   };
   const lines = (
@@ -234,36 +249,41 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     else group.items.push(item);
   }
   const islands = islandsOf(land, cut.arcs);
-  const shapes = land.filter((item) => item.box !== null);
-  const topography = (kind: TopographyStep["kind"]): void => {
-    const { on, strength } = look[kind];
-    if (on && strength > 0 && shapes.length > 0)
-      steps.push({ kind, strength, land: shapes } as TopographyStep);
-  };
-  // The countries the user gave a colour keep it: over the height bands.
-  const groups = [...colours.values()].sort((a, b) => Number(a.own) - Number(b.own));
-  const plain = groups.filter(({ own }) => !own).length;
-  for (const [i, { fill, own, items }] of groups.entries()) {
-    if (i === plain) topography("heights");
+  const parted = (items: readonly CutItem[]): LandShapes => ({
+    mainland: items.map((item) => islands.get(item)?.rest ?? item),
+    islands: items.flatMap((item) => islands.get(item)?.islands ?? []),
+  });
+  const plain: FillStep[] = [];
+  const chosen: FillStep[] = [];
+  for (const { fill, own, items } of colours.values()) {
+    const list = own ? chosen : plain;
     const over = own ? "items" : "map";
     // What a gradient spans is one thing, whatever it is drawn in.
     if (own && typeof fill !== "string") {
-      steps.push({ kind: "fill", items, fill, over, apart: false });
+      list.push({ kind: "fill", items, fill, over, apart: false });
       continue;
     }
-    const mainland = items.map((item) => islands.get(item)?.rest ?? item);
-    steps.push({ kind: "fill", items: mainland, fill, over, apart: false });
-    const small = items.flatMap((item) => islands.get(item)?.islands ?? []);
+    const { mainland, islands: small } = parted(items);
+    list.push({ kind: "fill", items: mainland, fill, over, apart: false });
     if (small.length > 0)
-      steps.push({ kind: "fill", items: small, fill, over, apart: true });
+      list.push({ kind: "fill", items: small, fill, over, apart: true });
   }
-  if (plain === groups.length) topography("heights");
+  const shapes = parted(land.filter((item) => item.box !== null));
+  const { strength } = look.heights;
+  if (look.heights.on && strength > 0 && plain.length > 0)
+    steps.push({ kind: "heights", strength, land: shapes, plain });
+  else steps.push(...plain);
+  // A country the user gave a colour keeps it, over the height bands.
+  steps.push(...chosen);
 
   areas(all("provinces"), null, false);
-  if (look.forest.on) areas(shown("forest"), look.forest.fill, true);
+  // Its pieces lie a little over each other: one by one only where nothing shows through.
+  if (look.forest.on)
+    areas(shown("forest"), look.forest.fill, isOpaque(look.forest.fill), true);
   if (look.urban.on) areas(shown("urban"), look.urban.fill, true);
   if (look.ice.on) areas(shown("ice"), look.ice.fill, true);
-  topography("relief");
+  if (look.relief.on && look.relief.strength > 0 && land.length > 0)
+    steps.push({ kind: "relief", strength: look.relief.strength, land: shapes });
   if (marked.length > 0)
     steps.push({ kind: "hatch", items: marked, color: look.disputed.color });
   if (look.rivers.on)
@@ -293,6 +313,11 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   if (look.coast.on) lines("coast", all("coast"), look.coast);
   if (look.grid.on) lines("grid", all("grid"), look.grid);
   return { sea: cut.layers.get("sea") ?? null, seaFill: look.sea.fill, steps };
+}
+
+/** Whether nothing shows through a fill, as far as it can be told without the palette. */
+function isOpaque(fill: Fill): boolean {
+  return typeof fill === "string" && /^(?:#[0-9a-f]{6}|palette:\d+)$/i.test(fill);
 }
 
 function ofClass(items: readonly CutItem[], name: string): CutItem[] {
@@ -472,20 +497,20 @@ export class CutPainter {
     );
   }
 
-  #small({ box }: CutPart): boolean {
-    const least = SMALLEST_PX * this.#pixel;
+  #small({ box }: CutPart, pixels = SMALLEST_PX): boolean {
+    const least = pixels * this.#pixel;
     return box[2] - box[0] < least && box[3] - box[1] < least;
   }
 
   /** Adds a ring to a path. */
-  #ring(path: Path, part: CutPart): void {
+  #ring(path: Path, part: CutPart, level = this.#level): void {
     const { k, dx, dy } = this.#at;
     let first = true;
     for (const ref of part.arcs) {
       const back = ref < 0;
       const arc = back ? ~ref : ref;
       const seen = this.#sees(this.#arcs.boxes, 4 * arc, 0);
-      const { points, start, count } = this.#arcs.at(seen ? this.#level : ENDS_ONLY, arc);
+      const { points, start, count } = this.#arcs.at(seen ? level : ENDS_ONLY, arc);
       // Each arc begins where the one before ended.
       for (let n = first ? 0 : 1; n < count; n++) {
         const i = 2 * (start + (back ? count - 1 - n : n));
@@ -522,8 +547,15 @@ export class CutPainter {
     }
   }
 
-  /** Fills areas; `apart` in batches. */
-  areas(items: readonly CutItem[], paint: (path: Path) => void, apart: boolean): void {
+  /** Fills areas; `apart` in batches, `rough` with fewer points and specks. */
+  areas(
+    items: readonly CutItem[],
+    paint: (path: Path) => void,
+    apart: boolean,
+    rough = false,
+  ): void {
+    const least = rough ? SMALLEST_ROUGH_PX : SMALLEST_PX;
+    const level = rough ? Math.min(40, this.#level + ROUGH_LEVELS) : this.#level;
     let path: Path | null = null;
     let rings = 0;
     for (const item of items) {
@@ -534,8 +566,8 @@ export class CutPainter {
         rings = 0;
       }
       for (const part of item.parts) {
-        if (!this.#sees(part.box, 0, 0) || this.#small(part)) continue;
-        this.#ring((path ??= this.#ctx.createPath()), part);
+        if (!this.#sees(part.box, 0, 0) || this.#small(part, least)) continue;
+        this.#ring((path ??= this.#ctx.createPath()), part, level);
         rings++;
       }
     }
@@ -544,34 +576,33 @@ export class CutPainter {
 
   /** The outline of all that is seen of some areas, as one path; null for none. */
   outline(items: readonly CutItem[]): Path | null {
-    return this.between(items, []);
+    let path: Path | null = null;
+    for (const part of this.#seen(items))
+      this.#ring((path ??= this.#ctx.createPath()), part);
+    return path;
   }
 
-  /**
-   * What is inside `items` and not inside `without`, which lies in them, as
-   * one path; null for `items` is all there is.
-   */
-  between(items: readonly CutItem[] | null, without: readonly CutItem[]): Path | null {
-    let path: Path | null = null;
-    if (items === null) {
-      const [x0, y0, x1, y1] = this.#view;
-      const { k, dx, dy } = this.#at;
-      path = this.#ctx.createPath();
-      path.rect(x0 * k + dx, y0 * k + dy, (x1 - x0) * k, (y1 - y0) * k);
-    }
-    for (const [list, back] of [
-      [items ?? [], false],
-      [without, true],
-    ] as const)
-      for (const item of list) {
-        if (item.box === null || !this.#sees(item.box, 0, 0)) continue;
-        for (const part of item.parts) {
-          if (!this.#sees(part.box, 0, 0) || this.#small(part)) continue;
-          const arcs = back ? part.arcs.map((ref) => ~ref).reverse() : part.arcs;
-          this.#ring((path ??= this.#ctx.createPath()), { ...part, arcs });
-        }
-      }
+  /** Takes what is inside `items` out of a path it is inside of. */
+  without(path: Path, items: readonly CutItem[]): void {
+    for (const part of this.#seen(items))
+      this.#ring(path, { ...part, arcs: part.arcs.map((ref) => ~ref).reverse() });
+  }
+
+  /** All that is seen, as a path. */
+  everything(): Path {
+    const [x0, y0, x1, y1] = this.#view;
+    const { k, dx, dy } = this.#at;
+    const path = this.#ctx.createPath();
+    path.rect(x0 * k + dx, y0 * k + dy, (x1 - x0) * k, (y1 - y0) * k);
     return path;
+  }
+
+  *#seen(items: readonly CutItem[]): Generator<CutPart> {
+    for (const { box, parts } of items) {
+      if (box === null || !this.#sees(box, 0, 0)) continue;
+      for (const part of parts)
+        if (this.#sees(part.box, 0, 0) && !this.#small(part)) yield part;
+    }
   }
 
   /**
@@ -720,13 +751,15 @@ function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut
     frame.rect(0, 0, box.w, box.h);
     ctx.fill(frame, seaFill, whole);
   } else painter.areas(sea, (path) => ctx.fill(path, seaFill, whole), false);
+  const fillStep = ({ items, fill, over, apart, rough }: FillStep): void => {
+    const spans = over === "map" ? whole : painter.bounds(items);
+    painter.areas(items, (path) => ctx.fill(path, fill, spans), apart, rough);
+  };
   for (const step of steps)
     switch (step.kind) {
-      case "fill": {
-        const over = step.over === "map" ? whole : painter.bounds(step.items);
-        painter.areas(step.items, (path) => ctx.fill(path, step.fill, over), step.apart);
+      case "fill":
+        fillStep(step);
         break;
-      }
       case "hatch": {
         const fill: Fill = {
           kind: "pattern",
@@ -743,25 +776,32 @@ function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut
         break;
       }
       case "heights": {
-        const bands =
+        const read =
           model.heights === null ? null : ctx.decoded(model.heights.asset, cutDecoder);
-        if (bands?.state !== "ready") break;
-        const { value } = bands;
-        if (!sameProjection(value.projection, cut.projection)) break;
-        const over = new CutPainter(ctx, value.arcs, placeCut(model.view, value, box));
-        const under = { painter, land: step.land, box };
+        const plain = (): void => step.plain.forEach(fillStep);
+        if (
+          read?.state !== "ready" ||
+          !sameProjection(read.value.projection, cut.projection)
+        ) {
+          plain();
+          break;
+        }
+        const bands = read.value;
+        const at = placeCut(model.view, bands, box);
+        const over = new CutPainter(ctx, bands.arcs, at);
+        const place = windowOf(at, bands);
         const { heights } = themeOf(model.theme);
-        drawHeights(ctx, value, heights, step.strength, under, over);
+        drawHeights(ctx, bands, heights, step, { painter, over, whole, place, plain });
         break;
       }
       case "relief": {
-        const window = reliefWindow(model);
-        if (model.relief === null || window === null) break;
-        if (!sameProjection(window, cut.projection)) break;
+        const projection = reliefWindow(model);
+        if (model.relief === null || projection === null) break;
+        if (!sameProjection(projection, cut.projection)) break;
         const { asset, aspect } = model.relief;
-        const made = { projection: window, aspect };
-        const dest = windowOf(placeCut(model.view, made, box), made);
-        drawRelief(ctx, asset, dest, step.strength, painter, step.land);
+        const made = { projection, aspect };
+        const place = windowOf(placeCut(model.view, made, box), made);
+        drawRelief(ctx, asset, made, place, step, painter);
         break;
       }
       case "line":
