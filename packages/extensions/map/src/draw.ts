@@ -47,6 +47,11 @@ import { themeOf, type LineLayer, type MapTheme } from "./theme.ts";
 
 /** Rings and lines smaller than this many device pixels both ways are left out. */
 const SMALLEST_PX = 2;
+/**
+ * Lines thinner than this many device pixels have no round joins and ends:
+ * they cannot be seen, and Firefox takes three times as long for them.
+ */
+const ROUND_PX = 3;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
 /** How far apart the lines of the hatching over a disputed area are, in line units. */
@@ -547,12 +552,13 @@ class CutPainter {
         this.#line((path ??= this.#ctx.createPath()), part, reach, whole);
       }
     }
+    const round = width * this.#ctx.scale >= ROUND_PX;
     if (path !== null)
       this.#ctx.stroke(path, {
         color,
         width,
-        join: "round",
-        cap: whole ? "butt" : "round",
+        join: round ? "round" : "bevel",
+        cap: round && !whole ? "round" : "butt",
         ...dashStyle(dash, dashed),
       });
   }

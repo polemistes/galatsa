@@ -72,6 +72,7 @@ What is drawn, in which order and colours is worked out once for a map's data an
 - **A border** between two areas shown as one country is not drawn. One beside an area marked as disputed is dashed, in the disputed colour. One the data calls a ceasefire line or unsettled is dashed too, unless an area beside it has been placed: its borders are then borders like others.
 - **What is left out:** points that span less than a pixel's area with their neighbours (the thinned arcs are kept, two levels for each doubling of the zoom); rings and lines under two pixels; everything outside the view. An arc outside the view that belongs to a ring in view is drawn as the straight line between its ends. Both lie in the arc's own rectangle, which does not meet the view, so nothing in the view changes side.
 - **Islands are filled 50 at a time** when they share no edge with another area and the area has no hole: Chromium's time for one path grows faster than the number of rings in it.
+- **Lines thinner than three pixels have no round joins,** which nobody can see on them: Firefox drew the roads of Europe in a third of the time without (6 ms and 2 ms).
 - **Dashed lines are drawn whole,** through all their points, so that the dashes stay where they are when the camera moves.
 
 **Lines get thinner as the camera comes close:** by the square root of how much of the map's height is seen. A border that is 2 pixels on the whole map is 8, not 32, at sixteen times. It is measured in the height of the picture, not in pixels, so an export in 4K looks as the screen does. The dashes keep their length on the map.
@@ -128,5 +129,6 @@ Making a cut (in the worker, the map data already read) and its size: MADE_ROWS.
 - Dashed lines are drawn at full detail also far away, so a map with very many of them is slower.
 - Europe with every layer on, all provinces included, is over the target in Firefox (0071 measured the same); the map the program makes is not.
 - The web edition does not keep the map data for use without a network yet, and leaves it out of what it keeps: maps in a presentation work, making one does not.
+- A map more than a thousand times as tall as it is wide has coordinates the reader does not take, and shows only sea.
 - The coordinates have 2²⁰ steps across the map. At a zoom of a thousand a step is about two pixels; the data is coarser than that long before.
 - WebKit was not run on this machine.

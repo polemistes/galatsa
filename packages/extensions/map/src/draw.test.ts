@@ -102,9 +102,14 @@ describe("the picture", () => {
       borders.color,
       coast.color,
     ]);
-    // A border is two pixels wide on a map of full HD, with round joins.
-    const border = strokes(calls).find((c) => c.style.color === borders.color)!;
-    expect(border.style).toMatchObject({ width: 2, join: "round", cap: "round" });
+    // A border is two pixels wide on a map of full HD; with round joins only
+    // where the pixels are fine enough to see them.
+    const borderOf = (drawn: readonly DrawCall[]) =>
+      strokes(drawn).find((c) => c.style.color === borders.color)!;
+    const border = borderOf(calls);
+    expect(border.style).toMatchObject({ width: 2, join: "bevel", cap: "butt" });
+    const fine = borderOf(draw(model(), { scale: 2 }));
+    expect(fine.style).toMatchObject({ width: 2, join: "round", cap: "round" });
     expect(border.style.dash).toBeUndefined();
   });
 
