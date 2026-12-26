@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The point tool (docs/adr/0053), in advanced mode: edits the points of the
-// selected free shape. A shape of another kind that is selected when the
-// tool is picked is made a free shape first (one undo step).
+// selected free shape, or of a curved arrow or a front line, whose points
+// are the line they go along (docs/adr/0076). A shape of another kind that is
+// selected when the tool is picked is made a free shape first (one undo step).
 //
 // - A press on a point picks it (Shift adds or takes it away); a drag moves
 //   the picked points with their handles.
@@ -33,8 +34,8 @@ import {
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import { contextIn, pointIn } from "@galatsa/extension-select";
-import { nodesEditable, nodesRewrite, PATH_KIND } from "./convert.ts";
-import { shapeLabel } from "./kind.ts";
+import { nodesEditable, nodesRewrite } from "./convert.ts";
+import { shapeLabel, type ShapeKind } from "./kind.ts";
 import { NODES_KEY } from "./kinds/path.ts";
 import { hitShape } from "./draw.ts";
 import { readShape, type KindTable, type ShapeModel } from "./model.ts";
@@ -76,9 +77,10 @@ export interface PointToolCommands {
   readonly remove: string;
 }
 
-/** A free shape being edited: where it is, and its points in its box's local units. */
+/** A shape being edited: where it is, and its points in its box's local units. */
 interface Target {
   readonly id: ElementId;
+  readonly kind: ShapeKind;
   readonly model: ShapeModel;
   readonly placement: ElementPlacement;
   readonly nodes: SubPath[];
@@ -193,7 +195,7 @@ export function pointTool(
         return z > 0 && Number.isFinite(z) ? z : 1;
       };
 
-      /** The free shape `id` as it is now, or null if it is not one the tool can edit. */
+      /** The shape with points `id` as it is now, or null if it is not one the tool can edit. */
       const targetOf = (id: ElementId): Target | null => {
         const env = session.environment();
         try {
@@ -202,12 +204,14 @@ export function pointTool(
             return null;
           const data = readData(env, id);
           const model = readShape(table, data, () => {});
-          if (model.kind !== PATH_KIND || !nodesEditable(data)) return null;
+          const kind = table.kinds.get(model.kind);
+          if (kind === undefined || !nodesEditable(data, kind)) return null;
           const placement = env.services.scene.placement(id);
           if (placement === null) return null;
           const nodes = model.params[NODES_KEY] as PathNodes;
           return {
             id,
+            kind,
             model,
             placement,
             nodes: nodesToLocal(nodes, placement.w, placement.h),
@@ -291,7 +295,7 @@ export function pointTool(
 
       /** The preview of new points: the box fitted to them, as the command will write it. */
       const preview = (t: Target, nodes: SubPath[]) => {
-        const rewrite = nodesRewrite(nodes, t.placement);
+        const rewrite = nodesRewrite(nodes, t.placement, t.kind);
         if (rewrite === undefined) return null;
         return {
           [t.id]: {

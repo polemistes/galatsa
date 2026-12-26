@@ -334,6 +334,25 @@ async function scene(page: Page): Promise<void> {
     style: { stroke: "#92400e", strokeWidth: 6 },
     params: { fromEl: ends[0], toEl: ends[1] },
   });
+  // A front line with triangles, and a curved arrow over it (docs/adr/0076).
+  await run(page, "galatsa.shape/insert", {
+    kind: "front",
+    x: 900,
+    y: 500,
+    w: 560,
+    h: 90,
+    parent: frame,
+    style: { stroke: "#1d4ed8", strokeWidth: 7 },
+  });
+  await run(page, "galatsa.shape/insert", {
+    kind: "sweep",
+    x: 1000,
+    y: 520,
+    w: 300,
+    h: 120,
+    parent: frame,
+    style: { stroke: "#dc2626cc", strokeWidth: 36 },
+  });
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
   // The camera elsewhere, so that the canvas has not drawn the text.
   await withEditor(

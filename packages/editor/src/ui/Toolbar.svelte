@@ -134,9 +134,9 @@
   /** The widths of the parts with the gap before each, by key, as last measured in the bar. */
   const widths: { [key: string]: number } = {};
   /** The space between the parts of the bar (its CSS `gap`). */
-  const GAP = 4;
+  const GAP = 3;
   /** The "More" part: a button and a separator, with the gap before it. */
-  const MORE_WIDTH = 32 + 9 + GAP;
+  const MORE_WIDTH = 32 + 3 + GAP;
   let fitting = 0;
 
   async function fit(): Promise<void> {
@@ -679,7 +679,9 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 4px;
+    /* Narrow, so that quick mode's shapes all stand in the bar at 1280 pixels
+       (docs/adr/0076); GAP in the script is this. */
+    gap: 3px;
     min-width: 0;
   }
   .group {
@@ -688,7 +690,7 @@
     gap: 2px;
   }
   .group + .group {
-    padding-inline-start: 4px;
+    padding-inline-start: 2px;
     border-inline-start: 1px solid #e2e8f0;
   }
   .galatsa-toolbar button {

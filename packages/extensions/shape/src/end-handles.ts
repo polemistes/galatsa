@@ -28,7 +28,17 @@ import {
   type MoveEndArgs,
   type PlacedBox,
 } from "./connect.ts";
-import { boxToParent, endsOf, fastenWrites, type EndAt } from "./kinds/ends.ts";
+import { nodesRewrite } from "./convert.ts";
+import { bendPoint, bentTo, isCourse } from "./kinds/course.ts";
+import {
+  boxToParent,
+  endsOf,
+  fastenWrites,
+  parentToBox,
+  type EndAt,
+} from "./kinds/ends.ts";
+import { NODES_KEY } from "./kinds/path.ts";
+import { nodesToLocal, type PathNodes, type SubPath } from "./nodes.ts";
 import type { KindTable, ShapeModel } from "./model.ts";
 
 /** How near (screen pixels) the pointer must be to the middle of a side to fasten there. */
@@ -100,10 +110,22 @@ export function drawFastening(ctx: DrawContext, over: Over, zoom: number): void 
   }
 }
 
-/** The handles of a line's ends, for the shape type's `handles`. */
+/** The commands the handles run. */
+export interface EndCommands {
+  /** MoveEndArgs: moves an end. */
+  readonly moveEnd: string;
+  /** `{ id, nodes }`: new points in the box's local units, for the bend of a course. */
+  readonly bend: string;
+}
+
+/**
+ * The handles of a line, for the shape type's `handles`: its two ends. A
+ * course of two points has a third in its middle, which bends it; one of more
+ * points, whose form a scaling changes too, has the box's handles as well.
+ */
 export function endHandles(
   table: KindTable,
-  moveEnd: string,
+  commands: EndCommands,
 ): (
   model: ShapeModel,
   box: { readonly w: number; readonly h: number },
@@ -111,11 +133,17 @@ export function endHandles(
   return (model, box) => {
     const kind = table.kinds.get(model.kind);
     const ends = kind && endsOf(kind);
-    if (ends === undefined) return null;
+    if (kind === undefined || ends === undefined) return null;
+    const points = ends.at(box.w, box.h, model.params);
+    const run = isCourse(kind) ? localRun(model, box) : undefined;
+    const bend = run && bendPoint(run);
     return {
-      points: ends.at(box.w, box.h, model.params),
+      points: bend === undefined ? points : [...points, bend],
+      ...(run !== undefined && bend === undefined ? { box: true } : {}),
       drag: (session, id, index, event) =>
-        dragEnd(session, table, moveEnd, id, index === 0 ? 0 : 1, event),
+        index === 2
+          ? dragBend(session, table, commands.bend, id, event)
+          : dragEnd(session, table, commands.moveEnd, id, index === 0 ? 0 : 1, event),
     };
   };
 }
@@ -202,5 +230,65 @@ function dragEnd(
         drawFastening(c, o, zoom()),
       );
     },
+  };
+}
+
+/** The points of a course in its box's local units. */
+function localRun(
+  model: ShapeModel,
+  box: { readonly w: number; readonly h: number },
+): SubPath {
+  return nodesToLocal(model.params[NODES_KEY] as PathNodes, box.w, box.h)[0]!;
+}
+
+/** A drag of the handle in the middle of a course of two points, which bends it. */
+function dragBend(
+  session: ToolSession,
+  table: KindTable,
+  bend: string,
+  id: ElementId,
+  start: ToolPointerEvent,
+): HandleDrag {
+  const env = session.environment();
+  const line = lineState(env, new Resolver(yLookup(env.doc)), table, id);
+  const none: HandleDrag = { move() {}, end() {}, cancel() {} };
+  if (line === undefined) return none;
+  const run = localRun(line.model, line.box);
+  const middle = bendPoint(run);
+  if (middle === undefined) return none;
+  const gesture = session.gesture();
+  const local = (event: ToolPointerEvent): Point =>
+    parentToBox(line.box, pointIn(env.services.scene, event, line.parent));
+  // The middle follows the pointer from where it was taken.
+  const grabbed = local(start);
+  let nodes: SubPath[] | null = null;
+
+  const follow = (event: ToolPointerEvent): void => {
+    const p = local(event);
+    const bent = [
+      bentTo(run, { x: middle.x + p.x - grabbed.x, y: middle.y + p.y - grabbed.y }),
+    ];
+    const rewrite = nodesRewrite(bent, line.box, line.kind);
+    if (rewrite === undefined) return;
+    nodes = bent;
+    gesture.preview({
+      [id]: {
+        x: rewrite.box.x,
+        y: rewrite.box.y,
+        w: rewrite.box.w,
+        h: rewrite.box.h,
+        data: rewrite.writes,
+      },
+    });
+  };
+
+  return {
+    move: follow,
+    end(event) {
+      follow(event);
+      if (nodes === null) gesture.cancel();
+      else gesture.commit(bend, { id, nodes });
+    },
+    cancel: () => gesture.cancel(),
   };
 }

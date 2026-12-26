@@ -31,6 +31,8 @@ const COLORS = {
   first: "#dc2626",
   second: "#16a34a",
   built: "#facc15",
+  sweep: "#db2777",
+  front: "#1e293b",
 };
 
 const HOSTILE =
@@ -175,7 +177,37 @@ async function presentation(page: Page): Promise<void> {
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as { stop: string }[];
-  await run(page, "galatsa.routes/show-one-at-a-time", { ids: [box] });
+  // A curved arrow and a front line, one at a time after the box (docs/adr/0076).
+  const march = await run(page, "galatsa.shape/insert", {
+    kind: "sweep",
+    x: 100,
+    y: 100,
+    w: 1000,
+    h: 500,
+    parent: frames[1],
+    style: { stroke: COLORS.sweep, strokeWidth: 160 },
+  });
+  const line = await run(page, "galatsa.shape/insert", {
+    kind: "front",
+    x: 100,
+    y: 765,
+    w: 1300,
+    h: 0,
+    parent: frames[1],
+    style: { stroke: COLORS.front, strokeWidth: 30 },
+    params: {
+      nodes: [
+        {
+          closed: false,
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+          ],
+        },
+      ],
+    },
+  });
+  await run(page, "galatsa.routes/show-one-at-a-time", { ids: [box, march, line] });
   // Links: to the second slide, and to a web address (docs/adr/0057).
   for (const [y, link] of [
     [LINKS.stop.y, { stop: added[1]!.stop }],
@@ -553,6 +585,14 @@ test("a presentation exported as one HTML file plays from disk without a network
   await shown.keyboard.press("PageDown");
   await atStop(shown, 1, 1);
   await expect.poll(() => colours(shown)).toContain(COLORS.built);
+  expect(await colours(shown)).not.toContain(COLORS.sweep);
+  await shown.keyboard.press("PageDown");
+  await atStop(shown, 1, 2);
+  await expect.poll(() => colours(shown)).toContain(COLORS.sweep);
+  expect(await colours(shown)).not.toContain(COLORS.front);
+  await shown.keyboard.press("PageDown");
+  await atStop(shown, 1, 3);
+  await expect.poll(() => colours(shown)).toContain(COLORS.front);
 
   // Roaming with a drag, back with Backspace; the overview shows the
   // canvas's background around the frames.

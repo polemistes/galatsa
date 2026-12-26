@@ -417,6 +417,10 @@ export default {
     "Lines and arrows can be fastened to elements: let go of the end on an element, and the line follows when the element is moved. Hold {mod} as you let go if the end should not be fastened.",
   "guide.drawing.elbow":
     "The “{elbow}” ({tool}) in advanced mode goes at right angles between two elements.",
+  "guide.drawing.sweep":
+    "The “{sweep}” ({tool}) is narrow behind and wide in front. Drag from start to end, holding {alt} to bend it the other way. The handle in the middle of the arrow bends it more or less afterwards.",
+  "guide.drawing.front":
+    "The “{front}” ({tool}) in advanced mode is a line with triangles or half circles on one side. Drag for a straight line, or click for each point and press {enter} at the end. “{side}” in the properties panel moves the teeth to the other side.",
   "guide.drawing.freehand":
     "Draw by hand with “{pen}” ({penKey}), “{highlighter}” ({highlighterKey}) and “{eraser}” ({eraserKey}). They are behind one button in the toolbar. Choose the colour and width in the panel “{panel}” on the right. The eraser removes whole strokes.",
   "guide.drawing.pressure":

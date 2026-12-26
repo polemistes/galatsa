@@ -417,6 +417,10 @@ export default {
     "Linjer og piler kan festes til elementer: slipp enden på et element, så følger linja med når elementet flyttes. Hold {mod} når du slipper, hvis enden ikke skal festes.",
   "guide.drawing.elbow":
     "«{elbow}» ({tool}) i avansert modus går i rette vinkler mellom to elementer.",
+  "guide.drawing.sweep":
+    "«{sweep}» ({tool}) er smal bak og bred foran. Dra fra start til slutt, og hold {alt} hvis den skal bøye den andre veien. Med håndtaket midt på pila bøyer du den mer eller mindre etterpå.",
+  "guide.drawing.front":
+    "«{front}» ({tool}) i avansert modus er en linje med trekanter eller halvsirkler på den ene sida. Dra for en rett linje, eller klikk for hvert punkt og trykk {enter} til slutt. «{side}» i egenskapspanelet flytter tennene til den andre sida.",
   "guide.drawing.freehand":
     "Tegn for hånd med «{pen}» ({penKey}), «{highlighter}» ({highlighterKey}) og «{eraser}» ({eraserKey}). De ligger bak samme knapp i verktøylinja. Farge og bredde velger du i panelet «{panel}» til høyre. Viskelæret fjerner hele strøk.",
   "guide.drawing.pressure":

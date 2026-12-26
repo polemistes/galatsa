@@ -41,6 +41,8 @@ import {
   SHAPE_MOVE_END,
   SHAPE_KINDS,
   SHAPE_SET,
+  SHAPE_SWITCH_SIDE,
+  SHAPE_BEND,
   SHAPE_CLOSE_PATH,
   SHAPE_OPEN_PATH,
   SHAPE_PEN_TOOL,
@@ -138,11 +140,14 @@ describe("loading", () => {
       SHAPE_INSERT,
       SHAPE_SET,
       SHAPE_MOVE_END,
+      SHAPE_BEND,
     ]);
     expect(t.host.commands.list("advanced").map((c) => c.id)).toEqual([
       SHAPE_INSERT,
       SHAPE_SET,
       SHAPE_MOVE_END,
+      SHAPE_SWITCH_SIDE,
+      SHAPE_BEND,
       SHAPE_TO_PATH,
       SHAPE_SET_NODES,
       SHAPE_CLOSE_PATH,

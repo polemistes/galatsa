@@ -253,10 +253,18 @@ function checkParam(kind: ShapeKind, param: ShapeParam): void {
     fail("has a default that does not fit");
 }
 
+/** True for two data parameters whose values have the same form and meaning (`DataParam.form`). */
+function sameForm(a: ShapeParam, b: ShapeParam): boolean {
+  return (
+    a.type === "data" && b.type === "data" && a.form !== undefined && a.form === b.form
+  );
+}
+
 /**
  * Builds the table of kinds, and checks it: kind names of the right form and
  * unique, parameter keys not taken by the common keys, a key shared by
- * several kinds meaning one parameter (the same object), number ranges finite
+ * several kinds meaning one parameter (the same object, or data parameters of
+ * one form), number ranges finite
  * and choice names of the form of a kind name. Throws on a mistake, so a
  * faulty kind fails every test rather than a user's document.
  */
@@ -283,7 +291,7 @@ export function kindTable(kinds: readonly ShapeKind[]): KindTable {
           `Shape kind "${kind.kind}": parameter key "${param.key}" is a common key`,
         );
       const known = params.get(param.key);
-      if (known !== undefined && known !== param)
+      if (known !== undefined && known !== param && !sameForm(known, param))
         throw new Error(
           `Shape kind "${kind.kind}": parameter key "${param.key}" means another parameter in another kind`,
         );
@@ -352,7 +360,12 @@ export function isValidValue(table: KindTable, key: string, value: unknown): boo
   if ((STYLE_KEYS as readonly string[]).includes(key))
     return STYLE_RULES[key as StyleKey].allows(value);
   const param = table.params.get(key);
-  return param !== undefined && paramRule(param).allows(value);
+  return param !== undefined && allowsParam(param, value);
+}
+
+/** True if a command may write `value` as `param`. */
+export function allowsParam(param: ShapeParam, value: unknown): boolean {
+  return paramRule(param).allows(value);
 }
 
 /** A value as it is written: colours in lower case (in gradients too), everything else as it is. */

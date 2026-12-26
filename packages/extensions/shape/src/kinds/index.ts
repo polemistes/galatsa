@@ -11,6 +11,7 @@ import { cloud } from "./cloud.ts";
 import { cross } from "./cross.ts";
 import { elbow } from "./elbow.ts";
 import { ellipse } from "./ellipse.ts";
+import { front } from "./front.ts";
 import { line } from "./line.ts";
 import { parallelogram } from "./parallelogram.ts";
 import { path } from "./path.ts";
@@ -18,6 +19,7 @@ import { polygon } from "./polygon.ts";
 import { rect } from "./rect.ts";
 import { speechBubble } from "./speech-bubble.ts";
 import { star } from "./star.ts";
+import { sweep } from "./sweep.ts";
 import { triangle } from "./triangle.ts";
 
 export const SHAPE_KINDS: readonly ShapeKind[] = [
@@ -26,7 +28,9 @@ export const SHAPE_KINDS: readonly ShapeKind[] = [
   triangle,
   line,
   arrow,
+  sweep,
   elbow,
+  front,
   bracket,
   speechBubble,
   blockArrow,

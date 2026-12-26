@@ -134,9 +134,23 @@ export function dragLine(a: Point, b: Point, snap: boolean): Placed {
   return { x: cx - length / 2, y: cy, w: length, h: 0, rot: normalizeRotation(angle) };
 }
 
-/** The shape a click at `at` makes: CLICK_SIZE screen pixels across at `zoom` pixels per unit. */
-export function clickShape(kind: ShapeKind, at: Point, zoom: number): Placed {
+/**
+ * The shape a click at `at` makes: CLICK_SIZE screen pixels across at `zoom`
+ * pixels per unit, with the parameters of its ends where the kind has ends of
+ * its own.
+ */
+export function clickShape(
+  kind: ShapeKind,
+  at: Point,
+  zoom: number,
+): Placed & { params?: Readonly<Record<string, Json>> } {
   const size = CLICK_SIZE / (zoom > 0 && Number.isFinite(zoom) ? zoom : 1);
+  if (kind.ends !== undefined)
+    return kind.ends.place(
+      { x: at.x - size / 2, y: at.y },
+      { x: at.x + size / 2, y: at.y },
+      { rot: 0, h: 0 },
+    );
   if (kind.drawing === "line")
     return { x: at.x - size / 2, y: at.y, w: size, h: 0, rot: 0 };
   return { x: at.x - size / 2, y: at.y - size / 2, w: size, h: size, rot: 0 };
@@ -185,6 +199,8 @@ export function shapeTool(
   return {
     name: kind.kind,
     label: kind.label,
+    ...(kind.description !== undefined ? { description: kind.description } : {}),
+    ...(kind.icon !== undefined ? { icon: kind.icon } : {}),
     ...(kind.shortcut !== undefined ? { shortcuts: [kind.shortcut] } : {}),
     quick: kind.quick ?? true,
     group: "shapes",
@@ -205,7 +221,9 @@ export function shapeTool(
         // The end of the drag, with the angle kept to steps when Shift is held.
         const c = Math.cos(drawn.rot ?? 0);
         const sn = Math.sin(drawn.rot ?? 0);
-        const to = { x: d.from.x + c * drawn.w, y: d.from.y + sn * drawn.w };
+        const to = shift
+          ? { x: d.from.x + c * drawn.w, y: d.from.y + sn * drawn.w }
+          : d.to;
         const over = [d.fromOver, d.toOver] as const;
         const fast = over.map((o) => (o === null ? null : { el: o.id, at: o.at })) as [
           Fastening | null,
@@ -215,7 +233,12 @@ export function shapeTool(
           d.fromOver?.box,
           d.toOver?.box,
         ]);
-        const p = ends.place(resolved.points[0], resolved.points[1], { rot: 0, h: 0 });
+        // Alt bends a new curved line to the other side.
+        const p = ends.place(resolved.points[0], resolved.points[1], {
+          rot: 0,
+          h: 0,
+          flip: alt,
+        });
         return {
           x: p.x,
           y: p.y,
