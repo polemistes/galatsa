@@ -9,6 +9,9 @@
 // its names; the others are enough for maps of a continent and up, and to find every
 // country and large town. The web edition keeps those for use without a network.
 
+import { HEIGHT_TILES } from "./height-files.ts";
+import type { DegreeBox } from "./layer.ts";
+
 const LAYERS = {
   "land-10m": new URL("../data/land-10m.gmd", import.meta.url),
   "land-50m": new URL("../data/land-50m.gmd", import.meta.url),
@@ -21,6 +24,8 @@ const LAYERS = {
   "ice-10m": new URL("../data/ice-10m.gmd", import.meta.url),
   "ice-50m": new URL("../data/ice-50m.gmd", import.meta.url),
   "ice-110m": new URL("../data/ice-110m.gmd", import.meta.url),
+  "forest-10m": new URL("../data/forest-10m.gmd", import.meta.url),
+  "forest-50m": new URL("../data/forest-50m.gmd", import.meta.url),
   "urban-10m": new URL("../data/urban-10m.gmd", import.meta.url),
   "urban-50m": new URL("../data/urban-50m.gmd", import.meta.url),
   "rivers-10m": new URL("../data/rivers-10m.gmd", import.meta.url),
@@ -71,3 +76,41 @@ export function layerFile(layer: LayerName, level: MapLevel): URL | undefined {
 
 export const namesFile = (part: "50m" | "10m"): URL => NAMES[part];
 export const languagesFile = (part: "50m" | "10m"): URL => LANGUAGES[part];
+
+/**
+ * How long a cell of the heights is, in seconds of arc: 1.85 km, in rectangles of 10 by
+ * 10 degrees, and 7.4 km, in one file for the whole globe.
+ */
+export const HEIGHT_LEVELS = ["60s", "240s"] as const;
+export type HeightLevel = (typeof HEIGHT_LEVELS)[number];
+
+const WHOLE_GLOBE = new URL("../data/heights-240s.gmd", import.meta.url);
+/** The sides of the rectangles in degrees. */
+const TILE = 10;
+
+/**
+ * The files with the heights in a rectangle, which can reach across the date line. Where
+ * there is only sea, there is no file.
+ */
+export function heightFiles(
+  [west, south, east, north]: DegreeBox,
+  level: HeightLevel,
+): URL[] {
+  if (level === "240s") return [WHOLE_GLOBE];
+  const columns = new Set<number>();
+  const last = Math.floor(Math.min(east, west + 360) / TILE);
+  for (let column = Math.floor(west / TILE); column <= last; column++) {
+    columns.add(((((column * TILE + 180) % 360) + 360) % 360) - 180);
+  }
+  const files: URL[] = [];
+  const top = Math.min(90 - TILE, Math.floor(north / TILE) * TILE);
+  for (let y = Math.max(-90, Math.floor(south / TILE) * TILE); y <= top; y += TILE) {
+    for (const x of columns) {
+      const name =
+        `${y < 0 ? "S" : "N"}${String(Math.abs(y)).padStart(2, "0")}` +
+        `${x < 0 ? "W" : "E"}${String(Math.abs(x)).padStart(3, "0")}`;
+      if (Object.hasOwn(HEIGHT_TILES, name)) files.push(HEIGHT_TILES[name]!);
+    }
+  }
+  return files;
+}

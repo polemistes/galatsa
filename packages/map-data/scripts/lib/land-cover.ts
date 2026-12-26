@@ -21,10 +21,9 @@ import { readIndexedPng } from "./png.ts";
 export const PICTURE = 512;
 /** Pictures round the globe, and from north to south. */
 const COLUMNS = 160;
-const ROWS = 80;
-/** Pixels round the globe, and from north to south. */
+export const COVER_ROWS = 80;
+/** Pixels round the globe. */
 export const COVER_WIDTH = COLUMNS * PICTURE;
-export const COVER_HEIGHT = ROWS * PICTURE;
 
 /** The classes of the International Geosphere-Biosphere Programme that matter here. */
 export const WATER = 0;
@@ -137,14 +136,16 @@ function readPicture(file: Uint8Array, classes: ReadonlyMap<number, number>): Ui
     throw new Error("A picture of the land cover does not have the size it should.");
   }
   const known = colours.map((colour) => classes.get(colour));
-  return pixels.map((pixel) => {
-    const found = known[pixel];
-    if (found === undefined) {
-      const colour = colours[pixel]!.toString(16).padStart(6, "0");
+  const found = new Uint8Array(pixels.length);
+  for (let i = 0; i < pixels.length; i++) {
+    const one = known[pixels[i]!];
+    if (one === undefined) {
+      const colour = colours[pixels[i]!]!.toString(16).padStart(6, "0");
       throw new Error(`The land cover has the colour #${colour}, which has no class.`);
     }
-    return found;
-  });
+    found[i] = one;
+  }
+  return found;
 }
 
 /**

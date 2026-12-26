@@ -167,7 +167,8 @@ export class MapLayer {
 
   /**
    * The shape of an item in degrees. With a box, only the polygons and lines that meet
-   * it, each of them whole: Norway without Svalbard and the Antarctic islands.
+   * it, each of them whole: Norway without Svalbard and the Antarctic islands. Of the
+   * holes too, only those that meet it: the largest forest has more than ten thousand.
    */
   geometry(item: MapItem, box?: DegreeBox): MapGeometry {
     const asked = box && toStepBox(box);
@@ -193,16 +194,18 @@ export class MapLayer {
       coordinates: this.polygons(item)
         .filter(([outer]) => isAsked(outer ?? []))
         .map((polygon) =>
-          polygon.map((ring) => {
-            const points: Position[] = [];
-            for (const ref of ring) {
-              const arc = this.arc(ref);
-              for (let i = points.length === 0 ? 0 : 1; i < arc.length; i++) {
-                points.push(arc[i]!);
+          polygon
+            .filter((ring, i) => i === 0 || isAsked(ring))
+            .map((ring) => {
+              const points: Position[] = [];
+              for (const ref of ring) {
+                const arc = this.arc(ref);
+                for (let i = points.length === 0 ? 0 : 1; i < arc.length; i++) {
+                  points.push(arc[i]!);
+                }
               }
-            }
-            return points;
-          }),
+              return points;
+            }),
         ),
     };
   }

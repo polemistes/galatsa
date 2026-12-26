@@ -538,6 +538,12 @@
     "address": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/",
     "license": "CC0-1.0",
     "licenseAddress": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem:etopo_2022",
-    "files": []
+    "files": [
+      {
+        "name": "ETOPO_2022_v1_60s_N90W180_surface.tif",
+        "bytes": 465969062,
+        "sha256": "9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e"
+      }
+    ]
   }
 }

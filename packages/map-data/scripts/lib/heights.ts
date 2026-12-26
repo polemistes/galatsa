@@ -42,6 +42,25 @@ const SHORE = 3;
  */
 const LOWEST_COAST = -10;
 
+/** The four cells beside one; past the poles there is none. */
+const beside = (cell: number, width: number): readonly number[] => {
+  const column = cell % width;
+  return [
+    cell - width,
+    cell + width,
+    column === 0 ? cell + width - 1 : cell - 1,
+    column === width - 1 ? cell - width + 1 : cell + 1,
+  ];
+};
+
+function cellsWhere(cells: Uint8Array, is: (cell: number) => boolean): number[] {
+  const found: number[] = [];
+  for (let cell = 0; cell < cells.length; cell++) {
+    if (cells[cell] === 1 && is(cell)) found.push(cell);
+  }
+  return found;
+}
+
 /** The source with the sea at zero, and the waters whose bottom it has at their level. */
 export function landHeights(
   source: HeightRaster,
@@ -62,42 +81,50 @@ export function landHeights(
     for (const ref of layers.land.lines(item)) coast.push(layers.land.arc(ref));
   }
   const land = cellsInside(coast, perDegree);
+  /** Marks cells as sea or water, and those beside them as far as `goesOn` says. */
+  const spread = (
+    water: Uint8Array,
+    open: number[],
+    goesOn: (cell: number) => boolean,
+  ): void => {
+    for (let cell = open.pop(); cell !== undefined; cell = open.pop()) {
+      if (water[cell] === 1) continue;
+      water[cell] = 1;
+      open.push(...beside(cell, width).filter((n) => water[n] === 0 && goesOn(n)));
+    }
+  };
   const sea = land.map((isLand) => 1 - isLand);
+  /** The cells that have got the level of a water by them. */
+  const settled = new Uint8Array(values.length);
   for (const { id, level, name } of waters) {
-    const layer = id.startsWith("m:") ? layers.seas : layers.lakes;
+    const isSea = id.startsWith("m:");
+    const layer = isSea ? layers.seas : layers.lakes;
     const item = layer.find(id);
     if (!item) throw new Error(`There is no ${name} (${id}) in the map data.`);
     const shape = layer.geometry(item);
     if (shape.type !== "MultiPolygon") throw new Error(`${name} is not an area.`);
-    const water = cellsInside(shape.coordinates.flat(), perDegree);
-    const near = widened(water, width, SHORE);
-    for (let cell = 0; cell < values.length; cell++) {
-      if (near[cell] === 0) continue;
+    let water = cellsInside(shape.coordinates.flat(), perDegree);
+    if (isSea) {
+      // The seas are drawn roughly, for their names: this one goes as far as the land.
+      const start = cellsWhere(water, (cell) => land[cell] === 0);
+      water = new Uint8Array(values.length);
+      spread(water, start, (cell) => land[cell] === 0);
+    }
+    for (const cell of cellsWhere(widened(water, width, SHORE), () => true)) {
       const isWater = water[cell] === 1 || land[cell] === 0;
       values[cell] = isWater ? level : Math.max(level, values[cell]!);
+      settled[cell] = 1;
       sea[cell] = 0;
     }
   }
-  // From the sea into what is too deep to be land.
-  const beside = (cell: number): readonly number[] => {
-    const column = cell % width;
-    return [
-      cell - width,
-      cell + width,
-      column === 0 ? cell + width - 1 : cell - 1,
-      column === width - 1 ? cell - width + 1 : cell + 1,
-    ];
-  };
   const isDeep = (cell: number): boolean =>
-    sea[cell] === 0 && values[cell]! < LOWEST_COAST;
-  const open: number[] = [];
-  for (let cell = 0; cell < values.length; cell++) {
-    if (isDeep(cell) && beside(cell).some((next) => sea[next] === 1)) open.push(cell);
-  }
-  for (let cell = open.pop(); cell !== undefined; cell = open.pop()) {
-    sea[cell] = 1;
-    open.push(...beside(cell).filter(isDeep));
-  }
+    settled[cell] === 0 && values[cell]! < LOWEST_COAST;
+  const deep = cellsWhere(
+    land,
+    (cell) => isDeep(cell) && beside(cell, width).some((n) => sea[n] === 1),
+  );
+  // From the sea into what is too deep to be land.
+  spread(sea, deep, isDeep);
   for (let cell = 0; cell < values.length; cell++) if (sea[cell] === 1) values[cell] = 0;
   return { perDegree, values };
 }
@@ -171,4 +198,56 @@ export function heightFile(
     },
     [block],
   );
+}
+
+/** Sides of the rectangles that the finest heights come in, in degrees. */
+const TILE = 10;
+/** Cells that become one in the coarser level, each way. */
+const COARSER = 4;
+
+/** A rectangle by its south-west corner: "N40E010" is from there to N50 and E020. */
+const tileName = (west: number, south: number): string =>
+  `${south < 0 ? "S" : "N"}${String(Math.abs(south)).padStart(2, "0")}` +
+  `${west < 0 ? "W" : "E"}${String(Math.abs(west)).padStart(3, "0")}`;
+
+/**
+ * The files of the heights: `heights-60s/` with a rectangle in each, named after the
+ * length of a cell in seconds of arc, and `heights-240s.gmd` with the whole globe.
+ */
+export function heightFiles(heights: Heights): Map<string, Uint8Array> {
+  const files = new Map<string, Uint8Array>();
+  for (let south = -90; south < 90; south += TILE) {
+    for (let west = -180; west < 180; west += TILE) {
+      const box = [west, south, west + TILE, south + TILE] as const;
+      const file = heightFile(heights, "60s", box);
+      if (file) files.set(`heights-60s/${tileName(west, south)}.gmd`, file);
+    }
+  }
+  const coarse = coarserHeights(heights, COARSER);
+  files.set("heights-240s.gmd", heightFile(coarse, "240s", [-180, -90, 180, 90])!);
+  return files;
+}
+
+/** src/height-files.ts: an address for each rectangle, written out for the bundler. */
+export function heightAddresses(files: Iterable<string>): string {
+  const names = [...files].flatMap((file) => {
+    const name = /^heights-60s\/(.+)\.gmd$/.exec(file)?.[1];
+    return name === undefined ? [] : [name];
+  });
+  return [
+    "// SPDX-License-Identifier: GPL-3.0-or-later",
+    "",
+    "// Written by scripts/build-data.ts. An address for each rectangle of heights; those",
+    "// that are not here have only sea. See files.ts.",
+    "",
+    "export const HEIGHT_TILES: Readonly<Record<string, URL>> = {",
+    ...names
+      .sort()
+      .map(
+        (name) =>
+          `  ${name}: new URL("../data/heights-60s/${name}.gmd", import.meta.url),`,
+      ),
+    "};",
+    "",
+  ].join("\n");
 }

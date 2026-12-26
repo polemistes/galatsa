@@ -3,8 +3,27 @@
 // Forest as areas, from the land cover (land-cover.ts): how much of the land round each
 // place is forest, and lines where that is one half (docs/adr/0075-forest-and-heights.md).
 
+import { DATA_SET } from "../../src/format.ts";
+import type { MapLayer } from "../../src/layer.ts";
+import { boxOf } from "./boxes.ts";
+import { type Edge, edgesWhere, polygonsWithHoles } from "./clip.ts";
 import { Contour, type Rings } from "./contour.ts";
-import { COVER_WIDTH, PICTURE, UNKNOWN, WATER } from "./land-cover.ts";
+import { Points, toSteps } from "./grid.ts";
+import {
+  type CoverCollection,
+  coverRow,
+  type CoverRow,
+  COVER_ROWS,
+  COVER_WIDTH,
+  PICTURE,
+  UNKNOWN,
+  WATER,
+} from "./land-cover.ts";
+import type { Downloads } from "./download.ts";
+import { ringSize } from "./shapes.ts";
+import { thin } from "./thin.ts";
+import { ringPoints } from "./topology.ts";
+import { type Item, writeLayer } from "./write.ts";
 
 /**
  * Evergreen and deciduous, needles and leaves, and mixed; and "woody savannas", which
@@ -112,4 +131,127 @@ function evened(row: Float32Array): Float32Array {
     row[i] = evenly(wide[i]!, wide[i + 1]!, wide[i + 2]!, wide[i + 3]!, wide[i + 4]!);
   }
   return row;
+}
+
+interface ForestLevel {
+  readonly name: "10m" | "50m";
+  /** Pixels of the land cover along the side of a cell: half a kilometre each. */
+  readonly size: number;
+  /** Points whose triangle is under this many square kilometres go. */
+  readonly points: number;
+  /** Woods and clearings under this many square kilometres go, */
+  readonly pieces: number;
+  /** and pieces under this many that the shores have cut off. */
+  readonly shreds: number;
+}
+
+/** Cells of one and of four kilometres. A wood is at least four of them. */
+const LEVELS: readonly ForestLevel[] = [
+  { name: "10m", size: 2, points: 0.35, pieces: 4, shreds: 1 },
+  { name: "50m", size: 8, points: 6, pieces: 60, shreds: 15 },
+];
+
+export interface ForestSources {
+  readonly downloads: Downloads<CoverRow>;
+  readonly cover: CoverCollection;
+  readonly classes: ReadonlyMap<number, number>;
+  /** A finished layer of the map data, for example "land-10m". */
+  readonly layer: (name: string) => Promise<MapLayer>;
+}
+
+/** The files of the forest. */
+export async function buildForest(
+  sources: ForestSources,
+): Promise<Map<string, Uint8Array>> {
+  const { downloads, cover, classes } = sources;
+  const grids = LEVELS.map((level) => new ForestGrid(level.size, 0));
+  for (let row = 0; row < COVER_ROWS; row++) {
+    const pictures = await coverRow(downloads, cover, classes, row);
+    for (const grid of grids) grid.push(pictures);
+  }
+  const files = new Map<string, Uint8Array>();
+  for (const [index, level] of LEVELS.entries()) {
+    const land = await sources.layer(`land-${level.name}`);
+    const lakes = await sources.layer(`lakes-${level.name}`);
+    const file = forestFile(level, grids[index]!.finish(), land, lakes);
+    files.set(`forest-${level.name}.gmd`, file);
+  }
+  return files;
+}
+
+function forestFile(
+  level: ForestLevel,
+  rings: Rings,
+  land: MapLayer,
+  lakes: MapLayer,
+): Uint8Array {
+  const { points, arcs } = edgesWhere(
+    [coastOf(land), shoresOf(lakes), thinned(rings, level)],
+    ([isLand, isLake, isForest]) => isLand! && !isLake! && isForest!,
+  );
+  const items: Item[] = [];
+  for (const polygon of polygonsWithHoles(points, arcs)) {
+    const outer = ringPoints(arcs, polygon[0]!);
+    const size = ringSize(points, outer);
+    if (size < level.shreds) continue;
+    items.push({
+      class: "forest",
+      rank: rankOfSize(size),
+      polygons: [polygon],
+      box: boxOf(points, outer),
+    });
+  }
+  items.sort((a, b) => a.rank - b.rank);
+  return writeLayer({
+    data: DATA_SET,
+    layer: "forest",
+    level: level.name,
+    classes: [["forest", "area"]],
+    items,
+    arcs: arcs.map((arc) => arc.points),
+    points,
+  });
+}
+
+/**
+ * The zoom at which an area is about two and a half pixels across, where one pixel at
+ * zoom 0 is 156 kilometres.
+ */
+const rankOfSize = (size: number): number =>
+  Math.max(0, Math.log2((156 * 2.5) / Math.sqrt(size)));
+
+/** The lines round the forest with fewer points, and without the smallest. */
+function* thinned({ xs, ys, starts }: Rings, level: ForestLevel): Generator<Edge> {
+  const points = new Points(0);
+  const kept: number[][] = [];
+  for (let i = 1; i < starts.length; i++) {
+    const ring: number[] = [];
+    for (let at = starts[i - 1]!; at < starts[i]!; at++) {
+      ring.push(points.add(xs[at]!, ys[at]!));
+    }
+    if (Math.abs(ringSize(points, ring)) >= level.pieces) kept.push(ring);
+  }
+  for (const ring of thin(points, kept, level.points)) {
+    yield ring.map((point) => [points.xs[point]!, points.ys[point]!] as const);
+  }
+}
+
+type Position = readonly [longitude: number, latitude: number];
+const inSteps = (line: readonly Position[]): Edge =>
+  line.map(([longitude, latitude]) => [toSteps(longitude), toSteps(latitude)] as const);
+
+/** The coast, with the land on its right. */
+function* coastOf(land: MapLayer): Generator<Edge> {
+  for (const item of land.items) {
+    if (item.class !== "coast") continue;
+    const isRight = item.between![1] !== undefined;
+    for (const ref of land.lines(item)) yield inSteps(land.arc(isRight ? ref : ~ref));
+  }
+}
+
+/** The shores of the lakes, with the lake on their right. */
+function* shoresOf(lakes: MapLayer): Generator<Edge> {
+  for (const item of lakes.items) {
+    for (const ref of lakes.polygons(item).flat(2)) yield inSteps(lakes.arc(ref));
+  }
 }

@@ -58,6 +58,10 @@ export function readIndexedPng(file: Uint8Array): IndexedPicture {
   for (let y = 0; y < height; y++) {
     const filter = plain[y * stride]!;
     const row = pixels.subarray(y * width, (y + 1) * width);
+    if (filter === 0) {
+      row.set(plain.subarray(y * stride + 1, (y + 1) * stride));
+      continue;
+    }
     const above = y > 0 ? pixels.subarray((y - 1) * width, y * width) : undefined;
     for (let x = 0; x < width; x++) {
       const left = x > 0 ? row[x - 1]! : 0;
@@ -66,16 +70,16 @@ export function readIndexedPng(file: Uint8Array): IndexedPicture {
       row[x] = plain[y * stride + 1 + x]! + predicted(filter, left, up, corner);
     }
   }
-  if (pixels.some((pixel) => pixel >= colours.length)) {
-    throw new Error("The PNG file has a colour that is not in its table.");
+  for (const pixel of pixels) {
+    if (pixel >= colours.length) {
+      throw new Error("The PNG file has a colour that is not in its table.");
+    }
   }
   return { width, height, colours, pixels };
 }
 
 function predicted(filter: number, left: number, up: number, corner: number): number {
   switch (filter) {
-    case 0:
-      return 0;
     case 1:
       return left;
     case 2:

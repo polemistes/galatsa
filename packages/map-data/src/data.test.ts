@@ -8,7 +8,17 @@ import { fileURLToPath } from "node:url";
 import { geoArea } from "d3-geo";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parseIds } from "../scripts/lib/ids.ts";
-import { languagesFile, layerFile, type LayerName, LEVELS, namesFile } from "./files.ts";
+import { cellsInside } from "../scripts/lib/raster.ts";
+import {
+  heightFiles,
+  languagesFile,
+  layerFile,
+  type LayerName,
+  LEVELS,
+  namesFile,
+} from "./files.ts";
+import { HEIGHT_TILES } from "./height-files.ts";
+import { Heights, type HeightTile, openHeights } from "./heights.ts";
 import { type MapItem, type MapLayer, openLayer } from "./layer.ts";
 import { type MapNames, openLanguages, openNames, searchNames } from "./names.ts";
 import { MAP_DATA_SOURCES } from "./sources.ts";
@@ -28,6 +38,7 @@ const LAYERS: readonly LayerName[] = [
   "provinces",
   "lakes",
   "ice",
+  "forest",
   "urban",
   "rivers",
   "roads",
@@ -84,11 +95,15 @@ describe("the data files", () => {
       "../data/manifest.json",
     );
     const folder = fileURLToPath(new URL("../data/", import.meta.url));
-    const there = readdirSync(folder).filter((name) => name.endsWith(".gmd"));
+    const there = readdirSync(folder, { recursive: true })
+      .map((name) => String(name).replaceAll("\\", "/"))
+      .filter((name) => name.endsWith(".gmd"));
     expect(there.sort()).toEqual(Object.keys(manifest).sort());
     const known = [
       ...layers.keys(),
       ...["names-50m", "names-10m", "languages-50m", "languages-10m"],
+      "heights-240s",
+      ...Object.keys(HEIGHT_TILES).map((name) => `heights-60s/${name}`),
     ].map((name) => `${name}.gmd`);
     expect(known.sort()).toEqual(there.sort());
     for (const [name, { sha256 }] of Object.entries(manifest)) {
@@ -451,6 +466,165 @@ describe("the names", () => {
     expect(languages.get("c:NOR", "ja")).toBe("ノルウェー");
     expect(languages.get("c:NOR", "xx")).toBeUndefined();
     value(await openLanguages(bytes(languagesFile("10m"))));
+  });
+});
+
+describe("the forest", () => {
+  it("is on land and in no lake, at any of six million places", () => {
+    const perDegree = 10;
+    for (const level of ["10m", "50m"]) {
+      const [land, lakes, forest] = ["land", "lakes", "forest"].map((name) => {
+        const file = layer(`${name}-${level}`);
+        const isPart = (item: MapItem): boolean =>
+          name === "land" ? item.class === "coast" : true;
+        const lines = file.items
+          .filter(isPart)
+          .map((item) => file.geometry(item))
+          .flatMap((shape) =>
+            shape.type === "MultiPolygon"
+              ? shape.coordinates.flat()
+              : shape.type === "MultiLineString"
+                ? shape.coordinates
+                : [],
+          );
+        return cellsInside(lines, perDegree);
+      });
+      let [there, wrong] = [0, 0];
+      for (const [cell, isForest] of forest!.entries()) {
+        there += isForest;
+        if (isForest === 1 && (land![cell] === 0 || lakes![cell] === 1)) wrong++;
+      }
+      expect(wrong, level).toBe(0);
+      expect(there, level).toBeGreaterThan(400_000);
+    }
+  });
+
+  it("is where there is forest, and not where there is none", () => {
+    const isForest = (level: string, x: number, y: number): boolean => {
+      const file = layer(`forest-${level}`);
+      const near = [x - 1, y - 1, x + 1, y + 1] as const;
+      const lines = file
+        .inside(near)
+        .map((item) => file.geometry(item, near))
+        .flatMap((shape) =>
+          shape.type === "MultiPolygon" ? shape.coordinates.flat() : [],
+        );
+      // How many of the lines are straight north of the place.
+      let north = 0;
+      for (const line of lines) {
+        for (let i = 1; i < line.length; i++) {
+          const [[ax, ay], [bx, by]] = [line[i - 1]!, line[i]!];
+          if (ax > x !== bx > x && ay + ((by - ay) * (x - ax)) / (bx - ax) > y) north++;
+        }
+      }
+      return north % 2 === 1;
+    };
+    for (const level of ["10m", "50m"]) {
+      // The Amazon, the Congo, the Black Forest, the taiga and Finland.
+      for (const [x, y] of [
+        [-65, -5],
+        [23, -1],
+        [8.3, 48.6],
+        [100, 60],
+        [26, 63.5],
+      ]) {
+        expect(isForest(level, x!, y!), `${x}, ${y}`).toBe(true);
+      }
+      // The Sahara, Tibet, the Great Plains, Iceland and the Netherlands.
+      for (const [x, y] of [
+        [10, 23],
+        [88, 32],
+        [-101, 41],
+        [-18, 65],
+        [5.5, 52.9],
+      ]) {
+        expect(isForest(level, x!, y!), `${x}, ${y}`).toBe(false);
+      }
+    }
+  });
+});
+
+describe("the heights", () => {
+  const read = async (url: URL): Promise<HeightTile> =>
+    value(await openHeights(bytes(url)));
+  const at = async (level: "60s" | "240s", x: number, y: number): Promise<number> => {
+    const files = heightFiles([x, y, x, y], level);
+    return new Heights(await Promise.all(files.map(read))).at(x, y);
+  };
+
+  it("are the source's own in the cells of known peaks and towns", async () => {
+    // What ETOPO 2022 has in the cell each lies in. A cell is 1.85 km wide, so a peak is
+    // lower than it is known to be.
+    const places = [
+      ["Mount Everest", 86.925, 27.9881, 8157.4],
+      ["Elbrus", 42.4453, 43.3499, 5176.2],
+      ["Galdhøpiggen", 8.3125, 61.6364, 2178.8],
+      ["Madrid", -3.7038, 40.4168, 659.1],
+      ["Tbilisi", 44.8271, 41.7151, 550.7],
+      ["Mexico City", -99.1332, 19.4326, 2228.6],
+    ] as const;
+    for (const [name, x, y, metres] of places) {
+      const middle = (degrees: number): number => (Math.floor(degrees * 60) + 0.5) / 60;
+      const found = await at("60s", middle(x), middle(y));
+      expect(Math.abs(found - metres), name).toBeLessThanOrEqual(0.55);
+    }
+  });
+
+  it("have the surface of the water, and land below the sea", async () => {
+    const places = [
+      ["the Atlantic", -40, 30, 0, 0],
+      ["Lake Superior", -87.5, 47.7, 183, 183],
+      ["Lake Baikal", 108.2, 53.5, 455, 455],
+      ["the Caspian Sea", 50.7, 41.9, -28, -28],
+      ["the coast by the Caspian Sea", 47.6, 45.6, -28, -15],
+      ["the Dead Sea", 35.48, 31.5, -440, -400],
+      ["the Netherlands", 5.5, 52.5, -7, 0],
+    ] as const;
+    for (const [name, x, y, low, high] of places) {
+      const found = await at("60s", x, y);
+      expect(found, name).toBeGreaterThanOrEqual(low);
+      expect(found, name).toBeLessThanOrEqual(high);
+    }
+    expect(await at("240s", 50.7, 41.9)).toBe(-28);
+  });
+
+  it("are the same in two files where they meet", async () => {
+    const [west, east, north] = await Promise.all(
+      ["N40E000", "N40E010", "N50E000"].map((name) => read(HEIGHT_TILES[name]!)),
+    );
+    const { columns, rows, steps } = west!;
+    for (let row = 0; row < rows; row++) {
+      for (const [mine, others] of [
+        [columns - 2, 0],
+        [columns - 1, 1],
+      ] as const) {
+        const other = east!.steps[row * columns + others];
+        expect(steps[row * columns + mine]).toBe(other);
+      }
+    }
+    for (let column = 0; column < columns; column++) {
+      expect(steps[column]).toBe(north!.steps[(rows - 2) * columns + column]);
+      expect(steps[columns + column]).toBe(north!.steps[(rows - 1) * columns + column]);
+    }
+  });
+
+  it("can all be read, and the coarse ones are the mean of the fine ones", async () => {
+    const coarse = await read(heightFiles([0, 0, 1, 1], "240s")[0]!);
+    expect(coarse).toMatchObject({ west: -180, north: 90, perDegree: 15 });
+    for (const [name, url] of Object.entries(HEIGHT_TILES)) {
+      const tile = await read(url);
+      const [row, column] = [201, 301];
+      let sum = 0;
+      for (let y = 0; y < 4; y++) {
+        for (let x = 0; x < 4; x++)
+          sum += tile.steps[(row + y) * tile.columns + column + x]!;
+      }
+      const middle = [
+        tile.west + (column + 1) / 60,
+        tile.north - (row + 1) / 60,
+      ] as const;
+      expect(Math.abs(coarse.at(...middle) - sum / 16), name).toBeLessThanOrEqual(1.01);
+    }
   });
 });
 
