@@ -117,6 +117,13 @@
     }
   }
 
+  /** A press between the controls leaves the keys where they are: in the field. */
+  function onmousedown(event: MouseEvent): void {
+    const at = event.target;
+    if (at instanceof Element && at.closest("input, select, button, label") === null)
+      event.preventDefault();
+  }
+
   function done(): void {
     const chooser = chooserOf(doc);
     // What is written and not chosen is taken as Enter takes it.
@@ -139,6 +146,7 @@
   class:aside={now.isMoving}
   aria-label={t(mapLabel("panel.label"))}
   {onkeydown}
+  {onmousedown}
 >
   <div class="row">
     <div class="search">

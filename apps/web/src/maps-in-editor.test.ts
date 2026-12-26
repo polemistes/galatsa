@@ -673,6 +673,37 @@ describe("the tool", () => {
     expect(mapsOf(editor)).toHaveLength(2);
   });
 
+  it("puts a new map in the frame that is in the middle, but not in or right on another map", async () => {
+    const editor = open();
+    maker.places = [KAUKASUS];
+    const search = new PlaceSearch(
+      editor.doc,
+      (label) => editor.i18n.t(label),
+      () => {},
+    );
+    const make = async (): Promise<ElementId> => {
+      const before = mapsOf(editor).length;
+      editor.tools.select(NEW_MAP_TOOL);
+      search.write("Kaukasus");
+      expect(await search.enter()).toBe(true);
+      await microtasks();
+      expect(mapsOf(editor)).toHaveLength(before + 1);
+      return editor.selection[0]!;
+    };
+    const slide = editor.run<ElementId>("galatsa.basics/frame", {
+      rect: { x: 100, y: 100, w: 800, h: 600 },
+    });
+    if (!slide.ok) throw new Error(slide.reason);
+    const first = await make();
+    expect(editor.live.parentOf(first)).toBe(slide.value);
+    const second = await make();
+    expect(editor.live.parentOf(second)).toBe(slide.value);
+    const third = await make();
+    const at = [first, second, third].map((id) => editor.live.localPosition(id).x);
+    expect(at[1]! - at[0]!).toBeCloseTo(30, 5);
+    expect(at[2]! - at[1]!).toBeCloseTo(30, 5);
+  });
+
   it("names the frame after the place looked up, but not one the user has named", async () => {
     const { editor, frame } = await choosing();
     const name = (): string => toSnapshot(editor.doc).elements[frame]!.name;

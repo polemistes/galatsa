@@ -25,6 +25,7 @@ import {
   TEST_VIEW,
   WORLD_VIEW,
 } from "./test-world.ts";
+import { keepDraft } from "./drafts.ts";
 import { themeOf } from "./theme.ts";
 
 const ASSET = `sha256-${"0".repeat(64)}`;
@@ -80,6 +81,55 @@ const borderSteps = (map: MapModel): Record<string, unknown[]> => {
           (out[step.dash] ??= []).push(between.join(" "));
   return out;
 };
+
+describe("a draft, until a map's data is made", () => {
+  const next = { ...TEST_VIEW, id: "next" };
+  /** How many cuts were drawn: each has its land. */
+  const drawn = (calls: readonly DrawCall[]) =>
+    fills(calls).filter((c) => c.color === land.fill).length;
+
+  it("stands in for the data where there is none, or it is of another projection", () => {
+    const moved = { ...next, id: "moved", center: [45, 41] as const };
+    keepDraft("moved", { cut: world, beside: false });
+    // Without a draft, what was there is drawn by its own projection.
+    const before = { cut: { asset: ASSET, for: "v1", aspect: 0.5625 } };
+    expect(draw(model({ view: next, ...before }))).toEqual(draw(model(before)));
+    for (const data of [{ cut: null }, before]) {
+      const calls = draw(model({ view: moved, ...data }));
+      // The outline of the world, which only the draft has.
+      expect(fills(calls)[0]!.path.length).toBeGreaterThan(30);
+      expect(drawn(calls)).toBe(1);
+    }
+  });
+
+  it("lies under what there was where the map only got more at its sides", () => {
+    const wider = { ...TEST_VIEW, id: "wider", width: 1.5 * TEST_VIEW.width };
+    const data = { view: wider, cut: { asset: ASSET, for: "v1", aspect: 0.5625 } };
+    keepDraft("wider", { cut, beside: true });
+    const calls = draw(model(data));
+    expect(drawn(calls)).toBe(2);
+    const clips = calls.filter((c) => c.op === "begin-clip");
+    expect(clips).toHaveLength(2);
+    // Two thirds of the box, in its middle.
+    expect(clips[1]!.path).toEqual([expect.stringMatching(/^rect\(320,/)]);
+    // While all of the world moves, the draft alone: no fine patch in the coarse.
+    keepDraft("wider", { cut, beside: false });
+    expect(drawn(draw(model(data)))).toBe(1);
+  });
+
+  it("gives way to finer data that has all that is shown, and to the map's own", () => {
+    const nearer = { ...TEST_VIEW, id: "nearer", width: TEST_VIEW.width / 2 };
+    keepDraft("nearer", { cut: world, beside: false });
+    const old = { asset: ASSET, for: "v1", aspect: 0.5625 };
+    const near = draw(model({ view: nearer, cut: old }));
+    expect(fills(near)[0]!.path).toEqual(["rect(0,0,1920,1080)"]);
+    keepDraft("own", { cut: world, beside: false });
+    const own = draw(
+      model({ view: { ...TEST_VIEW, id: "own" }, cut: { ...old, for: "own" } }),
+    );
+    expect(fills(own)[0]!.path).toEqual(["rect(0,0,1920,1080)"]);
+  });
+});
 
 describe("the picture", () => {
   it("is clipped to the box: the sea, the land, water, roads, borders and the coast in order", () => {

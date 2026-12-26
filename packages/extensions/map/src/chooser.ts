@@ -16,7 +16,12 @@
 // the user is done, so that a finished map mostly is there at once.
 
 import type { ElementId } from "@galatsa/core";
-import type { Gesture, ToolSession } from "@galatsa/extension-api/editing";
+import type {
+  Gesture,
+  ToolPointerEvent,
+  ToolSession,
+} from "@galatsa/extension-api/editing";
+import { drawingParent } from "@galatsa/extension-select";
 import type * as Y from "yjs";
 import {
   MAP_COMMANDS,
@@ -84,18 +89,52 @@ export function onChooser(doc: Y.Doc, listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The frame a new map gets without being drawn: 16 to 9, in the middle of what is seen, or about a point. */
+/** How far a new map is moved off one that lies where it would, as a share of its width. */
+const ASIDE = 0.05;
+
+/**
+ * The frame a new map gets without being drawn: 16 to 9, a good part of what is
+ * seen, about a point or in the middle. In the middle it goes into the frame
+ * that is there, as what a click there makes does, but not into another map;
+ * and not right on top of one.
+ */
 export function newRect(
-  session: Pick<ToolSession, "environment">,
+  session: Pick<ToolSession, "environment" | "extensions">,
   about?: { readonly parent: ElementId | null; readonly x: number; readonly y: number },
 ): Pick<NewMapArgs, "rect" | "parent"> {
-  const { services } = session.environment();
-  const seen = services.camera.viewport();
+  const { doc, services } = session.environment();
+  const { scene, camera } = services;
+  const seen = camera.viewport();
   const w = NEW_SHARE * Math.min(seen.w, seen.h / NEW_ASPECT);
   const h = w * NEW_ASPECT;
-  const parent = about?.parent ?? null;
-  const middle = about ?? { x: seen.x + seen.w / 2, y: seen.y + seen.h / 2 };
-  return { rect: { x: middle.x - w / 2, y: middle.y - h / 2, w, h }, parent };
+  if (about !== undefined)
+    return {
+      rect: { x: about.x - w / 2, y: about.y - h / 2, w, h },
+      parent: about.parent,
+    };
+  const { space, cx, cy } = camera.get();
+  const local = { space, x: cx, y: cy };
+  const from = scene.offset(space, null);
+  const world = { x: cx + from.x, y: cy + from.y };
+  const env = { doc, extensions: session.extensions };
+  const isMap = (id: ElementId): boolean => mapOf(env, [id]) !== null;
+  let parent = drawingParent(doc, services, { world, local } as ToolPointerEvent);
+  while (parent !== null && isMap(parent))
+    parent = scene.placement(parent)?.parent ?? null;
+  const shift = scene.offset(space, parent);
+  const at = { x: cx + shift.x - w / 2, y: cy + shift.y - h / 2 };
+  const maps = scene.children(parent).filter(isMap);
+  const step = ASIDE * w;
+  const isTaken = (): boolean =>
+    maps.some((id) => {
+      const map = scene.placement(id);
+      return map !== null && Math.hypot(map.x - at.x, map.y - at.y) < step / 2;
+    });
+  for (let i = 0; i < maps.length && isTaken(); i++) {
+    at.x += step;
+    at.y += step;
+  }
+  return { rect: { ...at, w, h }, parent };
 }
 
 export class Chooser {

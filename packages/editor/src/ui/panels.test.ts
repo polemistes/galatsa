@@ -4,12 +4,20 @@
 // folded away, kept in the user's settings; the end column's, shown under
 // the properties whenever visible, or while open for a panel without a side.
 
+import { FRAME_TYPE } from "@galatsa/core";
+import { addElement } from "@galatsa/core/ydoc";
 import { EXTENSION_API_VERSION } from "@galatsa/extension-api";
 import type { EditExtension, PanelDefinition } from "@galatsa/extension-api/editing";
 import { describe, expect, it } from "vitest";
 import { loadExtensions } from "../extensions.ts";
 import { testEditor, testI18n } from "../test-support.ts";
-import { applyFolded, columnPanels, foldedAfter, startPanelIds } from "./panels.ts";
+import {
+  applyFolded,
+  columnPanels,
+  foldedAfter,
+  overSide,
+  startPanelIds,
+} from "./panels.ts";
 
 let shown = true;
 
@@ -29,6 +37,10 @@ const panelsExtension: EditExtension = {
       panel("start", { side: "start" }),
       panel("always", { side: "end", visible: () => shown }),
       panel("opened"),
+      panel("tool", {
+        location: "floating",
+        visible: (ctx) => ctx.services.selection.get().length > 0,
+      }),
     ],
   },
 };
@@ -67,6 +79,27 @@ describe("the panels' columns", () => {
     shown = false;
     expect(ids(columnPanels(editor, "end").shown)).toEqual(["test.panels/opened"]);
     shown = true;
+  });
+
+  it("shows a floating panel over the canvas while it is visible, clear of what is selected", () => {
+    const editor = setup();
+    expect(columnPanels(editor, "over")).toEqual({ shown: [], folded: [] });
+    // The canvas is 800 high, and shows as much of the world.
+    const select = (y: number, h: number): void => {
+      const id = addElement(editor.doc, { type: FRAME_TYPE, x: 0, y, size: { w: 9, h } });
+      editor.services.selection.set([id]);
+    };
+    select(300, 200);
+    expect(ids(columnPanels(editor, "over").shown)).toEqual(["test.panels/tool"]);
+    expect(columnPanels(editor, "end").shown).not.toContainEqual(
+      expect.objectContaining({ id: "test.panels/tool" }),
+    );
+    expect(overSide(editor, 150)).toBe("top");
+    select(50, 300);
+    expect(overSide(editor, 150)).toBe("bottom");
+    // All of the canvas: where it hides the least, at the top when it is alike.
+    select(-100, 1000);
+    expect(overSide(editor, 150)).toBe("top");
   });
 
   it("opens the start panels the user did not fold, and remembers what is folded", () => {
