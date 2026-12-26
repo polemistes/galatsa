@@ -13,8 +13,12 @@ import { COVER_WIDTH, PICTURE, UNKNOWN, WATER } from "./land-cover.ts";
  */
 const FOREST = [1, 2, 3, 4, 5, 8];
 
-/** What each row and column round a place counts for, out of 16. */
-const KERNEL = [1, 4, 6, 4, 1];
+/**
+ * What the rows and columns round a place count for, out of 16: 1, 4, 6, 4 and 1. The
+ * middle one is REACH rows from either end.
+ */
+const evenly = (a: number, b: number, c: number, d: number, e: number): number =>
+  a + e + 4 * (b + d) + 6 * c;
 const REACH = 2;
 
 /**
@@ -27,7 +31,7 @@ export class ForestGrid {
   readonly #width: number;
   readonly #contour: Contour;
   /** The last rows of cells: forest and land, evened out from west to east. */
-  readonly #rows: { readonly forest: Float32Array; readonly land: Float32Array }[] = [];
+  readonly #rows: Row[] = [];
 
   /** `size`: pixels along the side of a cell. `first`: the first row of pictures. */
   constructor(size: number, first: number) {
@@ -41,19 +45,19 @@ export class ForestGrid {
   push(cover: Uint8Array | undefined): void {
     const size = this.#size;
     for (let y = 0; y < PICTURE; y += size) {
-      const row = this.#emptyRow();
-      if (cover) {
-        for (let line = y; line < y + size; line++) {
-          for (let x = 0; x < COVER_WIDTH; x++) {
-            const found = cover[line * COVER_WIDTH + x]!;
-            if (found === WATER || found === UNKNOWN) continue;
-            const cell = (x - (x % size)) / size;
-            row.land[cell]!++;
-            if (IS_FOREST[found]) row.forest[cell]!++;
+      const forest = new Float32Array(this.#width);
+      const land = new Float32Array(this.#width);
+      for (let line = y; cover && line < y + size; line++) {
+        let at = line * COVER_WIDTH;
+        for (let cell = 0; cell < this.#width; cell++) {
+          for (const end = at + size; at < end; at++) {
+            const found = cover[at]!;
+            land[cell]! += IS_LAND[found]!;
+            forest[cell]! += IS_FOREST[found]!;
           }
         }
       }
-      this.#rows.push({ forest: evened(row.forest), land: evened(row.land) });
+      this.#rows.push({ forest: evened(forest), land: evened(land) });
       this.#pushMiddle();
     }
   }
@@ -69,36 +73,43 @@ export class ForestGrid {
   /** Gives on the row that has enough rows on both sides now. */
   #pushMiddle(): void {
     const share = new Float32Array(this.#width);
-    for (let cell = 0; cell < this.#width; cell++) {
-      let forest = 0;
-      let land = 0;
-      for (const [i, weight] of KERNEL.entries()) {
-        const row = this.#rows[i]!;
-        forest += weight * row.forest[cell]!;
-        land += weight * row.land[cell]!;
-      }
-      share[cell] = land === 0 ? 0 : forest / land;
+    const [a, b, c, d, e] = this.#rows as [Row, Row, Row, Row, Row];
+    for (let i = 0; i < share.length; i++) {
+      const land = evenly(a.land[i]!, b.land[i]!, c.land[i]!, d.land[i]!, e.land[i]!);
+      if (land === 0) continue;
+      share[i] =
+        evenly(a.forest[i]!, b.forest[i]!, c.forest[i]!, d.forest[i]!, e.forest[i]!) /
+        land;
     }
     this.#contour.push(share);
     this.#rows.shift();
   }
 
-  #emptyRow(): { forest: Float32Array; land: Float32Array } {
+  #emptyRow(): Row {
     return { forest: new Float32Array(this.#width), land: new Float32Array(this.#width) };
   }
 }
 
-const IS_FOREST = Uint8Array.from({ length: 256 }, (_, found) =>
-  FOREST.includes(found) ? 1 : 0,
-);
+interface Row {
+  readonly forest: Float32Array;
+  readonly land: Float32Array;
+}
 
+const IS_FOREST = new Uint8Array(256);
+for (const found of FOREST) IS_FOREST[found] = 1;
+const IS_LAND = new Uint8Array(256).fill(1);
+IS_LAND[WATER] = 0;
+IS_LAND[UNKNOWN] = 0;
+
+/** A row evened out from west to east, round the globe. */
 function evened(row: Float32Array): Float32Array {
   const { length } = row;
-  return row.map((_, i) => {
-    let sum = 0;
-    for (const [k, weight] of KERNEL.entries()) {
-      sum += weight * row[(i + k - REACH + length) % length]!;
-    }
-    return sum;
-  });
+  const wide = new Float32Array(length + 2 * REACH);
+  wide.set(row.subarray(length - REACH));
+  wide.set(row, REACH);
+  wide.set(row.subarray(0, REACH), REACH + length);
+  for (let i = 0; i < length; i++) {
+    row[i] = evenly(wide[i]!, wide[i + 1]!, wide[i + 2]!, wide[i + 3]!, wide[i + 4]!);
+  }
+  return row;
 }

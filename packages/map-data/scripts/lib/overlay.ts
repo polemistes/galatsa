@@ -104,7 +104,7 @@ function emptySegments(layers: number): Segments {
 }
 
 function segmentKey(a: number, b: number): number {
-  return a * 4_194_304 + b;
+  return a * 2 ** 26 + b;
 }
 
 function addRing(
