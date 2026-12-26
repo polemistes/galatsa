@@ -9,24 +9,22 @@
 import type { AssetId } from "@galatsa/core";
 import { buildSampleDocument } from "@galatsa/core/testing";
 import { addAsset, addElement, dataMap, edit, toSnapshot } from "@galatsa/core/ydoc";
-import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { readGalatsaFile, writeGalatsaFile as writeFile } from "./file.ts";
+import { assetIdOf } from "./hash.ts";
+import { utf8 } from "./json.ts";
 import { readZip } from "./zip.ts";
 
-const stored = (text: string): { id: AssetId; bytes: Uint8Array<ArrayBuffer> } => {
-  const bytes = new TextEncoder().encode(text);
-  return {
-    id: `sha256-${createHash("sha256").update(bytes).digest("hex")}`,
-    bytes,
-  };
+const stored = async (text: string): Promise<{ id: AssetId; bytes: Uint8Array }> => {
+  const bytes = utf8(text);
+  return { id: await assetIdOf(bytes), bytes };
 };
 
 describe("maps", () => {
   it("are read back as they were saved, with the data of the view they show and no other", async () => {
     const doc = buildSampleDocument(new Y.Doc(), 4);
-    const [first, second] = [stored("GMC1 one"), stored("GMC1 two")];
+    const [first, second] = [await stored("GMC1 one"), await stored("GMC1 two")];
     const bytesOf = (id: AssetId) =>
       [first, second].find((asset) => asset.id === id)?.bytes;
     const map = (entries: object) => ({ $y: "map", entries });

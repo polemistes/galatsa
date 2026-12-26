@@ -44,13 +44,13 @@ interface Program {
 /** Puts the test map in the open presentation; its element's id. */
 export async function insertMap(page: Page, map: TestMap): Promise<string> {
   return page.evaluate(
-    async ([source, { recognition, ...place }]) => {
-      const from = (file: string): Promise<unknown> =>
-        import(/* @vite-ignore */ `${source}${file}`);
-      const { makeCut } = (await from("make/index.ts")) as {
+    async ([maker, world, { recognition, ...place }]) => {
+      const { makeCut } = (await import(/* @vite-ignore */ maker)) as {
         makeCut(request: object, world: unknown): Promise<Uint8Array<ArrayBuffer>>;
       };
-      const { TEST_SOURCE, TEST_VIEW, LANGUAGES } = (await from("test-world.ts")) as {
+      const { TEST_SOURCE, TEST_VIEW, LANGUAGES } = (await import(
+        /* @vite-ignore */ world
+      )) as {
         TEST_SOURCE: unknown;
         TEST_VIEW: object;
         LANGUAGES: string[];
@@ -78,6 +78,6 @@ export async function insertMap(page: Page, map: TestMap): Promise<string> {
       if (!placed.ok) throw new Error("No map inserted");
       return placed.value as string;
     },
-    [SOURCE, map] as const,
+    [`${SOURCE}make/index.ts`, `${SOURCE}test-world.ts`, map] as const,
   );
 }

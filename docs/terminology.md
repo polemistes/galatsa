@@ -25,6 +25,8 @@ What stays as it is in the code:
 | reduced motion             | bevegelsesfri modus          | `reducedMotion`, `ComfortSettings`                                 | The camera does not move: transitions cut or cross-fade. It follows the system's setting unless the user or the presenter chooses. |
 | slide of a PowerPoint file | lysbilde                     | `slide` in `packages/extensions/pptx`                              | A slide of an imported `.pptx` file. It becomes a frame, and a slide of the path follows it; only the file's own are "lysbilder".  |
 | still picture              | stillbilde                   | `poster`, the reduced version of a video                           | The picture a video or sound shows while it does not play, in thumbnails and in exports.                                           |
+| map                        | kart                         | the element type of `galatsa.map`                                  | A map of a part of the world, drawn from the data it carries.                                                                      |
+| map data for (a map)       | kartdata for (et kart)       | `cut`, `MapCut`                                                    | The map's own piece of the map data, a file in the presentation.                                                                   |
 
 ## Where the words are kept
 
