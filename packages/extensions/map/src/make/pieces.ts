@@ -17,8 +17,11 @@ type Ring = readonly number[];
 const MOST_RINGS = 50;
 /** But no piece is narrower than this: rings that lie that close cannot be told apart. */
 const SMALLEST = GRID / 64;
-/** How far each piece goes past the cut: a pixel on a full HD screen. */
-const OVER = GRID / 1920;
+/**
+ * How far each piece goes past the cut: some four pixels on a full HD screen,
+ * since a corner at the cut can be among the points that are left out.
+ */
+const OVER = GRID / 500;
 
 /** The part of a ring on one side of a line across x (`axis` 0) or y (1): where the coordinate times `side` is at least `at`. */
 function halfOf(ring: Ring, axis: 0 | 1, at: number, side: 1 | -1): number[] {
