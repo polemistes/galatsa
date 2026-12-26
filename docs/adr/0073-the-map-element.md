@@ -103,11 +103,30 @@ No other library: 0071 measured with topojson-server and topojson-simplify; find
 
 ## Measured
 
-On one laptop (Linux, no window and no graphics card), 2026-12-26, with `bench/map.html` through `tests/e2e/bench-map.spec.ts`, 1 280 by 720; milliseconds in `render()`, median / 95 %. The targets of [0004](0004-rendering-engine.md) are 16.7 for 95 % of the frames in Chromium and 33 in Firefox. Other work ran on the machine at the same time.
+On one laptop (Linux, no window and no graphics card), 2026-12-26, with `bench/map.html` through `tests/e2e/bench-map.spec.ts`, 1 280 by 720; milliseconds in `render()`, median / 95 %. The targets of [0004](0004-rendering-engine.md) are 16.7 for 95 % of the frames in Chromium and 33 in Firefox. Other work runs on that machine, which can triple the times: these are of a quiet moment (8 to 27 % of the processors busy), the third of three rounds.
 
-MEASURED_TABLE
+| Map, and what the camera does           | Chromium  | Firefox     |
+| --------------------------------------- | --------- | ----------- |
+| Europe as a new map has it: all of it   | 5.5 / 6.4 | 16.5 / 18.4 |
+| … in, from 1 to 30 times                | 1.8 / 5.1 | 7.8 / 16.9  |
+| … across at 4 times                     | 2.3 / 2.8 | 9.1 / 10.8  |
+| … across at 16 times                    | 1.3 / 1.6 | 3.6 / 5.6   |
+| 1 000 km with every layer on: all of it | 1.7 / 2.2 | 8.1 / 9.2   |
+| … in, from 1 to 30 times                | 0.7 / 1.6 | 3.5 / 6.6   |
+| … across at 4 times                     | 0.6 / 0.8 | 4.0 / 4.9   |
+| … across at 16 times                    | 0.5 / 0.7 | 2.1 / 3.0   |
 
-Making a cut (in the worker, the map data already read) and its size: MADE_ROWS. Reading it in the page: 7 ms for 1 000 km, 76 ms for Europe, in pieces of 8 ms.
+All of Europe with every layer on, provinces too, is over the targets (median 19 ms in Chromium and 72 in Firefox, with the machine half busy). The camera run of the benchmark ([0004](0004-rendering-engine.md)) takes as long as before this change: 3.6 ms a frame in Chromium against 3.5, measured in turns with the machine busy.
+
+Making a cut in the worker, and reading it in the page (in pieces of 8 ms):
+
+| Map (Chromium / Firefox) | Size   | Made the first time | Again, with the map data read | Read        |
+| ------------------------ | ------ | ------------------- | ----------------------------- | ----------- |
+| 1 000 km                 | 139 kB | 0.7 / 0.6 s         | 0.14 / 0.11 s                 | 5 / 7 ms    |
+| Europe                   | 3.1 MB | 2.1 / 1.7 s         | 1.5 / 1.3 s                   | 63 / 149 ms |
+| World (machine busier)   | 1.9 MB | 1.2 / 2.4 s         | 1.1 / 2.8 s                   | 66 / 153 ms |
+
+Europe is larger than the 2.3 MB 0071 measured with throwaway code; why was not looked into.
 
 **The same picture everywhere:** the seven pictures of the test maps differ in at most 0.002 % of the pixels between Chromium and Firefox (`map-visual.spec.ts`, by the distance the other picture tests use).
 
@@ -124,10 +143,10 @@ Making a cut (in the worker, the map data already read) and its size: MADE_ROWS.
 
 - There is no way for the user to make a map yet, nor to change one. The command `galatsa.map/make` is for the tests.
 - Names, towns' symbols, relief, height bands, the scale and the credit are read and kept but not drawn yet.
-- A map flown to for the first time is sea until its data is read (a tenth of a second for a continent).
+- A map flown to for the first time is sea until its data is read (some 0.1 s for a continent).
 - Lines in the picture of a slide a few hundred pixels wide are thinner than a pixel, and faint.
 - Dashed lines are drawn at full detail also far away, so a map with very many of them is slower.
-- Europe with every layer on, all provinces included, is over the target in Firefox (0071 measured the same); the map the program makes is not.
+- Europe with every layer on, all provinces included, is drawn too slowly for a flight without jerks, most of all in Firefox (0071 measured the same in Firefox); the map the program makes is not.
 - The web edition does not keep the map data for use without a network yet, and leaves it out of what it keeps: maps in a presentation work, making one does not.
 - A map more than a thousand times as tall as it is wide has coordinates the reader does not take, and shows only sea.
 - The coordinates have 2²⁰ steps across the map. At a zoom of a thousand a step is about two pixels; the data is coarser than that long before.
