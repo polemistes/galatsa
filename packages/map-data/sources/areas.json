@@ -1,0 +1,2502 @@
+{
+  "recognitions": [
+    {
+      "id": "un",
+      "names": {
+        "nb": "FN",
+        "nn": "FN",
+        "en": "UN"
+      }
+    }
+  ],
+  "replaced": {},
+  "disputed": [
+    {
+      "id": "d:crimea",
+      "from": {
+        "disputed": ["B89"]
+      },
+      "names": {
+        "nb": "Krim",
+        "nn": "Krim",
+        "en": "Crimea",
+        "source": "https://snl.no/Krim"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly affirms the territorial integrity of Ukraine and calls on states not to recognize a change of status for Crimea and Sevastopol.",
+          "sources": [
+            {
+              "title": "A/RES/68/262, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/68/262"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:RUS"],
+      "claimedBy": ["c:UKR", "c:RUS"],
+      "note": "Held by Russia since 2014, with the city of Sevastopol.",
+      "sources": [
+        {
+          "title": "General Assembly resolution 80/223, 18 December 2025",
+          "url": "https://docs.un.org/en/A/RES/80/223",
+          "date": "2025-12-18"
+        }
+      ]
+    },
+    {
+      "id": "d:donetsk",
+      "from": {
+        "provinces": ["UKR-327"]
+      },
+      "names": {
+        "nb": "Donetsk",
+        "nn": "Donetsk",
+        "en": "Donetsk",
+        "source": "https://snl.no/Donetsk"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:RUS", "c:UKR"],
+      "claimedBy": ["c:UKR", "c:RUS"],
+      "note": "The whole region (oblast). Russia claims all of it since 2022 and holds most of it; the front moves and is not in the data.",
+      "sources": [
+        {
+          "title": "General Assembly resolution 80/223, 18 December 2025",
+          "url": "https://docs.un.org/en/A/RES/80/223",
+          "date": "2025-12-18"
+        },
+        {
+          "title": "Orbis, \"How much of Ukraine does Russia control?\", after DeepState, 30 October 2026",
+          "url": "https://learnorbis.com/world/disputed-territories/russian-occupied-ukraine",
+          "date": "2026-12-20"
+        }
+      ]
+    },
+    {
+      "id": "d:luhansk",
+      "from": {
+        "provinces": ["UKR-329"]
+      },
+      "names": {
+        "nb": "Luhansk",
+        "nn": "Luhansk",
+        "en": "Luhansk",
+        "source": "https://snl.no/Luhansk"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:RUS", "c:UKR"],
+      "claimedBy": ["c:UKR", "c:RUS"],
+      "note": "The whole region (oblast). Russia claims all of it since 2022 and holds nearly all of it.",
+      "sources": [
+        {
+          "title": "General Assembly resolution 80/223, 18 December 2025",
+          "url": "https://docs.un.org/en/A/RES/80/223",
+          "date": "2025-12-18"
+        },
+        {
+          "title": "Orbis, \"How much of Ukraine does Russia control?\", after DeepState, 30 October 2026",
+          "url": "https://learnorbis.com/world/disputed-territories/russian-occupied-ukraine",
+          "date": "2026-12-20"
+        }
+      ]
+    },
+    {
+      "id": "d:zaporizhzhia",
+      "from": {
+        "provinces": ["UKR-331"]
+      },
+      "names": {
+        "nb": "Zaporizjzja",
+        "nn": "Zaporizjzja",
+        "en": "Zaporizhzhia",
+        "source": "https://snl.no/Zaporizjzja"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:RUS", "c:UKR"],
+      "claimedBy": ["c:UKR", "c:RUS"],
+      "note": "The whole region (oblast). Russia claims all of it since 2022 and holds the larger part; the city of Zaporizhzhia is held by Ukraine.",
+      "sources": [
+        {
+          "title": "General Assembly resolution 80/223, 18 December 2025",
+          "url": "https://docs.un.org/en/A/RES/80/223",
+          "date": "2025-12-18"
+        },
+        {
+          "title": "Orbis, \"How much of Ukraine does Russia control?\", after DeepState, 30 October 2026",
+          "url": "https://learnorbis.com/world/disputed-territories/russian-occupied-ukraine",
+          "date": "2026-12-20"
+        }
+      ]
+    },
+    {
+      "id": "d:kherson",
+      "from": {
+        "provinces": ["UKR-4827"]
+      },
+      "names": {
+        "nb": "Kherson",
+        "nn": "Kherson",
+        "en": "Kherson",
+        "source": "https://snl.no/Kherson"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:RUS", "c:UKR"],
+      "claimedBy": ["c:UKR", "c:RUS"],
+      "note": "The whole region (oblast). Russia claims all of it since 2022 and holds the part east of the Dnieper; the city of Kherson is held by Ukraine.",
+      "sources": [
+        {
+          "title": "General Assembly resolution 80/223, 18 December 2025",
+          "url": "https://docs.un.org/en/A/RES/80/223",
+          "date": "2025-12-18"
+        },
+        {
+          "title": "Orbis, \"How much of Ukraine does Russia control?\", after DeepState, 30 October 2026",
+          "url": "https://learnorbis.com/world/disputed-territories/russian-occupied-ukraine",
+          "date": "2026-12-20"
+        }
+      ]
+    },
+    {
+      "id": "d:transnistria",
+      "from": {
+        "disputed": ["B36"]
+      },
+      "names": {
+        "nb": "Transnistria",
+        "nn": "Transnistria",
+        "en": "Transnistria",
+        "source": "https://snl.no/Transnistria"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:MDA",
+          "note": "The General Assembly speaks of the territory of the Republic of Moldova and asks for the withdrawal of foreign forces from it.",
+          "sources": [
+            {
+              "title": "A/RES/72/282, Withdrawal of foreign military forces from the territory of the Republic of Moldova",
+              "url": "https://docs.un.org/en/A/RES/72/282"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["self"],
+      "claimedBy": ["c:MDA"],
+      "note": "Breakaway region with a government of its own and Russian troops.",
+      "sources": [
+        {
+          "title": "Kyiv Independent, 2 December 2026",
+          "url": "https://kyivindependent.com/moldovas-call-for-russian-troop-withdrawal-from-transnistria-included-in-regional-defense-declaration/",
+          "date": "2026-12"
+        }
+      ]
+    },
+    {
+      "id": "d:abkhazia",
+      "from": {
+        "disputed": ["B35"]
+      },
+      "names": {
+        "nb": "Abkhasia",
+        "nn": "Abkhasia",
+        "en": "Abkhazia",
+        "source": "https://snl.no/Abkhasia"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:GEO",
+          "note": "The Security Council reaffirms the territorial integrity of Georgia within its internationally recognized borders.",
+          "sources": [
+            {
+              "title": "S/RES/1808(2008)",
+              "url": "https://docs.un.org/en/S/RES/1808(2008)"
+            },
+            {
+              "title": "A/RES/80/264, Status of internally displaced persons and refugees from Abkhazia, Georgia, and the Tskhinvali region/South Ossetia, Georgia",
+              "url": "https://docs.un.org/en/A/RES/80/264"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["self"],
+      "claimedBy": ["c:GEO"],
+      "note": "Breakaway region with a government of its own and Russian troops. Recognized as a state by Russia and a few others.",
+      "sources": [
+        {
+          "title": "Civil.ge, June 2026",
+          "url": "https://civil.ge/archives/737292",
+          "date": "2026-06"
+        },
+        {
+          "title": "Store norske leksikon, \"Abkhasia\", read 2026-12-26",
+          "url": "https://snl.no/Abkhasia",
+          "date": "undated"
+        }
+      ]
+    },
+    {
+      "id": "d:south-ossetia",
+      "from": {
+        "disputed": ["B37"]
+      },
+      "names": {
+        "nb": "Sør-Ossetia",
+        "nn": "Sør-Ossetia",
+        "en": "South Ossetia",
+        "source": "https://snl.no/Sør-Ossetia"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:GEO",
+          "note": "The Security Council reaffirms the territorial integrity of Georgia; the General Assembly writes \"Tskhinvali region/South Ossetia, Georgia\".",
+          "sources": [
+            {
+              "title": "S/RES/1808(2008)",
+              "url": "https://docs.un.org/en/S/RES/1808(2008)"
+            },
+            {
+              "title": "A/RES/80/264, Status of internally displaced persons and refugees from Abkhazia, Georgia, and the Tskhinvali region/South Ossetia, Georgia",
+              "url": "https://docs.un.org/en/A/RES/80/264"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["self"],
+      "claimedBy": ["c:GEO"],
+      "note": "Breakaway region with a government of its own and Russian troops. Recognized as a state by Russia and a few others.",
+      "sources": [
+        {
+          "title": "Civil.ge, June 2026",
+          "url": "https://civil.ge/archives/737292",
+          "date": "2026-06"
+        },
+        {
+          "title": "Store norske leksikon, \"Abkhasia\", read 2026-12-26",
+          "url": "https://snl.no/Abkhasia",
+          "date": "undated"
+        }
+      ]
+    },
+    {
+      "id": "d:kosovo",
+      "from": {
+        "countries": ["KOS"]
+      },
+      "names": {
+        "nb": "Kosovo",
+        "nn": "Kosovo",
+        "en": "Kosovo",
+        "source": "https://snl.no/Kosovo"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:SRB",
+          "note": "Security Council resolution 1244 is still in force: it reaffirms the territorial integrity of the Federal Republic of Yugoslavia, now Serbia, and leaves the final status to a political process. In the UN's statistics Kosovo is counted as part of Serbia, and the UN's map has no international boundary between them.",
+          "sources": [
+            {
+              "title": "S/RES/1244(1999)",
+              "url": "https://docs.un.org/en/S/RES/1244(1999)"
+            },
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["self"],
+      "claimedBy": ["c:SRB"],
+      "note": "Declared independence in 2008. Not a member of the UN; recognized by 119 states in 2024, among them Norway, and not by Serbia, Russia and China.",
+      "sources": [
+        {
+          "title": "Security Council Report, April 2026",
+          "url": "https://www.securitycouncilreport.org/monthly-forecast/2026-04/kosovo-16.php",
+          "date": "2026-04"
+        },
+        {
+          "title": "Store norske leksikon, \"Kosovo\", read 2026-12-26",
+          "url": "https://snl.no/Kosovo",
+          "date": "undated"
+        }
+      ]
+    },
+    {
+      "id": "d:northern-cyprus",
+      "from": {
+        "countries": ["CYN"]
+      },
+      "names": {
+        "nb": "Nord-Kypros",
+        "nn": "Nord-Kypros",
+        "en": "Northern Cyprus",
+        "source": "https://snl.no/Nord-Kypros"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:CYP",
+          "note": "The Security Council calls the declaration of 1983 legally invalid and calls on states not to recognize any Cypriot state other than the Republic of Cyprus.",
+          "sources": [
+            {
+              "title": "S/RES/541(1983)",
+              "url": "https://docs.un.org/en/S/RES/541(1983)"
+            },
+            {
+              "title": "S/RES/550(1984)",
+              "url": "https://docs.un.org/en/S/RES/550(1984)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["self"],
+      "claimedBy": ["c:CYP"],
+      "note": "Has a government of its own and Turkish troops. Recognized as a state by Turkey only. The buffer zone under UN control is drawn with the Republic of Cyprus.",
+      "sources": [
+        {
+          "title": "Security Council Report, January 2026",
+          "url": "https://www.securitycouncilreport.org/monthly-forecast/2026-01/cyprus-17.php",
+          "date": "2026-01"
+        },
+        {
+          "title": "Store norske leksikon, \"Nord-Kypros\", read 2026-12-26",
+          "url": "https://snl.no/Nord-Kypros",
+          "date": "undated"
+        },
+        {
+          "title": "S/RES/2815(2026)",
+          "url": "https://docs.un.org/en/S/RES/2815(2026)",
+          "date": "2026-01-30"
+        }
+      ]
+    },
+    {
+      "id": "d:golan-heights",
+      "from": {
+        "disputed": ["B16", "B58"]
+      },
+      "names": {
+        "nb": "Golanhøydene",
+        "nn": "Golanhøgdene",
+        "en": "Golan Heights",
+        "source": "https://snl.no/Golanhøydene"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:SYR",
+          "note": "The Security Council calls Israel's decision to apply its laws in the occupied Syrian Golan Heights null and void.",
+          "sources": [
+            {
+              "title": "S/RES/497(1981)",
+              "url": "https://docs.un.org/en/S/RES/497(1981)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:ISR"],
+      "claimedBy": ["c:SYR", "c:ISR"],
+      "note": "Occupied by Israel since 1967. With the Shebaa farms, which Lebanon claims. Since December 2024 Israel also has forces in the buffer zone east of the line, which is not in the data.",
+      "sources": [
+        {
+          "title": "S/RES/2842(2026)",
+          "url": "https://docs.un.org/en/S/RES/2842(2026)",
+          "date": "2026-12-17"
+        },
+        {
+          "title": "Security Council Report, December 2026",
+          "url": "https://www.securitycouncilreport.org/monthly-forecast/2026-12/undof-golan-15.php",
+          "date": "2026-12"
+        }
+      ]
+    },
+    {
+      "id": "d:west-bank",
+      "from": {
+        "disputed": ["B54", "B78"]
+      },
+      "names": {
+        "nb": "Vestbredden",
+        "nn": "Vestbreidda",
+        "en": "West Bank",
+        "source": "https://snl.no/Vestbredden"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:PSE",
+          "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement.",
+          "sources": [
+            {
+              "title": "A/RES/67/19, Status of Palestine in the United Nations",
+              "url": "https://docs.un.org/en/A/RES/67/19"
+            },
+            {
+              "title": "S/RES/2334(2016)",
+              "url": "https://docs.un.org/en/S/RES/2334(2016)"
+            },
+            {
+              "title": "A/RES/ES-10/24",
+              "url": "https://docs.un.org/en/A/RES/ES-10/24"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:ISR", "c:PSE"],
+      "claimedBy": ["c:PSE", "c:ISR"],
+      "country": "c:PSE",
+      "note": "Occupied by Israel since 1967; the Palestinian Authority governs parts of it. With the no man's land at Latrun.",
+      "sources": [
+        {
+          "title": "UN briefing to the Security Council, 29 June 2026",
+          "url": "https://unsco.unmissions.org/en/news/security-council-briefing-29-june-2026-scr-2334",
+          "date": "2026-06-29"
+        }
+      ]
+    },
+    {
+      "id": "d:gaza-strip",
+      "from": {
+        "disputed": ["B53"]
+      },
+      "names": {
+        "nb": "Gazastripen",
+        "nn": "Gazastripa",
+        "en": "Gaza Strip",
+        "source": "https://snl.no/Gaza"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:PSE",
+          "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement.",
+          "sources": [
+            {
+              "title": "A/RES/67/19, Status of Palestine in the United Nations",
+              "url": "https://docs.un.org/en/A/RES/67/19"
+            },
+            {
+              "title": "S/RES/2334(2016)",
+              "url": "https://docs.un.org/en/S/RES/2334(2016)"
+            },
+            {
+              "title": "A/RES/ES-10/24",
+              "url": "https://docs.un.org/en/A/RES/ES-10/24"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:ISR", "c:PSE"],
+      "claimedBy": ["c:PSE"],
+      "country": "c:PSE",
+      "note": "Israel holds more than half of the strip since the ceasefire of October 2025. The Security Council has welcomed a transitional administration (\"Board of Peace\") and a stabilization force.",
+      "sources": [
+        {
+          "title": "S/RES/2803(2025)",
+          "url": "https://docs.un.org/en/S/RES/2803(2025)",
+          "date": "2025-11-17"
+        },
+        {
+          "title": "UN briefing to the Security Council, 29 June 2026",
+          "url": "https://unsco.unmissions.org/en/news/security-council-briefing-29-june-2026-scr-2334",
+          "date": "2026-06-29"
+        }
+      ]
+    },
+    {
+      "id": "d:east-jerusalem",
+      "from": {
+        "disputed": ["B98", "B79", "B99"]
+      },
+      "names": {
+        "nb": "Øst-Jerusalem",
+        "nn": "Aust-Jerusalem",
+        "en": "East Jerusalem",
+        "source": "https://snl.no/Jerusalem"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:PSE",
+          "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement. Resolution 478 calls Israel's law on Jerusalem null and void.",
+          "sources": [
+            {
+              "title": "A/RES/67/19, Status of Palestine in the United Nations",
+              "url": "https://docs.un.org/en/A/RES/67/19"
+            },
+            {
+              "title": "S/RES/2334(2016)",
+              "url": "https://docs.un.org/en/S/RES/2334(2016)"
+            },
+            {
+              "title": "A/RES/ES-10/24",
+              "url": "https://docs.un.org/en/A/RES/ES-10/24"
+            },
+            {
+              "title": "S/RES/478(1980)",
+              "url": "https://docs.un.org/en/S/RES/478(1980)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:ISR"],
+      "claimedBy": ["c:PSE", "c:ISR"],
+      "country": "c:PSE",
+      "note": "Occupied by Israel in 1967 and later annexed. With the small no man's land of 1949 and Mount Scopus.",
+      "sources": [
+        {
+          "title": "UN briefing to the Security Council, 29 June 2026",
+          "url": "https://unsco.unmissions.org/en/news/security-council-briefing-29-june-2026-scr-2334",
+          "date": "2026-06-29"
+        }
+      ]
+    },
+    {
+      "id": "d:western-sahara-west",
+      "from": {
+        "disputed": ["B19"]
+      },
+      "names": {
+        "nb": "Vest-Sahara",
+        "nn": "Vest-Sahara",
+        "en": "Western Sahara",
+        "source": "https://snl.no/Vest-Sahara"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "On the UN's list of non-self-governing territories. The Security Council asks for a political solution that both sides accept, so the status is open.",
+          "sources": [
+            {
+              "title": "S/RES/2797(2025)",
+              "url": "https://docs.un.org/en/S/RES/2797(2025)"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:MAR"],
+      "claimedBy": ["c:MAR", "c:ESH"],
+      "country": "c:ESH",
+      "note": "The part west of the sand wall, held by Morocco.",
+      "sources": [
+        {
+          "title": "Security Council Report, October 2026",
+          "url": "https://www.securitycouncilreport.org/monthly-forecast/2026-10/western-sahara-17.php",
+          "date": "2026-10"
+        },
+        {
+          "title": "Security Council Report, 30 October 2026 (the vote that ended the UN mission's mandate)",
+          "url": "https://www.securitycouncilreport.org/whatsinblue/2026/10/western-sahara-vote-on-a-draft-resolution-renewing-minursos-mandate-4.php",
+          "date": "2026-10-30"
+        }
+      ]
+    },
+    {
+      "id": "d:western-sahara-east",
+      "from": {
+        "countries": ["SAH"]
+      },
+      "names": {
+        "nb": "Vest-Sahara, øst for muren",
+        "nn": "Vest-Sahara, aust for muren",
+        "en": "Western Sahara, east of the wall",
+        "source": "https://snl.no/Vest-Sahara"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "On the UN's list of non-self-governing territories. The Security Council asks for a political solution that both sides accept, so the status is open.",
+          "sources": [
+            {
+              "title": "S/RES/2797(2025)",
+              "url": "https://docs.un.org/en/S/RES/2797(2025)"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:ESH"],
+      "claimedBy": ["c:MAR", "c:ESH"],
+      "country": "c:ESH",
+      "note": "The part east of the sand wall, held by the Polisario Front.",
+      "sources": [
+        {
+          "title": "Security Council Report, October 2026",
+          "url": "https://www.securitycouncilreport.org/monthly-forecast/2026-10/western-sahara-17.php",
+          "date": "2026-10"
+        },
+        {
+          "title": "Security Council Report, 30 October 2026 (the vote that ended the UN mission's mandate)",
+          "url": "https://www.securitycouncilreport.org/whatsinblue/2026/10/western-sahara-vote-on-a-draft-resolution-renewing-minursos-mandate-4.php",
+          "date": "2026-10-30"
+        }
+      ]
+    },
+    {
+      "id": "d:somaliland",
+      "from": {
+        "countries": ["SOL"]
+      },
+      "names": {
+        "nb": "Somaliland",
+        "nn": "Somaliland",
+        "en": "Somaliland",
+        "source": "https://snl.no/Somaliland"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:SOM",
+          "note": "The Security Council reaffirms its respect for the territorial integrity and unity of Somalia.",
+          "sources": [
+            {
+              "title": "S/RES/2809(2025)",
+              "url": "https://docs.un.org/en/S/RES/2809(2025)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["self"],
+      "claimedBy": ["c:SOM"],
+      "note": "Has had a government of its own since 1991; recognized by Israel in December 2025. The east, around Las Anod, has been out of its control since 2023 and is a state within Somalia; the data still has the old line.",
+      "sources": [
+        {
+          "title": "African Arguments, 26 August 2026",
+          "url": "https://africanarguments.org/2026/08/how-las-anod-changed-somalilands-case-for-recognition/",
+          "date": "2026-08-26"
+        },
+        {
+          "title": "Somali Public Agenda, January 2026",
+          "url": "https://somalipublicagenda.org/wp-content/uploads/2026/01/Policy-Implications-of-Israel-Recognition-of-Somaliland-SPA_Policy_Paper_12_2026_ENGLISH.pdf",
+          "date": "2026-01"
+        }
+      ]
+    },
+    {
+      "id": "d:abyei",
+      "from": {
+        "disputed": ["B13"]
+      },
+      "names": {
+        "nb": "Abyei",
+        "nn": "Abyei",
+        "en": "Abyei",
+        "source": "https://snl.no/Abyei"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council says that the final status of Abyei remains to be determined; the UN's map has it as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/2838(2026)",
+              "url": "https://docs.un.org/en/S/RES/2838(2026)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:SDN", "c:SSD"],
+      "claimedBy": ["c:SDN", "c:SSD"],
+      "note": "Under a UN force, with one administration appointed by Sudan and one by South Sudan.",
+      "sources": [
+        {
+          "title": "Security Council Report, November 2026",
+          "url": "https://www.securitycouncilreport.org/whatsinblue/2026/11/sudan-south-sudan-vote-on-unisfa-mandate-renewal.php",
+          "date": "2026-11"
+        }
+      ]
+    },
+    {
+      "id": "d:ilemi-triangle",
+      "from": {
+        "disputed": ["B17"]
+      },
+      "names": {
+        "nb": "Ilemitrekanten",
+        "nn": "Ilemitrekanten",
+        "en": "Ilemi Triangle",
+        "source": "No Norwegian source found; made from the English name"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:SSD",
+          "note": "No resolution found. The UN's map has the area in South Sudan, with a dashed line round it.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:KEN"],
+      "claimedBy": ["c:KEN", "c:SSD"],
+      "note": "Governed by Kenya. Natural Earth's area is smaller than the 10 000 to 14 000 km² often given.",
+      "sources": [
+        {
+          "title": "The Rio Times, 13 September 2026",
+          "url": "https://www.riotimesonline.com/kenya-south-sudan-trade-route-ilemi-triangle-2026/",
+          "date": "2026-09-13"
+        }
+      ]
+    },
+    {
+      "id": "d:halaib-triangle",
+      "from": {
+        "disputed": ["B93"]
+      },
+      "names": {
+        "nb": "Halaibtrekanten",
+        "nn": "Halaibtrekanten",
+        "en": "Halaib Triangle",
+        "source": "No Norwegian article found; made from the English name, spelt as in https://snl.no/Egypts_utenrikspolitikk"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:SDN",
+          "note": "No resolution found. The UN's map follows the administrative line of 1902, dashed, which puts the area in Sudan.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:EGY"],
+      "claimedBy": ["c:EGY", "c:SDN"],
+      "note": "Governed by Egypt.",
+      "sources": [
+        {
+          "title": "GlobalSecurity.org, \"Hala'ib Triangle Dispute\", read 2026-12-26",
+          "url": "https://www.globalsecurity.org/military/world//war//eg-sd-halaib.htm",
+          "date": "undated"
+        }
+      ]
+    },
+    {
+      "id": "d:bir-tawil",
+      "from": {
+        "countries": ["BRT"]
+      },
+      "names": {
+        "nb": "Bir Tawil",
+        "nn": "Bir Tawil",
+        "en": "Bir Tawil",
+        "source": "The same in every language in Natural Earth"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:EGY",
+          "note": "No resolution found. The UN's map follows the administrative line of 1902, dashed, which puts the area in Egypt.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": [],
+      "note": "Claimed by neither Egypt nor Sudan: the line that gives one of them Halaib gives the other Bir Tawil.",
+      "sources": [
+        {
+          "title": "GlobalSecurity.org, \"Hala'ib Triangle Dispute\", read 2026-12-26",
+          "url": "https://www.globalsecurity.org/military/world//war//eg-sd-halaib.htm",
+          "date": "undated"
+        },
+        {
+          "title": "ZME Science, 29 April 2026",
+          "url": "https://www.zmescience.com/feature-post/natural-sciences/geography/bir-tawil-the-worlds-only-unclaimed-habitable-land-is-a-battleground-for-gold-miners-tribes-and-fake-kings/",
+          "date": "2026-04-29"
+        }
+      ]
+    },
+    {
+      "id": "d:jammu-and-kashmir",
+      "from": {
+        "disputed": ["B05"]
+      },
+      "names": {
+        "nb": "Jammu og Kashmir",
+        "nn": "Jammu og Kashmir",
+        "en": "Jammu and Kashmir",
+        "source": "https://snl.no/Jammu_og_Kashmir"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IND"],
+      "claimedBy": ["c:IND", "c:PAK"],
+      "note": "The part held by India, with Ladakh.",
+      "sources": [
+        {
+          "title": "Al Jazeera, 12 June 2026",
+          "url": "https://www.aljazeera.com/news/longform/2026/6/12/mountain-of-war-the-india-pakistan-conflicts-deadliest-battle-zone",
+          "date": "2026-06-12"
+        }
+      ]
+    },
+    {
+      "id": "d:azad-kashmir",
+      "from": {
+        "disputed": ["B09"]
+      },
+      "names": {
+        "nb": "Azad Kashmir",
+        "nn": "Azad Kashmir",
+        "en": "Azad Kashmir",
+        "source": "https://snl.no/Azad_Kashmir"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:PAK"],
+      "claimedBy": ["c:PAK", "c:IND"],
+      "note": "Held by Pakistan.",
+      "sources": [
+        {
+          "title": "Al Jazeera, 12 June 2026",
+          "url": "https://www.aljazeera.com/news/longform/2026/6/12/mountain-of-war-the-india-pakistan-conflicts-deadliest-battle-zone",
+          "date": "2026-06-12"
+        }
+      ]
+    },
+    {
+      "id": "d:gilgit-baltistan",
+      "from": {
+        "disputed": ["B08"]
+      },
+      "names": {
+        "nb": "Gilgit-Baltistan",
+        "nn": "Gilgit-Baltistan",
+        "en": "Gilgit-Baltistan",
+        "source": "https://snl.no/Kashmir"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:PAK"],
+      "claimedBy": ["c:PAK", "c:IND"],
+      "note": "Held by Pakistan.",
+      "sources": [
+        {
+          "title": "Al Jazeera, 12 June 2026",
+          "url": "https://www.aljazeera.com/news/longform/2026/6/12/mountain-of-war-the-india-pakistan-conflicts-deadliest-battle-zone",
+          "date": "2026-06-12"
+        }
+      ]
+    },
+    {
+      "id": "d:siachen-glacier",
+      "from": {
+        "countries": ["KAS"]
+      },
+      "names": {
+        "nb": "Siachenbreen",
+        "nn": "Siachenbreen",
+        "en": "Siachen Glacier",
+        "source": "https://snl.no/Siachen"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IND"],
+      "claimedBy": ["c:IND", "c:PAK"],
+      "note": "Held by India; the line of control was never drawn this far north.",
+      "sources": [
+        {
+          "title": "Al Jazeera, 12 June 2026",
+          "url": "https://www.aljazeera.com/news/longform/2026/6/12/mountain-of-war-the-india-pakistan-conflicts-deadliest-battle-zone",
+          "date": "2026-06-12"
+        }
+      ]
+    },
+    {
+      "id": "d:aksai-chin",
+      "from": {
+        "disputed": ["B07"]
+      },
+      "names": {
+        "nb": "Aksai Chin",
+        "nn": "Aksai Chin",
+        "en": "Aksai Chin",
+        "source": "https://snl.no/Kashmir-konflikten"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The UN's map has it as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:CHN"],
+      "claimedBy": ["c:CHN", "c:IND"],
+      "note": "Held by China.",
+      "sources": [
+        {
+          "title": "Arunachal Times, 15 April 2026",
+          "url": "https://arunachaltimes.in/index.php/2026/04/15/china-says-policy-to-improve-relations-with-india-remains-unchanged/",
+          "date": "2026-04-15"
+        }
+      ]
+    },
+    {
+      "id": "d:shaksgam-valley",
+      "from": {
+        "disputed": ["B06"]
+      },
+      "names": {
+        "nb": "Shaksgamdalen",
+        "nn": "Shaksgamdalen",
+        "en": "Shaksgam Valley",
+        "source": "https://snl.no/Kinas_utenrikspolitikk"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "No resolution names it. The UN's map has it in China.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:CHN"],
+      "claimedBy": ["c:CHN", "c:IND"],
+      "note": "Held by China after an agreement with Pakistan in 1963 that India does not accept.",
+      "sources": [
+        {
+          "title": "The Statesman, 13 January 2026",
+          "url": "https://www.thestatesman.com/world/china-india-shaksgam-valley-dispute-cpec-1503539628.html",
+          "date": "2026-01"
+        }
+      ]
+    },
+    {
+      "id": "d:arunachal-pradesh",
+      "from": {
+        "disputed": ["B00"]
+      },
+      "names": {
+        "nb": "Arunachal Pradesh",
+        "nn": "Arunachal Pradesh",
+        "en": "Arunachal Pradesh",
+        "source": "https://snl.no/Arunachal_Pradesh"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The UN's map has it as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IND"],
+      "claimedBy": ["c:IND", "c:CHN"],
+      "note": "Governed by India as a state. China calls the area Zangnan.",
+      "sources": [
+        {
+          "title": "Arunachal Times, 15 April 2026",
+          "url": "https://arunachaltimes.in/index.php/2026/04/15/china-says-policy-to-improve-relations-with-india-remains-unchanged/",
+          "date": "2026-04-15"
+        }
+      ]
+    },
+    {
+      "id": "d:demchok",
+      "from": {
+        "disputed": ["B03"]
+      },
+      "names": {
+        "nb": "Demchok",
+        "nn": "Demchok",
+        "en": "Demchok",
+        "source": "https://snl.no/Kinas_utenrikspolitikk"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has its line right through the area: partly in China, partly in Jammu and Kashmir, whose status is open.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IND", "c:CHN"],
+      "claimedBy": ["c:IND", "c:CHN"],
+      "note": "Governed by India and China on each their side of a line the two do not agree on. The newest page found is of 2024.",
+      "sources": [
+        {
+          "title": "All India Radio, 1 November 2024",
+          "url": "https://www.newsonair.gov.in/indian-chinese-troops-begin-patrolling-at-lac-in-eastern-ladakh-region",
+          "date": "2024-11-01"
+        }
+      ]
+    },
+    {
+      "id": "d:himalaya-middle-sector",
+      "from": {
+        "disputed": ["B01", "B02", "B04"]
+      },
+      "names": {
+        "nb": "Midtsektoren i Himalaya",
+        "nn": "Midtsektoren i Himalaya",
+        "en": "Middle sector of the India–China border",
+        "source": "No Norwegian source found; made from the English name"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has its line right through the largest of the three pieces.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IND"],
+      "claimedBy": ["c:IND", "c:CHN"],
+      "note": "Three valleys: Nelang with Jadhang, Barahoti, and one near Shipki La.",
+      "sources": [
+        {
+          "title": "Manthan Reviews, 2026",
+          "url": "https://manthanreviews.in/international/could-quiet-middle-india-china-border-settled-first/",
+          "date": "2026"
+        }
+      ]
+    },
+    {
+      "id": "d:kalapani",
+      "from": {
+        "disputed": ["B88"]
+      },
+      "names": {
+        "nb": "Kalapani",
+        "nn": "Kalapani",
+        "en": "Kalapani",
+        "source": "The same in English and Norwegian; no Norwegian article found"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has its line right through the area, the larger part in Nepal.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IND"],
+      "claimedBy": ["c:IND", "c:NPL"],
+      "note": "Governed by India. Natural Earth has only the small area round the village; Nepal claims about 335 km².",
+      "sources": [
+        {
+          "title": "Nepal News, 4 May 2026",
+          "url": "https://english.nepalnews.com/s/explainers/everything-you-need-to-know-about-the-recurring-limpiyadhura-kalapani-lipulekh-dispute/",
+          "date": "2026-05"
+        }
+      ]
+    },
+    {
+      "id": "d:north-west-bhutan",
+      "from": {
+        "disputed": ["B75"]
+      },
+      "names": {
+        "nb": "Nordvest-Bhutan",
+        "nn": "Nordvest-Bhutan",
+        "en": "North-western Bhutan",
+        "source": "No Norwegian source found; made from Natural Earth's name"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "No resolution found. The UN's map has these valleys in China.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:BTN"],
+      "claimedBy": ["c:BTN", "c:CHN"],
+      "note": "Natural Earth has them governed by Bhutan. The border is being negotiated, and sources give other areas and sizes.",
+      "sources": [
+        {
+          "title": "The Federal, November 2026",
+          "url": "https://thefederal.com/category/news/bhutan-china-boundary-talks-india-alert-boosts-border-infrastructure-263735",
+          "date": "2026-11"
+        }
+      ]
+    },
+    {
+      "id": "d:southern-kurils",
+      "from": {
+        "disputed": ["B29"],
+        "within": {
+          "B29": [145, 43.2, 147, 44.6]
+        }
+      },
+      "names": {
+        "nb": "Sør-Kurilene",
+        "nn": "Sør-Kurilane",
+        "en": "Southern Kuril Islands",
+        "source": "https://snl.no/Kurilene"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has Kunashir, Shikotan and the Habomai islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:RUS"],
+      "claimedBy": ["c:RUS", "c:JPN"],
+      "note": "Kunashir, Shikotan and the Habomai islands. Held by Russia.",
+      "sources": [
+        {
+          "title": "Al Jazeera, 13 August 2026",
+          "url": "https://www.aljazeera.com/news/2026/8/13/japan-protests-as-russias-putin-visits-disputed-kuril-islands",
+          "date": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "d:iturup",
+      "from": {
+        "disputed": ["B29"],
+        "within": {
+          "B29": [146.8, 44.3, 149.5, 45.7]
+        }
+      },
+      "names": {
+        "nb": "Iturup",
+        "nn": "Iturup",
+        "en": "Iturup",
+        "source": "https://snl.no/Iturup"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:RUS",
+          "note": "No resolution found. The UN's map has the island in Russia.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:RUS"],
+      "claimedBy": ["c:RUS", "c:JPN"],
+      "note": "Held by Russia. Japan calls it Etorofu.",
+      "sources": [
+        {
+          "title": "Al Jazeera, 13 August 2026",
+          "url": "https://www.aljazeera.com/news/2026/8/13/japan-protests-as-russias-putin-visits-disputed-kuril-islands",
+          "date": "2026-08-13"
+        }
+      ]
+    },
+    {
+      "id": "d:taiwan",
+      "from": {
+        "countries": ["TWN"]
+      },
+      "names": {
+        "nb": "Taiwan",
+        "nn": "Taiwan",
+        "en": "Taiwan",
+        "source": "https://snl.no/Taiwan"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "The General Assembly recognizes the representatives of the People's Republic of China as the only lawful ones of China. The UN writes \"Taiwan Province of China\" and counts it with China.",
+          "sources": [
+            {
+              "title": "A/RES/2758(XXVI)",
+              "url": "https://docs.un.org/en/A/RES/2758(XXVI)"
+            },
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["self"],
+      "claimedBy": ["c:CHN"],
+      "country": "c:TWN",
+      "note": "Has a government of its own, the Republic of China, since 1949. The People's Republic has never governed it.",
+      "sources": [
+        {
+          "title": "Reuters explainer, 22 September 2026",
+          "url": "https://d2233.cms.socastsrm.com/2026/09/22/explainer-why-is-taiwan-such-an-important-issue-for-china/",
+          "date": "2026-09-22"
+        }
+      ]
+    },
+    {
+      "id": "d:senkaku-islands",
+      "from": {
+        "disputed": ["B18"]
+      },
+      "names": {
+        "nb": "Senkakuøyene",
+        "nn": "Senkakuøyane",
+        "en": "Senkaku Islands",
+        "source": "https://snl.no/Japans_geografi"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:JPN"],
+      "claimedBy": ["c:JPN", "c:CHN", "c:TWN"],
+      "note": "Governed by Japan. China calls them Diaoyu, Taiwan Tiaoyutai.",
+      "sources": [
+        {
+          "title": "The Maritime Executive, 1 April 2026",
+          "url": "https://maritime-executive.com/article/japan-demands-chinese-research-vessel-stop-unauthorized-activity-in-eez",
+          "date": "2026-04-01"
+        }
+      ]
+    },
+    {
+      "id": "d:liancourt-rocks",
+      "from": {
+        "disputed": ["B39"]
+      },
+      "names": {
+        "nb": "Liancourtklippene",
+        "nn": "Liancourtklippene",
+        "en": "Liancourt Rocks",
+        "source": "No Norwegian source found; made from the English name"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:KOR",
+          "note": "Nothing found, neither a resolution nor the islands on the UN's map. They stay with the state that holds them.",
+          "sources": [],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:KOR"],
+      "claimedBy": ["c:KOR", "c:JPN"],
+      "note": "Held by South Korea, which calls them Dokdo. Japan calls them Takeshima.",
+      "sources": [
+        {
+          "title": "Xinhua, 18 December 2026",
+          "url": "https://english.news.cn/20261218/b8eb2830ae294773b2b0f660555d079f/c.html",
+          "date": "2026-12-18"
+        }
+      ]
+    },
+    {
+      "id": "d:paracel-islands",
+      "from": {
+        "disputed": ["B47"]
+      },
+      "names": {
+        "nb": "Paraceløyene",
+        "nn": "Paraceløyane",
+        "en": "Paracel Islands",
+        "source": "https://snl.no/Paraceløyene"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:CHN"],
+      "claimedBy": ["c:CHN", "c:VNM", "c:TWN"],
+      "note": "Held by China.",
+      "sources": [
+        {
+          "title": "Council on Foreign Relations, 2026",
+          "url": "https://www.cfr.org/global-conflict-tracker/conflict/territorial-disputes-south-china-sea",
+          "date": "2026"
+        }
+      ]
+    },
+    {
+      "id": "d:spratly-islands",
+      "from": {
+        "countries": ["PGA"]
+      },
+      "names": {
+        "nb": "Spratlyøyene",
+        "nn": "Spratlyøyane",
+        "en": "Spratly Islands",
+        "source": "https://snl.no/Spratlyøyene"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:VNM", "c:CHN", "c:PHL", "c:MYS", "c:TWN"],
+      "claimedBy": ["c:CHN", "c:VNM", "c:PHL", "c:MYS", "c:TWN", "c:BRN"],
+      "note": "Several states hold each their islands and reefs.",
+      "sources": [
+        {
+          "title": "Council on Foreign Relations, 2026",
+          "url": "https://www.cfr.org/global-conflict-tracker/conflict/territorial-disputes-south-china-sea",
+          "date": "2026"
+        }
+      ]
+    },
+    {
+      "id": "d:scarborough-shoal",
+      "from": {
+        "countries": ["SCR"]
+      },
+      "names": {
+        "nb": "Scarboroughrevet",
+        "nn": "Scarboroughrevet",
+        "en": "Scarborough Shoal",
+        "source": "No Norwegian source found; made from the English name"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the reef as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:CHN"],
+      "claimedBy": ["c:CHN", "c:PHL", "c:TWN"],
+      "note": "Controlled by China.",
+      "sources": [
+        {
+          "title": "Council on Foreign Relations, 2026",
+          "url": "https://www.cfr.org/global-conflict-tracker/conflict/territorial-disputes-south-china-sea",
+          "date": "2026"
+        }
+      ]
+    },
+    {
+      "id": "d:abu-musa",
+      "from": {
+        "disputed": ["B73"]
+      },
+      "names": {
+        "nb": "Abu Musa",
+        "nn": "Abu Musa",
+        "en": "Abu Musa",
+        "source": "https://snl.no/Abu_Musa"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:IRN",
+          "note": "No resolution found. The UN's map has the island in Iran.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IRN"],
+      "claimedBy": ["c:IRN", "c:ARE"],
+      "note": "Held by Iran. The Emirates also claim the Tunb islands, which Natural Earth does not mark.",
+      "sources": [
+        {
+          "title": "Türkiye Today, 29 September 2026",
+          "url": "https://www.turkiyetoday.com/region/iran-rejects-uae-claims-over-abu-musa-greater-and-lesser-tunb-islands-3229254",
+          "date": "2026-09-29"
+        }
+      ]
+    },
+    {
+      "id": "d:tiran-and-sanafir",
+      "from": {
+        "disputed": ["B68"]
+      },
+      "names": {
+        "nb": "Tiran og Sanafir",
+        "nn": "Tiran og Sanafir",
+        "en": "Tiran and Sanafir",
+        "source": "https://snl.no/Tiranstredet"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:SAU",
+          "note": "No resolution found. The UN's map has the islands in Saudi Arabia.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:EGY", "c:SAU"],
+      "claimedBy": ["c:SAU"],
+      "note": "Egypt agreed in 2016 and 2017 that the islands are Saudi Arabia's. Sources do not agree on whether they have been handed over.",
+      "sources": [
+        {
+          "title": "Zawia3, 19 February 2025",
+          "url": "https://zawia3.com/en/tiran-and-sanafir/",
+          "date": "2025-02-19"
+        },
+        {
+          "title": "DAWN, September 2025",
+          "url": "https://dawnmena.org/tiran-and-sanafir-the-hidden-hand-over-of-egypts-red-sea-islands/",
+          "date": "2025-09"
+        }
+      ]
+    },
+    {
+      "id": "d:mayotte",
+      "from": {
+        "disputed": ["B22"]
+      },
+      "names": {
+        "nb": "Mayotte",
+        "nn": "Mayotte",
+        "en": "Mayotte",
+        "source": "https://snl.no/Mayotte"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:COM",
+          "note": "The General Assembly has many times reaffirmed the sovereignty of the Comoros over the island, last in 1994. The UN's map has it as a territory by itself.",
+          "sources": [
+            {
+              "title": "A/RES/49/18, Question of the Comorian island of Mayotte",
+              "url": "https://docs.un.org/en/A/RES/49/18"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:FRA"],
+      "claimedBy": ["c:FRA", "c:COM"],
+      "note": "A French department since 2011, after votes in which the islanders chose France.",
+      "sources": [
+        {
+          "title": "Masiwa, September 2026",
+          "url": "https://masiwa-comores.com/azali-a-lonu-les-comores-ne-sont-pas-a-vendre/",
+          "date": "2026-09"
+        }
+      ]
+    },
+    {
+      "id": "d:chagos-archipelago",
+      "from": {
+        "countries": ["IOT"]
+      },
+      "names": {
+        "nb": "Chagosøyene",
+        "nn": "Chagosøyane",
+        "en": "Chagos Archipelago",
+        "source": "https://snl.no/Chagosøyene"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:MUS",
+          "note": "The General Assembly affirms, after the opinion of the International Court of Justice, that the islands are an integral part of Mauritius.",
+          "sources": [
+            {
+              "title": "A/RES/73/295",
+              "url": "https://docs.un.org/en/A/RES/73/295"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:GBR"],
+      "claimedBy": ["c:MUS", "c:GBR"],
+      "note": "Governed by the United Kingdom, with an American base on Diego Garcia. A treaty of May 2025 gives them to Mauritius, but was not in force in December 2026.",
+      "sources": [
+        {
+          "title": "The Rio Times, November 2026",
+          "url": "https://www.riotimesonline.com/mauritius-uk-set-year-end-chagos-plan-2026/",
+          "date": "2026-11"
+        },
+        {
+          "title": "IndraStra, 13 December 2026",
+          "url": "https://www.indrastra.com/2026/12/mauritius-holds-title-to-chagos-but-who.html",
+          "date": "2026-12-13"
+        }
+      ]
+    },
+    {
+      "id": "d:scattered-islands",
+      "from": {
+        "disputed": ["B23", "B24", "B26", "B27"]
+      },
+      "names": {
+        "nb": "Îles Éparses",
+        "nn": "Îles Éparses",
+        "en": "Scattered Islands",
+        "source": "https://snl.no/Dei_franske_sørterritoria"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:MDG",
+          "note": "The General Assembly says that the islands were separated arbitrarily from Madagascar and asks France to negotiate their reintegration.",
+          "sources": [
+            {
+              "title": "A/RES/34/91, Question of the islands of Glorieuses, Juan de Nova, Europa and Bassas da India",
+              "url": "https://docs.un.org/en/A/RES/34/91"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:FRA"],
+      "claimedBy": ["c:FRA", "c:MDG"],
+      "note": "Glorioso Islands, Juan de Nova, Europa and Bassas da India. Governed by France; the two states negotiate.",
+      "sources": [
+        {
+          "title": "French foreign ministry, joint communiqué, 2025",
+          "url": "https://www.diplomatie.gouv.fr/fr/presse-et-ressources/decouvrir-et-informer/actualites/deuxieme-session-de-la-commission-mixte-france-madagascar-sur-les-iles-glorieuses-juan-de-nova",
+          "date": "2025-07"
+        }
+      ]
+    },
+    {
+      "id": "d:essequibo",
+      "from": {
+        "disputed": ["B56"]
+      },
+      "names": {
+        "nb": "Essequibo",
+        "nn": "Essequibo",
+        "en": "Essequibo",
+        "source": "https://snl.no/Essequibo"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:GUY",
+          "note": "No resolution found. The UN's map has the area in Guyana. The case is before the International Court of Justice.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:GUY"],
+      "claimedBy": ["c:GUY", "c:VEN"],
+      "note": "Governed by Guyana. The Court heard the case in May 2026; no judgment had been given when this was read.",
+      "sources": [
+        {
+          "title": "International Court of Justice, Arbitral Award of 3 October 1899 (Guyana v. Venezuela)",
+          "url": "https://www.icj-cij.org/case/171",
+          "date": "2026"
+        }
+      ]
+    },
+    {
+      "id": "d:new-river-triangle",
+      "from": {
+        "disputed": ["B15"]
+      },
+      "names": {
+        "nb": "New River-trekanten",
+        "nn": "New River-trekanten",
+        "en": "New River Triangle",
+        "source": "No Norwegian source found; made from the English name"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:GUY",
+          "note": "No resolution found. The UN's map has the area in Guyana.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:GUY"],
+      "claimedBy": ["c:GUY", "c:SUR"],
+      "note": "Governed by Guyana. Suriname calls it Tigri.",
+      "sources": [
+        {
+          "title": "Demerara Waves, 15 December 2026",
+          "url": "https://demerarawaves.com/2026/12/14/suriname-demands-guyanese-troop-removal-from-new-river-triangle-calls-for-urgent-border-talks/",
+          "date": "2026-12-15"
+        }
+      ]
+    },
+    {
+      "id": "d:lawa-headwaters",
+      "from": {
+        "disputed": ["B14"]
+      },
+      "names": {
+        "nb": "Lawas kildeområde",
+        "nn": "Kjeldeområdet til Lawa",
+        "en": "Lawa headwaters",
+        "source": "No Norwegian source found; made from Natural Earth's name"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:FRA",
+          "note": "No resolution found. The UN's map has the area in French Guiana.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:FRA"],
+      "claimedBy": ["c:FRA", "c:SUR"],
+      "note": "The land between the rivers Litani and Marouini, governed by France. The two states agreed on the line further north in 2021.",
+      "sources": [
+        {
+          "title": "The Rio Times, 2026",
+          "url": "https://www.riotimesonline.com/suriname-in-south-america-explained-2026/",
+          "date": "2026"
+        }
+      ]
+    },
+    {
+      "id": "d:southern-belize",
+      "from": {
+        "disputed": ["B51"]
+      },
+      "names": {
+        "nb": "Sør-Belize",
+        "nn": "Sør-Belize",
+        "en": "Southern Belize",
+        "source": "https://snl.no/Belize"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:BLZ",
+          "note": "No resolution against it found. The UN's map has the area in Belize. The case is before the International Court of Justice.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:BLZ"],
+      "claimedBy": ["c:BLZ", "c:GTM"],
+      "note": "Governed by Belize. The Court will hear the case in February 2027.",
+      "sources": [
+        {
+          "title": "The San Pedro Sun, 24 September 2026",
+          "url": "https://www.sanpedrosun.com/government/2026/09/24/icj-sets-dates-for-oral-hearings-in-belize-disputes-with-guatemala-and-honduras/",
+          "date": "2026-09-24"
+        }
+      ]
+    },
+    {
+      "id": "d:falkland-islands",
+      "from": {
+        "countries": ["FLK"]
+      },
+      "names": {
+        "nb": "Falklandsøyene",
+        "nn": "Falklandsøyane",
+        "en": "Falkland Islands",
+        "source": "https://snl.no/Falklandsøyene"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The General Assembly notes a dispute over sovereignty and asks the two states to negotiate. On the UN's list of non-self-governing territories.",
+          "sources": [
+            {
+              "title": "A/RES/2065(XX)",
+              "url": "https://docs.un.org/en/A/RES/2065(XX)"
+            },
+            {
+              "title": "A/RES/31/49",
+              "url": "https://docs.un.org/en/A/RES/31/49"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:GBR"],
+      "claimedBy": ["c:GBR", "c:ARG"],
+      "note": "Governed by the United Kingdom. Argentina calls them Islas Malvinas.",
+      "sources": [
+        {
+          "title": "A/AC.109/2026/6, working paper by the UN Secretariat",
+          "url": "https://docs.un.org/en/A/AC.109/2026/6",
+          "date": "2026-03-31"
+        }
+      ]
+    },
+    {
+      "id": "d:south-georgia",
+      "from": {
+        "countries": ["SGS"]
+      },
+      "names": {
+        "nb": "Sør-Georgia og Sør-Sandwichøyene",
+        "nn": "Sør-Georgia og Sør-Sandwichøyane",
+        "en": "South Georgia and the South Sandwich Islands",
+        "source": "https://snl.no/Sør-Georgia_og_Sør-Sandwichøyene"
+      },
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found that places them. The UN's map has them as a territory and, unlike most others, names no state after it; the Secretariat's paper gives the claims of both sides.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            },
+            {
+              "title": "A/AC.109/2026/6, working paper by the UN Secretariat",
+              "url": "https://docs.un.org/en/A/AC.109/2026/6",
+              "date": "2026-03-31"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:GBR"],
+      "claimedBy": ["c:GBR", "c:ARG"],
+      "note": "Governed by the United Kingdom.",
+      "sources": [
+        {
+          "title": "A/AC.109/2026/6, working paper by the UN Secretariat",
+          "url": "https://docs.un.org/en/A/AC.109/2026/6",
+          "date": "2026-03-31"
+        }
+      ]
+    },
+    {
+      "id": "d:southern-patagonian-ice-field",
+      "from": {
+        "countries": ["SPI"]
+      },
+      "names": {
+        "nb": "Det sørpatagoniske isfeltet",
+        "nn": "Det sørpatagoniske isfeltet",
+        "en": "Southern Patagonian Ice Field",
+        "source": "No Norwegian source found; made from the English name"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ARG",
+          "note": "No resolution found. The UN's map has nearly all of this piece in Argentina.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:ARG", "c:CHL"],
+      "note": "Uninhabited ice. The two states agreed in 1998 that a commission shall draw the line between Mount Fitz Roy and Cerro Murallón; it is not drawn.",
+      "sources": [
+        {
+          "title": "Infobae, 24 December 2026",
+          "url": "https://www.infobae.com/america/america-latina/2026/12/24/chile-envio-una-nota-diplomatica-por-incursion-de-gendarmeria-argentina-a-campos-de-hielo-sur/",
+          "date": "2026-12-24"
+        }
+      ]
+    }
+  ],
+  "territories": [
+    {
+      "id": "c:ABW",
+      "of": "c:NLD"
+    },
+    {
+      "id": "c:CUW",
+      "of": "c:NLD"
+    },
+    {
+      "id": "c:SXM",
+      "of": "c:NLD"
+    },
+    {
+      "id": "c:AIA",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:BMU",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:CYM",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:GGY",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:GIB",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:IMN",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:JEY",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:MSR",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:PCN",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:SHN",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:TCA",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:VGB",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:akrotiri-dhekelia",
+      "of": "c:GBR"
+    },
+    {
+      "id": "c:ASM",
+      "of": "c:USA"
+    },
+    {
+      "id": "c:GUM",
+      "of": "c:USA"
+    },
+    {
+      "id": "c:MNP",
+      "of": "c:USA"
+    },
+    {
+      "id": "c:PRI",
+      "of": "c:USA"
+    },
+    {
+      "id": "c:UMI",
+      "of": "c:USA"
+    },
+    {
+      "id": "c:VIR",
+      "of": "c:USA"
+    },
+    {
+      "id": "c:ATF",
+      "of": "c:FRA"
+    },
+    {
+      "id": "c:BLM",
+      "of": "c:FRA"
+    },
+    {
+      "id": "c:MAF",
+      "of": "c:FRA"
+    },
+    {
+      "id": "c:NCL",
+      "of": "c:FRA"
+    },
+    {
+      "id": "c:PYF",
+      "of": "c:FRA"
+    },
+    {
+      "id": "c:SPM",
+      "of": "c:FRA"
+    },
+    {
+      "id": "c:WLF",
+      "of": "c:FRA"
+    },
+    {
+      "id": "c:FRO",
+      "of": "c:DNK"
+    },
+    {
+      "id": "c:GRL",
+      "of": "c:DNK"
+    },
+    {
+      "id": "c:ALA",
+      "of": "c:FIN"
+    },
+    {
+      "id": "c:CCK",
+      "of": "c:AUS"
+    },
+    {
+      "id": "c:CXR",
+      "of": "c:AUS"
+    },
+    {
+      "id": "c:HMD",
+      "of": "c:AUS"
+    },
+    {
+      "id": "c:NFK",
+      "of": "c:AUS"
+    },
+    {
+      "id": "c:HKG",
+      "of": "c:CHN",
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "The UN writes \"China, Hong Kong Special Administrative Region\".",
+          "sources": [
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      }
+    },
+    {
+      "id": "c:MAC",
+      "of": "c:CHN",
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "The UN writes \"China, Macao Special Administrative Region\".",
+          "sources": [
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      }
+    }
+  ],
+  "land": [
+    {
+      "area": "c:CUB",
+      "countries": ["USG"],
+      "note": "The base at Guantanamo Bay is leased, not a country. The UN's map has it in Cuba.",
+      "source": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+    },
+    {
+      "area": "c:KAZ",
+      "countries": ["KAB"],
+      "note": "Baikonur is leased to Russia, not a country. The UN's map has it in Kazakhstan.",
+      "source": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+    },
+    {
+      "area": "c:CYP",
+      "countries": ["CNM"],
+      "note": "The buffer zone under UN control is no country. The UN's map has it in Cyprus.",
+      "source": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+    },
+    {
+      "area": "c:BRA",
+      "countries": ["BRI"],
+      "note": "Brazilian Island, 3 km², claimed by Uruguay too: too small to be an area of its own.",
+      "source": "https://en.wikipedia.org/wiki/Brazilian_Island"
+    },
+    {
+      "area": "c:COL",
+      "countries": ["BJN", "SER"],
+      "note": "Two reefs that the International Court of Justice found to be Colombia's in its case with Nicaragua.",
+      "source": "https://www.icj-cij.org/case/124"
+    },
+    {
+      "area": "c:akrotiri-dhekelia",
+      "countries": ["ESB", "WSB"],
+      "names": {
+        "nb": "Akrotiri og Dhekelia",
+        "nn": "Akrotiri og Dhekelia",
+        "en": "Akrotiri and Dhekelia"
+      },
+      "note": "The two British base areas on Cyprus are one territory.",
+      "source": "https://snl.no/Akrotiri_og_Dhekelia"
+    },
+    {
+      "area": "c:CXR",
+      "provinces": ["IOA-2652"],
+      "names": {
+        "nb": "Christmasøya",
+        "nn": "Christmasøya",
+        "en": "Christmas Island",
+        "source": "https://snl.no/Christmasøya"
+      },
+      "note": "Christmas Island has an ISO code of its own.",
+      "source": "https://unstats.un.org/unsd/methodology/m49/"
+    },
+    {
+      "area": "c:CCK",
+      "countries": ["IOA"],
+      "provinces": ["IOA-1928"],
+      "names": {
+        "nb": "Kokosøyene",
+        "nn": "Kokosøyane",
+        "en": "Cocos (Keeling) Islands",
+        "source": "https://snl.no/Kokosøyene"
+      },
+      "note": "The Cocos (Keeling) Islands have an ISO code of their own.",
+      "source": "https://unstats.un.org/unsd/methodology/m49/"
+    },
+    {
+      "area": "c:AUS",
+      "countries": ["ATC", "CSI"],
+      "note": "Two groups of uninhabited Australian islands, without an ISO code.",
+      "source": "https://unstats.un.org/unsd/methodology/m49/"
+    },
+    {
+      "area": "c:FRA",
+      "countries": ["CLP"],
+      "note": "Clipperton, an uninhabited French island, without an ISO code.",
+      "source": "https://unstats.un.org/unsd/methodology/m49/"
+    },
+    {
+      "area": "c:GNQ",
+      "disputed": ["B52"],
+      "note": "The International Court of Justice held in May 2025 that the title to Mbanié is the one Equatorial Guinea took over from Spain, not Gabon's.",
+      "source": "https://www.cambridge.org/core/journals/american-journal-of-international-law/article/land-and-maritime-delimitation-and-sovereignty-over-islands-gabon-v-equatorial-guinea-judgment/B3F4C2E9253D8DBA93B1E50CE6B9C380"
+    }
+  ],
+  "borders": {
+    "source": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/94",
+    "lines": [
+      {
+        "between": [
+          ["c:SDN", "d:bir-tawil", "d:halaib-triangle"],
+          ["c:EGY", "d:bir-tawil", "d:halaib-triangle"]
+        ],
+        "kind": "unsettled",
+        "note": "Dashed on the UN's map."
+      },
+      {
+        "between": [
+          ["c:SDN", "d:abyei"],
+          ["c:SSD", "d:abyei"]
+        ],
+        "kind": "unsettled",
+        "note": "\"Final boundary … has not yet been determined\" (the UN's map)."
+      },
+      {
+        "between": [["c:ETH"], ["c:SOM"]],
+        "kind": "unsettled",
+        "note": "Dashed on the UN's map."
+      },
+      {
+        "between": [
+          ["c:ISR"],
+          ["d:golan-heights", "d:west-bank", "d:gaza-strip", "d:east-jerusalem"]
+        ],
+        "kind": "unsettled",
+        "note": "Dashed, or a special line, on the UN's map."
+      },
+      {
+        "between": [
+          ["c:IND", "c:PAK"],
+          [
+            "d:jammu-and-kashmir",
+            "d:azad-kashmir",
+            "d:gilgit-baltistan",
+            "d:siachen-glacier"
+          ]
+        ],
+        "kind": "unsettled",
+        "note": "Dashed on the UN's map."
+      },
+      {
+        "between": [["c:SSD", "c:KEN"], ["d:ilemi-triangle"]],
+        "kind": "unsettled",
+        "note": "Dashed on the UN's map."
+      }
+    ]
+  },
+  "leftOut": [
+    {
+      "codes": ["C02", "C03"],
+      "name": "The two \"people's republics\" of 2014",
+      "stays": "d:donetsk and d:luhansk",
+      "reason": "Replaced by the whole regions, which Russia has claimed since 2022."
+    },
+    {
+      "codes": ["B38"],
+      "name": "Artsakh (Nagorno-Karabakh)",
+      "stays": "c:AZE",
+      "reason": "Settled: Azerbaijan took the area in September 2023."
+    },
+    {
+      "codes": ["B40"],
+      "name": "Baikonur",
+      "stays": "c:KAZ",
+      "reason": "Lease."
+    },
+    {
+      "codes": ["B50"],
+      "name": "Guantanamo Bay",
+      "stays": "c:CUB",
+      "reason": "Lease."
+    },
+    {
+      "codes": ["B44"],
+      "name": "Diego Garcia base",
+      "stays": "d:chagos-archipelago",
+      "reason": "Lease."
+    },
+    {
+      "codes": ["B43"],
+      "name": "Buffer zone on Cyprus",
+      "stays": "c:CYP",
+      "reason": "Buffer zone."
+    },
+    {
+      "codes": ["B49"],
+      "name": "UN zone on the Golan",
+      "stays": "c:SYR",
+      "reason": "Buffer zone."
+    },
+    {
+      "codes": ["B10", "B11", "B84"],
+      "name": "Zones in Korea",
+      "stays": "c:KOR and c:PRK",
+      "reason": "Buffer zones."
+    },
+    {
+      "codes": ["B91"],
+      "name": "Israel itself",
+      "stays": "c:ISR",
+      "reason": "A member of the UN; not an area in dispute as such."
+    },
+    {
+      "codes": ["B21"],
+      "name": "Hans Island",
+      "stays": "c:GRL",
+      "reason": "Settled: Canada and Denmark divided it in 2022. The new border, about 1 km, is not in the data."
+    },
+    {
+      "codes": ["B52"],
+      "name": "Mbanié",
+      "stays": "c:GNQ",
+      "reason": "Settled by the International Court of Justice in 2025."
+    },
+    {
+      "codes": ["C04"],
+      "name": "Sabah (North Borneo)",
+      "stays": "c:MYS",
+      "reason": "The Philippines have not given up their claim, but do not press it; the UN's map has it in Malaysia."
+    },
+    {
+      "codes": ["C01"],
+      "name": "Junagadh",
+      "stays": "c:IND",
+      "reason": "Pakistan's claim is not pressed; the UN's map has it in India."
+    },
+    {
+      "codes": ["B67"],
+      "name": "Olivenza",
+      "stays": "c:ESP",
+      "reason": "Under 1 000 km², and the claim is not pressed."
+    },
+    {
+      "codes": ["B92", "B85"],
+      "name": "Corner of Artigas and Brazilian Island",
+      "stays": "c:BRA",
+      "reason": "Under 1 000 km²."
+    },
+    {
+      "codes": ["B76"],
+      "name": "Doklam",
+      "stays": "c:BTN",
+      "reason": "Under 1 000 km²; the UN's map has most of it in Bhutan."
+    },
+    {
+      "codes": ["B74"],
+      "name": "Piece of the Ilemi Triangle",
+      "stays": "c:SSD",
+      "reason": "18 km²."
+    },
+    {
+      "codes": ["B60", "B61", "B62", "B63", "B64", "B65"],
+      "name": "Ceuta, Melilla and the Spanish rocks",
+      "stays": "c:ESP",
+      "reason": "Under 50 km²."
+    },
+    {
+      "codes": ["B55"],
+      "name": "Gibraltar",
+      "stays": "c:GIB",
+      "reason": "Already an area of its own, as on the UN's list of non-self-governing territories."
+    },
+    {
+      "codes": ["B82", "B95", "B96"],
+      "name": "Dragonja, Šarengrad and Vukovar islands",
+      "stays": "c:HRV and c:SRB",
+      "reason": "Under 15 km²."
+    },
+    {
+      "codes": ["B87"],
+      "name": "Doumeira",
+      "stays": "c:ERI",
+      "reason": "1 km², and not in the layer of countries."
+    },
+    {
+      "codes": ["B80"],
+      "name": "Sapodilla Cayes",
+      "stays": "c:BLZ",
+      "reason": "Under 1 km², and not in the layer of countries."
+    },
+    {
+      "codes": ["B25", "B31", "B34", "B41", "B42", "B48", "B59", "B66", "B71"],
+      "name": "Tromelin, Rockall, Navassa, Bajo Nuevo, Serranilla, Bird Island, Wake, Matthew and Hunter, Swains",
+      "stays": "the state that holds them",
+      "reason": "Under 5 km²."
+    }
+  ]
+}

@@ -43,3 +43,5 @@ Thumbs.db
 PLAN.md
 plan/
 /release/
+# Source files of the map data, fetched by its script
+packages/map-data/downloads/

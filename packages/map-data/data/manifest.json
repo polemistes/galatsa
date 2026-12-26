@@ -1,0 +1,142 @@
+{
+  "ferries-10m.gmd": {
+    "bytes": 23797,
+    "sha256": "ffa3f8231c38476207ab88f557dc66b7aa6153fcf8959102b5128e207c62ffc7"
+  },
+  "ferries-50m.gmd": {
+    "bytes": 16691,
+    "sha256": "980d296ff4a4c7083def21768b9d74dfacacde8b8be578fcbbac263d833bd8ad"
+  },
+  "ice-10m.gmd": {
+    "bytes": 857963,
+    "sha256": "b56bad251c0c1b0a712cf888c01f950c69bdb62297ef390c1aea65173dd38610"
+  },
+  "ice-110m.gmd": {
+    "bytes": 16833,
+    "sha256": "4f1d31696022ddb12c0ebb2356dca42db0a8689ad53c4257e3f3875c52ad6918"
+  },
+  "ice-50m.gmd": {
+    "bytes": 155540,
+    "sha256": "3ac35cbb6371ca7eac468e485ec7d29d01ac04ad33ef1cc4283ea1fb71fd81e2"
+  },
+  "lakes-10m.gmd": {
+    "bytes": 726861,
+    "sha256": "173c03997a5bca148ba37842b86584662a343a0458d9f0cb31c64b7bda2e1794"
+  },
+  "lakes-110m.gmd": {
+    "bytes": 4568,
+    "sha256": "d29060af21bf5c4e4741eadc4b8270f180ebeaabfaf017f69fd5c929d531efd5"
+  },
+  "lakes-50m.gmd": {
+    "bytes": 82431,
+    "sha256": "ee8159093e99cfd6b8926a44b605a6e69748215c75e4a01afac9b8ad8fa8b741"
+  },
+  "land-10m.gmd": {
+    "bytes": 1689384,
+    "sha256": "835344a39b66fa5738400f1c863d86c2bececa40ceba689b2ccfad5faa6c674e"
+  },
+  "land-110m.gmd": {
+    "bytes": 96456,
+    "sha256": "1a2fa29e6ca3bf94baf4f548fd9f1dffc225576a0071f8218f0968ad69500d66"
+  },
+  "land-50m.gmd": {
+    "bytes": 572782,
+    "sha256": "7af98ef45234e283e8a919943a51893f1600a687c35489ecdfb4c1b63cad220e"
+  },
+  "languages-10m.gmd": {
+    "bytes": 866697,
+    "sha256": "2dfa01ae3edba81cc37d3416803db26bfc64bf12c1c4547252d91f661304256b"
+  },
+  "languages-50m.gmd": {
+    "bytes": 963569,
+    "sha256": "e6e8f0ce8b5e14812a24643626ea6325b3aca968fd74e8948fddab991fe8c736"
+  },
+  "names-10m.gmd": {
+    "bytes": 281034,
+    "sha256": "5ba5e64e3644d1d0e44ca5c082746c45023d3054bb129cc97e18bffca8622b42"
+  },
+  "names-50m.gmd": {
+    "bytes": 232111,
+    "sha256": "f7c61b9e494528c84b3b361768024409b4d0b8b7c36f33d570ca25d6d9c6b883"
+  },
+  "places-10m.gmd": {
+    "bytes": 100110,
+    "sha256": "7bdb3aa140b106fd9adbd362ab41c10285896bf27619c8f26647b58669260355"
+  },
+  "places-110m.gmd": {
+    "bytes": 5305,
+    "sha256": "98a42a9bc9bf1c7bc412cd28ea1663b3cd46c644b6bdf6994b65ff9b15fb7369"
+  },
+  "places-50m.gmd": {
+    "bytes": 18870,
+    "sha256": "a8c67459e099eda86ac9e3bbddeea23e9a3fbaeae996df22dc1613cb3350cd71"
+  },
+  "provinces-10m.gmd": {
+    "bytes": 3104550,
+    "sha256": "4a7f30bca063dc2da2d0dd576b63d93a74cf5a937779454dbd54c39b25a09dc2"
+  },
+  "provinces-50m.gmd": {
+    "bytes": 1163081,
+    "sha256": "2cb16a95dd552b3ca0e5723c8db8993a91336a399fe8177fd3270570e1045805"
+  },
+  "rail-10m.gmd": {
+    "bytes": 3126465,
+    "sha256": "d3637f326ab96d1d654769d32c8afc16491fecbd72b9099aa24da058597e141c"
+  },
+  "rail-50m.gmd": {
+    "bytes": 57526,
+    "sha256": "74868e3842448f65730f084701d8287de7ea7b8f440007171eab40aad6cc1216"
+  },
+  "regions-10m.gmd": {
+    "bytes": 362714,
+    "sha256": "1a41cf74ca356d6204fbe8050b3d80daaeac66e1a69aff163bf1e484cfdd33dd"
+  },
+  "regions-110m.gmd": {
+    "bytes": 47971,
+    "sha256": "4147860c9fc2481731eb3eeaaab0f71037a1d86582d976af52dbdb3eedabbe33"
+  },
+  "regions-50m.gmd": {
+    "bytes": 291837,
+    "sha256": "ae59b3d35afe8e551310cc29f333f79b1f30d0852c8479d2a0bb31dc16c22593"
+  },
+  "rivers-10m.gmd": {
+    "bytes": 1817464,
+    "sha256": "93a734cc1ef1f08b59b035e6f0a84ef4eb81d673961ebbdfb6a3813eaf33d5a2"
+  },
+  "rivers-110m.gmd": {
+    "bytes": 6832,
+    "sha256": "e6911d918a6b67c186f235b53f927f397e53287198f1861bcfa7bb1654c76334"
+  },
+  "rivers-50m.gmd": {
+    "bytes": 145747,
+    "sha256": "9ca469a7ac5487b2964ce0ad2c2d05f4df60b8620e9162927f8bc8004aff6aef"
+  },
+  "roads-10m.gmd": {
+    "bytes": 2043757,
+    "sha256": "afc44fe68695f9a06d3f4fcbb794688785cee1ff4a29658aa83406b35de3a1a7"
+  },
+  "roads-50m.gmd": {
+    "bytes": 304378,
+    "sha256": "4920fd7d6dcb9f0d6096eddc823a7ab2520405d3940617793f37409703749c90"
+  },
+  "seas-10m.gmd": {
+    "bytes": 139858,
+    "sha256": "edbdb46f2fa4a8c8b70e0cffa7ea2378db265a9bf49facb76015d170864aec59"
+  },
+  "seas-110m.gmd": {
+    "bytes": 22127,
+    "sha256": "5956c685e17afe2874c1e181d2de05cd051078a93a034921a8d0fc60d063572c"
+  },
+  "seas-50m.gmd": {
+    "bytes": 111837,
+    "sha256": "3a0150326da0b2b616fbe661998b2cc943fc0a83b3dec688137f76b200053004"
+  },
+  "urban-10m.gmd": {
+    "bytes": 1294814,
+    "sha256": "77ac1bd82a83243700939120ff701c17ed9d86a18101d0ef416ca530ba3f4b35"
+  },
+  "urban-50m.gmd": {
+    "bytes": 148828,
+    "sha256": "4f6f10ceff9af33771830af43266b0eec2e71eee2f6a7dcbe53b5b11577f29df"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@galatsa/map-data",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Map data of the world for the map editor: land, disputed areas, water, roads and names from open sources, the script that builds the files, and their reader",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "@galatsa/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./files": {
+      "@galatsa/source": "./src/files.ts",
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "data"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "data": "node scripts/build-data.ts"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "3.1.1",
+    "@types/node": "catalog:",
+    "d3-geo": "3.1.2",
+    "fflate": "0.8.3",
+    "vitest": "catalog:"
+  }
+}

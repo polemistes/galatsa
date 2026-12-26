@@ -1,0 +1,17 @@
+{
+  // The reader (src/) runs in a browser or a worker; the script that builds the
+  // data (scripts/) and the tests run in Node.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.mts",
+    "src/**/*.cts",
+    "scripts/**/*.ts"
+  ]
+}
