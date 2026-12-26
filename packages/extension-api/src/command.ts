@@ -698,8 +698,7 @@ export class CommandRegistry {
       for (const event of events) {
         const [id, key] = event.path;
         if (event.target === elements)
-          for (const made of (event as Y.YMapEvent<unknown>).keysChanged)
-            moved.add(made);
+          for (const made of (event as Y.YMapEvent<unknown>).keysChanged) moved.add(made);
         else if (typeof id !== "string") continue;
         else if (key === undefined) {
           // The element's own keys: those of where it is, and its content

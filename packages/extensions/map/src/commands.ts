@@ -199,38 +199,39 @@ function isUnnamed(doc: Y.Doc, frame: ElementId): boolean {
 const plainName = (services: EditorServices): string =>
   services.language.t(mapLabel("name"));
 
-const newMap = defineCommand<unknown, { readonly frame: ElementId; readonly map: ElementId }>(
-  {
-    name: "new",
-    label: mapLabel("insert"),
-    undoLabel: mapLabel("insert.step"),
-    quick: true,
-    enabled: (_ctx, args) => isNew(args),
-    execute(ctx, args) {
-      const { view, rect, parent, place } = args as NewMapArgs;
-      const { services } = ctx;
-      const frame = ctx.run<ElementId>(BASICS.frame, {
-        rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
-        parent: parent ?? null,
-      });
-      // What lies on the map is cut off at its edge, as the map is.
-      setData(ctx.doc, frame, "clip", true);
-      if (place === undefined) renameElement(ctx.doc, frame, plainName(services));
-      else giveName(ctx.doc, frame, place);
-      const map = insertElement(ctx, {
-        type: MAP_TYPE,
-        parent: frame,
-        x: 0,
-        y: 0,
-        size: { w: rect.w, h: rect.h },
-        ext: { [BACKGROUND_SLOT]: true },
-        data: newMapData({ view, cut: null, language: services.language.locale() }),
-      });
-      services.selection.set([frame]);
-      return { frame, map };
-    },
+const newMap = defineCommand<
+  unknown,
+  { readonly frame: ElementId; readonly map: ElementId }
+>({
+  name: "new",
+  label: mapLabel("insert"),
+  undoLabel: mapLabel("insert.step"),
+  quick: true,
+  enabled: (_ctx, args) => isNew(args),
+  execute(ctx, args) {
+    const { view, rect, parent, place } = args as NewMapArgs;
+    const { services } = ctx;
+    const frame = ctx.run<ElementId>(BASICS.frame, {
+      rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
+      parent: parent ?? null,
+    });
+    // What lies on the map is cut off at its edge, as the map is.
+    setData(ctx.doc, frame, "clip", true);
+    if (place === undefined) renameElement(ctx.doc, frame, plainName(services));
+    else giveName(ctx.doc, frame, place);
+    const map = insertElement(ctx, {
+      type: MAP_TYPE,
+      parent: frame,
+      x: 0,
+      y: 0,
+      size: { w: rect.w, h: rect.h },
+      ext: { [BACKGROUND_SLOT]: true },
+      data: newMapData({ view, cut: null, language: services.language.locale() }),
+    });
+    services.selection.set([frame]);
+    return { frame, map };
   },
-);
+});
 
 export interface SetViewArgs {
   readonly id: ElementId;

@@ -106,6 +106,8 @@ export class DerivedAssets {
   #byOthers = new Set<ElementId>();
   #userChanged = false;
   #scheduled = false;
+  /** What is written now is written here. */
+  #writing = false;
   #disposed = false;
   #waiting: Array<() => void> = [];
   readonly #cleanup: Array<() => void> = [];
@@ -117,12 +119,11 @@ export class DerivedAssets {
       events: Y.YEvent<Y.AbstractType<unknown>>[],
       transaction: Y.Transaction,
     ): void => {
-      if (transaction.origin === DERIVED_ORIGIN) {
-        // Records being made too; what is in them is looked at all the same.
-        this.#note(events, this.#byOthers);
-        return;
-      }
-      const user = host.undo.trackedOrigins.has(transaction.origin);
+      // A record is made with an origin undo does not track either, which is
+      // this one: what is inside a frame that is pasted is only seen there.
+      const user =
+        host.undo.trackedOrigins.has(transaction.origin) ||
+        (transaction.origin === ORIGIN.create && !this.#writing);
       this.#note(events, user ? this.#byUser : this.#byOthers);
     };
     elements.observeDeep(note);
@@ -405,6 +406,7 @@ export class DerivedAssets {
 
   #write(id: ElementId, key: string, made: Made): boolean {
     const { doc } = this.#host;
+    this.#writing = true;
     try {
       edit(
         doc,
@@ -419,6 +421,8 @@ export class DerivedAssets {
       // A document of a later version, which is only read: shown from memory.
       console.error(error);
       return false;
+    } finally {
+      this.#writing = false;
     }
   }
 

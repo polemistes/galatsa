@@ -29,9 +29,7 @@ export interface ViewPanelProps {
 }
 
 /** A translation that follows the user's choice of language in a Svelte component. */
-export function translator(
-  i18n: I18n,
-): (key: Label, values?: MessageValues) => string {
+export function translator(i18n: I18n): (key: Label, values?: MessageValues) => string {
   const subscribe = createSubscriber((update) => i18n.subscribe(() => update()));
   return (key, values) => {
     subscribe();
@@ -100,10 +98,12 @@ export function withParts(
       kind !== "region" ||
       ![...exact, ...begun].some((key) => fits(key, (own) => own === plain(name))),
   );
-  return [...exact.map(part), ...others.slice(0, 1), ...begun.map(part), ...others.slice(1)].slice(
-    0,
-    FOUND_PLACES,
-  );
+  return [
+    ...exact.map(part),
+    ...others.slice(0, 1),
+    ...begun.map(part),
+    ...others.slice(1),
+  ].slice(0, FOUND_PLACES);
 }
 
 export interface SearchState {
@@ -253,5 +253,7 @@ export function placeText(
   if ("quick" in place) return t(mapLabel("kind.part"));
   const { kind, in: where } = place;
   const what = t(mapLabel(`kind.${kind}`));
-  return where === undefined ? what : t(mapLabel("kind.in"), { kind: what, place: where });
+  return where === undefined
+    ? what
+    : t(mapLabel("kind.in"), { kind: what, place: where });
 }

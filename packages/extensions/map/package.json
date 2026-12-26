@@ -22,6 +22,11 @@
       "@galatsa/source": "./src/make/index.ts",
       "types": "./dist/make/index.d.ts",
       "default": "./dist/make/index.js"
+    },
+    "./testing": {
+      "@galatsa/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "sideEffects": [

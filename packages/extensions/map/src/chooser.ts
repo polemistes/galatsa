@@ -67,7 +67,8 @@ const rooms = new WeakMap<Y.Doc, Room>();
 
 function roomOf(doc: Y.Doc): Room {
   let room = rooms.get(doc);
-  if (room === undefined) rooms.set(doc, (room = { chooser: null, listeners: new Set() }));
+  if (room === undefined)
+    rooms.set(doc, (room = { chooser: null, listeners: new Set() }));
   return room;
 }
 
@@ -252,7 +253,13 @@ export class Chooser {
     this.#show(look);
   }
 
-  #move(next: (kit: NonNullable<ReturnType<typeof readyKit>>, look: Look, aspect: number) => Look): void {
+  #move(
+    next: (
+      kit: NonNullable<ReturnType<typeof readyKit>>,
+      look: Look,
+      aspect: number,
+    ) => Look,
+  ): void {
     const kit = readyKit();
     if (kit === null || this.map === null) return;
     this.#show(next(kit, this.#look, this.aspect));

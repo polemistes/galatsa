@@ -59,7 +59,10 @@ export function onTyped(listener: (text: string) => void): () => void {
 }
 
 /** A letter or a digit, typed with no more than Shift. */
-function isTyped(key: string, modifiers: { mod: boolean; ctrl: boolean; meta: boolean; alt: boolean }): boolean {
+function isTyped(
+  key: string,
+  modifiers: { mod: boolean; ctrl: boolean; meta: boolean; alt: boolean },
+): boolean {
   return (
     [...key].length === 1 &&
     /[\p{Letter}\p{Number}]/u.test(key) &&
@@ -107,7 +110,10 @@ export const newMapTool: ToolDefinition = {
         const h = Math.abs(to.y - from.y);
         chooser.create(
           moved && w > 0 && h > 0
-            ? { rect: { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w, h }, parent }
+            ? {
+                rect: { x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), w, h },
+                parent,
+              }
             : newRect(session, { parent, ...from }),
         );
       },
@@ -183,7 +189,8 @@ export const viewTool: ToolDefinition = {
       return {};
     }
     /** What the pointer holds, and where the world was when it took it. */
-    let held: { readonly place: Place | null; at: At; readonly before: Look } | null = null;
+    let held: { readonly place: Place | null; at: At; readonly before: Look } | null =
+      null;
     /** The map as it is, or null: it was deleted, or an undo took it back, and the tool is done. */
     const boxOrDone = (): MapBox | null => {
       const box = chooser.box();
@@ -247,7 +254,8 @@ export const viewTool: ToolDefinition = {
           } else chooser.cancel();
           return true;
         }
-        if (modifiers.mod || modifiers.ctrl || modifiers.meta || modifiers.alt) return false;
+        if (modifiers.mod || modifiers.ctrl || modifiers.meta || modifiers.alt)
+          return false;
         if (key === "Enter") {
           chooser.finish();
           return true;

@@ -61,7 +61,9 @@ describe("moving about", () => {
     const next = random(7);
     let moved = 0;
     for (let i = 0; i < 400; i++) {
-      const projection = ["equal-area", "world", "conformal", "mercator", "globe"][i % 5]!;
+      const projection = ["equal-area", "world", "conformal", "mercator", "globe"][
+        i % 5
+      ]!;
       const width = 0.05 + next() * 1.2;
       const from = look(
         projection,
@@ -137,7 +139,11 @@ describe("moving about", () => {
 
   it("goes on from a map that got more at one side, with its middle where it was", () => {
     const view = { ...look("equal-area", [10, 60], 0.2), id: "a", auto: true };
-    const wide = viewFilling(view, { x: 0, y: 0, w: 100, h: 56.25 }, { w: 180, h: 56.25 });
+    const wide = viewFilling(
+      view,
+      { x: 0, y: 0, w: 100, h: 56.25 },
+      { w: 180, h: 56.25 },
+    );
     const aspect = 56.25 / 180;
     const middle = placeAt(wide, aspect, [0.5, aspect / 2])!;
     expect(middle[0]).toBeGreaterThan(12);
@@ -151,11 +157,7 @@ describe("what a map shows when its box changes", () => {
   it("keeps every place where it is in the frame", () => {
     const view = { ...look("equal-area", [44, 42], 0.2, 12), id: "a", auto: true };
     // The frame got 40 at its left side and 25 at its top: the map stands so far in.
-    const next = viewFilling(
-      view,
-      { x: 40, y: 25, w: 100, h: 50 },
-      { w: 140, h: 75 },
-    );
+    const next = viewFilling(view, { x: 40, y: 25, w: 100, h: 50 }, { w: 140, h: 75 });
     expect(isView(next)).toBe(true);
     expect(next.id).not.toBe("a");
     for (const place of [
@@ -218,7 +220,10 @@ describe("a look at a place", () => {
     expect(first("tyskl", "en")[0]).toBe("Germany country");
     expect(first("svartehavet", "nb")[0]).toBe("Svartehavet sea");
     // Not the provinces called Nord.
-    expect(first("nord", "nb").slice(1)).toEqual(["Nord-Korea country", "Nord-Makedonia country"]);
+    expect(first("nord", "nb").slice(1)).toEqual([
+      "Nord-Korea country",
+      "Nord-Makedonia country",
+    ]);
     // A town before the province of the same name round it.
     const tbilisi = findPlaces(files, { text: "tbilisi", language: "nb", limit: 1 })[0]!;
     expect(tbilisi).toMatchObject({ kind: "town", in: "Georgia" });

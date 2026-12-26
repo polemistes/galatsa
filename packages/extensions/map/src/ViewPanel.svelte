@@ -134,7 +134,12 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="view-panel" class:aside={now.isMoving} aria-label={t(mapLabel("panel.label"))} {onkeydown}>
+<section
+  class="view-panel"
+  class:aside={now.isMoving}
+  aria-label={t(mapLabel("panel.label"))}
+  {onkeydown}
+>
   <div class="row">
     <div class="search">
       <input
@@ -153,7 +158,12 @@
         oninput={(event) => search.write(event.currentTarget.value)}
       />
       {#if now.search.isOpen}
-        <ul id="{id}-list" class:up={isLow()} role="listbox" aria-label={t(mapLabel("panel.search"))}>
+        <ul
+          id="{id}-list"
+          class:up={isLow()}
+          role="listbox"
+          aria-label={t(mapLabel("panel.search"))}
+        >
           {#each now.search.places as place, i (place.id)}
             <!-- The keys are the field's: it has the focus all the time. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -192,8 +202,12 @@
         onclick={() => chooserOf(doc)?.zoom(1.5)}>+</button
       >
     {/if}
-    <button type="button" class="quiet" onclick={cancel}>{t(mapLabel("panel.cancel"))}</button>
-    <button type="button" class="primary" onclick={done}>{t(mapLabel("panel.done"))}</button>
+    <button type="button" class="quiet" onclick={cancel}
+      >{t(mapLabel("panel.cancel"))}</button
+    >
+    <button type="button" class="primary" onclick={done}
+      >{t(mapLabel("panel.done"))}</button
+    >
   </div>
   <div class="quick" role="group" aria-label={t(mapLabel("panel.quick"))}>
     {#each QUICK_KEYS as key (key)}
@@ -233,7 +247,8 @@
       <button
         type="button"
         disabled={now.turn === 0}
-        onclick={() => chooserOf(doc)?.setTurn(0)}>{t(mapLabel("panel.turn.reset"))}</button
+        onclick={() => chooserOf(doc)?.setTurn(0)}
+        >{t(mapLabel("panel.turn.reset"))}</button
       >
     </div>
     <p class="hint" id="{id}-about">
@@ -246,7 +261,11 @@
       {/if}
     </p>
   {/if}
-  <p class="hint" class:failed={now.search.hasFailed} role={now.search.hasFailed ? "alert" : undefined}>
+  <p
+    class="hint"
+    class:failed={now.search.hasFailed}
+    role={now.search.hasFailed ? "alert" : undefined}
+  >
     {#if now.search.hasFailed}
       {t(mapLabel("panel.failed"))}
     {:else if now.isNew}

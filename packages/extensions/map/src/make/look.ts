@@ -40,7 +40,8 @@ const RADIANS = Math.PI / 180;
 const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value));
 /** A longitude from -180 to 180. */
-const wrap = (longitude: number): number => ((((longitude + 180) % 360) + 360) % 360) - 180;
+const wrap = (longitude: number): number =>
+  ((((longitude + 180) % 360) + 360) % 360) - 180;
 /** Short numbers in the file: a ten-millionth of a degree is a centimetre. */
 const short = (value: number): number => Math.round(value * 1e7) / 1e7 + 0;
 
