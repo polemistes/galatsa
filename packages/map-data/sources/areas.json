@@ -15371,6 +15371,716 @@
           "date": "2026-12-24"
         }
       ]
+    },
+    {
+      "id": "d:sabah",
+      "from": {
+        "disputed": ["C04"]
+      },
+      "names": {
+        "nb": "Sabah",
+        "nn": "Sabah",
+        "en": "Sabah",
+        "source": "https://snl.no/Sabah"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:MYS",
+          "note": "The UN's map has it in Malaysia.",
+          "sources": [
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:MYS"],
+      "claimedBy": ["c:MYS", "c:PHL"],
+      "note": "Held by Malaysia, as part of the state of Sabah. The Philippines claims it as successor to the Sultanate of Sulu, and repeated so in February and December 2026. The area is what Natural Earth has as claimed, not the south-west of the state.",
+      "sources": [
+        {
+          "title": "DFA reasserts Philippines' claim over Sabah (Philippine News Agency)",
+          "url": "https://www.globalsecurity.org/military/library/news/2026/02/mil-260220-pna03.htm",
+          "date": "2026-02-20"
+        },
+        {
+          "title": "Malaysia rejects Manila's Sabah claim, says status \"is settled\" (ASTIG)",
+          "url": "https://astig.ph/malaysia-rejects-philippines-sabah-claim-wisma-putra-2026/",
+          "date": "2026-12-25"
+        }
+      ]
+    },
+    {
+      "id": "d:junagadh",
+      "from": {
+        "disputed": ["C01"]
+      },
+      "names": {
+        "nb": "Junagadh",
+        "nn": "Junagadh",
+        "en": "Junagadh",
+        "source": "https://snl.no/Junagadh"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:IND",
+          "note": "The UN's map has it in India.",
+          "sources": [
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:IND"],
+      "claimedBy": ["c:IND", "c:PAK"],
+      "note": "The former princely state, with Manavadar. Its ruler chose Pakistan in 1947; India took it the same year. On Pakistan's official map since 2020 as Pakistani.",
+      "sources": [
+        {
+          "title": "Political map of Pakistan, Survey of Pakistan",
+          "url": "https://nca.edu.pk/notice/political-map-pakistan.pdf",
+          "date": "2020"
+        },
+        {
+          "title": "Junagadh, Store norske leksikon",
+          "url": "https://snl.no/Junagadh"
+        }
+      ]
+    },
+    {
+      "id": "d:ceuta-and-melilla",
+      "from": {
+        "disputed": ["B60", "B61", "B62", "B63", "B64", "B65"]
+      },
+      "names": {
+        "nb": "Ceuta og Melilla",
+        "nn": "Ceuta og Melilla",
+        "en": "Ceuta and Melilla",
+        "source": "https://snl.no/Ceuta"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ESP",
+          "note": "The UN's map has the two towns in Spain.",
+          "sources": [
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:ESP"],
+      "claimedBy": ["c:ESP", "c:MAR"],
+      "note": "The two Spanish towns on the coast of Africa, with the Spanish islets and rocks there. Two Moroccan ministers spoke of Morocco's right to them in August 2026.",
+      "sources": [
+        {
+          "title": "Ouahbi reiterates Morocco's historical, geographical rights over Ceuta and Melilla (Hespress)",
+          "url": "https://en.hespress.com/144208-ouahbi-reiterates-moroccos-historical-geographical-rights-over-ceuta-and-melilla.html",
+          "date": "2026-08"
+        },
+        {
+          "title": "Spain rejects any discussion with Morocco over Ceuta and Melilla sovereignty (Assahifa)",
+          "url": "https://en.assahifa.com/africa/spain-morocco-ceuta-melilla/",
+          "date": "2026-08"
+        }
+      ]
+    },
+    {
+      "id": "d:kafia-kingi",
+      "from": {
+        "cut": {
+          "country": "c:SDN",
+          "outline": [
+            [23.3, 9.672],
+            [23.696, 9.672],
+            [24.053, 9.667],
+            [24.078, 9.655],
+            [24.099, 9.661],
+            [24.11, 9.685],
+            [24.12, 9.692],
+            [24.114, 9.704],
+            [24.12, 9.714],
+            [24.114, 9.724],
+            [24.121, 9.732],
+            [24.157, 9.738],
+            [24.157, 9.732],
+            [24.166, 9.729],
+            [24.188, 9.73],
+            [24.21, 9.742],
+            [24.233, 9.78],
+            [24.238, 9.776],
+            [24.269, 9.785],
+            [24.286, 9.779],
+            [24.293, 9.787],
+            [24.316, 9.787],
+            [24.331, 9.799],
+            [24.353, 9.801],
+            [24.367, 9.787],
+            [24.383, 9.792],
+            [24.385, 9.784],
+            [24.398, 9.787],
+            [24.408, 9.782],
+            [24.428, 9.803],
+            [24.434, 9.802],
+            [24.433, 9.817],
+            [24.465, 9.816],
+            [24.498, 9.836],
+            [24.501, 9.831],
+            [24.522, 9.83],
+            [24.523, 9.824],
+            [24.53, 9.826],
+            [24.536, 9.805],
+            [24.551, 9.799],
+            [24.557, 9.809],
+            [24.568, 9.805],
+            [24.581, 9.816],
+            [24.6, 9.801],
+            [24.611, 9.808],
+            [24.625, 9.798],
+            [24.64, 9.803],
+            [24.657, 9.794],
+            [24.697, 9.811],
+            [24.696, 9.824],
+            [24.704, 9.823],
+            [24.709, 9.833],
+            [24.721, 9.837],
+            [24.741, 9.81],
+            [24.759, 9.81],
+            [24.769, 9.796],
+            [24.787, 9.798],
+            [24.807, 9.83],
+            [25.2, 9.83],
+            [25.2, 8.4],
+            [23.3, 8.4]
+          ]
+        }
+      },
+      "names": {
+        "nb": "Kafia Kingi",
+        "nn": "Kafia Kingi",
+        "en": "Kafia Kingi",
+        "source": "https://en.wikipedia.org/wiki/Kafia_Kingi"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:SDN",
+          "note": "The UN's map has it in Sudan; the whole border there is dashed.",
+          "sources": [
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": ["c:SDN"],
+      "claimedBy": ["c:SDN", "c:SSD"],
+      "note": "Governed by Sudan as part of South Darfur. South Sudan claims it as part of Western Bahr el Ghazal, by the line of 1 January 1956. The northern edge is that line, from the United States' boundary data; the rest is the border in Natural Earth.",
+      "sources": [
+        {
+          "title": "Kafia Kingi conference ends with calls for peaceful coexistence (Radio Tamazuj)",
+          "url": "https://www.radiotamazuj.org/en/news/article/kafia-kingi-conference-ends-with-calls-for-peaceful-coexistence",
+          "date": "2026-10-02"
+        },
+        {
+          "title": "Large Scale International Boundaries 11.4, U.S. Department of State",
+          "url": "https://data.geodata.state.gov/waf/iso/lsib.xml",
+          "date": "2025-02-24"
+        }
+      ]
+    },
+    {
+      "id": "d:dronning-maud-land",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[-20, -90, 45, -60]]
+        }
+      },
+      "names": {
+        "nb": "Dronning Maud Land",
+        "nn": "Dronning Maud Land",
+        "en": "Queen Maud Land",
+        "source": "https://snl.no/Dronning_Maud_Land"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:NOR"],
+      "note": "A Norwegian dependency by Norwegian law, from 20° west to 45° east. Norway does not oppose that it is taken to go all the way to the pole.",
+      "sources": [
+        {
+          "title": "Bilandsloven (Act of 27 February 1930), § 1, Lovdata",
+          "url": "https://lovdata.no/dokument/NL/lov/1930-02-27-3"
+        },
+        {
+          "title": "Norwegian Interests and Policy in the Antarctic, Meld. St. 32 (2014–2015)",
+          "url": "https://www.regjeringen.no/contentassets/cef2a67e958849689aa7e89341159f29/en-gb/pdfs/stm201420150032000engpdfs.pdf",
+          "date": "2015-06-12"
+        }
+      ]
+    },
+    {
+      "id": "d:peter-i-island",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[-91, -69.2, -90.2, -68.5]]
+        }
+      },
+      "names": {
+        "nb": "Peter I Øy",
+        "nn": "Peter I Øy",
+        "en": "Peter I Island",
+        "source": "https://snl.no/Peter_I_Øy"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:NOR"],
+      "note": "A Norwegian dependency by Norwegian law, in the part of Antarctica that nobody else of the seven claims.",
+      "sources": [
+        {
+          "title": "Bilandsloven (Act of 27 February 1930), § 1, Lovdata",
+          "url": "https://lovdata.no/dokument/NL/lov/1930-02-27-3"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
+    },
+    {
+      "id": "d:australian-antarctic-territory",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [
+            [45, -90, 136, -60],
+            [142, -90, 160, -60]
+          ]
+        }
+      },
+      "names": {
+        "nb": "Australian Antarctic Territory",
+        "nn": "Australsk Antarktis",
+        "en": "Australian Antarctic Territory",
+        "source": "https://snl.no/Australian_Antarctic_Territory"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:AUS"],
+      "note": "From 45° to 160° east, but for the French sector.",
+      "sources": [
+        {
+          "title": "Report on the Antarctic territory, chapter 2, Parliament of Australia",
+          "url": "https://www.aph.gov.au/-/media/02_Parliamentary_Business/24_Committees/244_Joint_Committees/NCET/Antarctic_Terrritory_Report/Chapter_2_-_background.pdf?la=en&hash=044A891AB0F3A6AE062AB7E25C3A75833A1F61A1"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
+    },
+    {
+      "id": "d:adelie-land",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[136, -90, 142, -60]]
+        }
+      },
+      "names": {
+        "nb": "Terre Adélie",
+        "nn": "Terre Adélie",
+        "en": "Adélie Land",
+        "source": "https://snl.no/Terre_Adélie"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:FRA"],
+      "note": "From 136° to 142° east, a district of the French Southern and Antarctic Lands.",
+      "sources": [
+        {
+          "title": "La terre Adélie, administration of the French Southern and Antarctic Lands",
+          "url": "https://taaf.fr/collectivites/presentation-des-territoires/la-terre-adelie/"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
+    },
+    {
+      "id": "d:ross-dependency",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [
+            [160, -90, 180, -60],
+            [-180, -90, -150, -60]
+          ]
+        }
+      },
+      "names": {
+        "nb": "Ross Dependency",
+        "nn": "Ross Dependency",
+        "en": "Ross Dependency",
+        "source": "https://snl.no/Ross_Dependency"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:NZL"],
+      "note": "From 160° east to 150° west.",
+      "sources": [
+        {
+          "title": "New Zealand Procedures for Non-Governmental Activities to Antarctica, Ministry of Foreign Affairs and Trade",
+          "url": "https://www.mfat.govt.nz/assets/Environment/Antarctica-and-the-Southern-Ocean/Considering-Planning-Activities-in-Antarctica/New-Zealand-Procedures-for-Non-Gov-Activities-to-Antarctica.pdf"
+        },
+        {
+          "title": "Antarctica and the Southern Ocean, Ministry of Foreign Affairs and Trade",
+          "url": "https://www.mfat.govt.nz/en/environment/antarctica-and-the-southern-ocean"
+        }
+      ]
+    },
+    {
+      "id": "d:antarctica-20-25w",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[-25, -90, -20, -60]]
+        }
+      },
+      "names": {
+        "nb": "Antarktis 20–25° vest",
+        "nn": "Antarktis 20–25° vest",
+        "en": "Antarctica 20–25° W",
+        "source": "https://snl.no/Antarktis_-_politiske_forhold"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:GBR"],
+      "note": "The part of the British Antarctic Territory (20° to 80° west) that nobody else claims.",
+      "sources": [
+        {
+          "title": "British Antarctic Territory, GOV.UK",
+          "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
+    },
+    {
+      "id": "d:antarctica-25-53w",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[-53, -90, -25, -60]]
+        }
+      },
+      "names": {
+        "nb": "Antarktis 25–53° vest",
+        "nn": "Antarktis 25–53° vest",
+        "en": "Antarctica 25–53° W",
+        "source": "https://snl.no/Antarktis_-_politiske_forhold"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:GBR", "c:ARG"],
+      "note": "Claimed by the United Kingdom (20° to 80° west) and by Argentina (25° to 74° west).",
+      "sources": [
+        {
+          "title": "British Antarctic Territory, GOV.UK",
+          "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
+    },
+    {
+      "id": "d:antarctica-53-74w",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[-74, -90, -53, -60]]
+        }
+      },
+      "names": {
+        "nb": "Antarktis 53–74° vest",
+        "nn": "Antarktis 53–74° vest",
+        "en": "Antarctica 53–74° W",
+        "source": "https://snl.no/Antarktis_-_politiske_forhold"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:GBR", "c:ARG", "c:CHL"],
+      "note": "Claimed by the United Kingdom (20° to 80° west), Argentina (25° to 74° west) and Chile (53° to 90° west): most of the Antarctic Peninsula.",
+      "sources": [
+        {
+          "title": "British Antarctic Territory, GOV.UK",
+          "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
+        },
+        {
+          "title": "Ley 21.255, Estatuto Chileno Antártico, Article 2",
+          "url": "https://faolex.fao.org/docs/pdf/chi198435.pdf",
+          "date": "2020-09-17"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
+    },
+    {
+      "id": "d:antarctica-74-80w",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[-80, -90, -74, -60]]
+        }
+      },
+      "names": {
+        "nb": "Antarktis 74–80° vest",
+        "nn": "Antarktis 74–80° vest",
+        "en": "Antarctica 74–80° W",
+        "source": "https://snl.no/Antarktis_-_politiske_forhold"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:GBR", "c:CHL"],
+      "note": "Claimed by the United Kingdom (20° to 80° west) and by Chile (53° to 90° west).",
+      "sources": [
+        {
+          "title": "British Antarctic Territory, GOV.UK",
+          "url": "https://www.gov.uk/world/organisations/british-antarctic-territory"
+        },
+        {
+          "title": "Ley 21.255, Estatuto Chileno Antártico, Article 2",
+          "url": "https://faolex.fao.org/docs/pdf/chi198435.pdf",
+          "date": "2020-09-17"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
+    },
+    {
+      "id": "d:antarctica-80-90w",
+      "from": {
+        "cut": {
+          "country": "c:ATA",
+          "boxes": [[-90, -90, -80, -60]]
+        }
+      },
+      "names": {
+        "nb": "Antarktis 80–90° vest",
+        "nn": "Antarktis 80–90° vest",
+        "en": "Antarctica 80–90° W",
+        "source": "https://snl.no/Antarktis_-_politiske_forhold"
+      },
+      "placements": {
+        "un": {
+          "as": "of:c:ATA",
+          "note": "The Antarctic Treaty neither recognizes nor denies any claim, and the UN's map has Antarctica as one area of no state.",
+          "sources": [
+            {
+              "title": "The Antarctic Treaty, Article IV",
+              "url": "https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf",
+              "date": "1959-12-01"
+            },
+            {
+              "title": "United Nations Geospatial, Clear Map, areas by status",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      },
+      "controlledBy": [],
+      "claimedBy": ["c:CHL"],
+      "note": "The part of the Chilean claim (53° to 90° west) that nobody else of the seven claims.",
+      "sources": [
+        {
+          "title": "Ley 21.255, Estatuto Chileno Antártico, Article 2",
+          "url": "https://faolex.fao.org/docs/pdf/chi198435.pdf",
+          "date": "2020-09-17"
+        },
+        {
+          "title": "Territorial claims in the Antarctic Treaty region, R. K. Headland, Scott Polar Research Institute",
+          "url": "https://www.spri.cam.ac.uk/resources/infosheets/antarcticterritories.pdf",
+          "date": "2022-04-12"
+        }
+      ]
     }
   ],
   "territories": [
@@ -15759,18 +16469,6 @@
       "reason": "Settled by the International Court of Justice in 2025."
     },
     {
-      "codes": ["C04"],
-      "name": "Sabah (North Borneo)",
-      "stays": "c:MYS",
-      "reason": "The Philippines have not given up their claim, but do not press it; the UN's map has it in Malaysia."
-    },
-    {
-      "codes": ["C01"],
-      "name": "Junagadh",
-      "stays": "c:IND",
-      "reason": "Pakistan's claim is not pressed; the UN's map has it in India."
-    },
-    {
       "codes": ["B67"],
       "name": "Olivenza",
       "stays": "c:ESP",
@@ -15793,12 +16491,6 @@
       "name": "Piece of the Ilemi Triangle",
       "stays": "c:SSD",
       "reason": "18 km²."
-    },
-    {
-      "codes": ["B60", "B61", "B62", "B63", "B64", "B65"],
-      "name": "Ceuta, Melilla and the Spanish rocks",
-      "stays": "c:ESP",
-      "reason": "Under 50 km²."
     },
     {
       "codes": ["B55"],

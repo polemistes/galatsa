@@ -303,7 +303,7 @@ describe("the borders the United Nations go by", () => {
       for (const [set, { as, sources, read }] of Object.entries(placements)) {
         expect(read, `${id} ${set}`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         // The one area nothing was found for.
-        if (id === "d:liancourt-rocks") expect(as).toBe("of:c:KOR");
+        if (id === "d:liancourt-rocks" && set === "un") expect(as).toBe("of:c:KOR");
         else expect(sources.length, `${id} ${set}`).toBeGreaterThan(0);
       }
     }

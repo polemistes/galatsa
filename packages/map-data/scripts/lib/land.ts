@@ -6,7 +6,13 @@
 
 import { type Points, STEPS, toSteps } from "./grid.ts";
 import { type Feature, lines, polygons, text } from "./natural-earth.ts";
-import { NONE, overlay, type Overlay, type SourceArea } from "./overlay.ts";
+import {
+  NONE,
+  overlay,
+  type Overlay,
+  type SourceArea,
+  type SourcePolygon,
+} from "./overlay.ts";
 import { type Arc, arcsOf } from "./topology.ts";
 import { squareKilometres } from "./thin.ts";
 
@@ -23,6 +29,23 @@ export interface LandParts {
    * in degrees), by its code: Natural Earth has two islands as one that we have as two.
    */
   readonly within?: Readonly<Record<string, readonly [number, number, number, number]>>;
+  /** A piece of a country by lines that are not in Natural Earth. */
+  readonly cut?: Cut;
+}
+
+/**
+ * What lies inside some lines, but only the land of one country: the sea in them stays
+ * sea, and where they go through a neighbour nothing happens. Positions in degrees.
+ */
+export interface Cut {
+  readonly country: string;
+  /**
+   * West, south, east, north, side by side at the most. One that reaches across the date
+   * line is two.
+   */
+  readonly boxes?: readonly (readonly [number, number, number, number])[];
+  /** Longitude and latitude; the last point is joined to the first. */
+  readonly outline?: readonly (readonly [number, number])[];
 }
 
 export interface LandSources {
@@ -36,6 +59,8 @@ export interface LandSources {
   readonly parts: ReadonlyMap<string, LandParts>;
   /** The id of a province: its own, or that of the province it is merged into. */
   readonly provinceId: (province: Feature) => string | undefined;
+  /** The country an area is part of unless the user chooses otherwise, or itself. */
+  readonly partOf: (area: string) => string;
 }
 
 /** What kind of border it is; the borders of disputed areas have a kind too. */
@@ -47,7 +72,7 @@ export interface Land {
   readonly arcs: readonly Arc[];
   /** Area ids, sorted; the number of an area is its place here. */
   readonly areas: readonly string[];
-  /** Province ids, sorted, and the area each lies in. */
+  /** Province ids, sorted, and the area each lies in, or has most of its land in. */
   readonly provinces: readonly { readonly id: string; readonly area: number }[];
   /** What was changed to make the layers fit, for the log. */
   readonly notes: readonly string[];
@@ -72,6 +97,8 @@ export function divideLand(sources: LandSources): Land {
   const byProvince = new Map<string, string>();
   const pieces: SourceArea[] = [];
   const pieceIds: string[] = [];
+  /** The country a piece is cut out of; the others take what they cover. */
+  const cutFrom: (string | undefined)[] = [];
   for (const [id, parts] of sources.parts) {
     for (const code of parts.countries ?? []) byCountry.set(code, id);
     for (const code of parts.provinces ?? []) byProvince.set(code, id);
@@ -89,6 +116,12 @@ export function divideLand(sources: LandSources): Land {
       if (inside.length === 0) throw new Error(`Nothing of "${code}" is in its box.`);
       pieces.push({ polygons: inside });
       pieceIds.push(id);
+      cutFrom.push(undefined);
+    }
+    if (parts.cut) {
+      pieces.push({ polygons: cutPolygons(parts.cut) });
+      pieceIds.push(id);
+      cutFrom.push(parts.cut.country);
     }
   }
   const missing = (
@@ -128,7 +161,10 @@ export function divideLand(sources: LandSources): Land {
   const areaIds: (string | undefined)[] = [];
   const faceProvinces: (string | undefined)[] = [];
   for (const loop of faces.loops) {
-    const [country, piece, province] = loop.labels as [number, number, number];
+    const [country, laidOver, province] = loop.labels as [number, number, number];
+    const cut = laidOver === NONE ? undefined : cutFrom[laidOver];
+    // What lies inside the lines of a cut is not land for that.
+    const piece = cut === undefined ? laidOver : NONE;
     let area: string | undefined;
     if (country !== NONE) area = countryIds[country];
     else if (piece !== NONE || province !== NONE) {
@@ -146,6 +182,7 @@ export function divideLand(sources: LandSources): Land {
     if (area !== undefined) {
       if (province !== NONE) area = provinceAreas[province] ?? area;
       if (piece !== NONE) area = pieceIds[piece];
+      if (cut === area) area = pieceIds[laidOver];
     }
     areaIds.push(area);
     faceProvinces.push(
@@ -154,7 +191,14 @@ export function divideLand(sources: LandSources): Land {
   }
   joinGaps(faces, areaIds, faceProvinces, notes);
 
-  // A province lies in the area that has the most of it; elsewhere it gives way.
+  for (const [index, id] of pieceIds.entries()) {
+    if (cutFrom[index] !== undefined && !areaIds.includes(id))
+      throw new Error(`${cutFrom[index]} has no land inside the lines of ${id}.`);
+  }
+
+  // A province lies in the country that has the most of it; elsewhere it gives way. It
+  // keeps what is part of that country unless the user chooses otherwise: Gujarat is
+  // whole although Pakistan claims Junagadh. Its own area is the one with most of it.
   const sizes = new Map<string, Map<string, number>>();
   faces.loops.forEach((loop, index) => {
     const area = areaIds[index];
@@ -171,12 +215,18 @@ export function divideLand(sources: LandSources): Land {
   const areas = [...new Set(areaIds.filter((id) => id !== undefined))].sort();
   const home = new Map<string, string>();
   for (const [province, per] of sizes) {
-    const [largest, ...others] = [...per].sort((a, b) => b[1] - a[1]);
-    home.set(province, largest![0]);
-    for (const [area, size] of others) {
-      if (size >= 1) {
+    const countries = new Map<string, number>();
+    for (const [area, size] of per) {
+      const country = sources.partOf(area);
+      countries.set(country, (countries.get(country) ?? 0) + size);
+    }
+    const [country] = [...countries].sort((a, b) => b[1] - a[1])[0]!;
+    const inIt = [...per].filter(([area]) => sources.partOf(area) === country);
+    home.set(province, inIt.sort((a, b) => b[1] - a[1])[0]![0]);
+    for (const [area, size] of per) {
+      if (sources.partOf(area) !== country && size >= 1) {
         notes.push(
-          `${province} lies in ${largest![0]}; ${Math.round(size)} km² in ${area} are without a province`,
+          `${province} lies in ${country}; ${Math.round(size)} km² in ${area} are without a province`,
         );
       }
     }
@@ -190,7 +240,9 @@ export function divideLand(sources: LandSources): Land {
   const labels = areaIds.map((area, index) => {
     if (area === undefined) return -1;
     const province = faceProvinces[index];
-    const inside = province !== undefined && home.get(province) === area;
+    const inside =
+      province !== undefined &&
+      sources.partOf(home.get(province)!) === sources.partOf(area);
     return landLabel(areaNumber.get(area)!, inside ? provinceNumber.get(province)! : -1);
   });
 
@@ -209,6 +261,31 @@ export function divideLand(sources: LandSources): Land {
     provinces: provinceList,
     notes,
   };
+}
+
+/**
+ * How near a pole a cut goes, in degrees: 100 metres. There all longitudes are one place,
+ * and an area with a corner in it has none of the shapes the rest of the script knows.
+ * The country a sector is cut from keeps the ground round the pole itself.
+ */
+const LAST_LATITUDE = 89.999;
+
+function cutPolygons({ boxes = [], outline }: Cut): SourcePolygon[] {
+  const rings = boxes.map(([west, south, east, north]) => [
+    [west, south] as const,
+    [west, north] as const,
+    [east, north] as const,
+    [east, south] as const,
+  ]);
+  return [...rings, ...(outline ? [outline] : [])].map((ring) => [
+    [...ring, ring[0]!].map(
+      ([x, y]) =>
+        [
+          toSteps(x),
+          toSteps(Math.max(-LAST_LATITUDE, Math.min(LAST_LATITUDE, y))),
+        ] as const,
+    ),
+  ]);
 }
 
 /**
