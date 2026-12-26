@@ -350,7 +350,8 @@ async function inflate(packed: Uint8Array): Promise<Uint8Array | null> {
     parts.push(value);
     length += value.length;
     if (length > most) {
-      await reader.cancel();
+      // Not waited for: there is nothing more to know.
+      reader.cancel().catch(() => {});
       return null;
     }
   }
