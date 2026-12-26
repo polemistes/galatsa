@@ -33,7 +33,7 @@ import {
   type NewMapArgs,
 } from "./commands.ts";
 import { readCut } from "./cut.ts";
-import { cutLanguages } from "./derive.ts";
+import { TERRAIN, cutLanguages, showsTerrain } from "./derive.ts";
 import { keepDraft } from "./drafts.ts";
 import { newViewId, worldLook } from "./fit.ts";
 import type { At, Look, Place } from "./make/look.ts";
@@ -52,6 +52,12 @@ export const FOUND_PLACES = 8;
 /** A new map takes this share of what is seen of the canvas. */
 const NEW_SHARE = 0.6;
 const NEW_ASPECT = 9 / 16;
+
+/**
+ * Mountains on a map narrower than 400 km, in radii of the globe, look blurred:
+ * a cell of the heights is five pixels or more on a full HD screen.
+ */
+const COARSE_TERRAIN = 400 / 6371;
 
 export interface MapBox {
   /** The container the map's place is in. */
@@ -146,6 +152,8 @@ export class Chooser {
   /** The map's view in the document. */
   #stored: MapView | null = null;
   #hasGrid = false;
+  /** The map shows its relief, or its height bands. */
+  #hasTerrain = false;
   #look: Look;
   /** What the gesture shows now. */
   #shown: MapView | null = null;
@@ -180,6 +188,7 @@ export class Chooser {
       const { view } = model;
       this.#stored = view;
       this.#hasGrid = layersOf(model, themeOf(model.theme)).grid.on;
+      this.#hasTerrain = TERRAIN.some((layer) => showsTerrain(model, layer));
       const { id: _, ...look } = view;
       this.#look = look;
     }
@@ -208,6 +217,11 @@ export class Chooser {
   /** The program chooses the projection. */
   get isAuto(): boolean {
     return this.#look.auto;
+  }
+
+  /** So little of the world is shown that the heights there are look coarse. */
+  get isTerrainCoarse(): boolean {
+    return this.#hasTerrain && this.#look.width < COARSE_TERRAIN;
   }
 
   /** Where the map is, as the document has it; null when it is gone. */

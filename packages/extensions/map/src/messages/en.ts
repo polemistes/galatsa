@@ -43,6 +43,7 @@ export default {
     "Type a place and press Enter, choose below, or drag on the canvas where the map is to be.",
   "panel.hint.view":
     "Drag the map to move it, scroll to zoom. Enter when you are done, Escape to undo.",
+  "panel.hint.terrain": "The mountains are blurred when the map shows less than 400 km.",
   "panel.quick": "Choose a part of the world",
   "panel.done": "Done",
   "panel.cancel": "Cancel",

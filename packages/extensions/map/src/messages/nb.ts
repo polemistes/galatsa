@@ -40,6 +40,7 @@ export default {
     "Skriv et sted og trykk Enter, velg under, eller dra på lerretet der kartet skal være.",
   "panel.hint.view":
     "Dra i kartet for å flytte det, rull for å zoome. Enter når du er ferdig, Escape for å angre.",
+  "panel.hint.terrain": "Fjellene blir uskarpe når kartet viser mindre enn 400 km.",
   "panel.quick": "Velg en del av verden",
   "panel.done": "Ferdig",
   "panel.cancel": "Avbryt",

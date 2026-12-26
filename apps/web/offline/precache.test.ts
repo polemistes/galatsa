@@ -77,6 +77,8 @@ describe("precacheFiles", () => {
   it("keeps what the entries reach, and every asset but WOFF fonts, source maps and the finer map data", () => {
     expect(precacheFiles(bundle, { leaveOut, skip: ["sw.js"] })).toEqual([
       "assets/font.woff2",
+      "assets/forest-50m.gmd",
+      "assets/heights-240s.gmd",
       "assets/index.css",
       "assets/index.js",
       "assets/land-110m.gmd",
@@ -88,9 +90,9 @@ describe("precacheFiles", () => {
     ]);
   });
 
-  it("keeps the finer map data once it is used, but not the heights", () => {
+  it("keeps the finer map data once it is used, the heights of a rectangle too", () => {
     expect(filesKeptWhenUsed(bundle)).toEqual([
-      "assets/forest-50m.gmd",
+      "assets/N60E010-x1.gmd",
       "assets/land-10m-Ab3_.gmd",
       "assets/languages-50m.gmd",
       "assets/names-10m.gmd",
