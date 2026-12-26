@@ -8,21 +8,26 @@
 // width, so they stay the same when the line is stretched, and there are more
 // or fewer of them.
 
-import type { Path } from "@galatsa/extension-api";
 import {
   band,
-  Course,
-  drawArea,
-  drawBand,
+  bandAreas,
+  clockwise,
   roundEnd,
   turnOf,
+  type Area,
+  type Course,
   type CoursePoint,
 } from "../band.ts";
-import { defineShapeKind, shapeLabel, type DataParam, type ShapeParam } from "../kind.ts";
-import { nodesToLocal, type NodePoint, type NodeXY, type PathNodes } from "../nodes.ts";
-import { COURSE_NODES, courseEnds } from "./course.ts";
+import {
+  defineShapeKind,
+  shapeLabel,
+  type DataParam,
+  type ShapeGeometry,
+  type ShapeParam,
+} from "../kind.ts";
+import type { NodePoint, NodeXY } from "../nodes.ts";
+import { COURSE_NODES, courseEnds, drawCourse } from "./course.ts";
 import { END_PARAMS } from "./ends.ts";
-import { NODES_KEY } from "./path.ts";
 
 export const TEETH = ["triangle", "round", "none"] as const;
 
@@ -96,39 +101,40 @@ export const front = defineShapeKind({
   params: [COURSE_NODES, TOOTH, TOOTH_SIZE, TOOTH_GAP, TOOTH_SIDE, ...END_PARAMS],
   // Straight, as other lines; points and handles bend it.
   ends: courseEnds(0),
-  outline({ marks }, { w, h, strokeWidth, params }) {
-    if (!(strokeWidth > 0)) return;
-    const course = new Course(nodesToLocal(params[NODES_KEY] as PathNodes, w, h)[0]!);
-    if (!(course.length > 0)) return;
-    const radius = strokeWidth / 2;
-    // The line itself, with round ends.
-    drawBand(
-      marks,
-      band(course, course.length, () => radius, 0, strokeWidth),
-      roundEnd(course.at(course.length), radius, true),
-      roundEnd(course.at(0), radius, false),
+  outline(out, shape) {
+    drawCourse(
+      () => out.marks,
+      shape,
+      (course) => lineWithTeeth(course, shape),
     );
-    const tooth = params["tooth"] as (typeof TEETH)[number];
-    if (tooth === "none") return;
-    // A line shorter than a tooth has one, as wide as the line is long.
-    const wanted = (params["toothSize"] as number) * strokeWidth;
-    const size = Math.min(wanted, course.length);
-    const pitch = size * (1 + (params["toothGap"] as number));
-    const count = Math.min(
-      MOST_TEETH,
-      Math.max(1, Math.floor(course.length / pitch + 1e-9)),
-    );
-    const side = params[TOOTH_SIDE_KEY] as number;
-    for (const place of places(course, size, count))
-      drawTooth(marks, course, {
-        ...place,
-        size,
-        radius,
-        side,
-        round: tooth === "round",
-      });
   },
 });
+
+/** A front along a course, as areas: the line itself, with round ends, and its teeth. */
+function lineWithTeeth(course: Course, { strokeWidth, params }: ShapeGeometry): Area[] {
+  const radius = strokeWidth / 2;
+  const line = bandAreas(
+    band(course, course.length, () => radius, 0, strokeWidth),
+    roundEnd(course.at(course.length), radius, true),
+    roundEnd(course.at(0), radius, false),
+  );
+  const tooth = params["tooth"] as (typeof TEETH)[number];
+  if (tooth === "none") return line;
+  // A line shorter than a tooth has one, as wide as the line is long.
+  const wanted = (params["toothSize"] as number) * strokeWidth;
+  const size = Math.min(wanted, course.length);
+  const pitch = size * (1 + (params["toothGap"] as number));
+  const count = Math.min(
+    MOST_TEETH,
+    Math.max(1, Math.floor(course.length / pitch + 1e-9)),
+  );
+  const side = params[TOOTH_SIDE_KEY] as number;
+  const round = tooth === "round";
+  const teeth = places(course, size, count).flatMap((place) =>
+    toothAreas(course, { ...place, size, radius, side, round }),
+  );
+  return [...line, ...teeth];
+}
 
 /** Where a tooth stands: its middle along the course, on the part of it from `from` to `to`. */
 interface Place {
@@ -173,7 +179,7 @@ interface Tooth extends Place {
  * area, so there is no seam between them; what shows is `size` wide at the
  * line's edge.
  */
-function drawTooth(path: Path, course: Course, tooth: Tooth): void {
+function toothAreas(course: Course, tooth: Tooth): Area[] {
   const { at, from, to, size, radius, side, round } = tooth;
   const high = round ? size / 2 : size * TRIANGLE_HEIGHT;
   // A triangle's sides go on in under the edge to the middle of the line.
@@ -218,11 +224,8 @@ function drawTooth(path: Path, course: Course, tooth: Tooth): void {
   // The foot of a tooth on a sharp corner may fold: then each part by itself,
   // since parts that turn different ways would cancel out.
   if (pieces.every((part) => turnOf(part) * side <= 0))
-    drawArea(path, [...foot, ...over]);
-  else {
-    for (const part of pieces) drawArea(path, part);
-    if (round) drawArea(path, over);
-  }
+    return clockwise([...foot, ...over]);
+  return [...pieces.flatMap(clockwise), ...(round ? clockwise(over) : [])];
 }
 
 /**

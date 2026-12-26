@@ -38,7 +38,7 @@ import {
 import { BASICS, basicsExtension } from "@galatsa/extension-basics";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
-import { band, Course, drawBand } from "./band.ts";
+import { band, bandAreas, Course, drawAreas } from "./band.ts";
 import { geometryOf } from "./draw.ts";
 import { extent, flatten, insideFill, RecordingPath } from "./geometry.ts";
 import {
@@ -624,7 +624,7 @@ describe("how they are drawn", () => {
       const made = band(line, line.length, () => radius, 0, 2 * radius);
       if (!("parts" in made)) whole += 1;
       const path = new RecordingPath();
-      drawBand(path, made, [], []);
+      drawAreas(path, bandAreas(made, [], []));
       const { lines } = flatten(path.ops, 0.02);
       for (let k = 1; k < 60; k += 1) {
         const p = line.at((k / 60) * line.length);

@@ -7,7 +7,14 @@
 // of two points, which has a handle of its own.
 
 import type { Json, Point } from "@galatsa/core";
-import { shapeLabel, type DataParam, type ShapeKind } from "../kind.ts";
+import type { Path } from "@galatsa/extension-api";
+import { Course, drawAreas, simplified, type Area } from "../band.ts";
+import {
+  shapeLabel,
+  type DataParam,
+  type ShapeGeometry,
+  type ShapeKind,
+} from "../kind.ts";
 import {
   allowsNodes,
   cubicAt,
@@ -76,6 +83,42 @@ const BOX_COURSE: PathNodes = [
   },
 ];
 
+const isObject = (value: unknown): value is object =>
+  value !== null && typeof value === "object";
+/** Lines read already, by the value they were read from. */
+const lines = new WeakMap<object, PathNodes>();
+/** What a line is drawn as, by the line, with what else it depends on. */
+const drawn = new WeakMap<PathNodes, { readonly from: string; readonly areas: Area[] }>();
+
+/**
+ * Draws a shape along a course as areas in the outline's colour. `areas` works
+ * them out from the course in the box, and from nothing but `shape`: they are
+ * kept for the next time the same line is drawn in the same box and style, since
+ * the renderer draws with every frame, and asks for the bounds and hits besides.
+ */
+export function drawCourse(
+  marks: () => Path,
+  shape: ShapeGeometry,
+  areas: (course: Course) => Area[],
+): void {
+  const { w, h, strokeWidth, params } = shape;
+  if (!(strokeWidth > 0)) return;
+  const nodes = params[NODES_KEY] as PathNodes;
+  const own = Object.values(params).filter((value) => value !== nodes);
+  const from = JSON.stringify([w, h, strokeWidth, own]);
+  let kept = drawn.get(nodes);
+  if (kept?.from !== from) {
+    const run = simplified(nodesToLocal(nodes, w, h)[0]!, strokeWidth * FINEST);
+    const course = new Course(run);
+    kept = { from, areas: course.length > 0 ? areas(course) : [] };
+    drawn.set(nodes, kept);
+  }
+  drawAreas(marks(), kept.areas);
+}
+
+/** The points of a line of straight pieces closer to it than this are left out, in widths of the line. */
+const FINEST = 1 / 40;
+
 /**
  * The points of a course: `nodes`, as a free shape's (docs/adr/0053), but one
  * open run of at least two points. More runs, or a closed one, as a later
@@ -88,8 +131,12 @@ export const COURSE_NODES: DataParam = {
   label: shapeLabel("param.nodes"),
   default: nodesJson(BOX_COURSE),
   read(value) {
+    // Read once per value: a changed line is a new value.
+    const known = isObject(value) ? lines.get(value) : undefined;
+    if (known !== undefined) return known;
     const nodes = readNodes(value);
     const run = nodes && courseRun(nodes);
+    if (run !== undefined && isObject(value)) lines.set(value, [run]);
     return run && [run];
   },
   allows(value) {

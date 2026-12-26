@@ -7,12 +7,15 @@
 // much it narrows are measured in that width, so they stay right when the
 // arrow is stretched. An arrow too short for its tip is drawn smaller, whole.
 
-import { band, Course, drawBand } from "../band.ts";
-import { defineShapeKind, shapeLabel, type ShapeParam } from "../kind.ts";
-import { nodesToLocal, type PathNodes } from "../nodes.ts";
-import { BOW, COURSE_NODES, courseEnds } from "./course.ts";
+import { band, bandAreas, type Area, type Course } from "../band.ts";
+import {
+  defineShapeKind,
+  shapeLabel,
+  type ShapeGeometry,
+  type ShapeParam,
+} from "../kind.ts";
+import { BOW, COURSE_NODES, courseEnds, drawCourse } from "./course.ts";
 import { END_PARAMS } from "./ends.ts";
-import { NODES_KEY } from "./path.ts";
 
 /** The tip's length, in widths of the arrow. */
 const TIP_LENGTH: ShapeParam = {
@@ -62,37 +65,43 @@ export const sweep = defineShapeKind({
   defaults: { strokeWidth: 20 },
   params: [COURSE_NODES, TIP_LENGTH, TIP_WIDTH, TAPER, ...END_PARAMS],
   ends: courseEnds(BOW),
-  outline({ marks }, { w, h, strokeWidth, params }) {
-    if (!(strokeWidth > 0)) return;
-    const course = new Course(nodesToLocal(params[NODES_KEY] as PathNodes, w, h)[0]!);
-    if (!(course.length > 0)) return;
-    const long = (params["tipLength"] as number) * strokeWidth;
-    const scale = Math.min(1, (course.length * MOST_TIP) / long);
-    const width = strokeWidth * scale;
-    const foot = course.length - long * scale;
-    const narrow = 1 - (params["taper"] as number);
-    const half = (s: number) =>
-      (width / 2) * (narrow + (1 - narrow) * Math.min(1, s / foot));
-    const body = band(course, foot, half, ((width / 2) * (1 - narrow)) / foot, width);
-    // The tip points from its foot to the end of the course.
-    const base = course.at(foot);
-    const end = course.at(course.length);
-    let ux = end.x - base.x;
-    let uy = end.y - base.y;
-    const d = Math.hypot(ux, uy);
-    if (d > course.length * 1e-6) {
-      ux /= d;
-      uy /= d;
-    } else {
-      ux = end.tx;
-      uy = end.ty;
-    }
-    const spread = ((params["tipWidth"] as number) * width) / 2;
-    const tip = [
-      { x: base.x + uy * spread, y: base.y - ux * spread },
-      { x: end.x, y: end.y },
-      { x: base.x - uy * spread, y: base.y + ux * spread },
-    ];
-    drawBand(marks, body, tip, []);
+  outline(out, shape) {
+    drawCourse(
+      () => out.marks,
+      shape,
+      (course) => arrow(course, shape),
+    );
   },
 });
+
+/** A curved arrow along a course, as areas. */
+function arrow(course: Course, { strokeWidth, params }: ShapeGeometry): Area[] {
+  const long = (params["tipLength"] as number) * strokeWidth;
+  const scale = Math.min(1, (course.length * MOST_TIP) / long);
+  const width = strokeWidth * scale;
+  const foot = course.length - long * scale;
+  const narrow = 1 - (params["taper"] as number);
+  const half = (s: number) =>
+    (width / 2) * (narrow + (1 - narrow) * Math.min(1, s / foot));
+  const body = band(course, foot, half, ((width / 2) * (1 - narrow)) / foot, width);
+  // The tip points from its foot to the end of the course.
+  const base = course.at(foot);
+  const end = course.at(course.length);
+  let ux = end.x - base.x;
+  let uy = end.y - base.y;
+  const d = Math.hypot(ux, uy);
+  if (d > course.length * 1e-6) {
+    ux /= d;
+    uy /= d;
+  } else {
+    ux = end.tx;
+    uy = end.ty;
+  }
+  const spread = ((params["tipWidth"] as number) * width) / 2;
+  const tip = [
+    { x: base.x + uy * spread, y: base.y - ux * spread },
+    { x: end.x, y: end.y },
+    { x: base.x - uy * spread, y: base.y + ux * spread },
+  ];
+  return bandAreas(body, tip, []);
+}

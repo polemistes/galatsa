@@ -127,6 +127,52 @@ function tableSteps(count: number): number {
   return Math.max(4, Math.min(32, Math.ceil(2048 / count)));
 }
 
+/**
+ * A run without the points of its straight pieces that are within `tolerance`
+ * of the line without them (Ramer, Douglas and Peucker), so that a coast of
+ * thousands of points costs no more than what can be seen of it. Points with
+ * handles are kept.
+ */
+export function simplified(run: SubPath, tolerance: number): SubPath {
+  const { points } = run;
+  const keep = new Uint8Array(points.length);
+  const bare = (i: number) => points[i]!.in === undefined && points[i]!.out === undefined;
+  let start = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    if (i > 0 && i < points.length - 1 && bare(i)) continue;
+    keep[i] = 1;
+    // Between two kept points there are only straight pieces, if any.
+    const stack: [number, number][] = [[start, i]];
+    for (let span = stack.pop(); span !== undefined; span = stack.pop()) {
+      const [a, b] = span;
+      let far = -1;
+      let most = tolerance;
+      for (let k = a + 1; k < b; k += 1) {
+        const d = distance(points[k]!, points[a]!, points[b]!);
+        if (d > most) {
+          most = d;
+          far = k;
+        }
+      }
+      if (far < 0) continue;
+      keep[far] = 1;
+      stack.push([a, far], [far, b]);
+    }
+    start = i;
+  }
+  return { ...run, points: points.filter((_, i) => keep[i] === 1) };
+}
+
+/** How far a point is from the straight line between two others. */
+function distance(p: NodeXY, a: NodeXY, b: NodeXY): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / length : 0;
+  const at = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - a.x - at * dx, p.y - a.y - at * dy);
+}
+
 /** A run of points as a line with a length, in the units of its points. */
 export class Course {
   readonly length: number;
@@ -461,8 +507,8 @@ export function band(
     before = b;
   }
   const whole = {
-    right: sidePoints(cutLoops(right, 1)),
-    left: sidePoints(cutLoops(left, -1)),
+    right: sidePoints(cutLoops(right, 1, width)),
+    left: sidePoints(cutLoops(left, -1, width)),
   };
   if (covers(whole, slices)) return whole;
   const corners = [left[0], left[left.length - 1], right[right.length - 1], right[0]].map(
@@ -484,7 +530,7 @@ function sidePoints(pieces: readonly Piece[]): NodePoint[] {
 }
 
 /** The most work (points tried times edges) the check of a band's outline is given. */
-const MOST_CHECKING = 2e6;
+const MOST_CHECKING = 5e5;
 /** How far out on each side the check looks, as a part of the band's half width. */
 const CHECKED = [0.6, 0.05];
 
@@ -585,27 +631,29 @@ function reversed(points: readonly NodePoint[]): NodePoint[] {
   }));
 }
 
+/** An area: a closed run of points, turning clockwise on screen, so that areas over each other add up in a fill. */
+export type Area = readonly NodePoint[];
+
 /**
- * Adds a band to a path as one area with what is beyond its two ends: `ahead`
+ * A band as areas, one if it can be, with what is beyond its two ends: `ahead`
  * from its left side round to its right, `behind` back from its right side to
  * its left.
  */
-export function drawBand(
-  path: Path,
+export function bandAreas(
   drawn: Band,
   ahead: readonly NodePoint[],
   behind: readonly NodePoint[],
-): void {
-  if ("parts" in drawn) {
-    for (const part of drawn.parts) drawArea(path, part);
-    const [startLeft, endLeft, endRight, startRight] = drawn.corners;
-    if (ahead.length > 0) drawArea(path, [endLeft, ...ahead, endRight]);
-    if (behind.length > 0) drawArea(path, [startRight, ...behind, startLeft]);
-    return;
+): Area[] {
+  if (!("parts" in drawn)) {
+    const { left, right } = drawn;
+    return [joined(joined(joined(left, ahead), reversed(right)), behind)];
   }
-  const { left, right } = drawn;
-  const points = joined(joined(joined(left, ahead), reversed(right)), behind);
-  traceRun(path, { closed: true, points });
+  const [startLeft, endLeft, endRight, startRight] = drawn.corners;
+  return [
+    ...drawn.parts,
+    ...(ahead.length > 0 ? [[endLeft, ...ahead, endRight]] : []),
+    ...(behind.length > 0 ? [[startRight, ...behind, startLeft]] : []),
+  ].flatMap(clockwise);
 }
 
 /** The half circle beyond an end of a band: from its left round to its right at the end, back at the start. */
@@ -636,15 +684,16 @@ export function turnOf(points: readonly NodeXY[]): number {
   return sum;
 }
 
-/**
- * Adds an area to a path, turned clockwise on screen as a band is, so that
- * areas over each other add up in the fill and never cancel out.
- */
-export function drawArea(path: Path, points: readonly NodePoint[]): void {
-  if (points.length < 3) return;
+/** Points as an area, turned clockwise on screen; none if they enclose nothing. */
+export function clockwise(points: readonly NodePoint[]): Area[] {
+  if (points.length < 3) return [];
   const turn = turnOf(points);
-  if (turn === 0) return;
-  traceRun(path, { closed: true, points: turn > 0 ? points : reversed(points) });
+  return turn === 0 ? [] : [turn > 0 ? points : reversed(points)];
+}
+
+/** Adds areas to a path. */
+export function drawAreas(path: Path, areas: readonly Area[]): void {
+  for (const points of areas) traceRun(path, { closed: true, points });
 }
 
 /** A straight line as a cubic that goes along it evenly. */
@@ -710,7 +759,12 @@ function corner(
 // ---------------------------------------------------------------------------
 
 /** How many pieces away from a stretch that runs backwards its crossing is looked for. */
-const CROSSING_REACH = 48;
+const CROSSING_REACH = 24;
+/**
+ * And how far along the side, in widths of the band: the two sides of a corner
+ * turning by 170 degrees meet some six widths from it.
+ */
+const CROSSING_WIDTHS = 8;
 /** How much longer than the straight way a loop's two sides may be. */
 const STRAIGHT = 1.25;
 
@@ -720,7 +774,7 @@ const STRAIGHT = 1.25;
  * the very start or end is left out. Where nothing crosses (the line beside the
  * turn is shorter than the band is wide), the side goes straight across.
  */
-function cutLoops(pieces: readonly Piece[], side: Side): Piece[] {
+function cutLoops(pieces: readonly Piece[], side: Side, width: number): Piece[] {
   const done: Piece[] = [];
   let k = 0;
   /** What is left of piece `k` after a cut. */
@@ -739,7 +793,7 @@ function cutLoops(pieces: readonly Piece[], side: Side): Piece[] {
       k = end + 1;
       continue;
     }
-    const cut = nearestCrossing(done, pieces, k, end, side);
+    const cut = nearestCrossing(done, pieces, k, end, side, width);
     if (cut !== null) {
       done.length = cut.a + 1;
       done[cut.a] = cutPiece(done[cut.a]!, 0, cut.ta);
@@ -769,6 +823,38 @@ interface Crossing {
   readonly tb: number;
 }
 
+/** A piece near a stretch that runs backwards, and how much there is between them. */
+interface Near {
+  readonly index: number;
+  readonly piece: Piece;
+  /** The length of the side between the piece and the stretch. */
+  readonly length: number;
+  /** How much the course turns between them. */
+  readonly turn: number;
+  /** The box around its control points: left, top, right, bottom. */
+  readonly box: readonly [number, number, number, number];
+}
+
+/** The pieces from a stretch away, as far as its crossing is looked for. */
+function near(
+  pieces: readonly Piece[],
+  first: number,
+  way: 1 | -1,
+  furthest: number,
+): Near[] {
+  const out: Near[] = [];
+  let length = 0;
+  let turn = 0;
+  for (let i = first; i >= 0 && i < pieces.length; i += way) {
+    if (out.length === CROSSING_REACH || length > furthest) break;
+    const piece = pieces[i]!;
+    out.push({ index: i, piece, length, turn, box: boxOf(piece.curve) });
+    length += sizeOf(piece.curve);
+    turn += piece.turn;
+  }
+  return out;
+}
+
 /** The crossing nearest to the stretch `from`..`to` that cuts off the loop it makes. */
 function nearestCrossing(
   done: readonly Piece[],
@@ -776,37 +862,44 @@ function nearestCrossing(
   from: number,
   to: number,
   side: Side,
+  width: number,
 ): Crossing | null {
-  const most = Math.min(CROSSING_REACH, done.length);
-  const mostAfter = Math.min(CROSSING_REACH, pieces.length - 1 - to);
+  const before = near(done, done.length - 1, -1, CROSSING_WIDTHS * width);
+  const after = near(pieces, to + 1, 1, CROSSING_WIDTHS * width);
   const at = pieces[from]!.curve[0];
   const on = pieces[to]!.curve[3];
-  for (let sum = 0; sum <= most + mostAfter - 2; sum += 1)
-    for (let i = Math.max(0, sum - mostAfter + 1); i <= Math.min(sum, most - 1); i += 1) {
-      const a = done.length - 1 - i;
-      const b = to + 1 + (sum - i);
-      const before = done[a]!;
-      const after = pieces[b]!;
-      if (after.back) continue;
-      const hit = crossing(before.curve, after.curve);
+  let own = 0;
+  for (let j = from; j <= to; j += 1) own += pieces[j]!.turn;
+  const last = before.length + after.length - 2;
+  for (let sum = 0; sum <= last; sum += 1)
+    for (
+      let i = Math.max(0, sum - after.length + 1);
+      i <= Math.min(sum, before.length - 1);
+      i += 1
+    ) {
+      const a = before[i]!;
+      const b = after[sum - i]!;
+      if (b.piece.back || !boxesMeet(a.box, b.box)) continue;
+      const hit = crossing(a.piece.curve, b.piece.curve);
       if (hit === null) continue;
       // The course between the cuts turns towards this side, by less than half
       // a turn. A line that goes round and crosses itself turns by more.
-      let turn =
-        turnBetween(before.curve, hit.ta, 1) + turnBetween(after.curve, 0, hit.tb);
-      for (let j = a + 1; j < done.length; j += 1) turn += done[j]!.turn;
-      for (let j = from; j < b; j += 1) turn += pieces[j]!.turn;
-      if (turn * side <= 0 || turn * side >= Math.PI) continue;
+      const turn =
+        (own +
+          a.turn +
+          turnBetween(a.piece.curve, hit.ta, 1) +
+          b.turn +
+          turnBetween(b.piece.curve, 0, hit.tb)) *
+        side;
+      if (turn <= 0 || turn >= Math.PI) continue;
       // And what is cut off goes nearly straight to the turn and back: not a
       // way round through other turns.
-      const x = cubicAt(before.curve, hit.ta);
-      let there = sizeOf(cutPiece(before, hit.ta, 1).curve);
-      for (let j = a + 1; j < done.length; j += 1) there += sizeOf(done[j]!.curve);
-      let back = sizeOf(cutPiece(after, 0, hit.tb).curve);
-      for (let j = to + 1; j < b; j += 1) back += sizeOf(pieces[j]!.curve);
+      const x = cubicAt(a.piece.curve, hit.ta);
+      const there = a.length + sizeOf(part(a.piece.curve, hit.ta, 1));
+      const back = b.length + sizeOf(part(b.piece.curve, 0, hit.tb));
       if (there > STRAIGHT * Math.hypot(x.x - at.x, x.y - at.y)) continue;
       if (back > STRAIGHT * Math.hypot(x.x - on.x, x.y - on.y)) continue;
-      return { a, ta: hit.ta, b, tb: hit.tb };
+      return { a: a.index, ta: hit.ta, b: b.index, tb: hit.tb };
     }
   return null;
 }
@@ -845,7 +938,6 @@ const cutPiece = (piece: Piece, t0: number, t1: number): Piece => ({
 
 /** Where two curves cross, looked for between chords of both and then made exact. */
 function crossing(a: Cubic, b: Cubic): { ta: number; tb: number } | null {
-  if (!boxesMeet(a, b)) return null;
   const CHORDS = 6;
   const chords = (c: Cubic) =>
     Array.from({ length: CHORDS + 1 }, (_, i) => cubicAt(c, i / CHORDS));
@@ -862,16 +954,17 @@ function crossing(a: Cubic, b: Cubic): { ta: number; tb: number } | null {
   return null;
 }
 
-function boxesMeet(a: Cubic, b: Cubic): boolean {
-  for (const k of ["x", "y"] as const) {
-    const aLow = Math.min(a[0][k], a[1][k], a[2][k], a[3][k]);
-    const aHigh = Math.max(a[0][k], a[1][k], a[2][k], a[3][k]);
-    const bLow = Math.min(b[0][k], b[1][k], b[2][k], b[3][k]);
-    const bHigh = Math.max(b[0][k], b[1][k], b[2][k], b[3][k]);
-    if (aHigh < bLow || bHigh < aLow) return false;
-  }
-  return true;
+function boxOf([a, b, c, d]: Cubic): Near["box"] {
+  return [
+    Math.min(a.x, b.x, c.x, d.x),
+    Math.min(a.y, b.y, c.y, d.y),
+    Math.max(a.x, b.x, c.x, d.x),
+    Math.max(a.y, b.y, c.y, d.y),
+  ];
 }
+
+const boxesMeet = (a: Near["box"], b: Near["box"]): boolean =>
+  a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 function chordsCross(
   a: NodeXY,
