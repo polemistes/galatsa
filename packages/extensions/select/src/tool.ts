@@ -47,6 +47,7 @@ import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
 import {
   elementHandles,
+  fillPreview,
   LockedError,
   planScale,
   type ElementHandles,
@@ -55,6 +56,7 @@ import {
   isBackground,
   type DrawContext,
   type ElementPlacement,
+  type ElementPreview,
   type Gesture,
   type PreviewChanges,
   type SceneQuery,
@@ -1039,7 +1041,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
 
   /** The preview of a resize: the corner in the element's own parent space. */
   const resizePreview = (args: ResizeResult): PreviewChanges => {
-    const changes: Record<ElementId, { x: number; y: number; w?: number; h?: number }> = {
+    const changes: { [id: ElementId]: ElementPreview } = {
       [args.id]: { x: args.px, y: args.py, w: args.w, h: args.h },
     };
     // What is in a frame stays where it is on the canvas when the frame's
@@ -1054,6 +1056,12 @@ export function startSelectTool(session: ToolSession): ToolHandler {
           const at = r.localPosition(child);
           changes[child] = { x: at.x - dx, y: at.y - dy };
         }
+      // What fills the frame (a map) has all of it meanwhile too (docs/adr/0074).
+      const env = { doc: session.environment().doc, extensions: session.extensions };
+      Object.assign(
+        changes,
+        fillPreview(env, args.id, { w: args.w, h: args.h }, { x: dx, y: dy }),
+      );
     }
     return changes;
   };

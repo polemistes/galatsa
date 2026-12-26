@@ -6,7 +6,8 @@
 // editing entry. See docs/adr/0005-extension-interface.md, section 3.
 
 import type { AssetId, ElementData, ElementId, Json, Point, Rect } from "@galatsa/core";
-import type { DrawContext } from "./draw.ts";
+import type { MessageValues } from "@galatsa/i18n";
+import type { AssetDecoder, DecodedAsset, DrawContext } from "./draw.ts";
 import type { Label } from "./ids.ts";
 
 /**
@@ -155,8 +156,23 @@ export interface ElementTypeView<M> {
    * canvas: a player keeps the text of the slide shown in the page for
    * screen readers (docs/adr/0004, "Accessibility"). Paragraphs are separated
    * by "\n". Default: the element shows no text. Since 1.18.
+   *
+   * Since 2.5 with what else there is to know, for an element whose words are
+   * not in its data: a map says its name and the places on it
+   * (docs/adr/0074-inserting-a-map.md). It is asked again when an asset it
+   * asked for has been read.
    */
-  text?(model: M): string;
+  text?(model: M, about?: TextAbout): string;
+}
+
+/** Since 2.5. What `ElementTypeView.text` may ask. */
+export interface TextAbout {
+  /** The element's name, else that of the nearest frame round it with one; "" where there is none. */
+  readonly name: string;
+  /** As `DrawContext.decoded`. */
+  decoded<T>(asset: AssetId, decoder: AssetDecoder<T>): DecodedAsset<T>;
+  /** A message in the viewer's language. */
+  t(label: Label, values?: MessageValues): string;
 }
 
 /** An element type view of any model, as the host stores it. */

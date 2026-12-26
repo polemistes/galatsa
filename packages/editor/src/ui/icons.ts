@@ -39,6 +39,10 @@ export const ICONS: { readonly [name: string]: string } = {
   crop: "M6 2v16h16M2 6h16v16",
   table: "M3 5h18v14H3ZM3 10h18M3 15h18M9 5v14M15 5v14",
   chart: "M3 3v18h18M7 17v-5M12 17V7M17 17v-8",
+  // A folded map, and a place in a frame: what the map shows (docs/adr/0074).
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15",
+  "map-view":
+    "M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M12 17.5s4-4 4-7a4 4 0 0 0-8 0c0 3 4 7 4 7ZM12 10v.5",
   image:
     "M3 5h18v14H3ZM3 16l5-5 5 5M12 15l3-3 6 6M17 8.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0",
   frame: "M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M8 8h8v8H8Z",

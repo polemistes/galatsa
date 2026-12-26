@@ -29,6 +29,21 @@ import {
 import type { CutRecognition, CutSource } from "../cut.ts";
 import type { LayerRequest, MapSource, SourceItem } from "./source.ts";
 
+/** A data file that is not to be had: there is no network, and it is not kept. */
+export class MissingFile extends Error {}
+
+/** Reads a data file in a page or a worker. */
+export async function readFile(file: URL): Promise<Uint8Array> {
+  let response: Response;
+  try {
+    response = await fetch(file);
+  } catch (error) {
+    throw new MissingFile(`${file.href}: ${String(error)}`);
+  }
+  if (!response.ok) throw new MissingFile(`${file.href}: ${response.status}`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
 /**
  * Views up to this many radii of the globe wide (6 400 km) are made of the
  * finest data. The next level is as fine as a screen shows of a continent, but
@@ -75,7 +90,7 @@ export class WorldSource implements MapSource {
   readonly #read: (file: URL) => Promise<Uint8Array>;
   readonly #opened = new Map<string, Promise<unknown>>();
 
-  /** `read` gives the bytes of a data file. */
+  /** `read` gives the bytes of a data file; with MissingFile where it is not to be had. */
   constructor(read: (file: URL) => Promise<Uint8Array>) {
     this.#read = read;
   }
@@ -90,19 +105,59 @@ export class WorldSource implements MapSource {
     }));
   }
 
+  /** The names there are to search in: all, or those of the coarser levels. */
+  async names(): Promise<readonly MapNames[]> {
+    const own = await this.#open(namesFile("50m"), openNames);
+    try {
+      return [own, await this.#open(namesFile("10m"), openNames)];
+    } catch (error) {
+      if (!(error instanceof MissingFile)) throw error;
+      return [own];
+    }
+  }
+
   async layers(
     request: LayerRequest,
   ): Promise<ReadonlyMap<string, readonly SourceItem[]>> {
-    const { box, width, rank, languages } = request;
-    const level: MapLevel = width <= FINEST_WIDTH ? "10m" : "50m";
+    return (await this.found(request)).layers;
+  }
+
+  /** The layers, and whether they are coarser than they should be, for want of files. */
+  async found(request: LayerRequest): Promise<{
+    readonly layers: ReadonlyMap<string, readonly SourceItem[]>;
+    readonly coarser: boolean;
+  }> {
+    const level = request.level ?? (request.width <= FINEST_WIDTH ? "10m" : "50m");
+    try {
+      return { layers: await this.#layers(request, level), coarser: false };
+    } catch (error) {
+      // Without a network the web edition has the finest level only where it
+      // was used before; the next one is always there (docs/adr/0074).
+      if (!(error instanceof MissingFile) || level !== "10m") throw error;
+      return { layers: await this.#layers(request, "50m"), coarser: true };
+    }
+  }
+
+  async #layers(
+    { box, rank, languages }: LayerRequest,
+    level: MapLevel,
+  ): Promise<ReadonlyMap<string, readonly SourceItem[]>> {
+    // The coarsest level does not have every layer.
+    const there = PLAIN.filter((layer) => layerFile(layer, level) !== undefined);
     const [land, provinces, names, ...plain] = await Promise.all([
       this.#layer("land", level),
-      this.#layer("provinces", level),
+      layerFile("provinces", level) === undefined
+        ? undefined
+        : this.#layer("provinces", level),
       this.#names(level, languages),
-      ...PLAIN.map((layer) => this.#layer(layer, level)),
+      ...there.map((layer) => this.#layer(layer, level)),
     ]);
     const named = (id: string | undefined): Pick<SourceItem, "id" | "names"> =>
-      id === undefined ? {} : { id, names: namesOf(id, names, languages) };
+      id === undefined
+        ? {}
+        : languages.length === 0
+          ? { id }
+          : { id, names: namesOf(id, names, languages) };
     const itemOf = (layer: MapLayer, item: MapItem): SourceItem => ({
       ...named(item.id),
       ...(item.class === layer.layer ? {} : { class: item.class }),
@@ -146,7 +201,8 @@ export class WorldSource implements MapSource {
         geometry: null,
       });
     }
-    for (const item of provinces.inside(box)) put("provinces", itemOf(provinces, item));
+    if (provinces !== undefined)
+      for (const item of provinces.inside(box)) put("provinces", itemOf(provinces, item));
     for (const layer of plain)
       for (const item of layer.inside(box))
         if (item.rank <= rank)
@@ -178,6 +234,7 @@ export class WorldSource implements MapSource {
   }
 
   async #names(level: MapLevel, languages: readonly string[]): Promise<Names> {
+    if (languages.length === 0) return { names: [], languages: [] };
     const parts = level === "10m" ? (["50m", "10m"] as const) : (["50m"] as const);
     const others = languages.some((language) => !OWN_LANGUAGES.includes(language));
     const [names, more] = await Promise.all([

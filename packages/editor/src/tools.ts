@@ -22,6 +22,7 @@ import type {
   ToolKeyEvent,
   ToolPointerEvent,
   ToolSession,
+  ToolViewMove,
 } from "@galatsa/extension-api/editing";
 import { servicesFor } from "@galatsa/extension-api/editing";
 
@@ -220,6 +221,21 @@ export class ToolController {
   /** Something else took the user's attention: the tool hides what is shown until the next press. */
   dismiss(): void {
     this.#call("dismiss", (h) => h.dismiss?.());
+  }
+
+  /** Whether the tool took a move of the view (`ToolHandler.moveView`). */
+  moveView(move: ToolViewMove): boolean {
+    return this.#call("moveView", (h) => h.moveView?.(move)) === true;
+  }
+
+  /** Whether the tool wants to be asked about moves of the view. */
+  movesView(): boolean {
+    return typeof this.#active?.handler.moveView === "function";
+  }
+
+  /** What the tool holds back is written now (`ToolHandler.settle`). */
+  settle(): void {
+    this.#call("settle", (h) => h.settle?.());
   }
 
   /** True if the tool used the key. */

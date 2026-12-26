@@ -137,7 +137,7 @@ export function searchEntries(editor: Editor): SearchEntry[] {
     });
   }
   if (!editing)
-    for (const tool of editor.tools.available())
+    for (const tool of editor.tools.available().filter((t) => !t.definition.unlisted))
       out.push({
         kind: "tool",
         id: tool.id,

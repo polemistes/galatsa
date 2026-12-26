@@ -40,9 +40,11 @@ import {
   defineCommand,
   defineEditExtension,
   defineViewExtension,
+  frameFillers,
   isBackground,
   type CommandContext,
   type EditExtension,
+  type ExtensionLookup,
 } from "@galatsa/extension-api/editing";
 import {
   Resolver,
@@ -127,13 +129,23 @@ export interface BackgroundElement {
 /**
  * The elements marked as a background that are seen (not deleted or
  * otherwise gone), back to front within each container, in the order of the
- * document's tree.
+ * document's tree. Not what fills its frame (a map, `fillsFrame`): that is
+ * what the frame shows, and is changed and deleted with it
+ * (docs/adr/0074-inserting-a-map.md).
  */
 export function backgroundElements(
-  ctx: Pick<CommandContext, "doc">,
-  r: Resolver = new Resolver(yLookup(ctx.doc)),
+  editor: { readonly doc: Y.Doc; readonly host: ExtensionLookup },
+  r: Resolver = new Resolver(yLookup(editor.doc)),
 ): BackgroundElement[] {
+  const ctx = { doc: editor.doc, extensions: editor.host };
   const out: BackgroundElement[] = [];
+  const filling = new Set<ElementId>();
+  const fillsFrame = (id: ElementId): boolean => {
+    const frame = r.parentOf(id);
+    if (frame === null) return false;
+    for (const filler of frameFillers(ctx, frame, r)) filling.add(filler.id);
+    return filling.has(id);
+  };
   const nameOf = (id: ElementId): string => {
     const value: unknown = roots(ctx.doc).elements.get(id)?.get("name");
     return typeof value === "string" ? value : "";
@@ -151,7 +163,7 @@ export function backgroundElements(
       const gone = r.isGone(id);
       const e = r.get(id);
       if (e === undefined) continue;
-      if (!gone && isBackground(ctx, id)) {
+      if (!gone && isBackground(ctx, id) && !fillsFrame(id)) {
         const frame = frameOf(id);
         out.push({
           id,

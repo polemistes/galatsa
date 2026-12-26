@@ -312,7 +312,13 @@ export function mountEditor(
           { x: e.clientX - rect.left, y: e.clientY - rect.top },
           action.factor,
         );
-      } else if (action.kind === "pan") editor.pan(action.dx, action.dy);
+      } else if (action.kind === "pan") {
+        const rect = surface.getBoundingClientRect();
+        editor.pan(action.dx, action.dy, {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        });
+      }
     },
     { passive: false },
   );

@@ -380,6 +380,11 @@ await check("pdf", (data) =>
   plain("pdf", data),
 );
 
+await check("map", (data) =>
+  // A map from the map data that comes with the app (docs/adr/0074).
+  plain("map", data),
+);
+
 await check("pptx", (data) =>
   // A PowerPoint file's slides read in the app's web view (docs/adr/0055).
   plain("pptx", data),

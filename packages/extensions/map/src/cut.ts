@@ -564,6 +564,24 @@ export async function readCut(bytes: Uint8Array): Promise<MapCut | null> {
   }
 }
 
+/**
+ * A cut as it is drawn from, of a header and arcs that were just made and
+ * never written: a draft (drafts.ts). Null when they do not fit together.
+ */
+export function cutOf(header: CutHeader, arcs: Arcs): MapCut | null {
+  const layers = new Map<string, CutItem[]>();
+  for (const [name, list] of Object.entries(header.layers)) {
+    const items: CutItem[] = [];
+    for (const raw of list) {
+      const item = readItem(raw, arcs);
+      if (item === undefined) return null;
+      if (item !== null) items.push(item);
+    }
+    layers.set(name, items);
+  }
+  return { ...header, layers, arcs, bytes: 24 * arcs.size };
+}
+
 /** Reads a cut for `DrawContext.decoded`. */
 export const cutDecoder: AssetDecoder<MapCut> = {
   decode: readCut,

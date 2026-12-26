@@ -188,6 +188,14 @@ export interface ExportHost {
   viewport(): Rect;
   /** Shows a message to the user, as the editor's notice. */
   notify(message: string, values?: MessageValues): void;
+  /**
+   * Resolves when what the program makes in the background is done (a map's
+   * data, docs/adr/0074-inserting-a-map.md); an export waits for it for as
+   * long as it takes, or until it is cancelled. Default: at once.
+   */
+  settled?(cancellation: Cancellation): Promise<void>;
+  /** The document as it is shown, with what was made and is not written. */
+  shown?(snapshot: DocumentSnapshot): DocumentSnapshot;
   /** Default `pickFileToSave`. */
   readonly pickTarget?: ExportTargetPicker;
   /**
@@ -695,19 +703,32 @@ export class ExportController {
       return false;
     }
     const definition = exporter.definition;
+    const abort = new AbortController();
+    this.#abort = abort;
+    const cancellation = signalCancellation(abort.signal);
+    this.#lastProgress = -1;
+    this.#set({ phase: "running", progress: undefined, problem: null, notices: [] });
+    try {
+      await this.#host.settled?.(cancellation);
+      if (abort.signal.aborted) throw new CancelledError();
+    } catch {
+      // Cancelled while waiting: nothing was written.
+      if (this.#abort === abort) this.#abort = null;
+      if (this.isOpen) this.#set({ phase: "choosing", progress: undefined });
+      return false;
+    }
+    const now = toSnapshot(this.#host.doc);
     const input = prepareSnapshotExport(
-      toSnapshot(this.#host.doc),
+      this.#host.shown?.(now) ?? now,
       this.#host.assets() ?? { get: () => Promise.resolve(undefined) },
       {},
     );
     const scope = this.#scope(choice, input.snapshot);
     if (scope === null) {
-      this.#set({ problem: { message: EXPORT_MESSAGES.gone } });
+      this.#abort = null;
+      this.#set({ phase: "choosing", problem: { message: EXPORT_MESSAGES.gone } });
       return false;
     }
-    const abort = new AbortController();
-    this.#abort = abort;
-    const cancellation = signalCancellation(abort.signal);
     const mediaType = definition.fileType.mediaTypes[0] ?? "application/octet-stream";
     const collector = new BlobCollector(mediaType);
     // An exporter of several files writes each through `file`.
@@ -744,8 +765,6 @@ export class ExportController {
           cancellation,
           ...this.#renderOptions,
         });
-    this.#lastProgress = -1;
-    this.#set({ phase: "running", progress: undefined, problem: null, notices: [] });
     let notices: readonly Notice[];
     try {
       const result = await definition.write(

@@ -18,7 +18,11 @@ function pngSize(bytes: Buffer): string {
 
 describe("the service worker's code", () => {
   it("is a classic script that starts the worker with the files and the version", async () => {
-    const code = await workerCode({ version: "abc", files: ["index.html", "a.js"] });
+    const code = await workerCode({
+      version: "abc",
+      files: ["index.html", "a.js"],
+      whenUsed: [],
+    });
     expect(() => new Script(code)).not.toThrow();
     expect(code).not.toMatch(/^\s*(import|export)\b/m);
     const listeners: string[] = [];

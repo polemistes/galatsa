@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// For tests of maps in the whole program in Node (apps/web): a maker of maps
+// without a worker, from a small world drawn by hand, and the state of the tool
+// that chooses a view. Not part of the program.
+
+import { PlaceSearch } from "./view-panel.ts";
+import { chooserOf } from "./chooser.ts";
+import type { MadeCut } from "./make/client.ts";
+import { makeCut } from "./make/cut.ts";
+import { projectionOf } from "./make/project.ts";
+import type { FoundPlace } from "./make/search.ts";
+import type { MapView } from "./model.ts";
+import { TEST_SOURCE } from "./test-world.ts";
+import { equip, pageKit, type Maker } from "./workshop.ts";
+
+export { chooserOf, pageKit, PlaceSearch };
+export type { FoundPlace };
+
+/** A maker the tests hold back, and look into. */
+export interface TestMaker extends Maker {
+  /** How many cuts it was asked for. */
+  asked: number;
+  /** While true it answers nothing, as a worker that hangs. */
+  isHung: boolean;
+  /** What a search finds, after `searchTakes` turns of the event loop. */
+  places: readonly FoundPlace[];
+  searchTakes: number;
+}
+
+/** Reads a file in Node. Its module by a name that is not written out: the web app's types have no Node. */
+async function fromDisk(file: URL): Promise<Uint8Array> {
+  const module = "node:fs/promises";
+  const { readFile } = (await import(/* @vite-ignore */ module)) as {
+    readFile(file: URL): Promise<Uint8Array>;
+  };
+  return new Uint8Array(await readFile(file));
+}
+
+/** Puts a maker for tests in the place of the worker, and reads the map data from the disk. */
+export function equipForTests(): TestMaker {
+  const maker: TestMaker = {
+    asked: 0,
+    isHung: false,
+    places: [],
+    searchTakes: 0,
+    async make(request, signal): Promise<MadeCut> {
+      maker.asked++;
+      if (maker.isHung)
+        await new Promise((_, reject) =>
+          signal?.addEventListener("abort", () => reject(new Error("Stopped"))),
+        );
+      return { bytes: await makeCut(request, TEST_SOURCE, signal), coarser: false };
+    },
+    async search() {
+      const { places } = maker;
+      for (let i = 0; i < maker.searchTakes; i++)
+        await new Promise((resolve) => setTimeout(resolve));
+      return places;
+    },
+  };
+  equip({ maker, read: fromDisk });
+  return maker;
+}
+
+/** Where a place is on a map `w` by `h` that shows `view`, from its top left corner. */
+export function placeOnMap(
+  view: MapView,
+  { w, h }: { readonly w: number; readonly h: number },
+  place: readonly [longitude: number, latitude: number],
+): readonly [x: number, y: number] {
+  const [x, y] = projectionOf(view, h / w, Infinity)([...place])!;
+  return [x * w, y * w];
+}

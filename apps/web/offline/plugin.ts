@@ -19,7 +19,12 @@ import { join } from "node:path";
 import { transformWithOxc, type HtmlTagDescriptor, type Plugin } from "vite";
 import en from "../src/messages/en.ts";
 import nb from "../src/messages/nb.ts";
-import { precacheFiles, precacheVersion, type BundleItem } from "./precache.ts";
+import {
+  filesKeptWhenUsed,
+  precacheFiles,
+  precacheVersion,
+  type BundleItem,
+} from "./precache.ts";
 
 const APP_DIR = join(import.meta.dirname, "..");
 const ICON_DIR = join(APP_DIR, "icons");
@@ -109,6 +114,7 @@ function headTags(): HtmlTagDescriptor[] {
 export async function workerCode(precache: {
   version: string;
   files: readonly string[];
+  whenUsed: readonly string[];
 }): Promise<string> {
   const source = readFileSync(WORKER_SOURCE, "utf8");
   const { code } = await transformWithOxc(source, WORKER_SOURCE, { lang: "ts" });
@@ -186,7 +192,7 @@ export function offline(options: { leaveOut: (moduleId: string) => boolean }): P
         this.emitFile({
           type: "asset",
           fileName: WORKER_FILE,
-          source: await workerCode({ version, files }),
+          source: await workerCode({ version, files, whenUsed: filesKeptWhenUsed(all) }),
         });
       },
     },

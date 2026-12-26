@@ -34,6 +34,9 @@
 //   their pages: pdf.js's worker and the files it reads run under the app's
 //   rules (a print colour on each page makes it read a colour profile),
 //   and the page may compile WebAssembly, which pdf.js decodes with.
+// - map: a map made as the user makes one, with the name of a place and Enter
+//   (docs/adr/0074): the worker and the map data that come with the app are
+//   found under its rules, and it is made without any network.
 // - pptx: a PowerPoint file of two slides imported (docs/adr/0055) is two
 //   frames with their titles and a path through them with the notes: the
 //   reader, loaded on first use, runs under the app's rules.
@@ -608,6 +611,41 @@ async function pdf(app: EditorApp): Promise<Record<string, unknown>> {
     notice: editor.notice?.message ?? null,
     ms: Math.round(performance.now() - began),
     wasm,
+  };
+}
+
+/** The map tool, "Kaukasus" and Enter give a map with its data; how long each part took. */
+async function map(app: EditorApp): Promise<Record<string, unknown>> {
+  if (app.state.editor === null) await app.newPresentation();
+  const editor = await until(() => app.state.editor);
+  const began = performance.now();
+  editor.tools.select("galatsa.map/new-map");
+  const field = await until(() =>
+    document.querySelector<HTMLInputElement>('.view-panel input[role="combobox"]'),
+  );
+  field.value = "Kaukasus";
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  const found = await until(() =>
+    [...editor.live.ids()].find(
+      (id) => !editor.live.isGone(id) && editor.live.get(id)?.type === "galatsa.map/map",
+    ),
+  );
+  const there = performance.now() - began;
+  const stored = () =>
+    editor.scene.stored(found)!.data as unknown as {
+      view: { id: string };
+      cut: { for: string; asset: string } | null;
+    };
+  await until(() => (stored().cut?.for === stored().view.id ? true : null));
+  const { asset } = stored().cut!;
+  const info = roots(editor.doc).assets.get(asset) as { byteLength?: number } | undefined;
+  return {
+    ok: (info?.byteLength ?? 0) > 10_000 && editor.notice === null,
+    bytes: info?.byteLength ?? null,
+    notice: editor.notice?.message ?? null,
+    thereMs: Math.round(there),
+    doneMs: Math.round(performance.now() - began),
   };
 }
 
@@ -1313,6 +1351,9 @@ export async function runCheck(app: EditorApp, check: string): Promise<void> {
         return;
       case "pdf":
         await report(await pdf(app));
+        return;
+      case "map":
+        await report(await map(app));
         return;
       case "pptx":
         await report(await pptx(app));

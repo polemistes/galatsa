@@ -1,38 +1,278 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The map's commands (docs/adr/0073-the-map-element.md). `insert` puts a map
-// with its data in the document. `make` makes the data for a view first, as work
-// the editor's imports run (with progress and a way to cancel), since that takes
-// a moment, and then runs `insert`. No part of the interface runs either yet.
+// The map's commands. The user's (docs/adr/0074-inserting-a-map.md): `new`
+// makes a map, a frame with the map as what it shows; `set-view` says what a
+// map shows; `change-view` opens the tool to choose it with. The map's data is
+// not in any of them: the editor has it made when it is wanted (derive.ts).
+//
+// Two building blocks for tests and for what makes maps with their data at
+// hand (docs/adr/0073-the-map-element.md): `insert` puts a map with its data in
+// the document, without a frame, and `make` makes the data first, as work the
+// editor's imports run.
 
 import {
   ASSET_ID_PATTERN,
+  FRAME_TYPE,
+  Resolver,
   type AssetId,
   type AssetInfo,
   type ElementData,
   type ElementId,
 } from "@galatsa/core";
-import { addAsset } from "@galatsa/core/ydoc";
+import { addAsset, renameElement, setData, yLookup } from "@galatsa/core/ydoc";
 import {
+  BACKGROUND_SLOT,
   defineCommand,
+  frameFillers,
   insertElement,
+  readData,
   throwIfCancelled,
+  updateElementData,
+  type CommandContext,
+  type EditorServices,
 } from "@galatsa/extension-api/editing";
-import { CutMaker } from "./make/client.ts";
+import { BASICS, canTarget, elementName } from "@galatsa/extension-basics";
+import type * as Y from "yjs";
+import { cutLanguages, signalOf } from "./derive.ts";
+import en from "./messages/en.ts";
+import nb from "./messages/nb.ts";
 import {
   CUT_MEDIA_TYPE,
   MAP_EXTENSION,
   MAP_TYPE,
   isRecognition,
   isView,
+  readMap,
+  type MapModel,
   type MapView,
 } from "./model.ts";
+import { newMapData } from "./new-map.ts";
 import { mapLabel } from "./view.ts";
+import { mapMaker } from "./workshop.ts";
 
 export const MAP_COMMANDS = {
+  new: `${MAP_EXTENSION}/new`,
+  setView: `${MAP_EXTENSION}/set-view`,
+  changeView: `${MAP_EXTENSION}/change-view`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;
+
+/** In the toolbar's Insert menu: draws the frame of a new map, or finds the place it shows. */
+export const NEW_MAP_TOOL = `${MAP_EXTENSION}/new-map`;
+/** Chooses what the selected map shows. */
+export const VIEW_TOOL = `${MAP_EXTENSION}/view`;
+
+/** The longest name a map's frame is given from a place. */
+const LONGEST_NAME = 200;
+
+// ---------------------------------------------------------------------------
+// Finding a map
+// ---------------------------------------------------------------------------
+
+/** A map, and the frame it fills, if it does. */
+export interface FoundMap {
+  readonly id: ElementId;
+  readonly frame: ElementId | null;
+}
+
+/**
+ * The map that what is selected stands for: the frame it fills, or the map
+ * itself where it has no frame. Null for anything else.
+ */
+export function mapOf(
+  env: Pick<CommandContext, "doc" | "extensions">,
+  ids: unknown,
+): FoundMap | null {
+  if (!Array.isArray(ids) || ids.length !== 1 || typeof ids[0] !== "string") return null;
+  const id: ElementId = ids[0];
+  const r = new Resolver(yLookup(env.doc));
+  const type = r.get(id)?.type;
+  if (type === undefined || r.isGone(id)) return null;
+  if (type === MAP_TYPE) {
+    const parent = r.parentOf(id);
+    const fills =
+      parent !== null && frameFillers(env, parent, r).some((filler) => filler.id === id);
+    return { id, frame: fills ? parent : null };
+  }
+  if (type !== FRAME_TYPE) return null;
+  const map = frameFillers(env, id, r).find((filler) => filler.type.id === MAP_TYPE);
+  return map === undefined ? null : { id: map.id, frame: id };
+}
+
+/** A map's model as the document has it. */
+export function modelOf(env: Pick<CommandContext, "doc">, id: ElementId): MapModel {
+  return readMap(readData(env, id), () => {});
+}
+
+function idsOf(args: unknown): unknown {
+  return args !== null && typeof args === "object" ? (args as { ids?: unknown }).ids : [];
+}
+
+/** Whether the user may change what a map shows. */
+function changeable(ctx: CommandContext, id: ElementId): boolean {
+  const r = new Resolver(yLookup(ctx.doc));
+  return r.get(id)?.type === MAP_TYPE && canTarget(ctx, r, id);
+}
+
+// ---------------------------------------------------------------------------
+// The user's commands
+// ---------------------------------------------------------------------------
+
+export interface NewMapArgs {
+  readonly view: MapView;
+  /** The frame, in the space of `parent`. */
+  readonly rect: {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  };
+  readonly parent?: ElementId | null;
+  /** The place the map shows: the frame's name. Default: "Map". */
+  readonly place?: string;
+}
+
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+function isNew(args: unknown): args is NewMapArgs {
+  if (args === null || typeof args !== "object") return false;
+  const { view, rect } = args as Partial<NewMapArgs>;
+  return (
+    isView(view) &&
+    rect !== null &&
+    typeof rect === "object" &&
+    [rect.x, rect.y, rect.w, rect.h].every(finite) &&
+    rect.w > 0 &&
+    rect.h > 0
+  );
+}
+
+/** The names frames got here from a place, since the document was opened. */
+const givenNames = new WeakMap<Y.Doc, Map<ElementId, string>>();
+
+/** Names a map's frame after a place. */
+function giveName(doc: Y.Doc, frame: ElementId, place: string): void {
+  const name = place.slice(0, LONGEST_NAME);
+  renameElement(doc, frame, name);
+  const given = givenNames.get(doc) ?? new Map<ElementId, string>();
+  givenNames.set(doc, given.set(frame, name));
+}
+
+/** Whether nobody has named a map's frame: it has the name a new one gets, or one it got here. */
+function isUnnamed(doc: Y.Doc, frame: ElementId): boolean {
+  const name = elementName(doc, frame);
+  return (
+    name === "" ||
+    name === nb.name ||
+    name === en.name ||
+    name === givenNames.get(doc)?.get(frame)
+  );
+}
+
+const plainName = (services: EditorServices): string =>
+  services.language.t(mapLabel("name"));
+
+const newMap = defineCommand<
+  unknown,
+  { readonly frame: ElementId; readonly map: ElementId }
+>({
+  name: "new",
+  label: mapLabel("insert"),
+  undoLabel: mapLabel("insert.step"),
+  quick: true,
+  enabled: (_ctx, args) => isNew(args),
+  execute(ctx, args) {
+    const { view, rect, parent, place } = args as NewMapArgs;
+    const { services } = ctx;
+    const frame = ctx.run<ElementId>(BASICS.frame, {
+      rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
+      parent: parent ?? null,
+    });
+    // What lies on the map is cut off at its edge, as the map is.
+    setData(ctx.doc, frame, "clip", true);
+    if (place === undefined) renameElement(ctx.doc, frame, plainName(services));
+    else giveName(ctx.doc, frame, place);
+    const map = insertElement(ctx, {
+      type: MAP_TYPE,
+      parent: frame,
+      x: 0,
+      y: 0,
+      size: { w: rect.w, h: rect.h },
+      ext: { [BACKGROUND_SLOT]: true },
+      data: newMapData({ view, cut: null, language: services.language.locale() }),
+    });
+    services.selection.set([frame]);
+    return { frame, map };
+  },
+});
+
+export interface SetViewArgs {
+  readonly id: ElementId;
+  readonly view: MapView;
+  /** The place that was looked for: names the frame, unless it has a name. */
+  readonly place?: string;
+}
+
+/** Whether two views show the same, whatever their ids. */
+export function sameView(a: MapView, b: MapView): boolean {
+  const flat = ({ id: _, ...view }: MapView): string =>
+    JSON.stringify(Object.entries(view).sort(([x], [y]) => (x < y ? -1 : 1)));
+  return flat(a) === flat(b);
+}
+
+function readSetView(ctx: CommandContext, args: unknown): SetViewArgs | undefined {
+  if (args === null || typeof args !== "object") return undefined;
+  const { id, view, place } = args as Partial<SetViewArgs>;
+  if (typeof id !== "string" || !isView(view) || !changeable(ctx, id)) return undefined;
+  if (place !== undefined && typeof place !== "string") return undefined;
+  if (sameView(view, modelOf(ctx, id).view)) return undefined;
+  return { id, view, ...(place === undefined ? {} : { place }) };
+}
+
+const setView = defineCommand<unknown, void>({
+  name: "set-view",
+  label: mapLabel("change-view"),
+  undoLabel: mapLabel("change-view.step"),
+  quick: true,
+  enabled: (ctx, args) => readSetView(ctx, args) !== undefined,
+  execute(ctx, args) {
+    const read = readSetView(ctx, args);
+    if (read === undefined) throw new Error("Not a view of a map that can be changed");
+    const { id, view, place } = read;
+    updateElementData(ctx, id, { view } as unknown as ElementData);
+    const frame = mapOf(ctx, [id])?.frame ?? null;
+    if (place !== undefined && frame !== null && isUnnamed(ctx.doc, frame))
+      giveName(ctx.doc, frame, place);
+  },
+});
+
+const changeView = defineCommand<unknown, boolean>({
+  name: "change-view",
+  label: mapLabel("change-view"),
+  icon: "map-view",
+  quick: true,
+  // Choosing changes nothing by itself: `set-view` does when the user is done.
+  undoable: false,
+  selectionToolbar: {},
+  selectionMenu: { group: "map" },
+  visible: (ctx) => mapOf(ctx, ctx.services.selection.get()) !== null,
+  enabled(ctx, args) {
+    const found = mapOf(ctx, idsOf(args));
+    return found !== null && changeable(ctx, found.id);
+  },
+  execute(ctx, args) {
+    const found = mapOf(ctx, idsOf(args));
+    if (found === null) return false;
+    ctx.services.selection.set([found.frame ?? found.id]);
+    return ctx.services.tools.pick(VIEW_TOOL);
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Building blocks
+// ---------------------------------------------------------------------------
 
 export interface InsertMapArgs {
   readonly view: MapView;
@@ -54,39 +294,6 @@ export interface InsertMapArgs {
 /** What `make` gets: as `insert`, without the cut it makes. */
 export type MakeMapArgs = Omit<InsertMapArgs, "cut">;
 
-/** The languages a cut's names are kept in, beside the map's own. */
-const CUT_LANGUAGES = ["nb", "nn", "en"] as const;
-
-/** The languages of the names in the cut of a map in `language`. */
-export function cutLanguages(language: string): string[] {
-  return [...new Set<string>([...CUT_LANGUAGES, language])];
-}
-
-/**
- * A new map's data. Its shared maps are there from the start: made only when
- * the first colour is chosen, two users who choose at the same time would each
- * make one, and one of them would be lost.
- */
-export function newMapData(options: {
-  readonly view: MapView;
-  readonly cut: AssetId | null;
-  readonly language: string;
-  readonly recognition?: string | undefined;
-}): ElementData {
-  const { view, cut, language, recognition } = options;
-  const map = { $y: "map", entries: {} };
-  return {
-    view,
-    cut: cut === null ? null : { asset: cut, for: view.id },
-    layers: map,
-    areas: map,
-    disputed: map,
-    names: map,
-    language,
-    ...(recognition === undefined ? {} : { recognition }),
-  } as unknown as ElementData;
-}
-
 function isInsert(args: unknown): args is InsertMapArgs {
   const cut = isMake(args) ? (args as Partial<InsertMapArgs>).cut : undefined;
   return (
@@ -99,11 +306,10 @@ function isInsert(args: unknown): args is InsertMapArgs {
 function isMake(args: unknown): args is MakeMapArgs {
   if (args === null || typeof args !== "object") return false;
   const { view, x, y, w, h, recognition } = args as Partial<MakeMapArgs>;
-  const optional = (value: unknown): boolean =>
-    value === undefined || (typeof value === "number" && Number.isFinite(value));
+  const optional = (value: unknown): boolean => value === undefined || finite(value);
   return (
     isView(view) &&
-    [w, h].every((n) => typeof n === "number" && Number.isFinite(n) && n > 0) &&
+    [w, h].every((n) => finite(n) && n > 0) &&
     [x, y].every(optional) &&
     (recognition === undefined || isRecognition(recognition))
   );
@@ -131,16 +337,13 @@ const insert = defineCommand<unknown, ElementId>({
       ...(name !== undefined ? { name } : {}),
       data: newMapData({
         view,
-        cut: cut.asset,
+        cut: { asset: cut.asset, aspect: h / w },
         language: language ?? ctx.services.language.locale(),
         recognition,
       }),
     });
   },
 });
-
-/** Made with the first map, and kept: it has the map data it has read. */
-let maker: CutMaker | null = null;
 
 const make = defineCommand<unknown, boolean>({
   name: "make",
@@ -155,19 +358,15 @@ const make = defineCommand<unknown, boolean>({
     const language = map.language ?? ctx.services.language.locale();
     return ctx.services.imports.start({
       async read(context) {
-        const stop = new AbortController();
-        const forget = context.cancellation.onCancel(() => stop.abort());
-        maker ??= new CutMaker();
-        const bytes = await maker
+        const { bytes } = await mapMaker()
           .make(
             { view: map.view, aspect: map.h / map.w, languages: cutLanguages(language) },
-            stop.signal,
+            signalOf(context.cancellation),
           )
           .catch((error: unknown) => {
             throwIfCancelled(context.cancellation);
             throw error;
-          })
-          .finally(forget);
+          });
         const { id, info } = await context.assets.put(
           new Blob([bytes], { type: CUT_MEDIA_TYPE }),
           { mediaType: CUT_MEDIA_TYPE },
@@ -183,4 +382,4 @@ const make = defineCommand<unknown, boolean>({
   },
 });
 
-export const mapCommands = [insert, make];
+export const mapCommands = [newMap, setView, changeView, insert, make];

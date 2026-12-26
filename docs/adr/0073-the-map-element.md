@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-26
-- Code: `packages/extensions/map`: the viewing part (`model.ts`: the data and its reader; `cut.ts`: the cut's file and its reader; `breather.ts`: long work that gives way; `theme.ts`: the colour sets; `draw.ts`; `view.ts`) and the editing part (`commands.ts`, `index.ts`; `make/`: the maker of cuts, with `source.ts`, the interface to the world's data, `world.ts`, that data from `@galatsa/map-data`, `project.ts`, the projections, `arcs.ts`, `thin.ts`, `middle.ts`, `write.ts`, and `worker.ts` with `client.ts`, which asks it); in `packages/extension-api` (interface 2.4): `DrawContext.view` and `DrawContext.decoded` (`draw.ts`), `ElementTypeEditing.assetLabel` (`element-editing.ts`); in `packages/renderer`: `decoded.ts`, `RendererOptions.assetBytes` (it was `fontFiles`); in `packages/format`: `isProgramData` (`media-folder.ts`), used by `goesBeside` in `packages/storage/src/session.ts` and by `dataAssetsOf` in `packages/extensions/export-html/src/html.ts`; in `packages/player`: the map among the standalone player's element types and `PlayerDataJson.files` (it was `fontFiles`); in `packages/editor`: the name of a map's data in the list of files (`assets-panel.ts`); the measurement page `bench/map.html`.
+- Code: `packages/extensions/map`: the viewing part (`model.ts`: the data and its reader; `cut.ts`: the cut's file and its reader; `breather.ts`: long work that gives way; `theme.ts`: the colour sets; `draw.ts`; `view.ts`) and the editing part (`commands.ts`, `index.ts`; `make/`: the maker of cuts, with `source.ts`, the interface to the world's data, `world.ts`, that data from `@galatsa/map-data`, `project.ts`, the projections, `arcs.ts`, `thin.ts`, `middle.ts`, `write.ts`, and `worker.ts` with `client.ts`, which asks it); in `packages/extension-api` (interface 2.4): `DrawContext.view` and `DrawContext.decoded` (`draw.ts`), `ElementTypeEditing.assetLabel` (`element-editing.ts`); in `packages/renderer`: `decoded.ts`, `RendererOptions.assetBytes` (it was `fontFiles`); in `packages/format`: `isProgramData` (`media-folder.ts`), used by `goesBeside` in `packages/storage/src/session.ts` and by `dataAssetsOf` in `packages/extensions/export-html/src/html.ts`; in `packages/player`: the map among the standalone player's element types and `PlayerDataJson.files` (it was `fontFiles`); in `packages/editor`: the name of a map's data in the list of files (`assets-panel.ts`); the measurement page `apps/web/map.html`.
 - Tests: `model.test.ts`, `cut.test.ts`, `draw.test.ts`, `map.test.ts` and `make/*.test.ts` in the package; `packages/format/src/maps.test.ts` (saved and opened the same); `packages/renderer/src/decoded.test.ts`; `packages/storage/src/beside.test.ts` (the data stays in the file); `packages/extensions/export-html/src/html.test.ts`; `scripts/lib/viewer-bundle.test.ts`; `tests/e2e/map.spec.ts`, and a map in the scenes of `export-svg.spec.ts` (PNG and SVG), `export-html.spec.ts` (opened from disk) and `export-pdf.spec.ts`.
 
 ## Context
@@ -103,7 +103,7 @@ No other library: 0071 measured with topojson-server and topojson-simplify; find
 
 ## Measured
 
-On one laptop (Linux, no window and no graphics card), 2026-12-26, with `bench/map.html` through `tests/e2e/bench-map.spec.ts`, 1 280 by 720; milliseconds in `render()`, median / 95 %. The targets of [0004](0004-rendering-engine.md) are 16.7 for 95 % of the frames in Chromium and 33 in Firefox. Other work runs on that machine, which can triple the times: these are of a quiet moment (8 to 27 % of the processors busy), the third of three rounds.
+On one laptop (Linux, no window and no graphics card), 2026-12-26, with `apps/web/map.html` through `tests/e2e/bench-map.spec.ts`, 1 280 by 720; milliseconds in `render()`, median / 95 %. The targets of [0004](0004-rendering-engine.md) are 16.7 for 95 % of the frames in Chromium and 33 in Firefox. Other work runs on that machine, which can triple the times: these are of a quiet moment (8 to 27 % of the processors busy), the third of three rounds.
 
 | Map, and what the camera does           | Chromium  | Firefox     |
 | --------------------------------------- | --------- | ----------- |
@@ -141,13 +141,12 @@ Europe is larger than the 2.3 MB 0071 measured with throwaway code; why was not 
 
 ## Known limitations
 
-- There is no way for the user to make a map yet, nor to change one. The command `galatsa.map/make` is for the tests.
+- The commands `galatsa.map/insert` and `galatsa.map/make` are for tests; the user's way is in [0074](0074-inserting-a-map.md).
 - Names, towns' symbols, relief, height bands, the scale and the credit are read and kept but not drawn yet.
 - A map flown to for the first time is sea until its data is read (some 0.1 s for a continent).
 - Lines in the picture of a slide a few hundred pixels wide are thinner than a pixel, and faint.
 - Dashed lines are drawn at full detail also far away, so a map with very many of them is slower.
 - Europe with every layer on, all provinces included, is drawn too slowly for a flight without jerks, most of all in Firefox (0071 measured the same in Firefox); the map the program makes is not.
-- The web edition does not keep the map data for use without a network yet, and leaves it out of what it keeps: maps in a presentation work, making one does not.
 - A map more than a thousand times as tall as it is wide has coordinates the reader does not take, and shows only sea.
 - The coordinates have 2²⁰ steps across the map. At a zoom of a thousand a step is about two pixels; the data is coarser than that long before.
 - WebKit was not run on this machine.

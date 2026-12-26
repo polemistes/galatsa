@@ -296,8 +296,10 @@ export interface FollowUpArgs<A = unknown, R = unknown> {
  * It runs once after each outermost command that is an undo step (after the
  * command's follow-ups), with the ids of the elements that command moved:
  * whose position, size or rotation it changed, that it put in another
- * container, created, deleted or restored. Not for a change of their data
- * alone (a colour), nor when it moved none. It
+ * container, created, deleted or restored. Since 2.5 also with those whose
+ * data or `ext` it changed (`edited`; a created element is in `moved`),
+ * and so also after a command that moved none (`moved` is then empty). Not
+ * after one that did neither. It
  * writes through the operations a command uses; what it writes is not given
  * to it or to the others again. If it throws, the command is done again
  * without it, as when a follow-up fails (`FollowUpError`).
@@ -305,7 +307,11 @@ export interface FollowUpArgs<A = unknown, R = unknown> {
 export interface AfterCommand {
   /** Its name; its id is "<extension id>/<name>". */
   readonly name: string;
-  run(ctx: CommandContext, moved: ReadonlySet<ElementId>): void;
+  run(
+    ctx: CommandContext,
+    moved: ReadonlySet<ElementId>,
+    edited: ReadonlySet<ElementId>,
+  ): void;
 }
 
 /** A follow-up that cannot work as written (`CommandRegistry.followProblems`). */
@@ -402,6 +408,9 @@ const PLACE_KEYS: ReadonlySet<string> = new Set([
   "dissolved",
   "purged",
 ]);
+
+/** The keys that hold what an element is made of, and what extensions keep on it. */
+const CONTENT_KEYS: ReadonlySet<string> = new Set(["data", "ext"]);
 
 /** Key of a step's command and label in the meta map of a Yjs stack item. */
 const STEP_META = "galatsa:step";
@@ -676,25 +685,29 @@ export class CommandRegistry {
   }
 
   /**
-   * Runs an outermost command, noting the elements it moves, then what
-   * ends every command (`AfterCommand`) with them, in the same undo step.
+   * Runs an outermost command, noting the elements it moves and those whose
+   * content it changes, then what ends every command (`AfterCommand`) with
+   * them, in the same undo step.
    */
   #settled<R>(env: CommandEnvironment, execute: () => R): R {
     if (this.#after.size === 0 || this.#followUpsOff.has(env.undo)) return execute();
     const elements = roots(env.doc).elements;
-    const changed = new Set<ElementId>();
+    const moved = new Set<ElementId>();
+    const edited = new Set<ElementId>();
     const note = (events: Y.YEvent<Y.AbstractType<unknown>>[]): void => {
       for (const event of events) {
         const [id, key] = event.path;
         if (event.target === elements)
-          for (const made of (event as Y.YMapEvent<unknown>).keysChanged)
-            changed.add(made);
+          for (const made of (event as Y.YMapEvent<unknown>).keysChanged) moved.add(made);
         else if (typeof id !== "string") continue;
         else if (key === undefined) {
-          // The element's own keys: those of where it is.
+          // The element's own keys: those of where it is, and its content
+          // put in whole.
           for (const k of (event as Y.YMapEvent<unknown>).keysChanged)
-            if (PLACE_KEYS.has(k)) changed.add(id);
-        } else if (key === "deleted") changed.add(id);
+            if (PLACE_KEYS.has(k)) moved.add(id);
+            else if (CONTENT_KEYS.has(k)) edited.add(id);
+        } else if (key === "deleted") moved.add(id);
+        else if (typeof key === "string" && CONTENT_KEYS.has(key)) edited.add(id);
       }
     };
     elements.observeDeep(note);
@@ -704,10 +717,10 @@ export class CommandRegistry {
     } finally {
       elements.unobserveDeep(note);
     }
-    if (changed.size === 0) return result;
+    if (moved.size === 0 && edited.size === 0) return result;
     for (const [id, { extension, definition }] of this.#after) {
       try {
-        definition.run(this.context(env, extension), changed);
+        definition.run(this.context(env, extension), moved, edited);
       } catch (error) {
         throw new FollowUpError(id, error);
       }

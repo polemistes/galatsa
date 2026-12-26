@@ -156,9 +156,12 @@ export function presentationWatch(
     settings.observe(settingsChanged);
     const update = (): void => note([]);
     doc.on("update", update);
+    // What the program made from elements' data, and shows from memory.
+    const stopOver = editor.onOverChanged(note);
     return () => {
       stopped = true;
       stopElements();
+      stopOver();
       settings.unobserve(settingsChanged);
       doc.off("update", update);
     };

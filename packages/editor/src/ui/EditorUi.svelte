@@ -37,6 +37,7 @@
   import { ASSETS_DIALOG } from "../assets-panel.ts";
   import { COMMAND_SEARCH, GUIDE, SAVE_REQUEST } from "../shell-commands.ts";
   import ExportDialog from "./ExportDialog.svelte";
+  import FloatingPanels from "./FloatingPanels.svelte";
   import GuideDialog from "./GuideDialog.svelte";
   import LibraryPage from "./LibraryPage.svelte";
   import ContextMenu from "./ContextMenu.svelte";
@@ -232,9 +233,19 @@
     if (editor === null) return null;
     return new Watched(editor, () => editor.notice !== null);
   });
+  // Nor while a tool has a panel there (choosing what a map shows).
+  const over = $derived.by(() => {
+    const editor = shellEditor;
+    if (editor === null) return null;
+    return new Watched(
+      panelChanges(editor),
+      () => columnPanels(editor, "over").shown.length > 0,
+    );
+  });
   const guideOffered = $derived(
     shellEditor !== null &&
       !guideOpen &&
+      !(over?.current ?? false) &&
       offerWanted.current &&
       !(noticeShown?.current ?? false) &&
       (canvasEmpty?.current ?? false),
@@ -455,6 +466,7 @@
         />
       </div>
       <ZoomControls {editor} settings={app.settings} bind:width={zoomWidth} />
+      <FloatingPanels {editor} />
     {/key}
   {/if}
   {#if backgroundOpen && shellEditor !== null}

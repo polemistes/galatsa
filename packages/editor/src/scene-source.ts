@@ -10,6 +10,9 @@
 // (docs/adr/0005, section 4.7). The document is not changed: only this source
 // answers differently. A previewed container moves what is inside it, because
 // every offset through it is shifted by the same amount.
+//
+// Under the preview lies what the program made from an element's data and has
+// not written (derived.ts): a map's data, shown from memory.
 
 import {
   Problems,
@@ -40,11 +43,18 @@ import * as Y from "yjs";
 export class EditorScene implements SceneSource {
   readonly #doc: Y.Doc;
   readonly #live: LiveResolver;
+  readonly #over: (id: ElementId) => ElementData | undefined;
   #preview: ReadonlyMap<ElementId, ElementPreview> = new Map();
 
-  constructor(doc: Y.Doc, live: LiveResolver) {
+  /** `over` gives data laid over an element's own (`DerivedAssets.over`). */
+  constructor(
+    doc: Y.Doc,
+    live: LiveResolver,
+    over: (id: ElementId) => ElementData | undefined = () => undefined,
+  ) {
     this.#doc = doc;
     this.#live = live;
+    this.#over = over;
   }
 
   /** The preview shown now (empty when there is none). */
@@ -124,7 +134,8 @@ export class EditorScene implements SceneSource {
     return { x: base.x + a.x - b.x, y: base.y + a.y - b.y };
   }
 
-  element(id: ElementId): SceneElement | undefined {
+  /** An element as the document has it: without a preview, or anything laid over it. */
+  stored(id: ElementId): SceneElement | undefined {
     const envelope = this.#live.get(id);
     if (envelope === undefined) return undefined;
     const map = roots(this.#doc).elements.get(id);
@@ -135,13 +146,21 @@ export class EditorScene implements SceneSource {
     } catch {
       data = {};
     }
-    const record: SceneElement = {
+    return {
       type: envelope.type,
       typeVersion: envelopeField.typeVersion(map.get("typeVersion"), new Problems(0)),
       data,
       size: envelope.size,
       rot: envelope.rot,
     };
+  }
+
+  element(id: ElementId): SceneElement | undefined {
+    const stored = this.stored(id);
+    if (stored === undefined) return undefined;
+    const over = this.#over(id);
+    const data = over === undefined ? stored.data : { ...stored.data, ...over };
+    const record: SceneElement = over === undefined ? stored : { ...stored, data };
     const preview = this.#preview.get(id);
     if (preview === undefined) return record;
     return {

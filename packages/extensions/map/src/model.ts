@@ -6,9 +6,9 @@
 // | Key           | Value                                                                  | Missing or wrong |
 // | ------------- | ---------------------------------------------------------------------- | ---------------- |
 // | `view`        | The part of the world shown (`MapView`), one value                     | The whole world  |
-// | `cut`         | `{asset, for}`: the map's own piece of the data and the `view.id` it was made for | null: no data yet |
-// | `relief`      | `{asset, for}`: shaded relief as a picture over the box                | null             |
-// | `heights`     | `{asset, for}`: height bands, a cut with one layer                     | null             |
+// | `cut`         | `{asset, for, aspect}`: the map's own piece of the data, the `view.id` it was made for and the shape of the box then (height by width) | null: no data yet |
+// | `relief`      | `{asset, for, aspect}`: shaded relief as a picture over the box        | null             |
+// | `heights`     | `{asset, for, aspect}`: height bands, a cut with one layer             | null             |
 // | `theme`       | The name of a colour set                                               | `"atlas"`        |
 // | `layers`      | Shared map of flat keys `"<layer>/<property>"`                         | The theme's      |
 // | `areas`       | Shared map: area id -> `{fill}`                                        | The theme's      |
@@ -220,6 +220,12 @@ export interface MadeFor {
   readonly asset: AssetId;
   /** The `id` of the view. */
   readonly for: string;
+  /**
+   * The height of the box divided by its width then. A view says how wide it
+   * is, and the box how high: after two users changed one each, the view can
+   * be the one this was made for and the box another. 0: not known.
+   */
+  readonly aspect: number;
 }
 
 /**
@@ -332,10 +338,35 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
     typeof value["asset"] === "string" &&
     ASSET_ID_PATTERN.test(value["asset"]) &&
     typeof value["for"] === "string"
-  )
-    return { asset: value["asset"] as AssetId, for: value["for"] };
+  ) {
+    const { aspect } = value;
+    const known = typeof aspect === "number" && Number.isFinite(aspect) && aspect > 0;
+    if (!known && aspect !== undefined)
+      report(`${key}.aspect`, "must be a number above 0, read as not known");
+    return {
+      asset: value["asset"] as AssetId,
+      for: value["for"],
+      aspect: known ? aspect : 0,
+    };
+  }
   report(key, "must be an asset and the view it is for, or null; read as null");
   return null;
+}
+
+/** How far from each other two shapes may be and be the same: what is lost in the numbers. */
+const SAME_SHAPE = 1e-6;
+
+/** Whether what was made for a map (`cut`, `relief`, `heights`) is for what it shows now. */
+export function isMadeFor(
+  made: MadeFor | null,
+  view: Pick<MapView, "id">,
+  box: { readonly w: number; readonly h: number },
+): made is MadeFor {
+  return (
+    made !== null &&
+    made.for === view.id &&
+    Math.abs(made.aspect * box.w - box.h) <= SAME_SHAPE * box.h
+  );
 }
 
 /** The entries of a shared map in its JSON form; none, reported, for anything else. */

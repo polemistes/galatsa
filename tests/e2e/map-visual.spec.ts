@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Pictures of maps made from the real map data by the page itself
-// (bench/map.html, docs/adr/0073-the-map-element.md): Europe, the Caucasus,
+// (apps/web/map.html, docs/adr/0073-the-map-element.md): Europe, the Caucasus,
 // Fiji across the date line, the world, Kashmir with its areas hatched, and
 // Antarctica: one area of ice as the United Nations have it, and with borders
 // over the ice as the states with claims there do.
@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { differingShare } from "./picture-support.ts";
-import { BENCH_PORT } from "./playwright.config.ts";
+import { WEB_PORT } from "./playwright.config.ts";
 
 const PICTURES = join(import.meta.dirname, "fixtures", "maps");
 const SIZE = { width: 1280, height: 720 };
@@ -38,18 +38,29 @@ const MAPS = {
   "antarctica-claims": "map=antarctica&recognition=c:NOR",
 };
 
+/** What the page puts on `window` (apps/web/src/map-measure.ts). */
+interface MapPage {
+  readonly galatsaMap?: {
+    readonly ready: Promise<void>;
+    show(x: number, y: number, zoom: number): void;
+  };
+}
+
 for (const [map, query] of Object.entries(MAPS))
   test(`the map "${map}" looks the same in every browser`, async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(String(error)));
-    await page.goto(`http://localhost:${BENCH_PORT}/map.html?${query}`);
-    await page.waitForFunction(() => window.galatsaMap !== undefined, null, {
-      timeout: 60_000,
-    });
+    await page.goto(`http://localhost:${WEB_PORT}/map.html?${query}`);
+    await page.waitForFunction(
+      () => (window as unknown as MapPage).galatsaMap !== undefined,
+      null,
+      { timeout: 60_000 },
+    );
     const data = await page.evaluate(async () => {
-      await window.galatsaMap!.ready;
-      window.galatsaMap!.show(0.5, 0.5, 1);
+      const { ready, show } = (window as unknown as MapPage).galatsaMap!;
+      await ready;
+      show(0.5, 0.5, 1);
       return document.querySelector("canvas")!.toDataURL("image/png");
     });
     const drawn = Buffer.from(data.slice(data.indexOf(",") + 1), "base64");

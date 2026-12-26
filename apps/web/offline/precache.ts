@@ -33,14 +33,34 @@ export interface PrecacheOptions {
 }
 
 /**
- * Files never kept: source maps; fonts in WOFF, which every browser that can
- * run the program reads as WOFF2 instead (the stylesheets list WOFF2 first);
- * and the map data (`.gmd`, some 20 MB), which would come down with the first
- * visit of everyone, map or not (docs/adr/0073-the-map-element.md). Maps in a
- * presentation carry their own piece of it and need none of these.
+ * The map data (`.gmd`) that comes with the first visit: the two coarser
+ * levels and their names, some 3.5 MB, enough to make a map of any place without
+ * a network (docs/adr/0074-inserting-a-map.md). Not the forest, nor the names
+ * in other languages, which no map has yet.
+ */
+const COARSE_MAPS = /(?:^|\/)(?!forest-|languages-)[a-z]+-(?:50m|110m)\b[^/]*\.gmd$/;
+/** The rest of the levels: kept once a map has needed them. Not the heights, which none does yet. */
+const MAPS = /(?:^|\/)[a-z]+-(?:10m|50m|110m)\b[^/]*\.gmd$/;
+
+/**
+ * Files not kept from the first visit: source maps; fonts in WOFF, which every
+ * browser that can run the program reads as WOFF2 instead (the stylesheets
+ * list WOFF2 first); and the map data, but for the coarser levels: all of it is
+ * 84 MB, which would come down with the first visit of everyone, map or not.
+ * Maps in a presentation carry their own piece of it and need none of these.
  */
 function unwanted(fileName: string): boolean {
-  return [".map", ".woff", ".gmd"].some((ending) => fileName.endsWith(ending));
+  if (fileName.endsWith(".gmd")) return !COARSE_MAPS.test(fileName);
+  return [".map", ".woff"].some((ending) => fileName.endsWith(ending));
+}
+
+/** The files that are kept when they are first used, sorted: the finer map data. */
+export function filesKeptWhenUsed(
+  bundle: Readonly<Record<string, BundleItem>>,
+): string[] {
+  return Object.keys(bundle)
+    .filter((fileName) => MAPS.test(fileName) && unwanted(fileName))
+    .sort();
 }
 
 /**

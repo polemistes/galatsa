@@ -6,12 +6,30 @@
 
 import { geoStream, type GeoStream } from "d3-geo";
 import { breather } from "../breather.ts";
-import { CUT_VERSION, GRID, zoomOf, type CutHeader, type CutItemData } from "../cut.ts";
+import {
+  Arcs,
+  CUT_VERSION,
+  FIXED,
+  GRID,
+  cutOf,
+  zoomOf,
+  type ArcRef,
+  type CutHeader,
+  type CutItemData,
+  type CutRecognition,
+  type MapCut,
+} from "../cut.ts";
 import type { MapWindow } from "../model.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { middleOf } from "./middle.ts";
 import { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
-import type { MapSource, Position, SourceGeometry, SourceItem } from "./source.ts";
+import type {
+  MapSource,
+  Position,
+  SourceGeometry,
+  SourceItem,
+  SourceLevel,
+} from "./source.ts";
 import { writeCut } from "./write.ts";
 
 export interface CutRequest {
@@ -20,6 +38,8 @@ export interface CutRequest {
   readonly aspect: number;
   /** The languages the names are kept in, without repeats. */
   readonly languages: readonly string[];
+  /** How fine the data is; default what the view's width asks for. */
+  readonly level?: SourceLevel;
 }
 
 /**
@@ -100,7 +120,7 @@ class Projector {
   #aside = false;
   readonly #stream: GeoStream;
 
-  constructor(view: MapWindow, aspect: number) {
+  constructor(view: MapWindow, aspect: number, bend?: number) {
     const sink: GeoStream = {
       point: (x, y) => {
         if (!this.#line) this.#points.push([x * GRID, y * GRID]);
@@ -128,7 +148,7 @@ class Projector {
       },
       sphere: () => {},
     };
-    this.#stream = projectionOf(view, aspect, MARGIN).stream(sink);
+    this.#stream = projectionOf(view, aspect, MARGIN, bend).stream(sink);
   }
 
   /** The lines a shape becomes. */
@@ -191,22 +211,32 @@ function* named(item: SourceItem): Generator<string> {
   yield* item.claimedBy ?? [];
 }
 
-/**
- * Makes the bytes of a view's cut. Gives way between the shapes, and gives up
- * there when `signal` says so.
- */
-export async function makeCut(
-  request: CutRequest,
-  source: MapSource,
-  signal?: AbortSignal,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const { view, aspect, languages } = request;
-  const box = boundsOf(view, aspect);
+/** How far a draft's lines may lie from their curves, in widths of the map: a pixel or two. */
+const DRAFT_BEND = 0.001;
+
+/** What a cut is made of: what the source has for the view. */
+interface Found {
+  readonly data: string;
+  readonly sources: MapSource["sources"];
+  readonly recognitions: readonly CutRecognition[];
+  readonly layers: ReadonlyMap<string, readonly SourceItem[]>;
+}
+
+/** What a view shows, projected. `refs` are the arcs of each line. */
+interface Projected {
+  readonly lines: Lines;
+  header(refs: readonly (readonly ArcRef[])[]): CutHeader;
+}
+
+/** Projects what was found. A generator, that can be left for a while, or for good, between the shapes. */
+function* projected(
+  { view, aspect, languages }: CutRequest,
+  found: Found,
+  box: DegreeBox,
+  { bend, hasGrid = true }: { readonly bend?: number; readonly hasGrid?: boolean } = {},
+): Generator<undefined, Projected> {
   const rank = zoomOf(view.width) + SPARE_RANKS;
-  const found = await source.layers({ box, width: view.width, rank, languages });
-  signal?.throwIfAborted();
-  const pause = breather();
-  const projector = new Projector(view, aspect);
+  const projector = new Projector(view, aspect, bend);
   const layers = new Map<string, Drawn[]>();
 
   // The sea is the whole box, but for a view that goes past the edge of the world.
@@ -214,17 +244,16 @@ export async function makeCut(
   if (!coversWindow(projector.lines, globe, aspect))
     layers.set("sea", [{ item: { geometry: null }, kind: "area", lines: globe }]);
 
-  for (const [name, items] of [...found, ["grid", gridLines(box, view.width)]] as const) {
+  for (const [name, items] of [
+    ...found.layers,
+    ["grid", hasGrid ? gridLines(box, view.width) : []],
+  ] as const) {
     const list: Drawn[] = [];
     const away = new Map<string, SourceItem>();
     const wanted = new Set<string>();
     for (const item of items) {
       if ((item.rank ?? 0) > rank && !WHOLE.includes(name)) continue;
-      const turn = pause();
-      if (turn !== undefined) {
-        await turn;
-        signal?.throwIfAborted();
-      }
+      yield;
       const drawn = draw(item, projector);
       if (drawn !== null && item.geometry !== null) {
         list.push(drawn);
@@ -237,41 +266,105 @@ export async function makeCut(
     if (list.length > 0) layers.set(name, list);
   }
 
-  const { arcs, refs } = shareArcs(projector.lines);
-  const header: CutHeader = {
-    v: CUT_VERSION,
-    data: source.data,
-    sources: source.sources,
-    projection: {
-      projection: view.projection,
-      center: view.center,
-      turn: view.turn,
-      parallels: view.parallels,
-      width: view.width,
-      offset: view.offset,
-    },
-    aspect,
-    languages,
-    recognitions: await source.recognitions(languages),
-    layers: Object.fromEntries(
-      [...layers].map(([name, list]) => [
-        name,
-        list.map(({ item, kind, lines, at, room }): CutItemData => {
-          const { geometry: _, nameOnly: _only, rank: importance, ...facts } = item;
-          return {
-            ...facts,
-            kind,
-            ...(importance ? { rank: round(importance, 10) } : {}),
-            ...(at === undefined
-              ? { arcs: lines.map((line) => refs[line]!) }
-              : { at: [Math.round(at[0]), Math.round(at[1])] }),
-            ...(room === undefined ? {} : { room: Math.round(room) }),
-          };
-        }),
-      ]),
-    ),
+  return {
+    lines: projector.lines,
+    header: (refs) => ({
+      v: CUT_VERSION,
+      data: found.data,
+      sources: found.sources,
+      projection: {
+        projection: view.projection,
+        center: view.center,
+        turn: view.turn,
+        parallels: view.parallels,
+        width: view.width,
+        offset: view.offset,
+      },
+      aspect,
+      languages,
+      recognitions: found.recognitions,
+      layers: Object.fromEntries(
+        [...layers].map(([name, list]) => [
+          name,
+          list.map(({ item, kind, lines, at, room }): CutItemData => {
+            const { geometry: _, nameOnly: _only, rank: importance, ...facts } = item;
+            return {
+              ...facts,
+              kind,
+              ...(importance ? { rank: round(importance, 10) } : {}),
+              ...(at === undefined
+                ? { arcs: lines.map((line) => refs[line]!) }
+                : { at: [Math.round(at[0]), Math.round(at[1])] }),
+              ...(room === undefined ? {} : { room: Math.round(room) }),
+            };
+          }),
+        ]),
+      ),
+    }),
   };
-  return writeCut(header, arcs);
+}
+
+/**
+ * Makes the bytes of a view's cut. Gives way between the shapes, and gives up
+ * there when `signal` says so.
+ */
+export async function makeCut(
+  request: CutRequest,
+  source: MapSource,
+  signal?: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const { view, aspect, languages, level } = request;
+  const box = boundsOf(view, aspect);
+  const rank = zoomOf(view.width) + SPARE_RANKS;
+  const layers = await source.layers({
+    box,
+    width: view.width,
+    rank,
+    languages,
+    ...(level === undefined ? {} : { level }),
+  });
+  signal?.throwIfAborted();
+  const recognitions = await source.recognitions(languages);
+  const { data, sources } = source;
+  const steps = projected(request, { data, sources, recognitions, layers }, box);
+  const pause = breather();
+  let step = steps.next();
+  while (step.done !== true) {
+    const turn = pause();
+    if (turn !== undefined) {
+      await turn;
+      signal?.throwIfAborted();
+    }
+    step = steps.next();
+  }
+  const { lines, header } = step.value;
+  const { arcs, refs } = shareArcs(lines);
+  return writeCut(header(refs), arcs);
+}
+
+/**
+ * A view's cut in memory, at once, from what a source had for the rectangle
+ * `box` of the globe: a draft (../drafts.ts). Each line is an arc of its own, with all its points:
+ * finding what lines share takes longer than drawing them twice.
+ */
+export function draftCut(
+  request: CutRequest,
+  found: Found,
+  box: DegreeBox,
+  hasGrid: boolean,
+): MapCut | null {
+  const steps = projected(request, found, box, { bend: DRAFT_BEND, hasGrid });
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  const { lines, header } = step.value;
+  const weights = new Uint8Array(lines.size).fill(FIXED - 1);
+  const start = Uint32Array.from(lines.start);
+  for (let line = 0; line < lines.ring.length; line++) {
+    weights[start[line]!] = FIXED;
+    weights[start[line + 1]! - 1] = FIXED;
+  }
+  const arcs = new Arcs(lines.points.slice(0, 2 * lines.size), weights, start);
+  return cutOf(header(lines.ring.map((_, line) => [line])), arcs);
 }
 
 /** Whether the outline of the globe, cut at the window, is the whole window. */

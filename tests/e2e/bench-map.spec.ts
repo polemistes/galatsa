@@ -2,7 +2,7 @@
 
 // Maps against the targets of the drawing (docs/adr/0004-rendering-engine.md:
 // 95 % of the frames within 16.7 ms in Chromium and 33 ms in Firefox), while
-// the camera flies over them (bench/map.html): a continent as the program makes
+// the camera flies over them (apps/web/map.html): a continent as the program makes
 // it, and a map of 1 000 km, the size the users asked for, with every layer on.
 // Making the data of the latter takes less than a second once the map data is
 // read, so that it feels like a part of what the user did
@@ -14,7 +14,19 @@
 // measurement of a user's machine. Other work on the machine shows in it.
 
 import { expect, test } from "@playwright/test";
-import type { MapMeasurement } from "@galatsa/bench/map";
+import type { FrameStats } from "@galatsa/bench";
+import { WEB_PORT } from "./playwright.config.ts";
+
+/** What the page puts on `window` (apps/web/src/map-measure.ts). */
+interface MapPage {
+  readonly galatsaMap?: {
+    measure(): Promise<{
+      readonly made: { readonly first: number; readonly again: number };
+      readonly bytes: number;
+      readonly frames: { readonly [movement: string]: FrameStats };
+    }>;
+  };
+}
 
 const CASES = [
   { name: "Europe", query: "map=europe" },
@@ -26,10 +38,12 @@ for (const { name, query } of CASES)
     test.setTimeout(180_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(String(error)));
-    await page.goto(`/map.html?${query}`);
-    await page.waitForFunction(() => window.galatsaMap !== undefined);
-    const result: MapMeasurement = await page.evaluate(() =>
-      window.galatsaMap!.measure(),
+    await page.goto(`http://localhost:${WEB_PORT}/map.html?${query}`);
+    await page.waitForFunction(
+      () => (window as unknown as MapPage).galatsaMap !== undefined,
+    );
+    const result = await page.evaluate(() =>
+      (window as unknown as MapPage).galatsaMap!.measure(),
     );
     const project = testInfo.project.name;
     const { made, bytes, frames } = result;

@@ -12,6 +12,8 @@ import {
   type Rect,
 } from "@galatsa/core";
 import {
+  type AssetDecoder,
+  type DecodedAsset,
   frameShape,
   frameStroke,
   insideFrameShape,
@@ -442,6 +444,19 @@ export class CanvasRenderer {
       decoded?.forget(asset);
     }
     this.#options.onInvalidate?.();
+  }
+
+  /**
+   * An asset's bytes as a decoder reads them, as `DrawContext.decoded` gives
+   * them, for who needs what is drawn in another way (the text of a slide).
+   */
+  decoded<T>(asset: string, decoder: AssetDecoder<T>): DecodedAsset<T> {
+    return this.#decoded?.get(asset, decoder) ?? { state: "missing" };
+  }
+
+  /** Resolves when no asset is being read for `decoded`. Always does, within a time limit. */
+  async decodedSettled(): Promise<void> {
+    await this.#decoded?.settle();
   }
 
   /**

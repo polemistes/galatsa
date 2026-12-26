@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { precacheFiles, precacheVersion, type BundleItem } from "./precache.ts";
+import {
+  filesKeptWhenUsed,
+  precacheFiles,
+  precacheVersion,
+  type BundleItem,
+} from "./precache.ts";
 
 function chunk(
   fileName: string,
@@ -55,18 +60,40 @@ describe("precacheFiles", () => {
     asset("assets/font.woff2"),
     asset("assets/font.woff"),
     asset("assets/index.js.map"),
-    asset("assets/land-10m.gmd"),
+    ...[
+      "land-10m-Ab3_.gmd",
+      "land-50m-Cd-4.gmd",
+      "land-110m.gmd",
+      "names-50m.gmd",
+      "names-10m.gmd",
+      "forest-50m.gmd",
+      "languages-50m.gmd",
+      "heights-240s.gmd",
+      "N60E010-x1.gmd",
+    ].map((name) => asset(`assets/${name}`)),
     asset("sw.js"),
   ]);
 
-  it("keeps what the entries reach, and every asset but WOFF fonts, source maps and map data", () => {
+  it("keeps what the entries reach, and every asset but WOFF fonts, source maps and the finer map data", () => {
     expect(precacheFiles(bundle, { leaveOut, skip: ["sw.js"] })).toEqual([
       "assets/font.woff2",
       "assets/index.css",
       "assets/index.js",
+      "assets/land-110m.gmd",
+      "assets/land-50m-Cd-4.gmd",
       "assets/later.js",
+      "assets/names-50m.gmd",
       "assets/shared.js",
       "index.html",
+    ]);
+  });
+
+  it("keeps the finer map data once it is used, but not the heights", () => {
+    expect(filesKeptWhenUsed(bundle)).toEqual([
+      "assets/forest-50m.gmd",
+      "assets/land-10m-Ab3_.gmd",
+      "assets/languages-50m.gmd",
+      "assets/names-10m.gmd",
     ]);
   });
 

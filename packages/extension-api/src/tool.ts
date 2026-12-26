@@ -81,6 +81,23 @@ export interface ToolKeyEvent {
   readonly repeat: boolean;
 }
 
+/**
+ * Since 2.5. A move of a view (`ToolHandler.moveView`): what was at `from` is
+ * now at `to`, and everything is `factor` times as large (1 for a pan).
+ */
+export interface ToolViewMove {
+  readonly from: ToolViewPoint;
+  readonly to: ToolViewPoint;
+  readonly factor: number;
+}
+
+/** Since 2.5. A place on the canvas, as in `ToolPointerEvent`. */
+export interface ToolViewPoint {
+  readonly screen: Point;
+  readonly world: Point;
+  readonly local: SpacePoint;
+}
+
 /** Cursor names, as in CSS. */
 export type Cursor =
   | "default"
@@ -160,6 +177,19 @@ export interface ToolHandler {
     ctx: DrawContext,
     inSpace?: (space: ElementId | null) => DrawContext,
   ): void;
+  /**
+   * Since 2.5. The user moves the view of the canvas with the wheel, a
+   * trackpad or two fingers. A tool that shows a view of its own (what a map
+   * shows, docs/adr/0074-inserting-a-map.md) may take it: true, and the
+   * canvas stays where it is.
+   */
+  moveView?(move: ToolViewMove): boolean;
+  /**
+   * Since 2.5. The presentation is about to be saved, shown, exported or
+   * closed: a tool that holds back a change until the user is done writes it
+   * now. The tool may stay the current one.
+   */
+  settle?(): void;
   /** The user picked another tool; drop any preview. */
   stop?(): void;
   /**
@@ -208,6 +238,11 @@ export interface ToolDefinition {
    * docs/adr/0047).
    */
   readonly insert?: boolean;
+  /**
+   * Since 2.5. In no menu, toolbar or search: a command picks it for what is
+   * selected (choosing what a map shows, docs/adr/0074-inserting-a-map.md).
+   */
+  readonly unlisted?: boolean;
   readonly cursor?: Cursor;
   /**
    * The commands the tool runs (with arguments of its own, from a drag or a
