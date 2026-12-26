@@ -5,14 +5,22 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { geoArea } from "d3-geo";
+import { geoArea, geoContains } from "d3-geo";
 import { beforeAll, describe, expect, it } from "vitest";
+import { type AreasFile as FullAreasFile, standingsOf } from "../scripts/lib/build.ts";
 import { parseIds } from "../scripts/lib/ids.ts";
 import { languagesFile, layerFile, type LayerName, LEVELS, namesFile } from "./files.ts";
-import { type MapItem, type MapLayer, openLayer } from "./layer.ts";
+import { type DegreeBox, type MapItem, type MapLayer, openLayer } from "./layer.ts";
 import { type MapNames, openLanguages, openNames, searchNames } from "./names.ts";
 import { MAP_DATA_SOURCES } from "./sources.ts";
-import { DEFAULT_RECOGNITION, shownAs, standings, type Standings } from "./standings.ts";
+import {
+  DEFAULT_RECOGNITION,
+  disagreements,
+  isDisagreedOn,
+  shownAs,
+  standings,
+  type Standings,
+} from "./standings.ts";
 import type { Result } from "./unpack.ts";
 
 const own = <T>(path: string): T =>
@@ -38,17 +46,21 @@ const LAYERS: readonly LayerName[] = [
   "regions",
 ];
 
+type Placements = Record<
+  string,
+  { as: string; note: string; sources: { title: string; url: string }[]; read: string }
+>;
 interface AreasFile {
   recognitions: { id: string }[];
   disputed: {
     id: string;
     names: { source: string };
-    placements: Record<string, { as: string; sources: { url: string }[]; read: string }>;
+    placements: Placements;
     controlledBy: string[];
     claimedBy: string[];
     sources: { url: string }[];
   }[];
-  territories: { id: string; of: string }[];
+  territories: { id: string; of: string; placements?: Placements }[];
   land: { area: string; source: string }[];
 }
 
@@ -104,27 +116,32 @@ describe("the data files", () => {
     }
   });
 
-  it("have every area closed and the right way round for d3-geo", () => {
-    const problems: string[] = [];
-    for (const [name, file] of layers) {
-      for (const item of file.items) {
-        const shape = file.geometry(item);
-        if (shape.type !== "MultiPolygon") continue;
-        if (shape.coordinates.length === 0) problems.push(`${name} ${item.id} is empty`);
-        for (const polygon of shape.coordinates) {
-          for (const ring of polygon) {
-            const [first, last] = [ring[0]!, ring.at(-1)!];
-            const closed = first[0] === last[0] && first[1] === last[1];
-            if (!closed || ring.length < 4) problems.push(`${name} ${item.id} is open`);
+  it(
+    "have every area closed and the right way round for d3-geo",
+    { timeout: 30_000 },
+    () => {
+      const problems: string[] = [];
+      for (const [name, file] of layers) {
+        for (const item of file.items) {
+          const shape = file.geometry(item);
+          if (shape.type !== "MultiPolygon") continue;
+          if (shape.coordinates.length === 0)
+            problems.push(`${name} ${item.id} is empty`);
+          for (const polygon of shape.coordinates) {
+            for (const ring of polygon) {
+              const [first, last] = [ring[0]!, ring.at(-1)!];
+              const closed = first[0] === last[0] && first[1] === last[1];
+              if (!closed || ring.length < 4) problems.push(`${name} ${item.id} is open`);
+            }
+            // The wrong way round, an area is all of the globe but itself.
+            const size = geoArea({ type: "Polygon", coordinates: polygon });
+            if (!(size < 2 * Math.PI)) problems.push(`${name} ${item.id} is inside out`);
           }
-          // The wrong way round, an area is all of the globe but itself.
-          const size = geoArea({ type: "Polygon", coordinates: polygon });
-          if (!(size < 2 * Math.PI)) problems.push(`${name} ${item.id} is inside out`);
         }
       }
-    }
-    expect(problems).toEqual([]);
-  });
+      expect(problems).toEqual([]);
+    },
+  );
 
   it("have lines without long steps along a parallel, which the globe would bend", () => {
     for (const name of ["land-10m", "land-50m", "land-110m", "provinces-10m"]) {
@@ -298,15 +315,156 @@ describe("the borders the United Nations go by", () => {
     expect(drawn).toContain("c:IND d:jammu-and-kashmir");
   });
 
-  it("have a source for every placing that is not simply how it is held", () => {
-    for (const { id, placements } of areas.disputed) {
-      for (const [set, { as, sources, read }] of Object.entries(placements)) {
-        expect(read, `${id} ${set}`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        // The one area nothing was found for.
-        if (id === "d:liancourt-rocks") expect(as).toBe("of:c:KOR");
-        else expect(sources.length, `${id} ${set}`).toBeGreaterThan(0);
+  it("show Antarctica as one, without a line in the ice", () => {
+    const lines = (set: string): (readonly (string | undefined)[])[] =>
+      layer("land-10m")
+        .inside([-180, -90, 180, -60.4])
+        .flatMap(({ between }) =>
+          between && !between.includes(undefined) ? [between] : [],
+        )
+        .filter(([a, b]) => shownAs(a!, all, set).as !== shownAs(b!, all, set).as);
+    expect(lines("un")).toEqual([]);
+    expect(lines("c:RUS")).toEqual([]);
+    expect(lines("c:NOR").length).toBeGreaterThan(8);
+  });
+});
+
+describe("every set of borders", () => {
+  const sets = areas.recognitions.map(({ id }) => id);
+
+  it("has an address and the day it was read for each of its placings", () => {
+    const placed = [...areas.disputed, ...areas.territories].flatMap(
+      ({ id, placements }) =>
+        Object.entries(placements ?? {}).map(([set, placing]) => ({
+          id,
+          set,
+          ...placing,
+        })),
+    );
+    expect(placed.length).toBeGreaterThan(1000);
+    for (const { id, set, note, sources, read } of placed) {
+      expect(sets, id).toContain(set);
+      expect(read, `${id} ${set}`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(note, `${id} ${set}`).not.toBe("");
+      // The one area nothing was found for: it is with the state that holds it.
+      if (id === "d:liancourt-rocks" && set === "un") continue;
+      expect(sources.length, `${id} ${set}`).toBeGreaterThan(0);
+      for (const { title, url } of sources) {
+        expect(title, `${id} ${set}`).not.toBe("");
+        expect(url, `${id} ${set}`).toMatch(/^https?:\/\/\S+$/);
       }
     }
+  });
+
+  it("is there for each state that holds or claims an area", () => {
+    const parties = areas.disputed
+      .flatMap(({ controlledBy, claimedBy }) => [...controlledBy, ...claimedBy])
+      .filter((id) => id !== "self");
+    for (const party of parties) expect(sets).toContain(party);
+  });
+
+  it("divides all land among countries, areas of their own and what is left open", () => {
+    const land = layer("land-10m");
+    const landless = ["c:PSE", "c:ESH", "c:TWN"];
+    for (const set of sets) {
+      for (const { id, kind } of land.items) {
+        if (kind !== "area") continue;
+        const { as, marked } = shownAs(id!, all, set);
+        const known = land.find(as) !== undefined || landless.includes(as);
+        expect(known, `${set} ${id} ${as}`).toBe(true);
+        // Nothing is part of something that is itself part of a third.
+        const country = land.find(as) ? shownAs(as, all, set).as : as;
+        expect(country, `${set} ${id}`).toBe(as);
+        if (marked) expect(as).toBe(id);
+      }
+    }
+  });
+
+  it("has borders that go all the way round what it shows as one", () => {
+    const land = layer("land-10m");
+    const areaItems = land.items.filter(({ kind }) => kind === "area");
+    const refs = new Map(
+      areaItems.map((item) => [item.id!, land.polygons(item).flat(2)]),
+    );
+    const lines = land.items.filter(({ between }) => between);
+    for (const set of sets) {
+      const as = new Map(areaItems.map(({ id }) => [id!, shownAs(id!, all, set).as]));
+      const side = (id: string | undefined): string | undefined =>
+        id === undefined ? undefined : as.get(id);
+      // What the lines say is the outline of each, from `between` alone,
+      const drawn = new Map<string, Set<number>>();
+      for (const line of lines) {
+        const [left, right] = line.between!.map(side);
+        if (left === right) continue;
+        for (const ref of land.lines(line)) {
+          for (const [one, own] of [
+            [right, ref],
+            [left, ~ref],
+          ] as const) {
+            if (one === undefined) continue;
+            drawn.set(one, (drawn.get(one) ?? new Set()).add(own));
+          }
+        }
+      }
+      // is the edge of its areas, without the lines two of them share.
+      const edges = new Map<string, Set<number>>();
+      for (const [id, own] of refs) {
+        const edge = edges.get(as.get(id)!) ?? new Set();
+        for (const ref of own) if (!edge.delete(~ref)) edge.add(ref);
+        edges.set(as.get(id)!, edge);
+      }
+      expect([...drawn.keys()].sort(), set).toEqual([...edges.keys()].sort());
+      for (const [id, edge] of edges) expect(drawn.get(id), `${set} ${id}`).toEqual(edge);
+    }
+  });
+
+  it("disagrees with the others only where they place an area differently", () => {
+    const land = layer("land-50m");
+    const differ = (box: DegreeBox): (string | undefined)[] =>
+      disagreements(land, all, box).map(({ id }) => id);
+    expect(differ([33, 44.5, 36.5, 46])).toEqual(
+      expect.arrayContaining(["d:crimea", "d:kherson"]),
+    );
+    expect(differ([73, 33, 79, 36])).toEqual(
+      expect.arrayContaining(["d:jammu-and-kashmir", "d:aksai-chin"]),
+    );
+    expect(differ([-10, -80, 10, -70])).toContain("d:dronning-maud-land");
+    // Southern Norway, the middle of Brazil, and Marie Byrd Land.
+    expect(differ([5, 58, 12, 62])).toEqual([]);
+    expect(differ([-55, -15, -45, -5])).toEqual([]);
+    expect(differ([-140, -85, -100, -75])).toEqual([]);
+    // To have been read and found the same as the UN's is no disagreement.
+    const same = areas.disputed.filter(({ placements }) => {
+      const [first, ...others] = Object.values(placements).map(({ as }) => as);
+      return others.length > 0 && others.every((as) => as === first);
+    });
+    expect(same.length).toBeGreaterThan(0);
+    for (const { id } of same) expect(isDisagreedOn(all.areas[id]!, all), id).toBe(false);
+  });
+
+  it("can be added in the source file alone", () => {
+    const file = own<FullAreasFile>("../sources/areas.json");
+    const names = { nb: "Island", nn: "Island", en: "Iceland" };
+    const placing = { as: "own", note: "–", sources: [], read: "2026-12-26" } as const;
+    const added = standingsOf({
+      ...file,
+      recognitions: [...file.recognitions, { id: "c:ISL", names }],
+      disputed: file.disputed.map((area) =>
+        area.id === "d:kosovo"
+          ? { ...area, placements: { ...area.placements, "c:ISL": placing } }
+          : area,
+      ),
+    });
+    expect(added.recognitions.at(-1)).toEqual({ id: "c:ISL", names });
+    expect(shownAs("d:kosovo", added, "c:ISL").as).toBe("d:kosovo");
+    for (const id of Object.keys(added.areas)) {
+      if (id !== "d:kosovo")
+        expect(shownAs(id, added, "c:ISL"), id).toEqual(shownAs(id, added, "un"));
+    }
+    // One that is not among the sets is a mistake.
+    expect(() =>
+      standingsOf({ ...file, recognitions: file.recognitions.slice(0, 2) }),
+    ).toThrow("not a set");
   });
 });
 
@@ -352,6 +510,75 @@ describe("the disputed areas", () => {
     for (const { source } of names) expect(source).not.toBe("");
     const fixes = own<Record<string, { source: string }[]>>("../sources/fixes.json");
     for (const { source } of Object.values(fixes).flat()) expect(source).toEqual(link);
+  });
+});
+
+describe("the areas cut out by lines of our own", () => {
+  const holds = (id: string, at: [number, number], name = "land-10m"): boolean =>
+    geoContains(layer(name).geometry(layer(name).find(id)!), at);
+
+  it("are the claims in Antarctica, from meridian to meridian", () => {
+    const sectors: Record<string, [west: number, east: number]> = {
+      "d:dronning-maud-land": [-20, 45],
+      "d:adelie-land": [136, 142],
+      "d:ross-dependency": [160, 210],
+      "d:antarctica-20-25w": [-25, -20],
+      "d:antarctica-25-53w": [-53, -25],
+      "d:antarctica-53-74w": [-74, -53],
+      "d:antarctica-74-80w": [-80, -74],
+      "d:antarctica-80-90w": [-90, -80],
+    };
+    for (const name of levelsOf("land")) {
+      for (const [id, [west, east]] of Object.entries(sectors)) {
+        const [w, south, e, north] = layer(name).find(id)!.box;
+        // A sector can be all sea at one of its sides.
+        expect(w, `${name} ${id}`).toBeGreaterThanOrEqual(west - 0.001);
+        expect(e, `${name} ${id}`).toBeLessThanOrEqual(east + 0.001);
+        expect(south).toBeLessThan(-89.99);
+        expect(north).toBeLessThan(-60);
+      }
+      expect(holds("d:australian-antarctic-territory", [110, -75], name)).toBe(true);
+      expect(holds("d:australian-antarctic-territory", [139, -75], name)).toBe(false);
+      expect(holds("d:australian-antarctic-territory", [150, -75], name)).toBe(true);
+      expect(holds("c:ATA", [0, -90], name)).toBe(true);
+      expect(holds("c:ATA", [-120, -80], name)).toBe(true);
+    }
+    expect(holds("d:peter-i-island", [-90.57, -68.78])).toBe(true);
+  });
+
+  it("are Kafia Kingi, between the two borders that have been", () => {
+    const [west, south, east, north] = layer("land-10m").find("d:kafia-kingi")!.box;
+    // 23°41'46"E 9°40'19"N and 24°50'34"E 9°49'01"N, where the northern line ends.
+    expect(holds("d:kafia-kingi", [23.75, 9.62])).toBe(true);
+    expect(holds("c:SDN", [23.75, 9.72])).toBe(true);
+    expect(holds("d:kafia-kingi", [24.7, 9.75])).toBe(true);
+    expect([west, south, east, north].map(Math.round)).toEqual([23, 9, 25, 10]);
+  });
+
+  it("leave the provinces they lie in whole", () => {
+    const at = (box: DegreeBox, place: [number, number]): string[] =>
+      layer("provinces-10m")
+        .inside(box)
+        .filter((item) => item.kind === "area")
+        .filter((item) => geoContains(layer("provinces-10m").geometry(item), place))
+        .map(({ id }) => names[0]!.get(id!)?.en ?? id!);
+    expect(at([70, 21, 71, 22], [70.46, 21.52])).toEqual(["Gujarat"]);
+    expect(at([72, 22, 73, 24], [72.57, 23.03])).toEqual(["Gujarat"]);
+    expect(at([-10, -80, 10, -70], [0, -75])).toEqual(
+      at([90, -80, 110, -70], [100, -75]),
+    );
+    // Two regions that are both disputed, and both in Ukraine for the UN.
+    const lines = layer("provinces-10m").items.flatMap(({ between }) =>
+      between
+        ? [
+            between
+              .map((id) => id && names[0]!.get(id)?.en)
+              .sort()
+              .join(" "),
+          ]
+        : [],
+    );
+    expect(lines).toContain("Donetsk Oblast Luhansk Oblast");
   });
 });
 

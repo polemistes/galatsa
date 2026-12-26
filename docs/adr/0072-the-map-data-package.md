@@ -3,7 +3,7 @@
 - Status: proposed
 - Date: 2026-12-26
 - Code: `packages/map-data`. The reader in `src/`: files and their form (`unpack.ts`, `format.ts`), layers (`layer.ts`), names and search (`names.ts`), sets of borders (`standings.ts`), addresses (`files.ts`), terms (`sources.ts`). The script that builds the files: `scripts/build-data.ts`, with what is ours to change in `sources/`. The files: `data/`.
-- Tests: `src/data.test.ts` (what the files in the repository must be: closed and the right way round, shared borders, the date line, every member of the UN one country, ids, names, sources); `scripts/lib/write.test.ts` (read as written, damaged bytes never throw, sets of borders); `overlay.test.ts` (dividing the land, coarser lines); `sources.test.ts` (the check of downloads, the list of ids, names, rivers).
+- Tests: `src/data.test.ts` (what the files in the repository must be: closed and the right way round, shared borders, the date line, every member of the UN one country, every set of borders a whole division of the land with a source for each placing, ids, names, sources); `scripts/lib/write.test.ts` (read as written, damaged bytes never throw, sets of borders); `overlay.test.ts` (dividing the land, areas cut out by our own lines, coarser lines); `sources.test.ts` (the check of downloads, the list of ids, names, rivers).
 
 ## Context
 
@@ -17,8 +17,8 @@ What is hard to change later is small: **the ids**, the ids of the sets of borde
 
 | Layer                | Items                                                                                 | 1:10m | 1:50m | 1:110m |
 | -------------------- | ------------------------------------------------------------------------------------- | ----- | ----- | ------ |
-| `land`               | 234 countries, 52 disputed areas, coasts, borders with `between`; the sets of borders | 1 650 | 559   | 94     |
-| `provinces`          | 4 584 provinces, and the lines between them                                           | 3 032 | 1 136 | –      |
+| `land`               | 234 countries, 66 disputed areas, coasts, borders with `between`; the sets of borders | 1 658 | 566   | 101    |
+| `provinces`          | 4 584 provinces, and the lines between them                                           | 3 032 | 1 137 | –      |
 | `lakes`, `ice`       | Lakes, salt lakes, reservoirs; glaciers and ice shelves                               | 1 548 | 232   | 21     |
 | `rivers`             | Rivers, seasonal ones, canals, and lines through lakes (`lake-centerline`)            | 1 775 | 142   | 7      |
 | `roads`, `ferries`   | Four classes of road; ferry routes by themselves                                      | 2 019 | 313   | –      |
@@ -37,7 +37,11 @@ Points go after Visvalingam (`thin.ts`): the one that spans the smallest triangl
 
 ### Dividing the land
 
-Every piece of land belongs to exactly one area, a country (`c:`) or a disputed area (`d:`), and to at most one province, which lies whole in one area. Natural Earth has countries, disputed areas and provinces as separate layers that lie over each other. `overlay.ts` lays them over each other in whole numbers on a grid of 10 000 000 steps round the globe (4 m), divides them where they cross, and gives every face its area and province. From that follow the shared borders, `between`, and the coast; none of Natural Earth's own border lines are drawn, only their kind is used (`border`, `ceasefire`, `unsettled`). Splinters between layers that do not meet exactly go to the neighbour with the longest side: 32 of 0.05 km² or more, the largest 11 km² of sea.
+Every piece of land belongs to exactly one area, a country (`c:`) or a disputed area (`d:`), and to at most one province. Natural Earth has countries, disputed areas and provinces as separate layers that lie over each other. `overlay.ts` lays them over each other in whole numbers on a grid of 10 000 000 steps round the globe (4 m), divides them where they cross, and gives every face its area and province. From that follow the shared borders, `between`, and the coast; none of Natural Earth's own border lines are drawn, only their kind is used (`border`, `ceasefire`, `unsettled`). Splinters between layers that do not meet exactly go to the neighbour with the longest side: 34 of 0.05 km² or more, the largest 11 km² of sea.
+
+A province is in one country. A disputed area that the UN places in that country does not divide it: Gujarat is whole although Pakistan claims Junagadh, and its `in` is then the country. Lines between provinces are there also where both sides are disputed areas of one country, as between Donetsk and Luhansk. Where a province reaches into an area that the UN has elsewhere, that part is without one.
+
+**Lines of our own.** Some areas are not in Natural Earth. `from.cut` in `areas.json` gives boxes or an outline in degrees, and the country they are cut from: only that country's land is taken, not the sea or a neighbour's. The claims in Antarctica are such boxes from meridian to meridian. They end 100 metres from the pole, where all longitudes are one place and a corner would have no direction; that last ground stays with Antarctica.
 
 The grid is a cylinder, so 180° west and east are the same place, and the cuts that the source has in Russia, Fiji and Antarctica disappear by themselves. Rings have the area on their right, which is what d3-geo wants, whatever the source had. Straight lines along a parallel (the 49th) have points enough that they stay there when a globe is drawn.
 
@@ -52,11 +56,11 @@ TopoJSON's tools were considered: they share borders and make lines coarser, but
 | Provinces                    | `s:` and Natural Earth's lasting number (`ne_id`), or our own word where we have joined several (`s:no-trondelag`)                                                                                                |
 | Places, lakes, seas, regions | `p:`, `l:`, `m:`, `g:` and `ne_id`                                                                                                                                                                                |
 | Rivers                       | `r:` and the lowest number among the lines that are one river: `rivernum` in Natural Earth's main file, `ne_id` in the ones for Europe, North America and Australia. A few whose number is shared have their name |
-| Sets of borders              | `un`, later `eu`, and a country's id for a single state                                                                                                                                                           |
+| Sets of borders              | `un`, `eu`, and a country's id for a single state: one id for the state and for how it sees the borders                                                                                                           |
 
 Not Wikidata's ids, which would survive a change of source: 2 % of the places, 6 % of the provinces and more than half of the lakes have none, some share one, and a dozen have a wrong one, which could then never be corrected. The Wikidata id is on the list beside ours, to find the same thing in another source by.
 
-`sources/ids.tsv` lists all 20 154 that have been given out, with what they mean. The build stops if one is gone, is used for something else, or is new without being asked for (`--accept-ids`); a test holds the files against the list. An id whose thing is gone is marked retired and never used again.
+`sources/ids.tsv` lists all 20 169 that have been given out, with what they mean. The build stops if one is gone, is used for something else, or is new without being asked for (`--accept-ids`); a test holds the files against the list. An id whose thing is gone is marked retired and never used again.
 
 **Dividing an area later.** Sets of borders can disagree about land that is one area today. Then:
 
@@ -67,21 +71,55 @@ That is how the Kurils are two areas from the start (`d:iturup` and `d:southern-
 
 ### Whose borders
 
-The users decided (2026-12-26) that a map follows the borders recognized by the UN unless another set is chosen, that the user can change it for each area, and that there shall be more sets. Only the UN's is filled in now. **The UN has no list of recognized borders**, and says so of its own maps: they "do not imply the expression of any opinion whatsoever … concerning the delimitation of its frontiers or boundaries" ([Clear Map](https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer), read 2026-12-26). "Recognized by the UN" therefore means here, in this order:
+The users decided (2026-12-26) that a map follows the borders recognized by the UN unless another set is chosen, that the user can change it for each area, and that there shall be more sets. **The UN has no list of recognized borders**, and says so of its own maps: they "do not imply the expression of any opinion whatsoever … concerning the delimitation of its frontiers or boundaries" ([Clear Map](https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer), read 2026-12-26). "Recognized by the UN" therefore means here, in this order:
 
 1. what a resolution of the General Assembly or the Security Council says (Crimea is in Ukraine, [68/262](https://docs.un.org/en/A/RES/68/262); Mayotte in the Comoros, [49/18](https://docs.un.org/en/A/RES/49/18));
 2. where none does, how the UN counts it in its statistics ([M49](https://unstats.un.org/unsd/methodology/m49/)) or draws it on its own map. The map has a status for each area, and "undetermined" is one of them (Abyei, Aksai Chin, Arunachal Pradesh, Jammu and Kashmir, three groups of islands and more);
 3. where neither does, the state that holds it. That is one area, the Liancourt Rocks.
 
-An area is `marked` only where the UN itself leaves it open, or where the line on its map goes right through it. 19 are. Where the UN's map has a dashed line, the border is `unsettled`.
+An area is `marked` only where the UN itself leaves it open, or where the line on its map goes right through it. 19 are. The claims in Antarctica are part of Antarctica, which is no state's: the [Antarctic Treaty](https://documents.ats.aq/keydocs/vol_1/vol1_2_AT_Antarctic_Treaty_e.pdf), Article IV, neither recognizes nor denies any of them, and the UN's map has one area there. So the default map has no line in the ice. Where the UN's map has a dashed line, the border is `unsettled`.
 
 With these placings applied, each of the 193 members and the two observer states is one country, and nothing else is, but for territories and what is marked. A test holds that.
 
-`sources/areas.json` has for each area who holds it, who claims it, and for each set its placing, with a note, sources and the day they were read. **A new set is only additions there:** an entry in `recognitions`, and a placing for each area that it does not have as the UN has it. An area without one is placed as the UN has it. A set is complete or not there. The layer of land carries all of it but the notes (`standings()`), so a map can take along how every set places its areas; `disagreements()` gives the areas in a rectangle that the sets do not agree on.
+`sources/areas.json` has for each area who holds it, who claims it, and for each set its placing, with a note, sources and the day they were read. The layer of land carries all of it but the notes (`standings()`), so a map can take along how every set places its areas; `disagreements()` gives the areas in a rectangle that the sets do not agree on.
 
 Where the UN puts an area was looked up point by point in its map service, which gives the name and the status of a place. None of its geometry is used, since the terms do not allow it to be passed on: "Under no circumstances may the Data be used for commercial purposes", and access is "revocable and non-transferable" ([terms](https://developers.google.com/earth-engine/datasets/papers/BNDA_terms_of_use.pdf), read 2026-12-26).
 
-**What is on the list:** the 99 areas of Natural Earth were gone through. In are those over about 1 000 km² where a state now presses its claim or there is a government of its own, the small islands known for their dispute, and what the UN has otherwise than Natural Earth. Leases, buffer zones, and settled and dormant cases are out; `leftOut` in the same file says why for each. Nagorno-Karabakh is out: Azerbaijan has held it since 2023. Donetsk, Luhansk, Zaporizhzhia and Kherson are in as whole regions, since that is what Russia claims, not with Natural Earth's front line of early 2022.
+**What is on the list:** the 99 areas of Natural Earth were gone through. In are those over about 1 000 km² where a state now presses its claim or there is a government of its own, the small areas known for their dispute, and what the UN has otherwise than Natural Earth. Leases, buffer zones, and settled and dormant cases are out; `leftOut` in the same file says why for each. Nagorno-Karabakh is out: Azerbaijan has held it since 2023. Donetsk, Luhansk, Zaporizhzhia and Kherson are in as whole regions, since that is what Russia claims, not with Natural Earth's front line of early 2022. Added when the sets were filled in, since a party has pressed its claim lately or has it on its official map: Sabah, Junagadh, Ceuta and Melilla, Kafia Kingi, and the seven states' claims in Antarctica.
+
+Where the British, the Argentine and the Chilean claim in Antarctica lie over each other, there is an area for each stretch with the same claimants: 20–25°, 25–53°, 53–74°, 74–80° and 80–90° west. A set can then give each to whom it will.
+
+The northern edge of Kafia Kingi is the line of 1 January 1956 in the [boundary data of the US State Department](https://data.geodata.state.gov/waf/iso/lsib.xml), a work of the US government and so not under copyright there. Its ends are where the [British government's description](https://assets.publishing.service.gov.uk/media/671267b5b40d67191077b398/South_Sudan_Toponymic_Factfile.pdf) has them. The rest is the border in Natural Earth.
+
+### Sets of borders
+
+There are 51: the UN, the EU, the United States, Norway, every state that holds or claims an area on the list, and Türkiye, which alone recognizes Northern Cyprus.
+
+**A set says how that party itself places each area, not who is right.** It is named after who holds the view. Ukraine's set has Crimea in Ukraine, Russia's has it in Russia, and neither says who is there. It covers the whole list, so that a map after one state's view is that also far from its own conflicts.
+
+These rules place an area. They are Claude's choices:
+
+1. The party's own words decide: a statement by its government, its law, its official map.
+2. `marked` where it says that it takes no side, that the area is disputed or that its status is to be negotiated, or where it has no common view (the EU on Kosovo and Palestine).
+3. A state that does not recognize Palestine has its areas `marked`: to say that there is no state there is not to say whose it is.
+4. Not recognizing a government as a state does not by itself place the area with anyone.
+5. What the Arab League, the African Union, the Organisation of Islamic Cooperation, the Latin American states (CELAC), or China and the African states have said together in the last years counts for their members, when the member has said nothing else.
+6. A vote for a resolution in the General Assembly is a source. A vote against or an abstention is not: it can have other reasons.
+7. A claim to a part of an area that is one here follows the larger part (the Philippines and the Spratly Islands), or marks it (Malaysia and Brunei there).
+8. Map data that a government publishes counts where it marks an area or has a line for it. That it merely has an area inside a country is given as the source when nothing was said, but only where it agrees with the UN.
+
+**What a missing placing means:** no source was found for how that party has the area, and it is shown as the UN has it. A placing that was read and is the same as the UN's is in the file like any other, with its source. So the two can be told apart, and a map can say that nothing was found. Of 50 sets besides the UN's times 66 areas, 248 placings differ from the UN's, 872 were read and are the same, and 2 180 are missing. `disagreements()` compares what the areas are shown as, so neither a missing placing nor an equal one is a disagreement.
+
+**A new set is only additions in the source file:** an entry in `recognitions`, and a placing for each area a source was found for. A set is not added before all areas have been looked up.
+
+**In Antarctica** Australia, France, New Zealand, Norway and the United Kingdom recognize each other's claims ([Norwegian Polar Institute](https://sorpolen2011.npolar.no/no/visste-du-at/2011-11-28-syv-land-har-kravomrader-i-antarktis.html); [Congressional Research Service](https://digital.library.unt.edu/ark:/67531/metacrs192/m1/1/high_res_d/95-476_1995Apr05.html), both read 2026-12-26). Their sets therefore have the whole British claim as British, with the Antarctic Peninsula, which Argentina and Chile claim too. Those two have recognized each other's rights there, with the border still to be drawn ([Argentina's note of 2022](https://static.un.org/depts/los/clcs_new/submissions_files/chl_89_2022/20221101ArgNvUn001Eng.pdf)). The United States and Russia recognize no claim.
+
+**Weak points:**
+
+- For the UN, the EU, the United States and Norway every area was looked up by itself. For the others, their own conflicts were, and the large cases taken from lists and votes; a dispute far away was not searched for, and is most often missing.
+- Some placings that differ from the UN's rest on somebody else's account, since the party's own page could not be opened or found: the United States on Arunachal Pradesh, the EU on Abu Musa, Israel on the West Bank, Kenya on Ilemi, the United Kingdom on South Georgia, Bhutan on its north-west, Japan, Australia, Belize and Guatemala on Taiwan, Venezuela on Abkhazia, Suriname on the Lawa, Egypt on Halaib, and the mutual recognition in Antarctica. In the last, a French parliamentary report of 2015 counts only four states, without Norway, and one of 1992 calls Norway's recognition implicit.
+- Views change. Every placing has the day it was read. Some may change soon: the Chagos Archipelago (a treaty that is not in force), Essequibo (a judgment is expected in 2027), Syria on Abkhazia and Western Sahara, New Zealand on Palestine.
+- It cannot be shown that a party does not recognize a whole state, as several do not recognize Israel, or that South Korea counts all of Korea as its own.
 
 ### Names
 
@@ -116,18 +154,19 @@ Claude's choices, to be changed when the users have seen the list:
 
 1. The order of the UN's sources above. It puts Mayotte in the Comoros, Chagos in Mauritius, Kosovo in Serbia and Taiwan in China on a new map, and follows the UN's map for a few areas that another state holds (the Halaib Triangle, the Ilemi Triangle, Tiran and Sanafir, valleys in Bhutan, the ice field in Patagonia).
 2. Which areas are on the list, and that small and dormant disputes are not.
-3. The four regions of Ukraine that Russia claims are whole areas; the front is not shown.
-4. The buffer zone on Cyprus is drawn with the Republic of Cyprus.
-5. Jerusalem, Taipei, Pristina and Hargeisa do not have the class of a capital.
-6. A search for a country shows its main part.
-7. Norwegian spellings where Store norske leksikon has them, else the name as it is written there or in English.
+3. The rules for the sets above, which states have one, and that a set covers the whole world.
+4. The four regions of Ukraine that Russia claims are whole areas; the front is not shown.
+5. The buffer zone on Cyprus is drawn with the Republic of Cyprus.
+6. Jerusalem, Taipei, Pristina and Hargeisa do not have the class of a capital.
+7. A search for a country shows its main part, with what the UN counts to it: Ukraine with Crimea, Antarctica with all the claims.
+8. Norwegian spellings where Store norske leksikon has them, else the name as it is written there or in English.
 
 ## Known limitations
 
 - The land is that of 2022. The front in Ukraine, the area Somaliland has lost since 2023, Israel's positions beyond the Golan line, and small exchanges of land since then are not in it.
 - Provinces are partly older still: Norway is corrected, others (Morocco, Latvia, Greenland) are not. In some countries Natural Earth has districts, in others regions.
 - Land that Natural Earth has in no country (2 795 islets, most under 2 km²) is left out.
-- Some disputes are not in Natural Earth at all, such as Kafia Kingi between Sudan and South Sudan, and some of its areas are smaller than what is claimed (Ilemi, Kalapani).
+- Some disputes are not in the data at all, such as Dramana between Bhutan and China, and some areas are smaller than what is claimed (Ilemi, Kalapani). Sabah is the north and east of the state, with a straight line for a border: the Philippines speaks of "certain parts" of it.
 - French Guiana, Svalbard and other parts far away have their country's id, and a name only as provinces.
 - 1 145 of the 7 342 places and most small lakes and rivers have no Norwegian name and are shown with the English one.
 - Rivers of the same name that do not touch in the data are several rivers, each with its id.
@@ -137,4 +176,6 @@ Claude's choices, to be changed when the users have seen the list:
 - **Natural Earth's own coarser files, with the disputed areas cut into them:** two more overlays with borders that do not fit, for the sake of lines that are a little smoother.
 - **Provinces that refer to the arcs of the land:** a third smaller, but the one file could not be read without the other.
 - **One file per region:** the whole world opens in milliseconds, and a map near a corner would need four.
-- **A placing for every area in every set:** a set would then have to be made again for each new area, and an error of omission would look like a decision. An area a set says nothing of is placed as the UN has it, and a set is not offered before it has been gone through.
+- **A placing for every area in every set:** nothing could then tell what has been read from what is assumed.
+- **Only the placings that differ from the UN's:** a smaller file, but "the same" and "not found" would look alike.
+- **One area for each claim in Antarctica,** lying over each other: a piece of land would be in several areas, and `between` would not say what a line divides.
