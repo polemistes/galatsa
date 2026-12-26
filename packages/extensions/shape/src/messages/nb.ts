@@ -101,6 +101,8 @@ export default {
   "to-path.description":
     "Gjør formen om til punkter og kurver som kan endres hver for seg",
   "to-path.step": "omgjøring til fri form",
+  bend: "Bøy linja",
+  "bend.step": "bøying av linja",
   "switch-side": "Bytt side",
   "switch-side.description": "Flytt tennene på frontlinja til den andre siden",
   "switch-side.step": "bytte av side",

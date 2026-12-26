@@ -115,7 +115,7 @@ export interface EndCommands {
   /** MoveEndArgs: moves an end. */
   readonly moveEnd: string;
   /** `{ id, nodes }`: new points in the box's local units, for the bend of a course. */
-  readonly setNodes: string;
+  readonly bend: string;
 }
 
 /**
@@ -142,7 +142,7 @@ export function endHandles(
       ...(run !== undefined && bend === undefined ? { box: true } : {}),
       drag: (session, id, index, event) =>
         index === 2
-          ? dragBend(session, table, commands.setNodes, id, event)
+          ? dragBend(session, table, commands.bend, id, event)
           : dragEnd(session, table, commands.moveEnd, id, index === 0 ? 0 : 1, event),
     };
   };
@@ -245,7 +245,7 @@ function localRun(
 function dragBend(
   session: ToolSession,
   table: KindTable,
-  setNodes: string,
+  bend: string,
   id: ElementId,
   start: ToolPointerEvent,
 ): HandleDrag {
@@ -287,7 +287,7 @@ function dragBend(
     end(event) {
       follow(event);
       if (nodes === null) gesture.cancel();
-      else gesture.commit(setNodes, { id, nodes });
+      else gesture.commit(bend, { id, nodes });
     },
     cancel: () => gesture.cancel(),
   };

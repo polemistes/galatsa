@@ -110,6 +110,11 @@ export const SHAPE_TO_PATH = `${SHAPE_EXTENSION}/to-path`;
  * its box to them, as one undo step.
  */
 export const SHAPE_SET_NODES = `${SHAPE_EXTENSION}/set-nodes`;
+/**
+ * As SHAPE_SET_NODES, for a curved arrow or a front line of two points. Run by
+ * the handle that bends it (docs/adr/0076), in quick mode too.
+ */
+export const SHAPE_BEND = `${SHAPE_EXTENSION}/bend`;
 /** Puts the teeth of front lines on the other side (`{ ids }`, docs/adr/0076). */
 export const SHAPE_SWITCH_SIDE = `${SHAPE_EXTENSION}/switch-side`;
 /** Closes every open run of free shapes (`{ ids }`). */
@@ -524,7 +529,7 @@ export function createShapeExtension(
   const editing = defineElementEditing(parts.view, {
     properties: shapeFields(table),
     references: fastenedIds,
-    handles: endHandles(table, { moveEnd: SHAPE_MOVE_END, setNodes: SHAPE_SET_NODES }),
+    handles: endHandles(table, { moveEnd: SHAPE_MOVE_END, bend: SHAPE_BEND }),
     ...(free
       ? {
           actions: [SHAPE_SWITCH_SIDE, SHAPE_TO_PATH, SHAPE_CLOSE_PATH, SHAPE_OPEN_PATH],
@@ -847,8 +852,7 @@ export function createShapeExtension(
     name: "set-nodes",
     label: shapeLabel("set-nodes"),
     undoLabel: shapeLabel("set-nodes.step"),
-    // In quick mode too: the handle that bends a curved arrow runs it.
-    quick: true,
+    quick: false,
     enabled: (ctx, args) => planNodes(ctx, args) !== undefined,
     execute(ctx, args) {
       const step = planNodes(ctx, args);
@@ -884,6 +888,21 @@ export function createShapeExtension(
       const steps = planSwitch(ctx, args);
       if (steps === undefined) throw new Error("No teeth to switch");
       for (const step of steps) updateElementData(ctx, step.id, step.writes);
+    },
+  });
+
+  const bend = defineCommand<unknown, void>({
+    name: "bend",
+    label: shapeLabel("bend"),
+    undoLabel: shapeLabel("bend.step"),
+    quick: true,
+    // Run by the handle in the middle of a curved arrow, with its new points.
+    internal: true,
+    enabled: (ctx, args) => planNodes(ctx, args) !== undefined,
+    execute(ctx, args) {
+      const step = planNodes(ctx, args);
+      if (step === undefined) throw new Error("Invalid bend");
+      apply(ctx, step);
     },
   });
 
@@ -941,6 +960,7 @@ export function createShapeExtension(
             set,
             moveEnd,
             switchSide,
+            bend,
             toPath,
             setNodes,
             closing(true),

@@ -99,6 +99,8 @@ export default {
   "to-path": "Convert to free shape",
   "to-path.description": "Turn the shape into points and curves you can edit one by one",
   "to-path.step": "conversion to free shape",
+  bend: "Bend the line",
+  "bend.step": "bend of the line",
   "switch-side": "Switch side",
   "switch-side.description": "Move the front line's teeth to the other side",
   "switch-side.step": "switch of side",
