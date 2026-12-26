@@ -15,7 +15,7 @@
 
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { MAP_COLOURS, insertMap } from "./map-support.ts";
+import { MAP_COLOURS, TERRAIN_COLOURS, insertMap } from "./map-support.ts";
 import { differingShare } from "./picture-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
@@ -393,7 +393,8 @@ async function scene(page: Page): Promise<void> {
   // A video (docs/adr/0064), shown by its still picture, stored as reduced
   // versions when it came in: the SVG embeds that picture as the PNG draws it.
   await insertVideo(page, frame, { x: 1180, y: 640, w: 320, h: 180 });
-  // A map (docs/adr/0073-the-map-element.md): areas, lines and the hatching.
+  // A map (docs/adr/0073-the-map-element.md): areas, lines and the hatching,
+  // height bands and the relief, a picture (docs/adr/0079-map-topography.md).
   const map = await insertMap(page, {
     parent: frame,
     x: 1020,
@@ -401,6 +402,7 @@ async function scene(page: Page): Promise<void> {
     w: 360,
     h: 203,
     recognition: "eu",
+    terrain: true,
   });
   // Its names large enough to be read here (docs/adr/0080-names-on-a-map.md).
   await run(page, "galatsa.map/set-layers", {
@@ -519,9 +521,10 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(written[0]).toMatch(/aria-hidden="true" fill="none" stroke="#[0-9a-f]{6}"/);
   expect(written[1]).not.toContain("stroke");
   // The map is paths in its own colours, thinned to the size of the picture.
-  for (const { colour } of Object.values(MAP_COLOURS)) expect(text).toContain(colour);
-  // The image file and the video's still picture.
-  expect(text.match(/<image\b/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+  for (const { colour } of [MAP_COLOURS.sea, TERRAIN_COLOURS.plain])
+    expect(text).toContain(colour);
+  // The image file, the video's still picture and the map's relief.
+  expect(text.match(/<image\b/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
 
   const share = await differingShare(
     page,

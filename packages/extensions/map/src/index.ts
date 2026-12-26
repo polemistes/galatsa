@@ -28,7 +28,7 @@ import {
 } from "@galatsa/extension-api/editing";
 import { areasTool } from "./areas-tool.ts";
 import { MAP_COMMANDS, NEW_MAP_TOOL, VIEW_TOOL, mapCommands } from "./commands.ts";
-import { cutAsset } from "./derive.ts";
+import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
 import { viewFilling } from "./fit.ts";
 import MapPanel from "./MapPanel.svelte";
 import { selectedMaps } from "./map-panel.ts";
@@ -36,6 +36,7 @@ import { nameCommands } from "./name-commands.ts";
 import { mapPicking } from "./name-parts.ts";
 import { MAP_TYPE } from "./model.ts";
 import { styleCommands } from "./style.ts";
+import { dropHiddenTerrain } from "./terrain.ts";
 import { newMapTool, viewTool } from "./tools.ts";
 import { mapLabel, mapView, mapViewExtension } from "./view.ts";
 import ViewPanel from "./ViewPanel.svelte";
@@ -66,10 +67,14 @@ export { newMapData } from "./new-map.ts";
 
 export const mapEditing = defineElementEditing(mapView, {
   assetLabel: (model, asset) =>
-    model.cut?.asset === asset || model.heights?.asset === asset
+    model.cut?.asset === asset
       ? mapLabel("data")
-      : undefined,
-  derived: [cutAsset],
+      : model.heights?.asset === asset
+        ? mapLabel("data.heights")
+        : model.relief?.asset === asset
+          ? mapLabel("data.relief")
+          : undefined,
+  derived: [cutAsset, reliefAsset, heightsAsset],
   fillsFrame: {
     fill(model, box, frame): ElementData {
       const view = viewFilling(model.view, box, frame);
@@ -123,7 +128,7 @@ export const mapExtension: EditExtension = defineEditExtension({
   contributes: {
     elementTypes: [mapEditing],
     commands: [...mapCommands, ...styleCommands, ...nameCommands],
-    afterCommands: [keepFilled],
+    afterCommands: [keepFilled, dropHiddenTerrain],
     tools: [newMapTool, viewTool, areasTool],
     panels: [
       {

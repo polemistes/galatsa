@@ -6,11 +6,14 @@
 import {
   MAP_DATA_SOURCES,
   DATA_SET,
+  Heights,
   nameIn,
+  openHeights,
   openLanguages,
   openLayer,
   openNames,
   standings,
+  type HeightTile,
   type MapItem,
   type MapLanguages,
   type MapLayer,
@@ -20,14 +23,24 @@ import {
   type Standing,
 } from "@galatsa/map-data";
 import {
+  heightFiles,
   languagesFile,
   layerFile,
   namesFile,
+  type HeightLevel,
   type LayerName as DataLayer,
   type MapLevel,
 } from "@galatsa/map-data/files";
 import type { CutRecognition, CutSource } from "../cut.ts";
-import type { LayerRequest, MapSource, SourceItem } from "./source.ts";
+import type {
+  HeightField,
+  HeightSource,
+  LayerRequest,
+  MapSource,
+  SourceGeometry,
+  SourceItem,
+  TerrainArea,
+} from "./source.ts";
 
 /** A data file that is not to be had: there is no network, and it is not kept. */
 export class MissingFile extends Error {}
@@ -56,6 +69,7 @@ const OWN_LANGUAGES: readonly string[] = ["nb", "nn", "en"] satisfies NameLangua
 
 /** The cut's layers that are a layer of the data as it is, in the cut's order. */
 const PLAIN = [
+  "forest",
   "lakes",
   "ice",
   "urban",
@@ -70,11 +84,28 @@ const PLAIN = [
 /** Those the data has shapes for only to tell where a name goes. */
 const NAMES_ONLY: readonly string[] = ["seas", "regions"];
 
-/**
- * What the layers here come from: a map names nobody it has nothing from. The
- * forest and the heights, which are not in cuts yet, have sources of their own.
- */
+/** Areas that can reach far outside a map, with points there that it can do without. */
+const WIDE: readonly string[] = ["forest", "lakes", "ice"];
+
+/** What the layers here come from, but the forest: a map names nobody it has nothing from. */
 const SOURCES: readonly string[] = ["Natural Earth", "Wikidata"];
+const FOREST_SOURCE = "MODIS Land Cover Type (MCD12Q1)";
+const HEIGHT_SOURCE = "ETOPO 2022";
+
+/** The length of a cell of the heights in degrees. */
+const CELLS: { readonly [L in HeightLevel]: number } = { "60s": 1 / 60, "240s": 1 / 15 };
+
+/**
+ * How many rectangles of heights are kept for the next map, 0.7 MB each: some
+ * more than one map as large as is made of the finest has.
+ */
+const TILES_KEPT = 64;
+
+function sourcesNamed(names: readonly string[]): readonly CutSource[] {
+  return MAP_DATA_SOURCES.filter(({ name }) => names.includes(name)).map(
+    ({ name, license, credit }) => ({ name, license, credit }),
+  );
+}
 
 /** The names of a data level: a file of what the coarser levels have, and one of the rest. */
 interface Names {
@@ -82,13 +113,14 @@ interface Names {
   readonly languages: readonly MapLanguages[];
 }
 
-export class WorldSource implements MapSource {
+export class WorldSource implements MapSource, HeightSource {
   readonly data = DATA_SET;
-  readonly sources: readonly CutSource[] = MAP_DATA_SOURCES.filter(({ name }) =>
-    SOURCES.includes(name),
-  ).map(({ name, license, credit }) => ({ name, license, credit }));
+  readonly sources = sourcesNamed([...SOURCES, FOREST_SOURCE]);
+  readonly heightSources = sourcesNamed([HEIGHT_SOURCE]);
   readonly #read: (file: URL) => Promise<Uint8Array>;
   readonly #opened = new Map<string, Promise<unknown>>();
+  /** The last rectangles of heights, by their file. */
+  readonly #tiles = new Map<string, Promise<HeightTile>>();
 
   /** `read` gives the bytes of a data file; with MissingFile where it is not to be had. */
   constructor(read: (file: URL) => Promise<Uint8Array>) {
@@ -138,6 +170,62 @@ export class WorldSource implements MapSource {
     }
   }
 
+  async land({ box, width }: TerrainArea): Promise<readonly SourceGeometry[]> {
+    const shapes = async (level: MapLevel): Promise<readonly SourceGeometry[]> => {
+      const land = await this.#layer("land", level);
+      const areas = land.inside(box).filter(({ kind }) => kind === "area");
+      return areas.map((item) => land.geometry(item, box));
+    };
+    if (width > FINEST_WIDTH) return shapes("50m");
+    try {
+      return await shapes("10m");
+    } catch (error) {
+      if (!(error instanceof MissingFile)) throw error;
+      return shapes("50m");
+    }
+  }
+
+  async heights({ box, width }: TerrainArea): Promise<HeightField> {
+    const field = async (level: HeightLevel): Promise<Omit<HeightField, "coarser">> => {
+      const files = heightFiles(box, level);
+      const tiles = await Promise.all(files.map((file) => this.#tile(file)));
+      for (const oldest of this.#tiles.keys()) {
+        if (this.#tiles.size <= Math.max(TILES_KEPT, files.length)) break;
+        this.#tiles.delete(oldest);
+      }
+      const heights = new Heights(tiles);
+      return {
+        cell: CELLS[level],
+        at: (longitude, latitude) => heights.at(longitude, latitude),
+      };
+    };
+    if (width > FINEST_WIDTH) return { ...(await field("240s")), coarser: false };
+    try {
+      return { ...(await field("60s")), coarser: false };
+    } catch (error) {
+      // As for the lines: the coarse ones are always there, the fine ones where
+      // they were used before (docs/adr/0079).
+      if (!(error instanceof MissingFile)) throw error;
+      return { ...(await field("240s")), coarser: true };
+    }
+  }
+
+  #tile(file: URL): Promise<HeightTile> {
+    const known = this.#tiles.get(file.href);
+    const tile =
+      known ??
+      this.#read(file).then(async (bytes) => {
+        const result = await openHeights(bytes);
+        if (!result.ok) throw new Error(`Map data ${file.href}: ${result.problem}`);
+        return result.value;
+      });
+    // The last used is let go of last.
+    this.#tiles.delete(file.href);
+    this.#tiles.set(file.href, tile);
+    if (known === undefined) tile.catch(() => this.#tiles.delete(file.href));
+    return tile;
+  }
+
   async #layers(
     { box, rank, languages }: LayerRequest,
     level: MapLevel,
@@ -167,7 +255,9 @@ export class WorldSource implements MapSource {
         : { between: [item.between[0] ?? null, item.between[1] ?? null] }),
       ...(item.in === undefined ? {} : { in: item.in }),
       ...(item.tint === undefined ? {} : { tint: item.tint }),
-      geometry: layer.geometry(item),
+      geometry: WIDE.includes(layer.layer)
+        ? layer.geometry(item, box)
+        : layer.geometry(item),
     });
 
     const layers = new Map<string, SourceItem[]>();

@@ -27,6 +27,7 @@
   import { ALL_MARKED, LAYERS, type Placing } from "./model.ts";
   import NamesSection from "./NamesSection.svelte";
   import { smallMap } from "./small-map.ts";
+  import { coarseTerrain } from "./terrain.ts";
   import { THEME_NAMES } from "./theme.ts";
   import { translator, type MapPanelProps } from "./view-panel.ts";
   import { mapLabel } from "./view.ts";
@@ -617,9 +618,14 @@
               </div>
             </div>
           {/snippet}
-          {#each quick as field (field.property)}
-            {@render fieldRow(field)}
-          {/each}
+          {#if isUsed || !row.toggles}
+            {#each quick as field (field.property)}
+              {@render fieldRow(field)}
+            {/each}
+          {/if}
+          {#if coarseTerrain(state.model, state.model.view.width) === layer}
+            <p class="blurred">{t(mapLabel("terrain.blurred"))}</p>
+          {/if}
           {#if more.length > 0 && open === layer}
             <div id="{id}-more">
               {#each more as field (field.property)}
@@ -927,6 +933,11 @@
   }
   .field.box .control {
     order: -1;
+  }
+  .blurred {
+    margin: 0 0 6px 22px;
+    font-size: 12px;
+    color: #64748b;
   }
   .control {
     display: flex;

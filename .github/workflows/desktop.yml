@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The desktop app (docs/adr/0036-desktop-shell.md): its Rust crates' licences
-# and ages, and on Linux, Windows and macOS: the Rust tests (the store on the
+# and ages, and on Linux and Windows (macOS too, started by hand with `mac`
+# set: GitHub has too few such machines for every run to wait for one): the Rust tests (the store on the
 # file system, a writer killed mid-write), a build of the app, and the checks
 # run inside it (scripts/desktop-check.ts: the store's contract, the main
 # flow, work offered after the program is killed).
@@ -45,6 +46,10 @@ on:
         default: false
       play_blob:
         description: With measure_play, the long video played from a Blob as before, for comparison
+        type: boolean
+        default: false
+      mac:
+        description: Also on macOS (left out while GitHub has few machines for it)
         type: boolean
         default: false
 
@@ -138,8 +143,8 @@ jobs:
       # The large files' sizes in GiB; without the measurement, one small file.
       GALATSA_LARGE_GIB: ${{ inputs.measure_files && '1,4' || '' }}
       # The long video to play to its end, for the measurement.
-      GALATSA_PLAY_VIDEO: ${{ inputs.measure_play && format('{0}/play-media/long.{1}', github.workspace, matrix.play) || '' }}
-      GALATSA_PLAY_TYPE: video/${{ matrix.play }}
+      GALATSA_PLAY_VIDEO: ${{ inputs.measure_play && format('{0}/play-media/long.{1}', github.workspace, matrix.play || 'mp4') || '' }}
+      GALATSA_PLAY_TYPE: video/${{ matrix.play || 'mp4' }}
       # For comparison: the long video played from a Blob built in the page.
       GALATSA_CHECK_VALUE: ${{ inputs.play_blob && 'blob' || '' }}
     runs-on: ${{ matrix.os }}
@@ -147,15 +152,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        os: ${{ fromJSON(inputs.mac && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        # What differs from macOS's (the values used where none is given).
         include:
           - os: ubuntu-latest
             program: apps/desktop/src-tauri/target/debug/galatsa
             play: webm
           - os: windows-latest
             program: apps/desktop/src-tauri/target/debug/galatsa.exe
-            play: mp4
-          - os: macos-latest
-            program: apps/desktop/src-tauri/target/debug/galatsa
             play: mp4
     steps:
       - name: Check out the repository
@@ -216,8 +220,8 @@ jobs:
       # talks over D-Bus).
       - name: Run the checks in the app (Linux)
         if: runner.os == 'Linux'
-        run: dbus-run-session -- xvfb-run -a node scripts/desktop-check.ts ${{ matrix.program }}
+        run: dbus-run-session -- xvfb-run -a node scripts/desktop-check.ts ${{ matrix.program || 'apps/desktop/src-tauri/target/debug/galatsa' }}
 
       - name: Run the checks in the app
         if: runner.os != 'Linux'
-        run: node scripts/desktop-check.ts ${{ matrix.program }}
+        run: node scripts/desktop-check.ts ${{ matrix.program || 'apps/desktop/src-tauri/target/debug/galatsa' }}

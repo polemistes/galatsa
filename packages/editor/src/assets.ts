@@ -14,7 +14,12 @@ import {
   type AssetStore,
   type ExportAssets,
 } from "@galatsa/extension-api/editing";
-import type { AssetPreview, PreviewFacts, PreviewMediaType } from "@galatsa/format";
+import {
+  pictureType,
+  type AssetPreview,
+  type PreviewFacts,
+  type PreviewMediaType,
+} from "@galatsa/format";
 import {
   makeImagePreviews,
   measureImage,
@@ -57,13 +62,14 @@ export type PreviewMaker = (
 
 /** True for media types the renderer draws as images. */
 export function isImageType(mediaType: string): boolean {
+  const type = pictureType(mediaType);
   return (
-    mediaType === "image/png" ||
-    mediaType === "image/jpeg" ||
-    mediaType === "image/webp" ||
-    mediaType === "image/svg+xml" ||
-    mediaType === "image/gif" ||
-    mediaType === "image/avif"
+    type === "image/png" ||
+    type === "image/jpeg" ||
+    type === "image/webp" ||
+    type === "image/svg+xml" ||
+    type === "image/gif" ||
+    type === "image/avif"
   );
 }
 
@@ -125,7 +131,8 @@ export async function ensurePreviews(
  * a part of the same Blob, not a copy (the store's handles have none).
  */
 export function typed(content: Blob, mediaType: string): Blob {
-  return content.type === mediaType ? content : content.slice(0, content.size, mediaType);
+  const type = pictureType(mediaType);
+  return content.type === type ? content : content.slice(0, content.size, type);
 }
 
 /** True for the media types of videos and sounds. */

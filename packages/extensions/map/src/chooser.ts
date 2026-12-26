@@ -39,7 +39,8 @@ import { newViewId, worldLook } from "./fit.ts";
 import type { At, Look, Place } from "./make/look.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { QuickKey } from "./make/quick.ts";
-import type { MapView } from "./model.ts";
+import type { MapModel, MapView } from "./model.ts";
+import { coarseTerrain } from "./terrain.ts";
 import { layersOf, mapLabel, themeOf } from "./view.ts";
 import { betterDraft, mapMaker, pageKit, readyKit, shelvedCut } from "./workshop.ts";
 
@@ -146,6 +147,8 @@ export class Chooser {
   /** The map's view in the document. */
   #stored: MapView | null = null;
   #hasGrid = false;
+  /** The map's colour set and layers, which say whether it shows relief. */
+  #model: MapModel | null = null;
   #look: Look;
   /** What the gesture shows now. */
   #shown: MapView | null = null;
@@ -180,6 +183,7 @@ export class Chooser {
       const { view } = model;
       this.#stored = view;
       this.#hasGrid = layersOf(model, themeOf(model.theme)).grid.on;
+      this.#model = model;
       const { id: _, ...look } = view;
       this.#look = look;
     }
@@ -208,6 +212,11 @@ export class Chooser {
   /** The program chooses the projection. */
   get isAuto(): boolean {
     return this.#look.auto;
+  }
+
+  /** So little of the world is shown that the heights there are look coarse. */
+  get isTerrainCoarse(): boolean {
+    return this.#model !== null && coarseTerrain(this.#model, this.#look.width) !== null;
   }
 
   /** Where the map is, as the document has it; null when it is gone. */

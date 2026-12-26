@@ -82,6 +82,7 @@ const strokes = (calls: readonly DrawCall[]) =>
 /** The ids of the areas filled in each step of a scene, with the fill. */
 const landSteps = (map: MapModel): [unknown, (string | undefined)[]][] =>
   mapScene(map, cut).steps.flatMap((step) => {
+    if (step.kind === "heights" || step.kind === "relief") return [];
     const items = step.items.filter(({ id }) => id?.startsWith("c:") || id === "d:ccc");
     if (items.length === 0 || step.kind === "line") return [];
     return [[step.kind === "fill" ? step.fill : "hatch", items.map((item) => item.id)]];

@@ -12,7 +12,8 @@ import { openLayer } from "@galatsa/map-data";
 import { layerFile } from "@galatsa/map-data/files";
 import { describe, expect, it } from "vitest";
 import { LAYERS, isLayerValue } from "./model.ts";
-import { HEIGHT_BANDS, THEMES, THEME_NAMES, themeOf } from "./theme.ts";
+import { HEIGHT_BANDS } from "./model.ts";
+import { THEMES, THEME_NAMES, themeOf } from "./theme.ts";
 
 type Triple = readonly [number, number, number];
 const linear = (hex: string): Triple =>

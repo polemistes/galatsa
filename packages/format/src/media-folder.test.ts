@@ -15,10 +15,12 @@ import { assetIdOf } from "./hash.ts";
 import { fromUtf8, utf8 } from "./json.ts";
 import {
   isMediaFolderName,
+  isProgramData,
   mediaExtension,
   mediaFileId,
   mediaFileName,
   mediaFolderNameFor,
+  pictureType,
   readExternal,
 } from "./media-folder.ts";
 import { readGalatsaSnapshot } from "./read.ts";
@@ -184,6 +186,31 @@ describe("the folder's name", () => {
       "film.mp4",
     ])
       expect(mediaFileId(other), other).toBeNull();
+  });
+});
+
+describe("the program's own data", () => {
+  it("stays in the file, and a picture among it is told from other data", () => {
+    const relief = "application/vnd.galatsa.map-relief+png";
+    const cut = "application/vnd.galatsa.map-cut";
+    expect([relief, cut].map(isProgramData)).toEqual([true, true]);
+    expect(["image/png", "font/woff2", "", undefined, 4].map(isProgramData)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(pictureType(relief)).toBe("image/png");
+    for (const other of [
+      cut,
+      "image/png",
+      "image/svg+xml",
+      "application/vnd.other.thing+png",
+      "application/vnd.galatsa.x+svg",
+      "",
+    ])
+      expect(pictureType(other)).toBe(other);
   });
 });
 

@@ -69,7 +69,7 @@ While the view is chosen, **nothing is in the document**: a gesture shows it, an
 
 ### Without a network
 
-The web edition keeps the 1:50m and 1:110m levels and their names from the first visit, some 4.5 MB (since [0080](0080-names-on-a-map.md) in all languages), and the rest of the map data (`whenUsed`, not the heights) from the first time a map needs it, through updates. Where the finest level is not to be had, a map is made of 1:50m, and a message says so. The app has all of it.
+The web edition keeps the 1:50m and 1:110m levels and their names from the first visit, some 3.5 MB (9.5 with the coarse heights and forest, [0079](0079-map-topography.md), and the names in other languages, [0080](0080-names-on-a-map.md)), and the rest of the map data (`whenUsed`) from the first time a map needs it, through updates. Where the finest level is not to be had, a map is made of 1:50m, and a message says so. The app has all of it.
 
 ### In words
 

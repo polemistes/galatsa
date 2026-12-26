@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Asks the worker (worker.ts) for cuts and for places. Nothing of the maker is
+// Asks the worker (worker.ts) for cuts, reliefs, height bands and places. Nothing of the maker is
 // loaded with the page: the projections and the map data come with the worker,
 // when the first map is made.
 
 import type { CutRequest } from "./cut.ts";
+import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
 import type { WorkerAnswer, WorkerRequest } from "./worker.ts";
 
-/** What the worker makes of a view. */
+/** What the worker makes of a view: its cut, or its height bands. */
 export interface MadeCut {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** The finest data was not to be had: there is no network. */
@@ -32,6 +33,23 @@ export class CutMaker {
   async make(request: CutRequest, signal?: AbortSignal): Promise<MadeCut> {
     const answer = await this.#ask((id) => ({ id, request }), signal);
     if (!("bytes" in answer)) throw new Error("Not a cut");
+    return { bytes: answer.bytes, coarser: answer.coarser };
+  }
+
+  /** Makes the relief of a view, as `make` does its cut. */
+  async relief(
+    relief: TerrainRequest,
+    signal?: AbortSignal,
+  ): Promise<MadeRelief & { readonly coarser: boolean }> {
+    const answer = await this.#ask((id) => ({ id, relief }), signal);
+    if (!("relief" in answer)) throw new Error("Not a relief");
+    return { ...answer.relief, coarser: answer.coarser };
+  }
+
+  /** Makes the bytes of a view's height bands, a cut with one layer. */
+  async bands(bands: TerrainRequest, signal?: AbortSignal): Promise<MadeCut> {
+    const answer = await this.#ask((id) => ({ id, bands }), signal);
+    if (!("bytes" in answer)) throw new Error("Not height bands");
     return { bytes: answer.bytes, coarser: answer.coarser };
   }
 

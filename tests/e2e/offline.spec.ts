@@ -324,10 +324,11 @@ test.describe("the web edition without a network", () => {
     await page.goto(PAGE);
     await editorReady(page);
     await workerReady(page);
-    // The finer map data and the heights did not come with the visit.
+    // The finer map data and heights did not come with the visit, the coarse did.
     const fetched = site.requests.filter((path) => path.endsWith(".gmd"));
     expect(fetched.some((path) => path.includes("land-50m"))).toBe(true);
-    expect(fetched.filter((path) => !/-(50m|110m)\b/.test(path))).toEqual([]);
+    expect(fetched.some((path) => path.includes("heights-240s"))).toBe(true);
+    expect(fetched.filter((path) => !/-(50m|110m|240s)\b/.test(path))).toEqual([]);
 
     await context.setOffline(true);
     await site.stop();
@@ -350,9 +351,18 @@ test.describe("the web edition without a network", () => {
                 .map((id) => editor.scene.element(id) as { type: string; data?: unknown })
                 .filter(({ type }) => type === "galatsa.map/map")
                 .map(
-                  ({ data }) => data as { cut: { for: string }; view: { id: string } },
+                  ({ data }) =>
+                    data as Record<"cut" | "relief", { for: string } | undefined> & {
+                      view: { id: string };
+                    },
                 );
-              return maps.length > 0 && maps.every((m) => m.cut?.for === m.view.id);
+              return (
+                maps.length > 0 &&
+                maps.every(
+                  ({ cut, relief, view }) =>
+                    cut?.for === view.id && relief?.for === view.id,
+                )
+              );
             }),
           { timeout: 60_000 },
         )
@@ -380,7 +390,15 @@ test.describe("the web edition without a network", () => {
     await editorReady(page);
     await make("Georgia");
     await expect(page.getByText("The map is drawn with coarser lines")).toBeHidden();
-    expect(requests.filter((url) => !url.startsWith(ORIGIN))).toEqual([]);
+    // The heights are kept by the part of the world: there were none of Georgia.
+    await expect(
+      page.getByText("The mountains are drawn from coarser heights"),
+    ).toBeVisible();
+    // The page's own pictures, the relief among them, have addresses of its own.
+    const outside = requests.filter(
+      (url) => !url.replace("blob:", "").startsWith(ORIGIN),
+    );
+    expect(outside).toEqual([]);
     // The browser tells of the files that could not be fetched.
     expect(errors.filter((error) => !/Failed to load|fetch|ERR_/i.test(error))).toEqual(
       [],

@@ -64,21 +64,21 @@ beforeAll(async () => {
 const byId = (id: string): CutItem => world.layers.get("land")!.find((i) => i.id === id)!;
 const fillOf = (scene: MapScene, id: string): unknown => {
   const step = scene.steps.find(
-    ({ kind, items }) => kind === "fill" && items.some((item) => item.id === id),
+    (one) => one.kind === "fill" && one.items.some((item) => item.id === id),
   );
   return step?.kind === "fill" ? step.fill : undefined;
 };
 const hatched = (scene: MapScene): (string | undefined)[] =>
-  scene.steps.flatMap(({ kind, items }) =>
-    kind === "hatch" ? items.map(({ id }) => id) : [],
+  scene.steps.flatMap((step) =>
+    step.kind === "hatch" ? step.items.map(({ id }) => id) : [],
   );
 /** The lines drawn between two areas, by their ids in any order. */
 const linesBetween = (scene: MapScene, a: string, b: string): number =>
   scene.steps.reduce(
-    (sum, { kind, items }) =>
-      kind === "line"
+    (sum, step) =>
+      step.kind === "line"
         ? sum +
-          items.filter(({ between }) => between?.includes(a) && between.includes(b))
+          step.items.filter(({ between }) => between?.includes(a) && between.includes(b))
             .length
         : sum,
     0,

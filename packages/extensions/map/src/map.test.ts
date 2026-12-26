@@ -26,6 +26,7 @@ import {
   CUT_MEDIA_TYPE,
   MAP_COMMANDS,
   MAP_TYPE,
+  RELIEF_MEDIA_TYPE,
   mapEditing,
   mapExtension,
   mapView,
@@ -144,9 +145,12 @@ describe("putting a map in", () => {
     );
     expect(mapView.assets!(model)).toEqual([CUT, asset("c"), NEXT]);
     const label = (id: AssetId) => mapEditing.assetLabel!(model, id);
-    expect([CUT, NEXT].map(label)).toEqual(["galatsa.map:data", "galatsa.map:data"]);
-    // The relief is a picture, with a name of its own.
-    expect(label(asset("c"))).toBeUndefined();
+    expect([CUT, NEXT, asset("c"), asset("d")].map(label)).toEqual([
+      "galatsa.map:data",
+      "galatsa.map:data.heights",
+      "galatsa.map:data.relief",
+      undefined,
+    ]);
   });
 });
 
@@ -207,6 +211,20 @@ describe("two users at once", () => {
     change(a.doc, id, {}, { areas: { "c:NOR": null } });
     change(b.doc, id, {}, { areas: { "c:SWE": { fill: "#00ff00" } } });
     expect([...merge().areas]).toEqual([["c:SWE", { fill: "#00ff00" }]]);
+  });
+
+  it("keep each other's terrain: one the relief's strength, one that it is off, and the pictures made", () => {
+    const { a, b, id, merge } = pair();
+    const [relief, heights] = [asset("c"), asset("d")];
+    addAsset(a.doc, relief, { mediaType: RELIEF_MEDIA_TYPE, byteLength: 9 });
+    addAsset(b.doc, heights, info);
+    const made = (of: AssetId) => ({ asset: of, for: TEST_VIEW.id, aspect: 0.5625 });
+    change(a.doc, id, { relief: made(relief) }, { layers: { "relief/strength": 0.3 } });
+    change(b.doc, id, { heights: made(heights) }, { layers: { "heights/on": true } });
+    const model = merge();
+    expect(model.layers).toEqual({ relief: { strength: 0.3 }, heights: { on: true } });
+    expect(model.relief).toEqual(made(relief));
+    expect(model.heights).toEqual(made(heights));
   });
 
   it("leave one whole view, never half of each, with the cut it names or another", () => {

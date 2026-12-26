@@ -9,9 +9,14 @@ export default {
   "insert.step": "nytt kart",
   "insert.failed": "Kartet kunne ikke settes inn her",
   data: "Kartdata for {name}",
+  "data.relief": "Skyggerelieff for {name}",
+  "data.heights": "Høydefarger for {name}",
   missing: "Dataene til dette kartet mangler",
   coarser:
     "Kartet er tegnet med grovere linjer, for du er uten nett. Endre utsnittet litt når du er på nett igjen, så blir det fint.",
+  "terrain.blurred": "Fjellene blir uskarpe når kartet viser mindre enn 400 km.",
+  "terrain.coarser":
+    "Fjellene er tegnet grovere, for du er uten nett. Endre utsnittet litt når du er på nett igjen, så blir de fine.",
   text: "Kart",
   "text.named": "Kart: {name}",
   "text.places": "{map}. Viser {places}.",
@@ -67,7 +72,7 @@ export default {
   "layer.forest": "Skog",
   "layer.urban": "Byområder",
   "layer.ice": "Isbreer",
-  "layer.relief": "Relieff",
+  "layer.relief": "Skyggerelieff",
   "layer.lakes": "Innsjøer",
   "layer.rivers": "Elver",
   "layer.roads": "Veier",

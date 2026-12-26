@@ -1,23 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A map's own piece of the map data, made by the editor when its view or its
-// shape changed (`ElementTypeEditing.derived`, docs/adr/0074-inserting-a-map.md).
+// What the program makes for a map, by the editor when its view or its shape
+// changed (`ElementTypeEditing.derived`): its own piece of the map data
+// (docs/adr/0074-inserting-a-map.md), and its relief and height bands where
+// those layers are on (docs/adr/0079-map-topography.md).
 
 import type { DataValue } from "@galatsa/core";
 import {
   CancelledError,
   type Cancellation,
   type DerivedAsset,
+  type DerivedMade,
 } from "@galatsa/extension-api/editing";
+import { layersOf } from "./draw.ts";
 import {
   CUT_MEDIA_TYPE,
   OWN_LANGUAGES,
+  RELIEF_MEDIA_TYPE,
   isMadeFor,
   isOwnLanguage,
   type MapModel,
 } from "./model.ts";
+import { themeOf } from "./theme.ts";
 import { mapLabel } from "./view.ts";
-import { betterDraft, ensureDraft, shelvedCut } from "./workshop.ts";
+import { betterDraft, ensureDraft, mapMaker, shelvedCut } from "./workshop.ts";
 
 /** The languages of the names in the cut of a map in `language`. */
 export function cutLanguages(language: string): string[] {
@@ -31,9 +37,15 @@ export function signalOf(cancellation: Cancellation): AbortSignal {
   return stop.signal;
 }
 
-/** A language that is not in every cut, as the last word of what is wanted. */
-const more = (language: string): string =>
-  isOwnLanguage(language) ? "" : ` ${language}`;
+/** A view and the shape of its box, in a word. */
+function shown({ view }: MapModel, { w, h }: { readonly w: number; readonly h: number }) {
+  return w > 0 && h > 0 ? `${view.id} ${(h / w).toPrecision(6)}` : null;
+}
+
+/** The cuts being made, by their view: what else a map needs waits its turn behind them. */
+const cutsOnTheirWay = new Map<string, Promise<unknown>>();
+/** The views the user has been told are coarser than they should be. */
+const saidCoarser = new Set<string>();
 
 /** Whether a map's cut has names in its language. */
 const speaks = ({ cut, language }: MapModel): boolean =>
@@ -41,41 +53,136 @@ const speaks = ({ cut, language }: MapModel): boolean =>
 
 export const cutAsset: DerivedAsset<MapModel> = {
   key: "cut",
-  wanted: ({ view, language }, { w, h }) =>
-    w > 0 && h > 0 ? `${view.id} ${(h / w).toPrecision(6)}${more(language)}` : null,
+  wanted(model, box) {
+    const word = shown(model, box);
+    const { language } = model;
+    return word === null || isOwnLanguage(language) ? word : `${word} ${language}`;
+  },
   isCurrent: (model, box) => isMadeFor(model.cut, model.view, box) && speaks(model),
-  async make({ cut, view, language }, { w, h }, { cancellation, services }) {
-    const aspect = h / w;
-    // Only its names are to be had in another language: it is seen as it is meanwhile.
-    const isThere = isMadeFor(cut, view, { w, h });
-    const drawAgain = (): void => services.overlays.invalidate();
-    if (!isThere) ensureDraft(view, aspect, { beside: true, drawAgain });
-    const request = { view, aspect, languages: cutLanguages(language) };
-    const signal = signalOf(cancellation);
-    // Something finer to look at meanwhile; the map's own data does without it.
-    if (!isThere && (await betterDraft(request, signal).catch(() => false))) drawAgain();
-    if (cancellation.cancelled) throw new CancelledError();
-    const { bytes, coarser } = await shelvedCut(request, signal).catch(
-      (error: unknown) => {
-        if (cancellation.cancelled) throw new CancelledError();
-        throw error;
-      },
-    );
-    if (coarser && isThere) {
-      // Not coarser lines for the sake of the names: tried again when there is a network.
-      services.notices.show(mapLabel("language.offline"));
-      throw new CancelledError();
-    }
-    if (coarser) services.notices.show(mapLabel("coarser"));
-    return {
-      content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),
-      info: { mediaType: CUT_MEDIA_TYPE },
-      value: (asset): DataValue => ({
-        asset,
-        for: view.id,
-        aspect,
-        ...(isOwnLanguage(language) ? {} : { language }),
-      }),
+  make(model, box, work) {
+    const { id } = model.view;
+    const made = makeCutAsset(model, box, work);
+    cutsOnTheirWay.set(id, made);
+    const done = (): void => {
+      if (cutsOnTheirWay.get(id) === made) cutsOnTheirWay.delete(id);
     };
+    made.then(done, done);
+    return made;
   },
 };
+
+type Make = DerivedAsset<MapModel>["make"];
+
+const makeCutAsset: Make = async (
+  { cut, view, language },
+  { w, h },
+  { cancellation, services },
+) => {
+  const aspect = h / w;
+  // Only its names are to be had in another language: it is seen as it is meanwhile.
+  const isThere = isMadeFor(cut, view, { w, h });
+  const drawAgain = (): void => services.overlays.invalidate();
+  if (!isThere) ensureDraft(view, aspect, { beside: true, drawAgain });
+  const request = { view, aspect, languages: cutLanguages(language) };
+  const signal = signalOf(cancellation);
+  // Something finer to look at meanwhile; the map's own data does without it.
+  if (!isThere && (await betterDraft(request, signal).catch(() => false))) drawAgain();
+  if (cancellation.cancelled) throw new CancelledError();
+  const { bytes, coarser } = await shelvedCut(request, signal).catch((error: unknown) => {
+    if (cancellation.cancelled) throw new CancelledError();
+    throw error;
+  });
+  if (coarser && isThere) {
+    // Not coarser lines for the sake of the names: tried again when there is a network.
+    services.notices.show(mapLabel("language.offline"));
+    throw new CancelledError();
+  }
+  if (coarser) {
+    saidCoarser.add(view.id);
+    services.notices.show(mapLabel("coarser"));
+  }
+  return {
+    content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),
+    info: { mediaType: CUT_MEDIA_TYPE },
+    value: (asset): DataValue => ({
+      asset,
+      for: view.id,
+      aspect,
+      ...(isOwnLanguage(language) ? {} : { language }),
+    }),
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Relief and height bands
+// ---------------------------------------------------------------------------
+
+/** The layers that are made for a map only while they are shown. */
+export const TERRAIN = ["relief", "heights"] as const;
+
+/** Whether a map shows its relief, or its height bands. */
+export function showsTerrain(
+  model: Pick<MapModel, "theme" | "layers">,
+  layer: (typeof TERRAIN)[number],
+): boolean {
+  return layersOf(model, themeOf(model.theme))[layer].on;
+}
+
+function terrainAsset(
+  key: (typeof TERRAIN)[number],
+  make: (
+    view: MapModel["view"],
+    aspect: number,
+    signal: AbortSignal,
+  ) => Promise<Pick<DerivedMade, "content" | "info"> & { readonly coarser: boolean }>,
+): DerivedAsset<MapModel> {
+  return {
+    key,
+    wanted: (model, box) => (showsTerrain(model, key) ? shown(model, box) : null),
+    isCurrent: (model, box) => isMadeFor(model[key], model.view, box),
+    async make({ view }, { w, h }, { cancellation, services }) {
+      const aspect = h / w;
+      // The map's lines first: they are what is looked for.
+      await cutsOnTheirWay.get(view.id)?.catch(() => {});
+      if (cancellation.cancelled) throw new CancelledError();
+      const { content, info, coarser } = await make(
+        view,
+        aspect,
+        signalOf(cancellation),
+      ).catch((error: unknown) => {
+        if (cancellation.cancelled) throw new CancelledError();
+        throw error;
+      });
+      if (coarser && !saidCoarser.has(view.id)) {
+        saidCoarser.add(view.id);
+        services.notices.show(mapLabel("terrain.coarser"));
+      }
+      return {
+        content,
+        info,
+        value: (asset): DataValue => ({ asset, for: view.id, aspect }),
+      };
+    },
+  };
+}
+
+export const reliefAsset = terrainAsset("relief", async (view, aspect, signal) => {
+  const { bytes, width, height, coarser } = await mapMaker().relief(
+    { view, aspect },
+    signal,
+  );
+  return {
+    content: new Blob([bytes], { type: RELIEF_MEDIA_TYPE }),
+    info: { mediaType: RELIEF_MEDIA_TYPE, width, height },
+    coarser,
+  };
+});
+
+export const heightsAsset = terrainAsset("heights", async (view, aspect, signal) => {
+  const { bytes, coarser } = await mapMaker().bands({ view, aspect }, signal);
+  return {
+    content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),
+    info: { mediaType: CUT_MEDIA_TYPE },
+    coarser,
+  };
+});

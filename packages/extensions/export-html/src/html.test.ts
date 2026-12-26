@@ -380,6 +380,30 @@ describe("the page", () => {
     expect(part(data.files.get(CUT)!)).toEqual(new Uint8Array());
   });
 
+  it("carries a map's relief with the images, by the kind of picture it is, and not as other data", async () => {
+    const snapshot = presentation();
+    const withRelief = {
+      ...snapshot,
+      elements: {
+        ...snapshot.elements,
+        m: base("galatsa.map/map", { relief: { asset: PICTURE, for: "v" } }),
+      },
+      assets: {
+        ...snapshot.assets,
+        [PICTURE]: {
+          ...snapshot.assets[PICTURE]!,
+          mediaType: "application/vnd.galatsa.map-relief+png",
+        },
+      },
+    } as DocumentSnapshot;
+    const { page } = await write(withRelief, { quality: "full" });
+    const { data } = read(page);
+    expect([...data.files.keys()]).toEqual([]);
+    const picture = data.images.get(PICTURE)!;
+    expect(picture.map((level) => level.width)).toEqual([256, 512, 3000]);
+    expect(picture[2]!.mediaType).toBe("image/png");
+  });
+
   it("keeps the originals too with full quality", async () => {
     const { page } = await write(presentation(), { quality: "full" });
     const { data, part } = read(page);

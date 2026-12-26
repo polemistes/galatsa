@@ -47,6 +47,7 @@
       projection: chooser?.isAuto === false ? chooser.look.projection : "auto",
       turn: Math.round(chooser?.look.turn ?? 0),
       isMoving: chooser?.isMoving ?? false,
+      isTerrainCoarse: chooser?.isTerrainCoarse ?? false,
     };
   });
   const advanced = $derived(context.mode === "advanced");
@@ -282,6 +283,9 @@
       {t(mapLabel("panel.hint.view"))}
     {/if}
   </p>
+  {#if now.isTerrainCoarse}
+    <p class="hint">{t(mapLabel("terrain.blurred"))}</p>
+  {/if}
   <div class="told" aria-live="polite">
     {#if isListed}
       {t(mapLabel("panel.found"), { count: now.search.places.length })}
