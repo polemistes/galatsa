@@ -3,7 +3,7 @@
 - Status: proposed
 - Date: 2026-12-26
 - Code: `packages/extensions/map`: in the viewing part the drawing (`topography.ts`, its steps in `draw.ts`), `RELIEF_MEDIA_TYPE` and `HEIGHT_BANDS` (`model.ts`), and how strong the relief is in each colour set (`theme.ts`); in the making of maps the heights laid out as the map shows them (`make/terrain.ts`), the relief (`make/relief.ts`, `make/coverage.ts`, `make/png.ts`), the bands (`make/bands.ts`, `make/contour.ts`), the forest in pieces (`make/pieces.ts`), and the heights, the land and the forest from the map data (`make/world.ts`, `make/source.ts`), asked for through `make/worker.ts` and `make/client.ts`; in the editing part the two assets (`derive.ts`), what goes when a layer is turned off and when mountains look blurred (`terrain.ts`), and the rows of the list of layers (`layer-list.ts`, `MapPanel.svelte`); in `packages/format`: `pictureType` (`media-folder.ts`), used by `packages/editor/src/assets.ts` and `packages/extensions/export-html/src/html.ts`; in `apps/web`: which map data is kept from the first visit (`offline/precache.ts`).
-- Tests: `make/relief.test.ts` (known tops, the sea, the date line), `make/coverage.test.ts`, `make/contour.test.ts`, `make/pieces.test.ts`, `make/png.test.ts`, `topography.test.ts` and `map.test.ts` in the map package; "the terrain of a map" and the random commands in `apps/web/src/maps-in-editor.test.ts`; `packages/format/src/maps.test.ts` and `media-folder.test.ts`; `html.test.ts` of the HTML export; `tests/e2e/map-terrain.spec.ts`, the pictures in `map-visual.spec.ts`, a map with terrain in the scenes of the exports, a map made without a network in `offline.spec.ts`, and `map` in the app's own check.
+- Tests: `make/terrain.test.ts` (every pixel at its place), `make/relief.test.ts` (known tops, the sea, the date line), `make/coverage.test.ts`, `make/contour.test.ts`, `make/pieces.test.ts`, `make/png.test.ts`, `topography.test.ts` and `map.test.ts` in the map package; "the terrain of a map" and the random commands in `apps/web/src/maps-in-editor.test.ts`; `packages/format/src/maps.test.ts` and `media-folder.test.ts`; `html.test.ts` of the HTML export; `tests/e2e/map-terrain.spec.ts`, the pictures in `map-visual.spec.ts`, a map with terrain in the scenes of the exports, a map made without a network in `offline.spec.ts`, and `map` in the app's own check.
 
 ## Context
 
@@ -29,7 +29,7 @@ A new map in `atlas` and `dark` has relief and forest, and no height colours; th
 
 ### The relief
 
-**Heights in the map's own projection.** For each pixel of the picture, d3-geo tells which place on the globe it is, and the height there is the mean over as much of the land as the pixel covers, or as a cell of the data covers where that is more. A picture coarser than the data would otherwise pick one height here and another there; one finer than the data would show the corners of its cells.
+**Heights in the map's own projection.** For each pixel of the picture, d3-geo tells which place on the globe it is (for every eighth both ways, with straight lines between, except about the poles, at the date line and at the edge of the world), and the height there is the mean over as much of the land as the pixel covers, or as a cell of the data covers where that is more. A picture coarser than the data would otherwise pick one height here and another there; one finer than the data would show the corners of its cells.
 
 **Two pixels to each cell of the data**, 0.93 km, and 2 560 by 1 440 at the most. Three and four pixels to a cell were looked at and showed nothing more. A map of 1 000 km thus gets 1 079 pixels across, and one of 2 400 km or more the most there is. The heights are the fine ones (1.85 km) for maps up to one radius of the globe wide, as the lines are, and the coarse for wider ones.
 
@@ -97,7 +97,29 @@ On a map under 400 km wide the mountains look blurred (0071). The panel for choo
 
 On one laptop that others used at the same time, 2026-12-26, no window and no graphics card.
 
-MEASURED
+The machine was busy, with a load of 6 to 20 on 16 processors, so the numbers are higher than on a quiet one. Milliseconds in `render()` at 1 280 by 720 (`apps/web/map.html`), the median of 80 frames with all of the map in view and at four times. Beside it the same map without the three layers, drawn in turns with it, which [0073](0073-the-map-element.md) measured in a quiet moment to 5.5 ms in Chromium and 16.5 in Firefox for Europe. The targets of [0004](0004-rendering-engine.md) are 16.7 and 33 for 95 % of the frames.
+
+| Map                                                      | Chromium, all / 4 times | Firefox, all / 4 times |
+| -------------------------------------------------------- | ----------------------- | ---------------------- |
+| Europe without the three                                 | 8.5 / 3.5               | 41 / 22                |
+| Europe as a new map has it, relief and forest            | 12 / 5.8                | 97 / 41                |
+| … with height colours too                                | 14 / 6.1                | not measured           |
+| 1 000 km without the three                               | 2.4 / 1.0               | 9 / 5                  |
+| 1 000 km as a new map has it                             | 3.3 / 1.6               | 14 / 9                 |
+| 1 000 km with every layer on, provinces and railways too | 7.1 / 6.5               | 29 / 21                |
+
+Every layer on 1 000 km, the map the users asked for, is within the targets also on the busy machine: 95 % of the frames within 6.3 ms in Chromium and 31 in Firefox, in every movement of `bench-map.spec.ts`. Europe is within them in Chromium. **In Firefox it was not measured in a quiet moment.** In the least disturbed tenth of the frames it takes 1.6 times as long as without the three (41 ms against 25), which of the quiet 16.5 makes 27, and some 30 for 95 %: within 33, with little to spare.
+
+| Made in the worker, the map data read (Chromium / Firefox) | 1 000 km    | Europe      |
+| ---------------------------------------------------------- | ----------- | ----------- |
+| Relief                                                     | 0.9 / 0.4 s | 2.5 / 3.2 s |
+| Bands of height                                            | 0.4 / 0.5 s | 0.8 / 1.1 s |
+
+After that every eighth pixel was looked up instead of each, which took a third off the relief (Node: Europe 2.0 to 1.3 s, Norway 1.5 to 1.2).
+
+From Enter after "Kaukasus" the mountains were there after 1.9 s in Chromium and 1.7 in Firefox, the first time and with the heights read from the disk; the map itself after 1.0 and 0.9 s. For Norway and Europe four to five seconds.
+
+What a map adds to the file, told and not limited: the relief 52 kB for the Netherlands, 0.3 MB for the Caucasus, 0.7 for the Himalayas, 1.0 for Norway and 1.4 for Europe, and its reduced versions; the bands 5 kB, 0.25, 0.27, 0.25 and 0.41 MB. The map of a border region with everything on, 1 000 km wide, is 0.85 MB in all.
 
 ## User behaviour (Claude's choices)
 
