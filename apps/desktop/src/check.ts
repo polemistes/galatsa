@@ -614,7 +614,7 @@ async function pdf(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
-/** The map tool, "Kaukasus" and Enter give a map with its data; how long each part took. */
+/** The map tool, "Kaukasus" and Enter give a map with its data and its relief; how long each part took. */
 async function map(app: EditorApp): Promise<Record<string, unknown>> {
   if (app.state.editor === null) await app.newPresentation();
   const editor = await until(() => app.state.editor);
@@ -636,16 +636,25 @@ async function map(app: EditorApp): Promise<Record<string, unknown>> {
     editor.scene.stored(found)!.data as unknown as {
       view: { id: string };
       cut: { for: string; asset: string } | null;
+      relief?: { for: string; asset: string } | null;
     };
   await until(() => (stored().cut?.for === stored().view.id ? true : null));
-  const { asset } = stored().cut!;
-  const info = roots(editor.doc).assets.get(asset) as { byteLength?: number } | undefined;
+  const done = performance.now() - began;
+  await until(() => (stored().relief?.for === stored().view.id ? true : null));
+  const bytesOf = (asset: string): number =>
+    (roots(editor.doc).assets.get(asset) as { byteLength?: number } | undefined)
+      ?.byteLength ?? 0;
+  const bytes = bytesOf(stored().cut!.asset);
+  // The picture of the light and the shade, made of the heights that come with the app.
+  const reliefBytes = bytesOf(stored().relief!.asset);
   return {
-    ok: (info?.byteLength ?? 0) > 10_000 && editor.notice === null,
-    bytes: info?.byteLength ?? null,
+    ok: bytes > 10_000 && reliefBytes > 50_000 && editor.notice === null,
+    bytes,
+    reliefBytes,
     notice: editor.notice?.message ?? null,
     thereMs: Math.round(there),
-    doneMs: Math.round(performance.now() - began),
+    doneMs: Math.round(done),
+    reliefMs: Math.round(performance.now() - began),
   };
 }
 
