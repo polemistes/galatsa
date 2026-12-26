@@ -48,11 +48,13 @@ Offered are the fifteen other languages of the map data whose letters are in the
 
 ### How they look
 
-Countries in bold, towns, provinces and hatched areas in plain letters, mountains and landscapes in italics, all of Noto Sans; whatever is water in the italics of Noto Serif, in the water's colour. Capitals have a ring with a dot, other towns a dot that is larger the more important they are. The colours are the colour sets' ([0078](0078-layers-colours-and-disputed-areas.md)), which can be read on every surface of theirs; the test now also has names of towns over the sea, and lakes' names on land.
+Countries in bold, towns, provinces and hatched areas in plain letters, mountains and landscapes in italics, all of Noto Sans; whatever is water in the italics of Noto Serif, in the water's colour. Names are in five sizes, 14 to 37 line units, so that it can be seen what is large and what is not. Capitals have a ring with a dot, other towns a dot that is larger the more important they are. The colours are the colour sets' ([0078](0078-layers-colours-and-disputed-areas.md)), which can be read on every surface of theirs; the test now also has names of towns over the sea, and lakes' names on land.
 
-**A thin line round the letters parts them from what is under them** (roads, borders, hatching, and the forest and relief of the topography). It has the colour the name stands on: the sea's, the ice's, the country's own. On an even ground it is not seen. Where the user has given a country a colour the letters cannot be read on (less than 4.5 to 1), the line has the colour set's own land, or white, and the name can be read all the same.
+**A thin line round the letters parts them from what is under them** (roads, borders, hatching, and the forest and relief of the topography). It has the colour the name stands on: the sea's, the ice's, the country's own. On an even ground it is not seen, and on open sea it is not drawn. Where the user has given a country a colour the letters cannot be read on (less than 4.5 to 1), the line has the colour set's own land, or white, and the name can be read all the same.
 
-The renderer draws it (`TextDrawOptions.outline`) with the canvas's `strokeText` under the letters, so it is in the player, PNG and PDF; in an SVG it is a text with a stroke under the one with the letters, marked as not to be read out. `TextDrawOptions.scale` draws a layout in another size than it was made in: the 150 names of a map are laid out once, and not again while a corner of the map is dragged.
+The renderer draws it (`TextDrawOptions.outline`) with the canvas's `strokeText` under the letters, the same way in the player, PNG and PDF; in an SVG it is a text with a stroke under the one with the letters, marked as not to be read out. It is the dearest part of the names: while the camera zooms, a browser makes the line round each letter anew in every frame, ten times as slowly as the letter itself. So names come in few sizes, and one with a line is not stretched to the width of its layout where it is within a hundredth of it: a letter is then made once for all the names it is in.
+
+`TextDrawOptions.scale` draws a layout in another size than it was made in: the 150 names of a map are laid out once, and not again while a corner of the map is dragged.
 
 ### The fonts of an exported page
 

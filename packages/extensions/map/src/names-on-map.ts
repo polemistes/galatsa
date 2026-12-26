@@ -39,7 +39,7 @@ const MORE_CAPITALS = 1;
  * The sizes names are written in, in line units. A few, as in an atlas: how important
  * something is can be seen, and a browser makes each letter in each of them once.
  */
-const SIZES = [38, 32, 27, 23, 20, 18, SMALLEST, 14] as const;
+const SIZES = [37, 28, 21, SMALLEST, 14] as const;
 
 /** The sizes from `largest` down to `least`, `times` as large as the map's own. */
 function sizesFrom(largest: number, least: number, times: number): number[] {
@@ -403,8 +403,8 @@ interface Kept {
   readonly room: NameRoom;
 }
 
-/** What a name stands on: a colour it is parted from by a line of its own. */
-export type Under = "sea" | "lake" | "ice" | CutItem | null;
+/** What a name stands on, all of it on nothing but water, or most of it on something. */
+export type Under = "open sea" | "sea" | "lake" | "ice" | CutItem | null;
 
 /** What the squares of a map show over the land, where it is not the land itself. */
 const [ICE, LAKE] = [1, 2];
@@ -483,13 +483,19 @@ function surfaceOf(cut: MapCut, at: Placed, { cols, rows }: Ground): Uint8Array 
   return surface;
 }
 
-/** What most of a box stands on, from a few squares along its middle. */
+/** What a box stands on: most of it, from a few squares along its middle. */
 function underOf(
   [x0, y0, x1, y1]: NameBox,
   { cols, rows, owner, land }: Ground,
   surface: Uint8Array,
   shows: { readonly ice: boolean; readonly lakes: boolean },
 ): Under {
+  const [c0, c1] = [x0, x1].map((x) => clamp(Math.floor(x / CELL), 0, cols - 1));
+  const [r0, r1] = [y0, y1].map((y) => clamp(Math.floor(y / CELL), 0, rows - 1));
+  let isOpen = true;
+  for (let r = r0!; r <= r1! && isOpen; r++)
+    for (let c = c0!; c <= c1! && isOpen; c++) isOpen = owner[r * cols + c] === WATER;
+  if (isOpen) return "open sea";
   const row = clamp(Math.floor((y0 + y1) / 2 / CELL), 0, rows - 1);
   const found = [0.5, 0.1, 0.3, 0.7, 0.9].map((share): Under => {
     const col = clamp(Math.floor((x0 + share * (x1 - x0)) / CELL), 0, cols - 1);

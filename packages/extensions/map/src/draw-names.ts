@@ -33,6 +33,11 @@ const LAID_OUT = 100;
 /** From the top of a line that is laid out to its baseline, in the size of the font: Noto's ascent, with a line height of 1.2. */
 const BASELINE = 0.988;
 /**
+ * Letters this large, in line units, are read whatever goes under them, and a line
+ * round them takes a browser the longest to make.
+ */
+const LARGE = 26;
+/**
  * The least contrast a name may have to the line round it, as to what it stands on
  * (theme.test.ts); where the user has coloured a country otherwise, the line has
  * another colour, and the name can be read all the same.
@@ -101,7 +106,8 @@ interface Painted {
   readonly names: readonly {
     readonly box: NameBox;
     readonly size: number;
-    readonly halo: string;
+    /** The colour of the line round its letters; null where there is nothing to part them from. */
+    readonly halo: string | null;
     readonly lines: readonly Line[];
   }[];
   readonly towns: readonly {
@@ -125,12 +131,20 @@ function paintedOf(model: MapModel, cut: MapCut, plan: NamesOnMap): Painted {
   /** The colours there may be under a box, the first the one it stands on. */
   const groundOf = (at: NameBox): readonly (Fill | undefined)[] => {
     const under = plan.under(at);
-    if (under === "sea") return [look.sea.fill, theme.layers.sea.fill];
+    if (under === "sea" || under === "open sea")
+      return [look.sea.fill, theme.layers.sea.fill];
     if (under === "lake") return [look.lakes.fill, theme.layers.lakes.fill];
     if (under === "ice") return [look.ice.fill, theme.layers.ice.fill];
     if (under === null) return [];
     const { as } = shownAs(model, under);
     return [landFill(model, under, as, byId.get(as)).fill, theme.layers.land.fill];
+  };
+  /** Whether a name can be read as well without a line round its letters. */
+  const isClear = ({ layer, box, size }: MapName): boolean => {
+    if (plan.under(box) === "open sea" && !look.grid.on && !look.ferries.on) return true;
+    const { color } = look[layer];
+    const [ground] = groundOf(box);
+    return size >= LARGE && haloOf(color, [ground]) === ground;
   };
   const names = plan.names.map((name) => {
     const { id, layer, align, box, size } = name;
@@ -139,7 +153,7 @@ function paintedOf(model: MapModel, cut: MapCut, plan: NamesOnMap): Painted {
       box,
       size,
       face: name.face,
-      halo: haloOf(color, groundOf(box)),
+      halo: isClear(name) ? null : haloOf(color, groundOf(box)),
       lines: name.lines.map(({ text, x, y }, i): Line => {
         const { style, width } = lineLayout(name, text, color);
         const held = align === "left" ? 0 : align === "center" ? width / 2 : width;
@@ -233,7 +247,10 @@ export function drawNames(
     const size = units * unit;
     if (size * scale < SMALLEST_PX || !sees(...at)) continue;
     const times = size / LAID_OUT;
-    const options = { scale: times, outline: { color: halo, width: OUTLINE * size } };
+    const options = {
+      scale: times,
+      ...(halo !== null && { outline: { color: halo, width: OUTLINE * size } }),
+    };
     for (const { text, part, style, width, held, x, y } of lines)
       ctx.drawText(
         ctx.layoutText(text, style, width, { part }),

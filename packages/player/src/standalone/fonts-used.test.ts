@@ -116,7 +116,7 @@ describe("fontsUsed", () => {
     };
     const signs = defineElementView<string>({
       name: "sign",
-      label: "test.signs:sign",
+      label: "common:cancel",
       typeVersion: 1,
       read: (data) => String((data as { asset?: unknown }).asset),
       draw() {},
