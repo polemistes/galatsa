@@ -63,7 +63,7 @@ export interface AreasFile {
     readonly id: string;
     readonly from: LandParts;
     readonly names: { nb: string; nn: string; en: string; source: string };
-    /** By the id of the set. One without an entry has the area as the UN has it. */
+    /** By the id of the set. For one without an entry, no source was found. */
     readonly placements: Readonly<Record<string, PlacementSource>>;
     readonly controlledBy: readonly string[];
     readonly claimedBy: readonly string[];
