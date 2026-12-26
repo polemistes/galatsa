@@ -394,13 +394,18 @@ async function scene(page: Page): Promise<void> {
   // versions when it came in: the SVG embeds that picture as the PNG draws it.
   await insertVideo(page, frame, { x: 1180, y: 640, w: 320, h: 180 });
   // A map (docs/adr/0073-the-map-element.md): areas, lines and the hatching.
-  await insertMap(page, {
+  const map = await insertMap(page, {
     parent: frame,
     x: 1020,
     y: 420,
     w: 360,
     h: 203,
     recognition: "eu",
+  });
+  // Its names large enough to be read here (docs/adr/0080-names-on-a-map.md).
+  await run(page, "galatsa.map/set-layers", {
+    ids: [map],
+    entries: { "countryNames/size": 3, "seaNames/size": 3 },
   });
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
 }
@@ -506,6 +511,13 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(text).toContain("Sommer");
   expect(text).toContain("@font-face");
   expect(text).toContain("data:image/png;base64,");
+  // The names on the map are text too, over a line round their letters that is not read out.
+  const written = [...text.matchAll(/<text ([^>]*)>(?:A-?land)<\/text>/g)].map(
+    (m) => m[1]!,
+  );
+  expect(written).toHaveLength(2);
+  expect(written[0]).toMatch(/aria-hidden="true" fill="none" stroke="#[0-9a-f]{6}"/);
+  expect(written[1]).not.toContain("stroke");
   // The map is paths in its own colours, thinned to the size of the picture.
   for (const { colour } of Object.values(MAP_COLOURS)) expect(text).toContain(colour);
   // The image file and the video's still picture.

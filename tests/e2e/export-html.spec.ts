@@ -172,8 +172,21 @@ async function presentation(page: Page): Promise<void> {
   // A video beside the box, which the file shows by its still picture
   // and plays when the slide is reached (docs/adr/0064, 0035).
   await insertVideo(page, frames[1]!, VIDEO);
-  // A map, whose data goes along in the file (docs/adr/0073).
-  await insertMap(page, { parent: frames[1]!, x: 40, y: 450, w: 440, h: 248 });
+  // A map, whose data goes along in the file (docs/adr/0073), with names large
+  // enough to read, one of them in letters nothing else is written in: which
+  // fonts go along cannot be told without that data (docs/adr/0080).
+  const map = await insertMap(page, {
+    parent: frames[1]!,
+    x: 40,
+    y: 450,
+    w: 440,
+    h: 248,
+  });
+  await run(page, "galatsa.map/rename", { id: map, part: "name/c:AAA", text: MAP_NAME });
+  await run(page, "galatsa.map/set-layers", {
+    ids: [map],
+    entries: { "countryNames/size": 3 },
+  });
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as { stop: string }[];
@@ -251,6 +264,8 @@ async function presentation(page: Page): Promise<void> {
   }
   await withEditor(page, (editor) => editor.services.selection.set([]), null);
 }
+
+const MAP_NAME = "Країна";
 
 /** Where the video stands in the second frame (1600 by 900). */
 const VIDEO = { x: 1200, y: 80, w: 320, h: 180 };
@@ -576,6 +591,20 @@ test("a presentation exported as one HTML file plays from disk without a network
   expect(await colours(shown)).not.toContain(COLORS.built);
   await expect.poll(() => colours(shown)).toContain(MAP_COLOURS.land.colour);
   expect(await colours(shown)).toContain(MAP_COLOURS.sea.colour);
+  // The names on the map are in the program's own bold letters, Cyrillic too.
+  await expect
+    .poll(() =>
+      shown.evaluate(() =>
+        [...document.fonts].flatMap(({ family, weight, unicodeRange, status }) =>
+          family.includes("Noto Sans") &&
+          weight === "700" &&
+          /U\+0?40/i.test(unicodeRange)
+            ? [status]
+            : [],
+        ),
+      ),
+    )
+    .toEqual(["loaded"]);
   // The video, a test picture of many colours (not the film strip that
   // stands for a video without a picture), plays from the file itself.
   expect(new Set(await videoColours(shown)).size).toBeGreaterThanOrEqual(6);
