@@ -51,12 +51,14 @@ function named(view: MapWindow): GeoProjection {
 
 /**
  * The projection of a window: its left edge at 0 and its right at 1, its top
- * at 0 and its bottom at `aspect`. `margin` is how far outside it lines go on.
+ * at 0 and its bottom at `aspect`. `margin` is how far outside it lines go on,
+ * `bend` how far they may lie from the curves they stand for.
  */
 export function projectionOf(
   view: MapWindow,
   aspect: number,
   margin: number,
+  bend = BEND,
 ): GeoProjection {
   const scale = 1 / view.width;
   return (
@@ -65,7 +67,7 @@ export function projectionOf(
       // d3-geo turns against the clock on a screen for a positive angle.
       .angle(-view.turn)
       .translate([0.5 - view.offset[0] * scale, aspect / 2 - view.offset[1] * scale])
-      .precision(BEND)
+      .precision(bend)
       .clipExtent([
         [-margin, -margin],
         [1 + margin, aspect + margin],
@@ -78,16 +80,17 @@ const LOOKS = 48;
 
 /**
  * A rectangle of the globe that holds all the window shows; a little more, so
- * that nothing between the points looked at is missed.
+ * that nothing between the points looked at is missed. With fewer `looks` it
+ * is found faster, and is larger.
  */
-export function boundsOf(view: MapWindow, aspect: number): DegreeBox {
+export function boundsOf(view: MapWindow, aspect: number, looks = LOOKS): DegreeBox {
   const project = projectionOf(view, aspect, 0);
   const longitudes: number[] = [];
   let south = 90;
   let north = -90;
-  for (let i = 0; i <= LOOKS; i++)
-    for (let j = 0; j <= LOOKS; j++) {
-      const at: [number, number] = [i / LOOKS, (j / LOOKS) * aspect];
+  for (let i = 0; i <= looks; i++)
+    for (let j = 0; j <= looks; j++) {
+      const at: [number, number] = [i / looks, (j / looks) * aspect];
       const found = project.invert?.(at);
       // Off the globe a projection gives no place, or one that is not there.
       const back = found && found.every(Number.isFinite) ? project(found) : null;
@@ -100,7 +103,7 @@ export function boundsOf(view: MapWindow, aspect: number): DegreeBox {
     }
   // As far again as from one point looked at to the next, at the least.
   const height = Math.max(north - south, 1e-6);
-  const spare = (2 * height) / LOOKS;
+  const spare = (2 * height) / looks;
   const inside = (latitude: number): boolean => {
     const pole = project([0, latitude]);
     return (
@@ -125,7 +128,7 @@ export function boundsOf(view: MapWindow, aspect: number): DegreeBox {
     }
   }
   const wide = east - west;
-  const more = (2 * Math.max(wide, 1e-6)) / LOOKS;
+  const more = (2 * Math.max(wide, 1e-6)) / looks;
   if (wide + 2 * more >= 360) return [-180, south, 180, north];
   return [west - more, south, east + more, north];
 }

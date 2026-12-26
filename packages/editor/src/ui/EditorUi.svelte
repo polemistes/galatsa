@@ -455,6 +455,10 @@
         />
       </div>
       <ZoomControls {editor} settings={app.settings} bind:width={zoomWidth} />
+      <!-- What belongs to a tool: choosing what a map shows (docs/adr/0074). -->
+      <div class="over">
+        <Panels {editor} column="over" />
+      </div>
     {/key}
   {/if}
   {#if backgroundOpen && shellEditor !== null}
@@ -699,6 +703,24 @@
       28rem,
       calc(100% - var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px) - 32px)
     );
+  }
+  /* Panels over the canvas, at the middle of its top; clear of the rulers. */
+  .over {
+    position: absolute;
+    top: calc(var(--galatsa-stage-top, 0px) + 28px);
+    left: calc(
+      (100% + var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px)) / 2
+    );
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    width: min(
+      36rem,
+      calc(100% - var(--galatsa-stage-left, 0px) - var(--galatsa-stage-right, 0px) - 48px)
+    );
+    pointer-events: auto;
+  }
+  .over:empty {
+    display: none;
   }
   .reading {
     /* Over the guide's offer, which an empty canvas shows in the same place. */

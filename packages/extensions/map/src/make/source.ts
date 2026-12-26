@@ -29,6 +29,9 @@ export interface SourceItem extends Omit<CutItemData, "kind" | "arcs" | "at" | "
   readonly nameOnly?: boolean;
 }
 
+/** How fine data is: Natural Earth's levels, the finest first. */
+export type SourceLevel = "10m" | "50m" | "110m";
+
 /** What a layer is asked for. */
 export interface LayerRequest {
   /** The rectangle of the globe that is shown. */
@@ -43,6 +46,8 @@ export interface LayerRequest {
   readonly rank: number;
   /** The languages of the names, in order. */
   readonly languages: readonly string[];
+  /** How fine; default what the width asks for. */
+  readonly level?: SourceLevel;
 }
 
 export interface MapSource {

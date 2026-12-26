@@ -1,25 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Asks the worker (worker.ts) for cuts. Nothing of the maker is loaded with the
-// page: the projections and the map data come with the worker, when the first
-// map is made.
+// Asks the worker (worker.ts) for cuts and for places. Nothing of the maker is
+// loaded with the page: the projections and the map data come with the worker,
+// when the first map is made.
 
 import type { CutRequest } from "./cut.ts";
+import type { FoundPlace, SearchRequest } from "./search.ts";
 import type { WorkerAnswer, WorkerRequest } from "./worker.ts";
+
+/** What the worker makes of a view. */
+export interface MadeCut {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  /** The finest data was not to be had: there is no network. */
+  readonly coarser: boolean;
+}
+
+type Answer = Exclude<WorkerAnswer, { readonly error: string }>;
 
 export class CutMaker {
   #worker: Worker | null = null;
   #next = 0;
   readonly #waiting = new Map<
     number,
-    { resolve(bytes: Uint8Array<ArrayBuffer>): void; reject(error: Error): void }
+    { resolve(answer: Answer): void; reject(error: Error): void }
   >();
 
   /**
    * Makes the bytes of a view's cut. Rejects when the map data cannot be read,
    * and at once when `signal` says stop; the worker then gives up what it is making.
    */
-  make(request: CutRequest, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  async make(request: CutRequest, signal?: AbortSignal): Promise<MadeCut> {
+    const answer = await this.#ask((id) => ({ id, request }), signal);
+    if (!("bytes" in answer)) throw new Error("Not a cut");
+    return { bytes: answer.bytes, coarser: answer.coarser };
+  }
+
+  /** Finds places by what is written. */
+  async search(search: SearchRequest): Promise<readonly FoundPlace[]> {
+    const answer = await this.#ask((id) => ({ id, search }));
+    return "found" in answer ? answer.found : [];
+  }
+
+  #ask(message: (id: number) => WorkerRequest, signal?: AbortSignal): Promise<Answer> {
     return new Promise((resolve, reject) => {
       if (signal?.aborted === true) {
         reject(new DOMException("Stopped", "AbortError"));
@@ -34,16 +56,16 @@ export class CutMaker {
       signal?.addEventListener("abort", stop, { once: true });
       const done = (): void => signal?.removeEventListener("abort", stop);
       this.#waiting.set(id, {
-        resolve: (bytes) => {
+        resolve: (answer) => {
           done();
-          resolve(bytes);
+          resolve(answer);
         },
         reject: (error) => {
           done();
           reject(error);
         },
       });
-      this.#send({ id, request });
+      this.#send(message(id));
     });
   }
 
@@ -63,8 +85,8 @@ export class CutMaker {
     worker.onmessage = ({ data }: MessageEvent<WorkerAnswer>) => {
       const waiting = this.#waiting.get(data.id);
       this.#waiting.delete(data.id);
-      if ("bytes" in data) waiting?.resolve(data.bytes);
-      else waiting?.reject(new Error(data.error));
+      if ("error" in data) waiting?.reject(new Error(data.error));
+      else waiting?.resolve(data);
     };
     // The worker could not be loaded, or fell over: the next map starts a new one.
     worker.onerror = (event) =>

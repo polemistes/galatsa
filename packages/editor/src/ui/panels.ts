@@ -9,7 +9,8 @@
 // column at the start of the line, which the user can fold away to a narrow
 // edge; every other panel in the properties column at the end of the line,
 // under the properties: one with `side: "end"` whenever it is visible, the
-// others while they are open.
+// others while they are open. A floating panel stands over the canvas, at the
+// middle of its top, whenever it is visible (docs/adr/0074-inserting-a-map.md).
 
 import type {
   CommandContext,
@@ -54,12 +55,13 @@ export function svelteView(
   return content.kind === "custom" && content.binding === "svelte" ? content.view : null;
 }
 
-/** The column a panel stands in. */
-export type PanelColumn = "start" | "end";
+/** Where a panel stands: in a column, or over the canvas. */
+export type PanelColumn = "start" | "end" | "over";
 
 /** The column of a panel: "start" only for a side panel that asks for it. */
 export function columnOf(panel: Registered<PanelDefinition>): PanelColumn {
   const definition = panel.definition;
+  if (definition.location === "floating") return "over";
   return definition.location === "side" && definition.side === "start" ? "start" : "end";
 }
 
@@ -87,8 +89,8 @@ export function columnPanels(editor: Editor, column: PanelColumn): ColumnPanels 
   for (const panel of editor.host.panels(editor.mode)) {
     if (columnOf(panel) !== column || !isVisible(panel, context)) continue;
     // A panel of the end column that says so is shown like the properties,
-    // without being opened.
-    const always = panel.definition.side === "end";
+    // without being opened; and one over the canvas belongs to a tool.
+    const always = panel.definition.side === "end" || column === "over";
     if (always || editor.services.panels.isOpen(panel.id)) shown.push(panel);
     else if (column === "start") folded.push(panel);
   }

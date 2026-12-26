@@ -15,6 +15,7 @@ import { typeSettings, type Label } from "@galatsa/extension-api";
 import {
   documentSettings,
   elementFacts,
+  frameFillers,
   readData,
   readFrameLook,
   type CommandOutcome,
@@ -114,6 +115,9 @@ export function propertiesOf(
   if (selection.length === 0 || selection.length > PROPERTIES_LIMIT) return [];
   const ctx = { doc: editor.doc };
   const byType = new Map<string, { ids: ElementId[]; models: unknown[] }>();
+  /** What fills the selected frames (a map): under the frames' own section. */
+  const fillers = new Map<string, { ids: ElementId[]; models: unknown[] }>();
+  const env = { doc: editor.doc, extensions: editor.host };
   for (const id of selection) {
     let type: string;
     let model: unknown;
@@ -123,6 +127,12 @@ export function propertiesOf(
         // A frame's type is core's; its fields are read from its look (docs/adr/0022).
         type = FRAME_TYPE;
         model = readFrameLook(readData(ctx, id));
+        for (const filler of frameFillers(env, id)) {
+          const list = fillers.get(filler.type.id) ?? { ids: [], models: [] };
+          list.ids.push(filler.id);
+          list.models.push(filler.model);
+          fillers.set(filler.type.id, list);
+        }
       } else {
         const registered = editor.host.elementType(facts.type);
         if (registered?.editing === undefined) continue;
@@ -143,6 +153,15 @@ export function propertiesOf(
       entry.ids.push(id);
       entry.models.push(model);
     }
+  }
+  // Together with maps selected by themselves.
+  for (const [type, { ids, models }] of fillers) {
+    const entry = byType.get(type);
+    byType.delete(type);
+    byType.set(type, {
+      ids: [...(entry?.ids ?? []), ...ids],
+      models: [...(entry?.models ?? []), ...models],
+    });
   }
   const sections: PropertySection[] = [];
   for (const [type, { ids, models }] of byType) {

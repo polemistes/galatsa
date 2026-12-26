@@ -104,6 +104,7 @@ export function toolbarModel(
   const folded = new Set<string>();
   const insertTools: ToolbarButton[] = [];
   for (const tool of editor.tools.available()) {
+    if (tool.definition.unlisted === true) continue;
     const group = tool.definition.group ?? `tool:${tool.id}`;
     const button: ToolbarButton = {
       kind: "tool",

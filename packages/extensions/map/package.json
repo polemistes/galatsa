@@ -24,26 +24,33 @@
       "default": "./dist/make/index.js"
     }
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "**/*.svelte",
+    "**/*.css"
+  ],
   "files": [
     "dist"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
     "@galatsa/core": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-basics": "workspace:*",
+    "@galatsa/extension-select": "workspace:*",
     "@galatsa/i18n": "workspace:*",
     "@galatsa/map-data": "workspace:*",
-    "d3-geo": "3.1.2"
+    "d3-geo": "3.1.2",
+    "svelte": "5.57.3",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
     "@types/d3-geo": "3.1.1",
     "@types/node": "catalog:",
+    "svelte-check": "4.7.8",
     "typescript": "6.0.3",
-    "vitest": "catalog:",
-    "yjs": "13.6.33"
+    "vitest": "catalog:"
   }
 }

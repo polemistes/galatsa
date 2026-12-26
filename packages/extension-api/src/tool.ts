@@ -238,6 +238,11 @@ export interface ToolDefinition {
    * docs/adr/0047).
    */
   readonly insert?: boolean;
+  /**
+   * Since 2.5. In no menu, toolbar or search: a command picks it for what is
+   * selected (choosing what a map shows, docs/adr/0074-inserting-a-map.md).
+   */
+  readonly unlisted?: boolean;
   readonly cursor?: Cursor;
   /**
    * The commands the tool runs (with arguments of its own, from a drag or a

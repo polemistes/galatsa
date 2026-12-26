@@ -33,9 +33,11 @@ import {
   type CutPart,
   type MapCut,
 } from "./cut.ts";
+import { draftOf } from "./drafts.ts";
 import { mapMessages } from "./messages/index.ts";
 import {
   DEFAULT_RECOGNITION,
+  isMadeFor,
   type LayerName,
   type LayerSet,
   type MapModel,
@@ -590,18 +592,44 @@ function sayMissing(ctx: DrawContext, box: ElementBox): void {
   ctx.drawText(text, 0, (box.h - text.height) / 2);
 }
 
-/** The scene of a map as it was last drawn; its data and its cut decide it. */
-const scenes = new WeakMap<
-  MapModel,
-  { readonly cut: MapCut; readonly scene: MapScene }
->();
+/** The scenes of a map as it was last drawn, by the cuts they are of. */
+const scenes = new WeakMap<MapModel, WeakMap<MapCut, MapScene>>();
 
 function sceneOf(model: MapModel, cut: MapCut): MapScene {
-  const known = scenes.get(model);
-  if (known?.cut === cut) return known.scene;
-  const scene = mapScene(model, cut);
-  scenes.set(model, { cut, scene });
+  let known = scenes.get(model);
+  if (known === undefined) scenes.set(model, (known = new WeakMap()));
+  let scene = known.get(cut);
+  if (scene === undefined) known.set(cut, (scene = mapScene(model, cut)));
   return scene;
+}
+
+/** Where a cut's own window is in the box, in the box's units. */
+function windowOf({ k, dx, dy }: Placed, cut: Pick<MapCut, "aspect">): Rect {
+  return { x: dx, y: dy, w: GRID * k, h: GRID * cut.aspect * k };
+}
+
+/**
+ * What a map is drawn from, one over the other: its data; or, until the data
+ * for what it shows now is there, a draft of it, if there is one, or the data
+ * it had, where that belongs (docs/adr/0074-inserting-a-map.md).
+ */
+function drawnFrom(
+  model: MapModel,
+  made: MapCut | null,
+  box: ElementBox,
+): readonly MapCut[] {
+  if (made !== null && isMadeFor(model.cut, model.view, box)) return [made];
+  const draft = draftOf(model.view.id);
+  if (made === null) return draft === undefined ? [] : [draft.cut];
+  if (draft === undefined) return [made];
+  if (!sameProjection(model.view, made.projection)) return [draft.cut];
+  // All of what is shown is in the data there is, which is better.
+  const { x, y, w, h } = windowOf(placeCut(model.view, made, box), made);
+  const slack = 1e-6 * box.w;
+  const covers =
+    x <= slack && y <= slack && x + w >= box.w - slack && y + h >= box.h - slack;
+  if (covers) return [made];
+  return draft.beside ? [draft.cut, made] : [draft.cut];
 }
 
 /** Draws a map in its box. */
@@ -609,58 +637,73 @@ export function drawMap(model: MapModel, ctx: DrawContext, box: ElementBox): voi
   const whole = { x: 0, y: 0, w: box.w, h: box.h };
   const frame = ctx.createPath();
   frame.rect(0, 0, box.w, box.h);
+  const small = ctx.detail === "box";
   const read =
-    model.cut === null || ctx.detail === "box"
-      ? null
-      : ctx.decoded(model.cut.asset, cutDecoder);
-  if (read?.state !== "ready") {
+    model.cut === null || small ? null : ctx.decoded(model.cut.asset, cutDecoder);
+  const cuts = small
+    ? []
+    : drawnFrom(model, read?.state === "ready" ? read.value : null, box);
+  if (cuts.length === 0) {
     // Nothing but sea: too small to be anything else, no data yet, or on its way.
     ctx.fill(frame, layersOf(model, themeOf(model.theme)).sea.fill, whole);
     if (read?.state === "missing") sayMissing(ctx, box);
     return;
   }
-  const cut = read.value;
+  ctx.withClip(frame, () => {
+    for (const [i, cut] of cuts.entries()) {
+      if (i === 0) {
+        drawCut(model, ctx, box, cut);
+        continue;
+      }
+      // Over the draft only where the data reaches.
+      const { x, y, w, h } = windowOf(placeCut(model.view, cut, box), cut);
+      const reach = ctx.createPath();
+      reach.rect(x, y, w, h);
+      ctx.withClip(reach, () => drawCut(model, ctx, box, cut));
+    }
+  });
+}
+
+function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut): void {
+  const whole = { x: 0, y: 0, w: box.w, h: box.h };
   const { sea, seaFill, steps } = sceneOf(model, cut);
   const painter = new CutPainter(ctx, cut.arcs, placeCut(model.view, cut, box));
   const unit = lineUnit(box);
   const thinner = closeness(ctx.view, box);
-  ctx.withClip(frame, () => {
-    if (sea === null) ctx.fill(frame, seaFill, whole);
-    else painter.areas(sea, (path) => ctx.fill(path, seaFill, whole), false);
-    for (const step of steps)
-      switch (step.kind) {
-        case "fill": {
-          const over = step.over === "map" ? whole : painter.bounds(step.items);
-          painter.areas(
-            step.items,
-            (path) => ctx.fill(path, step.fill, over),
-            step.apart,
-          );
-          break;
-        }
-        case "hatch": {
-          const fill: Fill = {
-            kind: "pattern",
-            pattern: "hatch",
-            color: step.color,
-            background: null,
-            scale: HATCH * unit,
-            angle: HATCH_ANGLE,
-          };
-          // Each by itself: the lines are drawn over all of a path's bounds. They
-          // start at the map's corner, so those of two neighbours meet.
-          for (const item of step.items)
-            painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
-          break;
-        }
-        case "line":
-          // Too small for more than land and water.
-          if (ctx.detail === "full") {
-            const width = step.width * unit;
-            // The dashes keep their place on the map while the line gets thinner.
-            painter.lines(step.items, step.color, width * thinner, step.dash, width);
-          }
-          break;
+  if (sea === null) {
+    const frame = ctx.createPath();
+    frame.rect(0, 0, box.w, box.h);
+    ctx.fill(frame, seaFill, whole);
+  } else painter.areas(sea, (path) => ctx.fill(path, seaFill, whole), false);
+  for (const step of steps)
+    switch (step.kind) {
+      case "fill": {
+        const over = step.over === "map" ? whole : painter.bounds(step.items);
+        painter.areas(step.items, (path) => ctx.fill(path, step.fill, over), step.apart);
+        break;
       }
-  });
+      case "hatch": {
+        const fill: Fill = {
+          kind: "pattern",
+          pattern: "hatch",
+          color: step.color,
+          background: null,
+          scale: HATCH * unit,
+          angle: HATCH_ANGLE,
+        };
+        // Each by itself: the lines are drawn over all of a path's bounds. They
+        // start at the map's corner, so those of two neighbours meet.
+        for (const item of step.items)
+          painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
+        break;
+      }
+      case "line":
+        // Too small for more than land and water.
+        if (ctx.detail === "full") {
+          const width = step.width * unit;
+          // The dashes keep their place on the map while the line gets thinner.
+          painter.lines(step.items, step.color, width * thinner, step.dash, width);
+        }
+        break;
+    }
 }

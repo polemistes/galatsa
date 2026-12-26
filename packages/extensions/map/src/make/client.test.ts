@@ -59,7 +59,7 @@ describe("CutMaker", () => {
       aspect: 0.5,
       languages: ["nb"],
     };
-    expect(await readCut(await maker.make(small))).not.toBeNull();
+    expect(await readCut((await maker.make(small)).bytes)).not.toBeNull();
 
     const stop = new AbortController();
     const world = { view: WORLD_VIEW, aspect: 0.5, languages: ["nb"] };
@@ -67,7 +67,7 @@ describe("CutMaker", () => {
     const wanted = maker.make(small);
     stop.abort();
     await expect(unwanted).rejects.toThrow("Stopped");
-    expect(await readCut(await wanted)).not.toBeNull();
+    expect(await readCut((await wanted).bytes)).not.toBeNull();
     // The worker gave the first up: it says so, and made nothing of it.
     await vi.waitFor(() => expect(answers).toHaveLength(3));
     expect(answers.filter((answer) => "error" in answer)).toEqual([

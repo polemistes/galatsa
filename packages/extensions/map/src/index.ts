@@ -1,27 +1,54 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// @galatsa/extension-map: maps, with their editing part
-// (docs/adr/0073-the-map-element.md). A map is one element that carries its own
-// piece of the map data, so it needs neither the data nor a network once it is
-// made. A viewer imports "@galatsa/extension-map/view"; what makes the piece
-// of data is "@galatsa/extension-map/make", which loads the projections.
+// @galatsa/extension-map: maps, with their editing part. A map is one element
+// that carries its own piece of the map data, so it needs neither the data nor
+// a network once it is made (docs/adr/0073-the-map-element.md). The user gets
+// it as a frame that the map fills, and chooses what it shows with a tool
+// (docs/adr/0074-inserting-a-map.md). A viewer imports
+// "@galatsa/extension-map/view"; what makes the piece of data is
+// "@galatsa/extension-map/make", which loads the projections.
 
 import {
+  FRAME_TYPE,
+  Resolver,
+  type DataValue,
+  type ElementData,
+  type ElementId,
+} from "@galatsa/core";
+import { setExt, yLookup } from "@galatsa/core/ydoc";
+import {
+  BACKGROUND_SLOT,
   defineEditExtension,
   defineElementEditing,
+  fillFrame,
+  isBackground,
+  type AfterCommand,
   type EditExtension,
+  type PanelContent,
 } from "@galatsa/extension-api/editing";
-import { mapCommands } from "./commands.ts";
+import { MAP_COMMANDS, NEW_MAP_TOOL, VIEW_TOOL, mapCommands } from "./commands.ts";
+import { cutAsset } from "./derive.ts";
+import { viewFilling } from "./fit.ts";
+import { MAP_TYPE } from "./model.ts";
+import { newMapTool, viewTool } from "./tools.ts";
 import { mapLabel, mapView, mapViewExtension } from "./view.ts";
+import ViewPanel from "./ViewPanel.svelte";
+import { ensureDraft } from "./workshop.ts";
 
 export * from "./view.ts";
 export {
   MAP_COMMANDS,
-  cutLanguages,
+  NEW_MAP_TOOL,
+  VIEW_TOOL,
+  mapOf,
   newMapData,
   type InsertMapArgs,
   type MakeMapArgs,
+  type NewMapArgs,
+  type SetViewArgs,
 } from "./commands.ts";
+export { cutLanguages } from "./derive.ts";
+export { viewFilling } from "./fit.ts";
 export { CutMaker } from "./make/client.ts";
 export type { CutRequest } from "./make/cut.ts";
 
@@ -30,12 +57,78 @@ export const mapEditing = defineElementEditing(mapView, {
     model.cut?.asset === asset || model.heights?.asset === asset
       ? mapLabel("data")
       : undefined,
+  derived: [cutAsset],
+  fillsFrame: {
+    fill(model, box, frame): ElementData {
+      const view = viewFilling(model.view, box, frame);
+      // So that the new part is not a sea while the side is dragged.
+      ensureDraft(view, frame.h / frame.w, { beside: true });
+      return { view: view as unknown as DataValue };
+    },
+  },
+  actions: [MAP_COMMANDS.changeView],
 });
+
+/**
+ * After a command: a map has all of the frame it is in, whatever changed the
+ * size of either, and what lies on it stays where it is; and a map whose frame
+ * was removed, but not what was in it, is an element like others, which can be
+ * selected.
+ */
+const keepFilled: AfterCommand = {
+  name: "keep-filled",
+  run(ctx, moved, edited) {
+    const r = new Resolver(yLookup(ctx.doc));
+    const maps = new Set<ElementId>();
+    for (const id of [...moved, ...edited]) {
+      const type = r.get(id)?.type;
+      if (type === MAP_TYPE) maps.add(id);
+      else if (type === FRAME_TYPE)
+        for (const child of r.children(id))
+          if (r.get(child)?.type === MAP_TYPE) maps.add(child);
+    }
+    for (const id of maps) {
+      if (r.isGone(id) || !isBackground(ctx, id)) continue;
+      const parent = r.parentOf(id);
+      const isInFrame =
+        parent !== null && r.get(parent)?.type === FRAME_TYPE && !r.isGone(parent);
+      if (isInFrame) fillFrame(ctx, id, r);
+      else setExt(ctx.doc, id, BACKGROUND_SLOT, null);
+    }
+  },
+};
+
+/**
+ * The panel, for the editor's Svelte binding of custom panels. Its props are
+ * written out in this package (`ViewPanelProps`), which cannot depend on the
+ * editor; so the binding's type, which the editor adds, is not known here.
+ */
+const panelContent = {
+  kind: "custom",
+  binding: "svelte",
+  view: ViewPanel,
+} as unknown as PanelContent;
 
 export const mapExtension: EditExtension = defineEditExtension({
   view: mapViewExtension,
   contributes: {
     elementTypes: [mapEditing],
     commands: mapCommands,
+    afterCommands: [keepFilled],
+    tools: [newMapTool, viewTool],
+    panels: [
+      {
+        name: "view",
+        label: mapLabel("panel.label"),
+        quick: true,
+        location: "floating",
+        visible: (ctx) => {
+          const tool = ctx.services.tools.current();
+          return tool === NEW_MAP_TOOL || tool === VIEW_TOOL;
+        },
+        content: panelContent,
+        commands: [MAP_COMMANDS.new, MAP_COMMANDS.setView],
+      },
+    ],
   },
 });

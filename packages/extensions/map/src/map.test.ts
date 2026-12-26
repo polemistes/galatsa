@@ -207,13 +207,13 @@ describe("two users at once", () => {
     const one = { ...TEST_VIEW, id: "one", center: [10, 60], width: 0.5 };
     const two = { ...TEST_VIEW, id: "two", center: [20, 50], width: 0.7 };
     addAsset(a.doc, NEXT, info);
-    change(a.doc, id, { view: one, cut: { asset: NEXT, for: "one" } });
+    change(a.doc, id, { view: one, cut: { asset: NEXT, for: "one", aspect: 0.5 } });
     change(b.doc, id, { view: two });
     change(b.doc, id, {}, { layers: { "coast/on": false } });
     const model = merge();
     expect([one, two]).toContainEqual(model.view);
     // The cut says itself which view it is for, so the drawing knows.
-    expect(model.cut).toEqual({ asset: NEXT, for: "one" });
+    expect(model.cut).toEqual({ asset: NEXT, for: "one", aspect: 0.5 });
     expect(model.layers).toEqual({ coast: { on: false } });
   });
 

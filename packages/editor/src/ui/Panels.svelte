@@ -2,8 +2,8 @@
 <!--
   The panels of one column whose view is a Svelte component (panels.ts,
   docs/adr/0018), or a list of fields (panel-fields.ts, docs/adr/0023): the
-  start column's open panels, or the panels under the properties in the end
-  column. Each panel labels itself.
+  start column's open panels, the panels under the properties in the end
+  column, or those over the canvas. Each panel labels itself.
 -->
 <script lang="ts">
   import type { Editor } from "../editor.ts";

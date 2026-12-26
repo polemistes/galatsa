@@ -40,7 +40,7 @@ describe("reading a map", () => {
   it("reads every key without reports", () => {
     const { model, reports } = read({
       view: VIEW,
-      cut: { asset: ASSET, for: "aB3_-" },
+      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625 },
       relief: { asset: ASSET, for: "old" },
       heights: null,
       theme: "atlas",
@@ -73,8 +73,9 @@ describe("reading a map", () => {
     expect(reports).toEqual([]);
     expect(model).toEqual({
       view: VIEW,
-      cut: { asset: ASSET, for: "aB3_-" },
-      relief: { asset: ASSET, for: "old" },
+      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625 },
+      // Without the shape it was made for: not known.
+      relief: { asset: ASSET, for: "old", aspect: 0 },
       heights: null,
       theme: "atlas",
       layers: {
