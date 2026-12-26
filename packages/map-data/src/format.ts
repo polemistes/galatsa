@@ -90,7 +90,8 @@ export type BlockName =
   | "population"
   | "tint"
   | "lengths"
-  | "points";
+  | "points"
+  | "heights";
 
 export const fold = (value: number): number => (value < 0 ? -2 * value - 1 : 2 * value);
 export const unfold = (value: number): number =>
