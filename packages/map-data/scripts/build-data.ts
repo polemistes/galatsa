@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { buildFiles } from "./lib/build.ts";
 import { Downloads, type SourceCollection } from "./lib/download.ts";
 import { checkIds, readIds, writeIds } from "./lib/ids.ts";
-import { fetchLabels, readLabels } from "./lib/wikidata.ts";
+import { fetchLabels, type Labels, readLabels } from "./lib/wikidata.ts";
 
 const root = join(import.meta.dirname, "..");
 const sources = join(root, "sources");
@@ -33,9 +33,11 @@ const collections = await read<{ naturalEarth: SourceCollection }>("sources.json
 const downloads = new Downloads(join(root, "downloads"), collections.naturalEarth);
 
 const labelsPath = join(sources, "wikidata.tsv");
-const labels = options.has("--refresh-names") ? new Map() : await readLabels(labelsPath);
+const labels = options.has("--refresh-names")
+  ? new Map<string, Labels>()
+  : await readLabels(labelsPath);
 
-const { files, ids, notes, wikidataIds } = await buildFiles({
+const { files, ids, notes } = await buildFiles({
   text: (name) => downloads.text(name),
   labels: async (wanted) => {
     if (wanted.some((id) => !labels.has(id))) {
@@ -47,7 +49,7 @@ const { files, ids, notes, wikidataIds } = await buildFiles({
   read,
 });
 console.log(notes.map((note) => `  note: ${note}`).join("\n"));
-console.log(`${wikidataIds} names asked for in Wikidata, ${ids.length} ids`);
+console.log(`${ids.length} ids`);
 
 const idsPath = join(sources, "ids.tsv");
 const problems = checkIds(await readIds(idsPath), ids, options.has("--accept-ids"));

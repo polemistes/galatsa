@@ -1,0 +1,27 @@
+{
+  "names": [],
+  "landless": [
+    {
+      "id": "c:PSE",
+      "nb": "Palestina",
+      "nn": "Palestina",
+      "en": "Palestine",
+      "source": "https://snl.no/Palestina"
+    },
+    {
+      "id": "c:ESH",
+      "nb": "Vest-Sahara",
+      "nn": "Vest-Sahara",
+      "en": "Western Sahara",
+      "source": "https://snl.no/Vest-Sahara"
+    },
+    {
+      "id": "c:TWN",
+      "nb": "Taiwan",
+      "nn": "Taiwan",
+      "en": "Taiwan",
+      "source": "https://snl.no/Taiwan"
+    }
+  ],
+  "wrongWikidata": []
+}

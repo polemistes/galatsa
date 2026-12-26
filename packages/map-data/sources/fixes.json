@@ -1,0 +1,143 @@
+{
+  "mergedProvinces": [
+    {
+      "id": "s:no-trondelag",
+      "codes": ["NOR-925", "NOR-911"],
+      "nb": "Trøndelag",
+      "nn": "Trøndelag",
+      "en": "Trøndelag",
+      "note": "One county since 2018.",
+      "source": "https://snl.no/Trøndelag"
+    },
+    {
+      "id": "s:no-innlandet",
+      "codes": ["NOR-919", "NOR-920"],
+      "nb": "Innlandet",
+      "nn": "Innlandet",
+      "en": "Innlandet",
+      "note": "Hedmark and Oppland, one county since 2020.",
+      "source": "https://snl.no/Innlandet"
+    },
+    {
+      "id": "s:no-vestland",
+      "codes": ["NOR-913", "NOR-915"],
+      "nb": "Vestland",
+      "nn": "Vestland",
+      "en": "Vestland",
+      "note": "Hordaland and Sogn og Fjordane, one county since 2020.",
+      "source": "https://snl.no/Vestland"
+    },
+    {
+      "id": "s:no-agder",
+      "codes": ["NOR-912", "NOR-916"],
+      "nb": "Agder",
+      "nn": "Agder",
+      "en": "Agder",
+      "note": "Aust-Agder and Vest-Agder, one county since 2020.",
+      "source": "https://snl.no/Agder"
+    }
+  ],
+  "placeClasses": [
+    {
+      "id": "p:1159149731",
+      "name": "Dodoma",
+      "class": "capital",
+      "source": "https://snl.no/Dodoma"
+    },
+    {
+      "id": "p:1159151305",
+      "name": "Dar es Salaam",
+      "class": "province-capital",
+      "source": "https://snl.no/Dodoma"
+    },
+    {
+      "id": "p:1159146001",
+      "name": "Gitega",
+      "class": "capital",
+      "source": "https://snl.no/Gitega"
+    },
+    {
+      "id": "p:1159150427",
+      "name": "Bujumbura",
+      "class": "province-capital",
+      "source": "https://snl.no/Gitega"
+    },
+    {
+      "id": "p:1159151477",
+      "name": "Yangon",
+      "class": "province-capital",
+      "source": "https://snl.no/Naypyidaw"
+    },
+    {
+      "id": "p:1159151439",
+      "name": "Abidjan",
+      "class": "capital-alt",
+      "note": "The seat of government.",
+      "source": "https://snl.no/Abidjan"
+    },
+    {
+      "id": "p:1159151515",
+      "name": "Johannesburg",
+      "class": "province-capital",
+      "source": "https://snl.no/Sør-Afrika"
+    },
+    {
+      "id": "p:1159151203",
+      "name": "Jerusalem",
+      "class": "capital-alt",
+      "note": "Israel's capital by its own law, which the Security Council calls null and void.",
+      "source": "https://docs.un.org/en/S/RES/478(1980)"
+    },
+    {
+      "id": "p:1159151567",
+      "name": "Taipei",
+      "class": "capital-alt",
+      "note": "The capital of an area whose standing is disputed.",
+      "source": "https://snl.no/Taiwan"
+    },
+    {
+      "id": "p:1159149757",
+      "name": "Pristina",
+      "class": "capital-alt",
+      "note": "The capital of an area whose standing is disputed.",
+      "source": "https://snl.no/Kosovo"
+    },
+    {
+      "id": "p:1159151189",
+      "name": "Hargeisa",
+      "class": "capital-alt",
+      "note": "The capital of an area whose standing is disputed.",
+      "source": "https://snl.no/Somaliland"
+    },
+    {
+      "id": "p:1159146943",
+      "name": "Tórshavn",
+      "class": "territory-capital",
+      "source": "https://snl.no/Tórshavn"
+    },
+    {
+      "id": "p:1159149099",
+      "name": "Avarua",
+      "class": "territory-capital",
+      "source": "https://snl.no/Cookøyene"
+    },
+    {
+      "id": "p:1159151741",
+      "name": "Alofi",
+      "class": "territory-capital",
+      "source": "https://snl.no/Niue"
+    },
+    {
+      "id": "p:1159151181",
+      "name": "San Juan (Puerto Rico)",
+      "class": "territory-capital",
+      "source": "https://snl.no/Puerto_Rico"
+    },
+    {
+      "id": "p:1159146019",
+      "name": "Capitol Hill (Northern Mariana Islands)",
+      "class": "territory-capital",
+      "source": "https://snl.no/Nord-Marianene"
+    }
+  ]
+}

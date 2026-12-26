@@ -21,15 +21,19 @@ export function ringsOf(points: Points, feature: Feature): number[][] {
         const point = points.add(x, y);
         if (point !== list.at(-1)) list.push(point);
       }
-      if (list.length < 4) continue;
-      // Measured on the flat map, where the ring still has its cut at the date line.
+      // Measured on the flat map, where the ring still has its cut at the date line, and
+      // after rounding: a splinter can turn over, or become a line.
       let area = 0;
       for (let i = 1; i < ring.length; i++) {
-        area += ring[i - 1]![0] * ring[i]![1] - ring[i]![0] * ring[i - 1]![1];
+        const [ax, ay] = ring[i - 1]!.map(Math.round) as [number, number];
+        const [bx, by] = ring[i]!.map(Math.round) as [number, number];
+        area += ax * by - bx * ay;
       }
+      if (list.length < 4 || area === 0) continue;
       if (area < 0 !== (number === 0)) list.reverse();
       cut ||= list.some(
-        (point) => points.xs[point] === -STEPS / 2 || points.ys[point] === -POLE,
+        (point) =>
+          points.xs[point] === -STEPS / 2 || Math.abs(points.ys[point]!) === POLE,
       );
       rings.push(list);
     }

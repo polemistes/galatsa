@@ -43,7 +43,8 @@ export interface LayerFile {
   readonly extra?: Readonly<Record<string, unknown>>;
 }
 
-class Numbers {
+/** Writes whole numbers as the blocks have them (src/format.ts). */
+export class Numbers {
   readonly #bytes: number[] = [];
 
   get length(): number {

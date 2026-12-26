@@ -93,7 +93,7 @@ export function fromCapitals(name: string): string {
 export function namesOf(
   feature: Feature,
   labels: Labels | undefined,
-  own: OwnName | undefined,
+  own: Omit<OwnName, "source"> | undefined,
 ): Names {
   const natural = fromCapitals(text(feature, "name")).replace(/\s+/gu, " ");
   // Wikidata's item is sometimes the district round a town. Then its names are not the

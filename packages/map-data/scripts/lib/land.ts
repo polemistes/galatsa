@@ -91,7 +91,11 @@ export function divideLand(sources: LandSources): Land {
       pieceIds.push(id);
     }
   }
-  const missing = (codes: Iterable<string>, features: readonly Feature[], key: string) => {
+  const missing = (
+    codes: Iterable<string>,
+    features: readonly Feature[],
+    key: string,
+  ) => {
     const known = new Set(features.map((feature) => text(feature, key)));
     for (const code of codes) {
       if (!known.has(code)) throw new Error(`Natural Earth has no ${key} "${code}".`);

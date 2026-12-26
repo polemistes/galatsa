@@ -14,6 +14,9 @@
 
 export const MAGIC = "GMD1";
 
+/** Name of the data set: Natural Earth's version, and our own count of changes to it. */
+export const DATA_SET = "ne5.1.2-1";
+
 /** Steps round the globe in the files; the same step is used from south to north. */
 export const STEPS = 10_000_000;
 
@@ -44,6 +47,26 @@ export interface Header {
   readonly blocks: readonly (readonly [name: BlockName, bytes: number])[];
   /** What a layer has beside its items. */
   readonly extra?: Readonly<Record<string, unknown>>;
+}
+
+/** The header of a file of names; the lists run beside `ids`. */
+export interface NamesHeader {
+  readonly v: 1;
+  readonly data: string;
+  readonly layer: "names";
+  readonly level: string;
+  readonly ids: readonly string[];
+  /** Ids that `in` points to. */
+  readonly refs: readonly string[];
+  /** Empty where there is none. */
+  readonly nb: readonly string[];
+  /** Empty where there is none, or where it is the same as Bokmål. */
+  readonly nn: readonly string[];
+  readonly en: readonly string[];
+  /** Other spellings, with "|" between. */
+  readonly also: readonly string[];
+  /** `rank`, `in`, `population` and `box` (four numbers), one per id. */
+  readonly blocks: readonly (readonly [name: BlockName, bytes: number])[];
 }
 
 /**

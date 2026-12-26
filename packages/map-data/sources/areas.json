@@ -1,5 +1,15 @@
 {
-  "read": "2026-12-26",
+  "recognitions": [
+    {
+      "id": "un",
+      "names": {
+        "nb": "FN",
+        "nn": "FN",
+        "en": "UN"
+      }
+    }
+  ],
+  "replaced": {},
   "disputed": [
     {
       "id": "d:crimea",
@@ -12,15 +22,18 @@
         "en": "Crimea",
         "source": "https://snl.no/Krim"
       },
-      "default": "of:c:UKR",
-      "unitedNations": {
-        "note": "The General Assembly affirms the territorial integrity of Ukraine and calls on states not to recognize a change of status for Crimea and Sevastopol.",
-        "sources": [
-          {
-            "title": "A/RES/68/262, Territorial integrity of Ukraine",
-            "url": "https://docs.un.org/en/A/RES/68/262"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly affirms the territorial integrity of Ukraine and calls on states not to recognize a change of status for Crimea and Sevastopol.",
+          "sources": [
+            {
+              "title": "A/RES/68/262, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/68/262"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:RUS"],
       "claimedBy": ["c:UKR", "c:RUS"],
@@ -44,15 +57,18 @@
         "en": "Donetsk",
         "source": "https://snl.no/Donetsk"
       },
-      "default": "of:c:UKR",
-      "unitedNations": {
-        "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
-        "sources": [
-          {
-            "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
-            "url": "https://docs.un.org/en/A/RES/ES-11/4"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:RUS", "c:UKR"],
       "claimedBy": ["c:UKR", "c:RUS"],
@@ -81,15 +97,18 @@
         "en": "Luhansk",
         "source": "https://snl.no/Luhansk"
       },
-      "default": "of:c:UKR",
-      "unitedNations": {
-        "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
-        "sources": [
-          {
-            "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
-            "url": "https://docs.un.org/en/A/RES/ES-11/4"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:RUS", "c:UKR"],
       "claimedBy": ["c:UKR", "c:RUS"],
@@ -118,15 +137,18 @@
         "en": "Zaporizhzhia",
         "source": "https://snl.no/Zaporizjzja"
       },
-      "default": "of:c:UKR",
-      "unitedNations": {
-        "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
-        "sources": [
-          {
-            "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
-            "url": "https://docs.un.org/en/A/RES/ES-11/4"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:RUS", "c:UKR"],
       "claimedBy": ["c:UKR", "c:RUS"],
@@ -155,15 +177,18 @@
         "en": "Kherson",
         "source": "https://snl.no/Kherson"
       },
-      "default": "of:c:UKR",
-      "unitedNations": {
-        "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
-        "sources": [
-          {
-            "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
-            "url": "https://docs.un.org/en/A/RES/ES-11/4"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:UKR",
+          "note": "The General Assembly declares the attempted annexation invalid and calls on states not to recognize a change of status.",
+          "sources": [
+            {
+              "title": "A/RES/ES-11/4, Territorial integrity of Ukraine",
+              "url": "https://docs.un.org/en/A/RES/ES-11/4"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:RUS", "c:UKR"],
       "claimedBy": ["c:UKR", "c:RUS"],
@@ -192,15 +217,18 @@
         "en": "Transnistria",
         "source": "https://snl.no/Transnistria"
       },
-      "default": "of:c:MDA",
-      "unitedNations": {
-        "note": "The General Assembly speaks of the territory of the Republic of Moldova and asks for the withdrawal of foreign forces from it.",
-        "sources": [
-          {
-            "title": "A/RES/72/282, Withdrawal of foreign military forces from the territory of the Republic of Moldova",
-            "url": "https://docs.un.org/en/A/RES/72/282"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:MDA",
+          "note": "The General Assembly speaks of the territory of the Republic of Moldova and asks for the withdrawal of foreign forces from it.",
+          "sources": [
+            {
+              "title": "A/RES/72/282, Withdrawal of foreign military forces from the territory of the Republic of Moldova",
+              "url": "https://docs.un.org/en/A/RES/72/282"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:MDA"],
@@ -224,19 +252,22 @@
         "en": "Abkhazia",
         "source": "https://snl.no/Abkhasia"
       },
-      "default": "of:c:GEO",
-      "unitedNations": {
-        "note": "The Security Council reaffirms the territorial integrity of Georgia within its internationally recognized borders.",
-        "sources": [
-          {
-            "title": "S/RES/1808(2008)",
-            "url": "https://docs.un.org/en/S/RES/1808(2008)"
-          },
-          {
-            "title": "A/RES/80/264, Status of internally displaced persons and refugees from Abkhazia, Georgia, and the Tskhinvali region/South Ossetia, Georgia",
-            "url": "https://docs.un.org/en/A/RES/80/264"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:GEO",
+          "note": "The Security Council reaffirms the territorial integrity of Georgia within its internationally recognized borders.",
+          "sources": [
+            {
+              "title": "S/RES/1808(2008)",
+              "url": "https://docs.un.org/en/S/RES/1808(2008)"
+            },
+            {
+              "title": "A/RES/80/264, Status of internally displaced persons and refugees from Abkhazia, Georgia, and the Tskhinvali region/South Ossetia, Georgia",
+              "url": "https://docs.un.org/en/A/RES/80/264"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:GEO"],
@@ -260,19 +291,22 @@
         "en": "South Ossetia",
         "source": "https://snl.no/Sør-Ossetia"
       },
-      "default": "of:c:GEO",
-      "unitedNations": {
-        "note": "The Security Council reaffirms the territorial integrity of Georgia; the General Assembly writes \"Tskhinvali region/South Ossetia, Georgia\".",
-        "sources": [
-          {
-            "title": "S/RES/1808(2008)",
-            "url": "https://docs.un.org/en/S/RES/1808(2008)"
-          },
-          {
-            "title": "A/RES/80/264, Status of internally displaced persons and refugees from Abkhazia, Georgia, and the Tskhinvali region/South Ossetia, Georgia",
-            "url": "https://docs.un.org/en/A/RES/80/264"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:GEO",
+          "note": "The Security Council reaffirms the territorial integrity of Georgia; the General Assembly writes \"Tskhinvali region/South Ossetia, Georgia\".",
+          "sources": [
+            {
+              "title": "S/RES/1808(2008)",
+              "url": "https://docs.un.org/en/S/RES/1808(2008)"
+            },
+            {
+              "title": "A/RES/80/264, Status of internally displaced persons and refugees from Abkhazia, Georgia, and the Tskhinvali region/South Ossetia, Georgia",
+              "url": "https://docs.un.org/en/A/RES/80/264"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:GEO"],
@@ -296,23 +330,26 @@
         "en": "Kosovo",
         "source": "https://snl.no/Kosovo"
       },
-      "default": "of:c:SRB",
-      "unitedNations": {
-        "note": "Security Council resolution 1244 is still in force: it reaffirms the territorial integrity of the Federal Republic of Yugoslavia, now Serbia, and leaves the final status to a political process. In the UN's statistics Kosovo is counted as part of Serbia, and the UN's map has no international boundary between them.",
-        "sources": [
-          {
-            "title": "S/RES/1244(1999)",
-            "url": "https://docs.un.org/en/S/RES/1244(1999)"
-          },
-          {
-            "title": "United Nations Statistics Division, M49 standard, questions and answers",
-            "url": "https://unstats.un.org/unsd/methodology/m49/"
-          },
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:SRB",
+          "note": "Security Council resolution 1244 is still in force: it reaffirms the territorial integrity of the Federal Republic of Yugoslavia, now Serbia, and leaves the final status to a political process. In the UN's statistics Kosovo is counted as part of Serbia, and the UN's map has no international boundary between them.",
+          "sources": [
+            {
+              "title": "S/RES/1244(1999)",
+              "url": "https://docs.un.org/en/S/RES/1244(1999)"
+            },
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:SRB"],
@@ -336,19 +373,22 @@
         "en": "Northern Cyprus",
         "source": "https://snl.no/Nord-Kypros"
       },
-      "default": "of:c:CYP",
-      "unitedNations": {
-        "note": "The Security Council calls the declaration of 1983 legally invalid and calls on states not to recognize any Cypriot state other than the Republic of Cyprus.",
-        "sources": [
-          {
-            "title": "S/RES/541(1983)",
-            "url": "https://docs.un.org/en/S/RES/541(1983)"
-          },
-          {
-            "title": "S/RES/550(1984)",
-            "url": "https://docs.un.org/en/S/RES/550(1984)"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:CYP",
+          "note": "The Security Council calls the declaration of 1983 legally invalid and calls on states not to recognize any Cypriot state other than the Republic of Cyprus.",
+          "sources": [
+            {
+              "title": "S/RES/541(1983)",
+              "url": "https://docs.un.org/en/S/RES/541(1983)"
+            },
+            {
+              "title": "S/RES/550(1984)",
+              "url": "https://docs.un.org/en/S/RES/550(1984)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:CYP"],
@@ -377,15 +417,18 @@
         "en": "Golan Heights",
         "source": "https://snl.no/Golanhøydene"
       },
-      "default": "of:c:SYR",
-      "unitedNations": {
-        "note": "The Security Council calls Israel's decision to apply its laws in the occupied Syrian Golan Heights null and void.",
-        "sources": [
-          {
-            "title": "S/RES/497(1981)",
-            "url": "https://docs.un.org/en/S/RES/497(1981)"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:SYR",
+          "note": "The Security Council calls Israel's decision to apply its laws in the occupied Syrian Golan Heights null and void.",
+          "sources": [
+            {
+              "title": "S/RES/497(1981)",
+              "url": "https://docs.un.org/en/S/RES/497(1981)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:ISR"],
       "claimedBy": ["c:SYR", "c:ISR"],
@@ -409,23 +452,26 @@
         "en": "West Bank",
         "source": "https://snl.no/Vestbredden"
       },
-      "default": "of:c:PSE",
-      "unitedNations": {
-        "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement.",
-        "sources": [
-          {
-            "title": "A/RES/67/19, Status of Palestine in the United Nations",
-            "url": "https://docs.un.org/en/A/RES/67/19"
-          },
-          {
-            "title": "S/RES/2334(2016)",
-            "url": "https://docs.un.org/en/S/RES/2334(2016)"
-          },
-          {
-            "title": "A/RES/ES-10/24",
-            "url": "https://docs.un.org/en/A/RES/ES-10/24"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:PSE",
+          "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement.",
+          "sources": [
+            {
+              "title": "A/RES/67/19, Status of Palestine in the United Nations",
+              "url": "https://docs.un.org/en/A/RES/67/19"
+            },
+            {
+              "title": "S/RES/2334(2016)",
+              "url": "https://docs.un.org/en/S/RES/2334(2016)"
+            },
+            {
+              "title": "A/RES/ES-10/24",
+              "url": "https://docs.un.org/en/A/RES/ES-10/24"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:ISR", "c:PSE"],
       "claimedBy": ["c:PSE", "c:ISR"],
@@ -450,23 +496,26 @@
         "en": "Gaza Strip",
         "source": "https://snl.no/Gaza"
       },
-      "default": "of:c:PSE",
-      "unitedNations": {
-        "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement.",
-        "sources": [
-          {
-            "title": "A/RES/67/19, Status of Palestine in the United Nations",
-            "url": "https://docs.un.org/en/A/RES/67/19"
-          },
-          {
-            "title": "S/RES/2334(2016)",
-            "url": "https://docs.un.org/en/S/RES/2334(2016)"
-          },
-          {
-            "title": "A/RES/ES-10/24",
-            "url": "https://docs.un.org/en/A/RES/ES-10/24"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:PSE",
+          "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement.",
+          "sources": [
+            {
+              "title": "A/RES/67/19, Status of Palestine in the United Nations",
+              "url": "https://docs.un.org/en/A/RES/67/19"
+            },
+            {
+              "title": "S/RES/2334(2016)",
+              "url": "https://docs.un.org/en/S/RES/2334(2016)"
+            },
+            {
+              "title": "A/RES/ES-10/24",
+              "url": "https://docs.un.org/en/A/RES/ES-10/24"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:ISR", "c:PSE"],
       "claimedBy": ["c:PSE"],
@@ -496,27 +545,30 @@
         "en": "East Jerusalem",
         "source": "https://snl.no/Jerusalem"
       },
-      "default": "of:c:PSE",
-      "unitedNations": {
-        "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement. Resolution 478 calls Israel's law on Jerusalem null and void.",
-        "sources": [
-          {
-            "title": "A/RES/67/19, Status of Palestine in the United Nations",
-            "url": "https://docs.un.org/en/A/RES/67/19"
-          },
-          {
-            "title": "S/RES/2334(2016)",
-            "url": "https://docs.un.org/en/S/RES/2334(2016)"
-          },
-          {
-            "title": "A/RES/ES-10/24",
-            "url": "https://docs.un.org/en/A/RES/ES-10/24"
-          },
-          {
-            "title": "S/RES/478(1980)",
-            "url": "https://docs.un.org/en/S/RES/478(1980)"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:PSE",
+          "note": "The General Assembly speaks of the State of Palestine and of the Palestinian territory occupied since 1967, with East Jerusalem; the Security Council recognizes no other lines than those of 4 June 1967 but by agreement. Resolution 478 calls Israel's law on Jerusalem null and void.",
+          "sources": [
+            {
+              "title": "A/RES/67/19, Status of Palestine in the United Nations",
+              "url": "https://docs.un.org/en/A/RES/67/19"
+            },
+            {
+              "title": "S/RES/2334(2016)",
+              "url": "https://docs.un.org/en/S/RES/2334(2016)"
+            },
+            {
+              "title": "A/RES/ES-10/24",
+              "url": "https://docs.un.org/en/A/RES/ES-10/24"
+            },
+            {
+              "title": "S/RES/478(1980)",
+              "url": "https://docs.un.org/en/S/RES/478(1980)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:ISR"],
       "claimedBy": ["c:PSE", "c:ISR"],
@@ -541,19 +593,22 @@
         "en": "Western Sahara",
         "source": "https://snl.no/Vest-Sahara"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "On the UN's list of non-self-governing territories since 1963. The Security Council asks for a political solution that both sides accept, so the status is open.",
-        "sources": [
-          {
-            "title": "S/RES/2797(2025)",
-            "url": "https://docs.un.org/en/S/RES/2797(2025)"
-          },
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "On the UN's list of non-self-governing territories since 1963. The Security Council asks for a political solution that both sides accept, so the status is open.",
+          "sources": [
+            {
+              "title": "S/RES/2797(2025)",
+              "url": "https://docs.un.org/en/S/RES/2797(2025)"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:MAR"],
       "claimedBy": ["c:MAR", "c:ESH"],
@@ -583,19 +638,22 @@
         "en": "Western Sahara, east of the wall",
         "source": "https://snl.no/Vest-Sahara"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "On the UN's list of non-self-governing territories since 1963. The Security Council asks for a political solution that both sides accept, so the status is open.",
-        "sources": [
-          {
-            "title": "S/RES/2797(2025)",
-            "url": "https://docs.un.org/en/S/RES/2797(2025)"
-          },
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "On the UN's list of non-self-governing territories since 1963. The Security Council asks for a political solution that both sides accept, so the status is open.",
+          "sources": [
+            {
+              "title": "S/RES/2797(2025)",
+              "url": "https://docs.un.org/en/S/RES/2797(2025)"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:ESH"],
       "claimedBy": ["c:MAR", "c:ESH"],
@@ -625,15 +683,18 @@
         "en": "Somaliland",
         "source": "https://snl.no/Somaliland"
       },
-      "default": "of:c:SOM",
-      "unitedNations": {
-        "note": "The Security Council reaffirms its respect for the territorial integrity and unity of Somalia.",
-        "sources": [
-          {
-            "title": "S/RES/2809(2025)",
-            "url": "https://docs.un.org/en/S/RES/2809(2025)"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:SOM",
+          "note": "The Security Council reaffirms its respect for the territorial integrity and unity of Somalia.",
+          "sources": [
+            {
+              "title": "S/RES/2809(2025)",
+              "url": "https://docs.un.org/en/S/RES/2809(2025)"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:SOM"],
@@ -657,19 +718,22 @@
         "en": "Abyei",
         "source": "https://snl.no/Abyei"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The Security Council says that the final status of Abyei remains to be determined; the UN's map has it as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "S/RES/2838(2026)",
-            "url": "https://docs.un.org/en/S/RES/2838(2026)"
-          },
-          {
-            "title": "United Nations Clear Map, notes",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council says that the final status of Abyei remains to be determined; the UN's map has it as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/2838(2026)",
+              "url": "https://docs.un.org/en/S/RES/2838(2026)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:SDN", "c:SSD"],
       "claimedBy": ["c:SDN", "c:SSD"],
@@ -693,15 +757,18 @@
         "en": "Ilemi Triangle",
         "source": "No Norwegian source found; made from the English name"
       },
-      "default": "of:c:SSD",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the area in South Sudan, with a dashed line round it.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:SSD",
+          "note": "No resolution found. The UN's map has the area in South Sudan, with a dashed line round it.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:KEN"],
       "claimedBy": ["c:KEN", "c:SSD"],
@@ -725,15 +792,18 @@
         "en": "Halaib Triangle",
         "source": "No Norwegian article found; made from the English name, spelt as in https://snl.no/Egypts_utenrikspolitikk"
       },
-      "default": "of:c:SDN",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map follows the administrative line of 1902, dashed, which puts the area in Sudan.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:SDN",
+          "note": "No resolution found. The UN's map follows the administrative line of 1902, dashed, which puts the area in Sudan.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:EGY"],
       "claimedBy": ["c:EGY", "c:SDN"],
@@ -757,15 +827,18 @@
         "en": "Bir Tawil",
         "source": "The same in every language in Natural Earth"
       },
-      "default": "of:c:EGY",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map follows the administrative line of 1902, dashed, which puts the area in Egypt.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:EGY",
+          "note": "No resolution found. The UN's map follows the administrative line of 1902, dashed, which puts the area in Egypt.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": [],
       "claimedBy": [],
@@ -794,23 +867,26 @@
         "en": "Jammu and Kashmir",
         "source": "https://snl.no/Jammu_og_Kashmir"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
-        "sources": [
-          {
-            "title": "S/RES/47(1948)",
-            "url": "https://docs.un.org/en/S/RES/47(1948)"
-          },
-          {
-            "title": "S/RES/122(1957)",
-            "url": "https://docs.un.org/en/S/RES/122(1957)"
-          },
-          {
-            "title": "United Nations Clear Map, notes",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:IND"],
       "claimedBy": ["c:IND", "c:PAK"],
@@ -834,23 +910,26 @@
         "en": "Azad Kashmir",
         "source": "https://snl.no/Azad_Kashmir"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
-        "sources": [
-          {
-            "title": "S/RES/47(1948)",
-            "url": "https://docs.un.org/en/S/RES/47(1948)"
-          },
-          {
-            "title": "S/RES/122(1957)",
-            "url": "https://docs.un.org/en/S/RES/122(1957)"
-          },
-          {
-            "title": "United Nations Clear Map, notes",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:PAK"],
       "claimedBy": ["c:PAK", "c:IND"],
@@ -874,23 +953,26 @@
         "en": "Gilgit-Baltistan",
         "source": "https://snl.no/Kashmir"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
-        "sources": [
-          {
-            "title": "S/RES/47(1948)",
-            "url": "https://docs.un.org/en/S/RES/47(1948)"
-          },
-          {
-            "title": "S/RES/122(1957)",
-            "url": "https://docs.un.org/en/S/RES/122(1957)"
-          },
-          {
-            "title": "United Nations Clear Map, notes",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:PAK"],
       "claimedBy": ["c:PAK", "c:IND"],
@@ -914,23 +996,26 @@
         "en": "Siachen Glacier",
         "source": "https://snl.no/Siachen"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
-        "sources": [
-          {
-            "title": "S/RES/47(1948)",
-            "url": "https://docs.un.org/en/S/RES/47(1948)"
-          },
-          {
-            "title": "S/RES/122(1957)",
-            "url": "https://docs.un.org/en/S/RES/122(1957)"
-          },
-          {
-            "title": "United Nations Clear Map, notes",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The Security Council wants the future of Jammu and Kashmir decided by a free vote; the UN's map says that the final status has not yet been agreed upon by the parties, and has the area as one of undetermined status.",
+          "sources": [
+            {
+              "title": "S/RES/47(1948)",
+              "url": "https://docs.un.org/en/S/RES/47(1948)"
+            },
+            {
+              "title": "S/RES/122(1957)",
+              "url": "https://docs.un.org/en/S/RES/122(1957)"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:IND"],
       "claimedBy": ["c:IND", "c:PAK"],
@@ -954,15 +1039,18 @@
         "en": "Aksai Chin",
         "source": "https://snl.no/Kashmir-konflikten"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The UN's map has it as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The UN's map has it as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:CHN"],
       "claimedBy": ["c:CHN", "c:IND"],
@@ -986,15 +1074,18 @@
         "en": "Shaksgam Valley",
         "source": "https://snl.no/Kinas_utenrikspolitikk"
       },
-      "default": "of:c:CHN",
-      "unitedNations": {
-        "note": "No resolution names it. The UN's map has it in China.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "No resolution names it. The UN's map has it in China.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:CHN"],
       "claimedBy": ["c:CHN", "c:IND"],
@@ -1018,15 +1109,18 @@
         "en": "Arunachal Pradesh",
         "source": "https://snl.no/Arunachal_Pradesh"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The UN's map has it as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The UN's map has it as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:IND"],
       "claimedBy": ["c:IND", "c:CHN"],
@@ -1050,15 +1144,18 @@
         "en": "Demchok",
         "source": "https://snl.no/Kinas_utenrikspolitikk"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has its line right through the area: partly in China, partly in Jammu and Kashmir, whose status is open.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has its line right through the area: partly in China, partly in Jammu and Kashmir, whose status is open.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:IND", "c:CHN"],
       "claimedBy": ["c:IND", "c:CHN"],
@@ -1082,15 +1179,18 @@
         "en": "Middle sector of the India–China border",
         "source": "No Norwegian source found; made from the English name"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has its line right through the largest of the three pieces.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has its line right through the largest of the three pieces.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:IND"],
       "claimedBy": ["c:IND", "c:CHN"],
@@ -1114,15 +1214,18 @@
         "en": "Kalapani",
         "source": "The same in English and Norwegian; no Norwegian article found"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has its line right through the area, the larger part in Nepal.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has its line right through the area, the larger part in Nepal.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:IND"],
       "claimedBy": ["c:IND", "c:NPL"],
@@ -1146,15 +1249,18 @@
         "en": "North-western Bhutan",
         "source": "No Norwegian source found; made from Natural Earth's name"
       },
-      "default": "of:c:CHN",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has these valleys in China.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "No resolution found. The UN's map has these valleys in China.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:BTN"],
       "claimedBy": ["c:BTN", "c:CHN"],
@@ -1181,15 +1287,18 @@
         "en": "Southern Kuril Islands",
         "source": "https://snl.no/Kurilene"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has Kunashir, Shikotan and the Habomai islands as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has Kunashir, Shikotan and the Habomai islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:RUS"],
       "claimedBy": ["c:RUS", "c:JPN"],
@@ -1216,15 +1325,18 @@
         "en": "Iturup",
         "source": "https://snl.no/Iturup"
       },
-      "default": "of:c:RUS",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the island in Russia.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:RUS",
+          "note": "No resolution found. The UN's map has the island in Russia.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:RUS"],
       "claimedBy": ["c:RUS", "c:JPN"],
@@ -1248,19 +1360,22 @@
         "en": "Taiwan",
         "source": "https://snl.no/Taiwan"
       },
-      "default": "of:c:CHN",
-      "unitedNations": {
-        "note": "The General Assembly recognizes the representatives of the People's Republic of China as the only lawful ones of China. The UN writes \"Taiwan Province of China\" and counts it with China.",
-        "sources": [
-          {
-            "title": "A/RES/2758(XXVI)",
-            "url": "https://docs.un.org/en/A/RES/2758(XXVI)"
-          },
-          {
-            "title": "United Nations Statistics Division, M49 standard, questions and answers",
-            "url": "https://unstats.un.org/unsd/methodology/m49/"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "The General Assembly recognizes the representatives of the People's Republic of China as the only lawful ones of China. The UN writes \"Taiwan Province of China\" and counts it with China.",
+          "sources": [
+            {
+              "title": "A/RES/2758(XXVI)",
+              "url": "https://docs.un.org/en/A/RES/2758(XXVI)"
+            },
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:CHN"],
@@ -1285,15 +1400,18 @@
         "en": "Senkaku Islands",
         "source": "https://snl.no/Japans_geografi"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:JPN"],
       "claimedBy": ["c:JPN", "c:CHN", "c:TWN"],
@@ -1317,10 +1435,13 @@
         "en": "Liancourt Rocks",
         "source": "No Norwegian source found; made from the English name"
       },
-      "default": "of:c:KOR",
-      "unitedNations": {
-        "note": "Nothing found, neither a resolution nor the islands on the UN's map. They stay with the state that holds them.",
-        "sources": []
+      "placements": {
+        "un": {
+          "as": "of:c:KOR",
+          "note": "Nothing found, neither a resolution nor the islands on the UN's map. They stay with the state that holds them.",
+          "sources": [],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:KOR"],
       "claimedBy": ["c:KOR", "c:JPN"],
@@ -1344,15 +1465,18 @@
         "en": "Paracel Islands",
         "source": "https://snl.no/Paraceløyene"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:CHN"],
       "claimedBy": ["c:CHN", "c:VNM", "c:TWN"],
@@ -1376,15 +1500,18 @@
         "en": "Spratly Islands",
         "source": "https://snl.no/Spratlyøyene"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the islands as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:VNM", "c:CHN", "c:PHL", "c:MYS", "c:TWN"],
       "claimedBy": ["c:CHN", "c:VNM", "c:PHL", "c:MYS", "c:TWN", "c:BRN"],
@@ -1408,15 +1535,18 @@
         "en": "Scarborough Shoal",
         "source": "No Norwegian source found; made from the English name"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the reef as an area of undetermined status.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found. The UN's map has the reef as an area of undetermined status.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:CHN"],
       "claimedBy": ["c:CHN", "c:PHL", "c:TWN"],
@@ -1440,15 +1570,18 @@
         "en": "Abu Musa",
         "source": "https://snl.no/Abu_Musa"
       },
-      "default": "of:c:IRN",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the island in Iran.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:IRN",
+          "note": "No resolution found. The UN's map has the island in Iran.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:IRN"],
       "claimedBy": ["c:IRN", "c:ARE"],
@@ -1472,15 +1605,18 @@
         "en": "Tiran and Sanafir",
         "source": "https://snl.no/Tiranstredet"
       },
-      "default": "of:c:SAU",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the islands in Saudi Arabia.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:SAU",
+          "note": "No resolution found. The UN's map has the islands in Saudi Arabia.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:EGY", "c:SAU"],
       "claimedBy": ["c:SAU"],
@@ -1509,19 +1645,22 @@
         "en": "Mayotte",
         "source": "https://snl.no/Mayotte"
       },
-      "default": "of:c:COM",
-      "unitedNations": {
-        "note": "The General Assembly has many times reaffirmed the sovereignty of the Comoros over the island, last in 1994. The UN's map has it as a territory by itself.",
-        "sources": [
-          {
-            "title": "A/RES/49/18, Question of the Comorian island of Mayotte",
-            "url": "https://docs.un.org/en/A/RES/49/18"
-          },
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:COM",
+          "note": "The General Assembly has many times reaffirmed the sovereignty of the Comoros over the island, last in 1994. The UN's map has it as a territory by itself.",
+          "sources": [
+            {
+              "title": "A/RES/49/18, Question of the Comorian island of Mayotte",
+              "url": "https://docs.un.org/en/A/RES/49/18"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:FRA"],
       "claimedBy": ["c:FRA", "c:COM"],
@@ -1545,19 +1684,22 @@
         "en": "Chagos Archipelago",
         "source": "https://snl.no/Chagosøyene"
       },
-      "default": "of:c:MUS",
-      "unitedNations": {
-        "note": "The General Assembly affirms, after the opinion of the International Court of Justice, that the islands are an integral part of Mauritius.",
-        "sources": [
-          {
-            "title": "A/RES/73/295",
-            "url": "https://docs.un.org/en/A/RES/73/295"
-          },
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:MUS",
+          "note": "The General Assembly affirms, after the opinion of the International Court of Justice, that the islands are an integral part of Mauritius.",
+          "sources": [
+            {
+              "title": "A/RES/73/295",
+              "url": "https://docs.un.org/en/A/RES/73/295"
+            },
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:GBR"],
       "claimedBy": ["c:MUS", "c:GBR"],
@@ -1586,15 +1728,18 @@
         "en": "Scattered Islands",
         "source": "https://snl.no/Dei_franske_sørterritoria"
       },
-      "default": "of:c:MDG",
-      "unitedNations": {
-        "note": "The General Assembly says that the islands were separated arbitrarily from Madagascar and asks France to negotiate their reintegration.",
-        "sources": [
-          {
-            "title": "A/RES/34/91, Question of the islands of Glorieuses, Juan de Nova, Europa and Bassas da India",
-            "url": "https://docs.un.org/en/A/RES/34/91"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:MDG",
+          "note": "The General Assembly says that the islands were separated arbitrarily from Madagascar and asks France to negotiate their reintegration.",
+          "sources": [
+            {
+              "title": "A/RES/34/91, Question of the islands of Glorieuses, Juan de Nova, Europa and Bassas da India",
+              "url": "https://docs.un.org/en/A/RES/34/91"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:FRA"],
       "claimedBy": ["c:FRA", "c:MDG"],
@@ -1618,15 +1763,18 @@
         "en": "Essequibo",
         "source": "https://snl.no/Essequibo"
       },
-      "default": "of:c:GUY",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the area in Guyana. The case is before the International Court of Justice.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:GUY",
+          "note": "No resolution found. The UN's map has the area in Guyana. The case is before the International Court of Justice.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:GUY"],
       "claimedBy": ["c:GUY", "c:VEN"],
@@ -1650,15 +1798,18 @@
         "en": "New River Triangle",
         "source": "No Norwegian source found; made from the English name"
       },
-      "default": "of:c:GUY",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the area in Guyana.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:GUY",
+          "note": "No resolution found. The UN's map has the area in Guyana.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:GUY"],
       "claimedBy": ["c:GUY", "c:SUR"],
@@ -1682,15 +1833,18 @@
         "en": "Lawa headwaters",
         "source": "No Norwegian source found; made from Natural Earth's name"
       },
-      "default": "of:c:FRA",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has the area in French Guiana.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:FRA",
+          "note": "No resolution found. The UN's map has the area in French Guiana.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:FRA"],
       "claimedBy": ["c:FRA", "c:SUR"],
@@ -1714,15 +1868,18 @@
         "en": "Southern Belize",
         "source": "https://snl.no/Belize"
       },
-      "default": "of:c:BLZ",
-      "unitedNations": {
-        "note": "No resolution against it found. The UN's map has the area in Belize. The case is before the International Court of Justice.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:BLZ",
+          "note": "No resolution against it found. The UN's map has the area in Belize. The case is before the International Court of Justice.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:BLZ"],
       "claimedBy": ["c:BLZ", "c:GTM"],
@@ -1746,23 +1903,26 @@
         "en": "Falkland Islands",
         "source": "https://snl.no/Falklandsøyene"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "The General Assembly notes a dispute over sovereignty and asks the two states to negotiate. On the UN's list of non-self-governing territories.",
-        "sources": [
-          {
-            "title": "A/RES/2065(XX)",
-            "url": "https://docs.un.org/en/A/RES/2065(XX)"
-          },
-          {
-            "title": "A/RES/31/49",
-            "url": "https://docs.un.org/en/A/RES/31/49"
-          },
-          {
-            "title": "United Nations Clear Map, notes",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "The General Assembly notes a dispute over sovereignty and asks the two states to negotiate. On the UN's list of non-self-governing territories.",
+          "sources": [
+            {
+              "title": "A/RES/2065(XX)",
+              "url": "https://docs.un.org/en/A/RES/2065(XX)"
+            },
+            {
+              "title": "A/RES/31/49",
+              "url": "https://docs.un.org/en/A/RES/31/49"
+            },
+            {
+              "title": "United Nations Clear Map, notes",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:GBR"],
       "claimedBy": ["c:GBR", "c:ARG"],
@@ -1786,20 +1946,23 @@
         "en": "South Georgia and the South Sandwich Islands",
         "source": "https://snl.no/Sør-Georgia_og_Sør-Sandwichøyene"
       },
-      "default": "marked",
-      "unitedNations": {
-        "note": "No resolution found that places them. The UN's map has them as a territory and, unlike most others, names no state after it; the Secretariat's paper gives the claims of both sides.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          },
-          {
-            "title": "A/AC.109/2026/6, working paper by the UN Secretariat",
-            "url": "https://docs.un.org/en/A/AC.109/2026/6",
-            "date": "2026-03-31"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "marked",
+          "note": "No resolution found that places them. The UN's map has them as a territory and, unlike most others, names no state after it; the Secretariat's paper gives the claims of both sides.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            },
+            {
+              "title": "A/AC.109/2026/6, working paper by the UN Secretariat",
+              "url": "https://docs.un.org/en/A/AC.109/2026/6",
+              "date": "2026-03-31"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": ["c:GBR"],
       "claimedBy": ["c:GBR", "c:ARG"],
@@ -1823,15 +1986,18 @@
         "en": "Southern Patagonian Ice Field",
         "source": "No Norwegian source found; made from the English name"
       },
-      "default": "of:c:ARG",
-      "unitedNations": {
-        "note": "No resolution found. The UN's map has nearly all of this piece in Argentina.",
-        "sources": [
-          {
-            "title": "United Nations Clear Map, layer \"Country areas\"",
-            "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
-          }
-        ]
+      "placements": {
+        "un": {
+          "as": "of:c:ARG",
+          "note": "No resolution found. The UN's map has nearly all of this piece in Argentina.",
+          "sources": [
+            {
+              "title": "United Nations Clear Map, layer \"Country areas\"",
+              "url": "https://geoservices.un.org/arcgis/rest/services/ClearMap_WebTopo/MapServer/110"
+            }
+          ],
+          "read": "2026-12-26"
+        }
       },
       "controlledBy": [],
       "claimedBy": ["c:ARG", "c:CHL"],
@@ -1993,12 +2159,36 @@
     {
       "id": "c:HKG",
       "of": "c:CHN",
-      "default": "of:c:CHN"
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "The UN writes \"China, Hong Kong Special Administrative Region\".",
+          "sources": [
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      }
     },
     {
       "id": "c:MAC",
       "of": "c:CHN",
-      "default": "of:c:CHN"
+      "placements": {
+        "un": {
+          "as": "of:c:CHN",
+          "note": "The UN writes \"China, Macao Special Administrative Region\".",
+          "sources": [
+            {
+              "title": "United Nations Statistics Division, M49 standard, questions and answers",
+              "url": "https://unstats.un.org/unsd/methodology/m49/"
+            }
+          ],
+          "read": "2026-12-26"
+        }
+      }
     }
   ],
   "land": [
@@ -2035,12 +2225,23 @@
     {
       "area": "c:akrotiri-dhekelia",
       "countries": ["ESB", "WSB"],
+      "names": {
+        "nb": "Akrotiri og Dhekelia",
+        "nn": "Akrotiri og Dhekelia",
+        "en": "Akrotiri and Dhekelia"
+      },
       "note": "The two British base areas on Cyprus are one territory.",
       "source": "https://snl.no/Akrotiri_og_Dhekelia"
     },
     {
       "area": "c:CXR",
       "provinces": ["IOA-2652"],
+      "names": {
+        "nb": "Christmasøya",
+        "nn": "Christmasøya",
+        "en": "Christmas Island",
+        "source": "https://snl.no/Christmasøya"
+      },
       "note": "Christmas Island has an ISO code of its own.",
       "source": "https://unstats.un.org/unsd/methodology/m49/"
     },
@@ -2048,6 +2249,12 @@
       "area": "c:CCK",
       "countries": ["IOA"],
       "provinces": ["IOA-1928"],
+      "names": {
+        "nb": "Kokosøyene",
+        "nn": "Kokosøyane",
+        "en": "Cocos (Keeling) Islands",
+        "source": "https://snl.no/Kokosøyene"
+      },
       "note": "The Cocos (Keeling) Islands have an ISO code of their own.",
       "source": "https://unstats.un.org/unsd/methodology/m49/"
     },

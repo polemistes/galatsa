@@ -6,7 +6,7 @@
 // round when no such place is on it. It has one area on each side all along.
 
 import { nextHalves } from "./overlay.ts";
-import { Points, STEPS, wrap } from "./grid.ts";
+import { Points, POLE, STEPS, wrap } from "./grid.ts";
 
 export interface Arc {
   /** Point numbers. An arc that closes on itself ends with the point it starts with. */
@@ -311,15 +311,31 @@ export function insideRing(
   return inside;
 }
 
+function goesWest(points: Points, ring: readonly number[]): boolean {
+  let x = 0;
+  for (let i = 1; i < ring.length; i++) x += points.dx(ring[i - 1]!, ring[i]!);
+  return x < 0;
+}
+
 function nest(points: Points, arcs: readonly Arc[], rings: RingRefs[]): PolygonRefs[] {
-  const outer: { ring: RingRefs; list: number[]; size: number; holes: RingRefs[] }[] = [];
+  const outer: {
+    ring: RingRefs;
+    list: number[];
+    size: number;
+    /** The area holds the north pole, so it is north of its ring, not south of it. */
+    northern: boolean;
+    holes: RingRefs[];
+  }[] = [];
   const holes: { ring: RingRefs; list: number[] }[] = [];
   for (const ring of rings) {
     const list = ringPoints(arcs, ring);
     const { area, round } = ringMeasure(points, list);
-    if (round) outer.push({ ring, list, size: Infinity, holes: [] });
-    else if (area < 0) outer.push({ ring, list, size: -area, holes: [] });
-    else holes.push({ ring, list });
+    if (round) {
+      const northern = goesWest(points, list);
+      outer.push({ ring, list, size: Infinity, northern, holes: [] });
+    } else if (area < 0) {
+      outer.push({ ring, list, size: -area, northern: false, holes: [] });
+    } else holes.push({ ring, list });
   }
   outer.sort((a, b) => b.size - a.size);
   for (const hole of holes) {
@@ -329,7 +345,9 @@ function nest(points: Points, arcs: readonly Arc[], rings: RingRefs[]): PolygonR
     const b = hole.list[1]!;
     const x = wrap(points.xs[a]! + points.dx(a, b) / 2);
     const y = points.ys[a]! + points.dy(a, b) / 2;
-    const parent = outer.findLast((polygon) => insideRing(points, polygon.list, x, y));
+    const parent = outer.findLast(
+      ({ list, northern }) => insideRing(points, list, x, y) !== northern,
+    );
     if (!parent) throw new Error("A hole lies in no ring of its area.");
     parent.holes.push(hole.ring);
   }
@@ -358,7 +376,31 @@ export function joinRings(
   return rings.map((ring) => ring.map((point) => known.get(point)!));
 }
 
-function joinOwn(points: Points, source: readonly (readonly number[])[]): number[][] {
+function joinOwn(points: Points, uneven: readonly (readonly number[])[]): number[][] {
+  // The two sides of the cut can have their points in different places. Every segment
+  // along the cut is divided at all of them, so that both sides have the same ones.
+  const onCut = (point: number): boolean =>
+    points.xs[point] === -STEPS / 2 || Math.abs(points.ys[point]!) === POLE;
+  const cut = [...points.xs.keys()]
+    .filter(onCut)
+    .sort((a, b) => points.ys[a]! - points.ys[b]!);
+  const source = uneven.map((ring) => {
+    const even = [ring[0]!];
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1]!;
+      const b = ring[i]!;
+      if (onCut(a) && onCut(b)) {
+        const [low, high] = [points.ys[a]!, points.ys[b]!].sort((p, q) => p - q);
+        const between = cut.filter(
+          (point) => points.ys[point]! > low! && points.ys[point]! < high!,
+        );
+        if (points.ys[a]! > points.ys[b]!) between.reverse();
+        even.push(...between);
+      }
+      even.push(b);
+    }
+    return even;
+  });
   // Segments that the rings go both ways along cancel: that is the cut.
   const count = new Map<string, number>();
   const pairs: [number, number][] = [];

@@ -321,6 +321,7 @@ export function lineLayer(source: LineLayer, level: Level): Draft {
   const arcs: number[][] = [];
   const items: Item[] = [];
   for (const [group, list] of joinLines(points, pieces)) {
+    if (list.length === 0) continue;
     const kind = kinds.get(group)!;
     const thinned = level.points > 0 ? thin(points, list, level.points) : list;
     const numbers = thinned.map((line) => {
