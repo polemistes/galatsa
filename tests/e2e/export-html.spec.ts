@@ -422,6 +422,19 @@ async function openFile(
       const w = window as unknown as { __violations?: string[] };
       (w.__violations ??= []).push(`${event.violatedDirective} ${event.blockedURI}`);
     });
+    // Media events do not bubble, but the document can catch them on their way.
+    document.addEventListener(
+      "timeupdate",
+      ({ target }) => {
+        if (
+          target instanceof HTMLVideoElement &&
+          !target.paused &&
+          target.currentTime > 0
+        )
+          (window as unknown as { __played?: boolean }).__played = true;
+      },
+      true,
+    );
   });
   const page = await ctx.newPage();
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -434,14 +447,19 @@ async function openFile(
 
 const player = (page: Page) => page.locator(".galatsa-player");
 
-/** The page's video element: where it plays from, and whether it has played on. */
+/**
+ * The page's video element: where it plays from, and whether it has played on
+ * since the page was opened. Remembered by the page (`openFile`): the clip is
+ * two seconds long and is wound back when it has ended, so on a slow machine a
+ * look at the element itself may come too late.
+ */
 const playing = (page: Page) =>
   page.evaluate(() => {
     const video = document.querySelector("video");
     if (video === null) return null;
     return {
       from: video.currentSrc.slice(0, video.currentSrc.indexOf(":") + 1),
-      playing: !video.paused && video.currentTime > 0,
+      playing: (window as unknown as { __played?: boolean }).__played === true,
     };
   });
 
