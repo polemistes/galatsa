@@ -298,7 +298,7 @@ test("a frame is drawn, the world moved in it, and each step undone with the pic
   expect((await maps(page))[0]).toEqual(world);
 
   // Escape gives back what was chosen.
-  await page.getByRole("button", { name: "Change the view" }).first().click();
+  await page.getByRole("button", { name: "Change the area" }).first().click();
   await expect(panel(page)).toBeVisible();
   await panel(page).getByRole("button", { name: "Asia" }).click();
   await page.keyboard.press("Escape");
@@ -323,18 +323,18 @@ test("the tool is found with the map, the projection in advanced mode, and the m
   // In the properties, after the frame's own, and in the menu of a right click.
   const properties = page.getByRole("complementary", { name: "Properties" });
   await expect(properties.locator("section").last()).toContainText("Map");
-  await properties.getByRole("button", { name: "Change the view" }).click();
+  await properties.getByRole("button", { name: "Change the area" }).click();
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press("Escape");
   const frame = await frameOnPage(page);
   await page.mouse.click(frame.x + 4, frame.y - 8);
   await page.mouse.click(frame.x + 4, frame.y - 8, { button: "right" });
-  await page.getByRole("menuitem", { name: "Change the view" }).click();
+  await page.getByRole("menuitem", { name: "Change the area" }).click();
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.getByRole("button", { name: "Advanced" }).click();
-  await page.getByRole("button", { name: "Change the view" }).first().click();
+  await page.getByRole("button", { name: "Change the area" }).first().click();
   await panel(page).getByLabel("Projection").selectOption({ label: "Conformal" });
   await expect(panel(page)).toContainText("The right shape of small areas");
   await panel(page).getByRole("slider", { name: "Turn the map" }).fill("20");

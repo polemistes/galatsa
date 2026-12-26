@@ -27,7 +27,7 @@ What stays as it is in the code:
 | still picture              | stillbilde                   | `poster`, the reduced version of a video                           | The picture a video or sound shows while it does not play, in thumbnails and in exports.                                           |
 | map                        | kart                         | the element type of `galatsa.map`                                  | A map of a part of the world, drawn from the data it carries.                                                                      |
 | map data for (a map)       | kartdata for (et kart)       | `cut`, `MapCut`                                                    | The map's own piece of the map data, a file in the presentation.                                                                   |
-| view (of a map)            | utsnitt                      | `view`, `MapView`; `Look` while it is chosen                       | The part of the world a map shows.                                                                                                 |
+| area (of a map)            | utsnitt                      | `view`, `MapView`; `Look` while it is chosen                       | The part of the world a map shows.                                                                                                 |
 
 ## Where the words are kept
 

@@ -183,6 +183,8 @@ test("a map is there in the presentation and in the picture of its slide, and na
   await expect(files).toContainText("Map data for Kaukasus");
   await files.getByRole("button", { name: "Close" }).click();
   await expect(files).toBeHidden();
+  // The canvas, whose key F5 is, has the keyboard again a moment after.
+  await expect(page.locator(".galatsa-canvas")).toBeFocused();
 
   await page.keyboard.press("F5");
   const player = page.locator(".galatsa-player");
