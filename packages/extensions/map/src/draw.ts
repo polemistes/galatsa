@@ -159,6 +159,24 @@ export function shownAs(
   return { as: placing.slice(3), marked: false };
 }
 
+/** What an area of the land is filled with, shown as part of `as`, and whether the user chose it. */
+export function landFill(
+  model: Pick<MapModel, "areas" | "layers" | "theme">,
+  item: Pick<CutItem, "id" | "tint">,
+  as: string,
+  country: Pick<CutItem, "tint"> | undefined,
+): { readonly fill: Fill; readonly own: boolean } {
+  const chosen = model.areas.get(item.id ?? "") ?? model.areas.get(as);
+  if (chosen !== undefined) return { fill: chosen.fill, own: true };
+  const theme = themeOf(model.theme);
+  const { land } = layersOf(model, theme);
+  const { tints } = theme;
+  const tint = country?.tint ?? item.tint;
+  const fill =
+    land.by === "country" && tint !== undefined ? tints[tint % tints.length]! : land.fill;
+  return { fill, own: false };
+}
+
 /**
  * Everything a map draws, bottom first: sea, land, forest, towns, coast, ice,
  * the hatching of disputed areas, lakes, rivers, ferries, roads, railways,
@@ -231,18 +249,11 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     standing.set(item, shows);
     if (item.box === null) continue;
     if (shows.marked) marked.push(item);
-    const chosen = model.areas.get(item.id ?? "") ?? model.areas.get(shows.as);
-    const tint = byId.get(shows.as)?.tint ?? item.tint;
-    const fill =
-      chosen?.fill ??
-      (look.land.by === "country" && tint !== undefined
-        ? theme.tints[tint % theme.tints.length]!
-        : look.land.fill);
+    const { fill, own } = landFill(model, item, shows.as, byId.get(shows.as));
     // A gradient spans each country by itself, but the whole map as the land's own.
-    const key = JSON.stringify([fill, chosen === undefined ? "" : shows.as]);
+    const key = JSON.stringify([fill, own ? shows.as : ""]);
     const group = colours.get(key);
-    if (group === undefined)
-      colours.set(key, { fill, own: chosen !== undefined, items: [item] });
+    if (group === undefined) colours.set(key, { fill, own, items: [item] });
     else group.items.push(item);
   }
   const islands = islandsOf(land, cut.arcs);

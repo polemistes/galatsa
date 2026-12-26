@@ -54,11 +54,25 @@ export type Room =
       readonly most: number;
     }
   /** On the water, no further from a point than its room. */
-  | { readonly kind: "water"; readonly x: number; readonly y: number; readonly room: number }
+  | {
+      readonly kind: "water";
+      readonly x: number;
+      readonly y: number;
+      readonly room: number;
+    }
   /** About a point, across what is there: a mountain range. */
-  | { readonly kind: "about"; readonly x: number; readonly y: number; readonly room: number }
+  | {
+      readonly kind: "about";
+      readonly x: number;
+      readonly y: number;
+      readonly room: number;
+    }
   /** Beside something: a lake, one of several places along a river. */
-  | { readonly kind: "beside"; readonly spots: readonly Spot[]; readonly isRoomy: boolean }
+  | {
+      readonly kind: "beside";
+      readonly spots: readonly Spot[];
+      readonly isRoomy: boolean;
+    }
   /** Beside a town's symbol. */
   | {
       readonly kind: "town";
@@ -135,8 +149,11 @@ const MIDDLE = 0.29;
 const IMPORTANT = 30;
 /** A name on an area is broken over this many lines at the most. */
 const MOST_LINES = 3;
-/** How much worse it is for each line more than one. */
+/** How much worse it is for each line more than one; and where a word is broken at a hyphen. */
 const LINE_COST = 0.05;
+const HYPHEN_COST = 0.1;
+/** How much better a place must be for a name to be written smaller for it. */
+const SMALLER_COST = 0.1;
 
 // ---------------------------------------------------------------------------
 // Placing one
@@ -218,7 +235,10 @@ function beside(
 }
 
 const meets = (a: NameBox, b: NameBox, apartX: number, apartY: number): boolean =>
-  a[0] < b[2] + apartX && b[0] < a[2] + apartX && a[1] < b[3] + apartY && b[1] < a[3] + apartY;
+  a[0] < b[2] + apartX &&
+  b[0] < a[2] + apartX &&
+  a[1] < b[3] + apartY &&
+  b[1] < a[3] + apartY;
 
 /** Whether two names are too near each other. */
 export const collide = (a: NameBox, b: NameBox): boolean => meets(a, b, APART_X, APART_Y);
@@ -246,6 +266,9 @@ interface Given {
 /** A place for a name: how bad it is, and how much of the name is off what it is for. */
 type Offer = (align: Align, x: number, y: number, cost: number, shape: number) => void;
 
+/** What a name over some lines takes in the languages room is kept for. */
+type Over = Pick<Broken, "width" | "hyphens">;
+
 interface Found {
   readonly stand: Stand;
   readonly cost: number;
@@ -259,7 +282,7 @@ class Planner {
   readonly #water: Counts;
   /** The towns that are to come, by their weights: other names keep clear of them where they can. */
   readonly #coming: Counts;
-  readonly #widths = new Map<Wish, readonly (number | null)[]>();
+  readonly #overs = new Map<Wish, readonly (Over | null)[]>();
   given: Given[] = [];
 
   constructor(w: number, h: number, ground: Ground, wishes: readonly Wish[]) {
@@ -296,20 +319,22 @@ class Planner {
     return true;
   }
 
-  /** How wide a name is over so many lines, in every language room is kept for; null where none needs them. */
-  #widthOver(wish: Wish, lines: number): number | null {
-    let widths = this.#widths.get(wish);
-    if (widths === undefined) {
+  /** A name over so many lines, as wide as it is in any language room is kept for; null where none needs them. */
+  #over(wish: Wish, lines: number): Over | null {
+    let overs = this.#overs.get(wish);
+    if (overs === undefined) {
       const { names, face } = wish;
-      const most = isOneLine(wish) ? 1 : MOST_LINES;
-      widths = Array.from({ length: most }, (_, i) => {
+      overs = Array.from({ length: isOneLine(wish) ? 1 : MOST_LINES }, (_, i) => {
         const all = names.map((name) => broken(name, face, i + 1));
-        const isNeeded = all.some((one) => one.lines.length === i + 1);
-        return isNeeded ? Math.max(...all.map(({ width }) => width)) : null;
+        if (!all.some((one) => one.lines.length === i + 1)) return null;
+        return {
+          width: Math.max(...all.map(({ width }) => width)),
+          hyphens: Math.max(...all.map(({ hyphens }) => hyphens)),
+        };
       });
-      this.#widths.set(wish, widths);
+      this.#overs.set(wish, overs);
     }
-    return widths[lines - 1] ?? null;
+    return overs[lines - 1] ?? null;
   }
 
   /** The best free place for a name of this size over so many lines; undefined where there is none. */
@@ -349,7 +374,12 @@ class Planner {
 
   /** The eight places beside something. */
   #beside(
-    at: { readonly x: number; readonly y: number; readonly w?: number; readonly h?: number },
+    at: {
+      readonly x: number;
+      readonly y: number;
+      readonly w?: number;
+      readonly h?: number;
+    },
     most: number,
     size: number,
     width: number,
@@ -410,6 +440,8 @@ class Planner {
     const { counts, x, y, reach } = body;
     const { owner, cols } = room.ground;
     const [halfWide, tall] = [(width * size) / 2, heightOf(size, lines)];
+    // Longer than the area is wide: over its neighbours, wherever it stands.
+    const over = 0.12 * Math.max(0, (width * size) / reach - 1);
     const step = Math.max(1, Math.ceil(Math.sqrt((counts.cols * counts.rows) / 500)));
     for (let r = 0; r < counts.rows; r += step)
       for (let c = 0; c < counts.cols; c += step) {
@@ -427,7 +459,7 @@ class Planner {
         const all = (c1 - c0) * (r1 - r0);
         const shape = (all - own - 0.65 * this.#water.in(c0, r0, c1, r1)) / all;
         const [dx, dy] = [0.8 * (cx - x), cy - y];
-        const cost = shape + (0.22 * Math.sqrt(dx * dx + dy * dy)) / reach;
+        const cost = shape + over + (0.22 * Math.sqrt(dx * dx + dy * dy)) / reach;
         const hidden = this.#coming.in(c0, r0, c1, r1) / 100;
         offer("center", cx, firstBaseline(cy, size, lines), cost + hidden, shape);
       }
@@ -501,17 +533,17 @@ class Planner {
     for (const size of wish.sizes) {
       let best: Found | undefined;
       for (let lines = 1; lines <= MOST_LINES; lines++) {
-        const width = this.#widthOver(wish, lines);
-        if (width === null) break;
-        const found = this.#search(wish, size, lines, width, poor);
+        const over = this.#over(wish, lines);
+        if (over === null) break;
+        const found = this.#search(wish, size, lines, over.width, poor);
         if (found === undefined) continue;
-        const cost = found.cost + LINE_COST * (lines - 1);
+        const cost = found.cost + LINE_COST * (lines - 1) + HYPHEN_COST * over.hyphens;
         if (best === undefined || cost < best.cost) best = { ...found, cost };
       }
       if (best === undefined) continue;
       if (best.shape <= good) return best.stand;
       // Smaller letters where they fit better.
-      if (kept === undefined || best.cost < kept.cost - 0.04) kept = best;
+      if (kept === undefined || best.cost < kept.cost - SMALLER_COST) kept = best;
     }
     return kept?.stand;
   }
@@ -520,7 +552,7 @@ class Planner {
   homeOf(wish: Wish, size = wish.sizes[0]!): Stand {
     const { room } = wish;
     if (room.kind === "town") {
-      const width = this.#widthOver(wish, 1) ?? 0;
+      const width = this.#over(wish, 1)?.width ?? 0;
       return beside(room, room.radius, room.radius, SIDES[0], size, width);
     }
     const middle = this.#middleOf(room);
@@ -608,8 +640,7 @@ class Planner {
           : brokenLike(said, wish, isOneLine(wish) ? 1 : MOST_LINES);
       const count = text.lines.length;
       let at: Stand;
-      if (move === undefined)
-        at = { ...(known ?? home), y: 0 };
+      if (move === undefined) at = { ...(known ?? home), y: 0 };
       else at = { ...home, x: home.x + move[0] * size, y: home.y + move[1] * size };
       // Where its middle was, or where the middle of one line was moved to.
       const middle =

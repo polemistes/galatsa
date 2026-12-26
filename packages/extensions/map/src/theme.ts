@@ -95,7 +95,7 @@ function layersWith(colours: {
     countryNames: { on: true, ...onLand },
     provinceNames: { on: false, ...onLand },
     seaNames: { on: true, ...onWater },
-    regionNames: { on: false, ...onLand },
+    regionNames: { on: on("forest"), ...onLand },
     riverNames: { on: false, ...onWater },
     lakeNames: { on: false, ...onWater },
     placeNames: { on: true, ...onLand },
@@ -117,7 +117,16 @@ const WIDTHS: MapTheme["widths"] = {
   grid: 0.7,
 };
 // A road map is not what most want behind a talk: the larger roads only.
-const RANKS: MapTheme["ranks"] = { roads: -1.5, rail: -1.5, rivers: -0.5, places: -0.5 };
+const RANKS: MapTheme["ranks"] = {
+  roads: -1.5,
+  rail: -1.5,
+  rivers: -0.5,
+  places: -0.5,
+  // Only the largest landscapes, lakes and rivers have their names among the towns'.
+  regionNames: -2,
+  lakeNames: -1.5,
+  riverNames: -1.5,
+};
 
 /** Muted colours of nature: what a new map has. */
 const ATLAS: MapTheme = {

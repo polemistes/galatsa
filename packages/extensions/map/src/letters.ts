@@ -69,6 +69,16 @@ export interface Broken {
   readonly lines: readonly string[];
   /** The width of the widest, in the size of the font. */
   readonly width: number;
+  /** How many lines end with a hyphen, in a word that goes on. */
+  readonly hyphens: number;
+}
+
+function brokenAt(lines: readonly string[], face: NameFace): Broken {
+  return {
+    lines,
+    width: Math.max(...lines.map((line) => lineWidth(line, face))),
+    hyphens: lines.slice(0, -1).filter((line) => /[-–]$/.test(line)).length,
+  };
 }
 
 /** The pieces of a name that a line may end after: words, and parts with a hyphen. */
@@ -83,33 +93,29 @@ function piecesOf(name: string): string[] {
 export function broken(name: string, face: NameFace, most: number): Broken {
   const pieces = piecesOf(name.trim().replace(/\s+/g, " "));
   const count = Math.min(most, pieces.length);
-  if (count <= 1) {
-    const line = pieces.join("");
-    return { lines: [line], width: lineWidth(line, face) };
-  }
-  let best: Broken | null = null;
+  if (count <= 1) return brokenAt([pieces.join("")], face);
+  // A user may write anything: a text of many words is broken one line after another.
+  if (pieces.length > 12) return brokenAt(filled(pieces, face, count), face);
+  let best: { readonly lines: readonly string[]; readonly width: number } | null = null;
   const take = (from: number, lines: readonly string[], widest: number): void => {
     if (best !== null && widest >= best.width) return;
     const left = count - lines.length;
-    if (left === 1) {
-      const line = pieces.slice(from).join("").trim();
-      const width = Math.max(widest, lineWidth(line, face));
-      if (best === null || width < best.width) best = { lines: [...lines, line], width };
+    if (left === 0) {
+      best = { lines, width: widest };
       return;
     }
-    for (let to = from + 1; to <= pieces.length - left + 1; to++) {
+    const last = left === 1 ? pieces.length : pieces.length - left + 1;
+    for (let to = left === 1 ? last : from + 1; to <= last; to++) {
       const line = pieces.slice(from, to).join("").trim();
       take(to, [...lines, line], Math.max(widest, lineWidth(line, face)));
     }
   };
-  // A user may write anything: a text of many words is broken one by one instead.
-  if (pieces.length > 12) return filled(pieces, face, count);
   take(0, [], 0);
-  return best!;
+  return brokenAt(best!["lines"], face);
 }
 
 /** Lines filled one after another to about the same width. */
-function filled(pieces: readonly string[], face: NameFace, count: number): Broken {
+function filled(pieces: readonly string[], face: NameFace, count: number): string[] {
   const wide = lineWidth(pieces.join(""), face) / count;
   const lines: string[] = [];
   let line = "";
@@ -120,6 +126,5 @@ function filled(pieces: readonly string[], face: NameFace, count: number): Broke
     }
     line += piece;
   }
-  lines.push(line.trim());
-  return { lines, width: Math.max(...lines.map((one) => lineWidth(one, face))) };
+  return [...lines, line.trim()];
 }

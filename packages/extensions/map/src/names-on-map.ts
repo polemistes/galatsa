@@ -7,14 +7,8 @@
 import type { ElementBox } from "@galatsa/extension-api";
 import type { Point } from "@galatsa/core";
 import { nameIn, zoomOf, type CutItem, type MapCut } from "./cut.ts";
-import {
-  layersOf,
-  lineUnit,
-  placeCut,
-  shownAs,
-  type Placed,
-} from "./draw.ts";
-import { groundOf, type Ground, type Spot } from "./ground.ts";
+import { layersOf, lineUnit, placeCut, shownAs, type Placed } from "./draw.ts";
+import { CELL, WATER, fillCells, groundOf, type Ground, type Spot } from "./ground.ts";
 import type { NameFace } from "./letters.ts";
 import type { LayerName, LayerSet, MapModel } from "./model.ts";
 import {
@@ -22,6 +16,7 @@ import {
   acrossOf,
   isOnGlobe,
   type MapName,
+  type NameBox,
   type NameLayer,
   type NamePlan,
   type Wish,
@@ -36,6 +31,9 @@ export const OWN_LANGUAGES = ["nb", "nn", "en"] as const;
 
 /** The smallest a country's, a sea's and a town's name is written, in line units. */
 const SMALLEST = 16;
+
+/** Continents are named on maps up to this scale (`zoomOf`): half the globe wide, or more. */
+const CONTINENTS = 5;
 
 /** How much less important a capital may be than the other towns there are: doublings of the scale. */
 const MORE_CAPITALS = 1;
@@ -52,7 +50,11 @@ const clamp = (value: number, low: number, high: number): number =>
   Math.min(high, Math.max(low, value));
 
 /** A map's shape, and the box its names are placed on: as large as 1 920 by 1 080, whatever its shape. */
-function sheetOf(box: Pick<ElementBox, "w" | "h">): { w: number; h: number; aspect: number } {
+function sheetOf(box: Pick<ElementBox, "w" | "h">): {
+  w: number;
+  h: number;
+  aspect: number;
+} {
   // So that a map made larger by a corner, whose numbers differ in the last place, is the same.
   const aspect = Math.round((box.h / box.w) * 1e5) / 1e5;
   const w = Math.sqrt((1920 * 1080) / aspect);
@@ -102,7 +104,10 @@ function wishesOf(
   // Countries, and disputed areas that stand by themselves: one name for all that is
   // shown as one, on its largest piece.
   const byId = new Map(all("land").map((item) => [item.id, item]));
-  const groups = new Map<string, { item: CutItem; marked: boolean; areas: Set<number> }>();
+  const groups = new Map<
+    string,
+    { item: CutItem; marked: boolean; areas: Set<number> }
+  >();
   ground.land.forEach((item, i) => {
     const { as, marked } = shownAs(model, item);
     const group = groups.get(as);
@@ -116,7 +121,9 @@ function wishesOf(
     const named = new Set(
       [...groups.values()].flatMap(({ item }) => {
         const own = item.country === undefined ? undefined : byId.get(item.country);
-        return own !== undefined && own.names?.[0] === item.names?.[0] ? [item.country] : [];
+        return own !== undefined && own.names?.[0] === item.names?.[0]
+          ? [item.country]
+          : [];
       }),
     );
     const found: { wish: Wish; across: number }[] = [];
@@ -140,7 +147,8 @@ function wishesOf(
       let spot: Spot | null = null;
       for (const area of areas) {
         const one = ground.spots[area]!;
-        if (one !== null && (spot === null || one.w + one.h > spot.w + spot.h)) spot = one;
+        if (one !== null && (spot === null || one.w + one.h > spot.w + spot.h))
+          spot = one;
       }
       if (spot === null) continue;
       const largest = clamp(0.2 * across, SMALLEST, marked ? 24 : 38);
@@ -187,7 +195,9 @@ function wishesOf(
       if (item.rank > most + (capitals && isCapital ? MORE_CAPITALS : 0)) continue;
       towns.push({ item, isCapital: isCapital && capitals });
     }
-    towns.sort((a, b) => Number(b.isCapital) - Number(a.isCapital) || byRank(a.item, b.item));
+    towns.sort(
+      (a, b) => Number(b.isCapital) - Number(a.isCapital) || byRank(a.item, b.item),
+    );
     for (const { item, isCapital } of towns) {
       const said = words(item, "placeNames", "sans");
       const [x, y] = place(item);
@@ -208,9 +218,12 @@ function wishesOf(
 
   if (look.regionNames.on) {
     const { size } = look.regionNames;
-    // What is much larger than the map is no name for a part of it.
-    const regions = all("regions").filter(
-      (item) => item.rank <= limit("regionNames") && item.rank >= zoom - 4,
+    const regions = all("regions").filter(({ rank, class: kind }) =>
+      // The continents go across all there is, so their names are for a map without the countries'.
+      kind === "continent"
+        ? !look.countryNames.on && zoom < CONTINENTS
+        : // What is much larger than the map is no name for a part of it.
+          rank <= limit("regionNames") && rank >= zoom - 4,
     );
     for (const item of [...regions].sort(byRank)) {
       const said = words(item, "regionNames", "sans-italic");
@@ -219,7 +232,11 @@ function wishesOf(
       const room = (item.room ?? 0) * at.k;
       wishes.push({
         ...said,
-        sizes: sizesFrom(clamp(0.24 * room, SMALLEST, 24), SMALLEST - 1, size),
+        sizes: sizesFrom(
+          clamp(0.24 * room, SMALLEST, item.class === "continent" ? 38 : 24),
+          SMALLEST - 1,
+          size,
+        ),
         room: { kind: "about", x, y, room: Math.min(room, 200) },
       });
     }
@@ -285,7 +302,12 @@ function wishesOf(
 }
 
 /** Where a lake is on the map: its largest piece. */
-function spotOn({ parts }: CutItem, { k, dx, dy }: Placed, w: number, h: number): Spot | null {
+function spotOn(
+  { parts }: CutItem,
+  { k, dx, dy }: Placed,
+  w: number,
+  h: number,
+): Spot | null {
   let best: Spot | null = null;
   for (const { box } of parts) {
     const spot = {
@@ -308,7 +330,8 @@ function spotsAlong(
   w: number,
   h: number,
 ): Spot[] {
-  let longest: { readonly length: number; readonly points: readonly number[] } | null = null;
+  let longest: { readonly length: number; readonly points: readonly number[] } | null =
+    null;
   for (const { arcs: refs } of parts) {
     let points: number[] = [];
     let length = 0;
@@ -335,14 +358,20 @@ function spotsAlong(
     }
     end();
   }
-  const found = longest as { readonly length: number; readonly points: readonly number[] } | null;
+  const found = longest as {
+    readonly length: number;
+    readonly points: readonly number[];
+  } | null;
   if (found === null || found.length < 60) return [];
   const { points, length } = found;
   return [0.5, 0.35, 0.65, 0.2, 0.8].map((share) => {
     let left = share * length;
     let i = 0;
     for (; i + 3 < points.length - 2; i += 2) {
-      const step = Math.hypot(points[i + 2]! - points[i]!, points[i + 3]! - points[i + 1]!);
+      const step = Math.hypot(
+        points[i + 2]! - points[i]!,
+        points[i + 3]! - points[i + 1]!,
+      );
       if (left <= step) break;
       left -= step;
     }
@@ -370,10 +399,27 @@ interface Kept {
   readonly room: NameRoom;
 }
 
+/** What a name stands on: a colour it is parted from by a line of its own. */
+export type Under = "water" | "ice" | CutItem | null;
+
+/** What the squares of a map show over the land, where it is not the land itself. */
+const [ICE, LAKE] = [1, 2];
+
+interface Sheet {
+  readonly key: string;
+  readonly ground: Ground;
+  readonly surface: Uint8Array;
+}
+
+/** The names on a map, and what each of them, and each town, stands on. */
+export interface NamesOnMap extends NamePlan {
+  under(box: NameBox): Under;
+}
+
 /** The rooms of the last looks of a cut: finding room takes some milliseconds, and a drag of a name asks for each picture. */
 const rooms = new WeakMap<MapCut, Kept[]>();
-const grounds = new WeakMap<MapCut, { key: string; ground: Ground }>();
-const plans = new WeakMap<MapModel, { cut: MapCut; aspect: number; plan: NamePlan }>();
+const sheets = new WeakMap<MapCut, Sheet>();
+const plans = new WeakMap<MapModel, { cut: MapCut; aspect: number; plan: NamesOnMap }>();
 const KEPT = 4;
 
 /** The names on a map, in line units: the same for a map of any size. */
@@ -381,7 +427,7 @@ export function namesOn(
   model: MapModel,
   cut: MapCut,
   box: Pick<ElementBox, "w" | "h">,
-): NamePlan {
+): NamesOnMap {
   const { w, h, aspect } = sheetOf(box);
   const known = plans.get(model);
   if (known?.cut === cut && known.aspect === aspect) return known.plan;
@@ -398,20 +444,59 @@ export function namesOn(
   ]);
   const list = rooms.get(cut) ?? [];
   let kept = list.find((one) => one.key === key);
+  let sheet = sheets.get(cut);
+  if (sheet?.key !== where) {
+    const ground = groundOf(cut.layers.get("land") ?? [], cut, at, w, h);
+    sheet = { key: where, ground, surface: surfaceOf(cut, at, ground) };
+    sheets.set(cut, sheet);
+  }
+  const { ground, surface } = sheet;
   if (kept === undefined) {
-    let ground = grounds.get(cut);
-    if (ground?.key !== where) {
-      const land = cut.layers.get("land") ?? [];
-      ground = { key: where, ground: groundOf(land, cut, at, w, h) };
-      grounds.set(cut, ground);
-    }
-    const wishes = wishesOf(model, cut, look, at, { w, h }, ground.ground);
-    kept = { key, room: new NameRoom(w, h, ground.ground, wishes) };
+    const wishes = wishesOf(model, cut, look, at, { w, h }, ground);
+    kept = { key, room: new NameRoom(w, h, ground, wishes) };
   }
   rooms.set(cut, [kept, ...list.filter((one) => one !== kept)].slice(0, KEPT));
-  const plan = kept.room.plan(model.names);
+  const shows = { ice: look.ice.on, lakes: look.lakes.on };
+  const plan: NamesOnMap = {
+    ...kept.room.plan(model.names),
+    under: (part) => underOf(part, ground, surface, shows),
+  };
   plans.set(model, { cut, aspect, plan });
   return plan;
+}
+
+/** Where there is ice and lakes. */
+function surfaceOf(cut: MapCut, at: Placed, { cols, rows }: Ground): Uint8Array {
+  const surface = new Uint8Array(cols * rows);
+  for (const [layer, kind] of [
+    ["ice", ICE],
+    ["lakes", LAKE],
+  ] as const)
+    for (const item of cut.layers.get(layer) ?? [])
+      fillCells(item, cut, at, cols, rows, (from, to) =>
+        surface.fill(kind, from, to + 1),
+      );
+  return surface;
+}
+
+/** What most of a box stands on, from a few squares along its middle. */
+function underOf(
+  [x0, y0, x1, y1]: NameBox,
+  { cols, rows, owner, land }: Ground,
+  surface: Uint8Array,
+  shows: { readonly ice: boolean; readonly lakes: boolean },
+): Under {
+  const row = clamp(Math.floor((y0 + y1) / 2 / CELL), 0, rows - 1);
+  const found = [0.5, 0.1, 0.3, 0.7, 0.9].map((share): Under => {
+    const col = clamp(Math.floor((x0 + share * (x1 - x0)) / CELL), 0, cols - 1);
+    const at = row * cols + col;
+    if (surface[at] === ICE && shows.ice) return "ice";
+    if (surface[at] === LAKE && shows.lakes) return "water";
+    const area = owner[at]!;
+    return area >= 0 ? land[area]! : area === WATER ? "water" : null;
+  });
+  const count = (under: Under): number => found.filter((one) => one === under).length;
+  return found.reduce((best, one) => (count(one) > count(best) ? one : best));
 }
 
 /** The name at a point of the map's box, or the town whose symbol is there; null where there is none. */

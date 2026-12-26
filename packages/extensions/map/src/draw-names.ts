@@ -7,11 +7,11 @@
 
 import type { DrawContext, ElementBox, Fill, TextStyle } from "@galatsa/extension-api";
 import type { MapCut } from "./cut.ts";
-import { layersOf, lineUnit, placeCut } from "./draw.ts";
-import { FACE_STYLES, LEADING, lineWidth } from "./letters.ts";
+import { landFill, layersOf, lineUnit, shownAs } from "./draw.ts";
+import { FACE_STYLES, lineWidth } from "./letters.ts";
 import type { MapModel } from "./model.ts";
-import { namesOn, OWN_LANGUAGES } from "./names-on-map.ts";
-import type { MapName, NameLayer } from "./place-names.ts";
+import { namesOn } from "./names-on-map.ts";
+import type { MapName, NameBox } from "./place-names.ts";
 import { contrast, themeOf } from "./theme.ts";
 
 /** Names smaller than this many device pixels are not drawn: nobody could read them. */
@@ -26,9 +26,6 @@ const LAID_OUT = 100;
 const BASELINE = 0.988;
 /** The least contrast a name may have to the line round it; else that is another colour. */
 const LEAST_CONTRAST = 3;
-
-/** The layers whose names are on water. */
-const ON_WATER: readonly NameLayer[] = ["seaNames", "lakeNames"];
 
 /** The colour of the line round a name: what it stands on, where that sets it off. */
 function haloOf(color: string, under: readonly (Fill | undefined)[]): string {
@@ -54,8 +51,6 @@ export function lineLayout(
 export const hasNames = ({ languages }: Pick<MapCut, "languages">): boolean =>
   languages.length > 0;
 
-export { OWN_LANGUAGES };
-
 /** Draws the towns and the names of a map. */
 export function drawNames(
   model: MapModel,
@@ -64,7 +59,8 @@ export function drawNames(
   cut: MapCut,
 ): void {
   if (ctx.detail !== "full" || !hasNames(cut)) return;
-  const { names, towns } = namesOn(model, cut, box);
+  const plan = namesOn(model, cut, box);
+  const { names, towns } = plan;
   if (names.length === 0 && towns.length === 0) return;
   const theme = themeOf(model.theme);
   const look = layersOf(model, theme);
@@ -75,23 +71,22 @@ export function drawNames(
     x1 * unit >= view.x &&
     y0 * unit <= view.y + view.h &&
     y1 * unit >= view.y;
-  const halos = new Map<NameLayer, string>();
-  const haloFor = (layer: NameLayer): string => {
-    let halo = halos.get(layer);
-    if (halo === undefined) {
-      const under = ON_WATER.includes(layer)
-        ? [look.sea.fill, theme.layers.sea.fill]
-        : [look.land.fill, theme.layers.land.fill];
-      halos.set(layer, (halo = haloOf(look[layer].color, under)));
-    }
-    return halo;
+  const byId = new Map((cut.layers.get("land") ?? []).map((item) => [item.id, item]));
+  /** What a name stands on, as it is coloured. */
+  const groundOf = (at: NameBox): readonly (Fill | undefined)[] => {
+    const under = plan.under(at);
+    if (under === "water") return [look.sea.fill, theme.layers.sea.fill];
+    if (under === "ice") return [look.ice.fill, theme.layers.ice.fill];
+    if (under === null) return [];
+    const { as } = shownAs(model, under);
+    return [landFill(model, under, as, byId.get(as)).fill, theme.layers.land.fill];
   };
 
   const ink = look.placeNames.color;
-  const paper = haloFor("placeNames");
   for (const { x, y, radius, symbol } of towns) {
     if (2 * radius * unit * scale < SMALLEST_SYMBOL_PX) continue;
     if (!sees(x - 2 * radius, y - 2 * radius, x + 2 * radius, y + 2 * radius)) continue;
+    const paper = haloOf(ink, groundOf([x, y, x, y]));
     const disc = (r: number, color: string): void => {
       const path = ctx.createPath();
       path.arc(x * unit, y * unit, r * unit, 0, 2 * Math.PI);
@@ -110,6 +105,7 @@ export function drawNames(
     const size = name.size * unit;
     if (size * scale < SMALLEST_PX || !sees(...name.box)) continue;
     const { color } = look[name.layer];
+    const outline = { color: haloOf(color, groundOf(name.box)), width: OUTLINE * size };
     for (const [i, { text, x, y }] of name.lines.entries()) {
       const { style, width } = lineLayout(name, text, color);
       const layout = ctx.layoutText(text, style, width, { part: `${name.id}/${i}` });
@@ -118,10 +114,8 @@ export function drawNames(
         name.align === "left" ? 0 : name.align === "center" ? width / 2 : width;
       ctx.drawText(layout, x * unit - left * times, y * unit - BASELINE * size, {
         scale: times,
-        outline: { color: haloFor(name.layer), width: OUTLINE * size },
+        outline,
       });
     }
   }
 }
-void LEADING;
-void placeCut;
