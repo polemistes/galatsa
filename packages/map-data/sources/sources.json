@@ -117,7 +117,7 @@
     "name": "Colours of the MODIS land cover in GIBS",
     "version": "1.3",
     "address": "https://gibs.earthdata.nasa.gov/colormaps/v1.3/",
-    "license": "No restrictions",
+    "license": "No restrictions on use",
     "licenseAddress": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-data-use-and-citation",
     "files": [
       {
@@ -129,9 +129,9 @@
   },
   "landCover": {
     "name": "MODIS Land Cover Type (MCD12Q1), as pictures from NASA's GIBS",
-    "version": "6.1, year 2020",
+    "version": "6.1, 2020",
     "address": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual/default/2020-01-01/500m/",
-    "license": "No restrictions",
+    "license": "No restrictions on use",
     "licenseAddress": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-data-use-and-citation",
     "files": [
       {
@@ -534,7 +534,7 @@
   },
   "heights": {
     "name": "ETOPO 2022",
-    "version": "1, 60 arc-seconds, surface",
+    "version": "1, 60 arc-seconds",
     "address": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/",
     "license": "CC0-1.0",
     "licenseAddress": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem:etopo_2022",

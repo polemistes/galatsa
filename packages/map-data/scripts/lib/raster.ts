@@ -19,19 +19,23 @@ export function cellsInside(
   const height = 180 * perDegree;
   const crossings: number[][] = Array.from({ length: width }, () => []);
   for (const line of lines) {
-    for (let i = 1; i < line.length; i++) {
-      // In cells from the date line and the pole, to the middles of columns and rows.
-      const x = (line[i - 1]![0] + 180) * perDegree - 0.5;
-      const y = (90 - line[i - 1]![1]) * perDegree - 0.5;
-      let dx = (line[i]![0] - line[i - 1]![0]) * perDegree;
-      if (dx > width / 2) dx -= width;
-      if (dx < -width / 2) dx += width;
-      if (dx === 0) continue;
-      const dy = (90 - line[i]![1]) * perDegree - 0.5 - y;
-      const east = Math.ceil(Math.max(x, x + dx));
-      for (let column = Math.ceil(Math.min(x, x + dx)); column < east; column++) {
+    // In cells from the date line and the pole, to the middles of columns and rows.
+    const places = line.map(([longitude, latitude]) => {
+      const x = (longitude + 180) * perDegree - 0.5;
+      return { x, y: (90 - latitude) * perDegree - 0.5, column: Math.ceil(x) };
+    });
+    for (let i = 1; i < places.length; i++) {
+      const a = places[i - 1]!;
+      const b = places[i]!;
+      const turn = b.x - a.x > width / 2 ? -width : b.x - a.x < -width / 2 ? width : 0;
+      const [dx, dy] = [b.x + turn - a.x, b.y - a.y];
+      // From the columns of the two points, and not from the way between them: a line
+      // that ends in the middle of a column is then crossed there once with the next.
+      const from = Math.min(a.column, b.column + turn);
+      const to = Math.max(a.column, b.column + turn);
+      for (let column = from; column < to; column++) {
         const at = ((column % width) + width) % width;
-        crossings[at]!.push(y + (dy * (column - x)) / dx);
+        crossings[at]!.push(a.y + (dy * (column - a.x)) / dx);
       }
     }
   }

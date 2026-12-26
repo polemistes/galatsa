@@ -17,22 +17,26 @@ import { pack, writeLayer } from "./write.ts";
 
 type Corners = readonly [west: number, south: number, east: number, north: number];
 
-/** A layer with one rectangle, as an area or as a coast with land inside it. */
+/** A layer with one rectangle, as an area and as a coast; perhaps with holes in it. */
 async function rectangle(
   layer: string,
   id: string,
-  [west, south, east, north]: Corners,
+  corners: Corners,
+  ...holes: Corners[]
 ): Promise<MapLayer> {
   const points = new Points(0);
-  const ring = [
-    [west, south],
-    [west, north],
-    [east, north],
-    [east, south],
-    [west, south],
-  ].map(([x, y]) => points.add(toSteps(x!), toSteps(y!)));
-  const arcs = [{ points: ring, left: -1, right: 0 }];
-  const box = boxOf(points, ring);
+  const rings = [corners, ...holes].map(([west, south, east, north], i) => {
+    const ring = [
+      [west, south],
+      [west, north],
+      [east, north],
+      [east, south],
+      [west, south],
+    ].map(([x, y]) => points.add(toSteps(x!), toSteps(y!)));
+    return i === 0 ? ring : ring.reverse();
+  });
+  const arcs = rings.map((ring) => ({ points: ring, left: -1, right: 0 }));
+  const box = boxOf(points, rings[0]!);
   const opened = await openLayer(
     writeLayer({
       data: "test-1",
@@ -50,9 +54,15 @@ async function rectangle(
           polygons: polygonsOf(points, arcs, (n) => n).get(0)!,
           box,
         },
-        { class: "coast", rank: 0, lines: [0], box, between: [undefined, id] },
+        {
+          class: "coast",
+          rank: 0,
+          lines: [...arcs.keys()],
+          box,
+          between: [undefined, id],
+        },
       ],
-      arcs: [ring],
+      arcs: rings,
       points,
     }),
   );
@@ -132,6 +142,34 @@ describe("the heights of the land", () => {
     expect(() =>
       landHeights(source, layers, [{ id: "l:2", name: "No Lake", level: 1, source: "" }]),
     ).toThrow(/no No Lake/);
+  });
+
+  it("have an inland sea at its own level, with its inlets and the low land by it", async () => {
+    // The sea is drawn roughly in its layer, and an inlet is cut off from it.
+    const inland = [
+      [10, 10, 20, 20],
+      [22, 14, 24, 16],
+    ] as const;
+    const isIn = (x: number, y: number, [west, south, east, north]: Corners): boolean =>
+      x > west && x < east && y > south && y < north;
+    const source = raster((x, y) => {
+      if (inland.some((corners) => isIn(x, y, corners))) return -600;
+      if (isIn(x, y, [5, 5, 30, 30])) return -20;
+      return isIn(x, y, [0, 0, 40, 40]) ? 100 : -3000;
+    });
+    const layers = {
+      land: await rectangle("land", "c:AAA", [0, 0, 40, 40], ...inland),
+      lakes: await rectangle("lakes", "l:1", [35, 35, 36, 36]),
+      seas: await rectangle("seas", "m:1", [12, 12, 22, 18]),
+    };
+    const { values } = landHeights(source, layers, [
+      { id: "m:1", name: "Inland Sea", level: -28, source: "" },
+    ]);
+    const at = (x: number, y: number): number | undefined =>
+      values[Math.floor(90 - y) * 360 + Math.floor(x + 180)];
+    expect([at(10.5, 10.5), at(15.5, 15.5), at(23.5, 15.5)]).toEqual([-28, -28, -28]);
+    expect([at(20.5, 15.5), at(28.5, 28.5), at(6.5, 6.5)]).toEqual([-20, -20, -20]);
+    expect([at(35.5, 5.5), at(-5.5, 5.5)]).toEqual([100, 0]);
   });
 });
 

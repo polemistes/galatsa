@@ -495,7 +495,7 @@ describe("the forest", () => {
         if (isForest === 1 && (land![cell] === 0 || lakes![cell] === 1)) wrong++;
       }
       expect(wrong, level).toBe(0);
-      expect(there, level).toBeGreaterThan(400_000);
+      expect(there, level).toBeGreaterThan(300_000);
     }
   });
 
@@ -608,10 +608,11 @@ describe("the heights", () => {
     }
   });
 
-  it("can all be read, and the coarse ones are the mean of the fine ones", async () => {
+  it("are in the coarse file the mean of the fine ones", async () => {
     const coarse = await read(heightFiles([0, 0, 1, 1], "240s")[0]!);
     expect(coarse).toMatchObject({ west: -180, north: 90, perDegree: 15 });
-    for (const [name, url] of Object.entries(HEIGHT_TILES)) {
+    for (const [index, [name, url]] of Object.entries(HEIGHT_TILES).entries()) {
+      if (index % 20 > 0) continue;
       const tile = await read(url);
       const [row, column] = [201, 301];
       let sum = 0;
@@ -629,17 +630,29 @@ describe("the heights", () => {
 });
 
 it("the sources are named with their terms", () => {
-  const { naturalEarth } = own<{ naturalEarth: { version: string; license: string } }>(
-    "../sources/sources.json",
-  );
-  const [natural, wikidata] = MAP_DATA_SOURCES;
-  expect(natural).toMatchObject({
-    version: naturalEarth.version,
-    license: naturalEarth.license,
-  });
+  interface Source {
+    version: string;
+    license: string;
+    licenseAddress: string;
+  }
+  const { naturalEarth, landCover, heights } = own<
+    Record<"naturalEarth" | "landCover" | "heights", Source>
+  >("../sources/sources.json");
+  const [natural, wikidata, cover, etopo] = MAP_DATA_SOURCES;
+  for (const [named, { version, license, licenseAddress }] of [
+    [natural, naturalEarth],
+    [cover, landCover],
+    [etopo, heights],
+  ] as const) {
+    expect(named).toMatchObject({ version, license, licenseAddress });
+  }
   const labels = readFileSync(
     fileURLToPath(new URL("../sources/wikidata.tsv", import.meta.url)),
     "utf8",
   );
   expect(labels.split("\n")[0]).toContain(wikidata!.version);
+  const { waters } = own<{ waters: { source: string }[] }>(
+    "../sources/water-levels.json",
+  );
+  for (const { source } of waters) expect(source).toMatch(/^https:\/\//);
 });

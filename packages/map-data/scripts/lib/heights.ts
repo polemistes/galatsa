@@ -35,6 +35,8 @@ export interface Heights {
  * is lower than a water this near to it is its bottom.
  */
 const SHORE = 3;
+/** How far, in degrees, from an inland sea what is not land still belongs to it. */
+const INLETS = 1;
 /**
  * Land lies no deeper than this beside the sea (the lowest in the Netherlands is about
  * seven metres), so what is deeper and joined to the sea is a fjord or a bay that our
@@ -105,8 +107,12 @@ export function landHeights(
     if (shape.type !== "MultiPolygon") throw new Error(`${name} is not an area.`);
     let water = cellsInside(shape.coordinates.flat(), perDegree);
     if (isSea) {
-      // The seas are drawn roughly, for their names: this one goes as far as the land.
-      const start = cellsWhere(water, (cell) => land[cell] === 0);
+      // The seas are drawn roughly, for their names. This one goes as far as the land,
+      // and has inlets that are cut off from it in the grid.
+      const start = cellsWhere(
+        widened(water, width, INLETS * perDegree),
+        (cell) => land[cell] === 0,
+      );
       water = new Uint8Array(values.length);
       spread(water, start, (cell) => land[cell] === 0);
     }
