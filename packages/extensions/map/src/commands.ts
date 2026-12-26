@@ -32,6 +32,7 @@ import {
   type EditorServices,
 } from "@galatsa/extension-api/editing";
 import { BASICS, canTarget, elementName } from "@galatsa/extension-basics";
+import type * as Y from "yjs";
 import { cutLanguages, signalOf } from "./derive.ts";
 import en from "./messages/en.ts";
 import nb from "./messages/nb.ts";
@@ -173,9 +174,26 @@ function isNew(args: unknown): args is NewMapArgs {
   );
 }
 
-/** The name of a frame made here before anybody named it. */
-function isUnnamed(name: string): boolean {
-  return name === "" || name === nb.name || name === en.name;
+/** The names frames got here from a place, since the document was opened. */
+const givenNames = new WeakMap<Y.Doc, Map<ElementId, string>>();
+
+/** Names a map's frame after a place. */
+function giveName(doc: Y.Doc, frame: ElementId, place: string): void {
+  const name = place.slice(0, LONGEST_NAME);
+  renameElement(doc, frame, name);
+  const given = givenNames.get(doc) ?? new Map<ElementId, string>();
+  givenNames.set(doc, given.set(frame, name));
+}
+
+/** Whether nobody has named a map's frame: it has the name a new one gets, or one it got here. */
+function isUnnamed(doc: Y.Doc, frame: ElementId): boolean {
+  const name = elementName(doc, frame);
+  return (
+    name === "" ||
+    name === nb.name ||
+    name === en.name ||
+    name === givenNames.get(doc)?.get(frame)
+  );
 }
 
 const plainName = (services: EditorServices): string =>
@@ -197,11 +215,8 @@ const newMap = defineCommand<unknown, { readonly frame: ElementId; readonly map:
       });
       // What lies on the map is cut off at its edge, as the map is.
       setData(ctx.doc, frame, "clip", true);
-      renameElement(
-        ctx.doc,
-        frame,
-        (place ?? plainName(services)).slice(0, LONGEST_NAME),
-      );
+      if (place === undefined) renameElement(ctx.doc, frame, plainName(services));
+      else giveName(ctx.doc, frame, place);
       const map = insertElement(ctx, {
         type: MAP_TYPE,
         parent: frame,
@@ -252,8 +267,8 @@ const setView = defineCommand<unknown, void>({
     const { id, view, place } = read;
     updateElementData(ctx, id, { view } as unknown as ElementData);
     const frame = mapOf(ctx, [id])?.frame ?? null;
-    if (place !== undefined && frame !== null && isUnnamed(elementName(ctx.doc, frame)))
-      renameElement(ctx.doc, frame, place.slice(0, LONGEST_NAME));
+    if (place !== undefined && frame !== null && isUnnamed(ctx.doc, frame))
+      giveName(ctx.doc, frame, place);
   },
 });
 

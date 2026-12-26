@@ -9,9 +9,11 @@ import type { CommandContext } from "@galatsa/extension-api/editing";
 import type { I18n, MessageValues } from "@galatsa/i18n";
 import { createSubscriber } from "svelte/reactivity";
 import type * as Y from "yjs";
-import { chooserOf } from "./chooser.ts";
+import { FOUND_PLACES, chooserOf } from "./chooser.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { QuickKey } from "./make/quick.ts";
+import en from "./messages/en.ts";
+import nb from "./messages/nb.ts";
 import { PROJECTIONS } from "./model.ts";
 import { mapLabel } from "./view.ts";
 
@@ -52,10 +54,62 @@ export const QUICK_KEYS: readonly QuickKey[] = [
 /** The choices of projection in advanced mode, the program's own first. */
 export const PROJECTION_CHOICES = ["auto", ...PROJECTIONS] as const;
 
+/** One of the quick choices, found by its name: the map data has no Nordic countries, nor Africa. */
+export interface FoundPart {
+  readonly id: string;
+  readonly name: string;
+  readonly quick: QuickKey;
+}
+export type Found = FoundPlace | FoundPart;
+
+/** As names are compared: without accents, capitals and signs. */
+const plain = (text: string): string =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Mark}/gu, "")
+    .toLowerCase()
+    .replaceAll("ø", "o")
+    .replace(/[^\p{Letter}\p{Number}]+/gu, " ")
+    .trim();
+
+/**
+ * The places found, with the parts of the world whose names fit in either
+ * language: first where it is the very name, else after the likeliest place.
+ */
+export function withParts(
+  text: string,
+  places: readonly FoundPlace[],
+  t: (key: Label) => string,
+): Found[] {
+  const written = plain(text);
+  const namesOf = (key: QuickKey): string[] => [nb[`quick.${key}`], en[`quick.${key}`]];
+  const fits = (key: QuickKey, is: (name: string) => boolean): boolean =>
+    namesOf(key).some((name) => is(plain(name)));
+  const part = (key: QuickKey): FoundPart => ({
+    id: `quick:${key}`,
+    name: t(mapLabel(`quick.${key}`)),
+    quick: key,
+  });
+  const exact = QUICK_KEYS.filter((key) => fits(key, (name) => name === written));
+  const begun = QUICK_KEYS.filter(
+    (key) => !exact.includes(key) && fits(key, (name) => name.startsWith(written)),
+  );
+  // The data has some of them as well, as landscapes: once is enough.
+  const others = places.filter(
+    ({ kind, name }) =>
+      kind !== "region" ||
+      ![...exact, ...begun].some((key) => fits(key, (own) => own === plain(name))),
+  );
+  return [...exact.map(part), ...others.slice(0, 1), ...begun.map(part), ...others.slice(1)].slice(
+    0,
+    FOUND_PLACES,
+  );
+}
+
 export interface SearchState {
   /** What is written in the field. */
   readonly text: string;
-  readonly places: readonly FoundPlace[];
+  readonly places: readonly Found[];
   /** The place the arrow keys have come to. */
   readonly active: number;
   /** The list is shown: something was written since a place was chosen. */
@@ -78,14 +132,16 @@ const NOTHING: SearchState = {
 /** The search field of the panel, for the chooser that is open in a document. */
 export class PlaceSearch {
   readonly #doc: Y.Doc;
+  readonly #t: (key: Label) => string;
   readonly #changed: () => void;
   #state = NOTHING;
   /** The answer to what is written now. */
   #answer: Promise<void> = Promise.resolve();
   #asked = 0;
 
-  constructor(doc: Y.Doc, changed: () => void) {
+  constructor(doc: Y.Doc, t: (key: Label) => string, changed: () => void) {
     this.#doc = doc;
+    this.#t = t;
     this.#changed = changed;
   }
 
@@ -109,9 +165,10 @@ export class PlaceSearch {
     this.#set({ text, isOpen: true, isMissing: false, hasFailed: false });
     const chooser = chooserOf(this.#doc);
     this.#answer = (chooser?.search(text) ?? Promise.resolve([])).then(
-      (places) => {
-        if (asked === this.#asked)
-          this.#set({ places, active: 0, isMissing: places.length === 0 });
+      (found) => {
+        if (asked !== this.#asked) return;
+        const places = withParts(text, found, this.#t);
+        this.#set({ places, active: 0, isMissing: places.length === 0 });
       },
       () => {
         if (asked === this.#asked) this.#set({ places: [], hasFailed: true });
@@ -130,11 +187,13 @@ export class PlaceSearch {
    * Shows a place on the map, or makes a map with it. The field then has the
    * place's name, and Enter in it is the end.
    */
-  async choose(place: FoundPlace): Promise<void> {
+  async choose(place: Found): Promise<void> {
     this.#asked++;
     this.#set({ ...NOTHING, text: place.name });
     try {
-      await chooserOf(this.#doc)?.choose(place);
+      const chooser = chooserOf(this.#doc);
+      if ("quick" in place) await chooser?.chooseQuick(place.quick, place.name);
+      else await chooser?.choose(place);
     } catch {
       this.#set({ hasFailed: true });
     }
@@ -189,8 +248,10 @@ export class PlaceSearch {
 /** What a place is, in words: "town in Georgia". */
 export function placeText(
   t: (key: Label, values?: MessageValues) => string,
-  { kind, in: where }: FoundPlace,
+  place: Found,
 ): string {
+  if ("quick" in place) return t(mapLabel("kind.part"));
+  const { kind, in: where } = place;
   const what = t(mapLabel(`kind.${kind}`));
   return where === undefined ? what : t(mapLabel("kind.in"), { kind: what, place: where });
 }

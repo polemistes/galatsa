@@ -200,6 +200,7 @@ export const viewTool: ToolDefinition = {
           return;
         }
         held = { place: chooser.placeAt(at), at, before: chooser.look };
+        chooser.hold(true);
         session.setCursor("grabbing");
       },
       pointerMove(event) {
@@ -219,12 +220,14 @@ export const viewTool: ToolDefinition = {
       pointerUp() {
         if (held === null) return;
         held = null;
+        chooser.hold(false);
         session.setCursor("grab");
       },
       pointerCancel() {
         // The first of two fingers, or the press was taken: as it was.
         if (held !== null) chooser.restore(held.before);
         held = null;
+        chooser.hold(false);
         session.setCursor("grab");
       },
       moveView({ from, to, factor }) {
@@ -240,6 +243,7 @@ export const viewTool: ToolDefinition = {
           if (held !== null) {
             chooser.restore(held.before);
             held = null;
+            chooser.hold(false);
           } else chooser.cancel();
           return true;
         }

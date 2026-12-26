@@ -11,7 +11,7 @@ import {
 } from "@galatsa/extension-api/editing";
 import { CUT_MEDIA_TYPE, isMadeFor, type MapModel } from "./model.ts";
 import { mapLabel } from "./view.ts";
-import { ensureDraft, shelvedCut } from "./workshop.ts";
+import { betterDraft, ensureDraft, shelvedCut } from "./workshop.ts";
 
 /** The languages a cut's names are kept in, beside the map's own. */
 const CUT_LANGUAGES = ["nb", "nn", "en"] as const;
@@ -35,17 +35,19 @@ export const cutAsset: DerivedAsset<MapModel> = {
   isCurrent: ({ cut, view }, box) => isMadeFor(cut, view, box),
   async make({ view, language }, { w, h }, { cancellation, services }) {
     const aspect = h / w;
-    ensureDraft(view, aspect, {
-      beside: true,
-      drawAgain: () => services.overlays.invalidate(),
-    });
-    const { bytes, coarser } = await shelvedCut(
-      { view, aspect, languages: cutLanguages(language) },
-      signalOf(cancellation),
-    ).catch((error: unknown) => {
-      if (cancellation.cancelled) throw new CancelledError();
-      throw error;
-    });
+    const drawAgain = (): void => services.overlays.invalidate();
+    ensureDraft(view, aspect, { beside: true, drawAgain });
+    const request = { view, aspect, languages: cutLanguages(language) };
+    const signal = signalOf(cancellation);
+    // Something finer to look at meanwhile; the map's own data does without it.
+    if (await betterDraft(request, signal).catch(() => false)) drawAgain();
+    if (cancellation.cancelled) throw new CancelledError();
+    const { bytes, coarser } = await shelvedCut(request, signal).catch(
+      (error: unknown) => {
+        if (cancellation.cancelled) throw new CancelledError();
+        throw error;
+      },
+    );
     if (coarser) services.notices.show(mapLabel("coarser"));
     return {
       content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),

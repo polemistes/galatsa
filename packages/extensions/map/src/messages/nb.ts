@@ -49,6 +49,7 @@ export default {
   "quick.oceania": "Oseania",
   "quick.antarctica": "Antarktis",
 
+  "kind.part": "del av verden",
   "kind.country": "land",
   "kind.area": "område",
   "kind.region": "landskap",

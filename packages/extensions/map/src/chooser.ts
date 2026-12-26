@@ -36,10 +36,12 @@ import type { FoundPlace } from "./make/search.ts";
 import type { QuickKey } from "./make/quick.ts";
 import type { MapView } from "./model.ts";
 import { mapLabel } from "./view.ts";
-import { mapMaker, pageKit, readyKit, shelvedCut } from "./workshop.ts";
+import { betterDraft, mapMaker, pageKit, readyKit, shelvedCut } from "./workshop.ts";
 
 /** How long the world must stand still before better data is made for it, in milliseconds. */
 const STILL_MS = 150;
+/** How long the panel stays out of the way after a turn of the wheel, in milliseconds. */
+const MOVING_MS = 600;
 /** How many places a search shows. */
 export const FOUND_PLACES = 8;
 /** A new map takes this share of what is seen of the canvas. */
@@ -111,6 +113,8 @@ export class Chooser {
   #place: string | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #still: AbortController | null = null;
+  #isHeld = false;
+  #moving: ReturnType<typeof setTimeout> | undefined;
   #closed = false;
 
   /** Opens the chooser of the selected map, or with `isNew` of one to come; null where there is none. */
@@ -189,6 +193,26 @@ export class Chooser {
   // Moving about
   // -------------------------------------------------------------------------
 
+  /** The world is being moved: the panel lets all of the map be seen. */
+  get isMoving(): boolean {
+    return this.#isHeld || this.#moving !== undefined;
+  }
+
+  /** The pointer took hold of the world, or let it go. */
+  hold(isHeld: boolean): void {
+    this.#isHeld = isHeld;
+    this.#tell();
+  }
+
+  /** The wheel moves it, for a moment at a time. */
+  #touch(): void {
+    clearTimeout(this.#moving);
+    this.#moving = setTimeout(() => {
+      this.#moving = undefined;
+      this.#tell();
+    }, MOVING_MS);
+  }
+
   /** The place at a point of the map; null off the globe, and until the map can be moved. */
   placeAt(at: At): Place | null {
     return readyKit()?.placeAt(this.#look, this.aspect, at) ?? null;
@@ -205,12 +229,13 @@ export class Chooser {
 
   /** Two fingers, the wheel (`from` and `to` are the same), or a trackpad (`factor` 1). */
   pinch(from: At, to: At, factor: number): void {
+    this.#touch();
     this.#move((kit, look, aspect) => kit.pinched(look, aspect, from, to, factor));
   }
 
   zoom(factor: number): void {
     const at: At = [0.5, this.aspect / 2];
-    this.pinch(at, at, factor);
+    this.#move((kit, look, aspect) => kit.zoomed(look, aspect, at, factor));
   }
 
   /** One of the projections, or "auto". */
@@ -276,18 +301,14 @@ export class Chooser {
     this.#still = still;
     const { language } = modelOf(this.#session.environment(), this.map.id);
     const request = { view, aspect, languages: cutLanguages(language) };
+    const isMeant = (): boolean => !still.signal.aborted && this.#shown === view;
     try {
-      for (const level of ["50m", undefined] as const) {
-        const { bytes } =
-          level === undefined
-            ? await shelvedCut(request, still.signal)
-            : await mapMaker().make({ ...request, level }, still.signal);
-        const cut = await readCut(bytes);
-        if (still.signal.aborted || this.#shown !== view) return;
-        if (cut === null) continue;
-        keepDraft(view.id, { cut, beside: false });
-        this.#preview();
-      }
+      if ((await betterDraft(request, still.signal)) && isMeant()) this.#preview();
+      if (!isMeant()) return;
+      const cut = await readCut((await shelvedCut(request, still.signal)).bytes);
+      if (cut === null || !isMeant()) return;
+      keepDraft(view.id, { cut, beside: false });
+      this.#preview();
     } catch {
       // The draft stays; the map's data is asked for again when it is done.
     }
@@ -404,6 +425,7 @@ export class Chooser {
     if (this.#closed) return;
     this.settle();
     this.#closed = true;
+    clearTimeout(this.#moving);
     if (this.#room.chooser === this) this.#room.chooser = null;
     this.#tell();
   }

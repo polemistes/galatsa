@@ -29,7 +29,11 @@
 
   /** Rises with every change of the chooser and of the search. */
   let version = $state(0);
-  const search = new PlaceSearch(doc, () => version++);
+  const search = new PlaceSearch(
+    doc,
+    (key) => i18n.t(key),
+    () => version++,
+  );
   let field: HTMLInputElement | undefined = $state();
   /** What was chosen here made the map, or moved it: the keys are then the canvas's. */
   let choseHere = false;
@@ -42,10 +46,17 @@
       isNew: chooser?.map === null,
       projection: chooser?.isAuto === false ? chooser.look.projection : "auto",
       turn: Math.round(chooser?.look.turn ?? 0),
+      isMoving: chooser?.isMoving ?? false,
     };
   });
   const advanced = $derived(context.mode === "advanced");
   const isListed = $derived(now.search.isOpen && now.search.places.length > 0);
+
+  /** Whether the list of places has more room over the field than under it. */
+  function isLow(): boolean {
+    const box = field?.getBoundingClientRect();
+    return box !== undefined && box.top > window.innerHeight - box.bottom;
+  }
 
   /** A finger would get the keyboard of the screen over the map. */
   function hasKeyboard(): boolean {
@@ -123,7 +134,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="view-panel" aria-label={t(mapLabel("panel.label"))} {onkeydown}>
+<section class="view-panel" class:aside={now.isMoving} aria-label={t(mapLabel("panel.label"))} {onkeydown}>
   <div class="row">
     <div class="search">
       <input
@@ -142,7 +153,7 @@
         oninput={(event) => search.write(event.currentTarget.value)}
       />
       {#if now.search.isOpen}
-        <ul id="{id}-list" role="listbox" aria-label={t(mapLabel("panel.search"))}>
+        <ul id="{id}-list" class:up={isLow()} role="listbox" aria-label={t(mapLabel("panel.search"))}>
           {#each now.search.places as place, i (place.id)}
             <!-- The keys are the field's: it has the focus all the time. -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -205,34 +216,35 @@
           <option value={choice}>{t(mapLabel(`projection.${choice}`))}</option>
         {/each}
       </select>
-      <p id="{id}-about">
-        {#if PROJECTION_CHOICES.some((choice) => choice === now.projection)}
-          {t(mapLabel(`projection.${now.projection as (typeof PROJECTION_CHOICES)[number]}.about`))}
-        {/if}
-      </p>
       <label for="{id}-turn">{t(mapLabel("panel.turn"))}</label>
-      <div class="turn">
-        <input
-          id="{id}-turn"
-          type="range"
-          min="-180"
-          max="180"
-          step="1"
-          value={now.turn}
-          aria-valuetext={t(mapLabel("panel.turn.degrees"), { degrees: now.turn })}
-          oninput={(event) => chooserOf(doc)?.setTurn(event.currentTarget.valueAsNumber)}
-        />
-        <output for="{id}-turn"
-          >{t(mapLabel("panel.turn.degrees"), { degrees: now.turn })}</output
-        >
-        <button
-          type="button"
-          disabled={now.turn === 0}
-          onclick={() => chooserOf(doc)?.setTurn(0)}
-          >{t(mapLabel("panel.turn.reset"))}</button
-        >
-      </div>
+      <input
+        id="{id}-turn"
+        type="range"
+        min="-180"
+        max="180"
+        step="1"
+        value={now.turn}
+        aria-valuetext={t(mapLabel("panel.turn.degrees"), { degrees: now.turn })}
+        oninput={(event) => chooserOf(doc)?.setTurn(event.currentTarget.valueAsNumber)}
+      />
+      <output for="{id}-turn"
+        >{t(mapLabel("panel.turn.degrees"), { degrees: now.turn })}</output
+      >
+      <button
+        type="button"
+        disabled={now.turn === 0}
+        onclick={() => chooserOf(doc)?.setTurn(0)}>{t(mapLabel("panel.turn.reset"))}</button
+      >
     </div>
+    <p class="hint" id="{id}-about">
+      {#if PROJECTION_CHOICES.some((choice) => choice === now.projection)}
+        {t(
+          mapLabel(
+            `projection.${now.projection as (typeof PROJECTION_CHOICES)[number]}.about`,
+          ),
+        )}
+      {/if}
+    </p>
   {/if}
   <p class="hint" class:failed={now.search.hasFailed} role={now.search.hasFailed ? "alert" : undefined}>
     {#if now.search.hasFailed}
@@ -259,15 +271,28 @@
     border: 1px solid #cbd5e1;
     border-radius: 8px;
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
+    transition: opacity 120ms;
+  }
+  /* The world is being moved: all of the map is to be seen. */
+  .view-panel.aside {
+    opacity: 0.12;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .view-panel {
+      transition: none;
+    }
   }
   .row {
     display: flex;
+    flex-wrap: wrap;
     gap: 6px;
     align-items: center;
+    justify-content: flex-end;
   }
+  /* On a narrow canvas the field has a line of its own. */
   .search {
     position: relative;
-    flex: 1;
+    flex: 1 1 13rem;
     min-width: 0;
   }
   input[type="text"] {
@@ -297,6 +322,11 @@
     box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
     max-height: 60vh;
     overflow: auto;
+  }
+  /* Too far down for the list to go under the field. */
+  ul.up {
+    top: auto;
+    bottom: calc(100% + 4px);
   }
   ul:empty {
     display: none;
@@ -363,43 +393,42 @@
     outline: 2px solid #2563eb;
     outline-offset: 1px;
   }
+  /* One line, so that the panel hides no more of the canvas than it must. */
   .quick {
     display: flex;
-    flex-wrap: wrap;
     gap: 4px;
-    margin-top: 8px;
+    margin: 6px -2px 0;
+    padding: 2px;
+    overflow-x: auto;
+    scrollbar-width: thin;
   }
   .quick button {
-    padding: 3px 9px;
-    font-size: 13px;
+    flex: none;
+    padding: 3px 8px;
+    font-size: 12.5px;
     border-radius: 999px;
   }
   .advanced {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 6px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 8px;
     align-items: center;
     margin-top: 8px;
     padding-top: 8px;
     border-top: 1px solid #e2e8f0;
   }
-  .advanced p {
-    grid-column: 2;
-    margin: 0;
-    font-size: 12px;
-    color: #475569;
-  }
-  .turn {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .turn input {
+  .advanced input {
     flex: 1;
-    min-width: 0;
+    min-width: 5rem;
   }
-  .turn output {
-    min-width: 3em;
+  .advanced label + input {
+    margin-left: 0;
+  }
+  .advanced select + label {
+    margin-left: 8px;
+  }
+  .advanced output {
+    min-width: 2.6em;
     text-align: right;
   }
   .hint {

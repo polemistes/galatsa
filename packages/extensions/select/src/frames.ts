@@ -23,11 +23,12 @@ import {
   readFrameLook,
   type Label,
 } from "@galatsa/extension-api";
-import type {
-  CommandContext,
-  DrawContext,
-  EditorServices,
-  OverlayDefinition,
+import {
+  frameFillers,
+  type CommandContext,
+  type DrawContext,
+  type EditorServices,
+  type OverlayDefinition,
 } from "@galatsa/extension-api/editing";
 import {
   drawingPath,
@@ -212,7 +213,11 @@ export function isInvisibleFrame(doc: Y.Doc, id: ElementId): boolean {
   );
 }
 
-/** Draws the name of every frame on screen, and the outline of every one that draws nothing. */
+/**
+ * Draws the name of every frame on screen, and the outline of every one that
+ * draws nothing; not of one that is all map (`fillsFrame`, docs/adr/0074),
+ * where it would look like something on the map.
+ */
 export const frameOverlay: OverlayDefinition = {
   name: "frames",
   quick: true,
@@ -220,8 +225,12 @@ export const frameOverlay: OverlayDefinition = {
     const zoom = context.services.camera.get().zoom;
     const px = 1 / zoom;
     const widths = widthsOf(context.doc);
+    const r = new Resolver(yLookup(context.doc));
     for (const { id, box } of shownFrames(context.services, context.doc)) {
-      if (isInvisibleFrame(context.doc, id)) {
+      if (
+        isInvisibleFrame(context.doc, id) &&
+        frameFillers(context, id, r).length === 0
+      ) {
         const outline = ctx.createPath();
         outline.rect(box.x, box.y, box.w, box.h);
         ctx.stroke(outline, { color: OUTLINE, width: px, dash: [4 * px, 3 * px] });

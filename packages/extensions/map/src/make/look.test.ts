@@ -217,6 +217,8 @@ describe("a look at a place", () => {
     expect(first("Germany", "nb")[0]).toBe("Tyskland country");
     expect(first("tyskl", "en")[0]).toBe("Germany country");
     expect(first("svartehavet", "nb")[0]).toBe("Svartehavet sea");
+    // Not the provinces called Nord.
+    expect(first("nord", "nb").slice(1)).toEqual(["Nord-Korea country", "Nord-Makedonia country"]);
     // A town before the province of the same name round it.
     const tbilisi = findPlaces(files, { text: "tbilisi", language: "nb", limit: 1 })[0]!;
     expect(tbilisi).toMatchObject({ kind: "town", in: "Georgia" });

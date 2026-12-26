@@ -51,6 +51,7 @@ export default {
   "quick.oceania": "Oceania",
   "quick.antarctica": "Antarctica",
 
+  "kind.part": "part of the world",
   "kind.country": "country",
   "kind.area": "area",
   "kind.region": "landscape",

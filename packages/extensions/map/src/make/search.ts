@@ -50,6 +50,9 @@ export interface SearchRequest {
 /** The order of places that have the very name that was written: as `KINDS` has them. */
 const ORDER = Object.keys(KINDS).join("");
 
+/** How many are looked at to find the likeliest among them. */
+const LOOKED_AT = 100;
+
 /** The places whose names fit what is written, the likeliest first. */
 export function findPlaces(
   files: readonly MapNames[],
@@ -59,18 +62,29 @@ export function findPlaces(
   const shown: NameLanguage = language === "nb" || language === "nn" ? language : "en";
   const entry = (id: string): NameEntry | undefined =>
     files.map((file) => file.get(id)).find((found) => found !== undefined);
-  // The country Georgia before the state, the country Luxembourg before its
-  // town: of those with the name itself, by what they are; the rest follow as
-  // the search has them. More than asked for are looked at, for that order.
-  const found = searchNames(files, text, { limit: 4 * limit });
-  const same = (one: NameEntry): boolean =>
-    [one.nb, one.nn, one.en].some((name) => name !== undefined && foldName(name) === query);
-  const kindOf = (one: NameEntry): number => ORDER.indexOf(one.id.slice(0, 1));
-  const exact = found.filter(same).sort((a, b) => kindOf(a) - kindOf(b));
-  const rest = found.filter((one) => !same(one));
+  // Of those with the very name, the country Georgia before the state, and the
+  // town Luxembourg after the country; then the countries that begin so (North
+  // Korea and not the five provinces called North); the rest as the search has
+  // them. More than asked for are looked at, for that order.
+  const found = searchNames(files, text, { limit: LOOKED_AT });
+  const begins = ({ nb, nn, en }: NameEntry, whole: boolean): boolean =>
+    [nb, nn, en].some((name) => {
+      if (name === undefined) return false;
+      const folded = foldName(name);
+      return whole ? folded === query : folded.startsWith(query);
+    });
+  const kindOf = ({ id }: NameEntry): string => id.slice(0, 1);
+  const exact = found
+    .filter((one) => begins(one, true) && kindOf(one) !== "s")
+    .sort((a, b) => ORDER.indexOf(kindOf(a)) - ORDER.indexOf(kindOf(b)));
+  const countries = found.filter(
+    (one) => kindOf(one) === "c" && !exact.includes(one) && begins(one, false),
+  );
+  const first = new Set([...exact, ...countries]);
+  const rest = found.filter((one) => !first.has(one));
   const places: FoundPlace[] = [];
   const seen = new Set<string>();
-  for (const one of [...exact, ...rest]) {
+  for (const one of [...first, ...rest]) {
     const kind = KINDS[one.id.slice(0, 1) as keyof typeof KINDS] as PlaceKind | undefined;
     if (kind === undefined) continue;
     const name = nameIn(one, shown);

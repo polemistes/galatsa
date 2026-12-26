@@ -9,6 +9,7 @@
 // that chooses a view has one made as soon as the user stops at it, and when
 // they are done the document's own (derive.ts) is taken from there.
 
+import { readCut } from "./cut.ts";
 import { draftOf, keepDraft } from "./drafts.ts";
 import { CutMaker, type MadeCut } from "./make/client.ts";
 import type { CutRequest } from "./make/cut.ts";
@@ -87,6 +88,27 @@ export function ensureDraft(
     );
 }
 
+/** Views up to this many radii wide are made of finer data than 1:50m (make/world.ts). */
+const FINEST_WIDTH = 1;
+
+/**
+ * Makes a draft of 1:50m in the worker, for a view whose own data takes longer:
+ * a second or two for a continent, or the first time any is read. True where
+ * there is one, and the map should be drawn again.
+ */
+export async function betterDraft(
+  request: CutRequest & { readonly view: MapView },
+  signal: AbortSignal,
+): Promise<boolean> {
+  const { view } = request;
+  if (view.width > FINEST_WIDTH || isShelved(request)) return false;
+  const { bytes } = await mapMaker().make({ ...request, level: "50m" }, signal);
+  const cut = await readCut(bytes);
+  if (signal.aborted || cut === null) return false;
+  keepDraft(view.id, { cut, beside: draftOf(view.id)?.beside ?? false });
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // The shelf
 // ---------------------------------------------------------------------------
@@ -102,6 +124,11 @@ const shelf = new Map<string, Shelved>();
 
 function nameOf({ view, aspect, languages, level }: CutRequest & { view: MapView }) {
   return [view.id, aspect.toPrecision(6), level ?? "", ...languages].join(" ");
+}
+
+/** Whether a view's cut is made, or being made. */
+export function isShelved(request: CutRequest & { readonly view: MapView }): boolean {
+  return shelf.get(nameOf(request))?.stop.signal.aborted === false;
 }
 
 /**

@@ -97,6 +97,29 @@ export function columnPanels(editor: Editor, column: PanelColumn): ColumnPanels 
   return { shown, folded };
 }
 
+/** How far from the top and the bottom of the canvas the panels over it stand, in CSS pixels. */
+export const OVER_TOP = 28;
+export const OVER_BOTTOM = 56;
+
+/**
+ * Where the panels over the canvas stand, `height` pixels high: at its top, or
+ * at its bottom where they would lie over what is selected at the top, and
+ * over less of it there.
+ */
+export function overSide(editor: Editor, height: number): "top" | "bottom" {
+  let [top, bottom] = [Infinity, -Infinity];
+  for (const id of editor.selection)
+    for (const { y } of editor.renderer.screenBounds(id)?.corners ?? []) {
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  const covered = {
+    top: Math.max(0, OVER_TOP + height - top),
+    bottom: Math.max(0, bottom - (editor.screen.height - OVER_BOTTOM - height)),
+  };
+  return covered.bottom < covered.top ? "bottom" : "top";
+}
+
 /** The start column's panels in every mode: those whose folding the user's setting keeps. */
 export function startPanelIds(editor: Editor): ContributionId[] {
   const ids = new Set<ContributionId>();
