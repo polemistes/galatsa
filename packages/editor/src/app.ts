@@ -136,6 +136,29 @@ export function openedDamaged(notices: readonly Notice[]): boolean {
   return notices.some((n) => DAMAGE.has(n.code));
 }
 
+/**
+ * A page can go without a word: when it is hidden or left, what a tool holds
+ * back until the user is done (what a map is to show) is written, so that it
+ * is stored. And what could not be made without the network is tried again
+ * when it is back (docs/adr/0074-inserting-a-map.md).
+ */
+function keepWhatIsHeld(editor: Editor): () => void {
+  const settle = (): void => editor.tools.settle();
+  const hidden = (): void => {
+    if (document.visibilityState === "hidden") settle();
+  };
+  const online = (): void => editor.derived.retry();
+  // Before the document's own listener, which asks whether work would be lost.
+  window.addEventListener("beforeunload", settle, true);
+  document.addEventListener("visibilitychange", hidden);
+  window.addEventListener("online", online);
+  return () => {
+    window.removeEventListener("beforeunload", settle, true);
+    document.removeEventListener("visibilitychange", hidden);
+    window.removeEventListener("online", online);
+  };
+}
+
 /** How long opening a file waits for the open document's last changes to be stored. */
 const FLUSH_WAIT_MS = 5000;
 
@@ -503,6 +526,8 @@ export class EditorApp {
     });
     this.#unmountCanvas = mountEditor(editor, this.#stage, this.i18n, this.settings);
     const created = editor;
+    doc.beforeSave = () => created.settleForSave();
+    const stopKeeping = keepWhatIsHeld(created);
     const stopMode = editor.subscribe((change) => {
       if (change === "mode")
         this.#set({ conflicts: this.#loaded.conflicts[created.mode] });
@@ -519,6 +544,7 @@ export class EditorApp {
       created.services.mode.set(next);
     });
     this.#stopEditor = () => {
+      stopKeeping();
       stopMode();
       stopSetting();
     };

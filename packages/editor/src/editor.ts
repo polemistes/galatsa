@@ -15,6 +15,7 @@ import {
   type AssetId,
   type CameraView,
   type DocumentSnapshot,
+  type ElementData,
   type ElementId,
   type Fragment,
   type LiveResolver,
@@ -44,6 +45,7 @@ import {
 import { documentSettings } from "@galatsa/extension-api/editing";
 import type {
   AssetStore,
+  Cancellation,
   ExportAssets,
   CanvasPlace,
   ImportResult,
@@ -127,6 +129,7 @@ import {
   type KeyInput,
   type Platform,
 } from "./keymap.ts";
+import { DerivedAssets } from "./derived.ts";
 import { projectedContext, type Projection } from "./overlay.ts";
 import { RulerControl, type RulerModel } from "./ruler-control.ts";
 import { EditorScene, elementsReading } from "./scene-source.ts";
@@ -171,6 +174,13 @@ export type FrameScheduler = (frame: () => void) => () => void;
  * fonts have loaded (docs/adr/0023): work, but not an undo step.
  */
 export const FIT_ORIGIN = "galatsa:fit";
+
+/**
+ * How long saving as a file waits for what the program is making (a map's
+ * data, a second or two for a continent). The file is then written with what
+ * there is, and the rest is made when it is opened.
+ */
+export const SAVE_WAIT_MS = 4000;
 
 export interface EditorOptions {
   /** The document to edit. Work tracking is attached to it before anything else. */
@@ -357,6 +367,8 @@ export class Editor {
   readonly undo: DocumentUndoManager;
   readonly live: LiveResolver;
   readonly scene: EditorScene;
+  /** Assets the program makes from the elements' data (derived.ts, docs/adr/0074). */
+  readonly derived: DerivedAssets;
   readonly renderer: CanvasRenderer;
   /** What a second view of the document (the player, when presenting) draws images from. */
   readonly viewing: {
@@ -472,7 +484,8 @@ export class Editor {
     this.#adoptAssets = options.adoptAssets ?? null;
     this.undo = createUndoManager(doc);
     this.live = liveResolver(doc);
-    this.scene = new EditorScene(doc, this.live);
+    const over = (id: ElementId): ElementData | undefined => this.derived?.over(id);
+    this.scene = new EditorScene(doc, this.live, over);
     this.#view = new CameraControl({
       live: this.live,
       scene: this.scene,
@@ -545,6 +558,7 @@ export class Editor {
     this.thumbnails = editorThumbnails({
       doc,
       live: this.live,
+      over,
       host: options.host,
       viewing: this.viewing,
       t: (label: Label, values?: MessageValues) => this.i18n.t(label, values),
@@ -563,6 +577,8 @@ export class Editor {
       selection: () => this.#state.selection,
       viewport: () => this.services.camera.viewport(),
       notify: (message, values) => this.#notify(message, values),
+      settled: (cancellation) => this.settled(cancellation),
+      shown: (snapshot) => this.derived.shown(snapshot),
       ...options.exportOptions,
     });
     this.#cleanup.push(() => this.exports.dispose());
@@ -768,7 +784,54 @@ export class Editor {
       },
       options.textSessions ?? ((id, opts) => this.renderer.beginTextEdit(id, opts)),
     );
+    this.derived = new DerivedAssets({
+      doc,
+      live: this.live,
+      host: this.host,
+      undo: this.undo,
+      element: (id) => this.scene.stored(id),
+      services: () => this.services,
+      store: () => this.#assetStore,
+      changed: (ids) => {
+        this.renderer.applyChanges(ids);
+        this.thumbnails.overChanged(ids);
+        for (const listener of [...this.#overListeners]) listener(ids);
+        this.invalidate();
+      },
+    });
+    this.#cleanup.push(() => this.derived.dispose());
     this.tools.selectDefault();
+  }
+
+  /** Told when what is laid over elements changed (`onOverChanged`). */
+  readonly #overListeners = new Set<(ids: readonly ElementId[]) => void>();
+
+  /**
+   * Calls `listener` when what the program made from elements' data, and shows
+   * from memory, changed: another view of the document draws them again.
+   */
+  onOverChanged(listener: (ids: readonly ElementId[]) => void): () => void {
+    this.#overListeners.add(listener);
+    return () => this.#overListeners.delete(listener);
+  }
+
+  /**
+   * What the current tool holds back is written (`ToolHandler.settle`), and
+   * what the program makes in the background is done. For an export.
+   */
+  settled(cancellation?: Cancellation): Promise<void> {
+    this.tools.settle();
+    return this.derived.settled(cancellation);
+  }
+
+  /**
+   * As `settled`, before the presentation is saved as a file: for a few
+   * seconds at the most, since saving waits for nothing longer
+   * (docs/adr/0074-inserting-a-map.md).
+   */
+  async settleForSave(): Promise<void> {
+    this.tools.settle();
+    await this.derived.settledWithin(SAVE_WAIT_MS);
   }
 
   /**
@@ -1157,14 +1220,30 @@ export class Editor {
 
   /** Zooms by `factor` about a point on screen, which stays where it is. */
   zoomAt(point: Point, factor: number): void {
-    if (!this.#inputEnabled) return;
+    if (!this.#inputEnabled || this.#toolTakes(point, point, factor)) return;
     this.#view.zoomAt(point, factor);
   }
 
-  /** Moves the canvas by a distance in screen pixels. */
-  pan(dx: number, dy: number): void {
+  /**
+   * Moves the canvas by a distance in screen pixels; `at` is where the pointer
+   * is, for a pan with the wheel or a trackpad.
+   */
+  pan(dx: number, dy: number, at?: Point): void {
     if (!this.#inputEnabled) return;
+    if (at !== undefined && this.#toolTakes(at, { x: at.x + dx, y: at.y + dy }, 1))
+      return;
     this.#view.pan(dx, dy);
+  }
+
+  /** Whether the current tool takes a move of the view for one of its own. */
+  #toolTakes(from: Point, to: Point, factor: number): boolean {
+    if (!this.tools.movesView()) return false;
+    const place = (screen: Point) => ({
+      screen,
+      world: this.screenToWorld(screen),
+      local: this.#view.pointAt(screen),
+    });
+    return this.tools.moveView({ from: place(from), to: place(to), factor });
   }
 
   /**
@@ -1172,7 +1251,7 @@ export class Editor {
    * them at `from` (on screen) is now at `to`, and the view is scaled by `factor`.
    */
   pinch(from: Point, to: Point, factor: number): void {
-    if (!this.#inputEnabled) return;
+    if (!this.#inputEnabled || this.#toolTakes(from, to, factor)) return;
     this.#view.pinch(from, to, factor);
   }
 
@@ -1242,6 +1321,7 @@ export class Editor {
     if (enabled === this.#inputEnabled) return;
     this.#inputEnabled = enabled;
     if (!enabled) {
+      this.tools.settle();
       this.textEdit.end();
       this.#setToolPointer(false);
       this.tools.pointerCancel();
@@ -2269,6 +2349,7 @@ export class Editor {
     // after it; text edited in place is committed and its editing element
     // taken away.
     this.pointerCancel();
+    this.tools.settle();
     this.textEdit.end();
     // What plays on the canvas stops: the presentation plays its own (docs/adr/0064).
     this.media.stopAll();

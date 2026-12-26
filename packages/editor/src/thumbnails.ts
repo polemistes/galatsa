@@ -9,7 +9,7 @@
 // read again after every update of the document (a slide's region or what it
 // hides may have changed).
 
-import type { LiveResolver } from "@galatsa/core";
+import type { ElementData, ElementId, LiveResolver } from "@galatsa/core";
 import { roots } from "@galatsa/core/ydoc";
 import type { Fill, Label, ViewHost } from "@galatsa/extension-api";
 import type { ThumbnailService } from "@galatsa/extension-api/editing";
@@ -27,6 +27,8 @@ import { EditorScene, elementsReading } from "./scene-source.ts";
 export interface EditorThumbnailOptions {
   readonly doc: Y.Doc;
   readonly live: LiveResolver;
+  /** What is laid over the elements' own data (`DerivedAssets.over`). */
+  readonly over?: (id: ElementId) => ElementData | undefined;
   readonly host: ViewHost;
   readonly viewing: {
     readonly images?: ImageSource;
@@ -45,6 +47,8 @@ export interface EditorThumbnails {
   readonly current: Thumbnails | null;
   /** The canvas's background changed: the pictures are drawn again with it. */
   setBackground(background: Fill | null): void;
+  /** What is laid over these elements changed: the pictures that show them are drawn again. */
+  overChanged(ids: readonly ElementId[]): void;
   /** Image assets arrived or changed: the pictures that lacked them are drawn again. */
   imagesChanged(assets: readonly string[]): void;
   dispose(): void;
@@ -60,7 +64,7 @@ export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbna
     if (thumbnails !== null) return thumbnails;
     const made = new Thumbnails({
       host: options.host,
-      scene: new EditorScene(options.doc, options.live),
+      scene: new EditorScene(options.doc, options.live, options.over),
       ...options.viewing,
       t: options.t,
       background,
@@ -106,6 +110,9 @@ export function editorThumbnails(options: EditorThumbnailOptions): EditorThumbna
     setBackground(next) {
       background = next;
       thumbnails?.setBackground(next);
+    },
+    overChanged(ids) {
+      thumbnails?.changed(ids);
     },
     imagesChanged(assets) {
       thumbnails?.imagesChanged(assets);

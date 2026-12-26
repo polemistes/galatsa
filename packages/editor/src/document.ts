@@ -199,6 +199,12 @@ export class EditorDocument {
   /** The save to a file that is running, settled when it ends; and its stop. */
   #saving: Promise<void> | null = null;
   #saveControl: AbortController | null = null;
+  /**
+   * Done before the document is written to a file, once the user has said
+   * where: the editor finishes what it can in a few seconds
+   * (`Editor.settleForSave`). It never keeps a file from being written.
+   */
+  beforeSave: (() => Promise<void>) | null = null;
 
   constructor(
     session: StorageSession,
@@ -459,6 +465,7 @@ export class EditorDocument {
     this.#set({ savingFile: true, savePercent: null });
     const run = (async () => {
       try {
+        await this.beforeSave?.().catch(() => undefined);
         const result = await this.session.packToFile(target, {
           signal: control.signal,
           progress: (done, total) => this.#percent(done, total),
@@ -606,6 +613,7 @@ export class EditorDocument {
         this.#set({ fileConflict: true });
         return null;
       }
+      await this.beforeSave?.().catch(() => undefined);
       const started = Date.now();
       const result = await this.session.saveToFile(target, {
         ...options.save,

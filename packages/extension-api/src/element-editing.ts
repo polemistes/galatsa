@@ -6,6 +6,8 @@
 
 import type {
   AssetId,
+  AssetInfo,
+  DataValue,
   ElementData,
   ElementId,
   Json,
@@ -19,7 +21,7 @@ import type { FieldDefinition } from "./fields.ts";
 import type { ContributionId, ExtensionId, Label } from "./ids.ts";
 import type { ToolPointerEvent, ToolSession } from "./tool.ts";
 import type { EditorServices } from "./services.ts";
-import type { PastedContent } from "./transfer.ts";
+import type { Cancellation, PastedContent } from "./transfer.ts";
 
 /** What the user may do to an element besides moving, stacking, grouping and deleting it. */
 export interface ElementCapabilities {
@@ -183,6 +185,23 @@ export interface ElementTypeEditing<M> {
    */
   assetLabel?(model: M, asset: AssetId): Label | undefined;
 
+  /**
+   * Since 2.5. Assets the program makes from the element's own data, in the
+   * background, and keeps with it: a map's piece of the map data for the
+   * view it shows (docs/adr/0074-inserting-a-map.md). The editor asks for
+   * them and writes them; no command does.
+   */
+  readonly derived?: readonly DerivedAsset<M>[];
+
+  /**
+   * Since 2.5. For a type that may be what a frame shows: an element marked
+   * as a background (`core.background`) in a frame that always fills it, as
+   * a map does (docs/adr/0074-inserting-a-map.md). Its properties are shown
+   * with those of the frame when the frame is selected, and the list of
+   * backgrounds leaves it out.
+   */
+  readonly fillsFrame?: FrameFilling<M>;
+
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
 
@@ -249,6 +268,59 @@ export interface FittedSize extends Size {
   readonly entries?: {
     readonly [key: string]: { readonly [entry: string]: Json | null };
   };
+}
+
+/**
+ * Since 2.5. An asset made from an element's own data
+ * (docs/adr/0074-inserting-a-map.md). The editor makes it after a command, an
+ * undo or a redo here changed the element so that what is stored is not what
+ * is wanted, and writes it outside undo, if it still is what is wanted by
+ * then. What was made is kept for as long as the document is open, so an undo
+ * has it back at once. An element that came in so (a file opened, another
+ * user's change) gets it made and shown too, but nothing is written until
+ * the user changes something here.
+ */
+export interface DerivedAsset<M> {
+  /** The data key it is stored under. */
+  readonly key: string;
+  /**
+   * What is wanted now, in a word: the same word means that what would be
+   * made is the same (a map's view and shape). Null: nothing.
+   */
+  wanted(model: M, box: ElementBox): string | null;
+  /** Whether what is stored is what is wanted. */
+  isCurrent(model: M, box: ElementBox): boolean;
+  /**
+   * Makes it. Rejects with CancelledError when it was stopped, and with
+   * another error when it cannot be made; it is then tried again after the
+   * next change, and when the network comes back.
+   */
+  make(model: M, box: ElementBox, work: DerivedWork): Promise<DerivedMade>;
+}
+
+/** Since 2.5. What `DerivedAsset.make` is given. */
+export interface DerivedWork {
+  /** Stopped when the element was changed again, or is gone. */
+  readonly cancellation: Cancellation;
+  readonly services: EditorServices;
+}
+
+/** Since 2.5. What `DerivedAsset.make` gives. */
+export interface DerivedMade {
+  readonly content: Blob;
+  readonly info: Omit<AssetInfo, "byteLength" | "external">;
+  /** What is stored under the key, with the asset's id. */
+  value(asset: AssetId): DataValue;
+}
+
+/** Since 2.5. An element that fills the frame it is the background of (`fillsFrame`). */
+export interface FrameFilling<M> {
+  /**
+   * The data keys that change when an element whose box is `box`, in the
+   * frame's space, is given all of a frame of size `frame`, so that what it
+   * shows stays where it is and there is more or less of it.
+   */
+  fill(model: M, box: Rect, frame: Size): ElementData;
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;

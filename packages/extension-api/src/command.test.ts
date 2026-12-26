@@ -12,6 +12,8 @@ import {
   forkDoc,
   initDocument,
   moveElement,
+  setData,
+  setExt,
   setTitle,
   syncDocs,
   toSnapshot,
@@ -627,6 +629,7 @@ describe("work that ends every command (afterCommands)", () => {
   function setupAfter(fail = false) {
     const t = makeDoc("advanced", 2);
     const seen: ElementId[][] = [];
+    const content: ElementId[][] = [];
     const host = new EditorHost();
     host.load([
       {
@@ -643,6 +646,16 @@ describe("work that ends every command (afterCommands)", () => {
               label: "common:a",
               execute: (ctx, x) => moveElement(ctx.doc, t.frames[0]!, x, 0),
             }),
+            defineCommand<number, void>({
+              name: "fill",
+              label: "common:a",
+              execute: (ctx) => setData(ctx.doc, t.frames[0]!, "fill", "#ffffff"),
+            }),
+            defineCommand<number, void>({
+              name: "mark",
+              label: "common:a",
+              execute: (ctx) => setExt(ctx.doc, t.frames[1]!, "a.mark", true),
+            }),
             defineCommand<undefined, void>({
               name: "two",
               label: "common:a",
@@ -655,8 +668,9 @@ describe("work that ends every command (afterCommands)", () => {
           afterCommands: [
             {
               name: "follow",
-              run(ctx, changed) {
+              run(ctx, changed, edited) {
                 seen.push([...changed].sort());
+                content.push([...edited].sort());
                 // The second frame follows the first.
                 if (changed.has(t.frames[0]!))
                   moveElement(ctx.doc, t.frames[1]!, t.x(0) + 100, 0);
@@ -667,7 +681,7 @@ describe("work that ends every command (afterCommands)", () => {
         },
       },
     ]);
-    return { t, host, seen };
+    return { t, host, seen, content };
   }
 
   it("runs once after the outermost command, in its step, with the elements it changed", () => {
@@ -683,6 +697,15 @@ describe("work that ends every command (afterCommands)", () => {
     expect(t.x(0)).toBe(0);
     expect(t.x(1)).toBe(1);
     expect(t.title()).toBe("x");
+  });
+
+  it("tells of elements whose data or extension slots changed, apart from the moved ones", () => {
+    const { t, host, seen, content } = setupAfter();
+    host.commands.execute("a/fill", t.env());
+    host.commands.execute("a/mark", t.env());
+    host.commands.execute("a/move", t.env(), 5);
+    expect(seen).toEqual([[], [], [t.frames[0]]]);
+    expect(content).toEqual([[t.frames[0]], [t.frames[1]], []]);
   });
 
   it("when it throws, the command is done without it, with a message", () => {

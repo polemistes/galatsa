@@ -7,6 +7,7 @@
 // See docs/adr/0005-extension-interface.md, sections 3 and 3.7.
 
 import {
+  FRAME_TYPE,
   InvalidDocumentError,
   LINK_SLOT,
   Problems,
@@ -19,6 +20,8 @@ import {
   type Json,
   type Link,
   type Point,
+  type Rect,
+  type Size,
 } from "@galatsa/core";
 import {
   ORIGIN,
@@ -54,6 +57,7 @@ import type {
 } from "./element-editing.ts";
 import { BACKGROUND_SLOT } from "./fill.ts";
 import type { ElementFacts } from "./host.ts";
+import type { ElementPreview } from "./services.ts";
 
 /** Problems the type's reader reports for `data`, as "path: problem" lines. */
 export function dataProblems(
@@ -328,6 +332,121 @@ export function fitElementSize(
     },
     options,
   );
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Elements that fill their frame (docs/adr/0074-inserting-a-map.md)
+// ---------------------------------------------------------------------------
+
+/** Since 2.5. An element that fills the frame it is in (`ElementTypeEditing.fillsFrame`). */
+export interface FrameFiller {
+  readonly id: ElementId;
+  readonly type: RegisteredElementType;
+  readonly model: unknown;
+  /** Its box in the frame's space as it is now. */
+  readonly box: Rect;
+}
+
+/**
+ * Since 2.5. The elements that fill a frame: those in it that are marked as a
+ * background and whose type says so. Not deleted ones, nor those of a later
+ * version of their type.
+ */
+export function frameFillers(
+  env: Pick<CommandContext, "doc" | "extensions">,
+  frame: ElementId,
+  r: Resolver = new Resolver(yLookup(env.doc)),
+): FrameFiller[] {
+  if (r.get(frame)?.type !== FRAME_TYPE || r.isGone(frame)) return [];
+  const out: FrameFiller[] = [];
+  for (const id of r.children(frame)) {
+    if (r.isGone(id)) continue;
+    const filler = fillerOf(env, id, r);
+    if (filler !== null) out.push(filler);
+  }
+  return out;
+}
+
+function fillerOf(
+  env: Pick<CommandContext, "doc" | "extensions">,
+  id: ElementId,
+  r: Resolver,
+): FrameFiller | null {
+  const e = r.get(id);
+  if (e?.size === undefined) return null;
+  const type = env.extensions.elementType(e.type);
+  if (type?.editing?.fillsFrame === undefined || !isBackground(env, id)) return null;
+  const facts = elementFacts(env, id);
+  if (!env.extensions.capabilities(facts).editContent) return null;
+  const at = r.localPosition(id);
+  return {
+    id,
+    type,
+    model: type.view.read(
+      readData(env, id),
+      facts.typeVersion,
+      () => {},
+      typeSettings(type.view, documentSettings(env)),
+    ),
+    box: { x: at.x, y: at.y, w: e.size.w, h: e.size.h },
+  };
+}
+
+/** Whether a box is all of a frame, but for what is lost in the numbers. */
+function fills(box: Rect, frame: Size): boolean {
+  const close = (a: number, b: number, size: number): boolean =>
+    Math.abs(a - b) <= 1e-9 * size;
+  return (
+    close(box.x, 0, frame.w) &&
+    close(box.y, 0, frame.h) &&
+    close(box.w, frame.w, frame.w) &&
+    close(box.h, frame.h, frame.h)
+  );
+}
+
+/**
+ * Since 2.5. How what fills a frame is drawn while the frame is being given
+ * another size: `corner` is how far its top left corner has moved.
+ */
+export function fillPreview(
+  env: Pick<CommandContext, "doc" | "extensions">,
+  frame: ElementId,
+  size: Size,
+  corner: Point,
+): { [id: ElementId]: ElementPreview } {
+  const out: { [id: ElementId]: ElementPreview } = {};
+  if (!(size.w > 0 && size.h > 0)) return out;
+  for (const { id, type, model, box } of frameFillers(env, frame)) {
+    const now = { ...box, x: box.x - corner.x, y: box.y - corner.y };
+    if (fills(now, size)) continue;
+    const data = type.editing!.fillsFrame!.fill(model, now, size);
+    out[id] = { x: 0, y: 0, w: size.w, h: size.h, data };
+  }
+  return out;
+}
+
+/**
+ * Since 2.5. Gives an element that fills its frame all of it, where it does
+ * not have it: what an extension does after a command moved either
+ * (`AfterCommand`). True where it changed something.
+ */
+export function fillFrame(
+  ctx: CommandContext,
+  id: ElementId,
+  r: Resolver = new Resolver(yLookup(ctx.doc)),
+): boolean {
+  const frame = r.parentOf(id);
+  const size = frame === null ? undefined : r.get(frame)?.size;
+  if (size === undefined || !(size.w > 0 && size.h > 0)) return false;
+  const filler = fillerOf(ctx, id, r);
+  if (filler === null || fills(filler.box, size)) return false;
+  const data = filler.type.editing!.fillsFrame!.fill(filler.model, filler.box, size);
+  edit(ctx.doc, () => {
+    moveElement(ctx.doc, id, 0, 0);
+    resizeElement(ctx.doc, id, size.w, size.h);
+    if (Object.keys(data).length > 0) updateElementData(ctx, id, data);
+  });
   return true;
 }
 

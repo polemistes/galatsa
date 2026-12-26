@@ -52,7 +52,11 @@ export interface PanelDefinition {
   readonly icon?: IconRef;
   /** Offered in quick mode too. Every panel is offered in advanced mode. */
   readonly quick?: boolean;
-  /** Where the editor puts it. */
+  /**
+   * Where the editor puts it. A floating panel (drawn since 2.5) lies over
+   * the canvas, at the middle of its top, for as long as `visible` holds: for
+   * what belongs to a tool (docs/adr/0074-inserting-a-map.md).
+   */
   readonly location: "side" | "bottom" | "floating";
   /**
    * For a side panel, the column it stands in and when it is shown. "start"
