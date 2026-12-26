@@ -7,7 +7,8 @@
 // undo has the map as it was at once; two users who change it at the same time
 // end with one whole map; the tool that chooses what it shows; and how it looks:
 // its colours, its layers, and the countries picked in it
-// (docs/adr/0078-layers-colours-and-disputed-areas.md).
+// (docs/adr/0078-layers-colours-and-disputed-areas.md), and the names on it
+// (docs/adr/0080-names-on-a-map.md).
 
 import { FRAME_TYPE, type ElementId } from "@galatsa/core";
 import {
@@ -28,6 +29,8 @@ import {
   NEW_MAP_TOOL,
   VIEW_TOOL,
   cutDecoder,
+  lineUnit,
+  namesOn,
   readMap,
   type MapModel,
   type MapView,
@@ -38,6 +41,7 @@ import {
   chooserOf,
   equipForTests,
   layerValue,
+  namesPanelState,
   pageKit,
   panelState,
   placeOnMap,
@@ -91,7 +95,7 @@ afterEach(() => {
   for (const editor of editors.splice(0)) editor.dispose();
 });
 
-function open(doc?: Y.Doc): Editor {
+function open(doc?: Y.Doc, assetStore = memoryAssets()): Editor {
   if (doc === undefined) initDocument((doc = new Y.Doc()));
   trackWork(doc);
   const i18n = createI18n({ locale: "en", dev: false, storage: memoryLocaleStorage() });
@@ -105,7 +109,7 @@ function open(doc?: Y.Doc): Editor {
     mode: "advanced",
     schedule: () => () => {},
     defaultTool: "galatsa.select/select",
-    assetStore: memoryAssets(),
+    assetStore,
   });
   editor.attach(nullContext(), { width: 1000, height: 800, devicePixelRatio: 1 });
   editor.services.camera.set({ space: null, cx: 500, cy: 400, zoom: 1 });
@@ -900,6 +904,264 @@ describe("how a map looks", () => {
       expect(stored(editor, id)).toMatchObject({ theme: "dark", layers: {} });
     editor.services.selection.set([]);
     expect(panelState(context())).toBeNull();
+  });
+});
+
+describe("the names on a map", () => {
+  const ALAND: [number, number] = [42, 41];
+  const NAME = "name/c:AAA";
+  /** A map as large as the canvas, whose data has been read. */
+  async function ready(editor = open(), map?: MadeMap) {
+    const made =
+      map ?? insert(editor, viewOf([44, 42]), { x: 20, y: 130, w: 960, h: 540 });
+    await read(editor, made.map);
+    editor.services.selection.set([made.frame]);
+    return { editor, ...made };
+  }
+  async function read(editor: Editor, map: ElementId): Promise<void> {
+    await editor.settled();
+    editor.services.decoded.get(shown(editor, map).cut!.asset, cutDecoder);
+    await editor.services.decoded.settled();
+  }
+  /** What is written on the map as it is seen now. */
+  const written = (editor: Editor, map: ElementId) => {
+    const { w, h } = editor.live.get(map)!.size!;
+    const model = shown(editor, map);
+    const cut = editor.services.decoded.get(model.cut!.asset, cutDecoder);
+    if (cut.state !== "ready") throw new Error(cut.state);
+    return namesOn(model, cut.value, { w, h }).names;
+  };
+  /** Where a name is on the screen. */
+  const placeOf = (editor: Editor, map: ElementId, id: string): [number, number] => {
+    const { box } = written(editor, map).find((name) => name.id === id)!;
+    const unit = lineUnit(editor.live.get(map)!.size!);
+    return [20 + ((box[0] + box[2]) / 2) * unit, 130 + ((box[1] + box[3]) / 2) * unit];
+  };
+  const parts = (editor: Editor) => editor.services.parts.get()?.parts;
+  const click = (editor: Editor, [x, y]: readonly [number, number]): void => {
+    vi.advanceTimersByTime(1000);
+    editor.pointerDown(press(x, y));
+    editor.pointerUp(press(x, y));
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("change by one undo step each, and no new data is made for it", async () => {
+    const { editor, map } = await ready();
+    const { asked } = maker;
+    const id = map;
+    const ids = [map];
+    const first = stored(editor, map);
+    const names = (entries: readonly (readonly [string, object])[]) => ({
+      names: new Map(entries),
+    });
+    const before: MapModel[] = [];
+    for (const [command, args, wanted] of [
+      [MAP_COMMANDS.setLanguage, { ids, language: "nn" }, { language: "nn" }],
+      [MAP_COMMANDS.setLanguage, { ids, language: "nb" }, { language: "nb" }],
+      [
+        MAP_COMMANDS.setLayers,
+        { ids, entries: { "countryNames/size": 2, "places/size": 2 } },
+        { layers: { countryNames: { size: 2 }, places: { size: 2 } } },
+      ],
+      [
+        MAP_COMMANDS.rename,
+        { id, part: NAME, text: " Vårt land " },
+        names([["c:AAA", { text: "Vårt land" }]]),
+      ],
+      [
+        MAP_COMMANDS.hideNames,
+        { id, parts: [NAME, "name/p:2"] },
+        names([
+          ["c:AAA", { text: "Vårt land", hide: true }],
+          ["p:2", { hide: true }],
+        ]),
+      ],
+      [
+        MAP_COMMANDS.resetNames,
+        { ids, onlyHidden: true },
+        names([["c:AAA", { text: "Vårt land" }]]),
+      ],
+      [MAP_COMMANDS.resetNames, { ids, parts: [NAME] }, names([])],
+      [MAP_COMMANDS.rename, { id, part: "name/p:1", text: "X" }, {}],
+      [MAP_COMMANDS.resetNames, { ids }, names([])],
+    ] as const) {
+      before.push(stored(editor, map));
+      const steps = editor.undo.undoStack.length;
+      run(editor, command, args);
+      expect(editor.undo.undoStack.length, command).toBe(steps + 1);
+      expect(stored(editor, map), command).toMatchObject(wanted);
+    }
+    await editor.settled();
+    for (const model of before.reverse()) {
+      editor.undo.undo();
+      expect(stored(editor, map)).toEqual(model);
+    }
+    expect(maker.asked).toBe(asked);
+    expect(stored(editor, map)).toEqual(first);
+    for (const [command, args] of [
+      [MAP_COMMANDS.setLanguage, { ids, language: "<b>" }],
+      [MAP_COMMANDS.rename, { id, part: "c:AAA", text: "x" }],
+      [MAP_COMMANDS.rename, { id, part: NAME, text: 3 }],
+      [MAP_COMMANDS.hideNames, { id, parts: [] }],
+      [MAP_COMMANDS.hideNames, { id, parts: ["name/x"] }],
+      [MAP_COMMANDS.moveNames, { id, parts: ["name/c:ZZZ"], by: [1, 1] }],
+      [MAP_COMMANDS.moveNames, { id, parts: [NAME], by: [NaN, 1] }],
+      [MAP_COMMANDS.setLayers, { ids, entries: { "sea/size": 2 } }],
+      [MAP_COMMANDS.setLayers, { ids, entries: {} }],
+    ] as const)
+      expect(editor.run(command, args).ok, `${command} ${JSON.stringify(args)}`).toBe(
+        false,
+      );
+  });
+
+  it("are picked with a click before the land under them, moved with a drag, and hidden with Delete", async () => {
+    const { editor, frame, map } = await ready();
+    const [x, y] = placeOf(editor, map, "c:AAA");
+    click(editor, [x, y]);
+    expect(parts(editor)).toEqual([NAME]);
+    // The land beside it is the land.
+    const { w, h } = editor.live.get(map)!.size!;
+    const [u, v] = placeOnMap(stored(editor, map).view, { w, h }, ALAND);
+    click(editor, [20 + u, 130 + v]);
+    expect(parts(editor)).toEqual(["c:AAA"]);
+    // A drag of a name that is not picked moves the map; picked, it is the name's.
+    click(editor, [x, y]);
+    editor.pointerDown(press(x, y));
+    editor.pointerMove(press(x + 5, y + 20));
+    editor.pointerMove(press(x + 30, y + 50));
+    // Shown, and not written before it is let go.
+    expect(placeOf(editor, map, "c:AAA")[0]).toBeCloseTo(x + 30, 1);
+    expect(stored(editor, map).names.size).toBe(0);
+    const steps = editor.undo.undoStack.length;
+    editor.pointerUp(press(x + 30, y + 50));
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    expect(editor.live.localPosition(frame)).toEqual({ x: 20, y: 130 });
+    const moved = placeOf(editor, map, "c:AAA");
+    expect(moved[0]).toBeCloseTo(x + 30, 1);
+    expect(moved[1]).toBeCloseTo(y + 50, 1);
+    // The arrow keys move it too, and Escape in a drag puts it back.
+    editor.keyDown(key("ArrowLeft"));
+    expect(placeOf(editor, map, "c:AAA")[0]).toBeCloseTo(moved[0] - 1, 1);
+    const now = placeOf(editor, map, "c:AAA");
+    vi.advanceTimersByTime(1000);
+    editor.pointerDown(press(...now));
+    editor.pointerMove(press(now[0] + 100, now[1]));
+    editor.keyDown(key("Escape"));
+    editor.pointerUp(press(now[0] + 100, now[1]));
+    expect(placeOf(editor, map, "c:AAA")).toEqual(now);
+    // Delete hides it and lets go of it; the map stays.
+    editor.keyDown(key("Delete"));
+    expect(stored(editor, map).names.get("c:AAA")).toMatchObject({ hide: true });
+    expect(written(editor, map).some(({ id }) => id === "c:AAA")).toBe(false);
+    expect(parts(editor)).toBeUndefined();
+    expect(editor.live.isGone(frame)).toBe(false);
+  });
+
+  it("are not in the way of the tool that colours countries", async () => {
+    const { editor, frame, map } = await ready();
+    run(editor, MAP_COMMANDS.pickAreas, { ids: [frame] });
+    click(editor, placeOf(editor, map, "c:AAA"));
+    expect(parts(editor)).toEqual(["c:AAA"]);
+  });
+
+  it("are fetched for a language the map has none in, while the map stays as it is", async () => {
+    const { editor, map } = await ready();
+    const { asked } = maker;
+    const before = stored(editor, map);
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    // At once with the names there are, in English; nothing else is changed.
+    expect(shown(editor, map).cut).toEqual(before.cut);
+    expect(written(editor, map).map(({ text }) => text)).toContain("Aland");
+    await read(editor, map);
+    expect(maker.asked).toBe(asked + 1);
+    const after = stored(editor, map);
+    expect(after.view).toEqual(before.view);
+    expect(after.cut).toMatchObject({ for: before.view.id, language: "de" });
+    // One step back and forth; Norwegian and English are in that data too.
+    editor.undo.undo();
+    expect(stored(editor, map).language).toBe("en");
+    editor.undo.redo();
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "nb" });
+    await editor.settled();
+    expect(maker.asked).toBe(asked + 1);
+    check(editor, stored, "after other languages");
+  });
+
+  it("keep all work where the names never come: saving, the map and what is on it", async () => {
+    const assets = memoryAssets();
+    const { editor, map } = await ready(open(undefined, assets));
+    const { cut } = stored(editor, map);
+    maker.isHung = true;
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    run(editor, MAP_COMMANDS.rename, { id: map, part: NAME, text: "Unser Land" });
+    await microtasks();
+    expect(editor.derived.running).toBe(1);
+    const saved = readMap(toSnapshot(editor.doc).elements[map]!.data, () => {});
+    expect(saved).toMatchObject({ language: "de", cut });
+    expect(saved.names.get("c:AAA")).toEqual({ text: "Unser Land" });
+    // Opened by another, where they can be had: seen in that language, nothing written.
+    maker = equipForTests();
+    const other = open(forkDoc(editor.doc), assets);
+    await read(other, map);
+    expect(stored(other, map).cut).toEqual(cut);
+    expect(shown(other, map).cut).toMatchObject({ language: "de" });
+  });
+
+  it("are both users' where they change them at the same time", async () => {
+    const assets = memoryAssets();
+    const { editor: a, map, frame } = await ready(open(undefined, assets));
+    const { editor: b } = await ready(open(forkDoc(a.doc), assets), { map, frame });
+    run(a, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    run(a, MAP_COMMANDS.hideNames, { id: map, parts: ["name/p:2"] });
+    run(b, MAP_COMMANDS.rename, { id: map, part: NAME, text: "Vårt" });
+    run(b, MAP_COMMANDS.moveNames, { id: map, parts: [NAME, "name/p:1"], by: [5, 5] });
+    await a.settled();
+    syncDocs(a.doc, b.doc);
+    await b.settled();
+    expect(stored(a, map)).toEqual(stored(b, map));
+    const { names, language, cut } = stored(a, map);
+    expect(language).toBe("de");
+    expect(cut).toMatchObject({ language: "de" });
+    expect(names.get("p:2")).toEqual({ hide: true });
+    expect(names.get("c:AAA")).toMatchObject({ text: "Vårt", move: expect.any(Array) });
+    expect(names.get("p:1")).toMatchObject({ move: expect.any(Array) });
+  });
+
+  it("are said by the panel: what is picked, what there is, and what is hidden", async () => {
+    const { editor, map } = await ready();
+    const context = () => editor.host.commands.context(editor.environment());
+    const actions = new MapPanelActions(context);
+    const state = () => namesPanelState(panelState(context())!, context());
+    expect(state()).toMatchObject({ picked: [], hidden: 0, language: "en" });
+    expect(state().listed.find(({ layer }) => layer === "countryNames")!.names).toEqual([
+      { part: NAME, text: "Aland" },
+      { part: "name/c:BBB", text: "Bland" },
+    ]);
+    actions.pick(panelState(context())!, NAME);
+    expect(state().picked).toEqual([
+      { part: NAME, text: "Aland", known: "Aland", choice: undefined },
+    ]);
+    actions.rename(map, NAME, "Our land");
+    expect(state().picked).toMatchObject([{ text: "Our land", known: "Aland" }]);
+    actions.hideNames(map, [NAME]);
+    expect(state()).toMatchObject({ picked: [], hidden: 1 });
+    actions.showNames([map]);
+    expect(state().hidden).toBe(0);
+    expect(stored(editor, map).names.get("c:AAA")).toEqual({ text: "Our land" });
+    // All names larger in one step, and back.
+    actions.sizeNames([map], 1.5);
+    expect(actions.nameSize(panelState(context())!)).toEqual({
+      value: 1.5,
+      isMixed: false,
+    });
+    actions.resetLayers(panelState(context())!, ["placeNames"]);
+    expect(actions.nameSize(panelState(context())!).isMixed).toBe(true);
   });
 });
 

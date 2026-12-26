@@ -174,18 +174,18 @@ describe("two users at once", () => {
         layers: { "sea/fill": "#112233", "roads/on": false },
         areas: { "c:NOR": { fill: "#ff0000" } },
         disputed: { "d:a": "marked" },
-        names: { "p:1/hide": true, "p:2/text": "Oslo" },
+        names: { "p:1/hide": true, "p:2/text": "Oslo", "c:NOR/move": [1, 2] },
       },
     );
     change(
       b.doc,
       id,
-      { theme: "atlas" },
+      { theme: "atlas", language: "nn" },
       {
         layers: { "roads/width": 2 },
         areas: { "c:SWE": { fill: "#0000ff" } },
         disputed: { "d:b": "own" },
-        names: { "p:1/text": "Bergen" },
+        names: { "p:1/text": "Bergen", "c:NOR/text": "Noreg" },
       },
     );
     const model = merge();
@@ -195,7 +195,14 @@ describe("two users at once", () => {
     });
     expect([...model.areas.keys()].sort()).toEqual(["c:NOR", "c:SWE"]);
     expect([...model.disputed.keys()].sort()).toEqual(["d:a", "d:b"]);
-    expect(model.names.get("p:1")).toEqual({ hide: true, text: "Bergen" });
+    expect(model.names).toEqual(
+      new Map([
+        ["p:1", { hide: true, text: "Bergen" }],
+        ["p:2", { text: "Oslo" }],
+        ["c:NOR", { move: [1, 2], text: "Noreg" }],
+      ]),
+    );
+    expect(model.language).toBe("nn");
     // One takes a choice back while the other changes another.
     change(a.doc, id, {}, { areas: { "c:NOR": null } });
     change(b.doc, id, {}, { areas: { "c:SWE": { fill: "#00ff00" } } });

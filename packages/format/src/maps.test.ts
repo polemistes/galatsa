@@ -51,12 +51,16 @@ describe("maps", () => {
       size: { w: 1920, h: 1080 },
       data: {
         view,
-        cut: { asset: first.id, for: "v1" },
+        cut: { asset: first.id, for: "v1", aspect: 0.5625, language: "de" },
         layers: map({ "sea/fill": "#bcd9ea", "roads/on": false }),
         areas: map({ "c:GEO": { fill: "palette:3" } }),
         disputed: map({ "d:abkhazia": "marked" }),
-        names: map({ "p:1/move": [0.5, 0] }),
-        language: "nb",
+        names: map({
+          "p:1/move": [0.5, 0],
+          "p:2/hide": true,
+          "c:GEO/text": "Hemmelig navn",
+        }),
+        language: "de",
         recognition: "c:NOR",
       } as never,
     });
@@ -77,6 +81,7 @@ describe("maps", () => {
       data.set("view", { ...view, id: "v2", center: [10, 60] });
       data.set("cut", { asset: second.id, for: "v2" });
       (data.get("layers") as Y.Map<unknown>).delete("roads/on");
+      (data.get("names") as Y.Map<unknown>).delete("c:GEO/text");
     });
     for (const options of [{}, { forSharing: true }]) {
       const later = writeFile(doc, bytesOf, options).bytes;
@@ -87,7 +92,13 @@ describe("maps", () => {
         view: { id: "v2" },
         cut: { asset: second.id, for: "v2" },
         layers: map({ "sea/fill": "#bcd9ea" }),
+        names: map({ "p:1/move": [0.5, 0], "p:2/hide": true }),
+        language: "de",
       });
+      // A name that was taken back is in no part of the file, not in its history either.
+      if ("forSharing" in options)
+        for (const part of readZip(later).values())
+          expect(new TextDecoder().decode(part)).not.toContain("Hemmelig");
     }
   });
 });

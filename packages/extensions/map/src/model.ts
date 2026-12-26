@@ -366,6 +366,8 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
     const known = typeof aspect === "number" && Number.isFinite(aspect) && aspect > 0;
     if (!known && aspect !== undefined)
       report(`${key}.aspect`, "must be a number above 0, read as not known");
+    if (language !== undefined && !isLanguage(language))
+      report(`${key}.language`, "must be a language, read as not there");
     return {
       asset: value["asset"] as AssetId,
       for: value["for"],

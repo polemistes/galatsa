@@ -37,6 +37,8 @@ export {
   type Placed,
   type Shown,
 } from "./draw.ts";
+export { namesOn, type NamesOnMap } from "./names-on-map.ts";
+export type { MapName, MapTown, NamePlan } from "./place-names.ts";
 export { THEMES, themeOf, type LineLayer, type MapTheme } from "./theme.ts";
 export { mapMessages } from "./messages/index.ts";
 

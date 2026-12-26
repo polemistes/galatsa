@@ -40,7 +40,7 @@ describe("reading a map", () => {
   it("reads every key without reports", () => {
     const { model, reports } = read({
       view: VIEW,
-      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625 },
+      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625, language: "de" },
       relief: { asset: ASSET, for: "old" },
       heights: null,
       theme: "atlas",
@@ -68,12 +68,12 @@ describe("reading a map", () => {
         "p:1/text": "Oslo by",
         "p:2/move": [0.5, -1],
       }),
-      language: "nb",
+      language: "de",
     });
     expect(reports).toEqual([]);
     expect(model).toEqual({
       view: VIEW,
-      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625 },
+      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625, language: "de" },
       // Without the shape it was made for: not known.
       relief: { asset: ASSET, for: "old", aspect: 0 },
       heights: null,
@@ -100,7 +100,7 @@ describe("reading a map", () => {
         ["p:1", { hide: true, text: "Oslo by" }],
         ["p:2", { move: [0.5, -1] }],
       ]),
-      language: "nb",
+      language: "de",
     });
   });
 

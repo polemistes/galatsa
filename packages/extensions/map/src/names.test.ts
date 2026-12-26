@@ -8,7 +8,7 @@
 import { readFile } from "node:fs/promises";
 import type { ElementData } from "@galatsa/core";
 import { createRecordingDrawContext } from "@galatsa/extension-api/testing";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readCut, type MapCut } from "./cut.ts";
 import { drawMap } from "./draw.ts";
 import { nameTexts } from "./draw-names.ts";
@@ -215,7 +215,7 @@ describe("room", () => {
       expectApart(plan, where);
       // Some hidden, moved and rewritten: the rest still keep clear of each other and of them.
       const changed = Object.fromEntries(
-        plan.names.flatMap(({ id }) => {
+        plan.names.flatMap(({ id }): [string, unknown][] => {
           const kind = next();
           if (kind < 0.05) return [[`${id}/hide`, true]];
           if (kind < 0.1) return [[`${id}/text`, "Et ganske annet navn"]];
