@@ -98,8 +98,11 @@ function wrongEndings(text: string): string[] {
     .filter((word) => !ALLOWED_ENDINGS.some((allowed) => allowed.test(word)));
 }
 
-/** The English word for "utsnitt", which the users may change (docs/terminology.md). */
-const AREA = /(?<!\p{L})[Aa]rea(?!\p{L})/gu;
+/**
+ * The English word for "utsnitt", which the users may change (docs/terminology.md).
+ * Not in a message's key ("kind.area"), and not in the name of the equal-area projection.
+ */
+const AREA = /(?<![\p{L}.-])[Aa]rea(?!\p{L})/gu;
 
 /** A message file's source without its comments. */
 function withoutComments(source: string): string {

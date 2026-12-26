@@ -51,7 +51,7 @@ It looks after each transaction, in a microtask: a command, an undo and a redo a
 
 ### Choosing what a map shows
 
-Two tools share one state (`Chooser`) and one panel. `galatsa.map/new-map` is in the toolbar's Insert menu; `galatsa.map/view` is in no menu (`unlisted`) and is picked by "Change the view" (`change-view`), over the selection, in the properties and in the menu of a right click.
+Two tools share one state (`Chooser`) and one panel. `galatsa.map/new-map` is in the toolbar's Insert menu; `galatsa.map/view` is in no menu (`unlisted`) and is picked by "Change the area" (`change-view`), over the selection, in the properties and in the menu of a right click.
 
 While the view is chosen, **nothing is in the document**: a gesture shows it, and one command writes it (`set-view`, one undo step). What is held back is written, not dropped, when another tool is picked, and by the new `ToolHandler.settle`: before the presentation is saved, shown, exported or closed, and when the page is hidden or left. Only Escape and Cancel drop it.
 
