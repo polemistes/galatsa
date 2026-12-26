@@ -2,7 +2,9 @@
 
 // Pictures of maps made from the real map data by the page itself
 // (bench/map.html, docs/adr/0073-the-map-element.md): Europe, the Caucasus,
-// Fiji across the date line, the world, and Kashmir with its areas hatched.
+// Fiji across the date line, the world, Kashmir with its areas hatched, and
+// Antarctica: one area of ice as the United Nations have it, and with borders
+// over the ice as the states with claims there do.
 // Every engine is compared with the same stored pictures (fixtures/maps, drawn
 // by Chromium): a map must look the same wherever it is opened. Runs in the
 // "chromium", "editor-firefox" and "editor-webkit" projects.
@@ -26,12 +28,22 @@ const SIZE = { width: 1280, height: 720 };
  */
 const MOST_DIFFERING = 0.01;
 
-for (const map of ["europe", "caucasus", "fiji", "world", "kashmir"])
+const MAPS = {
+  europe: "map=europe",
+  caucasus: "map=caucasus",
+  fiji: "map=fiji",
+  world: "map=world",
+  kashmir: "map=kashmir",
+  antarctica: "map=antarctica",
+  "antarctica-claims": "map=antarctica&recognition=c:NOR",
+};
+
+for (const [map, query] of Object.entries(MAPS))
   test(`the map "${map}" looks the same in every browser`, async ({ page }, testInfo) => {
     test.setTimeout(120_000);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(String(error)));
-    await page.goto(`http://localhost:${BENCH_PORT}/map.html?map=${map}`);
+    await page.goto(`http://localhost:${BENCH_PORT}/map.html?${query}`);
     await page.waitForFunction(() => window.galatsaMap !== undefined, null, {
       timeout: 60_000,
     });

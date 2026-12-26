@@ -36,8 +36,9 @@ const near = (longitude: number, latitude: number, kilometres: number): MapView 
 
 /**
  * The test maps: a continent; the size of map the users asked for, parts of
- * several countries; islands across the date line; the world; and an area whose
- * borders the United Nations leave open.
+ * several countries; islands across the date line; the world; an area whose
+ * borders the United Nations leave open; and the ice round the South Pole,
+ * where some states have claims.
  */
 const MAPS: { readonly [name: string]: MapView } = {
   europe: near(15, 54, 4600),
@@ -45,6 +46,7 @@ const MAPS: { readonly [name: string]: MapView } = {
   fiji: near(179.5, -17.5, 900),
   world: WORLD_VIEW,
   kashmir: near(76, 34, 1500),
+  antarctica: near(0, -90, 10_500),
 };
 
 export interface MapMeasurement {

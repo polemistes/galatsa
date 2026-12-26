@@ -2,15 +2,17 @@
 
 // Cuts made from the real map data (world.ts, @galatsa/map-data): the borders'
 // neighbours are there, every disputed area has its placements, the names are
-// in the languages asked for, the land has no holes along the borders, and
-// nothing is asked for that the view does not need.
+// in the languages asked for, the land has no holes along the borders, an area
+// shown as part of a country is drawn as one with it, and nothing is asked for
+// that the view does not need.
 
 import { readFile } from "node:fs/promises";
 import { standings, openLayer } from "@galatsa/map-data";
 import { layerFile } from "@galatsa/map-data/files";
 import { describe, expect, it, vi } from "vitest";
 import { readCut, type CutItem, type MapCut } from "../cut.ts";
-import { WORLD_VIEW, type MapView } from "../model.ts";
+import { mapScene } from "../draw.ts";
+import { WORLD_VIEW, readMap, type MapView } from "../model.ts";
 import { TEST_VIEW } from "../test-world.ts";
 import { makeCut } from "./cut.ts";
 import { WorldSource } from "./world.ts";
@@ -115,6 +117,71 @@ describe("cuts of the real map data", () => {
     // Its colour is none of its neighbours'.
     for (const id of ["c:ISR", "c:JOR", "c:EGY"])
       expect(land.find((item) => item.id === id)!.tint, id).not.toBe(palestine.tint);
+  });
+
+  it("has every set's placing of an area as the data has it, and the countries they name", async () => {
+    // A part of Queen Maud Land, with nothing of what the UN has as Antarctica alone.
+    const cut = await make(near(15, -72, 900));
+    const land = items(cut, "land");
+    expect(land.filter((item) => item.box !== null).map((item) => item.id)).toEqual([
+      "d:dronning-maud-land",
+    ]);
+    const { placements } = land.find((item) => item.box !== null)!;
+    const { areas } = standings(await landLayer());
+    // Also which sets say nothing: a map can then tell that nothing was found.
+    expect(placements).toEqual(areas["d:dronning-maud-land"]!.placements);
+    expect(placements).toMatchObject({ un: "of:c:ATA", "c:NOR": "of:c:NOR" });
+    expect(Object.keys(placements!).length).toBeLessThan(cut.recognitions.length);
+    // Antarctica neither holds nor claims it, but it can be shown as part of it.
+    for (const id of ["c:ATA", "c:NOR"]) {
+      const country = land.find((item) => item.id === id)!;
+      expect(country.names!.every((name) => name !== "")).toBe(true);
+      expect(country.tint).toBeDefined();
+    }
+  });
+
+  it("fills an area and the country it is shown as part of as one, without a border", async () => {
+    const drawn = (cut: MapCut, recognition: string, country: string) => {
+      const model = readMap(
+        {
+          recognition,
+          areas: { $y: "map", entries: { [country]: { fill: "#123456" } } },
+        } as never,
+        () => {},
+      );
+      const { steps } = mapScene(model, cut);
+      return {
+        /** What is filled in the country's colour, for each time it is used. */
+        filled: steps.flatMap((step) =>
+          step.kind === "fill" && step.fill === "#123456"
+            ? [new Set(step.items.map((item) => item.id))]
+            : [],
+        ),
+        /** The areas the borders drawn lie between; the coast is no border. */
+        borders: steps.flatMap((step) =>
+          step.kind === "line"
+            ? step.items.flatMap(({ between }) =>
+                between && !between.includes(null) ? [between.join(" ")] : [],
+              )
+            : [],
+        ),
+      };
+    };
+    const south = await make(near(0, -90, 6000));
+    const claims = items(south, "land").flatMap(({ id, box, placements }) =>
+      box !== null && placements?.["un"] === "of:c:ATA" ? [id] : [],
+    );
+    expect(claims.length).toBeGreaterThan(7);
+    const un = drawn(south, "un", "c:ATA");
+    expect(un.filled[0]).toEqual(new Set(["c:ATA", ...claims]));
+    expect(un.borders).toEqual([]);
+    const norway = drawn(south, "c:NOR", "c:ATA");
+    expect(norway.filled[0]).not.toContain("d:dronning-maud-land");
+    expect(norway.borders).toContain("d:dronning-maud-land c:ATA");
+    const ukraine = drawn(await make(near(34, 46.5, 700)), "un", "c:UKR");
+    expect(ukraine.filled[0]).toContain("c:UKR");
+    expect(ukraine.filled[0]).toContain("d:crimea");
+    expect(ukraine.borders.filter((ends) => ends.includes("d:crimea"))).toEqual([]);
   });
 
   it("makes a map of the world of the coarser data, whole", async () => {
