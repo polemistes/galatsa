@@ -36,7 +36,7 @@ Sizes are told since they decide how the web edition divides its downloads; they
 
 `clip.ts` does the cutting. It divides the lines where they meet with the same code as the land, but does not ask what is on each side: it counts how many times a place is inside each layer, one more for every line crossed that has the layer on its right. That is right whatever the rounding does, needs one look towards the pole for each group of lines that hang together, and takes a minute and a half for 2.8 million points. The overlay of 0072 looks through all areas for each such group, and there are a hundred thousand here.
 
-**One area is one item,** without an id, with a rank after its size (the zoom at which it is about two and a half pixels across). The forest is not divided into rectangles. Then lines would show between them when it is drawn, since a map fills many small areas in batches (0071, part 6), and the file is smaller than those of the provinces and railways of the same level together. The largest area has 91 000 points round it and 11 000 holes. For that, `geometry(item, box)` now leaves out holes outside the box, and points outside it that make no difference inside: d3-geo then takes 97 ms and not 428 for the forest of a map of 1 000 km in Siberia, and 17 ms in the Caucasus. That holds for land and lakes too.
+**One area is one item,** without an id, with a rank after its size (the zoom at which it is about two and a half pixels across). The forest is not divided into rectangles. Then lines would show between them when it is drawn, since a map fills many small areas in batches (0071, part 6). The price is that the first map in the web edition fetches all of the 7.2 MB, once. The largest area has 91 000 points round it and 11 000 holes. For that, `geometry(item, box)` now leaves out holes outside the box, and points outside it that make no difference inside: reading and projecting the forest of a map of 1 000 km then takes 50 ms and not 233 in Siberia, and 9 ms in the Caucasus (Node). That holds for land and lakes too.
 
 ### Heights
 
@@ -58,11 +58,11 @@ Sizes are told since they decide how the web edition divides its downloads; they
 
 - `heightFiles(box, level)` in `files.ts`: the addresses for a rectangle, also across the date line. Levels `"60s"` and `"240s"`.
 - `openHeights(bytes)`: a `HeightTile`, or a problem; never an error.
-- `new Heights(tiles).at(longitude, latitude)`: metres, between the four cells round the place; zero at sea. Two million places take about 0.3 s, most of it the projection.
+- `new Heights(tiles).at(longitude, latitude)`: metres, between the four cells round the place; zero at sea. Two million places, a picture of 1 920 by 1 080, take 0.06 s, and 0.4 s with d3-geo finding where on the globe each of them is (Node).
 
 ### Building
 
-`node scripts/build-data.ts forest heights` builds these two, from what they need and nothing else: the 4 355 pictures (77 MB) or NOAA's file (466 MB), and the land, lakes and seas already in `data/`. Without a name the script builds the rest, as before. `--check` compares, also for one part. The forest takes about five minutes and 4 GB of memory, the heights two minutes.
+`node scripts/build-data.ts forest heights` builds these two, from what they need and nothing else: the 4 355 pictures (77 MB) or NOAA's file (466 MB), and the land, lakes and seas already in `data/`. Without a name the script builds the rest, as before. `--check` compares, also for one part. The forest takes five to six minutes and 4 GB of memory, the heights one.
 
 The forest is cut along the land and the lakes in `data/`, so it is to be built again when the coast or a lake changes; a test finds forest in the water at any of 6.5 million places.
 
