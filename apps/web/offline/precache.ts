@@ -33,17 +33,20 @@ export interface PrecacheOptions {
 }
 
 /**
- * Files never kept: source maps, and fonts in WOFF, which every browser that
- * can run the program reads as WOFF2 instead (the stylesheets list WOFF2 first).
+ * Files never kept: source maps; fonts in WOFF, which every browser that can
+ * run the program reads as WOFF2 instead (the stylesheets list WOFF2 first);
+ * and the map data (`.gmd`, some 20 MB), which would come down with the first
+ * visit of everyone, map or not (docs/adr/0073-the-map-element.md). Maps in a
+ * presentation carry their own piece of it and need none of these.
  */
 function unwanted(fileName: string): boolean {
-  return fileName.endsWith(".map") || fileName.endsWith(".woff");
+  return [".map", ".woff", ".gmd"].some((ending) => fileName.endsWith(ending));
 }
 
 /**
  * The files to keep, sorted: every chunk the entries reach through their
  * imports and dynamic imports, except those `leaveOut` names and what only
- * they reach, and every asset except source maps and WOFF fonts.
+ * they reach, and every asset except the unwanted.
  */
 export function precacheFiles(
   bundle: Readonly<Record<string, BundleItem>>,

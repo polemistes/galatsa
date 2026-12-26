@@ -55,10 +55,11 @@ describe("precacheFiles", () => {
     asset("assets/font.woff2"),
     asset("assets/font.woff"),
     asset("assets/index.js.map"),
+    asset("assets/land-10m.gmd"),
     asset("sw.js"),
   ]);
 
-  it("keeps what the entries reach, and every asset but WOFF fonts and source maps", () => {
+  it("keeps what the entries reach, and every asset but WOFF fonts, source maps and map data", () => {
     expect(precacheFiles(bundle, { leaveOut, skip: ["sw.js"] })).toEqual([
       "assets/font.woff2",
       "assets/index.css",

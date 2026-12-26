@@ -9,6 +9,7 @@ import { createRecordingDrawContext } from "@galatsa/extension-api/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CUT_MAGIC,
+  ENDS_ONLY,
   FIXED,
   readCut,
   weightOf,
@@ -140,6 +141,7 @@ describe("readCut", () => {
     expect(at(6, 1)).toEqual([100, 100, 100, 0]);
     expect(at(12, 0)).toEqual([100, 0, 0, 50, 100, 100]);
     expect(at(40, 0)).toEqual([100, 0, 100, 100]);
+    expect(at(ENDS_ONLY, 1)).toEqual([100, 100, 100, 0]);
     expect(at(6, 1)).toEqual([100, 100, 100, 0]);
   });
 

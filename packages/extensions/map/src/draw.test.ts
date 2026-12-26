@@ -16,9 +16,15 @@ import { GRID, readCut, type MapCut } from "./cut.ts";
 import { closeness, drawMap, lineUnit, mapScene, placeCut, shownAs } from "./draw.ts";
 import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
-import type { MapSource, Position } from "./make/source.ts";
+import type { MapSource, Position, SourceItem } from "./make/source.ts";
 import { readMap, type MapModel, type MapView } from "./model.ts";
-import { LANGUAGES, TEST_SOURCE, TEST_VIEW, WORLD_VIEW } from "./test-world.ts";
+import {
+  LANGUAGES,
+  TEST_LAYERS,
+  TEST_SOURCE,
+  TEST_VIEW,
+  WORLD_VIEW,
+} from "./test-world.ts";
 import { themeOf } from "./theme.ts";
 
 const ASSET = `sha256-${"0".repeat(64)}`;
@@ -252,6 +258,52 @@ describe("disputed areas and sets of borders", () => {
         marked: false,
       });
     expect(shownAs(own, { id: "c:AAA" })).toEqual({ as: "c:AAA", marked: false });
+  });
+});
+
+describe("rivers", () => {
+  it("run under the lakes they go through, and thinner where they run dry", async () => {
+    const river = (kind: string | undefined, y: number): SourceItem => ({
+      ...(kind === undefined ? {} : { class: kind }),
+      geometry: {
+        type: "MultiLineString",
+        coordinates: [
+          [
+            [43, y],
+            [45, y],
+          ],
+        ],
+      },
+    });
+    const source: MapSource = {
+      ...TEST_SOURCE,
+      layers: () =>
+        Promise.resolve(
+          new Map([
+            ["lakes", TEST_LAYERS.get("lakes")!],
+            [
+              "rivers",
+              [
+                river("lake-centerline", 42.5),
+                river("intermittent-river", 42),
+                river(undefined, 43),
+              ],
+            ],
+          ]),
+        ),
+    };
+    const request = { view: TEST_VIEW, aspect: 0.5625, languages: [] };
+    const made = (await readCut(await makeCut(request, source)))!;
+    const steps = mapScene(model(), made).steps.map((step) =>
+      step.kind === "line" ? [step.items[0]!.class, step.width] : "lakes",
+    );
+    const width = atlas.widths.rivers;
+    expect(steps).toEqual([
+      ["lake-centerline", width],
+      "lakes",
+      [undefined, width],
+      ["intermittent-river", 0.6 * width],
+    ]);
   });
 });
 

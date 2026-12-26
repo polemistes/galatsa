@@ -40,6 +40,7 @@
   },
   "devDependencies": {
     "@types/d3-geo": "3.1.1",
+    "@types/node": "catalog:",
     "typescript": "6.0.3",
     "vitest": "catalog:",
     "yjs": "13.6.33"

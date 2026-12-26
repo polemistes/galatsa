@@ -16,6 +16,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { MAP_COLOURS, insertMap } from "./map-support.ts";
+import { differingShare } from "./picture-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -104,58 +105,6 @@ async function exportSlide(
   const path = testInfo.outputPath(name);
   await download.saveAs(path);
   return readFileSync(path);
-}
-
-/** The pixels of a picture as the browser draws it, RGBA, at `width` × `height`. */
-async function pixels(
-  page: Page,
-  bytes: Buffer,
-  type: string,
-  size: { width: number; height: number },
-): Promise<number[]> {
-  return page.evaluate(
-    async ([data, mediaType, width, height]) => {
-      const url = URL.createObjectURL(
-        new Blob([new Uint8Array(data as number[])], { type: mediaType as string }),
-      );
-      const image = new Image();
-      image.src = url;
-      await image.decode();
-      // Fonts in the SVG load with it; one frame more for them to be drawn.
-      await new Promise((done) => requestAnimationFrame(() => done(null)));
-      const canvas = document.createElement("canvas");
-      canvas.width = width as number;
-      canvas.height = height as number;
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(image, 0, 0, width as number, height as number);
-      URL.revokeObjectURL(url);
-      return [...ctx.getImageData(0, 0, width as number, height as number).data];
-    },
-    [[...bytes], type, size.width, size.height] as const,
-  );
-}
-
-/** Pixels differing by more than `threshold` in pixelmatch's YIQ distance (as export-images.spec.ts). */
-function differing(
-  a: readonly number[],
-  b: readonly number[],
-  threshold: number,
-): number {
-  const most = 35215 * threshold * threshold;
-  const yiq = (r: number, g: number, bl: number) => [
-    r * 0.29889531 + g * 0.58662247 + bl * 0.11448223,
-    r * 0.59597799 - g * 0.2741761 - bl * 0.32180189,
-    r * 0.21147017 - g * 0.52261711 + bl * 0.31114694,
-  ];
-  let count = 0;
-  for (let i = 0; i < a.length; i += 4) {
-    const [y1, i1, q1] = yiq(a[i]!, a[i + 1]!, a[i + 2]!);
-    const [y2, i2, q2] = yiq(b[i]!, b[i + 1]!, b[i + 2]!);
-    const delta =
-      0.5053 * (y1! - y2!) ** 2 + 0.299 * (i1! - i2!) ** 2 + 0.1957 * (q1! - q2!) ** 2;
-    if (delta > most) count++;
-  }
-  return count;
 }
 
 async function scene(page: Page): Promise<void> {
@@ -526,9 +475,15 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   // The image file and the video's still picture.
   expect(text.match(/<image\b/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
 
-  const a = await pixels(page, png, "image/png", size);
-  const b = await pixels(page, svg, "image/svg+xml", size);
-  const share = differing(a, b, 0.1) / (size.width * size.height);
+  const share = await differingShare(
+    page,
+    [
+      { bytes: png, mediaType: "image/png" },
+      { bytes: svg, mediaType: "image/svg+xml" },
+    ],
+    size,
+    0.1,
+  );
   testInfo.annotations.push({ type: "differing share", description: share.toFixed(4) });
   expect(share).toBeLessThan(MOST_DIFFERING);
 });

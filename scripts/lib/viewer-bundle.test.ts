@@ -237,6 +237,7 @@ describe("viewer bundle", () => {
     expect(plain.code).toContain("galatsa.shape");
     expect(plain.code).toContain("galatsa.text");
     expect(plain.code).toContain("galatsa.image");
+    expect(plain.code).toContain("galatsa.map");
     expect(plain.code).toContain("Start med notatvindu");
     expect(plain.code).toContain("Start with the notes window");
     const { code, chunks } = await standalone(true);
@@ -280,6 +281,12 @@ describe("viewer bundle", () => {
       }
     }
     expect(unmarked, `files without "${PLAYER_LICENSE}"`).toEqual([]);
+    // A map is drawn from the data it carries (docs/adr/0073): the player has
+    // the reader and the drawing, but no projections, nothing that makes that
+    // data, and none of the world's.
+    expect(ours).toContain("packages/extensions/map/src/draw.ts");
+    for (const id of modules)
+      expect(id).not.toMatch(/d3-geo|packages\/map-data|extensions\/map\/src\/make/);
     expect(ours.length).toBeGreaterThan(50);
     expect(ours).toContain("packages/player/src/standalone/main.ts");
     console.info(

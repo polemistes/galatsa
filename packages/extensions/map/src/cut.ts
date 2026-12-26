@@ -37,6 +37,8 @@ export const MAX_UNPACKED = 64 * 1024 * 1024;
 
 /** The weight of a point that is never left out: the ends of an arc. */
 export const FIXED = 255;
+/** The level (`Arcs.at`) at which an arc is nothing but its ends. */
+export const ENDS_ONLY = FIXED - 1;
 
 /**
  * How much a point matters, in one byte, from the area it spans with its

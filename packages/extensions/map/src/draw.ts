@@ -25,6 +25,7 @@ import {
 import type { Rect } from "@galatsa/core";
 import {
   cutDecoder,
+  ENDS_ONLY,
   GRID,
   zoomOf,
   type Arcs,
@@ -51,6 +52,8 @@ const BATCH = 50;
 /** How far apart the lines of the hatching over a disputed area are, in line units. */
 const HATCH = 9;
 const HATCH_ANGLE = 45;
+/** How wide a river that runs dry a part of the year is, beside one that does not. */
+const DRY_WIDTH = 0.6;
 
 // ---------------------------------------------------------------------------
 // What is drawn
@@ -132,8 +135,8 @@ export function shownAs(
 
 /**
  * Everything a map draws, bottom first: sea, land, forest, towns, ice, the
- * hatching of disputed areas, lakes, rivers, roads, provinces, borders, coast,
- * the grid.
+ * hatching of disputed areas, lakes, rivers, ferries, roads, railways,
+ * provinces, borders, coast, the grid.
  */
 export function mapScene(model: MapModel, cut: MapCut): MapScene {
   const theme = themeOf(model.theme);
@@ -237,9 +240,19 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   if (look.ice.on) areas(shown("ice"), look.ice.fill, true);
   if (marked.length > 0)
     steps.push({ kind: "hatch", items: marked, color: look.disputed.color });
+  if (look.rivers.on)
+    // Through a lake a river is only the lake, where the lake is shown.
+    lines("rivers", ofClass(shown("rivers"), "lake-centerline"), look.rivers);
   if (look.lakes.on) areas(shown("lakes"), look.lakes.fill, true);
-
-  for (const layer of ["rivers", "ferries", "roads", "rail"] as const)
+  if (look.rivers.on) {
+    const dry = ofClass(shown("rivers"), "intermittent-river");
+    const rivers = shown("rivers").filter(
+      (item) => item.class !== "lake-centerline" && item.class !== "intermittent-river",
+    );
+    lines("rivers", rivers, look.rivers);
+    lines("rivers", dry, { ...look.rivers, width: look.rivers.width * DRY_WIDTH });
+  }
+  for (const layer of ["ferries", "roads", "rail"] as const)
     if (look[layer].on) lines(layer, shown(layer), look[layer]);
   if (look.provinces.on) lines("provinces", all("provinces"), look.provinces);
   if (look.borders.on) {
@@ -254,6 +267,10 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   if (look.coast.on) lines("coast", all("coast"), look.coast);
   if (look.grid.on) lines("grid", all("grid"), look.grid);
   return { sea: cut.layers.get("sea") ?? null, seaFill: look.sea.fill, steps };
+}
+
+function ofClass(items: readonly CutItem[], name: string): CutItem[] {
+  return items.filter((item) => item.class === name);
 }
 
 /** An item with some of its parts only, and their bounds. */
@@ -447,11 +464,10 @@ class CutPainter {
     for (const ref of part.arcs) {
       const back = ref < 0;
       const arc = back ? ~ref : ref;
-      const { points, start, count } = this.#arcs.at(this.#level, arc);
       const seen = this.#sees(this.#arcs.boxes, 4 * arc, 0);
-      const by = seen ? 1 : count - 1;
+      const { points, start, count } = this.#arcs.at(seen ? this.#level : ENDS_ONLY, arc);
       // Each arc begins where the one before ended.
-      for (let n = first ? 0 : by; n < count; n += by) {
+      for (let n = first ? 0 : 1; n < count; n++) {
         const i = 2 * (start + (back ? count - 1 - n : n));
         const x = points[i]! * k + dx;
         const y = points[i + 1]! * k + dy;
