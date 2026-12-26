@@ -8,16 +8,16 @@
     "sha256": "980d296ff4a4c7083def21768b9d74dfacacde8b8be578fcbbac263d833bd8ad"
   },
   "forest-10m.gmd": {
-    "bytes": 7180691,
-    "sha256": "95ccefb06c3fc755937c60b82224e803e91f1b8a97bd96758ad54b9e903568c7"
+    "bytes": 7180834,
+    "sha256": "32cc0738f09025e592370aa74a30fa756a12cf151ae0acc827e5f3d638912c67"
   },
   "forest-50m.gmd": {
     "bytes": 634401,
-    "sha256": "d9d48c67f99974207bac3b73e1a84e8a945637bd20301920cb3a5df4af09f861"
+    "sha256": "5f991ba63753ad2447fc574a4509323a9547365abaac3cde3137c9efcf7bee88"
   },
   "heights-240s.gmd": {
-    "bytes": 4371908,
-    "sha256": "f2c6bb678e87d3b4f50588be945fa76677babbab39bec06782f500703df0de86"
+    "bytes": 4371915,
+    "sha256": "c5667a8e2d16341854ad3c5edd591cbc256fcec8ea62ccae18956e86d11bfa0e"
   },
   "heights-60s/N00E000.gmd": {
     "bytes": 143692,
@@ -60,8 +60,8 @@
     "sha256": "c1f199f9d5d40f872c370d79f6a8b9a233e46a3de98c7a6141c36f19a8ea2bbd"
   },
   "heights-60s/N00E110.gmd": {
-    "bytes": 142628,
-    "sha256": "b9fba641e3182bdf6872f42a46d1cd6c4a7608a09718ac85356c0b6391b7598f"
+    "bytes": 142684,
+    "sha256": "03c28675d3c4e87a46cd28804b044bc5dfe230e12c99abd1123b1da7b7062342"
   },
   "heights-60s/N00E120.gmd": {
     "bytes": 65214,
@@ -1812,12 +1812,12 @@
     "sha256": "dd13d377610fc120328e1e6b4fe1cce49b1d14e0b04f670c62105b29af876a98"
   },
   "heights-60s/S90W150.gmd": {
-    "bytes": 97190,
-    "sha256": "31d013bbb65b31c0e9fffc4931a697bacbd2aec153df9d5761ad50fc8285ee63"
+    "bytes": 97188,
+    "sha256": "744fcb5cad48e3daccd4758e5b6e9032e5ec001d52c143057f5235aebdcd0430"
   },
   "heights-60s/S90W160.gmd": {
-    "bytes": 88251,
-    "sha256": "d61b1c27a0c70421e02da2f8f4184c88b5bf04f24ad9672d7c283a39399b09cc"
+    "bytes": 88252,
+    "sha256": "b0617a6887094ec8635bc6b9ac6e0524d8136eab307123b65559f8844ec563e3"
   },
   "heights-60s/S90W170.gmd": {
     "bytes": 74827,
