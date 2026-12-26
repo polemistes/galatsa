@@ -40,7 +40,7 @@ export interface TestMap {
 export const TERRAIN_COLOURS = {
   lit: { at: [0.31, 0.21] },
   shaded: { at: [0.42, 0.42] },
-  plain: { colour: "#e2ebcf", at: [0.85, 0.35] },
+  plain: { colour: "#dfe8c8", at: [0.85, 0.35] },
 } as const;
 
 interface Program {
