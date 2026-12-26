@@ -7,6 +7,8 @@
 //   node scripts/build-data.ts --check           build, and compare with the files there
 //   node scripts/build-data.ts --refresh-names   ask Wikidata for all names again first
 //   node scripts/build-data.ts --accept-ids      let new ids into sources/ids.tsv
+//   node scripts/build-data.ts --refresh-cover   fetch the land cover again and write
+//                                                its checksums, for another year
 //
 // The same sources give the same bytes: the order is fixed, no time is written, and the
 // packing is done by a library with a fixed version. Source files are fetched the first
@@ -19,6 +21,7 @@ import { join } from "node:path";
 import { buildFiles } from "./lib/build.ts";
 import { Downloads, type SourceCollection } from "./lib/download.ts";
 import { checkIds, readIds, writeIds } from "./lib/ids.ts";
+import { type CoverCollection, findRows, readColours } from "./lib/land-cover.ts";
 import { fetchLabels, type Labels, readLabels } from "./lib/wikidata.ts";
 
 const root = join(import.meta.dirname, "..");
@@ -29,8 +32,32 @@ const options = new Set(process.argv.slice(2));
 const read = async <T>(name: string): Promise<T> =>
   JSON.parse(await readFile(join(sources, name), "utf8")) as T;
 
-const collections = await read<{ naturalEarth: SourceCollection }>("sources.json");
-const downloads = new Downloads(join(root, "downloads"), collections.naturalEarth);
+const collections = await read<{
+  naturalEarth: SourceCollection;
+  landCoverColours: SourceCollection;
+  landCover: CoverCollection;
+}>("sources.json");
+const folder = join(root, "downloads");
+const downloads = new Downloads(folder, collections.naturalEarth);
+
+if (options.has("--refresh-cover")) {
+  const [table] = collections.landCoverColours.files;
+  const colours = new Downloads(folder, collections.landCoverColours);
+  const files = await findRows(
+    collections.landCover.address,
+    readColours(await colours.text(table!.name)),
+    async (file, bytes) => {
+      await mkdir(join(folder, file.sha256.slice(0, 16)), { recursive: true });
+      await writeFile(join(folder, file.sha256.slice(0, 16), file.name), bytes);
+    },
+  );
+  const landCover = { ...collections.landCover, files };
+  await writeFile(
+    join(sources, "sources.json"),
+    `${JSON.stringify({ ...collections, landCover }, null, 2)}\n`,
+  );
+  process.exit(0);
+}
 
 const labelsPath = join(sources, "wikidata.tsv");
 const labels = options.has("--refresh-names")

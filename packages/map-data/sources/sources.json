@@ -112,5 +112,432 @@
         "sha256": "5136ffd816a9b28c0f295e6797b4c03eaa421be80d78b90f542db4a932dd4497"
       }
     ]
+  },
+  "landCoverColours": {
+    "name": "Colours of the MODIS land cover in GIBS",
+    "version": "1.3",
+    "address": "https://gibs.earthdata.nasa.gov/colormaps/v1.3/",
+    "license": "No restrictions",
+    "licenseAddress": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-data-use-and-citation",
+    "files": [
+      {
+        "name": "MODIS_IGBP_Land_Cover_Type.xml",
+        "bytes": 3353,
+        "sha256": "29a9b5fe6d976a0ea5da12c46d9accfe20a1807b3f602d36d940663d6e854ef7"
+      }
+    ]
+  },
+  "landCover": {
+    "name": "MODIS Land Cover Type (MCD12Q1), as pictures from NASA's GIBS",
+    "version": "6.1, year 2020",
+    "address": "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual/default/2020-01-01/500m/",
+    "license": "No restrictions",
+    "licenseAddress": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-data-use-and-citation",
+    "files": [
+      {
+        "name": "row-02",
+        "columns": "60-68",
+        "bytes": 28217,
+        "sha256": "67f05d69c2cdc6bc06110d4bcfb250245ca200782de3e0730f73627f19af0f06"
+      },
+      {
+        "name": "row-03",
+        "columns": "37-74,102,104-109,120-122",
+        "bytes": 304728,
+        "sha256": "a8c4bcdd40df0548c5b7ec7ae4d931e33cb5d1ec27f0ec2e2f48becf18aa4d44"
+      },
+      {
+        "name": "row-04",
+        "columns": "33-74,84-94,96,99-109,113-115,120-126",
+        "bytes": 365675,
+        "sha256": "678d033604d92e7755f42f2794accb905bdd503ae8d71d6adfb040d9564b159c"
+      },
+      {
+        "name": "row-05",
+        "columns": "26-72,84-92,109-110,116,119-130,146",
+        "bytes": 355391,
+        "sha256": "ee7a1408d646f863ca059170d58731cf08ffb29838792d7bb83d862c0e99ec85"
+      },
+      {
+        "name": "row-06",
+        "columns": "24-45,48-72,87-88,91,104-110,115-131,140-147",
+        "bytes": 492592,
+        "sha256": "11030ad1637c96ff65fdf7ee7a74ab53bc81cd1a18558a79f52517aa37ac3546"
+      },
+      {
+        "name": "row-07",
+        "columns": "24-47,54-71,102-106,110-137,140-146",
+        "bytes": 617634,
+        "sha256": "3b7739d69876f2a079b7127121b4f437e93373e00ca43c98d84729a3c3192fac"
+      },
+      {
+        "name": "row-08",
+        "columns": "0-1,7-17,20-50,55-70,75-76,88-94,102-107,109-152,154-159",
+        "bytes": 1079222,
+        "sha256": "b2a0f3355e026d62eac2bec87a3d1c781d066c3f8771c98903aee9b03ba078b2"
+      },
+      {
+        "name": "row-09",
+        "columns": "0-2,5-51,55-69,85-159",
+        "bytes": 1794762,
+        "sha256": "0b2ddd3fcfec6e386cf8cae3bd1f8bc8d8b8f1621d983981f73143d4db3ccf04"
+      },
+      {
+        "name": "row-10",
+        "columns": "0-43,45-52,56-65,69-73,85-159",
+        "bytes": 2411235,
+        "sha256": "01b6d646cd60f338a8b9f892f11b24bee951f731af4c81df355f9c29de0c42e2"
+      },
+      {
+        "name": "row-11",
+        "columns": "0-51,56-62,69-74,83-159",
+        "bytes": 2797398,
+        "sha256": "f85ff3d370abdb82a1807fa5670d4df3d3947258d5438b327801b2aa649dbfe4"
+      },
+      {
+        "name": "row-12",
+        "columns": "4,6-39,42-51,57-61,76-77,79,82-159",
+        "bytes": 2967281,
+        "sha256": "d9ab4c7106e0cba6c55ba67e56c9212aaef748c3894ae9da94e0e01d1576ff61"
+      },
+      {
+        "name": "row-13",
+        "columns": "3,5-38,44-52,58-60,77-79,82-156",
+        "bytes": 2828968,
+        "sha256": "b9f282485261d7b61c4eb805330e814417cd8173fbf006190bbf9522ff98125a"
+      },
+      {
+        "name": "row-14",
+        "columns": "4,8-12,18-40,44-52,76-79,82-142,149-152",
+        "bytes": 2862176,
+        "sha256": "a91674e96f9ae02552c6aeb3682fd2727fd1689c42ddc7d81eeb1def54215647"
+      },
+      {
+        "name": "row-15",
+        "columns": "6-10,20-54,75-79,83-143,149-154",
+        "bytes": 3125766,
+        "sha256": "fac8164b98058b23d2ce626f981325c0b7b88081729fe608276590d28098544f"
+      },
+      {
+        "name": "row-16",
+        "columns": "0-6,20-55,75-143,149-151,156-159",
+        "bytes": 3165037,
+        "sha256": "e0720e56168a4ff8994efeaf78fdf3c1f0cfbdcd7fa9d82df62f103d85a3e9ca"
+      },
+      {
+        "name": "row-17",
+        "columns": "0-1,22-56,75-144,148-150,159",
+        "bytes": 2768000,
+        "sha256": "1d5c2c685156905c71b319f013ddc3a27fa67b885907dc2585bd12d4257c1f18"
+      },
+      {
+        "name": "row-18",
+        "columns": "23-56,77-144,147-148",
+        "bytes": 2195773,
+        "sha256": "ba4df1837c5edf071ccfbff8b23179474fb3994783a2cb9fc9d6e6909bd3196f"
+      },
+      {
+        "name": "row-19",
+        "columns": "24-56,78-143,145-147",
+        "bytes": 2026292,
+        "sha256": "e81d6648153f4b0fec231a45782f40c459c03fa6d653e88511f34cf51f650c0b"
+      },
+      {
+        "name": "row-20",
+        "columns": "24-53,75-140,142-145",
+        "bytes": 1954301,
+        "sha256": "592b8230d2b00d65d6143fec3d8a163efefd566a71c88b96eb52a46d6667d17d"
+      },
+      {
+        "name": "row-21",
+        "columns": "24-48,75-81,83-139,141-143",
+        "bytes": 1828800,
+        "sha256": "984963b295a626f8e688f1a72ae59ec10c19827052abb0a88f2a0af22d2488d3"
+      },
+      {
+        "name": "row-22",
+        "columns": "24-47,66-67,75-81,83-137,141-143",
+        "bytes": 1872957,
+        "sha256": "eeeda5c833e7f524c238431c45d31896d96b4c01865fea187a6144a6d40ae7be"
+      },
+      {
+        "name": "row-23",
+        "columns": "25-46,68,76-87,89-142",
+        "bytes": 1951525,
+        "sha256": "f13d91a15c573bcabd7e98b72129a2ba8fea8d7f7ad3d7e54424951d5c4d0a85"
+      },
+      {
+        "name": "row-24",
+        "columns": "26-46,76-86,90-92,94-133,135-142",
+        "bytes": 1884944,
+        "sha256": "18d4dd6166e63e824f00b6cdd50c4710d62c1b94b40741069f509257db022950"
+      },
+      {
+        "name": "row-25",
+        "columns": "26-44,51,72,75-86,88-91,93-134,136-140,142",
+        "bytes": 1744373,
+        "sha256": "3dcac0c137479706a70ed3cc8e5e1edab243bbe470884bdf96c39cc568dda765"
+      },
+      {
+        "name": "row-26",
+        "columns": "28-43,72-134,137-138,142",
+        "bytes": 1678291,
+        "sha256": "68b88be537ff88f79e0dbf6e4b9b8257407c6950026e2876532aea0bafa466ba"
+      },
+      {
+        "name": "row-27",
+        "columns": "0-1,27-37,39-40,43-45,71-134,136-137,143",
+        "bytes": 1478006,
+        "sha256": "38c3933a2c9e8f7db19730aa8a7fad8838ce9bc44f1f0fd09847c2768dabe5e7"
+      },
+      {
+        "name": "row-28",
+        "columns": "2-3,29-36,43-46,73-138,142-143",
+        "bytes": 1282586,
+        "sha256": "bfeaac212e7fe195fff7c1a04cae1c5e1f3117b847a5295acab786a25e8a80e0"
+      },
+      {
+        "name": "row-29",
+        "columns": "30-36,42-47,72-106,109-135,138,142",
+        "bytes": 1285570,
+        "sha256": "ff6acf3c3968a7c84f152d848ea8beed813dded2679e40597ddeeb4eec801365"
+      },
+      {
+        "name": "row-30",
+        "columns": "8-10,32-36,39-48,72-106,110-131,133-134,140,144",
+        "bytes": 1044009,
+        "sha256": "180ac853b2721a13fa7a59d7b190ef27e0fbc7bead0e468be34530a006e33cb4"
+      },
+      {
+        "name": "row-31",
+        "columns": "10-11,29-30,33-41,43-52,72-106,112-118,121-129,133-134,144,154",
+        "bytes": 1013109,
+        "sha256": "2bca07238912b98b0dce6890d7353621d70bea0f78077c21f15777715b04c62e"
+      },
+      {
+        "name": "row-32",
+        "columns": "34-42,45-46,48,50-52,68-69,72-105,112-117,121-130,133-134,144",
+        "bytes": 913822,
+        "sha256": "fd4f17487d3f79604c52a7a2f8e7be2b14009974ffc3c7d6597ff010bb2b9d7b"
+      },
+      {
+        "name": "row-33",
+        "columns": "36-43,52,69,72-103,112-115,121-128,133-135,144,155",
+        "bytes": 918469,
+        "sha256": "c7b7ea82af6698ecc2ea9ee34db5885583be33bb41929f28ffdfc27cf63d63f6"
+      },
+      {
+        "name": "row-34",
+        "columns": "40-43,47-53,72-104,112-115,120-121,123-128,133-135,144,152-154",
+        "bytes": 930937,
+        "sha256": "9307d85d088fab4e955954897d065479d797a07b839bdcb3b5ea5b8cdc183d01"
+      },
+      {
+        "name": "row-35",
+        "columns": "31,41-53,72-102,112-115,121,123-128,132-136,141-142,153-155",
+        "bytes": 1120453,
+        "sha256": "78325dcff692206c61dbd49a74db01ca5527351205a0099c899d84fe061a6651"
+      },
+      {
+        "name": "row-36",
+        "columns": "42-54,74-102,112,114-116,121,123-127,131-136,139,143-144,146-147,149-150,153-156",
+        "bytes": 1289134,
+        "sha256": "243587216f3f42825d95c010ee612c12ec6b23d49d8d72c513f1f8ad711d84cd"
+      },
+      {
+        "name": "row-37",
+        "columns": "7-8,41,45-56,74-101,112,115-116,122-125,127-128,130-136,138,146,148-150,152,154-156",
+        "bytes": 1254734,
+        "sha256": "d1246d403ac5515641b4cd299916ae844e1512ee2c00ebbf81ec7ce159260238"
+      },
+      {
+        "name": "row-38",
+        "columns": "9,45-57,76,82-101,112,122-132,135-138,156",
+        "bytes": 760333,
+        "sha256": "ee60356e305077e965268a7e16bfe15359d527704429510f94d0ed086b77162e"
+      },
+      {
+        "name": "row-39",
+        "columns": "1,9-10,39-40,44-58,82-100,112,122-139,156-157",
+        "bytes": 707870,
+        "sha256": "d1d755059c369ccf505c183899f592d594d41037349c6d3c361d50f343f5ebce"
+      },
+      {
+        "name": "row-40",
+        "columns": "39-40,43-60,82-99,112,123-146,154-155,157-158",
+        "bytes": 814687,
+        "sha256": "03e641cc4ea36b97e904bf165f6901bd350de5603c6d0cc6bbe509113b6fc785"
+      },
+      {
+        "name": "row-41",
+        "columns": "3,11,43-63,65,84-98,104,124-148,158",
+        "bytes": 1130638,
+        "sha256": "e2a1b38864802939903841bcc540836797e7064153d5f23d0271bfddcc4cba0a"
+      },
+      {
+        "name": "row-42",
+        "columns": "2,10,43-64,85-97,103-104,111-112,125-135,137-150,158",
+        "bytes": 1011428,
+        "sha256": "0b0106122545756ae0a4bf87158b5dc94144401aa7db6d13e3c0eb10fd4f0cbb"
+      },
+      {
+        "name": "row-43",
+        "columns": "17-18,44-64,73,85-97,103,105,112,126-139,141-147,149-151,158-159",
+        "bytes": 1146775,
+        "sha256": "5ed289c50e03085504ee1d5c98d05a0a037ec6f93a2182007e9ae6cb0fa32abb"
+      },
+      {
+        "name": "row-44",
+        "columns": "3,6,8-9,13,17-18,45-64,85-98,100-102,105,126,131-140,142-148,150-154,159",
+        "bytes": 1093245,
+        "sha256": "cf0cc0cbc9b2b7f0f32cda4700fe1fd21a95287fafb516e230bf1c2c46a8dda7"
+      },
+      {
+        "name": "row-45",
+        "columns": "1,3,6,12,45-63,85-102,123,137-140,142-143,147-148,151,153-155,158",
+        "bytes": 1120953,
+        "sha256": "e58132efeeb113966236501d52e3b4a2cbaa7db6db39487a72791f2be93b2919"
+      },
+      {
+        "name": "row-46",
+        "columns": "0-1,3-4,13-18,46-62,85-98,100-102,134-140,142-144,154",
+        "bytes": 1227680,
+        "sha256": "ef39780d79db0c3de8f449ade0f082965dbba9a6b0d4768d6c8fb8d2ec2ad736"
+      },
+      {
+        "name": "row-47",
+        "columns": "0,2,11-18,46-62,77,85-102,106,134-144,154,158-159",
+        "bytes": 1235498,
+        "sha256": "3ba80faeed7eddbb17351f04350324fc5f8022455420ef4285f217d26f8a66c4"
+      },
+      {
+        "name": "row-48",
+        "columns": "0,2,4,8-10,15-19,48-62,85-96,99-101,105,108,132-146,152-153,155,158-159",
+        "bytes": 1062769,
+        "sha256": "142e6ec537539c179e09f1444c46ac73bed151b2c18c24475975e694053b1913"
+      },
+      {
+        "name": "row-49",
+        "columns": "0-2,8-9,12,16-19,48-62,66,85-95,97,99-101,104-105,130-147,152-156",
+        "bytes": 960831,
+        "sha256": "c6c61f2b4d9740b6b11f06757fbef9dcefc1a14968ece6c7d0ee2e44d532c856"
+      },
+      {
+        "name": "row-50",
+        "columns": "12-14,19-20,22,48-61,86-95,99-101,130-148,154",
+        "bytes": 856783,
+        "sha256": "70765982359533e1a05d41ae945901ea7a64e95d248fc70ac40d9d184b407313"
+      },
+      {
+        "name": "row-51",
+        "columns": "22,44,48-58,86-95,99-100,130-148",
+        "bytes": 834210,
+        "sha256": "9f73127effbde221c34e441bf59e60fabe098342176d5e1393feb03a910ef0b9"
+      },
+      {
+        "name": "row-52",
+        "columns": "15,48-58,86-94,130-148,154",
+        "bytes": 862172,
+        "sha256": "9d5050091c6f419f0c80360362c0c68b0a772465470a6b8f0f4fa2925bf2a033"
+      },
+      {
+        "name": "row-53",
+        "columns": "0,48-57,87-93,131-148",
+        "bytes": 849531,
+        "sha256": "25527c4ffe36b55911ba5cee46989463ed244a43deb4e21a789f12f44a7b1bef"
+      },
+      {
+        "name": "row-54",
+        "columns": "44,48-57,87-93,131-147,150",
+        "bytes": 816858,
+        "sha256": "da723f24c9d9dfc65de42a91876ec5e8ccc97b669a8f44cc45376e95c2f7b100"
+      },
+      {
+        "name": "row-55",
+        "columns": "44,47-56,88-91,131-135,139-147,156-157",
+        "bytes": 530577,
+        "sha256": "a1ba733a99c5d04209bd441f906810fc0b46b480304743e94f82cd205727afb4"
+      },
+      {
+        "name": "row-56",
+        "columns": "47-54,74,114,140-146,157-159",
+        "bytes": 412497,
+        "sha256": "664d748018691ad3cc753b04cb1b53f8fea0f162c1980e88e325504e432dad50"
+      },
+      {
+        "name": "row-57",
+        "columns": "47-54,75,114,142-145,157-159",
+        "bytes": 280311,
+        "sha256": "f31686841de763a0dac8a38fb89fbe5087c95b43b1e18f1f3d55062111e5cc06"
+      },
+      {
+        "name": "row-58",
+        "columns": "47-52,144-145,155-158",
+        "bytes": 259656,
+        "sha256": "a201c6bdc01b978d0e0e631ef5ebc95bceb89b178ad4bb825a87a639cfa80498"
+      },
+      {
+        "name": "row-59",
+        "columns": "1,46-51,144-145,154-157",
+        "bytes": 226893,
+        "sha256": "0b3bb03f7e2b9f3bc6cac7df766b951d54a02acaa6d9b4d3514d27e92f1b7818"
+      },
+      {
+        "name": "row-60",
+        "columns": "46-50,96,102-103,153-156",
+        "bytes": 198301,
+        "sha256": "3dcd038cc152e2e36af22b65f33458ca468d35490d2d0a6324fb052fa705388e"
+      },
+      {
+        "name": "row-61",
+        "columns": "46-50,110-111,154",
+        "bytes": 168550,
+        "sha256": "64f8a0fcc45524dd0a6a8716123e48420487f006b47601c28d2eec20d7c40f7b"
+      },
+      {
+        "name": "row-62",
+        "columns": "46-49,52-54,110-111,153,159",
+        "bytes": 125007,
+        "sha256": "a0fbfc61c53ed6bb1f7654d453158489a1fa516d5ea503e83ba12bdb2616d8d1"
+      },
+      {
+        "name": "row-63",
+        "columns": "46-50,52-54,63,112,155",
+        "bytes": 123564,
+        "sha256": "27ba67c3a33e470bdaf107ae452184751c0f81c4d5767c95378add1a85b0049b"
+      },
+      {
+        "name": "row-64",
+        "columns": "47-51,63-64,150",
+        "bytes": 100553,
+        "sha256": "02f3fb99889a6943809d3ff9e9f0abafe6694304ce6ca061f82ec46e417b5c51"
+      },
+      {
+        "name": "row-65",
+        "columns": "67-68",
+        "bytes": 4047,
+        "sha256": "5b3dabf12043e7da4567c5d27ddc60ed9cbb90991665fb6af5525cc36563ab96"
+      },
+      {
+        "name": "row-66",
+        "columns": "59-60",
+        "bytes": 4432,
+        "sha256": "ecc08a2a432fd05108a990314024393555cf2f3e31989a6dcb33450ba0299351"
+      },
+      {
+        "name": "row-67",
+        "columns": "52-55,60",
+        "bytes": 12263,
+        "sha256": "22923a01f73437033c2638d85c09e84d195721ca6b0cfbd667f9bbb12bbfa46b"
+      }
+    ]
+  },
+  "heights": {
+    "name": "ETOPO 2022",
+    "version": "1, 60 arc-seconds, surface",
+    "address": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/",
+    "license": "CC0-1.0",
+    "licenseAddress": "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem:etopo_2022",
+    "files": []
   }
 }
