@@ -242,7 +242,7 @@ After each command, in the same undo step (`AfterCommand`):
 
 `hold` is measured against the height of the view, not in pixels, so that a 4K export looks as the screen does; and the element's box is the largest it gets, so culling and hits need not know the zoom.
 
-**Areas and lines** are ordinary shapes with pins; there is no element type for them. An area made from the data ("an area of Georgia") is a free shape with the points of the cut.
+**Areas and lines** are ordinary shapes with pins; there is no element type for them. An area made from the data ("an area of Georgia") is a free shape with the points of the editor's own data, so that it is whole also where the view cuts the country off. Two shape kinds are added later, each with `nodes` of one open run: `sweep`, a curved arrow for movements (`head`, `taper`), and `front`, a line with teeth on one side (`tooth`, `toothSize`, `toothGap`, `toothSide`).
 
 ### Why not the others
 
@@ -270,6 +270,8 @@ So **the targets hold without a new cache in the renderer** for the map the port
 - skips what is outside the view, and rings smaller than two pixels;
 - **fills small areas in batches of about 50 per path**: Chromium took 25 ms for Europe's 4 000 towns in one path and 2 ms in batches, and about 300 ms for every point of Europe;
 - turns provinces and minor roads on only where the map's scale has room for them (Natural Earth's `min_zoom`): all of them over the whole of Europe is past the target in Firefox.
+
+**Hits:** the pointer passes over the map as over any background. The tools that ask what is there (colour a country, follow a border, take a town) test bounding boxes first and then the polygon at full detail, one area at a time; not measured.
 
 While the view is being chosen, the editor projects the 1:110m data every frame (4–5 ms) and the 1:50m when the map rests (47–63 ms; both in Node).
 
