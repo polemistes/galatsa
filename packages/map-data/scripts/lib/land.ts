@@ -72,7 +72,10 @@ export interface Land {
   readonly arcs: readonly Arc[];
   /** Area ids, sorted; the number of an area is its place here. */
   readonly areas: readonly string[];
-  /** Province ids, sorted, and the area each lies in, or has most of its land in. */
+  /**
+   * Province ids, sorted, and the area each lies in: the country, for one that lies in
+   * several areas that are part of it.
+   */
   readonly provinces: readonly { readonly id: string; readonly area: number }[];
   /** What was changed to make the layers fit, for the log. */
   readonly notes: readonly string[];
@@ -198,7 +201,8 @@ export function divideLand(sources: LandSources): Land {
 
   // A province lies in the country that has the most of it; elsewhere it gives way. It
   // keeps what is part of that country unless the user chooses otherwise: Gujarat is
-  // whole although Pakistan claims Junagadh. Its own area is the one with most of it.
+  // whole although Pakistan claims Junagadh. It lies in a disputed area only when all of
+  // it does.
   const sizes = new Map<string, Map<string, number>>();
   faces.loops.forEach((loop, index) => {
     const area = areaIds[index];
@@ -220,9 +224,10 @@ export function divideLand(sources: LandSources): Land {
       const country = sources.partOf(area);
       countries.set(country, (countries.get(country) ?? 0) + size);
     }
-    const [country] = [...countries].sort((a, b) => b[1] - a[1])[0]!;
-    const inIt = [...per].filter(([area]) => sources.partOf(area) === country);
-    home.set(province, inIt.sort((a, b) => b[1] - a[1])[0]![0]);
+    const [country, whole] = [...countries].sort((a, b) => b[1] - a[1])[0]!;
+    // Splinters do not count.
+    const [area] = [...per].find(([, size]) => size > whole * 0.99) ?? [];
+    home.set(province, area ?? country);
     for (const [area, size] of per) {
       if (sources.partOf(area) !== country && size >= 1) {
         notes.push(

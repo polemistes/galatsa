@@ -56,8 +56,8 @@
     "sha256": "9e04ff729a304fad8f68f8a2988e8b945283dba98ebc658a3cb563cb19e65f30"
   },
   "names-50m.gmd": {
-    "bytes": 232878,
-    "sha256": "f89b9674d5cd5af22691474b8093d94df5018d78bdd7d77209cd70d063f684cb"
+    "bytes": 232877,
+    "sha256": "33ea7236081ffd75673ffc81f9d53f947853c0a6716fc50abcdcbf2f8091df06"
   },
   "places-10m.gmd": {
     "bytes": 100304,
@@ -72,12 +72,12 @@
     "sha256": "62a63bd713f1afd1e4471909b4514cb0b8b4a191e0c2530900badaf7cf8403a9"
   },
   "provinces-10m.gmd": {
-    "bytes": 3105212,
-    "sha256": "8c57000522130d84098a12e1644e25aedcf1ab48292a0b8210d8830814769af2"
+    "bytes": 3105218,
+    "sha256": "8cc056d549d6ddc530adf4a0d3caaae08aba83a450d723c0aee9c4684ce56060"
   },
   "provinces-50m.gmd": {
-    "bytes": 1164250,
-    "sha256": "74ba7488b572bc3251e61c1c62b332c4d909141b2a852307e781ddb3d8eb8c55"
+    "bytes": 1164251,
+    "sha256": "0582f5cd8c526333b349646fa9fce66922e3f80ddbb5efea3c5d7480a85dacf4"
   },
   "rail-10m.gmd": {
     "bytes": 3126465,
