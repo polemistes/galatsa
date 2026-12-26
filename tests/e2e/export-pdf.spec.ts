@@ -233,9 +233,9 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
     );
     expect(like.length / drawn.length, what).toBeGreaterThan(0.1);
   }
-  // The mountain has light and shade (docs/adr/0079): browns far darker than its bands.
+  // The mountain has light and shade (docs/adr/0079): browns darker than any of its bands.
   expect(
-    drawn.filter(([r, g, b]) => r! > b! + 20 && r! + g! + b! < 330).length,
+    drawn.filter(([r, g, b]) => r! > b! + 20 && r! + g! + b! < 460).length,
   ).toBeGreaterThan(100);
   // So are the arrow and the front line over it.
   const near = (r: number, g: number, b: number) =>

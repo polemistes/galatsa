@@ -95,7 +95,7 @@ jobs:
           /guides.spec.ts /recovery.spec.ts /language.spec.ts /shell.spec.ts
           /path-editing.spec.ts /routes.spec.ts /presentation.spec.ts /frame-styles.spec.ts
           /text-edit-more.spec.ts /guide.spec.ts /text-engines.spec.ts /standalone-player.spec.ts /export.spec.ts /library.spec.ts /export-images.spec.ts /export-html.spec.ts /export-pdf.spec.ts /file-size.spec.ts
-          /map-insert.spec.ts
+          /map-insert.spec.ts /map-terrain.spec.ts
           --project=chromium --project=editor-firefox --project=editor-webkit
 
       # The production build without a network, its manifest and a new
