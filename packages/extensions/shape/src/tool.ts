@@ -200,6 +200,7 @@ export function shapeTool(
     name: kind.kind,
     label: kind.label,
     ...(kind.description !== undefined ? { description: kind.description } : {}),
+    ...(kind.icon !== undefined ? { icon: kind.icon } : {}),
     ...(kind.shortcut !== undefined ? { shortcuts: [kind.shortcut] } : {}),
     quick: kind.quick ?? true,
     group: "shapes",

@@ -91,6 +91,8 @@ export const front = defineShapeKind({
   kind: "front",
   label: shapeLabel("kind.front"),
   description: shapeLabel("front.description"),
+  // "front" is the icon that brings elements to the front.
+  icon: "front-line",
   shortcut: "w",
   quick: false,
   closed: false,

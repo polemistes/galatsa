@@ -32,7 +32,7 @@ Adding a kind changes no framework file and no test. It takes one new file, one 
    - `closed`: true if the outline is an area that the fill colour fills. Open outlines (lines, brackets) are only stroked; their fill field is hidden.
    - `corners: true` if the corner rounding applies; the outline then gets `cornerRadius`, already limited to half the shorter side of the box.
    - `solid: true` if the whole shape is one area in the outline colour, drawn as marks: the line style's field is then hidden.
-   - `description` for the tool's tooltip, where a drag is not all there is to it.
+   - `description` for the tool's tooltip, where a drag is not all there is to it, and `icon` where the icon set has another icon under the kind's name.
    - `drawing: "none"` if the kind has no tool of the framework's (the free shape is drawn with the pen).
    - `drawing: "line"` if the tool should draw it from point to point (a line, an arrow): the box is then as long as the drag and 0 high, turned the drag's way, and the kind draws along the middle of its box, from (0, h/2) to (w, h/2), start to end. A line kind whose ends are elsewhere says where (`ends`, `kinds/ends.ts`). Otherwise the tool draws a box from corner to corner.
    - For a kind drawn along a line of points, take `kinds/sweep.ts` as the model: list `COURSE_NODES` and `END_PARAMS`, `drawing: "line"`, `ends: courseEnds(bow)`, and draw with `drawCourse`. It then has the drawing tool, fastened ends, the point tool, the handle that bends it, and keeps its points when the kind changes. `pointByPoint: true` lets its tool draw it with clicks too.

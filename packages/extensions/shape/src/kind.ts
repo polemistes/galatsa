@@ -167,6 +167,8 @@ export interface ShapeKind {
   readonly label: Label;
   /** How the drawing tool is used, for its tooltip, where a drag is not all there is to it. */
   readonly description?: Label;
+  /** The tool's icon in the program's icon set, where it is not the kind's name. */
+  readonly icon?: string;
   /** Key that picks the drawing tool. */
   readonly shortcut?: Shortcut;
   /** The drawing tool is offered in quick mode too (default true). */

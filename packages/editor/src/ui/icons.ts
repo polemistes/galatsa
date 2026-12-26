@@ -20,7 +20,7 @@ export const ICONS: { readonly [name: string]: string } = {
   elbow: "M3 5h8v14h8M16 16l3 3-3 3",
   // A bow with a wide head, and a line with teeth on one side (docs/adr/0076).
   sweep: "M4 19C4 11 8 8 14 8M14 4l6 4-6 4Z",
-  front: "M3 17h18M5 17l3-6 3 6M13 17l3-6 3 6",
+  "front-line": "M3 17h18M5 17l3-6 3 6M13 17l3-6 3 6",
   "speech-bubble": "M4 5h16v10h-9l-5 4v-4H4Z",
   bracket: "M10 4H6v16h4",
   "block-arrow": "M3 9h10V5l8 7-8 7v-4H3Z",
