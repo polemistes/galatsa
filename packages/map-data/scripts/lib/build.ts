@@ -5,7 +5,12 @@
 
 import { DATA_SET } from "../../src/format.ts";
 import { foldName } from "../../src/names.ts";
-import type { Placing, Recognition, Standing } from "../../src/standings.ts";
+import {
+  DEFAULT_RECOGNITION,
+  type Placing,
+  type Recognition,
+  type Standing,
+} from "../../src/standings.ts";
 import { AreaFinder, type Place, ViewBoxes } from "./finding.ts";
 import { joinBoxes } from "./boxes.ts";
 import { POLE, toSteps, wrap } from "./grid.ts";
@@ -58,7 +63,7 @@ export interface AreasFile {
     readonly id: string;
     readonly from: LandParts;
     readonly names: { nb: string; nn: string; en: string; source: string };
-    /** By the id of the set. One without an entry has the area as the UN has it. */
+    /** By the id of the set. For one without an entry, no source was found. */
     readonly placements: Readonly<Record<string, PlacementSource>>;
     readonly controlledBy: readonly string[];
     readonly claimedBy: readonly string[];
@@ -203,6 +208,13 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
   const parts = new Map<string, LandParts>();
   for (const { area, ...from } of areas.land) parts.set(area, from);
   for (const { id, from } of areas.disputed) parts.set(id, from);
+  const placedByDefault = new Map(
+    areas.disputed.map(({ id, placements }) => [id, placements[DEFAULT_RECOGNITION]!.as]),
+  );
+  const partOf = (area: string): string => {
+    const placing = placedByDefault.get(area);
+    return placing?.startsWith("of:") ? placing.slice(3) : area;
+  };
   const land = divideLand({
     countries,
     disputedAreas: await load("admin_0_disputed_areas"),
@@ -213,6 +225,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
     ],
     parts,
     provinceId,
+    partOf,
     borderKind: (one, other) =>
       areas.borders.lines.find(
         ({ between: [a, b] }) =>
@@ -254,10 +267,21 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
     const country = countryOf.get(id);
     return country && id.startsWith("c:") ? RANKS["c"]!(country) : DISPUTED_RANK;
   };
-  const tints = tintsOf(land, (id) => {
-    const country = countryOf.get(id);
-    return country ? (number(country, "mapcolor7") ?? 1) - 1 : 0;
-  });
+  const tints = tintsOf(
+    land,
+    (id) => {
+      const country = countryOf.get(id);
+      return country ? (number(country, "mapcolor7") ?? 1) - 1 : 0;
+    },
+    new Map(
+      areas.disputed.map(({ id, placements }) => [
+        id,
+        Object.values(placements).flatMap(({ as }) =>
+          as.startsWith("of:") ? [as.slice(3)] : [],
+        ),
+      ]),
+    ),
+  );
 
   // The layers
   const files = new Map<string, Uint8Array>();
@@ -318,6 +342,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
       rank: areaRank,
       tint: (id: string) => tints.get(id)!,
       provinceRank: (id: string) => RANKS["s"]!(provinceOf.get(id)!),
+      partOf,
       extra,
     };
     for (const file of landLayers(land, level, details)) write(file);
@@ -447,12 +472,14 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
     ),
   ]);
   const boxes = new ViewBoxes(land);
+  /** A country with what is part of it by the default set: Ukraine with Crimea. */
+  const wholeOf = (country: string): string[] =>
+    land.areas.filter((area) => partOf(area) === country);
   const entries: Named[] = [];
-  const ids: KnownId[] = areas.recognitions.map(({ id, names }) => ({
-    id,
-    name: names.en,
-    wikidata: "",
-  }));
+  const ids: KnownId[] = areas.recognitions
+    // The set of a single state has the state's own id, which is given out below.
+    .filter(({ id }) => !id.startsWith("c:"))
+    .map(({ id, names }) => ({ id, name: names.en, wikidata: "" }));
   for (const [id, features] of things) {
     const kind = id[0]!;
     const feature = features[0]!;
@@ -474,7 +501,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
       rank: Math.min(...features.map(RANKS[kind]!)),
       ...(kind === "p"
         ? { at: position(feature) }
-        : { box: kind === "c" ? boxes.ofArea(id) : boxes.of(features) }),
+        : { box: kind === "c" ? boxes.ofAreas(wholeOf(id)) : boxes.of(features) }),
       ...(inside === undefined ? {} : { in: inside }),
       ...(population === undefined ? {} : { population }),
     });
@@ -488,7 +515,12 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
   });
   for (const { id, names } of areas.disputed) {
     ids.push({ id, name: names.en, wikidata: "" });
-    entries.push({ id, names: plain(names), rank: DISPUTED_RANK, box: boxes.ofArea(id) });
+    entries.push({
+      id,
+      names: plain(names),
+      rank: DISPUTED_RANK,
+      box: boxes.ofAreas([id]),
+    });
   }
   for (const country of ownNames.landless) {
     const its = areas.disputed.filter((area) => area.country === country.id);
@@ -503,7 +535,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
       id: country.id,
       names: { ...plain(country), others },
       rank: DISPUTED_RANK,
-      box: joinBoxes(its.map((area) => boxes.ofArea(area.id))),
+      box: joinBoxes(its.map((area) => boxes.ofAreas([area.id]))),
     });
   }
 
@@ -627,12 +659,15 @@ function position(place: Feature): Place {
 
 /**
  * A number per area that no neighbour shares, for maps with a colour per country. A
- * disputed area can be shown as part of a neighbour, so the countries on both sides of
- * one count as neighbours. Natural Earth's own numbers are kept where they do.
+ * disputed area can be shown as part of a neighbour, or of a country far away that a
+ * set of borders gives it to, so all those count as neighbours of what lies round it.
+ * Natural Earth's own numbers are kept where they do.
  */
 export function tintsOf(
   land: Land,
   wanted: (area: string) => number,
+  /** By disputed area, the countries that sets of borders make it part of. */
+  owners: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Map<string, number> {
   const neighbours = land.areas.map(() => new Set<number>());
   for (const arc of land.arcs) {
@@ -642,11 +677,24 @@ export function tintsOf(
     neighbours[a]!.add(b);
     neighbours[b]!.add(a);
   }
+  // What each area can be shown as, and then which of those can lie side by side.
+  const possible = land.areas.map((id, index) => [
+    index,
+    ...(owners.get(id) ?? [])
+      .map((owner) => land.areas.indexOf(owner))
+      // A country with nothing but disputed areas has no colour of its own.
+      .filter((owner) => owner !== -1),
+  ]);
+  const beside = neighbours.map((others) => [...others]);
+  const meet = (a: number, b: number): void => {
+    if (a === b) return;
+    neighbours[a]!.add(b);
+    neighbours[b]!.add(a);
+  };
   for (const [index, id] of land.areas.entries()) {
     if (!id.startsWith("d:")) continue;
-    for (const a of neighbours[index]!) {
-      for (const b of neighbours[index]!) if (a !== b) neighbours[a]!.add(b);
-    }
+    const round = [...possible[index]!, ...beside[index]!.flatMap((a) => possible[a]!)];
+    for (const a of round) for (const b of round) meet(a, b);
   }
   const tints: number[] = [];
   // Those with most neighbours first: they have the least choice.

@@ -4,6 +4,14 @@ import { describe, expect, it } from "vitest";
 import { boxOf, joinBoxes } from "./boxes.ts";
 import { mainBox } from "./finding.ts";
 import { Points, POLE, STEPS } from "./grid.ts";
+import {
+  areaOfLabel,
+  divideLand,
+  type Land,
+  type LandParts,
+  provinceOfLabel,
+} from "./land.ts";
+import type { Feature } from "./natural-earth.ts";
 import { NONE, overlay, type SourceArea } from "./overlay.ts";
 import { keepStraight } from "./shapes.ts";
 import { thin } from "./thin.ts";
@@ -112,6 +120,83 @@ describe("the overlay", () => {
     expect(points.dx(line[0]!, line[1]!)).toBeGreaterThan(0);
     expect(line.every((point) => points.ys[point] === -POLE + 5000)).toBe(true);
     expect(boxOf(points, line)).toEqual([-HALF, -POLE, STEPS, 5000]);
+  });
+});
+
+describe("an area cut out of a country by lines of our own", () => {
+  /** A rectangle of Natural Earth's, in degrees. */
+  const feature = (
+    properties: Record<string, string>,
+    [west, south, east, north]: readonly [number, number, number, number],
+  ): Feature => ({
+    properties,
+    type: "Polygon",
+    coordinates: [
+      [
+        [west, south],
+        [west, north],
+        [east, north],
+        [east, south],
+        [west, south],
+      ],
+    ],
+  });
+  // Two countries side by side, and one province over the whole of the first.
+  const land = (cut: LandParts["cut"], partOf: (area: string) => string = (id) => id) =>
+    divideLand({
+      countries: [
+        feature({ adm0_a3: "AAA", iso_a3_eh: "AAA" }, [0, 0, 10, 10]),
+        feature({ adm0_a3: "BBB", iso_a3_eh: "BBB" }, [10, 0, 20, 10]),
+      ],
+      disputedAreas: [],
+      provinces: [feature({ adm1_code: "P", adm0_a3: "AAA" }, [0, 0, 10, 10])],
+      boundaryLines: [],
+      borderKind: () => undefined,
+      parts: new Map([["d:x", { ...(cut ? { cut } : {}) }]]),
+      provinceId: () => "s:p",
+      partOf,
+    });
+  const boxesIn = ({ points, arcs, areas }: Land): Record<string, number[]> =>
+    Object.fromEntries(
+      [...polygonsOf(points, arcs, areaOfLabel)].map(([area, polygons]) => [
+        areas[area]!,
+        joinBoxes(polygons.map(([outer]) => boxOf(points, ringPoints(arcs, outer!)))).map(
+          (steps) => Math.round((steps * 360) / STEPS),
+        ),
+      ]),
+    );
+
+  it("takes only that country's land: no sea, and nothing of a neighbour's", () => {
+    const boxes = boxesIn(land({ country: "c:AAA", boxes: [[5, -20, 15, 30]] }));
+    expect(boxes).toEqual({
+      "c:AAA": [0, 0, 5, 10],
+      "c:BBB": [10, 0, 10, 10],
+      "d:x": [5, 0, 5, 10],
+    });
+    const outline: [number, number][] = [
+      [-5, 5],
+      [30, 5],
+      [30, 30],
+      [-5, 30],
+    ];
+    const other = boxesIn(land({ country: "c:BBB", outline }));
+    expect(other["d:x"]).toEqual([10, 5, 10, 5]);
+    expect(other["c:AAA"]).toEqual([0, 0, 10, 10]);
+  });
+
+  it("leaves a province whole when it is all in one country by default", () => {
+    const cut = { country: "c:AAA", boxes: [[8, 0, 10, 10]] as const };
+    const provinces = (divided: Land): number => {
+      const { points, arcs } = divided;
+      const [[outer]] = polygonsOf(points, arcs, provinceOfLabel).get(0)! as [number[][]];
+      return Math.round((boxOf(points, ringPoints(arcs, outer!))[2] * 360) / STEPS);
+    };
+    expect(provinces(land(cut, () => "c:AAA"))).toBe(10);
+    expect(provinces(land(cut))).toBe(8);
+  });
+
+  it("stops when there is no land inside its lines", () => {
+    expect(() => land({ country: "c:AAA", boxes: [[40, 0, 50, 10]] })).toThrow("d:x");
   });
 });
 

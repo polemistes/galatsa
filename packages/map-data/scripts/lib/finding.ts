@@ -6,7 +6,14 @@ import { type Box, boxOf, joinBoxes } from "./boxes.ts";
 import { Points, STEPS, toSteps, wrap } from "./grid.ts";
 import { areaOfLabel, type Land } from "./land.ts";
 import type { Feature } from "./natural-earth.ts";
-import { insideRing, type PolygonRefs, polygonsOf, ringPoints } from "./topology.ts";
+import { squareKilometres } from "./thin.ts";
+import {
+  insideRing,
+  type PolygonRefs,
+  polygonsOf,
+  ringMeasure,
+  ringPoints,
+} from "./topology.ts";
 
 /** A place in steps. */
 export type Place = readonly [x: number, y: number];
@@ -70,12 +77,21 @@ export class ViewBoxes {
     this.#polygons = polygonsOf(land.points, land.arcs, areaOfLabel);
   }
 
-  /** The main part of a country: France in Europe, Norway without Svalbard. */
-  ofArea(id: string): Box {
+  /**
+   * The main part of a country, given with the disputed areas that belong to it: France
+   * in Europe, Norway without Svalbard, Ukraine with Crimea.
+   */
+  ofAreas(ids: readonly string[]): Box {
     const { points, arcs, areas } = this.#land;
-    const polygons = this.#polygons.get(areas.indexOf(id));
-    if (!polygons) throw new Error(`${id} has no land.`);
-    return mainBox(polygons.map(([outer]) => boxOf(points, ringPoints(arcs, outer!))));
+    const rings = ids.flatMap((id) => {
+      const polygons = this.#polygons.get(areas.indexOf(id));
+      if (!polygons) throw new Error(`${id} has no land.`);
+      return polygons.map(([outer]) => {
+        const ring = ringPoints(arcs, outer!);
+        return { box: boxOf(points, ring), size: landSize(points, ring) };
+      });
+    });
+    return mainBox(rings.sort((a, b) => b.size - a.size).map(({ box }) => box));
   }
 
   /** The whole of something that comes in one or more pieces. */
@@ -95,6 +111,13 @@ export class ViewBoxes {
     for (const feature of features) walk(feature.coordinates as unknown[]);
     return joinBoxes(boxes);
   }
+}
+
+/** Square kilometres, nearly; without end for what goes round the globe. */
+function landSize(points: Points, ring: readonly number[]): number {
+  const { area, round } = ringMeasure(points, ring);
+  const [, bottom, , height] = boxOf(points, ring);
+  return round ? Infinity : squareKilometres(area, bottom + height / 2);
 }
 
 /** The box round the first piece and those near it, and those near them. */

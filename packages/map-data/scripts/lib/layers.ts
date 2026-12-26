@@ -88,6 +88,8 @@ export interface LandDetails {
   readonly rank: (area: string) => number;
   readonly tint: (area: string) => number;
   readonly provinceRank: (province: string) => number;
+  /** The country an area is part of unless the user chooses otherwise, or itself. */
+  readonly partOf: (area: string) => string;
   readonly extra: Readonly<Record<string, unknown>>;
 }
 
@@ -176,7 +178,13 @@ export function landLayers(land: Land, level: Level, details: LandDetails): Draf
   };
   for (const [index, arc] of arcs.entries()) {
     // Lines between provinces of one country: the others are borders or coast already.
-    if (areaOfLabel(arc.left) !== areaOfLabel(arc.right)) continue;
+    // The one between Donetsk and Luhansk is both, for who has them otherwise.
+    if (arc.left < 0 || arc.right < 0) continue;
+    if (provinceOfLabel(arc.left) === provinceOfLabel(arc.right)) continue;
+    const [left, right] = [arc.left, arc.right].map((label) =>
+      details.partOf(land.areas[areaOfLabel(label)]!),
+    );
+    if (left !== right) continue;
     provinceItems.push({
       class: "province-border",
       rank: 0,
