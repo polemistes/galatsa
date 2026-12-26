@@ -387,9 +387,6 @@ importers:
       '@galatsa/extension-api':
         specifier: workspace:*
         version: link:../packages/extension-api
-      '@galatsa/extension-map':
-        specifier: workspace:*
-        version: link:../packages/extensions/map
       '@galatsa/format':
         specifier: workspace:*
         version: link:../packages/format

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The map measurement page (bench/map.html): one of the test maps, made in the
+// The map measurement page (map.html), of the development server only: one of the test maps, made in the
 // page as the program makes it, drawn by the real renderer, and how long a frame
 // takes while the camera flies over it. docs/adr/0073-the-map-element.md says
 // what it is held to; tests/e2e/bench-map.spec.ts measures it, and
@@ -24,7 +24,7 @@ import {
   type MapView,
 } from "@galatsa/extension-map/view";
 import { CanvasRenderer, sceneFromSnapshot } from "@galatsa/renderer";
-import { frameStats, type FrameStats } from "./stats.ts";
+import { frameStats, type FrameStats } from "@galatsa/bench";
 
 const near = (longitude: number, latitude: number, kilometres: number): MapView => ({
   ...WORLD_VIEW,

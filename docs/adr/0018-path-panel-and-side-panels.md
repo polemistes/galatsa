@@ -28,6 +28,9 @@ The toolbar stays across the top. Under it, the **start column** (the left in a 
 
 - `"start"`: in the start column, shown while open and folded while closed.
 - `"end"`: in the end column under the properties, shown whenever `visible` holds, like the properties themselves, without being opened.
+
+Since 2.5, a panel with `location: "floating"` stands over the canvas while it is visible ([0074](0074-inserting-a-map.md)).
+
 - none: in the end column while open, as before (the frame's rename panel).
 
 Additive. The panels re-read what they show on every change of the editor except the camera and the cursor, and on every update of the document: a pan no longer draws them again.
