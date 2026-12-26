@@ -19,10 +19,13 @@ import {
 
 /** The data key of a free shape's points. */
 export const NODES_KEY = "nodes";
+/** The form of `nodes`, which the kinds drawn along a line of points share (kinds/course.ts). */
+export const NODES_FORM = "nodes";
 
 const NODES: DataParam = {
   type: "data",
   key: NODES_KEY,
+  form: NODES_FORM,
   label: shapeLabel("param.nodes"),
   default: nodesJson(BOX_NODES),
   read: readNodes,

@@ -9,14 +9,22 @@
 
 import type { ElementData, Json } from "@galatsa/core";
 import { recorded } from "./draw.ts";
-import { fillsOf, strokeEndsOf, type StrokeEnds } from "./kind.ts";
+import {
+  fillsOf,
+  strokeEndsOf,
+  type ShapeKind,
+  type ShapeParam,
+  type StrokeEnds,
+} from "./kind.ts";
+import { courseRun } from "./kinds/course.ts";
 import { NODES_KEY } from "./kinds/path.ts";
-import { readShape, type KindTable } from "./model.ts";
+import { allowsParam, readShape, type KindTable } from "./model.ts";
 import {
   allowsNodes,
   fitNodes,
   nodesFromOps,
   nodesJson,
+  nodesToLocal,
   readNodes,
   type NodeBox,
   type PathNodes,
@@ -107,25 +115,38 @@ export function toPathRewrite(
   return { writes: writes as ElementData, removed, box: fitted.box };
 }
 
+/** The parameter that holds a kind's points: a free shape's and a course's; undefined for other kinds. */
+export function nodesParam(kind: ShapeKind | undefined): ShapeParam | undefined {
+  return kind?.params?.find((param) => param.key === NODES_KEY);
+}
+
 /**
- * True if this version can rewrite a free shape's points without losing any
+ * True if this version can rewrite a shape's points without losing any
  * of them: none are stored (the default) or they are of the form it writes
  * itself. Points a later version wrote with more (a role it does not know,
  * keys of its own, more than MAX_POINTS) are drawn as far as they are
  * understood, but not changed here, so that nothing of them is lost.
  */
-export function nodesEditable(data: ElementData): boolean {
+export function nodesEditable(data: ElementData, kind: ShapeKind | undefined): boolean {
+  const param = nodesParam(kind);
+  if (param === undefined) return false;
   const stored = data[NODES_KEY];
-  return stored === undefined || allowsNodes(stored);
+  return stored === undefined || allowsParam(param, stored);
 }
 
 /**
- * The change that gives a free shape in `box` the points `local`, in the
+ * The change that gives a shape of `kind` in `box` the points `local`, in the
  * box's local units: the points as fractions of the box fitted to them.
- * Undefined if they are not points this version writes (too many, not
- * finite, none at all).
+ * Undefined if they are not points this version writes in that kind (too
+ * many, not finite, none at all; for a course, more than one open run).
  */
-export function nodesRewrite(local: PathNodes, box: NodeBox): ShapeRewrite | undefined {
+export function nodesRewrite(
+  local: PathNodes,
+  box: NodeBox,
+  kind: ShapeKind,
+): ShapeRewrite | undefined {
+  const param = nodesParam(kind);
+  if (param === undefined) return undefined;
   const read = readNodes(local);
   if (read === undefined || read.length !== local.length) return undefined;
   if (read.some((run, i) => run.points.length !== local[i]!.points.length))
@@ -136,6 +157,23 @@ export function nodesRewrite(local: PathNodes, box: NodeBox): ShapeRewrite | und
   const fitted = fitNodes(runs, box);
   if (fitted === null) return undefined;
   const nodes = nodesJson(fitted.nodes);
-  if (!allowsNodes(nodes)) return undefined;
+  if (!allowsParam(param, nodes)) return undefined;
   return { writes: { [NODES_KEY]: nodes } as ElementData, removed: [], box: fitted.box };
+}
+
+/**
+ * The points and the box a shape with points in `box` gets when it becomes a
+ * course `to` (a drawn line made a front, a curved arrow made one): its first
+ * line, where it is, open. Undefined for a shape without points of its own.
+ */
+export function courseRewrite(
+  from: ShapeKind,
+  data: ElementData,
+  nodes: PathNodes,
+  box: NodeBox,
+  to: ShapeKind,
+): ShapeRewrite | undefined {
+  if (!nodesEditable(data, from)) return undefined;
+  const run = courseRun(nodesToLocal(nodes, box.w, box.h));
+  return run && nodesRewrite([run], box, to);
 }

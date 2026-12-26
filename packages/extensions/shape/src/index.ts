@@ -31,14 +31,24 @@ import {
   type FieldDefinition,
 } from "@galatsa/extension-api/editing";
 import { STROKE_DASHES } from "@galatsa/extension-api";
-import { nodesEditable, nodesRewrite, PATH_KIND, toPathRewrite } from "./convert.ts";
+import {
+  courseRewrite,
+  nodesEditable,
+  nodesParam,
+  nodesRewrite,
+  PATH_KIND,
+  toPathRewrite,
+} from "./convert.ts";
 import { fillsOf, shapeLabel, type ShapeKind, type ShapeParam } from "./kind.ts";
+import { isCourse } from "./kinds/course.ts";
+import { TOOTH_SIDE_KEY } from "./kinds/front.ts";
 import { SHAPE_KINDS } from "./kinds/index.ts";
 import { NODES_KEY } from "./kinds/path.ts";
 import { nodesToLocal, type NodeBox, type PathNodes } from "./nodes.ts";
-import { penTool, PEN_TOOL_NAME } from "./pen-tool.ts";
+import { penTool, PEN_TOOL_NAME, pointByPointTool } from "./pen-tool.ts";
 import { pointTool, POINT_TOOL_NAME } from "./point-tool.ts";
 import {
+  allowsParam,
   isValidValue,
   newShapeData,
   normalizeValue,
@@ -95,10 +105,13 @@ export const SHAPE_SET = `${SHAPE_EXTENSION}/set-style`;
 /** Makes shapes free shapes (`{ ids }`), keeping each element and where it is (docs/adr/0053). */
 export const SHAPE_TO_PATH = `${SHAPE_EXTENSION}/to-path`;
 /**
- * Gives a free shape new points (`{ id, nodes }`, the points in the local
- * units of its box now) and fits its box to them, as one undo step.
+ * Gives a free shape, a curved arrow or a front line new points
+ * (`{ id, nodes }`, the points in the local units of its box now) and fits
+ * its box to them, as one undo step.
  */
 export const SHAPE_SET_NODES = `${SHAPE_EXTENSION}/set-nodes`;
+/** Puts the teeth of front lines on the other side (`{ ids }`, docs/adr/0076). */
+export const SHAPE_SWITCH_SIDE = `${SHAPE_EXTENSION}/switch-side`;
 /** Closes every open run of free shapes (`{ ids }`). */
 export const SHAPE_CLOSE_PATH = `${SHAPE_EXTENSION}/close-path`;
 /** Opens every closed run of free shapes (`{ ids }`). */
@@ -163,9 +176,10 @@ function readInsertArgs(
   }
   if (params !== undefined && !isRecord(params)) return undefined;
   const own = table.kinds.get(kind)!.params ?? [];
-  for (const [key, value] of Object.entries(params ?? {}))
-    if (!own.some((p) => p.key === key) || !isValidValue(table, key, value))
-      return undefined;
+  for (const [key, value] of Object.entries(params ?? {})) {
+    const param = own.find((p) => p.key === key);
+    if (param === undefined || !allowsParam(param, value)) return undefined;
+  }
   return {
     kind,
     x,
@@ -242,6 +256,12 @@ function allEditableShapes(
     // An id that is not an element.
     return false;
   }
+}
+
+/** The side a front line's teeth are on (1 or -1); undefined for a shape without teeth. */
+function teethSide(model: ShapeModel): number | undefined {
+  const side = model.params[TOOTH_SIDE_KEY];
+  return typeof side === "number" && model.params["tooth"] !== "none" ? side : undefined;
 }
 
 /** The document as resolved now. */
@@ -334,9 +354,10 @@ function readsCleanly(table: KindTable, data: ElementData, writes: ElementData):
 
 /**
  * The box a shape gets when its kind changes, keeping its centre and
- * rotation: a kind drawn as a line gets a box 0 high; a box 0 high (a line)
- * that becomes a kind drawn as a box gets a square as wide as the line.
- * Undefined when the box stays as it is.
+ * rotation: a kind drawn as a line gets a box 0 high, but one drawn along
+ * points fills the box; a box 0 high or 0 wide (a line) that becomes a kind
+ * drawn as a box gets a square as long as the line. Undefined when the box
+ * stays as it is.
  */
 function boxFor(
   r: Resolver,
@@ -346,12 +367,13 @@ function boxFor(
   const size = r.get(id)?.size;
   if (size === undefined) return undefined;
   const { w, h } = size;
+  const at = r.localPosition(id);
   let next: number;
-  if (to.drawing === "line") next = 0;
+  if (to.drawing === "line" && !isCourse(to)) next = 0;
   else if (h === 0) next = w;
+  else if (w === 0) return { x: at.x - h / 2, y: at.y, w: h, h };
   else return undefined;
   if (next === h) return undefined;
-  const at = r.localPosition(id);
   return { x: at.x, y: at.y + (h - next) / 2, w, h: next };
 }
 
@@ -429,6 +451,8 @@ function shapeFields(table: KindTable): FieldDefinition<ShapeModel>[] {
     {
       key: "strokeDash",
       label: shapeLabel("stroke-dash"),
+      // A shape that is one area in the outline's colour has no line to dash.
+      applies: (m) => kindOf(m)?.solid !== true,
       control: {
         kind: "select",
         options: STROKE_DASHES.map((dash) => ({
@@ -500,11 +524,12 @@ export function createShapeExtension(
   const editing = defineElementEditing(parts.view, {
     properties: shapeFields(table),
     references: fastenedIds,
-    handles: endHandles(table, SHAPE_MOVE_END),
+    handles: endHandles(table, { moveEnd: SHAPE_MOVE_END, setNodes: SHAPE_SET_NODES }),
     ...(free
       ? {
-          actions: [SHAPE_TO_PATH, SHAPE_CLOSE_PATH, SHAPE_OPEN_PATH],
-          openTool: (m: ShapeModel) => (m.kind === PATH_KIND ? SHAPE_POINT_TOOL : null),
+          actions: [SHAPE_SWITCH_SIDE, SHAPE_TO_PATH, SHAPE_CLOSE_PATH, SHAPE_OPEN_PATH],
+          openTool: (m: ShapeModel) =>
+            nodesParam(table.kinds.get(m.kind)) !== undefined ? SHAPE_POINT_TOOL : null,
         }
       : {}),
   });
@@ -634,6 +659,40 @@ export function createShapeExtension(
   };
 
   /**
+   * A shape with points of its own (a line drawn with the pen, a curved
+   * arrow) that becomes a kind drawn along points keeps its line and where it
+   * is. Undefined for other changes of kind.
+   */
+  const toCourse = (
+    r: Resolver,
+    id: ElementId,
+    data: ElementData,
+    to: ShapeKind,
+  ): Step | undefined => {
+    const model = readShape(table, data, () => {});
+    const from = table.kinds.get(model.kind);
+    const box = boxOf(r, id);
+    if (from === undefined || from === to || !isCourse(to) || box === undefined)
+      return undefined;
+    if (nodesParam(from) === undefined) return undefined;
+    const points = courseRewrite(
+      from,
+      data,
+      model.params[NODES_KEY] as PathNodes,
+      box,
+      to,
+    );
+    const planned = writesFor(table, data, { ids: [id], key: "kind", value: to.kind });
+    if (points === undefined || planned === undefined) return undefined;
+    return {
+      ...planned,
+      id,
+      writes: { ...planned.writes, ...points.writes },
+      box: points.box,
+    };
+  };
+
+  /**
    * What a change does to each shape, checked as a whole: every shape may be
    * changed, the value is one this version writes, and each shape's data
    * with the change reads cleanly (as `updateElementData` will check).
@@ -658,6 +717,14 @@ export function createShapeExtension(
           return undefined;
         steps.push({ id, ...rewrite });
         continue;
+      }
+      if (change.key === "kind") {
+        const course = toCourse(r, id, data, table.kinds.get(change.value as string)!);
+        if (course !== undefined) {
+          if (!readsCleanly(table, data, course.writes)) return undefined;
+          steps.push(course);
+          continue;
+        }
       }
       const planned = writesFor(table, data, change);
       if (planned === undefined || !readsCleanly(table, data, planned.writes))
@@ -694,19 +761,25 @@ export function createShapeExtension(
     },
   });
 
-  /** The shapes among `ids` that are free shapes the user may change, with their data and box; undefined if any is not. */
-  const freeShapes = (ctx: CommandContext, ids: readonly ElementId[]) => {
+  /** The shapes among `ids` that have points the user may change, with their data and box; undefined if any has none. */
+  const shapesWithPoints = (ctx: CommandContext, ids: readonly ElementId[]) => {
     const r = resolve(ctx);
     if (!allEditableShapes(ctx, r, ids)) return undefined;
-    const out: { id: ElementId; data: ElementData; box: NodeBox; nodes: PathNodes }[] =
-      [];
+    const out: {
+      id: ElementId;
+      kind: ShapeKind;
+      data: ElementData;
+      box: NodeBox;
+      nodes: PathNodes;
+    }[] = [];
     for (const id of ids) {
       const data = readData(ctx, id);
       const model = readShape(table, data, () => {});
       const box = boxOf(r, id);
-      if (model.kind !== PATH_KIND || box === undefined || !nodesEditable(data))
+      const kind = table.kinds.get(model.kind);
+      if (kind === undefined || box === undefined || !nodesEditable(data, kind))
         return undefined;
-      out.push({ id, data, box, nodes: model.params[NODES_KEY] as PathNodes });
+      out.push({ id, kind, data, box, nodes: model.params[NODES_KEY] as PathNodes });
     }
     return out;
   };
@@ -762,9 +835,9 @@ export function createShapeExtension(
   const planNodes = (ctx: CommandContext, args: unknown): Step | undefined => {
     const a = readNodesArgs(args);
     if (a === undefined) return undefined;
-    const [shape] = freeShapes(ctx, [a.id]) ?? [];
+    const [shape] = shapesWithPoints(ctx, [a.id]) ?? [];
     if (shape === undefined) return undefined;
-    const rewrite = nodesRewrite(a.nodes, shape.box);
+    const rewrite = nodesRewrite(a.nodes, shape.box, shape.kind);
     if (rewrite === undefined || !readsCleanly(table, shape.data, rewrite.writes))
       return undefined;
     return { id: a.id, ...rewrite };
@@ -774,12 +847,43 @@ export function createShapeExtension(
     name: "set-nodes",
     label: shapeLabel("set-nodes"),
     undoLabel: shapeLabel("set-nodes.step"),
-    quick: false,
+    // In quick mode too: the handle that bends a curved arrow runs it.
+    quick: true,
     enabled: (ctx, args) => planNodes(ctx, args) !== undefined,
     execute(ctx, args) {
       const step = planNodes(ctx, args);
       if (step === undefined) throw new Error("Invalid points");
       apply(ctx, step);
+    },
+  });
+
+  /** The front lines among `ids` with teeth, and the side to put them on; undefined if any is not one. */
+  const planSwitch = (ctx: CommandContext, args: unknown): Step[] | undefined => {
+    const ids = readIds(args);
+    if (ids === undefined) return undefined;
+    const r = resolve(ctx);
+    if (!allEditableShapes(ctx, r, ids)) return undefined;
+    const steps: Step[] = [];
+    for (const id of ids) {
+      const side = teethSide(readShape(table, readData(ctx, id), () => {}));
+      if (side === undefined) return undefined;
+      steps.push({ id, writes: { [TOOTH_SIDE_KEY]: -side }, removed: [] });
+    }
+    return steps.length > 0 ? steps : undefined;
+  };
+
+  const switchSide = defineCommand<unknown, void>({
+    name: "switch-side",
+    label: shapeLabel("switch-side"),
+    description: shapeLabel("switch-side.description"),
+    undoLabel: shapeLabel("switch-side.step"),
+    quick: false,
+    visible: (ctx) => selectedModels(ctx).some((m) => teethSide(m) !== undefined),
+    enabled: (ctx, args) => planSwitch(ctx, args) !== undefined,
+    execute(ctx, args) {
+      const steps = planSwitch(ctx, args);
+      if (steps === undefined) throw new Error("No teeth to switch");
+      for (const step of steps) updateElementData(ctx, step.id, step.writes);
     },
   });
 
@@ -792,15 +896,17 @@ export function createShapeExtension(
       );
     const planClosing = (ctx: CommandContext, args: unknown): Step[] | undefined => {
       const ids = readIds(args);
-      const shapes = ids && freeShapes(ctx, ids);
-      if (shapes === undefined) return undefined;
+      const shapes = ids && shapesWithPoints(ctx, ids);
+      // Only a free shape can be closed: a course goes from an end to another.
+      if (shapes === undefined || shapes.some((s) => s.kind.kind !== PATH_KIND))
+        return undefined;
       const steps: Step[] = [];
       for (const shape of shapes) {
         if (!wants(shape.nodes)) continue;
         const local = nodesToLocal(shape.nodes, shape.box.w, shape.box.h).map((run) =>
           run.role === "mark" || run.points.length < 2 ? run : { ...run, closed },
         );
-        const rewrite = nodesRewrite(local, shape.box);
+        const rewrite = nodesRewrite(local, shape.box, shape.kind);
         if (rewrite === undefined || !readsCleanly(table, shape.data, rewrite.writes))
           return undefined;
         steps.push({ id: shape.id, ...rewrite });
@@ -830,7 +936,16 @@ export function createShapeExtension(
     contributes: {
       elementTypes: [editing],
       commands: free
-        ? [insert, set, moveEnd, toPath, setNodes, closing(true), closing(false)]
+        ? [
+            insert,
+            set,
+            moveEnd,
+            switchSide,
+            toPath,
+            setNodes,
+            closing(true),
+            closing(false),
+          ]
         : [insert, set, moveEnd],
       afterCommands: [
         {
@@ -841,7 +956,14 @@ export function createShapeExtension(
       tools: [
         ...kinds
           .filter((kind) => kind.drawing !== "none")
-          .map((kind) => shapeTool(table, SHAPE_TYPE, kind, SHAPE_INSERT)),
+          .map((kind) =>
+            (kind.pointByPoint === true ? pointByPointTool : shapeTool)(
+              table,
+              SHAPE_TYPE,
+              kind,
+              SHAPE_INSERT,
+            ),
+          ),
         ...(free
           ? [
               penTool(table, SHAPE_TYPE, SHAPE_INSERT),

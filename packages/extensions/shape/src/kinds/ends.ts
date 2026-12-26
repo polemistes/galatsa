@@ -122,10 +122,33 @@ export interface KindEnds {
   at(w: number, h: number, params: Readonly<Record<string, ParamValue>>): [Point, Point];
   /**
    * The box (top-left corner of the unturned box, size), rotation and
-   * parameter writes that put the ends at `a` and `b`; `now` is the
-   * element's rotation and height before (the tool gives 0 and 0).
+   * parameter writes that put the ends at `a` and `b`; `now` is how it
+   * is before.
    */
-  place(a: Point, b: Point, now: { readonly rot: number; readonly h: number }): EndsPlace;
+  place(a: Point, b: Point, now: EndsNow): EndsPlace;
+}
+
+/** What a line is like before its ends are put somewhere else. */
+export interface EndsNow {
+  /** The element's rotation and height (0 and 0 for a new line). */
+  readonly rot: number;
+  readonly h: number;
+  /** The line itself, for a kind whose form follows its ends; none for a new line. */
+  readonly line?: {
+    readonly box: LineBox;
+    readonly params: Readonly<Record<string, ParamValue>>;
+  };
+  /** For a new line that bends: to the other side than usual. */
+  readonly flip?: boolean;
+}
+
+/** A line's box in its parent's space: top-left corner of the unturned box, size, rotation. */
+export interface LineBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly rot: number;
 }
 
 export interface EndsPlace {
@@ -166,16 +189,7 @@ export const STRAIGHT_ENDS: KindEnds = {
 };
 
 /** A point of the local box (w, h) in the parent's space, for a box at (x, y) turned by `rot`. */
-export function boxToParent(
-  box: {
-    readonly x: number;
-    readonly y: number;
-    readonly w: number;
-    readonly h: number;
-    readonly rot: number;
-  },
-  p: Point,
-): Point {
+export function boxToParent(box: LineBox, p: Point): Point {
   const cx = box.w / 2;
   const cy = box.h / 2;
   const c = Math.cos(box.rot);
@@ -186,16 +200,7 @@ export function boxToParent(
 }
 
 /** The inverse of boxToParent. */
-export function parentToBox(
-  box: {
-    readonly x: number;
-    readonly y: number;
-    readonly w: number;
-    readonly h: number;
-    readonly rot: number;
-  },
-  p: Point,
-): Point {
+export function parentToBox(box: LineBox, p: Point): Point {
   const cx = box.w / 2;
   const cy = box.h / 2;
   const c = Math.cos(box.rot);

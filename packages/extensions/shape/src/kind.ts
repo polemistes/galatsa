@@ -80,13 +80,20 @@ export interface DataParam {
   readonly key: string;
   readonly label: Label;
   readonly quick?: boolean;
+  /**
+   * The name of the value's form, for a key that kinds share with parameters
+   * of their own: the same form and meaning (a run of points, in fractions of
+   * the box), but another default, and stricter about what is written (one
+   * open run). Parameters without it share a key only by being the same.
+   */
+  readonly form?: string;
   /** What data without the key means, as stored. `read` must accept it. */
   readonly default: Json;
   /**
    * The value to draw, or undefined for a value of the wrong form (reported,
    * and drawn as the default). Lenient by the growth rule; never throws.
    */
-  read(value: unknown): object | string | null | undefined;
+  read(value: unknown): object | string | number | null | undefined;
   /** True if a command may write the value. */
   allows(value: unknown): boolean;
   /** A value other than the default, for the gallery. */
@@ -158,12 +165,24 @@ export interface ShapeKind {
   readonly kind: string;
   /** Name of the kind and its tool: shapeLabel("kind.<kind>"). */
   readonly label: Label;
+  /** How the drawing tool is used, for its tooltip, where a drag is not all there is to it. */
+  readonly description?: Label;
   /** Key that picks the drawing tool. */
   readonly shortcut?: Shortcut;
   /** The drawing tool is offered in quick mode too (default true). */
   readonly quick?: boolean;
   /** True if the body is a closed area that the fill colour fills. */
   readonly closed: boolean;
+  /**
+   * True if the whole shape is one area in the outline's colour (all `marks`),
+   * with nothing stroked: a line style has nothing to apply to.
+   */
+  readonly solid?: boolean;
+  /**
+   * For a kind drawn from point to point along `nodes`: a click with its tool,
+   * without a drag, starts a line drawn point by point.
+   */
+  readonly pointByPoint?: boolean;
   /** True if the kind has corners that the corner rounding rounds. */
   readonly corners?: boolean;
   /** How the drawing tool makes it (default "box"). */
