@@ -77,6 +77,28 @@ describe("CutMaker", () => {
     expect(answers).toHaveLength(3);
   });
 
+  it("gets a relief and height bands, and lets go of a relief it no longer wants", async () => {
+    const maker = new CutMaker();
+    const request = { view: { ...TEST_VIEW, width: 0.05 }, aspect: 0.5 };
+    const relief = await maker.relief(request);
+    // Two pixels to each height: 319 km.
+    expect(relief).toMatchObject({ width: 344, height: 172, coarser: false });
+    expect(relief.bytes.length).toBeGreaterThan(1000);
+    const { bytes, coarser } = await maker.bands(request);
+    expect((await readCut(bytes))!.layers.get("heights")!.length).toBeGreaterThan(0);
+    expect(coarser).toBe(false);
+
+    const stop = new AbortController();
+    const unwanted = maker.relief({ ...request, view: TEST_VIEW }, stop.signal);
+    stop.abort();
+    await expect(unwanted).rejects.toThrow("Stopped");
+    await vi.waitFor(() => expect(answers).toHaveLength(3));
+    expect(answers[2]).toEqual({
+      id: 2,
+      error: expect.stringContaining("AbortError") as string,
+    });
+  });
+
   it("fails what waits when it is closed", async () => {
     const maker = new CutMaker();
     const waiting = maker.make({ view: WORLD_VIEW, aspect: 0.5, languages: ["nb"] });

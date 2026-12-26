@@ -21,6 +21,7 @@ import {
   MAP_COMMANDS,
   MAP_TYPE,
   NEW_MAP_TOOL,
+  SET_TERRAIN,
   VIEW_TOOL,
   readMap,
   type MapModel,
@@ -29,6 +30,7 @@ import {
 import {
   PlaceSearch,
   chooserOf,
+  showsTerrain,
   equipForTests,
   pageKit,
   placeOnMap,
@@ -156,8 +158,17 @@ function mapsOf(editor: Editor): { id: ElementId; frame: ElementId | null }[] {
   return out;
 }
 
-/** What always holds of every map: `look` gives the map as it is stored, or shown. */
-function check(editor: Editor, look: typeof stored, why: string): void {
+/**
+ * What always holds of every map: `look` gives the map as it is stored, or
+ * shown. After a merge (`merged`), a layer one user turned off can have what the
+ * other user's change made for it, until the next change of the map.
+ */
+function check(
+  editor: Editor,
+  look: typeof stored,
+  why: string,
+  merged: "merged" | null = null,
+): void {
   const snapshot = toSnapshot(editor.doc);
   for (const { id, frame } of mapsOf(editor)) {
     const { size } = editor.live.get(id)!;
@@ -177,6 +188,16 @@ function check(editor: Editor, look: typeof stored, why: string): void {
     expect(model.cut?.for, `${why}: data for what it shows`).toBe(model.view.id);
     expect(model.cut!.aspect).toBeCloseTo(size!.h / size!.w, 5);
     expect(Object.hasOwn(snapshot.assets, model.cut!.asset) || look === shown).toBe(true);
+    for (const layer of ["relief", "heights"] as const) {
+      const made = model[layer];
+      if (!showsTerrain(model, layer)) {
+        if (merged === null)
+          expect(made, `${why}: no ${layer} where it is off`).toBeNull();
+      } else {
+        expect(made?.for, `${why}: ${layer} for what it shows`).toBe(model.view.id);
+        expect(made!.aspect).toBeCloseTo(size!.h / size!.w, 5);
+      }
+    }
   }
 }
 
@@ -291,11 +312,14 @@ describe("a map in the document", () => {
       const picture = (): string =>
         JSON.stringify(
           mapsOf(editor).map(({ id }) => {
-            const { view, cut } = shown(editor, id);
+            const { view, cut, relief, heights, layers } = shown(editor, id);
             return [
               id,
               view,
               cut,
+              relief,
+              heights,
+              layers,
               editor.live.get(id)!.size,
               editor.live.worldOrigin(id),
             ];
@@ -356,6 +380,15 @@ describe("a map in the document", () => {
               MAP_COMMANDS.setView,
               { id: chosen.id, view: viewOf([43 + 2 * next(), 41 + 2 * next()]) },
             ],
+            [
+              SET_TERRAIN,
+              {
+                ids: [chosen.id],
+                key: pick(["relief/on", "heights/on", "forest/on"]),
+                value: next() < 0.5,
+              },
+            ],
+            [SET_TERRAIN, { ids: [chosen.id], key: "relief/strength", value: next() }],
             ["galatsa.basics/duplicate", { ids: [target] }],
             ["galatsa.basics/delete", { ids: [target] }],
             ["galatsa.basics/remove-frame", { ids: [target] }],
@@ -401,7 +434,13 @@ describe("two users", () => {
           for (let i = 0; i < 2; i++) {
             const size = editor.live.get(frame)!.size!;
             const kind = next();
-            if (kind < 0.4)
+            if (kind < 0.15)
+              editor.run(SET_TERRAIN, {
+                ids: [map],
+                key: next() < 0.5 ? "relief/on" : "heights/on",
+                value: next() < 0.5,
+              });
+            else if (kind < 0.4)
               run(editor, MAP_COMMANDS.setView, {
                 id: map,
                 view: viewOf([43 + 2 * next(), 41 + 2 * next()], 0.1 + next() / 10),
@@ -431,8 +470,8 @@ describe("two users", () => {
         await b.settled();
         expect(toSnapshot(a.doc)).toEqual(toSnapshot(b.doc));
         const before = [a, b].map((editor) => Y.encodeStateAsUpdate(editor.doc));
-        check(a, shown, `${why}, first`);
-        check(b, shown, `${why}, second`);
+        check(a, shown, `${why}, first`, "merged");
+        check(b, shown, `${why}, second`, "merged");
         // The same map for both, and nothing is written by looking at it.
         expect(shown(a, map).view).toEqual(shown(b, map).view);
         await microtasks();
@@ -441,7 +480,10 @@ describe("two users", () => {
       // The next change of one of them takes along what was shown from memory.
       run(a, "galatsa.basics/rename", { id: frame, name: "Ours" });
       await a.settled();
-      check(a, stored, `seed ${seed}, after the next change`);
+      check(a, stored, `seed ${seed}, after the next change`, "merged");
+      run(a, SET_TERRAIN, { ids: [map], key: "forest/on", value: false });
+      await a.settled();
+      check(a, stored, `seed ${seed}, after the next change of the map`);
       syncDocs(a.doc, b.doc);
       await b.settled();
       check(b, stored, `seed ${seed}, at the other's`);
@@ -471,6 +513,81 @@ describe("a map opened with the data of another view", () => {
     editor.undo.undo();
     await microtasks();
     check(editor, stored, "after the undo of it");
+  });
+});
+
+describe("the terrain of a map", () => {
+  const set = (editor: Editor, id: ElementId, key: string, value: unknown): void =>
+    run(editor, SET_TERRAIN, { ids: [id], key, value });
+
+  it("is made when it is turned on, and out of the document in the step that turns it off", async () => {
+    const editor = open();
+    const { map } = insert(editor);
+    await editor.settled();
+    check(editor, stored, "inserted");
+    const { relief, view } = stored(editor, map);
+    expect(relief).not.toBeNull();
+    expect(stored(editor, map).heights).toBeNull();
+    const steps = editor.undo.undoStack.length;
+
+    set(editor, map, "relief/on", false);
+    expect(stored(editor, map).relief).toBeNull();
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    editor.undo.undo();
+    expect(stored(editor, map).relief).toEqual(relief);
+    editor.undo.redo();
+    expect(stored(editor, map).relief).toBeNull();
+    await editor.settled();
+    check(editor, stored, "off");
+
+    set(editor, map, "heights/on", true);
+    await editor.settled();
+    check(editor, stored, "height colours");
+    // On again: remembered, not made again; and the same map all along.
+    set(editor, map, "relief/on", true);
+    await microtasks();
+    expect(stored(editor, map).relief).toEqual(relief);
+    expect(maker.reliefs).toBe(1);
+    expect(stored(editor, map).view).toEqual(view);
+  });
+
+  it("gets no new picture for another strength, which is one undo step", async () => {
+    const editor = open();
+    const { map } = insert(editor);
+    await editor.settled();
+    const steps = editor.undo.undoStack.length;
+    const { relief, cut } = stored(editor, map);
+    set(editor, map, "relief/strength", 0.2);
+    await editor.settled();
+    expect(stored(editor, map)).toMatchObject({
+      relief,
+      cut,
+      layers: { relief: { strength: 0.2 } },
+    });
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    expect([maker.reliefs, maker.asked]).toEqual([1, 2]);
+  });
+
+  it("is not written when it comes after the layer was turned off, nor waited for by a save", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const editor = open();
+      maker.isHung = true;
+      const { map } = insert(editor);
+      const saved = editor.settleForSave();
+      await vi.advanceTimersByTimeAsync(5000);
+      await saved;
+      expect(stored(editor, map).relief).toBeNull();
+      set(editor, map, "relief/on", false);
+      maker.isHung = false;
+      run(editor, MAP_COMMANDS.setView, { id: map, view: viewOf([45, 42]) });
+      vi.useRealTimers();
+      await editor.settled();
+      check(editor, stored, "with its lines and no relief");
+      expect(maker.reliefs).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

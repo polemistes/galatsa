@@ -26,7 +26,10 @@ import {
   CUT_MEDIA_TYPE,
   MAP_COMMANDS,
   MAP_TYPE,
+  RELIEF_MEDIA_TYPE,
   mapEditing,
+  SET_TERRAIN,
+  TERRAIN_FIELDS,
   mapExtension,
   mapView,
   readMap,
@@ -205,6 +208,20 @@ describe("two users at once", () => {
     expect([...merge().areas]).toEqual([["c:SWE", { fill: "#00ff00" }]]);
   });
 
+  it("keep each other's terrain: one the relief's strength, one that it is off, and the pictures made", () => {
+    const { a, b, id, merge } = pair();
+    const [relief, heights] = [asset("c"), asset("d")];
+    addAsset(a.doc, relief, { mediaType: RELIEF_MEDIA_TYPE, byteLength: 9 });
+    addAsset(b.doc, heights, info);
+    const made = (of: AssetId) => ({ asset: of, for: TEST_VIEW.id, aspect: 0.5625 });
+    change(a.doc, id, { relief: made(relief) }, { layers: { "relief/strength": 0.3 } });
+    change(b.doc, id, { heights: made(heights) }, { layers: { "heights/on": true } });
+    const model = merge();
+    expect(model.layers).toEqual({ relief: { strength: 0.3 }, heights: { on: true } });
+    expect(model.relief).toEqual(made(relief));
+    expect(model.heights).toEqual(made(heights));
+  });
+
   it("leave one whole view, never half of each, with the cut it names or another", () => {
     const { a, b, id, merge } = pair();
     const one = { ...TEST_VIEW, id: "one", center: [10, 60], width: 0.5 };
@@ -229,6 +246,53 @@ describe("two users at once", () => {
     const model = merge();
     expect(model.language).toBe("en");
     expect(toSnapshot(a.doc).elements[other]!.dissolved).toBe(false);
+  });
+});
+
+describe("the terrain's fields", () => {
+  const field = (key: string) => TERRAIN_FIELDS.find((one) => one.key === key)!;
+
+  it("say what the map shows, by its colour set where the user chose nothing", () => {
+    const read = (layers: object) =>
+      readMap(
+        { layers: { $y: "map", entries: layers } } as unknown as ElementData,
+        () => {},
+      );
+    expect(field("relief/on").get(read({}))).toBe(true);
+    expect(field("relief/on").get(read({ "relief/on": false }))).toBe(false);
+    expect(field("relief/strength").applies!(read({ "relief/on": false }))).toBe(false);
+    expect(field("heights/on").get(read({}))).toBe(false);
+    expect(field("heights/strength").applies!(read({}))).toBe(false);
+    expect(field("forest/on").get(read({ "forest/on": false }))).toBe(false);
+    // In quick mode, all but how strong the height colours are.
+    expect(TERRAIN_FIELDS.filter(({ quick }) => !quick).map(({ key }) => key)).toEqual([
+      "heights/strength",
+    ]);
+  });
+
+  it("write one entry as one undo step, and only what fits", () => {
+    const t = setup();
+    const id = t.insert();
+    const set = (key: string, value: unknown, ids: unknown = [id]) =>
+      t.host.commands.execute(
+        SET_TERRAIN,
+        { doc: t.doc, undo: t.undo, services: createTestServices(t.doc) },
+        { ids, key, value },
+      ).ok;
+    const before = t.undo.undoStack.length;
+    expect(set("relief/strength", 0.4)).toBe(true);
+    expect(t.undo.undoStack).toHaveLength(before + 1);
+    expect(t.model(id).layers).toEqual({ relief: { strength: 0.4 } });
+    for (const [key, value] of [
+      ["relief/strength", 2],
+      ["relief/on", "yes"],
+      ["sea/fill", "#112233"],
+      ["relief/fill", "#112233"],
+      ["relief", true],
+    ] as const)
+      expect(set(key, value), key).toBe(false);
+    expect(set("relief/on", false, ["other"])).toBe(false);
+    expect(set("relief/on", false, [])).toBe(false);
   });
 });
 
