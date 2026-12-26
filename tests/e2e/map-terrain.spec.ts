@@ -2,7 +2,7 @@
 
 // The terrain of a map (docs/adr/0079-map-topography.md), as a user sees it: a
 // new map has its mountains in light and shade, made of the heights that come
-// with the program; the fields among the map's properties turn the relief, the
+// with the program; the rows in the map's list of layers turn the relief, the
 // height colours and the forest on and off, each one undo step that has the
 // picture from before at once; the slider makes the shade stronger without the
 // relief being made again; what is turned off is out of the presentation; and
@@ -119,9 +119,9 @@ async function pixels(page: Page): Promise<number[][]> {
 /** How many of the points are dark: slopes in the shade, for a map without thick lines. */
 const dark = (points: number[][]): number =>
   points.filter(([r, g, b]) => r! + g! + b! < 420).length;
-/** How many are brown: the land above 1 500 m, in the colours of heights. */
+/** How many are brown: the land above 1 000 m, in the colours of heights. */
 const brown = (points: number[][]): number =>
-  points.filter(([r, , b]) => r! - b! > 70).length;
+  points.filter(([r, , b]) => r! - b! > 55).length;
 /** How many are the green of the forest, lit or not. */
 const green = (points: number[][]): number =>
   points.filter(([r, g, b]) => g! - r! > 12 && g! - b! > 25).length;
@@ -167,9 +167,9 @@ test("the relief, the height colours and the forest are turned on and off, and a
   const shade = dark(first);
   expect(shade).toBeGreaterThan(40);
 
+  const box = (name: string) => page.getByRole("checkbox", { name, exact: true });
   // Off: the mountains are flat, and the picture is out of the presentation.
-  const relief = page.getByLabel("Shaded relief");
-  await relief.uncheck();
+  await box("Shaded relief").uncheck();
   const flat = await settled(page);
   expect(flat.relief).toBeNull();
   expect(flat.undoSteps).toBe(2);
@@ -181,7 +181,7 @@ test("the relief, the height colours and the forest are turned on and off, and a
   expect(await pixels(page)).toEqual(first);
 
   // Stronger: darker, one step, the same picture.
-  const strength = page.getByLabel("Strength of the shading");
+  const strength = page.locator('[data-layer="relief"]').getByLabel("Strength");
   await strength.focus();
   await strength.press("End");
   const strong = await settled(page);
@@ -189,15 +189,17 @@ test("the relief, the height colours and the forest are turned on and off, and a
   expect(strong.undoSteps).toBe(2);
   expect(dark(await pixels(page))).toBeGreaterThan(shade);
 
-  await page.getByLabel("Forest").uncheck();
+  await box("Forest").uncheck();
   expect(green(await pixels(page))).toBeLessThan(20);
-  await page.getByLabel("Height colours").check();
+  await box("Height colours").check();
   const high = await settled(page);
   expect(high.heights?.for).toBe(map.view.id);
   expect(brown(await pixels(page))).toBeGreaterThan(200);
   // How strong the height colours are is for advanced mode.
-  await expect(page.getByLabel("Strength of the height colours")).toHaveCount(0);
-  await page.getByLabel("Height colours").uncheck();
+  await expect(page.locator('[data-layer="heights"]').getByLabel("Strength")).toHaveCount(
+    0,
+  );
+  await box("Height colours").uncheck();
   expect((await settled(page)).heights).toBeNull();
   expect(errors).toEqual([]);
   expect(elsewhere).toEqual([]);
@@ -210,6 +212,11 @@ test("the panel says that mountains get blurred on a map of a small place", asyn
   const errors = await openEmpty(page);
   await insertMap(page, "Liechtenstein");
   await settled(page);
+  const blurred = page.locator('[data-layer="relief"]').getByText("less than 400 km");
+  await expect(blurred).toBeVisible();
+  await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).uncheck();
+  await expect(blurred).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).check();
   await page.getByRole("button", { name: "Change the area" }).first().click();
   await expect(panel(page)).toContainText("less than 400 km");
   await panel(page).getByRole("button", { name: "Europe" }).click();

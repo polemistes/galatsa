@@ -59,6 +59,11 @@ function layersWith(colours: {
   readonly coast: ColorValue;
   readonly disputed: ColorValue;
   readonly grid: ColorValue;
+  /**
+   * How strong the relief is. Weaker where the borders are thin or light: they
+   * are to be followed over mountains too (docs/adr/0079).
+   */
+  readonly relief?: number;
   /** Names on land, and on water. */
   readonly names: ColorValue;
   readonly waterNames: ColorValue;
@@ -86,7 +91,7 @@ function layersWith(colours: {
     borders: { on: true, color: colours.borders, ...solid },
     coast: { on: true, color: colours.coast, ...solid },
     disputed: { color: colours.disputed, dash: "dash" },
-    relief: { on: on("forest"), strength: 0.6 },
+    relief: { on: on("forest"), strength: colours.relief ?? 0.6 },
     heights: { on: false, strength: 1 },
     places: { on: true, rank: 0, capitals: true, size: 1 },
     countryNames: { on: true, ...onLand },
@@ -182,6 +187,7 @@ const POLITICAL: MapTheme = {
     coast: "#7f98a8",
     disputed: "#4a4452",
     grid: "#9db2c0",
+    relief: 0.5,
     names: "#2c2833",
     waterNames: "#295875",
     off: ["forest", "urban", "ice", "roads"],
@@ -230,6 +236,7 @@ const PLAIN: MapTheme = {
     coast: "#a3b3be",
     disputed: "#9b9499",
     grid: "#c6d0d7",
+    relief: 0.3,
     names: "#3f3c44",
     waterNames: "#4c6677",
     off: ["forest", "urban", "rivers", "roads"],
@@ -278,6 +285,7 @@ const DARK: MapTheme = {
     coast: "#5f7586",
     disputed: "#e0b663",
     grid: "#35495a",
+    relief: 0.4,
     names: "#eef2f5",
     waterNames: "#97bfdc",
   }),
@@ -303,7 +311,7 @@ const DARK: MapTheme = {
     "#695f45",
     "#736251",
     "#786a64",
-    "#5f6f7c",
+    "#526170",
   ],
 };
 
