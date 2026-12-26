@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Writes a picture as a PNG file (https://www.w3.org/TR/png-3/) of one byte a
-// pixel, each a colour from a list. Written here and not by a canvas: the same
-// picture then gives the same bytes in every browser, where one cannot write
-// WebP with transparency and another keeps other numbers, and it needs no
+// pixel, each a colour from a list. Written here and not by a canvas: the
+// pixels are then those that were worked out in every browser, where one cannot
+// write WebP with transparency and another keeps other numbers, and it needs no
 // canvas in the worker. Numbers that lie close must stand for colours that do,
 // since each is stored as its difference from the ones beside it.
 

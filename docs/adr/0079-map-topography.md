@@ -56,7 +56,7 @@ If all of the difference were evened out (1 / _s_), the Netherlands would look l
 
 **Nothing at sea.** Height zero does not mean sea, and the heights know another coast than the map does, so each pixel is weighed by how much of it is land, worked out exactly from the outlines of the countries (`Coverage`). Lakes lie over the relief.
 
-**The file is a PNG of one byte a pixel,** written here (`writePng`) and not by a canvas: the same bytes in every browser, so the map is one file to all who have it, and no canvas in the worker. It also ends the question of which browsers can write WebP with transparency (WebKit cannot, [0012](0012-images-and-assets.md)). The reduced versions of it are made by the asset store as for any picture (0012), and the renderer draws the one that fits.
+**The file is a PNG of one byte a pixel,** written here (`writePng`) and not by a canvas: the pixels are those that were worked out, in every browser (the packing is the browser's, so the bytes differ a little: 1.41 MB for Europe in Chromium, 1.42 in Firefox), and the worker needs no canvas. It also ends the question of which browsers can write WebP with transparency (WebKit cannot, [0012](0012-images-and-assets.md)). The reduced versions of it are made by the asset store as for any picture (0012), and the renderer draws the one that fits.
 
 **Its media type is `application/vnd.galatsa.map-relief+png`,** not `image/png`: it is the program's own data and stays in the file when media are kept beside it ([0069](0069-media-beside-the-file.md)), as the map's other data does. `pictureType` in `packages/format` tells decoders that it is a PNG. In the HTML file it goes with the images, in the quality the user chose for those.
 
