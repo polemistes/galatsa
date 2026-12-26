@@ -599,7 +599,18 @@ test("a presentation exported as one HTML file plays from disk without a network
   await atStop(shown, 1, 0);
   await expect.poll(() => colours(shown)).toContain(COLORS.second);
   expect(await colours(shown)).not.toContain(COLORS.built);
-  await expect.poll(() => colours(shown)).toContain(TERRAIN_COLOURS.plain.colour);
+  // The plain, but for what is left of a flat relief in its reduced version: a
+  // browser may give nothing a number or two.
+  const numbers = (colour: string) =>
+    [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+  const plain = numbers(TERRAIN_COLOURS.plain.colour);
+  const offPlain = async () =>
+    Math.min(
+      ...(await colours(shown)).map((colour) =>
+        Math.max(...numbers(colour).map((value, i) => Math.abs(value - plain[i]!))),
+      ),
+    );
+  await expect.poll(offPlain).toBeLessThanOrEqual(3);
   expect(await colours(shown)).toContain(MAP_COLOURS.sea.colour);
   // The relief: its light and shade give the mountain's five bands many colours.
   await expect.poll(() => browns(shown)).toBeGreaterThan(50);
