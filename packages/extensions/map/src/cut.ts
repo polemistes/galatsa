@@ -20,6 +20,7 @@
 // unreadable, since then the arcs are not those the header was written for.
 
 import type { AssetDecoder } from "@galatsa/extension-api";
+import { breather } from "./breather.ts";
 import { isWindow, isPlacing, type MapWindow, type Placing } from "./model.ts";
 
 export const CUT_MAGIC = "GMC1";
@@ -29,11 +30,16 @@ export const CUT_VERSION = 1;
 export const GRID = 2 ** 20;
 
 /**
- * A cut that unpacks to more than this is not read. A trip wire against bytes
- * made to fill the memory, not a limit on maps: nine times the largest cut
- * measured (all of Europe with everything, docs/adr/0071).
+ * A cut may be of any size. But one that unpacks to more than a hundred times
+ * its packed size (and more than a megabyte, so that a small one is always
+ * read) is not a map: it was made to fill the memory. The cuts the program
+ * makes unpack to 1.5 to 4 times theirs, and the part that packs best, the
+ * header, to 8 times (docs/adr/0073-the-map-element.md).
  */
-export const MAX_UNPACKED = 64 * 1024 * 1024;
+const MOST_PACKED = 100;
+const SMALL = 2 ** 20;
+/** Packed bytes unpacked at a time: at the very most 16 MB of bytes, deflate's 1 032 for each. */
+const PIECE = 2 ** 14;
 
 /** The weight of a point that is never left out: the ends of an arc. */
 export const FIXED = 255;
@@ -316,35 +322,26 @@ export const fold = (value: number): number => (value < 0 ? -2 * value - 1 : 2 *
 const unfold = (value: number): number =>
   value % 2 === 0 ? value / 2 : -(value + 1) / 2;
 
-/** How long the reader works before it gives way to the page, in milliseconds. */
-const SLICE_MS = 8;
-
-/** Lets the page draw and take input, when it is time to. */
-function breather(): () => Promise<void> | undefined {
-  let since = performance.now();
-  return () => {
-    if (performance.now() - since < SLICE_MS) return undefined;
-    // A message to oneself, not a timer: browsers hold a hidden page's timers
-    // back, and an export goes on in one.
-    return new Promise((resolve) => {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = () => {
-        port1.close();
-        since = performance.now();
-        resolve();
-      };
-      port2.postMessage(null);
-    });
-  };
-}
-
-/** The bytes unpacked, or null when they are damaged or far too many. */
+/**
+ * The bytes unpacked; null when they are far too many for what they were packed
+ * in, and an error when they are damaged. They are given in small pieces: what
+ * one piece unpacks to is there before it can be stopped.
+ */
 async function inflate(packed: Uint8Array): Promise<Uint8Array | null> {
-  // A copy: a stream wants a buffer that is not shared.
-  const stream = new Blob([packed.slice()])
-    .stream()
-    .pipeThrough(new DecompressionStream("deflate-raw"));
-  const reader = stream.getReader();
+  const most = SMALL + MOST_PACKED * packed.length;
+  let given = 0;
+  const reader = new ReadableStream<Uint8Array<ArrayBuffer>>(
+    {
+      pull(controller) {
+        if (given >= packed.length) controller.close();
+        // A copy: the stream wants a buffer that is not shared.
+        else controller.enqueue(packed.slice(given, (given += PIECE)));
+      },
+    },
+    { highWaterMark: 0 },
+  )
+    .pipeThrough(new DecompressionStream("deflate-raw"))
+    .getReader();
   const parts: Uint8Array[] = [];
   let length = 0;
   for (;;) {
@@ -352,7 +349,7 @@ async function inflate(packed: Uint8Array): Promise<Uint8Array | null> {
     if (done) break;
     parts.push(value);
     length += value.length;
-    if (length > MAX_UNPACKED) {
+    if (length > most) {
       await reader.cancel();
       return null;
     }

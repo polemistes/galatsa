@@ -5,6 +5,7 @@
 // worker (worker.ts) or, in the tests, in Node.
 
 import { geoStream, type GeoStream } from "d3-geo";
+import { breather } from "../breather.ts";
 import { CUT_VERSION, GRID, zoomOf, type CutHeader, type CutItemData } from "../cut.ts";
 import type { MapWindow } from "../model.ts";
 import { Lines, shareArcs } from "./arcs.ts";
@@ -190,15 +191,21 @@ function* named(item: SourceItem): Generator<string> {
   yield* item.claimedBy ?? [];
 }
 
-/** Makes the bytes of a view's cut. */
+/**
+ * Makes the bytes of a view's cut. Gives way between the shapes, and gives up
+ * there when `signal` says so.
+ */
 export async function makeCut(
   request: CutRequest,
   source: MapSource,
+  signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const { view, aspect, languages } = request;
   const box = boundsOf(view, aspect);
   const rank = zoomOf(view.width) + SPARE_RANKS;
   const found = await source.layers({ box, width: view.width, rank, languages });
+  signal?.throwIfAborted();
+  const pause = breather();
   const projector = new Projector(view, aspect);
   const layers = new Map<string, Drawn[]>();
 
@@ -213,6 +220,11 @@ export async function makeCut(
     const wanted = new Set<string>();
     for (const item of items) {
       if ((item.rank ?? 0) > rank && !WHOLE.includes(name)) continue;
+      const turn = pause();
+      if (turn !== undefined) {
+        await turn;
+        signal?.throwIfAborted();
+      }
       const drawn = draw(item, projector);
       if (drawn !== null && item.geometry !== null) {
         list.push(drawn);

@@ -17,7 +17,7 @@ export class CutMaker {
 
   /**
    * Makes the bytes of a view's cut. Rejects when the map data cannot be read,
-   * and when `signal` says stop: what the worker is making then is let go of.
+   * and at once when `signal` says stop; the worker then gives up what it is making.
    */
   make(request: CutRequest, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
     return new Promise((resolve, reject) => {
@@ -28,6 +28,7 @@ export class CutMaker {
       const id = this.#next++;
       const stop = (): void => {
         this.#waiting.delete(id);
+        this.#send({ id, stop: true });
         reject(new DOMException("Stopped", "AbortError"));
       };
       signal?.addEventListener("abort", stop, { once: true });
@@ -42,13 +43,16 @@ export class CutMaker {
           reject(error);
         },
       });
-      const message: WorkerRequest = { id, request };
-      this.#start().postMessage(message);
+      this.#send({ id, request });
     });
   }
 
   dispose(): void {
     this.#stop(new Error("The maker of maps was closed"));
+  }
+
+  #send(message: WorkerRequest): void {
+    this.#start().postMessage(message);
   }
 
   #start(): Worker {

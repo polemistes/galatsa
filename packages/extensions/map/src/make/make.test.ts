@@ -19,6 +19,7 @@ import { Lines, shareArcs } from "./arcs.ts";
 import { gridStep, makeCut } from "./cut.ts";
 import { middleOf } from "./middle.ts";
 import { boundsOf, projectionOf } from "./project.ts";
+import type { Position } from "./source.ts";
 import { weigh } from "./thin.ts";
 
 const make = async (view: MapView, aspect = 0.5625): Promise<MapCut> => {
@@ -50,6 +51,29 @@ const turn = (ring: readonly number[][]): number =>
   }, 0);
 
 describe("makeCut", () => {
+  it("gives up between the shapes when it is told to", async () => {
+    const stop = new AbortController();
+    let taken = 0;
+    // An item that takes its time, and more after it.
+    const slow = {
+      get geometry() {
+        taken++;
+        const until = performance.now() + 20;
+        while (performance.now() < until);
+        if (taken === 3) stop.abort();
+        return { type: "Point" as const, coordinates: [10, 60] as Position };
+      },
+    };
+    const source = {
+      ...TEST_SOURCE,
+      layers: () => Promise.resolve(new Map([["places", new Array(100).fill(slow)]])),
+    };
+    const request = { view: TEST_VIEW, aspect: 0.5, languages: LANGUAGES };
+    await expect(makeCut(request, source, stop.signal)).rejects.toThrow("abort");
+    expect(taken).toBeLessThan(10);
+    await expect(makeCut(request, TEST_SOURCE, stop.signal)).rejects.toThrow("abort");
+  });
+
   it("has the layers in the view, projected, with what the map data says of them", async () => {
     const cut = await make(TEST_VIEW);
     expect(cut).toMatchObject({

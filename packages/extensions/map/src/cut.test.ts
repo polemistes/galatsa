@@ -6,7 +6,7 @@
 // a scale.
 
 import { createRecordingDrawContext } from "@galatsa/extension-api/testing";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   CUT_MAGIC,
   ENDS_ONLY,
@@ -220,10 +220,40 @@ describe("readCut", () => {
       expect(await readCut(await writeCut(HEADER, { ...ARCS, weights }))).toBeNull();
   });
 
-  it("refuses a small file that unpacks to more than a map can be", async () => {
-    const zeros = await pack(new Uint8Array(65 * 1024 * 1024));
-    expect(zeros.length).toBeLessThan(100_000);
-    expect(await readCut(zeros)).toBeNull();
+  it("stops on the way in a file made to fill the memory, but not in a small cut", async () => {
+    // A cut without anything in it, and zeros after it, which pack as well as anything can.
+    const text = new TextEncoder().encode(JSON.stringify({ ...HEADER, layers: {} }));
+    const padded = (zeros: number): Promise<Uint8Array> => {
+      const plain = new Uint8Array(4 + text.length + 1 + zeros);
+      new DataView(plain.buffer).setUint32(0, text.length, true);
+      plain.set(text, 4);
+      return pack(plain);
+    };
+    expect(await readCut(await padded(0))).not.toBeNull();
+    const bomb = await padded(100 * 2 ** 20);
+    expect(bomb.length).toBeLessThan(150_000);
+    let unpacked = 0;
+    const read = ReadableStreamDefaultReader.prototype.read;
+    const spy = vi
+      .spyOn(ReadableStreamDefaultReader.prototype, "read")
+      .mockImplementation(async function (this: ReadableStreamDefaultReader<Uint8Array>) {
+        const got = await read.call(this);
+        unpacked += (got.value as Uint8Array | undefined)?.length ?? 0;
+        return got;
+      });
+    expect(await readCut(bomb)).toBeNull();
+    spy.mockRestore();
+    expect(unpacked).toBeGreaterThan(2 ** 20);
+    expect(unpacked).toBeLessThan(20 * 2 ** 20);
+
+    // Repeating itself a thousand times over is no crime in a small file.
+    const names = Array.from({ length: 20 }, () => "A".repeat(2000));
+    const small = await writeCut(
+      { ...HEADER, layers: { places: [{ kind: "point", at: [1, 1], names }] } },
+      ARCS,
+    );
+    expect(small.length).toBeLessThan(500);
+    expect((await readCut(small))?.layers.get("places")![0]?.names).toEqual(names);
   }, 60_000);
 
   it("never throws, and gives only cuts that can be drawn: cut short, changed, made up", async () => {
