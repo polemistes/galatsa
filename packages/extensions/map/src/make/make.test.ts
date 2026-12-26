@@ -54,7 +54,7 @@ describe("makeCut", () => {
     const cut = await make(TEST_VIEW);
     expect(cut).toMatchObject({
       data: "test-1",
-      sources: [{ name: "Hand", licence: "CC0-1.0", credit: "Drawn by hand" }],
+      sources: [{ name: "Hand", license: "CC0-1.0", credit: "Drawn by hand" }],
       aspect: 0.5625,
       languages: LANGUAGES,
       recognitions: [{ id: "un" }, { id: "eu" }, { id: "c:BBB" }],

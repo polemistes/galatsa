@@ -216,8 +216,20 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
       colours.set(key, { fill, own: chosen !== undefined, items: [item] });
     else group.items.push(item);
   }
-  for (const { fill, own, items } of colours.values())
-    steps.push({ kind: "fill", items, fill, over: own ? "items" : "map", apart: false });
+  const islands = islandsOf(land, cut.arcs);
+  for (const { fill, own, items } of colours.values()) {
+    const over = own ? "items" : "map";
+    // What a gradient spans is one thing, whatever it is drawn in.
+    if (own && typeof fill !== "string") {
+      steps.push({ kind: "fill", items, fill, over, apart: false });
+      continue;
+    }
+    const mainland = items.map((item) => islands.get(item)?.rest ?? item);
+    steps.push({ kind: "fill", items: mainland, fill, over, apart: false });
+    const small = items.flatMap((item) => islands.get(item)?.islands ?? []);
+    if (small.length > 0)
+      steps.push({ kind: "fill", items: small, fill, over, apart: true });
+  }
 
   areas(all("provinces"), null, false);
   if (look.forest.on) areas(shown("forest"), look.forest.fill, true);
@@ -242,6 +254,46 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   if (look.coast.on) lines("coast", all("coast"), look.coast);
   if (look.grid.on) lines("grid", all("grid"), look.grid);
   return { sea: cut.layers.get("sea") ?? null, seaFill: look.sea.fill, steps };
+}
+
+/** An item with some of its parts only, and their bounds. */
+function withParts(item: CutItem, parts: readonly CutPart[], arcs: Arcs): CutItem {
+  const box = parts.length === 0 ? null : arcs.bounds(parts.flatMap((part) => part.arcs));
+  return { ...item, parts, box };
+}
+
+/**
+ * The islands of areas that have many: rings no other area shares an edge with,
+ * which can then be filled some at a time without a line showing. An area with
+ * a hole in it is left whole, since a hole is one only beside the ring round it.
+ */
+function islandsOf(
+  land: readonly CutItem[],
+  arcs: Arcs,
+): Map<CutItem, { rest: CutItem; islands: CutItem[] }> {
+  const uses = new Uint8Array(arcs.length);
+  for (const { parts } of land)
+    for (const part of parts)
+      for (const ref of part.arcs) {
+        const arc = ref < 0 ? ~ref : ref;
+        if (uses[arc]! < 2) uses[arc]!++;
+      }
+  const out = new Map<CutItem, { rest: CutItem; islands: CutItem[] }>();
+  for (const item of land) {
+    if (item.parts.length < BATCH) continue;
+    const alone = item.parts.filter((part) =>
+      part.arcs.every((ref) => uses[ref < 0 ? ~ref : ref] === 1),
+    );
+    if (alone.length < BATCH || item.parts.some((part) => arcs.turn(part.arcs) < 0))
+      continue;
+    const set = new Set(alone);
+    const islands: CutItem[] = [];
+    for (let i = 0; i < alone.length; i += BATCH)
+      islands.push(withParts(item, alone.slice(i, i + BATCH), arcs));
+    const rest = item.parts.filter((part) => !set.has(part));
+    out.set(item, { rest: withParts(item, rest, arcs), islands });
+  }
+  return out;
 }
 
 /**
@@ -354,6 +406,7 @@ class CutPainter {
   readonly #view: readonly [number, number, number, number];
   /** Grid steps per device pixel. */
   readonly #pixel: number;
+  /** The detail of the arcs (`Arcs.at`): what is smaller than a pixel is left out. */
   readonly #level: number;
 
   constructor(ctx: DrawContext, arcs: Arcs, at: Placed) {
@@ -368,7 +421,7 @@ class CutPainter {
       (y + h - at.dy) / at.k,
     ];
     this.#pixel = 1 / (at.k * ctx.scale);
-    this.#level = Math.min(20, Math.max(-1, Math.floor(Math.log2(this.#pixel))));
+    this.#level = Math.min(40, Math.max(-1, Math.floor(2 * Math.log2(this.#pixel))));
   }
 
   /** Whether a rectangle is seen, with `reach` steps to spare. */

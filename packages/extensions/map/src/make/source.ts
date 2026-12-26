@@ -36,8 +36,9 @@ export interface LayerRequest {
   /** The width of the view in radii of the globe: how fine the data must be. */
   readonly width: number;
   /**
-   * The zoom of a web map up to which things are shown at this scale. Data of
-   * a higher rank than a map may ever show here need not be given.
+   * The highest rank of lakes, roads, towns and the like that a map of this
+   * view may ever show: the rest need not be given. Land and provinces are
+   * given whole.
    */
   readonly rank: number;
   /** The languages of the names, in order. */

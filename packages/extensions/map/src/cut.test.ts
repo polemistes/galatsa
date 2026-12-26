@@ -25,7 +25,7 @@ import { LANGUAGES, TEST_SOURCE, TEST_VIEW } from "./test-world.ts";
 const HEADER: CutHeader = {
   v: 1,
   data: "d-1",
-  sources: [{ name: "S", licence: "L", credit: "C" }],
+  sources: [{ name: "S", license: "L", credit: "C" }],
   projection: {
     projection: "equal-area",
     center: [10, 60],
@@ -135,12 +135,12 @@ describe("readCut", () => {
       return [...points.slice(2 * start, 2 * (start + count))];
     };
     expect(at(-1, 1)).toEqual([100, 100, 101, 50, 100, 0]);
-    // Its middle point spans 2^5 to 2^6 squares: it goes where a pixel is eight steps.
-    expect(at(2, 1)).toEqual([100, 100, 101, 50, 100, 0]);
-    expect(at(3, 1)).toEqual([100, 100, 100, 0]);
-    expect(at(5, 0)).toEqual([100, 0, 0, 50, 100, 100]);
-    expect(at(20, 0)).toEqual([100, 0, 100, 100]);
-    expect(at(3, 1)).toEqual([100, 100, 100, 0]);
+    // Its middle point spans 2^5 to 2^6 squares.
+    expect(at(5, 1)).toEqual([100, 100, 101, 50, 100, 0]);
+    expect(at(6, 1)).toEqual([100, 100, 100, 0]);
+    expect(at(12, 0)).toEqual([100, 0, 0, 50, 100, 100]);
+    expect(at(40, 0)).toEqual([100, 0, 100, 100]);
+    expect(at(6, 1)).toEqual([100, 100, 100, 0]);
   });
 
   it("weighs by the area, one more for each doubling", () => {

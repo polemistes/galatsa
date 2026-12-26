@@ -271,7 +271,7 @@ export const TEST_LAYERS: ReadonlyMap<string, readonly SourceItem[]> = new Map([
 
 export const TEST_SOURCE: MapSource = {
   data: "test-1",
-  sources: [{ name: "Hand", licence: "CC0-1.0", credit: "Drawn by hand" }],
+  sources: [{ name: "Hand", license: "CC0-1.0", credit: "Drawn by hand" }],
   recognitions: () =>
     Promise.resolve([
       { id: "un", names: ["FN", "FN", "UN"] },

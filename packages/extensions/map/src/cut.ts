@@ -64,7 +64,7 @@ export type ArcRef = number;
 
 export interface CutSource {
   readonly name: string;
-  readonly licence: string;
+  readonly license: string;
   /** What to write on a map that names its sources. */
   readonly credit: string;
 }
@@ -161,6 +161,23 @@ export interface MapCut extends Omit<CutHeader, "layers"> {
   readonly bytes: number;
 }
 
+/**
+ * An item's name in a language: its own there, else in the other Norwegian for
+ * Norwegian, else in English, else the first it has; "" where it has none.
+ */
+export function nameIn(
+  names: readonly string[] | undefined,
+  languages: readonly string[],
+  language: string,
+): string {
+  const norwegian = language === "nn" ? ["nb"] : language === "nb" ? ["nn"] : [];
+  for (const wanted of [language, ...norwegian, "en"]) {
+    const name = names?.[languages.indexOf(wanted)];
+    if (name) return name;
+  }
+  return names?.find((name) => name !== "") ?? "";
+}
+
 // ---------------------------------------------------------------------------
 // Arcs
 // ---------------------------------------------------------------------------
@@ -227,11 +244,30 @@ export class Arcs {
   }
 
   /**
-   * An arc without the points that span less than 4^`level` squares of the
-   * grid's steps with their neighbours: those that matter less than a pixel
-   * where a pixel is 2^`level` steps. Two areas that share an arc leave out
-   * the same points. The numbers x and y are at `points[2 * i]`, for `i` from
-   * `start` on; they are good until the next call.
+   * Which way round a ring runs: more than 0 for an outer one (clockwise as it
+   * is seen), less for a hole.
+   */
+  turn(refs: readonly ArcRef[]): number {
+    let sum = 0;
+    for (const ref of refs) {
+      const arc = ref < 0 ? ~ref : ref;
+      let along = 0;
+      const end = 2 * (this.#start[arc + 1]! - 1);
+      for (let i = 2 * this.#start[arc]!; i < end; i += 2)
+        along +=
+          this.#points[i]! * this.#points[i + 3]! -
+          this.#points[i + 2]! * this.#points[i + 1]!;
+      sum += ref < 0 ? -along : along;
+    }
+    return sum;
+  }
+
+  /**
+   * An arc without the points that span less than 2^`level` squares of the
+   * grid's steps with their neighbours: with a pixel's area for that, those
+   * that matter less than a pixel. Two areas that share an arc leave out the
+   * same points. At -1 every point is there. The numbers x and y are at
+   * `points[2 * i]`, for `i` from `start` on; they are good until the next call.
    */
   at(level: number, arc: number): { points: Int32Array; start: number; count: number } {
     let kept = this.#levels.get(level);
@@ -259,9 +295,8 @@ export class Arcs {
       kept.points = larger;
     }
     kept.start[arc] = kept.used;
-    const least = 2 * level;
     for (let i = from; i < end; i++)
-      if (this.#weights[i]! > least || i === from || i === end - 1) {
+      if (this.#weights[i]! > level || i === from || i === end - 1) {
         kept.points[2 * kept.used] = this.#points[2 * i]!;
         kept.points[2 * kept.used + 1] = this.#points[2 * i + 1]!;
         kept.used++;
@@ -462,9 +497,9 @@ function readSources(value: unknown): CutSource[] {
   return value.flatMap((source: unknown) =>
     isRecord(source) &&
     isText(source["name"]) &&
-    isText(source["licence"]) &&
+    isText(source["license"]) &&
     isText(source["credit"])
-      ? [{ name: source["name"], licence: source["licence"], credit: source["credit"] }]
+      ? [{ name: source["name"], license: source["license"], credit: source["credit"] }]
       : [],
   );
 }

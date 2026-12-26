@@ -34,6 +34,9 @@ const MARGIN = 1 / 64;
  */
 export const SPARE_RANKS = 3;
 
+/** Layers that are whole or nothing: an area without its neighbour would be a hole in the land. */
+const WHOLE: readonly string[] = ["land", "borders", "coast", "provinces"];
+
 /** An item, and the lines its shape was made into. */
 interface Drawn {
   readonly item: SourceItem;
@@ -209,7 +212,7 @@ export async function makeCut(
     const away = new Map<string, SourceItem>();
     const wanted = new Set<string>();
     for (const item of items) {
-      if ((item.rank ?? 0) > rank) continue;
+      if ((item.rank ?? 0) > rank && !WHOLE.includes(name)) continue;
       const drawn = draw(item, projector);
       if (drawn !== null && item.geometry !== null) {
         list.push(drawn);

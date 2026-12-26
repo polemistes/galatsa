@@ -6,7 +6,8 @@
 //
 // Query parameters: `cut=<address>` a cut's file; `width` the canvas's width in
 // pixels (default 1280, 16:9); `layers=all` turns every layer on that a new map
-// has off.
+// has off; `set` the map's own `layers` as JSON ({"coast/on": false}), to find out
+// what a layer costs.
 
 import type { DocumentSnapshot, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
@@ -45,14 +46,16 @@ if (cut === null) throw new Error("The file is not a map's cut");
 
 const asset = `sha256-${"0".repeat(64)}`;
 const size = { w: 1920, h: 1920 * cut.aspect };
-const layers =
-  query.get("layers") === "all"
+const layers = {
+  ...(query.get("layers") === "all"
     ? Object.fromEntries(
         Object.entries(LAYERS)
           .filter(([, properties]) => (properties as readonly string[]).includes("on"))
           .map(([layer]) => [`${layer}/on`, true]),
       )
-    : {};
+    : {}),
+  ...(JSON.parse(query.get("set") ?? "{}") as object),
+};
 
 const host = new ViewHost();
 const problems = host.load([mapViewExtension]);
