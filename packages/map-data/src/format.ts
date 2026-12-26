@@ -20,12 +20,6 @@ export const DATA_SET = "ne5.1.2-1";
 /** Steps round the globe in the files; the same step is used from south to north. */
 export const STEPS = 10_000_000;
 
-/**
- * A file that unpacks to more than this is not one of ours. A trip wire against damaged
- * bytes, not a limit on the data: the largest file unpacks to about 6 MB.
- */
-export const MAX_UNPACKED = 128 * 1024 * 1024;
-
 export type ItemKind = "area" | "line" | "point";
 
 export interface Header {

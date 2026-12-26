@@ -277,6 +277,11 @@
           "title": "Civil.ge, June 2026",
           "url": "https://civil.ge/archives/737292",
           "date": "2026-06"
+        },
+        {
+          "title": "Store norske leksikon, \"Abkhasia\", read 2026-12-26",
+          "url": "https://snl.no/Abkhasia",
+          "date": "undated"
         }
       ]
     },
@@ -316,6 +321,11 @@
           "title": "Civil.ge, June 2026",
           "url": "https://civil.ge/archives/737292",
           "date": "2026-06"
+        },
+        {
+          "title": "Store norske leksikon, \"Abkhasia\", read 2026-12-26",
+          "url": "https://snl.no/Abkhasia",
+          "date": "undated"
         }
       ]
     },
@@ -353,12 +363,17 @@
       },
       "controlledBy": ["self"],
       "claimedBy": ["c:SRB"],
-      "note": "Declared independence in 2008. Not a member of the UN; recognized by about half of the members, among them Norway, and not by Serbia, Russia and China.",
+      "note": "Declared independence in 2008. Not a member of the UN; recognized by 119 states in 2024, among them Norway, and not by Serbia, Russia and China.",
       "sources": [
         {
           "title": "Security Council Report, April 2026",
           "url": "https://www.securitycouncilreport.org/monthly-forecast/2026-04/kosovo-16.php",
           "date": "2026-04"
+        },
+        {
+          "title": "Store norske leksikon, \"Kosovo\", read 2026-12-26",
+          "url": "https://snl.no/Kosovo",
+          "date": "undated"
         }
       ]
     },
@@ -400,6 +415,11 @@
           "date": "2026-01"
         },
         {
+          "title": "Store norske leksikon, \"Nord-Kypros\", read 2026-12-26",
+          "url": "https://snl.no/Nord-Kypros",
+          "date": "undated"
+        },
+        {
           "title": "S/RES/2815(2026)",
           "url": "https://docs.un.org/en/S/RES/2815(2026)",
           "date": "2026-01-30"
@@ -438,6 +458,11 @@
           "title": "S/RES/2842(2026)",
           "url": "https://docs.un.org/en/S/RES/2842(2026)",
           "date": "2026-12-17"
+        },
+        {
+          "title": "Security Council Report, December 2026",
+          "url": "https://www.securitycouncilreport.org/monthly-forecast/2026-12/undof-golan-15.php",
+          "date": "2026-12"
         }
       ]
     },
@@ -596,7 +621,7 @@
       "placements": {
         "un": {
           "as": "marked",
-          "note": "On the UN's list of non-self-governing territories since 1963. The Security Council asks for a political solution that both sides accept, so the status is open.",
+          "note": "On the UN's list of non-self-governing territories. The Security Council asks for a political solution that both sides accept, so the status is open.",
           "sources": [
             {
               "title": "S/RES/2797(2025)",
@@ -641,7 +666,7 @@
       "placements": {
         "un": {
           "as": "marked",
-          "note": "On the UN's list of non-self-governing territories since 1963. The Security Council asks for a political solution that both sides accept, so the status is open.",
+          "note": "On the UN's list of non-self-governing territories. The Security Council asks for a political solution that both sides accept, so the status is open.",
           "sources": [
             {
               "title": "S/RES/2797(2025)",
@@ -704,6 +729,11 @@
           "title": "African Arguments, 26 August 2026",
           "url": "https://africanarguments.org/2026/08/how-las-anod-changed-somalilands-case-for-recognition/",
           "date": "2026-08-26"
+        },
+        {
+          "title": "Somali Public Agenda, January 2026",
+          "url": "https://somalipublicagenda.org/wp-content/uploads/2026/01/Policy-Implications-of-Israel-Recognition-of-Somaliland-SPA_Policy_Paper_12_2026_ENGLISH.pdf",
+          "date": "2026-01"
         }
       ]
     },
@@ -1302,7 +1332,7 @@
       },
       "controlledBy": ["c:RUS"],
       "claimedBy": ["c:RUS", "c:JPN"],
-      "note": "Kunashir, Shikotan and the Habomai islands. Held by Russia since 1945.",
+      "note": "Kunashir, Shikotan and the Habomai islands. Held by Russia.",
       "sources": [
         {
           "title": "Al Jazeera, 13 August 2026",
@@ -1340,7 +1370,7 @@
       },
       "controlledBy": ["c:RUS"],
       "claimedBy": ["c:RUS", "c:JPN"],
-      "note": "Held by Russia since 1945. Japan calls it Etorofu.",
+      "note": "Held by Russia. Japan calls it Etorofu.",
       "sources": [
         {
           "title": "Al Jazeera, 13 August 2026",
@@ -1480,7 +1510,7 @@
       },
       "controlledBy": ["c:CHN"],
       "claimedBy": ["c:CHN", "c:VNM", "c:TWN"],
-      "note": "Held by China since 1974.",
+      "note": "Held by China.",
       "sources": [
         {
           "title": "Council on Foreign Relations, 2026",
@@ -1550,7 +1580,7 @@
       },
       "controlledBy": ["c:CHN"],
       "claimedBy": ["c:CHN", "c:PHL", "c:TWN"],
-      "note": "Controlled by China since 2012.",
+      "note": "Controlled by China.",
       "sources": [
         {
           "title": "Council on Foreign Relations, 2026",
@@ -1585,7 +1615,7 @@
       },
       "controlledBy": ["c:IRN"],
       "claimedBy": ["c:IRN", "c:ARE"],
-      "note": "Held by Iran since 1971. The Emirates also claim the Tunb islands, which Natural Earth does not mark.",
+      "note": "Held by Iran. The Emirates also claim the Tunb islands, which Natural Earth does not mark.",
       "sources": [
         {
           "title": "Türkiye Today, 29 September 2026",
@@ -2273,8 +2303,8 @@
     {
       "area": "c:GNQ",
       "disputed": ["B52"],
-      "note": "The International Court of Justice found in May 2025 that Mbanié is Equatorial Guinea's, not Gabon's.",
-      "source": "https://www.icj-cij.org/case/179"
+      "note": "The International Court of Justice held in May 2025 that the title to Mbanié is the one Equatorial Guinea took over from Spain, not Gabon's.",
+      "source": "https://www.cambridge.org/core/journals/american-journal-of-international-law/article/land-and-maritime-delimitation-and-sovereignty-over-islands-gabon-v-equatorial-guinea-judgment/B3F4C2E9253D8DBA93B1E50CE6B9C380"
     }
   ],
   "borders": {
@@ -2330,6 +2360,12 @@
     ]
   },
   "leftOut": [
+    {
+      "codes": ["C02", "C03"],
+      "name": "The two \"people's republics\" of 2014",
+      "stays": "d:donetsk and d:luhansk",
+      "reason": "Replaced by the whole regions, which Russia has claimed since 2022."
+    },
     {
       "codes": ["B38"],
       "name": "Artsakh (Nagorno-Karabakh)",

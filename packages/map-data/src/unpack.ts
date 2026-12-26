@@ -4,7 +4,7 @@
 // with nothing but what the browser has. Damaged bytes give a problem, never an error
 // that is thrown.
 
-import { type BlockName, MAGIC, MAX_UNPACKED, unfold } from "./format.ts";
+import { type BlockName, MAGIC, unfold } from "./format.ts";
 
 /** Why a file could not be read. */
 export type MapDataProblem =
@@ -90,7 +90,7 @@ export async function unpack(file: Uint8Array): Promise<Result<Unpacked>> {
   };
 }
 
-/** The unpacked bytes, or undefined when they are damaged or far too many. */
+/** The unpacked bytes, or undefined when they are damaged. */
 async function inflate(packed: Uint8Array): Promise<Uint8Array | undefined> {
   try {
     // A copy with a buffer of its own, which a stream wants.
@@ -105,10 +105,6 @@ async function inflate(packed: Uint8Array): Promise<Uint8Array | undefined> {
       if (done) break;
       parts.push(value);
       length += value.length;
-      if (length > MAX_UNPACKED) {
-        await reader.cancel();
-        return undefined;
-      }
     }
     const plain = new Uint8Array(length);
     let at = 0;

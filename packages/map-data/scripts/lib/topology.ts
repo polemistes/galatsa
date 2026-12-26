@@ -183,8 +183,6 @@ export function polygonsOf(
   arcs: readonly Arc[],
   areaOfLabel: (label: number) => number,
 ): Map<number, PolygonRefs[]> {
-  // The arcs as segments of their own, from their first step to their last.
-  const starts: number[] = [];
   const byArea = new Map<number, number[]>();
   for (const [index, arc] of arcs.entries()) {
     const left = areaOfLabel(arc.left);
@@ -199,7 +197,6 @@ export function polygonsOf(
       if (list) list.push(ref);
       else byArea.set(area, [ref]);
     }
-    starts.push(index);
   }
   const result = new Map<number, PolygonRefs[]>();
   for (const [area, refs] of [...byArea].sort((a, b) => a[0] - b[0])) {

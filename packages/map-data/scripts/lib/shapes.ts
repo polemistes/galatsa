@@ -167,18 +167,6 @@ function joinOwn(points: Points, source: readonly number[][]): number[][] {
   return joined.sort((a, b) => start(a)[0] - start(b)[0] || start(a)[1] - start(b)[1]);
 }
 
-/** The length of a line in kilometres. */
-export function lineLength(points: Points, line: readonly number[]): number {
-  let length = 0;
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1]!;
-    const b = line[i]!;
-    const shrink = Math.cos((points.ys[a]! * 2 * Math.PI) / STEPS);
-    length += Math.hypot(points.dx(a, b) * shrink, points.dy(a, b));
-  }
-  return (length * 40_030) / STEPS;
-}
-
 /**
  * Lines with points added so that they stay where the source has them. The sources
  * mean straight lines on a flat map (a border along the 49th parallel); drawn on the

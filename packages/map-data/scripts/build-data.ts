@@ -73,9 +73,16 @@ for (const [name, { bytes }] of Object.entries(manifest)) {
   console.log(`  ${name.padEnd(24)} ${(bytes / 1024).toFixed(0).padStart(6)} kB`);
 }
 if (options.has("--check")) {
-  const there = await readFile(join(data, "manifest.json"), "utf8");
-  if (there !== manifestText) {
-    console.error("The files built now are not the ones in data/.");
+  const others: string[] = [];
+  for (const [name, built] of [
+    ...files,
+    ["manifest.json", new TextEncoder().encode(manifestText)] as const,
+  ]) {
+    const there = await readFile(join(data, name)).catch(() => undefined);
+    if (!there?.equals(built)) others.push(name);
+  }
+  if (others.length > 0) {
+    console.error(`Not the same in data/: ${others.join(", ")}`);
     process.exit(1);
   }
   console.log("The files built now are the ones in data/, byte for byte.");

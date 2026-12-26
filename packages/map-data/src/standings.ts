@@ -121,7 +121,11 @@ export function placingOf(standing: Standing, recognition: string): Placing {
 }
 
 export interface Shown {
-  /** The country or the area it is shown as part of: the one that has its colour. */
+  /**
+   * The country or the area it is shown as part of: the one that has its colour. A
+   * country can have no item of its own in the layer, when all its land is disputed
+   * areas (`c:PSE`); its name is in the file of names.
+   */
   readonly as: string;
   /** Whether it is hatched, with a dashed border. */
   readonly marked: boolean;

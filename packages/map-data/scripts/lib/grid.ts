@@ -15,9 +15,6 @@ const HALF = STEPS / 2;
 
 /** Degrees to steps, not rounded. */
 export const toSteps = (degrees: number): number => (degrees * STEPS) / 360;
-/** Steps to degrees. */
-export const toDegrees = (steps: number): number => (steps * 360) / STEPS;
-
 /** The same longitude in [-HALF, HALF). */
 export function wrap(x: number): number {
   if (x >= -HALF && x < HALF) return x;

@@ -354,7 +354,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
         {
           layer: "urban",
           features: urban,
-          class: () => "town",
+          class: () => "urban",
           rank: rankOf("min_zoom", 7),
         },
         level,

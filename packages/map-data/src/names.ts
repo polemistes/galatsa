@@ -9,6 +9,10 @@ import type { DegreeBox } from "./layer.ts";
 import { failed, isRecord, isTexts, type Result, unpack } from "./unpack.ts";
 
 export interface NameEntry {
+  /**
+   * The id of an item in a layer, but for countries whose land is disputed areas only
+   * (`c:PSE`, `c:ESH`, `c:TWN`): theirs is what shownAs() gives for those areas.
+   */
   readonly id: string;
   /** Undefined where no Norwegian name is known; then the English one is used. */
   readonly nb: string | undefined;
