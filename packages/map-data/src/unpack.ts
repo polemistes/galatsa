@@ -4,7 +4,7 @@
 // with nothing but what the browser has. Damaged bytes give a problem, never an error
 // that is thrown.
 
-import { type Header, MAGIC, MAX_UNPACKED } from "./format.ts";
+import { type BlockName, MAGIC, MAX_UNPACKED, unfold } from "./format.ts";
 
 /** Why a file could not be read. */
 export type MapDataProblem =
@@ -27,9 +27,15 @@ export const failed = (
 });
 
 export interface Unpacked {
-  readonly header: Header;
-  /** The bytes of each block the header lists. */
-  readonly blocks: ReadonlyMap<string, Uint8Array>;
+  /** The header; what is particular to a kind of file is not checked here. */
+  readonly header: Readonly<Record<string, unknown>>;
+  readonly data: string;
+  readonly layer: string;
+  readonly level: string;
+  readonly ids: readonly string[];
+  /** The numbers of a block; none when the file does not have it. */
+  readonly block: (name: BlockName) => Numbers;
+  readonly bytes: (name: BlockName) => Uint8Array;
 }
 
 export async function unpack(file: Uint8Array): Promise<Result<Unpacked>> {
@@ -49,18 +55,39 @@ export async function unpack(file: Uint8Array): Promise<Result<Unpacked>> {
   } catch {
     return failed("damaged");
   }
-  if (isRecord(header) && typeof header["v"] === "number" && header["v"] > 1) {
-    return failed("too-new");
+  if (!isRecord(header)) return failed("damaged");
+  const { v, data, layer, level, ids, blocks } = header;
+  if (typeof v === "number" && v > 1) return failed("too-new");
+  if (
+    v !== 1 ||
+    typeof data !== "string" ||
+    typeof layer !== "string" ||
+    typeof level !== "string" ||
+    !isTexts(ids) ||
+    !isPairs(blocks, isCount)
+  ) {
+    return failed("damaged");
   }
-  if (!isHeader(header)) return failed("damaged");
-  const blocks = new Map<string, Uint8Array>();
+  const found = new Map<string, Uint8Array>();
   let at = start;
-  for (const [name, length] of header.blocks) {
+  for (const [name, length] of blocks) {
     if (at + length > plain.length) return failed("damaged");
-    blocks.set(name, plain.subarray(at, at + length));
+    found.set(name, plain.subarray(at, at + length));
     at += length;
   }
-  return { ok: true, value: { header, blocks } };
+  const bytes = (name: BlockName): Uint8Array => found.get(name) ?? new Uint8Array();
+  return {
+    ok: true,
+    value: {
+      header,
+      data,
+      layer,
+      level,
+      ids,
+      block: (name) => new Numbers(bytes(name)),
+      bytes,
+    },
+  };
 }
 
 /** The unpacked bytes, or undefined when they are damaged or far too many. */
@@ -98,10 +125,17 @@ async function inflate(packed: Uint8Array): Promise<Uint8Array | undefined> {
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isCount = (value: unknown): value is number =>
+export const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
-const isPairs = (value: unknown, second: (entry: unknown) => boolean): boolean =>
+export const isTexts = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === "string");
+
+/** Whether something is a list of names, each with a value of a kind. */
+export const isPairs = <T>(
+  value: unknown,
+  second: (entry: unknown) => entry is T,
+): value is readonly (readonly [string, T])[] =>
   Array.isArray(value) &&
   value.every(
     (entry) =>
@@ -111,25 +145,51 @@ const isPairs = (value: unknown, second: (entry: unknown) => boolean): boolean =
       second(entry[1]),
   );
 
-const isTexts = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((entry) => typeof entry === "string");
+/** Reads the whole numbers of a block. Past its end they are zeros. */
+export class Numbers {
+  readonly #bytes: Uint8Array;
+  #at = 0;
+  /** Whether more was asked for than there is. */
+  short = false;
 
-function isHeader(value: unknown): value is Header {
-  return (
-    isRecord(value) &&
-    value["v"] === 1 &&
-    typeof value["data"] === "string" &&
-    typeof value["layer"] === "string" &&
-    typeof value["level"] === "string" &&
-    isCount(value["items"]) &&
-    isCount(value["arcs"]) &&
-    isPairs(
-      value["classes"],
-      (kind) => kind === "area" || kind === "line" || kind === "point",
-    ) &&
-    isPairs(value["blocks"], isCount) &&
-    isTexts(value["ids"]) &&
-    (value["refs"] === undefined || isTexts(value["refs"])) &&
-    (value["extra"] === undefined || isRecord(value["extra"]))
-  );
+  constructor(bytes: Uint8Array) {
+    this.#bytes = bytes;
+  }
+
+  get size(): number {
+    return this.#bytes.length;
+  }
+
+  get left(): number {
+    return this.#bytes.length - this.#at;
+  }
+
+  get more(): boolean {
+    return this.#at < this.#bytes.length;
+  }
+
+  next(): number {
+    let value = 0;
+    let scale = 1;
+    for (;;) {
+      const byte = this.#bytes[this.#at];
+      if (byte === undefined) {
+        this.short = true;
+        return 0;
+      }
+      this.#at++;
+      value += (byte & 127) * scale;
+      if (byte < 128) return value;
+      scale *= 128;
+      if (scale > 2 ** 50) {
+        this.short = true;
+        return 0;
+      }
+    }
+  }
+
+  /** The next number, which can be negative. */
+  folded(): number {
+    return unfold(this.next());
+  }
 }

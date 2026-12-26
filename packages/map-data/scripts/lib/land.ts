@@ -213,7 +213,8 @@ export function divideLand(sources: LandSources): Land {
 
 /**
  * Thin faces between two layers that do not meet exactly take the area and the province
- * of the neighbour they have the longest side with.
+ * of the neighbour they have the longest side with. The largest face of an area or a
+ * province is no gap, however thin: the Vatican is 150 metres by this measure.
  */
 function joinGaps(
   faces: Overlay,
@@ -221,8 +222,23 @@ function joinGaps(
   provinceIds: (string | undefined)[],
   notes: string[],
 ): void {
+  const largest = new Map<string, number>();
+  for (const [index, loop] of faces.loops.entries()) {
+    for (const id of [areaIds[index], provinceIds[index]]) {
+      if (id === undefined) continue;
+      const before = largest.get(id);
+      if (before === undefined || loop.area > faces.loops[before]!.area) {
+        largest.set(id, index);
+      }
+    }
+  }
   for (const [index, loop] of faces.loops.entries()) {
     if (loop.area <= 0) continue;
+    if (
+      [areaIds[index], provinceIds[index]].some((id) => id && largest.get(id) === index)
+    ) {
+      continue;
+    }
     const y = faces.points.ys[faces.from[loop.start >> 1]!]!;
     const size = squareKilometres(loop.area, y);
     if (size / ((loop.length * 40_030) / STEPS) >= GAP_WIDTH) continue;

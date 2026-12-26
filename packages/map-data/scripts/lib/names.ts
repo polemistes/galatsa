@@ -57,8 +57,8 @@ export const OTHER_LANGUAGES = [
   "zht",
 ] as const;
 
-/** Letters that Norwegian and English names are written with. */
-const LATIN = /^[\p{Script=Latin}\p{Mark}\p{Number}\p{Punctuation}\p{Symbol}\s]*$/u;
+/** Letters that Norwegian and English names are written with, and signs like the ʻokina. */
+const LATIN = /^[\p{Script=Latin}\p{Lm}\p{Mark}\p{Number}\p{Punctuation}\p{Symbol}\s]*$/u;
 
 /**
  * A Wikidata label as a name on a map. Some have something after the name to tell two
@@ -67,7 +67,13 @@ const LATIN = /^[\p{Script=Latin}\p{Mark}\p{Number}\p{Punctuation}\p{Symbol}\s]*
 export function asName(label: string | undefined, whole = false): string | undefined {
   if (!label || !LATIN.test(label)) return undefined;
   let name = label.trim();
-  if (!whole) name = name.replace(/\s*\([^)]*\)$/u, "").replace(/, [^,]*$/u, "");
+  if (!whole) {
+    name = name
+      .replace(/\s*\([^)]*\)$/u, "")
+      .replace(/, [^,]*$/u, "")
+      // In Nynorsk it is often written out: "Brest i Frankrike".
+      .replace(/(?<=\p{Letter}{2}) (?:i|på) \p{Lu}.*$/u, "");
+  }
   if (name === "") return undefined;
   return name[0]!.toLocaleUpperCase("nb") + name.slice(1);
 }
@@ -90,12 +96,19 @@ export function fromCapitals(name: string): string {
     );
 }
 
+/**
+ * The names of a thing. Natural Earth's own names in other languages come from the
+ * Wikidata item it points to; when that is the item of something else (`isOther`), they
+ * are the names of something else too, and only the plain name is used.
+ */
 export function namesOf(
   feature: Feature,
   labels: Labels | undefined,
   own: Omit<OwnName, "source"> | undefined,
+  isOther = false,
 ): Names {
-  const natural = fromCapitals(text(feature, "name")).replace(/\s+/gu, " ");
+  const whole = fromCapitals(text(feature, "name")).replace(/\s+/gu, " ");
+  const natural = whole.replace(/\s*\([^)]*\)$/u, "");
   // Wikidata's item is sometimes the district round a town. Then its names are not the
   // town's, and Natural Earth's own name is used.
   const isDistrict = (label: string | undefined): boolean =>
@@ -107,15 +120,20 @@ export function namesOf(
     const found = labels?.[language];
     return isDistrict(found) ? undefined : asName(found, natural.includes(","));
   };
+  const given = isOther
+    ? ""
+    : fromCapitals(text(feature, "name_en")).replace(/\s+/gu, " ");
+  // The English names of many rivers have lost their accented letters ("Gta lv").
+  const isBroken = given === natural.replace(/[^ -~]/gu, "") && given !== natural;
   const en =
     own?.en ??
     label("en") ??
     label("mul") ??
-    (fromCapitals(text(feature, "name_en")) || natural);
+    (isBroken || given === "" ? natural : given);
   const nb = own?.nb ?? label("nb") ?? label("mul") ?? label("no") ?? label("nn");
   const nn = own?.nn ?? label("nn") ?? (own?.nb === undefined ? label("mul") : undefined);
   const spellings = [
-    natural,
+    whole,
     ...["name_long", "name_alt", "namealt", "nameascii"].flatMap((key) =>
       fromCapitals(text(feature, key)).split(/[|/;]/u),
     ),
@@ -129,7 +147,7 @@ export function namesOf(
     also.push(name);
   }
   const others: Record<string, string> = {};
-  for (const language of OTHER_LANGUAGES) {
+  for (const language of isOther ? [] : OTHER_LANGUAGES) {
     const name = text(feature, `name_${language}`);
     if (name !== "" && name !== en) others[language] = name;
   }

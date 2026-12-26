@@ -7,8 +7,18 @@
 // the data, are read when somebody asks for an item, so a map of one region does not
 // pay for the whole world. Nothing here throws on damaged data.
 
-import { type Header, type ItemKind, STEPS, unfold, wrapSteps } from "./format.ts";
-import { failed, type Result, unpack } from "./unpack.ts";
+import { type ItemKind, STEPS, unfold, wrapSteps } from "./format.ts";
+import {
+  failed,
+  isCount,
+  isPairs,
+  isRecord,
+  isTexts,
+  Numbers,
+  type Result,
+  type Unpacked,
+  unpack,
+} from "./unpack.ts";
 
 /**
  * West, south, east and north in degrees. When the box reaches across the date line,
@@ -69,15 +79,17 @@ export class MapLayer {
   readonly #points: Uint8Array;
   readonly #arcAt: Uint32Array;
   readonly #boxes: Float64Array;
+  /** West, south, width and height of the arcs asked for so far, in steps. */
+  readonly #arcBoxes: (readonly [number, number, number, number] | undefined)[] = [];
 
   /** Use openLayer(). */
   constructor(parts: LayerParts) {
-    this.data = parts.header.data;
-    this.layer = parts.header.layer;
-    this.level = parts.header.level;
-    this.extra = parts.header.extra ?? {};
+    this.data = parts.file.data;
+    this.layer = parts.file.layer;
+    this.level = parts.file.level;
+    this.extra = parts.extra;
     this.items = parts.items;
-    this.arcCount = parts.header.arcs;
+    this.arcCount = parts.arcAt.length - 1;
     this.#shape = parts.shape;
     this.#shapeAt = parts.shapeAt;
     this.#points = parts.points;
@@ -98,20 +110,12 @@ export class MapLayer {
 
   /** The items whose box meets another, also across the date line. */
   inside(box: DegreeBox): MapItem[] {
-    const scale = STEPS / 360;
-    const west = box[0] * scale;
-    const south = box[1] * scale;
-    const width = (box[2] - box[0]) * scale;
-    const north = box[3] * scale;
-    if (!(width >= 0) || !(north >= south) || !Number.isFinite(west + width)) return [];
+    const asked = toStepBox(box);
+    if (!asked) return [];
     return this.items.filter(({ index }) => {
       const at = index * 4;
-      const y = this.#boxes[at + 1]!;
-      if (y > north || y + this.#boxes[at + 3]! < south) return false;
-      if (width >= STEPS) return true;
-      // How far east of the asked box's west side this one's begins, the way round.
-      const from = (((this.#boxes[at]! - west) % STEPS) + STEPS) % STEPS;
-      return from <= width || STEPS - from <= this.#boxes[at + 2]!;
+      const [west, south, width, height] = this.#boxes.subarray(at, at + 4);
+      return meet(asked, [west!, south!, width!, height!]);
     });
   }
 
@@ -154,15 +158,21 @@ export class MapLayer {
     let x = 0;
     let y = 0;
     while (numbers.more) {
-      x += unfold(numbers.next());
-      y += unfold(numbers.next());
+      x += numbers.folded();
+      y += numbers.folded();
       line.push(toPosition(x, y));
     }
     return ref >= 0 ? line : line.reverse();
   }
 
-  /** The whole shape of an item in degrees. */
-  geometry(item: MapItem): MapGeometry {
+  /**
+   * The shape of an item in degrees. With a box, only the polygons and lines that meet
+   * it, each of them whole: Norway without Svalbard and the Antarctic islands.
+   */
+  geometry(item: MapItem, box?: DegreeBox): MapGeometry {
+    const asked = box && toStepBox(box);
+    const isAsked = (refs: readonly ArcRef[]): boolean =>
+      !box || (asked !== undefined && meet(asked, this.#boxAround(refs)));
     if (item.kind === "point") {
       const at = this.#shapeAt[item.index]!;
       return {
@@ -173,25 +183,94 @@ export class MapLayer {
     if (item.kind === "line") {
       return {
         type: "MultiLineString",
-        coordinates: this.lines(item).map((ref) => this.arc(ref)),
+        coordinates: this.lines(item)
+          .filter((ref) => isAsked([ref]))
+          .map((ref) => this.arc(ref)),
       };
     }
     return {
       type: "MultiPolygon",
-      coordinates: this.polygons(item).map((polygon) =>
-        polygon.map((ring) => {
-          const points: Position[] = [];
-          for (const ref of ring) {
-            const arc = this.arc(ref);
-            for (let i = points.length === 0 ? 0 : 1; i < arc.length; i++) {
-              points.push(arc[i]!);
+      coordinates: this.polygons(item)
+        .filter(([outer]) => isAsked(outer ?? []))
+        .map((polygon) =>
+          polygon.map((ring) => {
+            const points: Position[] = [];
+            for (const ref of ring) {
+              const arc = this.arc(ref);
+              for (let i = points.length === 0 ? 0 : 1; i < arc.length; i++) {
+                points.push(arc[i]!);
+              }
             }
-          }
-          return points;
-        }),
-      ),
+            return points;
+          }),
+        ),
     };
   }
+
+  /** A box round arcs that follow each other, or a larger one. */
+  #boxAround(refs: readonly ArcRef[]): StepBox {
+    let [west, south, width, height] = this.#arcBox(refs[0] ?? 0);
+    for (const ref of refs.slice(1)) {
+      const [x, y, arcWidth, arcHeight] = this.#arcBox(ref);
+      const from = wrapSteps(x - west);
+      const north = Math.max(south + height, y + arcHeight);
+      width = Math.max(width, from + arcWidth) - Math.min(0, from);
+      west += Math.min(0, from);
+      south = Math.min(south, y);
+      height = north - south;
+    }
+    // So wide that it may go round a pole: then it can be anywhere.
+    if (width >= STEPS / 2) return [-STEPS / 2, -STEPS / 4, STEPS, STEPS / 2];
+    return [wrapSteps(west), south, width, height];
+  }
+
+  #arcBox(ref: ArcRef): StepBox {
+    const index = ref >= 0 ? ref : ~ref;
+    const known = this.#arcBoxes[index];
+    if (known) return known;
+    const numbers = new Numbers(
+      this.#points.subarray(this.#arcAt[index] ?? 0, this.#arcAt[index + 1] ?? 0),
+    );
+    const start = numbers.folded();
+    let y = numbers.folded();
+    let x = 0;
+    let west = 0;
+    let east = 0;
+    let south = y;
+    let north = y;
+    while (numbers.more) {
+      x += numbers.folded();
+      y += numbers.folded();
+      west = Math.min(west, x);
+      east = Math.max(east, x);
+      south = Math.min(south, y);
+      north = Math.max(north, y);
+    }
+    const box = [wrapSteps(start + west), south, east - west, north - south] as const;
+    this.#arcBoxes[index] = box;
+    return box;
+  }
+}
+
+/** West, south, width and height in steps. */
+type StepBox = readonly [west: number, south: number, width: number, height: number];
+
+/** A box in degrees in steps; undefined when it is not one. */
+function toStepBox([west, south, east, north]: DegreeBox): StepBox | undefined {
+  const scale = STEPS / 360;
+  const box = [west, south, east - west, north - south].map((value) => value * scale);
+  const [x, y, width, height] = box as [number, number, number, number];
+  if (!box.every(Number.isFinite) || width < 0 || height < 0) return undefined;
+  return [x, y, width, height];
+}
+
+/** Whether two boxes have a place in common, whichever way round the globe. */
+function meet(a: StepBox, b: StepBox): boolean {
+  if (b[1] > a[1] + a[3] || b[1] + b[3] < a[1]) return false;
+  if (a[2] >= STEPS || b[2] >= STEPS) return true;
+  // How far east of the one's west side the other begins, going round.
+  const from = (((b[0] - a[0]) % STEPS) + STEPS) % STEPS;
+  return from <= a[2] || STEPS - from <= b[2];
 }
 
 const toPosition = (x: number, y: number): Position => [
@@ -200,7 +279,8 @@ const toPosition = (x: number, y: number): Position => [
 ];
 
 interface LayerParts {
-  readonly header: Header;
+  readonly file: Unpacked;
+  readonly extra: Readonly<Record<string, unknown>>;
   readonly items: readonly MapItem[];
   readonly shape: Float64Array;
   readonly shapeAt: Uint32Array;
@@ -214,9 +294,8 @@ interface LayerParts {
 export async function openLayer(file: Uint8Array): Promise<Result<MapLayer>> {
   const unpacked = await unpack(file);
   if (!unpacked.ok) return unpacked;
-  const { header, blocks } = unpacked.value;
   try {
-    const parts = readParts(header, blocks);
+    const parts = readParts(unpacked.value);
     return parts ? { ok: true, value: new MapLayer(parts) } : failed("damaged");
   } catch {
     // Counts far beyond the data: the memory for them cannot be had.
@@ -224,18 +303,20 @@ export async function openLayer(file: Uint8Array): Promise<Result<MapLayer>> {
   }
 }
 
-function readParts(
-  header: Header,
-  blocks: ReadonlyMap<string, Uint8Array>,
-): LayerParts | undefined {
-  const { items: count, arcs, classes, ids } = header;
-  const refs = header.refs ?? ids;
-  const block = (name: string): Numbers =>
-    new Numbers(blocks.get(name) ?? new Uint8Array());
+const isKind = (value: unknown): value is ItemKind =>
+  value === "area" || value === "line" || value === "point";
+
+function readParts(file: Unpacked): LayerParts | undefined {
+  const { header, ids, block } = file;
+  const { items: count, arcs, classes, refs = ids, extra = {} } = header;
+  if (!isCount(count) || !isCount(arcs) || !isTexts(refs) || !isRecord(extra)) {
+    return undefined;
+  }
+  if (!isPairs(classes, isKind)) return undefined;
   // Every item has a class and every arc a length, of a byte at least.
   if (count > block("class").size || arcs > block("lengths").size) return undefined;
 
-  const points = blocks.get("points") ?? new Uint8Array();
+  const points = file.bytes("points");
   const arcAt = new Uint32Array(arcs + 1);
   const lengths = block("lengths");
   for (let i = 0; i < arcs; i++) {
@@ -293,13 +374,13 @@ function readParts(
     previous = 0;
     let between: MapItem["between"];
     if (kind === "point") {
-      x += unfold(numbers.shape.next());
-      y += unfold(numbers.shape.next());
+      x += numbers.shape.folded();
+      y += numbers.shape.folded();
       shape.push(x, y);
       boxes.set([wrapSteps(x), y, 0, 0], index * 4);
     } else {
-      west += unfold(numbers.box.next());
-      south += unfold(numbers.box.next());
+      west += numbers.box.folded();
+      south += numbers.box.folded();
       boxes.set([west, south, numbers.box.next(), numbers.box.next()], index * 4);
       if (kind === "line") {
         if (!readArcs()) return undefined;
@@ -348,7 +429,8 @@ function readParts(
     if (block.short || block.more) return undefined;
   }
   return {
-    header,
+    file,
+    extra,
     items,
     shape: Float64Array.from(shape),
     shapeAt,
@@ -356,48 +438,4 @@ function readParts(
     arcAt,
     boxes,
   };
-}
-
-/** Whole numbers of a varying number of bytes. Past the end, zeros. */
-class Numbers {
-  readonly #bytes: Uint8Array;
-  #at = 0;
-  /** Whether more was asked for than there is. */
-  short = false;
-
-  constructor(bytes: Uint8Array) {
-    this.#bytes = bytes;
-  }
-
-  get size(): number {
-    return this.#bytes.length;
-  }
-
-  get left(): number {
-    return this.#bytes.length - this.#at;
-  }
-
-  get more(): boolean {
-    return this.#at < this.#bytes.length;
-  }
-
-  next(): number {
-    let value = 0;
-    let scale = 1;
-    for (;;) {
-      const byte = this.#bytes[this.#at];
-      if (byte === undefined) {
-        this.short = true;
-        return 0;
-      }
-      this.#at++;
-      value += (byte & 127) * scale;
-      if (byte < 128) return value;
-      scale *= 128;
-      if (scale > 2 ** 50) {
-        this.short = true;
-        return 0;
-      }
-    }
-  }
 }

@@ -7,7 +7,7 @@
 // something else for one area.
 
 import type { DegreeBox, MapItem, MapLayer } from "./layer.ts";
-import { isRecord } from "./unpack.ts";
+import { isRecord, isTexts } from "./unpack.ts";
 
 /**
  * How an area is shown, as it is saved in a map: with its dispute marked, as an area of
@@ -62,38 +62,38 @@ export interface Standings {
 /** The standings in a layer of land. What is damaged is left out. */
 export function standings(land: MapLayer): Standings {
   const extra = land.extra["standings"];
-  const areas: Record<string, Standing> = {};
-  const replaced: Record<string, readonly string[]> = {};
-  if (!isRecord(extra)) return { recognitions: [], areas, replaced };
-  const { recognitions } = extra;
-  if (isRecord(extra["areas"])) {
-    for (const [id, value] of Object.entries(extra["areas"])) {
-      if (!isRecord(value) || !isRecord(value["placements"])) continue;
-      const { controlledBy, claimedBy, country } = value;
-      const placements = Object.fromEntries(
-        Object.entries(value["placements"]).filter((entry): entry is [string, Placing] =>
-          isPlacing(entry[1]),
-        ),
-      );
-      if (!Object.hasOwn(placements, DEFAULT_RECOGNITION)) continue;
-      if (!isTexts(controlledBy) || !isTexts(claimedBy)) continue;
-      areas[id] = {
-        placements,
-        controlledBy,
-        claimedBy,
-        ...(typeof country === "string" ? { country } : {}),
-      };
-    }
-  }
-  if (isRecord(extra["replaced"])) {
-    for (const [id, value] of Object.entries(extra["replaced"])) {
-      if (isTexts(value)) replaced[id] = value;
-    }
-  }
+  const { recognitions, areas, replaced } = isRecord(extra) ? extra : {};
   return {
     recognitions: Array.isArray(recognitions) ? recognitions.filter(isRecognition) : [],
-    areas,
-    replaced,
+    areas: Object.fromEntries(
+      Object.entries(isRecord(areas) ? areas : {}).flatMap(([id, value]) => {
+        const standing = readStanding(value);
+        return standing ? [[id, standing]] : [];
+      }),
+    ),
+    replaced: Object.fromEntries(
+      Object.entries(isRecord(replaced) ? replaced : {}).flatMap(([id, value]) =>
+        isTexts(value) ? [[id, value]] : [],
+      ),
+    ),
+  };
+}
+
+function readStanding(value: unknown): Standing | undefined {
+  if (!isRecord(value) || !isRecord(value["placements"])) return undefined;
+  const { controlledBy, claimedBy, country } = value;
+  if (!isTexts(controlledBy) || !isTexts(claimedBy)) return undefined;
+  const placements = Object.fromEntries(
+    Object.entries(value["placements"]).filter((entry): entry is [string, Placing] =>
+      isPlacing(entry[1]),
+    ),
+  );
+  if (!Object.hasOwn(placements, DEFAULT_RECOGNITION)) return undefined;
+  return {
+    placements,
+    controlledBy,
+    claimedBy,
+    ...(typeof country === "string" ? { country } : {}),
   };
 }
 
@@ -101,9 +101,6 @@ export const isPlacing = (value: unknown): value is Placing =>
   value === "marked" ||
   value === "own" ||
   (typeof value === "string" && value.startsWith("of:") && value.length > 3);
-
-const isTexts = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((entry) => typeof entry === "string");
 
 function isRecognition(value: unknown): value is Recognition {
   if (!isRecord(value) || typeof value["id"] !== "string") return false;

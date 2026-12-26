@@ -4,6 +4,7 @@
 // and what our own files in sources/ change.
 
 import { DATA_SET } from "../../src/format.ts";
+import { foldName } from "../../src/names.ts";
 import type { Placing, Recognition, Standing } from "../../src/standings.ts";
 import { AreaFinder, type Place, ViewBoxes } from "./finding.ts";
 import { joinBoxes } from "./boxes.ts";
@@ -424,8 +425,19 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
       : (features
           .map((feature) => text(feature, "wikidataid"))
           .find((item) => /^Q\d+$/.test(item)) ?? "");
-  const items = [...things].map(([id, features]) => itemOf(id, features));
-  const labels = await sources.labels([...new Set(items.filter((item) => item !== ""))]);
+  const items = new Map([...things].map(([id, features]) => [id, itemOf(id, features)]));
+  const labels = await sources.labels([
+    ...new Set([...items.values()].filter((item) => item !== "")),
+  ]);
+  const shared = sharedItems(items);
+  for (const [id, item] of items) {
+    // Natural Earth has given many municipalities the item of the one they have become
+    // part of. The names are only those of the one that is called so.
+    if (!id.startsWith("s:") || !shared.has(item)) continue;
+    const name = foldName(text(things.get(id)![0]!, "name"));
+    const called = Object.values(labels.get(item) ?? {}).map(foldName);
+    if (!called.some((label) => label.includes(name))) items.set(id, "");
+  }
 
   const own = new Map<string, Omit<OwnName, "source">>([
     ...ownNames.names.map((name) => [name.id, name] as const),
@@ -444,8 +456,9 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
   for (const [id, features] of things) {
     const kind = id[0]!;
     const feature = features[0]!;
-    const wikidata = itemOf(id, features);
-    const names = namesOf(feature, labels.get(wikidata), own.get(id));
+    const wikidata = items.get(id)!;
+    const isOther = wikidata === "" && text(feature, "wikidataid") !== "";
+    const names = namesOf(feature, labels.get(wikidata), own.get(id), isOther);
     ids.push({ id, name: names.en || whereIs(feature), wikidata });
     if (names.en === "") continue;
     const inside =
@@ -585,6 +598,15 @@ export function standingsOf(areas: AreasFile): {
     };
   }
   return { recognitions: areas.recognitions, areas: standings, replaced: areas.replaced };
+}
+
+/** The Wikidata items that more than one province points to. */
+function sharedItems(items: ReadonlyMap<string, string>): Set<string> {
+  const provinces = [...items].filter(([id]) => id.startsWith("s:"));
+  const seen = new Set<string>();
+  return new Set(
+    provinces.map(([, item]) => item).filter((item) => seen.size === seen.add(item).size),
+  );
 }
 
 const reachesSouthPole = (area: Feature): boolean =>

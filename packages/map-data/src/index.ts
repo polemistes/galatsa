@@ -1,3 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-export {};
+// Reads the map data: for the part of the editor that makes maps, in a worker or not.
+// The addresses of the files are in "@galatsa/map-data/files".
+
+export { DATA_SET, STEPS } from "./format.ts";
+export {
+  type ArcRef,
+  type DegreeBox,
+  type MapGeometry,
+  type MapItem,
+  MapLayer,
+  openLayer,
+  type Position,
+} from "./layer.ts";
+export {
+  foldName,
+  MapLanguages,
+  MapNames,
+  type NameEntry,
+  nameIn,
+  type NameLanguage,
+  openLanguages,
+  openNames,
+  type SearchOptions,
+  searchNames,
+} from "./names.ts";
+export { MAP_DATA_SOURCES, type MapDataSource } from "./sources.ts";
+export {
+  DEFAULT_RECOGNITION,
+  disagreements,
+  isDisagreedOn,
+  isPlacing,
+  type Placing,
+  placingOf,
+  type Recognition,
+  type Shown,
+  shownAs,
+  type Standing,
+  type Standings,
+  standings,
+} from "./standings.ts";
+export type { MapDataProblem, Result } from "./unpack.ts";
