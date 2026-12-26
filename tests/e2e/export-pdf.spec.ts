@@ -13,7 +13,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { MAP_COLOURS, insertMap } from "./map-support.ts";
+import { MAP_COLOURS, TERRAIN_COLOURS, insertMap } from "./map-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -158,7 +158,14 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   })) as string;
   // A word half as large again (docs/adr/0070-character-sizes.md).
   await sizeCharacters(page, greeting, 18, 8, 96);
-  await insertMap(page, { parent: frames[2]!, x: 0, y: 0, w: 1600, h: 900 });
+  await insertMap(page, {
+    parent: frames[2]!,
+    x: 0,
+    y: 0,
+    w: 1600,
+    h: 900,
+    terrain: true,
+  });
   // Over the map, a curved arrow and a front line (docs/adr/0076).
   for (const [kind, y, stroke, strokeWidth] of [
     ["sweep", 100, "#facc15", 120],
@@ -218,13 +225,18 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   const picture = testInfo.outputPath("last");
   execFileSync("pdftoppm", ["-r", "40", "-f", "5", "-l", "5", "-png", path, picture]);
   const drawn = await colourCounts(page, readFileSync(`${picture}-5.png`));
-  for (const [what, { colour }] of Object.entries(MAP_COLOURS)) {
+  const shown = { sea: MAP_COLOURS.sea, land: TERRAIN_COLOURS.plain };
+  for (const [what, { colour }] of Object.entries(shown)) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
     const like = drawn.filter(
       ([x, y, z]) => Math.max(Math.abs(x - r!), Math.abs(y - g!), Math.abs(z - b!)) <= 6,
     );
     expect(like.length / drawn.length, what).toBeGreaterThan(0.1);
   }
+  // The mountain has light and shade (docs/adr/0079): browns far darker than its bands.
+  expect(
+    drawn.filter(([r, g, b]) => r! > b! + 20 && r! + g! + b! < 330).length,
+  ).toBeGreaterThan(100);
   // So are the arrow and the front line over it.
   const near = (r: number, g: number, b: number) =>
     drawn.filter(([x, y, z]) => Math.abs(x - r) + Math.abs(y - g) + Math.abs(z - b) < 30)
