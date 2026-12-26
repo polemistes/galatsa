@@ -10,14 +10,15 @@
 // is to be otherwise in its view ({"projection": "mercator"}); `width`, the canvas's
 // width in pixels (default 1280, 16:9); `layers=all` turns every layer on that a
 // new map has off; `set` gives the map's own `layers` as JSON
-// ({"coast/on": false}), to find out what a layer costs; `recognition`, the set
-// of borders. The relief and the height bands are made where their layers are on
-// (docs/adr/0079-map-topography.md).
+// ({"coast/on": false}), to find out what a layer costs; `theme`, the colour set;
+// `recognition`, the set of borders. The relief and the height bands are made
+// where their layers are on (docs/adr/0079-map-topography.md).
 
 import type { DocumentSnapshot, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
 import { CutMaker, newMapData } from "@galatsa/extension-map/make";
 import {
+  DEFAULT_THEME,
   LAYERS,
   MAP_TYPE,
   WORLD_VIEW,
@@ -47,7 +48,8 @@ const near = (longitude: number, latitude: number, kilometres: number): MapView 
  * The test maps: a continent; the size of map the users asked for, parts of
  * several countries; islands across the date line; the world; an area whose
  * borders the United Nations leave open; the ice round the South Pole, where
- * some states have claims; and mountains that rise from a shore of islands.
+ * some states have claims; a coast with thousands of islands, with ice and large
+ * lakes; a country of islands; and mountains that rise from the sea.
  */
 const MAPS: { readonly [name: string]: MapView } = {
   europe: near(15, 54, 4600),
@@ -56,6 +58,8 @@ const MAPS: { readonly [name: string]: MapView } = {
   world: WORLD_VIEW,
   kashmir: near(76, 34, 1500),
   antarctica: near(0, -90, 10_500),
+  nordic: near(17, 64, 2900),
+  philippines: near(122, 11.5, 2300),
   norway: near(9, 61, 900),
 };
 
@@ -206,6 +210,7 @@ renderer.setScene(
             ? {}
             : { heights: { asset: HEIGHTS, for: view.id, aspect } }),
           layers: { $y: "map", entries: layers },
+          theme: query.get("theme") ?? DEFAULT_THEME,
         },
       },
     },

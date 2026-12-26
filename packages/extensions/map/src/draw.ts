@@ -36,6 +36,7 @@ import {
 import { draftOf } from "./drafts.ts";
 import { mapMessages } from "./messages/index.ts";
 import {
+  ALL_MARKED,
   DEFAULT_RECOGNITION,
   isMadeFor,
   type LayerName,
@@ -67,9 +68,18 @@ const SMALLEST_ROUGH_PX = 3;
 const ROUGH_LEVELS = 1;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
-/** How far apart the lines of the hatching over a disputed area are, in line units. */
+/**
+ * How far apart the lines of the hatching over a disputed area are, in line
+ * units; and, in device pixels, the least and the most they are apart in the
+ * picture. The hatching says that the area is disputed, so it must be seen also
+ * on a small map, where the renderer would draw its average colour (under four
+ * pixels, docs/adr/0059).
+ */
 const HATCH = 9;
+const HATCH_PX = [7, 56] as const;
 const HATCH_ANGLE = 45;
+/** The hatching lets the map under it through: names and roads are to be read there too. */
+const HATCH_OPACITY = 0.6;
 /** How wide a river that runs dry a part of the year is, beside one that does not. */
 const DRY_WIDTH = 0.6;
 
@@ -130,15 +140,23 @@ export interface Shown {
   readonly marked: boolean;
 }
 
-/** How an area is placed: the user's choice, else the set's the map follows, else the UN's. */
+/** Whether an area is disputed: others that have placements are territories far away. */
+export const isDisputed = ({ class: kind }: Pick<CutItem, "class">): boolean =>
+  kind === "disputed";
+
+/**
+ * How an area is placed: the user's choice, else the set's the map follows, else the UN's.
+ * Where the map marks every disputed area, that comes in the place of the set's.
+ */
 export function placingOf(
   model: Pick<MapModel, "disputed" | "recognition">,
-  item: Pick<CutItem, "id" | "placements">,
+  item: Pick<CutItem, "id" | "placements" | "class">,
 ): Placing | undefined {
   const { id, placements } = item;
   const chosen = id === undefined ? undefined : model.disputed.get(id);
   if (chosen !== undefined) return chosen;
   if (placements === undefined) return undefined;
+  if (model.recognition === ALL_MARKED && isDisputed(item)) return "marked";
   for (const set of [model.recognition, DEFAULT_RECOGNITION])
     if (Object.hasOwn(placements, set)) return placements[set];
   return "own";
@@ -147,7 +165,7 @@ export function placingOf(
 /** What an area is shown as part of, and whether it is marked as disputed. */
 export function shownAs(
   model: Pick<MapModel, "disputed" | "recognition">,
-  item: Pick<CutItem, "id" | "placements" | "country">,
+  item: Pick<CutItem, "id" | "placements" | "country" | "class">,
 ): Shown {
   const id = item.id ?? "";
   const placing = placingOf(model, item);
@@ -159,8 +177,8 @@ export function shownAs(
 
 /**
  * Everything a map draws, bottom first: sea, land, height bands, forest, towns,
- * ice, the relief, the hatching of disputed areas, lakes, rivers, ferries,
- * roads, railways, provinces, borders, coast, the grid.
+ * coast, ice, the relief, the hatching of disputed areas, lakes, rivers,
+ * ferries, roads, railways, provinces, borders, the grid.
  */
 export function mapScene(model: MapModel, cut: MapCut): MapScene {
   const theme = themeOf(model.theme);
@@ -281,6 +299,9 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   if (look.forest.on)
     areas(shown("forest"), look.forest.fill, isOpaque(look.forest.fill), true);
   if (look.urban.on) areas(shown("urban"), look.urban.fill, true);
+  // Under the ice, which goes on over the sea in Antarctica: over it, the line
+  // where the land ends there was one across the white.
+  if (look.coast.on) lines("coast", all("coast"), look.coast);
   if (look.ice.on) areas(shown("ice"), look.ice.fill, true);
   if (look.relief.on && look.relief.strength > 0 && land.length > 0)
     steps.push({ kind: "relief", strength: look.relief.strength, land: shapes });
@@ -310,7 +331,6 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     });
     lines("disputed", disputed, { ...look.disputed, width: look.borders.width });
   }
-  if (look.coast.on) lines("coast", all("coast"), look.coast);
   if (look.grid.on) lines("grid", all("grid"), look.grid);
   return { sea: cut.layers.get("sea") ?? null, seaFill: look.sea.fill, steps };
 }
@@ -740,6 +760,20 @@ export function drawMap(model: MapModel, ctx: DrawContext, box: ElementBox): voi
   });
 }
 
+/**
+ * How far apart the hatching's lines are, in the box's units: doubled or halved
+ * until it is hatching in the picture. Every other line is then left out, or one
+ * put in between, and the rest keep their place on the map.
+ */
+export function hatchOf(unit: number, scale: number): number {
+  const [least, most] = HATCH_PX;
+  let apart = HATCH * unit;
+  if (!(apart * scale > 0 && Number.isFinite(apart * scale))) return HATCH;
+  while (apart * scale < least) apart *= 2;
+  while (apart * scale >= most) apart /= 2;
+  return apart;
+}
+
 function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut): void {
   const whole = { x: 0, y: 0, w: box.w, h: box.h };
   const { sea, seaFill, steps } = sceneOf(model, cut);
@@ -766,13 +800,15 @@ function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut
           pattern: "hatch",
           color: step.color,
           background: null,
-          scale: HATCH * unit,
+          scale: hatchOf(unit, ctx.scale),
           angle: HATCH_ANGLE,
         };
         // Each by itself: the lines are drawn over all of a path's bounds. They
         // start at the map's corner, so those of two neighbours meet.
-        for (const item of step.items)
-          painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
+        ctx.withOpacity(HATCH_OPACITY, () => {
+          for (const item of step.items)
+            painter.areas([item], (path) => ctx.fill(path, fill, whole), false);
+        });
         break;
       }
       case "heights": {

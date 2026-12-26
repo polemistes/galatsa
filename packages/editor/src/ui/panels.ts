@@ -9,12 +9,16 @@
 // column at the start of the line, which the user can fold away to a narrow
 // edge; every other panel in the properties column at the end of the line,
 // under the properties: one with `side: "end"` whenever it is visible, the
-// others while they are open. A floating panel stands over the canvas, at the
-// middle of its top, whenever it is visible (docs/adr/0074-inserting-a-map.md).
+// others while they are open; one that says `first` over the properties
+// (docs/adr/0078-layers-colours-and-disputed-areas.md). A floating panel stands
+// over the canvas, at the middle of its top, whenever it is visible
+// (docs/adr/0074-inserting-a-map.md).
 
+import type { Json } from "@galatsa/core";
 import type {
   CommandContext,
   ContributionId,
+  Control,
   PanelDefinition,
   Registered,
 } from "@galatsa/extension-api/editing";
@@ -38,6 +42,30 @@ export interface PanelProps {
    * work at once, without a click on the canvas (docs/adr/0013).
    */
   focusCanvas(): void;
+  /**
+   * The program's controls for a value, as the properties panel has them (a
+   * colour with the presentation's palette, a slider, a choice). Since 2.6.
+   */
+  readonly Control: Component<PanelControlProps>;
+}
+
+/** What `PanelProps.Control` takes: a value, and what is done with it. */
+export interface PanelControlProps {
+  /** The id of the control on the page, for its label. */
+  readonly id: string;
+  readonly control: Control;
+  readonly value: Json;
+  /** The values differ between what is selected. */
+  readonly mixed?: boolean;
+  readonly disabled?: boolean;
+  /** The accessible name of a colour's button. */
+  readonly label: string;
+  /** False when the change was refused. */
+  onchange(value: Json): boolean | void;
+  /** A colour or a slider being dragged: shown, not written; `onchange` comes last. */
+  onpreview?(value: Json): void;
+  /** The drag was given up. */
+  oncancel?(): void;
 }
 
 declare module "@galatsa/extension-api/editing" {
@@ -55,14 +83,16 @@ export function svelteView(
   return content.kind === "custom" && content.binding === "svelte" ? content.view : null;
 }
 
-/** Where a panel stands: in a column, or over the canvas. */
-export type PanelColumn = "start" | "end" | "over";
+/** Where a panel stands: in a column (`first`: over the properties in the end one), or over the canvas. */
+export type PanelColumn = "start" | "first" | "end" | "over";
 
 /** The column of a panel: "start" only for a side panel that asks for it. */
 export function columnOf(panel: Registered<PanelDefinition>): PanelColumn {
   const definition = panel.definition;
   if (definition.location === "floating") return "over";
-  return definition.location === "side" && definition.side === "start" ? "start" : "end";
+  if (definition.location !== "side") return "end";
+  if (definition.side === "end" && definition.first === true) return "first";
+  return definition.side === "start" ? "start" : "end";
 }
 
 function isVisible(panel: Registered<PanelDefinition>, context: CommandContext): boolean {

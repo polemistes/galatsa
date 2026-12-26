@@ -284,7 +284,7 @@
     {/if}
   </p>
   {#if now.isTerrainCoarse}
-    <p class="hint">{t(mapLabel("panel.hint.terrain"))}</p>
+    <p class="hint">{t(mapLabel("terrain.blurred"))}</p>
   {/if}
   <div class="told" aria-live="polite">
     {#if isListed}

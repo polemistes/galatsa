@@ -13,9 +13,11 @@ export function newMapData(options: {
   /** The cut made for the view, and the shape it was made for; null: to be made. */
   readonly cut: { readonly asset: AssetId; readonly aspect: number } | null;
   readonly language: string;
+  /** Default: the United Nations' borders, and the colours of `atlas`. */
   readonly recognition?: string | undefined;
+  readonly theme?: string | undefined;
 }): ElementData {
-  const { view, cut, language, recognition } = options;
+  const { view, cut, language, recognition, theme } = options;
   const map = { $y: "map", entries: {} };
   return {
     view,
@@ -26,5 +28,6 @@ export function newMapData(options: {
     names: map,
     language,
     ...(recognition === undefined ? {} : { recognition }),
+    ...(theme === undefined ? {} : { theme }),
   } as unknown as ElementData;
 }

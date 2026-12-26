@@ -9,7 +9,7 @@
 import type { ColorValue, DrawContext, Path } from "@galatsa/extension-api";
 import type { CutItem, MapCut } from "./cut.ts";
 import {
-  BAND_HEIGHTS,
+  HEIGHT_BANDS,
   type MapModel,
   type MapProjection,
   type MapView,
@@ -155,7 +155,7 @@ function bandsOf(cut: MapCut): readonly (readonly CutItem[])[] {
   let levels = bands.get(cut);
   if (levels === undefined) {
     const items = cut.layers.get("heights") ?? [];
-    levels = BAND_HEIGHTS.slice(1).map((height) =>
+    levels = HEIGHT_BANDS.slice(1).map((height) =>
       items.filter((item) => item.class === String(height)),
     );
     bands.set(cut, levels);

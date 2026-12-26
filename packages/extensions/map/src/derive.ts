@@ -97,7 +97,10 @@ const makeCutAsset: Make = async (
 export const TERRAIN = ["relief", "heights"] as const;
 
 /** Whether a map shows its relief, or its height bands. */
-export function showsTerrain(model: MapModel, layer: (typeof TERRAIN)[number]): boolean {
+export function showsTerrain(
+  model: Pick<MapModel, "theme" | "layers">,
+  layer: (typeof TERRAIN)[number],
+): boolean {
   return layersOf(model, themeOf(model.theme))[layer].on;
 }
 

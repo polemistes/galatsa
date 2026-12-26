@@ -7,7 +7,7 @@
 
 import { breather } from "../breather.ts";
 import { CUT_VERSION, GRID, type CutItemData } from "../cut.ts";
-import { BAND_HEIGHTS } from "../model.ts";
+import { HEIGHT_BANDS } from "../model.ts";
 import { BAND_PLACES, PIXELS_PER_CELL } from "../topography.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { areasOf, ringsOf, type Ring } from "./contour.ts";
@@ -54,7 +54,7 @@ export async function makeBands(
   };
   const items: { readonly class: string; readonly lines: readonly number[] }[] = [];
   // The lowest band is all the land, which the map has already.
-  for (const height of BAND_HEIGHTS.slice(1)) {
+  for (const height of HEIGHT_BANDS.slice(1)) {
     for (const { outer, holes } of areasOf(ringsOf(heights, columns, height, LEAST))) {
       const own = add(outer);
       if (own.length > 0)

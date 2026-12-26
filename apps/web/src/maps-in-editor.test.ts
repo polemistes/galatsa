@@ -5,10 +5,14 @@
 // not in a worker: a map always fills its frame and has the data for what it
 // shows, whatever is done; what lies on it stays at its place on the globe; an
 // undo has the map as it was at once; two users who change it at the same time
-// end with one whole map; and the tool that chooses what it shows.
+// end with one whole map; the tool that chooses what it shows; and how it looks:
+// its colours, its layers, and the countries picked in it
+// (docs/adr/0078-layers-colours-and-disputed-areas.md).
 
 import { FRAME_TYPE, type ElementId } from "@galatsa/core";
 import {
+  dataMap,
+  edit,
   forkDoc,
   initDocument,
   syncDocs,
@@ -18,21 +22,25 @@ import {
 import { Editor, loadExtensions } from "@galatsa/editor";
 import { BACKGROUND_SLOT, type AssetStore } from "@galatsa/extension-api/editing";
 import {
+  AREAS_TOOL,
   MAP_COMMANDS,
   MAP_TYPE,
   NEW_MAP_TOOL,
-  SET_TERRAIN,
   VIEW_TOOL,
+  cutDecoder,
   readMap,
   type MapModel,
   type MapView,
 } from "@galatsa/extension-map";
 import {
+  MapPanelActions,
   PlaceSearch,
   chooserOf,
   showsTerrain,
   equipForTests,
+  layerValue,
   pageKit,
+  panelState,
   placeOnMap,
   type FoundPlace,
   type TestMaker,
@@ -381,14 +389,21 @@ describe("a map in the document", () => {
               { id: chosen.id, view: viewOf([43 + 2 * next(), 41 + 2 * next()]) },
             ],
             [
-              SET_TERRAIN,
+              MAP_COMMANDS.setLayer,
               {
                 ids: [chosen.id],
-                key: pick(["relief/on", "heights/on", "forest/on"]),
-                value: next() < 0.5,
+                layer: pick(["relief", "heights", "forest"]),
+                values: { on: next() < 0.5 },
               },
             ],
-            [SET_TERRAIN, { ids: [chosen.id], key: "relief/strength", value: next() }],
+            [
+              MAP_COMMANDS.setLayer,
+              { ids: [chosen.id], layer: "relief", values: { strength: next() } },
+            ],
+            [
+              MAP_COMMANDS.setTheme,
+              { ids: [chosen.id], theme: pick(["atlas", "political", "plain", "dark"]) },
+            ],
             ["galatsa.basics/duplicate", { ids: [target] }],
             ["galatsa.basics/delete", { ids: [target] }],
             ["galatsa.basics/remove-frame", { ids: [target] }],
@@ -435,10 +450,10 @@ describe("two users", () => {
             const size = editor.live.get(frame)!.size!;
             const kind = next();
             if (kind < 0.15)
-              editor.run(SET_TERRAIN, {
+              editor.run(MAP_COMMANDS.setLayer, {
                 ids: [map],
-                key: next() < 0.5 ? "relief/on" : "heights/on",
-                value: next() < 0.5,
+                layer: next() < 0.5 ? "relief" : "heights",
+                values: { on: next() < 0.5 },
               });
             else if (kind < 0.4)
               run(editor, MAP_COMMANDS.setView, {
@@ -481,13 +496,462 @@ describe("two users", () => {
       run(a, "galatsa.basics/rename", { id: frame, name: "Ours" });
       await a.settled();
       check(a, stored, `seed ${seed}, after the next change`, "merged");
-      run(a, SET_TERRAIN, { ids: [map], key: "forest/on", value: false });
+      run(a, MAP_COMMANDS.setLayer, {
+        ids: [map],
+        layer: "coast",
+        values: { width: 1 + next() },
+      });
       await a.settled();
       check(a, stored, `seed ${seed}, after the next change of the map`);
       syncDocs(a.doc, b.doc);
       await b.settled();
       check(b, stored, `seed ${seed}, at the other's`);
     }
+  });
+});
+
+describe("how a map looks", () => {
+  /** A map with its data, read as the canvas reads it. */
+  async function ready(editor = open(), map?: MadeMap) {
+    const made = map ?? insert(editor);
+    await editor.settled();
+    const { cut } = stored(editor, made.map);
+    editor.services.decoded.get(cut!.asset, cutDecoder);
+    await editor.services.decoded.settled();
+    return { editor, ...made };
+  }
+  /** Where a place is on the screen: the map is at 100, 100 and as large as it is. */
+  const placeOf = (
+    editor: Editor,
+    map: ElementId,
+    place: [number, number],
+  ): [number, number] => {
+    const { w, h } = editor.live.get(map)!.size!;
+    const [x, y] = placeOnMap(stored(editor, map).view, { w, h }, place);
+    return [100 + x, 100 + y];
+  };
+  const click = (editor: Editor, [x, y]: [number, number], shiftKey = false): void => {
+    // Far enough apart in time not to be a double click.
+    vi.advanceTimersByTime(1000);
+    editor.pointerDown({ ...press(x, y), shiftKey });
+    editor.pointerUp({ ...press(x, y), shiftKey });
+  };
+  const parts = (editor: Editor) => editor.services.parts.get()?.parts;
+  const ALAND: [number, number] = [42, 41];
+  const BLAND: [number, number] = [46, 44];
+  const CLAND: [number, number] = [44, 44.2];
+  const SEA: [number, number] = [49.3, 42.5];
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("changes by one undo step each time, and no new data is made for it", async () => {
+    const { editor, map } = await ready();
+    const { asked } = maker;
+    const { cut } = stored(editor, map);
+    const id = map;
+    const ids = [map];
+    const changes: [string, unknown, Partial<Record<keyof MapModel, unknown>>][] = [
+      [MAP_COMMANDS.setTheme, { ids, theme: "dark" }, { theme: "dark" }],
+      [
+        MAP_COMMANDS.setLayer,
+        { ids, layer: "roads", values: { on: false, width: 2 } },
+        { layers: { roads: { on: false, width: 2 } } },
+      ],
+      [
+        MAP_COMMANDS.setLayer,
+        { ids, layer: "roads", values: { width: null } },
+        { layers: { roads: { on: false } } },
+      ],
+      [
+        MAP_COMMANDS.colourAreas,
+        { id, parts: ["c:AAA", "d:ccc"], fill: "palette:3" },
+        {
+          areas: new Map([
+            ["c:AAA", { fill: "palette:3" }],
+            ["d:ccc", { fill: "palette:3" }],
+          ]),
+        },
+      ],
+      [
+        MAP_COMMANDS.clearAreas,
+        { id, parts: ["d:ccc", "c:BBB"] },
+        { areas: new Map([["c:AAA", { fill: "palette:3" }]]) },
+      ],
+      [
+        MAP_COMMANDS.placeAreas,
+        { id, parts: ["d:ccc"], placing: "marked" },
+        { disputed: new Map([["d:ccc", "marked"]]) },
+      ],
+      [
+        MAP_COMMANDS.placeAreas,
+        { id, parts: ["d:ccc"], placing: null },
+        { disputed: new Map() },
+      ],
+      [MAP_COMMANDS.setRecognition, { ids, recognition: "eu" }, { recognition: "eu" }],
+    ];
+    const before: MapModel[] = [];
+    for (const [command, args, wanted] of changes) {
+      const steps = editor.undo.undoStack.length;
+      before.push(stored(editor, map));
+      run(editor, command, args);
+      expect(editor.undo.undoStack.length, command).toBe(steps + 1);
+      expect(stored(editor, map), command).toMatchObject(wanted);
+    }
+    await editor.settled();
+    expect(maker.asked).toBe(asked);
+    expect(stored(editor, map).cut).toEqual(cut);
+    for (const model of before.reverse()) {
+      editor.undo.undo();
+      expect(stored(editor, map)).toEqual(model);
+    }
+    expect(maker.asked).toBe(asked);
+  });
+
+  it("gets another colour set without the colours given to layers, but with those given to countries", async () => {
+    const { editor, map } = await ready();
+    const layer = (name: string, values: object) =>
+      run(editor, MAP_COMMANDS.setLayer, { ids: [map], layer: name, values });
+    layer("sea", { fill: "#123456" });
+    layer("land", { by: "country" });
+    layer("borders", { color: "palette:1", width: 3 });
+    layer("roads", { on: false });
+    run(editor, MAP_COMMANDS.colourAreas, { id: map, parts: ["c:AAA"], fill: "#ff0000" });
+    const steps = editor.undo.undoStack.length;
+    run(editor, MAP_COMMANDS.setTheme, { ids: [map], theme: "plain" });
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    const { theme, layers, areas } = stored(editor, map);
+    expect(theme).toBe("plain");
+    // What is turned off, and how wide, is not a colour.
+    expect(layers).toEqual({ borders: { width: 3 }, roads: { on: false } });
+    expect([...areas.keys()]).toEqual(["c:AAA"]);
+  });
+
+  it("refuses what cannot be stored, and a locked map", async () => {
+    const { editor, frame, map } = await ready();
+    const ids = [map];
+    const parts = ["c:AAA"];
+    const good: [string, object][] = [
+      [MAP_COMMANDS.setTheme, { ids, theme: "dark" }],
+      [MAP_COMMANDS.setLayer, { ids, layer: "sea", values: { fill: "#123456" } }],
+      [MAP_COMMANDS.colourAreas, { id: map, parts, fill: "#123456" }],
+      [MAP_COMMANDS.placeAreas, { id: map, parts, placing: "own" }],
+      [MAP_COMMANDS.setRecognition, { ids, recognition: "marked" }],
+    ];
+    const bad: [string, object][] = [
+      [MAP_COMMANDS.setTheme, { ids, theme: "neon" }],
+      [MAP_COMMANDS.setTheme, { ids: [], theme: "dark" }],
+      [MAP_COMMANDS.setTheme, { ids: [frame], theme: "dark" }],
+      [MAP_COMMANDS.setLayer, { ids, layer: "toString", values: { on: true } }],
+      [MAP_COMMANDS.setLayer, { ids, layer: "sea", values: { on: true } }],
+      [MAP_COMMANDS.setLayer, { ids, layer: "sea", values: { fill: "red" } }],
+      [MAP_COMMANDS.setLayer, { ids, layer: "sea", values: {} }],
+      [MAP_COMMANDS.colourAreas, { id: map, parts: ["Norge"], fill: "#123456" }],
+      [MAP_COMMANDS.colourAreas, { id: map, parts: [], fill: "#123456" }],
+      [MAP_COMMANDS.colourAreas, { id: map, parts, fill: "red" }],
+      [MAP_COMMANDS.clearAreas, { id: map, parts }],
+      [MAP_COMMANDS.placeAreas, { id: map, parts, placing: "of:Norge" }],
+      [MAP_COMMANDS.setRecognition, { ids, recognition: "of:c:NOR" }],
+    ];
+    for (const [command, args] of bad)
+      expect(editor.run(command, args).ok, `${command} ${JSON.stringify(args)}`).toBe(
+        false,
+      );
+    for (const [command, args] of good) run(editor, command, args);
+    run(editor, "galatsa.basics/lock", { ids: [frame] });
+    for (const [command, args] of good) expect(editor.run(command, args).ok).toBe(false);
+  });
+
+  it("is what a new map takes over: the colour set and the borders of the one before", async () => {
+    const { editor, map } = await ready();
+    expect(stored(editor, map)).toMatchObject({ theme: "atlas", recognition: "un" });
+    run(editor, MAP_COMMANDS.setTheme, { ids: [map], theme: "political" });
+    run(editor, MAP_COMMANDS.setRecognition, { ids: [map], recognition: "eu" });
+    run(editor, MAP_COMMANDS.setLayer, {
+      ids: [map],
+      layer: "roads",
+      values: { on: true },
+    });
+    const next = insert(editor);
+    expect(stored(editor, next.map)).toMatchObject({
+      theme: "political",
+      recognition: "eu",
+      layers: {},
+    });
+    // The one worked with last, not the one made last; and none that is gone.
+    run(editor, MAP_COMMANDS.setTheme, { ids: [next.map], theme: "dark" });
+    run(editor, MAP_COMMANDS.setTheme, { ids: [map], theme: "plain" });
+    expect(stored(editor, insert(editor).map).theme).toBe("plain");
+    for (const { frame } of mapsOf(editor))
+      run(editor, "galatsa.basics/delete", { ids: [frame] });
+    expect(stored(editor, insert(editor).map).theme).toBe("atlas");
+  });
+
+  it("is given to a country picked with a click on the map that is selected", async () => {
+    const { editor, frame, map } = await ready();
+    editor.services.selection.set([]);
+    // The first click selects the map, as any frame.
+    click(editor, placeOf(editor, map, ALAND));
+    expect(editor.selection).toEqual([frame]);
+    expect(parts(editor)).toBeUndefined();
+    click(editor, placeOf(editor, map, ALAND));
+    expect(parts(editor)).toEqual(["c:AAA"]);
+    expect(editor.services.parts.get()).toMatchObject({ id: map, frame });
+    expect(editor.selection).toEqual([frame]);
+    click(editor, placeOf(editor, map, BLAND));
+    expect(parts(editor)).toEqual(["c:BBB"]);
+    // With Shift one more, and one less.
+    click(editor, placeOf(editor, map, CLAND), true);
+    expect(parts(editor)).toEqual(["c:BBB", "d:ccc"]);
+    click(editor, placeOf(editor, map, BLAND), true);
+    expect(parts(editor)).toEqual(["d:ccc"]);
+    click(editor, placeOf(editor, map, SEA), true);
+    expect(parts(editor)).toEqual(["d:ccc"]);
+    click(editor, placeOf(editor, map, SEA));
+    expect(parts(editor)).toBeUndefined();
+    expect(editor.selection).toEqual([frame]);
+    // Nothing of this changes the presentation.
+    expect(editor.undo.undoStack).toHaveLength(1);
+  });
+
+  it("is given with a double click too, where a text would be made in an empty frame", async () => {
+    const { editor, frame, map } = await ready();
+    editor.services.selection.set([]);
+    const at = placeOf(editor, map, ALAND);
+    editor.pointerDown(press(...at));
+    editor.pointerUp(press(...at));
+    editor.pointerDown(press(...at));
+    editor.pointerUp(press(...at));
+    expect(editor.selection).toEqual([frame]);
+    expect(parts(editor)).toEqual(["c:AAA"]);
+    expect(editor.undo.undoStack).toHaveLength(1);
+  });
+
+  it("keeps the map where Delete and Escape are for what is picked in it", async () => {
+    const { editor, frame, map } = await ready();
+    editor.services.selection.set([frame]);
+    click(editor, placeOf(editor, map, ALAND));
+    run(editor, MAP_COMMANDS.colourAreas, {
+      id: map,
+      parts: ["c:AAA", "c:BBB"],
+      fill: "#ff0000",
+    });
+    editor.keyDown(key("Delete"));
+    expect([...stored(editor, map).areas.keys()]).toEqual(["c:BBB"]);
+    // Nothing left to take away: the map is still there.
+    editor.keyDown(key("Delete"));
+    expect(editor.live.isGone(frame)).toBe(false);
+    expect(parts(editor)).toEqual(["c:AAA"]);
+    editor.keyDown(key("Escape"));
+    expect(parts(editor)).toBeUndefined();
+    expect(editor.selection).toEqual([frame]);
+    editor.keyDown(key("Escape"));
+    expect(editor.selection).toEqual([]);
+  });
+
+  it("moves with a drag as before, and what is picked is let go of with the map", async () => {
+    const { editor, frame, map } = await ready();
+    editor.services.selection.set([frame]);
+    const [x, y] = placeOf(editor, map, ALAND);
+    click(editor, [x, y]);
+    vi.advanceTimersByTime(1000);
+    editor.pointerDown(press(x, y));
+    editor.pointerMove(press(x + 40, y));
+    editor.pointerUp(press(x + 40, y));
+    expect(editor.live.localPosition(frame).x).toBeCloseTo(140, 6);
+    expect(parts(editor)).toEqual(["c:AAA"]);
+    editor.services.selection.set([]);
+    expect(parts(editor)).toBeUndefined();
+  });
+
+  it("has a tool where every click picks, also through what lies on the map", async () => {
+    const { editor, frame, map } = await ready();
+    const at = placeOf(editor, map, ALAND);
+    run(editor, "galatsa.shape/insert", {
+      kind: "rect",
+      x: at[0] - 105,
+      y: at[1] - 105,
+      w: 10,
+      h: 10,
+      parent: frame,
+    });
+    editor.services.selection.set([frame]);
+    run(editor, MAP_COMMANDS.pickAreas, { ids: [frame] });
+    expect(editor.tools.current).toBe(AREAS_TOOL);
+    click(editor, at);
+    expect(parts(editor)).toEqual(["c:AAA"]);
+    // A drag picks all it passes.
+    vi.advanceTimersByTime(1000);
+    const from = placeOf(editor, map, ALAND);
+    const to = placeOf(editor, map, BLAND);
+    editor.pointerDown(press(...from));
+    for (let t = 0; t <= 1; t += 0.05)
+      editor.pointerMove(
+        press(from[0] + t * (to[0] - from[0]), from[1] + t * (to[1] - from[1])),
+      );
+    editor.pointerUp(press(...to));
+    expect(parts(editor)).toEqual(["c:AAA", "c:BBB"]);
+    expect(editor.live.localPosition(frame)).toEqual({ x: 100, y: 100 });
+    editor.keyDown(key("Escape"));
+    expect(parts(editor)).toBeUndefined();
+    editor.keyDown(key("Escape"));
+    await microtasks();
+    expect(editor.tools.current).toBe("galatsa.select/select");
+    // What was picked before stays picked in the tool.
+    click(editor, placeOf(editor, map, BLAND));
+    run(editor, MAP_COMMANDS.pickAreas, { ids: [frame] });
+    expect(parts(editor)).toEqual(["c:BBB"]);
+    click(editor, [20, 20]);
+    await microtasks();
+    expect(editor.tools.current).toBe("galatsa.select/select");
+  });
+
+  it("keeps what two users change apart from each other", async () => {
+    const { editor: a, map } = await ready();
+    const { editor: b } = await ready(open(forkDoc(a.doc)), {
+      map,
+      frame: mapsOf(a)[0]!.frame!,
+    });
+    const id = map;
+    const ids = [map];
+    const merge = (): MapModel => {
+      syncDocs(a.doc, b.doc);
+      expect(stored(a, map)).toEqual(stored(b, map));
+      return stored(a, map);
+    };
+    run(a, MAP_COMMANDS.setLayer, { ids, layer: "roads", values: { on: false } });
+    run(b, MAP_COMMANDS.setLayer, { ids, layer: "roads", values: { color: "#111111" } });
+    run(a, MAP_COMMANDS.colourAreas, { id, parts: ["c:AAA"], fill: "#aaaaaa" });
+    run(b, MAP_COMMANDS.colourAreas, { id, parts: ["c:BBB"], fill: "#bbbbbb" });
+    run(a, MAP_COMMANDS.placeAreas, { id, parts: ["d:ccc"], placing: "own" });
+    run(b, MAP_COMMANDS.setRecognition, { ids, recognition: "eu" });
+    const both = merge();
+    expect(both.layers).toEqual({ roads: { on: false, color: "#111111" } });
+    expect([...both.areas.keys()].sort()).toEqual(["c:AAA", "c:BBB"]);
+    expect([...both.disputed]).toEqual([["d:ccc", "own"]]);
+    expect(both.recognition).toBe("eu");
+    // The same thing changed by both: one of the two, whole, for both of them.
+    run(a, MAP_COMMANDS.placeAreas, { id, parts: ["d:ccc"], placing: "marked" });
+    run(b, MAP_COMMANDS.placeAreas, { id, parts: ["d:ccc"], placing: "of:c:BBB" });
+    run(a, MAP_COMMANDS.setRecognition, { ids, recognition: "marked" });
+    run(b, MAP_COMMANDS.setRecognition, { ids, recognition: "c:BBB" });
+    // A colour set takes away the colours there were, not one given meanwhile.
+    run(a, MAP_COMMANDS.setTheme, { ids, theme: "dark" });
+    run(b, MAP_COMMANDS.setLayer, { ids, layer: "sea", values: { fill: "#222222" } });
+    const after = merge();
+    expect(["marked", "of:c:BBB"]).toContain(after.disputed.get("d:ccc"));
+    expect(["marked", "c:BBB"]).toContain(after.recognition);
+    expect(after.theme).toBe("dark");
+    expect(after.layers).toEqual({ roads: { on: false }, sea: { fill: "#222222" } });
+    // An undo by one of them leaves what the other did.
+    a.undo.undo();
+    const undone = merge();
+    expect(undone.theme).toBe("atlas");
+    expect(undone.layers).toEqual({
+      roads: { on: false, color: "#111111" },
+      sea: { fill: "#222222" },
+    });
+  });
+
+  it("is said by the panel in the words of the map's own data, and nowhere a view that is right", async () => {
+    const { editor, frame, map } = await ready();
+    editor.services.selection.set([frame]);
+    const context = () => editor.host.commands.context(editor.environment());
+    const actions = new MapPanelActions(context);
+    const state = () => panelState(context())!;
+    expect(state().sets.offered.flat()).toEqual(["un", "eu", "c:BBB"]);
+    expect(state().disputed.map(({ id }) => id)).toEqual(["d:ccc"]);
+    expect(state().picked).toBeNull();
+    actions.pick(state(), "d:ccc");
+    expect(state().picked).toMatchObject({
+      names: ["Cland"],
+      hasOwn: false,
+      whole: { id: "c:AAA", name: "Aland" },
+      dispute: {
+        controlledBy: ["Bland"],
+        claimedBy: ["Aland", "Dland"],
+        isWithoutSource: false,
+      },
+      placing: "of:c:AAA",
+    });
+    expect(state().picked!.placings).toEqual([
+      { placing: "of:c:AAA", country: "Aland", sets: ["UN"] },
+      { placing: "of:c:BBB", country: "Bland", sets: ["Bland"] },
+      { placing: "of:c:DDD", country: "Dland", sets: [] },
+      { placing: "own", country: null, sets: [] },
+      { placing: "marked", country: null, sets: ["EU"] },
+    ]);
+    actions.place(state(), ["d:ccc"], "marked");
+    expect(state().ownPlacings).toEqual(["d:ccc"]);
+    expect(state().picked!.placing).toBe("marked");
+    // Back to what the set has: no choice of its own any more.
+    actions.place(state(), ["d:ccc"], "of:c:AAA");
+    expect(stored(editor, map).disputed.size).toBe(0);
+    actions.place(state(), ["d:ccc"], "own");
+    actions.dropPlacings(state());
+    expect(stored(editor, map).disputed.size).toBe(0);
+    // All marked, and back to the set there was.
+    actions.follow([map], "eu");
+    actions.markAll(state(), true);
+    expect(stored(editor, map).recognition).toBe("marked");
+    actions.markAll(state(), false);
+    expect(stored(editor, map).recognition).toBe("eu");
+    // A colour being dragged is shown, not written.
+    const steps = editor.undo.undoStack.length;
+    actions.previewLayer(state(), "sea", "fill", "#ff00ff");
+    expect(shown(editor, map).layers.sea).toEqual({ fill: "#ff00ff" });
+    actions.previewAreas(state(), ["c:AAA"], "#00ff00");
+    expect(shown(editor, map).areas.get("c:AAA")).toEqual({ fill: "#00ff00" });
+    actions.clearPreview();
+    expect(shown(editor, map)).toEqual(stored(editor, map));
+    expect(editor.undo.undoStack).toHaveLength(steps);
+  });
+
+  it("can be changed also where the map's data is missing, and the panel does not wait for it", async () => {
+    const editor = open();
+    const { frame, map } = insert(editor);
+    await editor.settled();
+    editor.services.selection.set([frame]);
+    const context = () => editor.host.commands.context(editor.environment());
+    expect(panelState(context())).toMatchObject({ cut: null, isReading: true });
+    await editor.services.decoded.settled();
+    expect(panelState(context())).toMatchObject({ isReading: false });
+    expect(panelState(context())!.cut).not.toBeNull();
+    const { cut } = stored(editor, map);
+    const doc = forkDoc(editor.doc);
+    edit(doc, () =>
+      dataMap(doc, map).set("cut", { ...cut!, asset: `sha256-${"0".repeat(64)}` }),
+    );
+    const other = open(doc);
+    other.services.selection.set([frame]);
+    const state = () => panelState(other.host.commands.context(other.environment()))!;
+    expect(state().isReading).toBe(true);
+    await other.services.decoded.settled();
+    expect(state()).toMatchObject({ cut: null, isReading: false, names: null });
+    run(other, MAP_COMMANDS.setTheme, { ids: [map], theme: "dark" });
+    expect(state().model.theme).toBe("dark");
+  });
+
+  it("is changed for all the maps that are selected", async () => {
+    const { editor, frame, map } = await ready();
+    const other = insert(editor);
+    await editor.settled();
+    editor.services.selection.set([frame, other.frame]);
+    const context = () => editor.host.commands.context(editor.environment());
+    const actions = new MapPanelActions(context);
+    const state = panelState(context())!;
+    expect(state.ids).toEqual([map, other.map]);
+    actions.setLayer([map], "sea", { fill: "#123456" });
+    expect(layerValue(panelState(context())!, "sea", "fill").isMixed).toBe(true);
+    actions.setTheme(state.ids, "dark");
+    for (const id of state.ids)
+      expect(stored(editor, id)).toMatchObject({ theme: "dark", layers: {} });
+    editor.services.selection.set([]);
+    expect(panelState(context())).toBeNull();
   });
 });
 
@@ -517,8 +981,14 @@ describe("a map opened with the data of another view", () => {
 });
 
 describe("the terrain of a map", () => {
-  const set = (editor: Editor, id: ElementId, key: string, value: unknown): void =>
-    run(editor, SET_TERRAIN, { ids: [id], key, value });
+  const set = (editor: Editor, id: ElementId, key: string, value: unknown): void => {
+    const [layer, property] = key.split("/") as [string, string];
+    run(editor, MAP_COMMANDS.setLayer, {
+      ids: [id],
+      layer,
+      values: { [property]: value },
+    });
+  };
 
   it("is made when it is turned on, and out of the document in the step that turns it off", async () => {
     const editor = open();
@@ -549,6 +1019,13 @@ describe("the terrain of a map", () => {
     expect(stored(editor, map).relief).toEqual(relief);
     expect(maker.reliefs).toBe(1);
     expect(stored(editor, map).view).toEqual(view);
+
+    // A colour set without relief takes it out as well, and an undo has it back.
+    set(editor, map, "relief/on", null);
+    run(editor, MAP_COMMANDS.setTheme, { ids: [map], theme: "plain" });
+    expect(stored(editor, map).relief).toBeNull();
+    editor.undo.undo();
+    expect(stored(editor, map).relief).toEqual(relief);
   });
 
   it("gets no new picture for another strength, which is one undo step", async () => {

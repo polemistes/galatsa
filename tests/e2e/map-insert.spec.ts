@@ -320,10 +320,9 @@ test("the tool is found with the map, the projection in advanced mode, and the m
   const nordic = await doneMap(page);
   expect(nordic.name).toBe("Nordic countries");
 
-  // In the properties, after the frame's own, and in the menu of a right click.
-  const properties = page.getByRole("complementary", { name: "Properties" });
-  await expect(properties.locator("section").last()).toContainText("Map");
-  await properties.getByRole("button", { name: "Change the area" }).click();
+  // In the map's own panel, and in the menu of a right click.
+  const own = page.getByRole("region", { name: "Map", exact: true });
+  await own.getByRole("button", { name: "Change the area" }).click();
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press("Escape");
   const frame = await frameOnPage(page);

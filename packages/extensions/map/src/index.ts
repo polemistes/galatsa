@@ -26,11 +26,16 @@ import {
   type EditExtension,
   type PanelContent,
 } from "@galatsa/extension-api/editing";
+import { areaPicking } from "./areas.ts";
+import { areasTool } from "./areas-tool.ts";
 import { MAP_COMMANDS, NEW_MAP_TOOL, VIEW_TOOL, mapCommands } from "./commands.ts";
 import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
 import { viewFilling } from "./fit.ts";
+import MapPanel from "./MapPanel.svelte";
+import { selectedMaps } from "./map-panel.ts";
 import { MAP_TYPE } from "./model.ts";
-import { TERRAIN_FIELDS, dropHiddenTerrain, setTerrain } from "./terrain-fields.ts";
+import { styleCommands } from "./style.ts";
+import { dropHiddenTerrain } from "./terrain.ts";
 import { newMapTool, viewTool } from "./tools.ts";
 import { mapLabel, mapView, mapViewExtension } from "./view.ts";
 import ViewPanel from "./ViewPanel.svelte";
@@ -38,6 +43,7 @@ import { ensureDraft } from "./workshop.ts";
 
 export * from "./view.ts";
 export {
+  AREAS_TOOL,
   MAP_COMMANDS,
   NEW_MAP_TOOL,
   VIEW_TOOL,
@@ -47,7 +53,13 @@ export {
   type NewMapArgs,
   type SetViewArgs,
 } from "./commands.ts";
-export { SET_TERRAIN, TERRAIN_FIELDS } from "./terrain-fields.ts";
+export type {
+  ColourAreasArgs,
+  PlaceAreasArgs,
+  SetLayerArgs,
+  SetRecognitionArgs,
+  SetThemeArgs,
+} from "./style.ts";
 export { cutLanguages } from "./derive.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
@@ -62,7 +74,6 @@ export const mapEditing = defineElementEditing(mapView, {
           ? mapLabel("data.relief")
           : undefined,
   derived: [cutAsset, reliefAsset, heightsAsset],
-  properties: TERRAIN_FIELDS,
   fillsFrame: {
     fill(model, box, frame): ElementData {
       const view = viewFilling(model.view, box, frame);
@@ -71,7 +82,7 @@ export const mapEditing = defineElementEditing(mapView, {
       return { view: view as unknown as DataValue };
     },
   },
-  actions: [MAP_COMMANDS.changeView],
+  picking: areaPicking(MAP_COMMANDS.clearAreas),
 });
 
 /**
@@ -104,24 +115,46 @@ const keepFilled: AfterCommand = {
 };
 
 /**
- * The panel, for the editor's Svelte binding of custom panels. Its props are
- * written out in this package (`ViewPanelProps`), which cannot depend on the
+ * A panel, for the editor's Svelte binding of custom panels. Its props are
+ * written out in this package (view-panel.ts), which cannot depend on the
  * editor; so the binding's type, which the editor adds, is not known here.
  */
-const panelContent = {
-  kind: "custom",
-  binding: "svelte",
-  view: ViewPanel,
-} as unknown as PanelContent;
+const svelte = (view: unknown): PanelContent =>
+  ({ kind: "custom", binding: "svelte", view }) as unknown as PanelContent;
 
 export const mapExtension: EditExtension = defineEditExtension({
   view: mapViewExtension,
   contributes: {
     elementTypes: [mapEditing],
-    commands: [...mapCommands, setTerrain],
+    commands: [...mapCommands, ...styleCommands],
     afterCommands: [keepFilled, dropHiddenTerrain],
-    tools: [newMapTool, viewTool],
+    tools: [newMapTool, viewTool, areasTool],
     panels: [
+      {
+        name: "map",
+        label: mapLabel("name"),
+        quick: true,
+        location: "side",
+        side: "end",
+        first: true,
+        visible: (ctx) => {
+          const tool = ctx.services.tools.current();
+          return (
+            tool !== NEW_MAP_TOOL && tool !== VIEW_TOOL && selectedMaps(ctx).length > 0
+          );
+        },
+        content: svelte(MapPanel),
+        commands: [
+          MAP_COMMANDS.changeView,
+          MAP_COMMANDS.pickAreas,
+          MAP_COMMANDS.setTheme,
+          MAP_COMMANDS.setLayer,
+          MAP_COMMANDS.colourAreas,
+          MAP_COMMANDS.clearAreas,
+          MAP_COMMANDS.placeAreas,
+          MAP_COMMANDS.setRecognition,
+        ],
+      },
       {
         name: "view",
         label: mapLabel("panel.label"),
@@ -131,7 +164,7 @@ export const mapExtension: EditExtension = defineEditExtension({
           const tool = ctx.services.tools.current();
           return tool === NEW_MAP_TOOL || tool === VIEW_TOOL;
         },
-        content: panelContent,
+        content: svelte(ViewPanel),
         commands: [MAP_COMMANDS.new, MAP_COMMANDS.setView],
       },
     ],

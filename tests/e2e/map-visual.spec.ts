@@ -4,10 +4,10 @@
 // (apps/web/map.html, docs/adr/0073-the-map-element.md): Europe, the Caucasus,
 // Fiji across the date line, the world, Kashmir with its areas hatched, and
 // Antarctica: one area of ice as the United Nations have it, and with borders
-// over the ice as the states with claims there do. They have relief and forest, as
-// new maps have (docs/adr/0079-map-topography.md); one also has the colours of
-// heights, at full strength and half, and one is close up, with the shore drawn
-// sharp over both.
+// over the ice as the states with claims there do; and the other colour sets, one
+// with every disputed area marked. They have relief and forest where a new map
+// has (docs/adr/0079-map-topography.md); one also has the colours of heights, at
+// full strength and half, and one is close up, with the shore drawn sharp over both.
 // Every engine is compared with the same stored pictures (fixtures/maps, drawn
 // by Chromium): a map must look the same wherever it is opened. Runs in the
 // "chromium", "editor-firefox" and "editor-webkit" projects.
@@ -43,6 +43,10 @@ const MAPS = {
   "caucasus-heights": `map=caucasus&set=${set({ "heights/on": true, "forest/on": false })}`,
   "caucasus-half": `map=caucasus&set=${set({ "heights/on": true, "heights/strength": 0.5 })}`,
   "norway-close": `map=norway&set=${set({ "heights/on": true })}`,
+  // The other colour sets (docs/adr/0078-layers-colours-and-disputed-areas.md).
+  "europe-political": "map=europe&theme=political",
+  "nordic-plain": "map=nordic&theme=plain",
+  "caucasus-dark": "map=caucasus&theme=dark&recognition=marked",
 };
 /** What a map has to be looked at close up: the point in the middle, and the zoom. */
 const LOOKS: { readonly [map: string]: readonly [number, number, number] } = {

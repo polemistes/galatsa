@@ -3,7 +3,8 @@
 // The map's commands. The user's (docs/adr/0074-inserting-a-map.md): `new`
 // makes a map, a frame with the map as what it shows; `set-view` says what a
 // map shows; `change-view` opens the tool to choose it with. The map's data is
-// not in any of them: the editor has it made when it is wanted (derive.ts).
+// not in any of them: the editor has it made when it is wanted (derive.ts). Those
+// that say how a map looks are in style.ts.
 //
 // Two building blocks for tests and for what makes maps with their data at
 // hand (docs/adr/0073-the-map-element.md): `insert` puts a map with its data in
@@ -50,6 +51,7 @@ import {
   type MapView,
 } from "./model.ts";
 import { newMapData } from "./new-map.ts";
+import { mapBefore, noteMap } from "./last-map.ts";
 import { mapLabel } from "./view.ts";
 import { mapMaker } from "./workshop.ts";
 
@@ -57,6 +59,13 @@ export const MAP_COMMANDS = {
   new: `${MAP_EXTENSION}/new`,
   setView: `${MAP_EXTENSION}/set-view`,
   changeView: `${MAP_EXTENSION}/change-view`,
+  setTheme: `${MAP_EXTENSION}/set-theme`,
+  setLayer: `${MAP_EXTENSION}/set-layer`,
+  colourAreas: `${MAP_EXTENSION}/colour-areas`,
+  clearAreas: `${MAP_EXTENSION}/clear-areas`,
+  placeAreas: `${MAP_EXTENSION}/place-areas`,
+  setRecognition: `${MAP_EXTENSION}/set-recognition`,
+  pickAreas: `${MAP_EXTENSION}/pick-areas`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;
@@ -65,6 +74,9 @@ export const MAP_COMMANDS = {
 export const NEW_MAP_TOOL = `${MAP_EXTENSION}/new-map`;
 /** Chooses what the selected map shows. */
 export const VIEW_TOOL = `${MAP_EXTENSION}/view`;
+
+/** Picks countries and other areas of the selected map (areas-tool.ts). */
+export const AREAS_TOOL = `${MAP_EXTENSION}/areas`;
 
 /** The longest name a map's frame is given from a place. */
 const LONGEST_NAME = 200;
@@ -189,6 +201,8 @@ const newMap = defineCommand<
   execute(ctx, args) {
     const { view, rect, parent, place } = args as NewMapArgs;
     const { services } = ctx;
+    // Two maps of one presentation do not contradict each other.
+    const before = mapBefore(ctx);
     const frame = ctx.run<ElementId>(BASICS.frame, {
       rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
       parent: parent ?? null,
@@ -204,8 +218,15 @@ const newMap = defineCommand<
       y: 0,
       size: { w: rect.w, h: rect.h },
       ext: { [BACKGROUND_SLOT]: true },
-      data: newMapData({ view, cut: null, language: services.language.locale() }),
+      data: newMapData({
+        view,
+        cut: null,
+        language: services.language.locale(),
+        theme: before?.theme,
+        recognition: before?.recognition,
+      }),
     });
+    noteMap(ctx.doc, map);
     services.selection.set([frame]);
     return { frame, map };
   },

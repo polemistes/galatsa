@@ -18,6 +18,7 @@ import { TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
+export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
 export type { FoundPlace };
 
 /** A maker the tests hold back, and look into. */

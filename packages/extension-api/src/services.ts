@@ -6,6 +6,7 @@
 // docs/adr/0005-extension-interface.md, section 4.8.
 
 import type {
+  AssetId,
   CameraView,
   ElementData,
   ElementId,
@@ -16,7 +17,13 @@ import type {
   RouteId,
 } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
-import type { MediaState, TextContent, TextStyle } from "./draw.ts";
+import type {
+  AssetDecoder,
+  DecodedAsset,
+  MediaState,
+  TextContent,
+  TextStyle,
+} from "./draw.ts";
 import type { ContributionId, ExtensionId, Label, Mode } from "./ids.ts";
 import type { ExportScopeKind, ImportContext, Notice } from "./transfer.ts";
 import type { MotionPreference } from "./transition.ts";
@@ -122,6 +129,12 @@ export interface SceneQuery {
    * points precisely in any container.
    */
   offset(from: ElementId | null, to: ElementId | null): Point;
+  /**
+   * Since 2.6. An element's data as it is drawn now: with the preview of a
+   * gesture, and with what the program has made from it and not written yet
+   * (`ElementTypeEditing.derived`). Null for an id the document does not have.
+   */
+  shown(id: ElementId): ElementData | null;
 }
 
 /** The text being edited in place, and its selection. */
@@ -213,6 +226,17 @@ export interface PartSelection {
   readonly id: ElementId;
   readonly anchor: string;
   readonly focus: string;
+  /**
+   * Since 2.6. The parts, where they are picked one by one and are no range:
+   * countries of a map (`ElementTypeEditing.picking`), in the order they were
+   * picked. `anchor` is then the first and `focus` the last.
+   */
+  readonly parts?: readonly string[];
+  /**
+   * Since 2.6. The element that is selected meanwhile, where that is not the
+   * one the parts are of: the frame it fills (`ElementTypeEditing.fillsFrame`).
+   */
+  readonly frame?: ElementId;
 }
 
 /**
@@ -235,6 +259,17 @@ export interface LanguageService {
 export interface PartSelectionService {
   get(): PartSelection | null;
   set(selection: PartSelection | null): void;
+}
+
+/**
+ * Since 2.6. What decoders make of the bytes of assets (`DrawContext.decoded`),
+ * for tools and panels: which countries a map has is in its data. The same
+ * values the drawing has, read once.
+ */
+export interface DecodedService {
+  get<T>(asset: AssetId, decoder: AssetDecoder<T>): DecodedAsset<T>;
+  /** Resolves when nothing is being read; always does, within a time limit. */
+  settled(): Promise<void>;
 }
 
 /** How an element is drawn during a gesture, instead of what the document says. */
@@ -545,6 +580,8 @@ export interface EditorServices {
   readonly imports: ImportService;
   /** Since 1.39. */
   readonly media: MediaService;
+  /** Since 2.6. */
+  readonly decoded: DecodedService;
 }
 
 /**

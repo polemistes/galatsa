@@ -41,6 +41,9 @@ export const ICONS: { readonly [name: string]: string } = {
   chart: "M3 3v18h18M7 17v-5M12 17V7M17 17v-8",
   // A folded map, and a place in a frame: what the map shows (docs/adr/0074).
   map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15",
+  // A map with a drop of colour (docs/adr/0078).
+  "map-colour":
+    "M12 18l-3-1.500-6 3V4.500l6-3 6 3 6-3V10M9 1.500v15M15 4.500V9M18 12.500c2 2.300 3 3.800 3 5.200a3 3 0 0 1-6 0c0-1.400 1-2.900 3-5.200Z",
   "map-view":
     "M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M12 17.5s4-4 4-7a4 4 0 0 0-8 0c0 3 4 7 4 7ZM12 10v.5",
   image:

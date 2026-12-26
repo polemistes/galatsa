@@ -20,7 +20,7 @@ import type { DrawContext, TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
 import type { ContributionId, ExtensionId, Label } from "./ids.ts";
 import type { ToolPointerEvent, ToolSession } from "./tool.ts";
-import type { EditorServices } from "./services.ts";
+import type { DecodedService, EditorServices } from "./services.ts";
 import type { Cancellation, PastedContent } from "./transfer.ts";
 
 /** What the user may do to an element besides moving, stacking, grouping and deleting it. */
@@ -202,6 +202,13 @@ export interface ElementTypeEditing<M> {
    */
   readonly fillsFrame?: FrameFilling<M>;
 
+  /**
+   * Since 2.6. Parts of the element that are picked with a click when it is
+   * the one element selected (docs/adr/0078-layers-colours-and-disputed-areas.md):
+   * the countries of a map. For what fills a frame, when the frame is.
+   */
+  readonly picking?: PartPicking<M>;
+
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
 
@@ -321,6 +328,32 @@ export interface FrameFilling<M> {
    * shows stays where it is and there is more or less of it.
    */
   fill(model: M, box: Rect, frame: Size): ElementData;
+}
+
+/**
+ * Since 2.6. Parts picked one by one (`ElementTypeEditing.picking`). The
+ * selection tool picks with a click, and with Shift another beside those there
+ * are; what is picked is in the `parts` service, by the names the type gives.
+ */
+export interface PartPicking<M> {
+  /**
+   * The part at a point of the element's local box, or null. `reach` is how
+   * far from a small part a press still takes it, in the box's units.
+   */
+  partAt(
+    model: M,
+    box: ElementBox,
+    point: Point,
+    reach: number,
+    decoded: DecodedService,
+  ): string | null;
+  /** Shows over the canvas which parts are picked, in the element's local box. */
+  draw(ctx: DrawContext, model: M, box: ElementBox, parts: readonly string[]): void;
+  /**
+   * The command Delete runs while parts are picked, with `{ id, parts }`, in
+   * place of deleting the element. Without it, Delete does nothing then.
+   */
+  readonly remove?: ContributionId;
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;

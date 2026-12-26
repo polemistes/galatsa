@@ -32,86 +32,297 @@ export interface MapTheme {
    * added.
    */
   readonly ranks: { readonly [L in LayerName]?: number };
-  /** The countries' colours, where each has its own (`land/by`): by its tint. */
+  /**
+   * The countries' colours, where each has its own (`land/by`): by its tint,
+   * which no two neighbours share (0 to 8 in the map data so far).
+   */
   readonly tints: readonly ColorValue[];
-  /** The colours of the height bands, the lowest first: one for each of BAND_HEIGHTS. */
+  /** The bands of height, lowest first: from each of `HEIGHT_BANDS` up to the next. */
   readonly heights: readonly ColorValue[];
 }
 
-const NAMES = { on: true, size: 1, color: "#3f3a46" } as const;
-const WATER_NAMES = { on: true, size: 1, color: "#38688a" } as const;
+/** What every set shows unless it says otherwise: what is on, and how. */
+function layersWith(colours: {
+  readonly sea: ColorValue;
+  readonly land: ColorValue;
+  readonly by?: "one" | "country";
+  readonly forest: ColorValue;
+  readonly urban: ColorValue;
+  readonly ice: ColorValue;
+  readonly lakes: ColorValue;
+  readonly rivers: ColorValue;
+  readonly roads: ColorValue;
+  readonly ferries: ColorValue;
+  readonly rail: ColorValue;
+  readonly provinces: ColorValue;
+  readonly borders: ColorValue;
+  readonly coast: ColorValue;
+  readonly disputed: ColorValue;
+  readonly grid: ColorValue;
+  /** Names on land, and on water. */
+  readonly names: ColorValue;
+  readonly waterNames: ColorValue;
+  /** The layers that are off here, beside those that are off in every set. */
+  readonly off?: readonly ("forest" | "urban" | "ice" | "rivers" | "roads")[];
+}): LayerSet {
+  const { off = [], names, waterNames } = colours;
+  const on = (layer: (typeof off)[number]): boolean => !off.includes(layer);
+  const solid = { width: 1, dash: "solid" } as const;
+  const dashed = { width: 1, dash: "dash" } as const;
+  const onLand = { size: 1, color: names };
+  const onWater = { size: 1, color: waterNames };
+  return {
+    sea: { fill: colours.sea },
+    land: { fill: colours.land, by: colours.by ?? "one" },
+    forest: { on: on("forest"), fill: colours.forest },
+    urban: { on: on("urban"), fill: colours.urban },
+    ice: { on: on("ice"), fill: colours.ice },
+    lakes: { on: true, fill: colours.lakes },
+    rivers: { on: on("rivers"), color: colours.rivers, ...solid, rank: 0 },
+    roads: { on: on("roads"), color: colours.roads, ...solid, rank: 0 },
+    ferries: { on: false, color: colours.ferries, ...dashed },
+    rail: { on: false, color: colours.rail, ...dashed, rank: 0 },
+    provinces: { on: false, color: colours.provinces, ...solid },
+    borders: { on: true, color: colours.borders, ...solid },
+    coast: { on: true, color: colours.coast, ...solid },
+    disputed: { color: colours.disputed, dash: "dash" },
+    relief: { on: on("forest"), strength: 0.6 },
+    heights: { on: false, strength: 1 },
+    places: { on: true, rank: 0, capitals: true, size: 1 },
+    countryNames: { on: true, ...onLand },
+    provinceNames: { on: false, ...onLand },
+    seaNames: { on: true, ...onWater },
+    regionNames: { on: false, ...onLand },
+    riverNames: { on: false, ...onWater },
+    lakeNames: { on: false, ...onWater },
+    placeNames: { on: true, ...onLand },
+    grid: { on: false, color: colours.grid },
+    scale: { on: false, color: names },
+    credit: { on: false, color: names },
+  };
+}
+
+const WIDTHS: MapTheme["widths"] = {
+  rivers: 1.2,
+  roads: 1,
+  ferries: 1,
+  rail: 1,
+  provinces: 0.8,
+  borders: 2,
+  coast: 0.8,
+  disputed: 2,
+  grid: 0.7,
+};
+// A road map is not what most want behind a talk: the larger roads only.
+const RANKS: MapTheme["ranks"] = { roads: -1.5, rail: -1.5, rivers: -0.5 };
 
 /** Muted colours of nature: what a new map has. */
 const ATLAS: MapTheme = {
-  layers: {
-    sea: { fill: "#bcd9ea" },
-    land: { fill: "#eff0dd", by: "one" },
-    forest: { on: true, fill: "#c3d8a9" },
-    urban: { on: true, fill: "#d3bfae" },
-    ice: { on: true, fill: "#ffffff" },
-    lakes: { on: true, fill: "#bcd9ea" },
-    rivers: { on: true, color: "#83b3d3", width: 1, dash: "solid", rank: 0 },
-    roads: { on: true, color: "#d8a48f", width: 1, dash: "solid", rank: 0 },
-    ferries: { on: false, color: "#7c9db4", width: 1, dash: "dash" },
-    rail: { on: false, color: "#8c8c8c", width: 1, dash: "dash", rank: 0 },
-    provinces: { on: false, color: "#a9a3a8", width: 1, dash: "solid" },
-    borders: { on: true, color: "#6b5b73", width: 1, dash: "solid" },
-    coast: { on: true, color: "#7da7c2", width: 1, dash: "solid" },
-    disputed: { color: "#6b5b73", dash: "dash" },
-    relief: { on: true, strength: 0.6 },
-    heights: { on: false, strength: 1 },
-    places: { on: true, rank: 0, capitals: true, size: 1 },
-    countryNames: NAMES,
-    provinceNames: { ...NAMES, on: false },
-    seaNames: WATER_NAMES,
-    regionNames: { ...NAMES, on: false },
-    riverNames: { ...WATER_NAMES, on: false },
-    lakeNames: { ...WATER_NAMES, on: false },
-    placeNames: NAMES,
-    grid: { on: false, color: "#8aa9bd" },
-    scale: { on: false, color: "#3f3a46" },
-    credit: { on: false, color: "#3f3a46" },
-  },
-  widths: {
-    rivers: 1.2,
-    roads: 1,
-    ferries: 1,
-    rail: 1,
-    provinces: 0.8,
-    borders: 2,
-    coast: 0.8,
-    disputed: 2,
-    grid: 0.7,
-  },
-  // A road map is not what most want behind a talk: the larger roads only.
-  ranks: { roads: -1.5, rail: -1.5, rivers: -0.5 },
+  layers: layersWith({
+    sea: "#bcd9ea",
+    land: "#eff0dd",
+    forest: "#c3d8a9",
+    urban: "#d3bfae",
+    ice: "#ffffff",
+    lakes: "#bcd9ea",
+    rivers: "#83b3d3",
+    roads: "#d8a48f",
+    ferries: "#7c9db4",
+    rail: "#8c8c8c",
+    provinces: "#a9a3a8",
+    borders: "#6b5b73",
+    coast: "#7da7c2",
+    disputed: "#6b5b73",
+    grid: "#8aa9bd",
+    names: "#3f3a46",
+    waterNames: "#2b5a7a",
+  }),
+  widths: WIDTHS,
+  ranks: RANKS,
   tints: [
-    "#f4d9a8",
-    "#cfe3b4",
-    "#f2b8a0",
-    "#d9c7e8",
-    "#fbe9a0",
-    "#b9dcd2",
-    "#f0c8d4",
-    "#d6d6b0",
-    "#e8d0b8",
-    "#c8d8f0",
+    "#f9e5ac",
+    "#c1d8ab",
+    "#d7a78d",
+    "#c6b9da",
+    "#f1f3cc",
+    "#92bfb1",
+    "#efc5d1",
+    "#cfc98e",
+    "#dcf5e0",
+    "#c4b8ae",
   ],
   heights: [
-    "#e2ebcf",
-    "#eff0cd",
-    "#f4e6b8",
-    "#eed4a2",
-    "#e4c08e",
-    "#d9ad7f",
-    "#d3b09c",
-    "#efeae6",
+    "#dfe8c8",
+    "#eceec9",
+    "#f3eac0",
+    "#ecdcae",
+    "#e2ca9c",
+    "#d6b98f",
+    "#c9a98c",
+    "#e6dfda",
   ],
 };
 
-export const THEMES: { readonly [name: string]: MapTheme } = { atlas: ATLAS };
+/** Each country its own colour, and little else: who borders on whom. */
+const POLITICAL: MapTheme = {
+  layers: layersWith({
+    sea: "#dce9f1",
+    land: "#f2ecdc",
+    by: "country",
+    forest: "#b9d3a4",
+    urban: "#b8a79c",
+    ice: "#ffffff",
+    lakes: "#dce9f1",
+    rivers: "#8fb4cc",
+    roads: "#a5897c",
+    ferries: "#7c9db4",
+    rail: "#7d7a80",
+    provinces: "#8f8792",
+    borders: "#4a4452",
+    coast: "#7f98a8",
+    disputed: "#4a4452",
+    grid: "#9db2c0",
+    names: "#2c2833",
+    waterNames: "#295875",
+    off: ["forest", "urban", "ice", "roads"],
+  }),
+  widths: { ...WIDTHS, rivers: 0.9 },
+  ranks: { ...RANKS, rivers: -1.5 },
+  tints: [
+    "#f9e8a2",
+    "#aad28f",
+    "#e99a76",
+    "#c4b6e0",
+    "#eac6c0",
+    "#6dbcb9",
+    "#d98da6",
+    "#bcb75c",
+    "#cff5e3",
+    "#8eb5e7",
+  ],
+  heights: [
+    "#d8e6c4",
+    "#e9ecc4",
+    "#f2e7b8",
+    "#ead7a4",
+    "#dfc391",
+    "#d2b083",
+    "#c49f80",
+    "#e2dad4",
+  ],
+};
+
+/** Light and quiet: for a map that something else is to be seen on. */
+const PLAIN: MapTheme = {
+  layers: layersWith({
+    sea: "#e6ecf0",
+    land: "#fbfaf7",
+    forest: "#e3ebdb",
+    urban: "#dfdad5",
+    ice: "#ffffff",
+    lakes: "#e6ecf0",
+    rivers: "#c3d2dc",
+    roads: "#dccfc6",
+    ferries: "#b5c3cd",
+    rail: "#bdbab8",
+    provinces: "#d2cdc9",
+    borders: "#9b9499",
+    coast: "#a3b3be",
+    disputed: "#9b9499",
+    grid: "#c6d0d7",
+    names: "#3f3c44",
+    waterNames: "#4c6677",
+    off: ["forest", "urban", "rivers", "roads"],
+  }),
+  widths: { ...WIDTHS, borders: 1.2, disputed: 1.2, coast: 0.7, rivers: 1 },
+  ranks: RANKS,
+  tints: [
+    "#f7e9ce",
+    "#dbe6d3",
+    "#e5cec1",
+    "#d9d4e8",
+    "#f8f3e0",
+    "#c4d7d3",
+    "#f4d9e4",
+    "#e0dbbe",
+    "#e5f4ea",
+    "#d9d5d2",
+  ],
+  heights: [
+    "#f4f6ee",
+    "#eeeedd",
+    "#e6e1cd",
+    "#dcd3bd",
+    "#d0c4ad",
+    "#c4b6a2",
+    "#b9aa9b",
+    "#ecebea",
+  ],
+};
+
+/** Light lines and names on dark land and darker sea. */
+const DARK: MapTheme = {
+  layers: layersWith({
+    sea: "#17222d",
+    land: "#36434e",
+    forest: "#34503f",
+    urban: "#5c5450",
+    ice: "#5b6b79",
+    lakes: "#17222d",
+    rivers: "#3d5f79",
+    roads: "#80694f",
+    ferries: "#4f6b80",
+    rail: "#73777b",
+    provinces: "#5a6873",
+    borders: "#a9b7c2",
+    coast: "#5f7586",
+    disputed: "#e0b663",
+    grid: "#35495a",
+    names: "#eef2f5",
+    waterNames: "#97bfdc",
+  }),
+  widths: { ...WIDTHS, borders: 1.6, disputed: 1.8 },
+  ranks: RANKS,
+  tints: [
+    "#7a6639",
+    "#3f5f52",
+    "#7f4b3c",
+    "#4a4470",
+    "#6e6c56",
+    "#1f4f54",
+    "#764d6b",
+    "#404a24",
+    "#4d3e35",
+    "#43608d",
+  ],
+  heights: [
+    "#2f443c",
+    "#3b4d39",
+    "#4b563a",
+    "#5b5c3d",
+    "#695f45",
+    "#736251",
+    "#786a64",
+    "#5f6f7c",
+  ],
+};
+
+/** The sets there are, by the names maps are saved with, in the order they are offered. */
+export const THEMES = {
+  atlas: ATLAS,
+  political: POLITICAL,
+  plain: PLAIN,
+  dark: DARK,
+} as const satisfies { readonly [name: string]: MapTheme };
+
+export type ThemeName = keyof typeof THEMES;
+export const THEME_NAMES = Object.keys(THEMES) as readonly ThemeName[];
+
+/** Whether there is a set of this name here. */
+export const isThemeName = (name: unknown): name is ThemeName =>
+  typeof name === "string" && Object.hasOwn(THEMES, name);
 
 /** A theme by its name; one this version does not have is drawn as `atlas`. */
 export function themeOf(name: string): MapTheme {
-  return Object.hasOwn(THEMES, name) ? THEMES[name]! : ATLAS;
+  return isThemeName(name) ? THEMES[name] : ATLAS;
 }

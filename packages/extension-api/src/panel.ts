@@ -68,6 +68,12 @@ export interface PanelDefinition {
    * panel is shown in the properties column while it is open.
    */
   readonly side?: "start" | "end";
+  /**
+   * Since 2.6. With `side: "end"`: over the properties of the selection, not
+   * under them, for what is selected first of all as what the panel is about
+   * (a map, before the frame it fills).
+   */
+  readonly first?: boolean;
   /** Whether it is shown now (for example only when something is selected). Default: always. */
   visible?(ctx: CommandContext): boolean;
   readonly content: PanelContent;

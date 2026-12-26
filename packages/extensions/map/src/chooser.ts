@@ -33,13 +33,14 @@ import {
   type NewMapArgs,
 } from "./commands.ts";
 import { readCut } from "./cut.ts";
-import { TERRAIN, cutLanguages, showsTerrain } from "./derive.ts";
+import { cutLanguages } from "./derive.ts";
 import { keepDraft } from "./drafts.ts";
 import { newViewId, worldLook } from "./fit.ts";
 import type { At, Look, Place } from "./make/look.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { QuickKey } from "./make/quick.ts";
-import type { MapView } from "./model.ts";
+import type { MapModel, MapView } from "./model.ts";
+import { coarseTerrain } from "./terrain.ts";
 import { layersOf, mapLabel, themeOf } from "./view.ts";
 import { betterDraft, mapMaker, pageKit, readyKit, shelvedCut } from "./workshop.ts";
 
@@ -52,12 +53,6 @@ export const FOUND_PLACES = 8;
 /** A new map takes this share of what is seen of the canvas. */
 const NEW_SHARE = 0.6;
 const NEW_ASPECT = 9 / 16;
-
-/**
- * Mountains on a map narrower than 400 km, in radii of the globe, look blurred:
- * a cell of the heights is five pixels or more on a full HD screen.
- */
-const COARSE_TERRAIN = 400 / 6371;
 
 export interface MapBox {
   /** The container the map's place is in. */
@@ -152,8 +147,8 @@ export class Chooser {
   /** The map's view in the document. */
   #stored: MapView | null = null;
   #hasGrid = false;
-  /** The map shows its relief, or its height bands. */
-  #hasTerrain = false;
+  /** The map's colour set and layers, which say whether it shows relief. */
+  #model: MapModel | null = null;
   #look: Look;
   /** What the gesture shows now. */
   #shown: MapView | null = null;
@@ -188,7 +183,7 @@ export class Chooser {
       const { view } = model;
       this.#stored = view;
       this.#hasGrid = layersOf(model, themeOf(model.theme)).grid.on;
-      this.#hasTerrain = TERRAIN.some((layer) => showsTerrain(model, layer));
+      this.#model = model;
       const { id: _, ...look } = view;
       this.#look = look;
     }
@@ -221,7 +216,7 @@ export class Chooser {
 
   /** So little of the world is shown that the heights there are look coarse. */
   get isTerrainCoarse(): boolean {
-    return this.#hasTerrain && this.#look.width < COARSE_TERRAIN;
+    return this.#model !== null && coarseTerrain(this.#model, this.#look.width) !== null;
   }
 
   /** Where the map is, as the document has it; null when it is gone. */
