@@ -63,9 +63,13 @@ const SMALLEST_PX = 2;
  * they cannot be seen, and Firefox takes three times as long for them.
  */
 const ROUND_PX = 3;
-/** The forest has thousands of them: they are left out sooner, and so are its points, by levels of `Arcs.at`. */
-const SMALLEST_ROUGH_PX = 3;
-const ROUGH_LEVELS = 1;
+/**
+ * The forest has thousands of them, and half of a map's points: they are left
+ * out sooner, and so are its points, by levels of `Arcs.at` (four pixels' area for
+ * one). It cannot be told from all of it at the size of the screen.
+ */
+const SMALLEST_ROUGH_PX = 4;
+const ROUGH_LEVELS = 2;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
 /**
@@ -522,7 +526,11 @@ export class CutPainter {
     return box[2] - box[0] < least && box[3] - box[1] < least;
   }
 
-  /** Adds a ring to a path. */
+  /**
+   * Adds a ring to a path. It ends where it began, and is not closed: Chromium
+   * goes through all of a path each time a ring in it is, which for a thousand
+   * rings takes longer than to draw them.
+   */
   #ring(path: Path, part: CutPart, level = this.#level): void {
     const { k, dx, dy } = this.#at;
     let first = true;
@@ -541,7 +549,6 @@ export class CutPainter {
         first = false;
       }
     }
-    path.closePath();
   }
 
   /** Adds a line to a path: its arcs that are seen, or all of it at full detail. */
