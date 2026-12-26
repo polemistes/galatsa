@@ -1852,16 +1852,16 @@
     "sha256": "ee8159093e99cfd6b8926a44b605a6e69748215c75e4a01afac9b8ad8fa8b741"
   },
   "land-10m.gmd": {
-    "bytes": 1689384,
-    "sha256": "835344a39b66fa5738400f1c863d86c2bececa40ceba689b2ccfad5faa6c674e"
+    "bytes": 1697811,
+    "sha256": "8bd3ddce229e9bdaf4baa3a7938a29552777fe969204b2c5dab99a92ad48cc2f"
   },
   "land-110m.gmd": {
-    "bytes": 96456,
-    "sha256": "1a2fa29e6ca3bf94baf4f548fd9f1dffc225576a0071f8218f0968ad69500d66"
+    "bytes": 103766,
+    "sha256": "9d84432ad231ce7313144dd1ad0d6719676e7d11430af1169aae71d1d85c676f"
   },
   "land-50m.gmd": {
-    "bytes": 572782,
-    "sha256": "7af98ef45234e283e8a919943a51893f1600a687c35489ecdfb4c1b63cad220e"
+    "bytes": 580041,
+    "sha256": "a9058fd80162f7c9c7643e5541a89d1b808735fa0aa558d0ed17d436e1da1476"
   },
   "languages-10m.gmd": {
     "bytes": 866697,
@@ -1872,32 +1872,32 @@
     "sha256": "e6e8f0ce8b5e14812a24643626ea6325b3aca968fd74e8948fddab991fe8c736"
   },
   "names-10m.gmd": {
-    "bytes": 281034,
-    "sha256": "5ba5e64e3644d1d0e44ca5c082746c45023d3054bb129cc97e18bffca8622b42"
+    "bytes": 280443,
+    "sha256": "9e04ff729a304fad8f68f8a2988e8b945283dba98ebc658a3cb563cb19e65f30"
   },
   "names-50m.gmd": {
-    "bytes": 232111,
-    "sha256": "f7c61b9e494528c84b3b361768024409b4d0b8b7c36f33d570ca25d6d9c6b883"
+    "bytes": 232877,
+    "sha256": "33ea7236081ffd75673ffc81f9d53f947853c0a6716fc50abcdcbf2f8091df06"
   },
   "places-10m.gmd": {
-    "bytes": 100110,
-    "sha256": "7bdb3aa140b106fd9adbd362ab41c10285896bf27619c8f26647b58669260355"
+    "bytes": 100304,
+    "sha256": "1708a22b56b71cb5881b19e4bf37a3a8d4801ef99b9456366511049b83b98a98"
   },
   "places-110m.gmd": {
-    "bytes": 5305,
-    "sha256": "98a42a9bc9bf1c7bc412cd28ea1663b3cd46c644b6bdf6994b65ff9b15fb7369"
+    "bytes": 5453,
+    "sha256": "0d0b81d44e7f19b5545c3a3c2724f7a769df13b9c9050732d49c30814c3a0eed"
   },
   "places-50m.gmd": {
-    "bytes": 18870,
-    "sha256": "a8c67459e099eda86ac9e3bbddeea23e9a3fbaeae996df22dc1613cb3350cd71"
+    "bytes": 19033,
+    "sha256": "62a63bd713f1afd1e4471909b4514cb0b8b4a191e0c2530900badaf7cf8403a9"
   },
   "provinces-10m.gmd": {
-    "bytes": 3104550,
-    "sha256": "4a7f30bca063dc2da2d0dd576b63d93a74cf5a937779454dbd54c39b25a09dc2"
+    "bytes": 3105218,
+    "sha256": "8cc056d549d6ddc530adf4a0d3caaae08aba83a450d723c0aee9c4684ce56060"
   },
   "provinces-50m.gmd": {
-    "bytes": 1163081,
-    "sha256": "2cb16a95dd552b3ca0e5723c8db8993a91336a399fe8177fd3270570e1045805"
+    "bytes": 1164251,
+    "sha256": "0582f5cd8c526333b349646fa9fce66922e3f80ddbb5efea3c5d7480a85dacf4"
   },
   "rail-10m.gmd": {
     "bytes": 3126465,

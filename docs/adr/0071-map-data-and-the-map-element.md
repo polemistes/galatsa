@@ -98,7 +98,7 @@ Importing a GeoJSON file as areas on the map opens all of them to the users at l
 
 ### The choice
 
-**The first edition's maps are made of Natural Earth 1:10m, 1:50m and 1:110m, names from Wikidata, forest from MODIS and heights from ETOPO 2022.** All are free of conditions, so nothing follows a presentation the users share. The two coarser levels are made from the finest one ([0072](0072-the-map-data-package.md)), not taken from Natural Earth's own files for them, which lack most of the disputed areas. The plan's proposal of Natural Earth alone would have left out forest and usable topography, which the users asked for by name.
+**The first edition's maps are made of Natural Earth 1:10m, 1:50m and 1:110m, names from Wikidata, forest from MODIS and heights from ETOPO 2022.** All are free of conditions, so nothing follows a presentation the users share. Which year of the forest and which steps of the heights the package holds is in [0075](0075-forest-and-heights.md); the numbers above are the measurements made before it. The two coarser levels are made from the finest one ([0072](0072-the-map-data-package.md)), not taken from Natural Earth's own files for them, which lack most of the disputed areas. The plan's proposal of Natural Earth alone would have left out forest and usable topography, which the users asked for by name.
 
 ## 2. Where a map's data is
 
@@ -135,8 +135,8 @@ The browser's own `CompressionStream` and `DecompressionStream` do the packing (
 
 Changed 2026-12-26, after the users answered the question this note put to them. **The users decided:** a new map follows the borders recognized by the United Nations; the user can change it for each area; and there shall be more sets of borders to choose from, after who recognizes them (the UN, the EU, the USA, Norway and others).
 
-- **Every disputed or breakaway area is an area of its own in the data**, whoever holds it, so that it can be shown in any of the ways below. [0072](0072-the-map-data-package.md) says which there are and what "recognized by the UN" means when the UN has no list of borders.
-- **A set of borders places each of them:** as part of a country, as an area of its own, or _marked_ (hatched, with a dashed border) where those the set is of leave it open. The set is a choice in the map, `recognition`. The first is the UN's; the others are added to the data as they are filled in. An area that a set says nothing of is placed as the UN has it.
+- **Every disputed or breakaway area, and every claim in Antarctica, is an area of its own in the data**, whoever holds it, so that it can be shown in any of the ways below. [0072](0072-the-map-data-package.md) says which there are and what "recognized by the UN" means when the UN has no list of borders.
+- **A set of borders places each of them:** as part of a country, as an area of its own, or _marked_ (hatched, with a dashed border) where those the set is of leave it open. The set is a choice in the map, `recognition`. The first is the UN's; there are also those of the EU, the United States, Norway and every state that holds or claims one of the areas. Where no source was found for how a party has an area, its set has no placing for it: it is shown as the UN has it, and the panel can say that nothing was found.
 - **The user decides for one area** (click it, or a list in the panel): _disputed_, _an area of its own_, or _part of_ one of the countries that hold or claim it. That goes before the set.
 - Both are choices in the map, so everyone who sees it sees the same.
 - **The list is ours,** made in the data package, each entry with sources for how the UN has it, who holds it and who claims it.
