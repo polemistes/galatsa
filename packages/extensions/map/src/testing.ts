@@ -15,6 +15,7 @@ import { TEST_SOURCE } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { chooserOf, pageKit, PlaceSearch };
+export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
 export type { FoundPlace };
 
 /** A maker the tests hold back, and look into. */
