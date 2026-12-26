@@ -80,6 +80,72 @@ export function removePicked(session: ToolSession): boolean {
   return true;
 }
 
+/** The parts that are picked and can be moved by themselves: the names on a map. */
+function movable(
+  session: Pick<ToolSession, "environment" | "extensions">,
+): { readonly element: PickableElement; readonly parts: readonly string[] } | null {
+  const picked = pickedParts(envOf(session));
+  const move = picked?.element.picking.move;
+  if (picked === null || move === undefined) return null;
+  const parts = picked.parts.filter((part) => move.can(part));
+  return parts.length === 0 ? null : { element: picked.element, parts };
+}
+
+/** A drag of the parts that are picked. */
+export interface PartDrag {
+  /** How far they are moved, shown and not written. */
+  to(event: ToolPointerEvent): void;
+  end(): void;
+  cancel(): void;
+}
+
+/** Whether a press here takes hold of parts that are picked and can be moved. */
+export function isOnMovable(
+  session: Pick<ToolSession, "environment" | "extensions">,
+  event: ToolPointerEvent,
+): boolean {
+  const found = movable(session);
+  if (found === null) return false;
+  const part = partUnder(session, found.element, event);
+  return part !== null && found.parts.includes(part);
+}
+
+/** Starts a drag of the parts that are picked, where the press is on one of them. */
+export function dragPicked(
+  session: ToolSession,
+  start: ToolPointerEvent,
+): PartDrag | null {
+  if (!isOnMovable(session, start)) return null;
+  const { element, parts } = movable(session)!;
+  const move = element.picking.move!;
+  const { services } = session.environment();
+  const from = pointIn(services.scene, start, element.space);
+  const gesture = session.gesture();
+  let by: readonly [number, number] | null = null;
+  return {
+    to(event) {
+      const at = pointIn(services.scene, event, element.space);
+      by = [at.x - from.x, at.y - from.y];
+      const data = move.preview(element.model, element.box, parts, by, services.decoded);
+      if (data !== null) gesture.preview({ [element.id]: { data } });
+    },
+    end() {
+      if (by === null) gesture.cancel();
+      else gesture.commit(move.command, { id: element.id, parts, by });
+    },
+    cancel: () => gesture.cancel(),
+  };
+}
+
+/** Moves the parts that are picked by a step; false where none can be moved. */
+export function nudgePicked(session: ToolSession, dx: number, dy: number): boolean {
+  const found = movable(session);
+  if (found === null) return false;
+  const { element, parts } = found;
+  session.run(element.picking.move!.command, { id: element.id, parts, by: [dx, dy] });
+  return true;
+}
+
 /** Shows which parts are picked. */
 export function drawPicked(
   session: Pick<ToolSession, "environment" | "extensions">,

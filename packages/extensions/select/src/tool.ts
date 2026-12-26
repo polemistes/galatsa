@@ -88,11 +88,14 @@ import {
   type ShownFrame,
 } from "./frames.ts";
 import {
+  dragPicked,
   drawPicked,
   dropPicked,
+  nudgePicked,
   pickUnder,
   removePicked,
   selectedPickable,
+  type PartDrag,
 } from "./parts.ts";
 import {
   CORNERS,
@@ -286,6 +289,14 @@ type Drag =
       readonly kind: "own";
       readonly start: ToolPointerEvent;
       readonly handle: HandleDrag;
+    }
+  | {
+      /** A part that was picked and can be moved by itself: a name on a map. */
+      readonly kind: "part";
+      readonly start: ToolPointerEvent;
+      readonly part: PartDrag;
+      /** The press has become a drag. */
+      moving: boolean;
     }
   | {
       readonly kind: "rotate";
@@ -681,6 +692,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     unhold(d);
     if (d !== null && cancel) {
       if (d.kind === "own") d.handle.cancel();
+      else if (d.kind === "part") d.part.cancel();
       else if (d.kind !== "band" && d.kind !== "pan") d.gesture?.cancel();
     }
     session.requestOverlay();
@@ -1178,6 +1190,17 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         d.handle.move(event);
         session.requestOverlay();
         return;
+      case "part": {
+        const far = Math.hypot(
+          event.screen.x - d.start.screen.x,
+          event.screen.y - d.start.screen.y,
+        );
+        if (!d.moving && far < slop(d.start)) return;
+        d.moving = true;
+        d.part.to(event);
+        session.requestOverlay();
+        return;
+      }
     }
   };
 
@@ -1280,6 +1303,14 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         else startPan(event, hit);
         return;
       }
+      // A name on the map that is selected, picked before: it is moved, not the map.
+      if (already && name === null) {
+        const part = dragPicked(session, event);
+        if (part !== null) {
+          drag = { kind: "part", start: event, part, moving: false };
+          return;
+        }
+      }
       if (hit !== null) {
         const ids = already ? selection : [hit];
         if (!already) s.selection.set(ids);
@@ -1318,6 +1349,14 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         event.screen.y - d.start.screen.y,
       );
       const still = far < (d.kind === "band" && d.held ? slop(d.start) : CLICK_SLOP);
+      // A click on a part that is picked leaves it picked, alone.
+      if (d.kind === "part" && !d.moving) {
+        endDrag(true);
+        const element = selectedPickable(session);
+        if (element !== null) pickUnder(session, element, d.start, false);
+        hover(event);
+        return;
+      }
       if (still && d.kind !== "band" && d.kind !== "move" && d.kind !== "pan") {
         endDrag(true);
         hover(event);
@@ -1410,6 +1449,9 @@ export function startSelectTool(session: ToolSession): ToolHandler {
         case "own":
           d.handle.end(event);
           break;
+        case "part":
+          d.part.end();
+          break;
         case "rotate":
           if (d.by === 0) d.gesture.cancel();
           else
@@ -1471,6 +1513,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       const ids = services().selection.get();
       if (arrow === undefined || ids.length === 0) return false;
       const step = (NUDGE * (event.modifiers.shift ? 10 : 1)) / zoom();
+      if (nudgePicked(session, arrow[0] * step, arrow[1] * step)) return true;
       session.run(BASICS.move, {
         ids: [...ids],
         dx: arrow[0] * step,
@@ -1590,6 +1633,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
       padlock = null;
       unhold(drag);
       if (drag?.kind === "own") drag.handle.cancel();
+      else if (drag?.kind === "part") drag.part.cancel();
       else if (drag !== null && drag.kind !== "band" && drag.kind !== "pan")
         drag.gesture?.cancel();
       drag = null;

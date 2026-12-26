@@ -10,7 +10,7 @@ import { nameIn, zoomOf, type CutItem, type MapCut } from "./cut.ts";
 import { layersOf, lineUnit, placeCut, shownAs, type Placed } from "./draw.ts";
 import { CELL, WATER, fillCells, groundOf, type Ground, type Spot } from "./ground.ts";
 import type { NameFace } from "./letters.ts";
-import type { LayerName, LayerSet, MapModel } from "./model.ts";
+import { OWN_LANGUAGES, type LayerName, type LayerSet, type MapModel } from "./model.ts";
 import {
   NameRoom,
   acrossOf,
@@ -22,12 +22,6 @@ import {
   type Wish,
 } from "./place-names.ts";
 import { themeOf } from "./theme.ts";
-
-/**
- * The languages every map's data has names in, and that room is kept for: a change
- * between them moves no name (`cutLanguages` in derive.ts).
- */
-export const OWN_LANGUAGES = ["nb", "nn", "en"] as const;
 
 /** The smallest a country's, a sea's and a town's name is written, in line units. */
 const SMALLEST = 16;

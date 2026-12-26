@@ -63,6 +63,13 @@ export const MAP_COMMANDS = {
   placeAreas: `${MAP_EXTENSION}/place-areas`,
   setRecognition: `${MAP_EXTENSION}/set-recognition`,
   pickAreas: `${MAP_EXTENSION}/pick-areas`,
+  setLayers: `${MAP_EXTENSION}/set-layers`,
+  moveNames: `${MAP_EXTENSION}/move-names`,
+  hideNames: `${MAP_EXTENSION}/hide-names`,
+  rename: `${MAP_EXTENSION}/rename`,
+  resetNames: `${MAP_EXTENSION}/reset-names`,
+  setLanguage: `${MAP_EXTENSION}/set-language`,
+  removeParts: `${MAP_EXTENSION}/remove-parts`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;

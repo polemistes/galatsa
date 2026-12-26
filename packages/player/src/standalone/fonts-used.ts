@@ -10,12 +10,25 @@
 // drawing context that draws nothing and writes down what text is laid out
 // in which style. The faces follow from the style as the renderer chooses
 // them: the family the generic name stands for (`BUNDLED_FAMILIES`), weight
-// 700 for bold and 400 otherwise, italic or normal, per run of the text.
+// 700 for bold and 400 otherwise, italic or normal, per run of the text. An
+// element type whose words are in an asset, or that leaves out what is too
+// small to read, says them itself (`ElementTypeView.texts`).
 
-import type { DocumentSnapshot, ElementData, ElementId, Json } from "@galatsa/core";
 import type {
+  AssetId,
+  DocumentSnapshot,
+  ElementData,
+  ElementId,
+  Json,
+} from "@galatsa/core";
+import type {
+  AnyElementView,
+  AssetDecoder,
+  DecodedAsset,
   DocumentSettings,
   DrawContext,
+  DrawnText,
+  ElementBox,
   ElementFacts,
   Path,
   TextContent,
@@ -89,12 +102,61 @@ function recordingContext(
   };
 }
 
+/** The bytes of an asset; undefined where they cannot be read. */
+export type AssetReader = (asset: AssetId) => Promise<Uint8Array | undefined>;
+
+/**
+ * What an element type makes of the assets it asks for
+ * (`ElementTypeView.texts`), read while it waits: it is asked again until it
+ * has all it asks for.
+ */
+async function textsOf(
+  view: AnyElementView,
+  model: unknown,
+  box: ElementBox,
+  bytes: AssetReader,
+): Promise<readonly DrawnText[]> {
+  const read = new Map<AssetDecoder<unknown>, Map<AssetId, DecodedAsset<unknown>>>();
+  let waiting: Promise<void>[] = [];
+  const decoded = <T>(asset: AssetId, decoder: AssetDecoder<T>): DecodedAsset<T> => {
+    let known = read.get(decoder);
+    if (known === undefined) read.set(decoder, (known = new Map()));
+    const there = known.get(asset);
+    if (there !== undefined) return there as DecodedAsset<T>;
+    known.set(asset, { state: "loading" });
+    waiting.push(
+      (async () => {
+        const file = await bytes(asset);
+        const value = file === undefined ? null : await decoder.decode(file);
+        known.set(
+          asset,
+          value === null ? { state: "missing" } : { state: "ready", value },
+        );
+      })().catch(() => void known.set(asset, { state: "missing" })),
+    );
+    return { state: "loading" };
+  };
+  for (;;) {
+    const texts = view.texts!(model, box, { decoded });
+    if (waiting.length === 0) return texts;
+    const reading = waiting;
+    waiting = [];
+    await Promise.all(reading);
+  }
+}
+
 /**
  * The faces a presentation's text is drawn in, with the characters of each,
  * as the standalone player draws it. Line breaks are left out; list markers
  * count in the face of their paragraph's first run and in the style's own.
+ * `bytes` reads the assets an element's words are in: the names on a map
+ * (docs/adr/0080-names-on-a-map.md).
  */
-export function fontsUsed(snapshot: DocumentSnapshot, host?: ViewHost): FontUse[] {
+export async function fontsUsed(
+  snapshot: DocumentSnapshot,
+  options: { readonly host?: ViewHost; readonly bytes?: AssetReader } = {},
+): Promise<FontUse[]> {
+  const { host, bytes = () => Promise.resolve(undefined) } = options;
   const i18n = createI18n({ dev: false });
   const views = host ?? standaloneViews(i18n);
   const faces = new Map<string, Set<number>>();
@@ -135,6 +197,12 @@ export function fontsUsed(snapshot: DocumentSnapshot, host?: ViewHost): FontUse[
   for (const [id, element] of Object.entries(snapshot.elements)) {
     try {
       views.drawElement(ctx, element, id as ElementId, settings);
+      const view = views.elementView(element.type);
+      const model = view?.texts === undefined ? undefined : views.read(element, settings);
+      if (view === undefined || model === undefined || !("size" in element)) continue;
+      const box = { id: id as ElementId, ...element.size };
+      for (const { content, style } of await textsOf(view, model.model, box, bytes))
+        seen(content, style);
     } catch {
       // An element type that fails to draw shows no text.
     }

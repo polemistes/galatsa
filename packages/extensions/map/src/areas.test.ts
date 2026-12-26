@@ -90,7 +90,7 @@ describe("the area at a point", () => {
   });
 
   it("is not known before the map's data has been read", () => {
-    const picking = areaPicking("x/y");
+    const picking = areaPicking;
     const of = (state: "loading" | "missing", data = {}) =>
       picking.partAt(model(data), BOX, { x: 900, y: 500 }, 0, {
         get: () => ({ state }),

@@ -17,6 +17,7 @@ import {
 } from "@galatsa/extension-api";
 import type { BundleKey } from "@galatsa/i18n";
 import { drawMap } from "./draw.ts";
+import { nameTexts } from "./draw-names.ts";
 import { mapText } from "./text.ts";
 import { mapMessages } from "./messages/index.ts";
 import { MAP_EXTENSION, readMap, type MapModel } from "./model.ts";
@@ -69,6 +70,7 @@ export const mapView = defineElementView<MapModel>({
     ),
   draw: drawMap,
   text: mapText,
+  texts: nameTexts,
 });
 
 export const mapViewExtension = defineViewExtension({

@@ -168,7 +168,12 @@ export async function playerPage(parts: PageParts): Promise<string> {
   return frame.start + [parts.data, ...parts.parts].join("\n") + frame.end;
 }
 
-export { familiesByElement, fontsUsed, type FontUse } from "./fonts-used.ts";
+export {
+  familiesByElement,
+  fontsUsed,
+  type AssetReader,
+  type FontUse,
+} from "./fonts-used.ts";
 export type {
   EmbeddedFont,
   EmbeddedImageLevel,

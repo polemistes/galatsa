@@ -6,7 +6,12 @@
 // what lies on the map is not in the way. The selection tool does it with a
 // click on a map that is selected already; here the map stays where it is.
 
-import type { ToolDefinition, ToolPointerEvent } from "@galatsa/extension-api/editing";
+import type {
+  PartPicking,
+  PickableElement,
+  ToolDefinition,
+  ToolPointerEvent,
+} from "@galatsa/extension-api/editing";
 import { pickPart } from "@galatsa/extension-api/editing";
 import {
   CLICK_SLOP,
@@ -17,6 +22,7 @@ import {
   removePicked,
   selectedPickable,
 } from "@galatsa/extension-select";
+import { areaPicking } from "./areas.ts";
 import { MAP_COMMANDS } from "./commands.ts";
 import { mapLabel } from "./view.ts";
 
@@ -26,17 +32,24 @@ export const areasTool: ToolDefinition = {
   quick: true,
   unlisted: true,
   cursor: "pointer",
-  commands: [MAP_COMMANDS.clearAreas],
+  commands: [MAP_COMMANDS.removeParts],
   start(session) {
     /** The press, and whether it has become a drag that picks what it passes. */
     let press: { readonly start: ToolPointerEvent; sweeps: boolean } | null = null;
     /** The area under the pointer, shown before it is picked. */
     let under: string | null = null;
+    /** The names are not in the way: a country's is where most click on it. */
+    const areaUnder = (element: PickableElement, event: ToolPointerEvent) =>
+      partUnder(
+        session,
+        { ...element, picking: areaPicking as PartPicking<unknown> },
+        event,
+      );
     const pick = (event: ToolPointerEvent, how: "alone" | "more" | "add"): void => {
       const element = selectedPickable(session);
       if (element === null) return;
       const env = { ...session.environment(), extensions: session.extensions };
-      const part = partUnder(session, element, event);
+      const part = areaUnder(element, event);
       const isPicked = part !== null && env.services.parts.get()?.parts?.includes(part);
       if (how === "add" && (part === null || isPicked)) return;
       pickPart(env, element, part, how !== "alone");
@@ -57,7 +70,7 @@ export const areasTool: ToolDefinition = {
     };
     const hover = (event: ToolPointerEvent): void => {
       const element = isOnMap(event) ? selectedPickable(session) : null;
-      const part = element === null ? null : partUnder(session, element, event);
+      const part = element === null ? null : areaUnder(element, event);
       session.setCursor(element === null ? "default" : "pointer");
       if (part === under) return;
       under = part;

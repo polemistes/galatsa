@@ -9,16 +9,19 @@ import {
   type Cancellation,
   type DerivedAsset,
 } from "@galatsa/extension-api/editing";
-import { CUT_MEDIA_TYPE, isMadeFor, type MapModel } from "./model.ts";
+import {
+  CUT_MEDIA_TYPE,
+  OWN_LANGUAGES,
+  isMadeFor,
+  isOwnLanguage,
+  type MapModel,
+} from "./model.ts";
 import { mapLabel } from "./view.ts";
 import { betterDraft, ensureDraft, shelvedCut } from "./workshop.ts";
 
-/** The languages a cut's names are kept in, beside the map's own. */
-const CUT_LANGUAGES = ["nb", "nn", "en"] as const;
-
 /** The languages of the names in the cut of a map in `language`. */
 export function cutLanguages(language: string): string[] {
-  return [...new Set<string>([...CUT_LANGUAGES, language])];
+  return [...new Set<string>([...OWN_LANGUAGES, language])];
 }
 
 export function signalOf(cancellation: Cancellation): AbortSignal {
@@ -28,19 +31,29 @@ export function signalOf(cancellation: Cancellation): AbortSignal {
   return stop.signal;
 }
 
+/** A language that is not in every cut, as the last word of what is wanted. */
+const more = (language: string): string =>
+  isOwnLanguage(language) ? "" : ` ${language}`;
+
+/** Whether a map's cut has names in its language. */
+const speaks = ({ cut, language }: MapModel): boolean =>
+  isOwnLanguage(language) || cut?.language === language;
+
 export const cutAsset: DerivedAsset<MapModel> = {
   key: "cut",
-  wanted: ({ view }, { w, h }) =>
-    w > 0 && h > 0 ? `${view.id} ${(h / w).toPrecision(6)}` : null,
-  isCurrent: ({ cut, view }, box) => isMadeFor(cut, view, box),
-  async make({ view, language }, { w, h }, { cancellation, services }) {
+  wanted: ({ view, language }, { w, h }) =>
+    w > 0 && h > 0 ? `${view.id} ${(h / w).toPrecision(6)}${more(language)}` : null,
+  isCurrent: (model, box) => isMadeFor(model.cut, model.view, box) && speaks(model),
+  async make({ cut, view, language }, { w, h }, { cancellation, services }) {
     const aspect = h / w;
+    // Only its names are to be had in another language: it is seen as it is meanwhile.
+    const isThere = isMadeFor(cut, view, { w, h });
     const drawAgain = (): void => services.overlays.invalidate();
-    ensureDraft(view, aspect, { beside: true, drawAgain });
+    if (!isThere) ensureDraft(view, aspect, { beside: true, drawAgain });
     const request = { view, aspect, languages: cutLanguages(language) };
     const signal = signalOf(cancellation);
     // Something finer to look at meanwhile; the map's own data does without it.
-    if (await betterDraft(request, signal).catch(() => false)) drawAgain();
+    if (!isThere && (await betterDraft(request, signal).catch(() => false))) drawAgain();
     if (cancellation.cancelled) throw new CancelledError();
     const { bytes, coarser } = await shelvedCut(request, signal).catch(
       (error: unknown) => {
@@ -48,11 +61,21 @@ export const cutAsset: DerivedAsset<MapModel> = {
         throw error;
       },
     );
+    if (coarser && isThere) {
+      // Not coarser lines for the sake of the names: tried again when there is a network.
+      services.notices.show(mapLabel("language.offline"));
+      throw new CancelledError();
+    }
     if (coarser) services.notices.show(mapLabel("coarser"));
     return {
       content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),
       info: { mediaType: CUT_MEDIA_TYPE },
-      value: (asset): DataValue => ({ asset, for: view.id, aspect }),
+      value: (asset): DataValue => ({
+        asset,
+        for: view.id,
+        aspect,
+        ...(isOwnLanguage(language) ? {} : { language }),
+      }),
     };
   },
 };

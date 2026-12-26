@@ -7,7 +7,13 @@
 
 import type { AssetId, ElementData, ElementId, Json, Point, Rect } from "@galatsa/core";
 import type { MessageValues } from "@galatsa/i18n";
-import type { AssetDecoder, DecodedAsset, DrawContext } from "./draw.ts";
+import type {
+  AssetDecoder,
+  DecodedAsset,
+  DrawContext,
+  TextContent,
+  TextStyle,
+} from "./draw.ts";
 import type { Label } from "./ids.ts";
 
 /**
@@ -163,6 +169,26 @@ export interface ElementTypeView<M> {
    * asked for has been read.
    */
   text?(model: M, about?: TextAbout): string;
+
+  /**
+   * Since 2.7. The texts the element draws that are not known before its
+   * assets are read, or that are left out where it is seen small: the names on
+   * a map (docs/adr/0080-names-on-a-map.md). For a host that wants to know
+   * them all without drawing, and the letters they are written in: which
+   * parts of which fonts go into an exported page. It is asked again when an
+   * asset it asked for has been read. Default: what `draw` lays out is all.
+   */
+  texts?(
+    model: M,
+    box: ElementBox,
+    about: Pick<TextAbout, "decoded">,
+  ): readonly DrawnText[];
+}
+
+/** Since 2.7. A text as an element type lays it out (`ElementTypeView.texts`). */
+export interface DrawnText {
+  readonly content: TextContent;
+  readonly style: TextStyle;
 }
 
 /** Since 2.5. What `ElementTypeView.text` may ask. */

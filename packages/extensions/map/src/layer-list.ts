@@ -138,6 +138,40 @@ export const LAYER_ROWS: readonly LayerRow[] = [
   { layer: "grid", label: mapLabel("layer.grid"), toggles: true, colour: "color" },
 ];
 
+/** A layer of names: its box and colour, and how large it is written, as the others. */
+export interface NameRow {
+  readonly layer: Extract<LayerName, "places" | `${string}Names`>;
+  readonly label: Label;
+  readonly quick?: boolean;
+}
+
+/** The names a map can have (NamesSection.svelte). `places` are the towns, with their names. */
+export const NAME_ROWS: readonly NameRow[] = [
+  { layer: "countryNames", label: mapLabel("names.countries"), quick: true },
+  { layer: "seaNames", label: mapLabel("names.seas"), quick: true },
+  { layer: "places", label: mapLabel("names.places"), quick: true },
+  { layer: "regionNames", label: mapLabel("names.regions"), quick: true },
+  { layer: "provinceNames", label: mapLabel("names.provinces") },
+  { layer: "lakeNames", label: mapLabel("names.lakes") },
+  { layer: "riverNames", label: mapLabel("names.rivers") },
+];
+
+/** How large names are written: a share of the colour set's own. */
+export const NAME_SIZE = {
+  kind: "range",
+  min: 0.5,
+  max: 3,
+  step: 0.05,
+  percent: true,
+} as const satisfies Control;
+/** How many towns there are: doublings of the scale beyond what a map has room for (`SPARE_RANKS`). */
+export const TOWN_RANK = {
+  kind: "range",
+  min: -3,
+  max: 3,
+  step: 0.5,
+} as const satisfies Control;
+
 /** The rows of a mode. */
 export function layerRows(isAdvanced: boolean): readonly LayerRow[] {
   return LAYER_ROWS.filter(({ quick, isToCome }) => !isToCome && (isAdvanced || quick));

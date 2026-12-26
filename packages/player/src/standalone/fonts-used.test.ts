@@ -50,8 +50,8 @@ function doc(elements: Record<string, Element>, settings = {}): DocumentSnapshot
 }
 
 describe("fontsUsed", () => {
-  it("gives each face the characters drawn in it, from the runs and the styles", () => {
-    const used = fontsUsed(
+  it("gives each face the characters drawn in it, from the runs and the styles", async () => {
+    const used = await fontsUsed(
       doc({
         a: textElement(
           [
@@ -85,8 +85,8 @@ describe("fontsUsed", () => {
     expect(new Set(text).size).toBe(text.length);
   });
 
-  it("follows the family a text sets, and counts list markers", () => {
-    const used = fontsUsed(
+  it("follows the family a text sets, and counts list markers", async () => {
+    const used = await fontsUsed(
       doc({
         a: textElement(
           [{ insert: "Punkt" }, { insert: "\n", attributes: { list: "bullet" } }],
@@ -102,11 +102,11 @@ describe("fontsUsed", () => {
     expect(used.find((u) => u.family === "Noto Sans Mono")?.text).toBe("deko");
   });
 
-  it("finds nothing where there is no text, and the samples' text where there is", () => {
-    expect(fontsUsed(samples()["empty"]!)).toEqual([]);
-    const hostile = fontsUsed(samples()["hostile"]!);
+  it("finds nothing where there is no text, and the samples' text where there is", async () => {
+    expect(await fontsUsed(samples()["empty"]!)).toEqual([]);
+    const hostile = await fontsUsed(samples()["hostile"]!);
     expect(hostile.map((u) => u.text).join("")).toContain("<");
-    const main = fontsUsed(samples()["main"]!);
+    const main = await fontsUsed(samples()["main"]!);
     expect(main.length).toBeGreaterThan(0);
   });
 });

@@ -5,8 +5,15 @@
 // stands on: it is not seen there, but it parts the letters from the borders, roads,
 // woods and shaded hills under them.
 
-import type { DrawContext, ElementBox, Fill, TextStyle } from "@galatsa/extension-api";
-import type { MapCut } from "./cut.ts";
+import type {
+  DrawContext,
+  DrawnText,
+  ElementBox,
+  Fill,
+  TextAbout,
+  TextStyle,
+} from "@galatsa/extension-api";
+import { cutDecoder, type MapCut } from "./cut.ts";
 import { landFill, layersOf, lineUnit, shownAs } from "./draw.ts";
 import { FACE_STYLES, lineWidth } from "./letters.ts";
 import type { MapModel } from "./model.ts";
@@ -50,6 +57,23 @@ export function lineLayout(
 /** Whether a map's data has names to draw: a draft has none. */
 export const hasNames = ({ languages }: Pick<MapCut, "languages">): boolean =>
   languages.length > 0;
+
+/** Every name that is written on a map, whatever its size: the letters an exported page must have. */
+export function nameTexts(
+  model: MapModel,
+  box: ElementBox,
+  { decoded }: Pick<TextAbout, "decoded">,
+): readonly DrawnText[] {
+  if (model.cut === null) return [];
+  const read = decoded(model.cut.asset, cutDecoder);
+  if (read.state !== "ready" || !hasNames(read.value)) return [];
+  return namesOn(model, read.value, box).names.flatMap((name) =>
+    name.lines.map(({ text }) => ({
+      content: text,
+      style: lineLayout(name, text, "#000000").style,
+    })),
+  );
+}
 
 /** Draws the towns and the names of a map. */
 export function drawNames(

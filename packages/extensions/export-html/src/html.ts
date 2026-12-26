@@ -356,7 +356,14 @@ export async function writePresentation(
   const text = (value: string): Promise<void> => input.write(encoder.encode(value));
 
   // The fonts the text needs, and the image versions, numbered as parts.
-  const uses = fontsUsed(snapshot);
+  const uses = await fontsUsed(snapshot, {
+    bytes: async (asset) => {
+      throwIfCancelled(cancellation);
+      const file = await input.assets.get(asset);
+      return file === undefined ? undefined : new Uint8Array(await file.arrayBuffer());
+    },
+  });
+  throwIfCancelled(cancellation);
   let files: readonly FontFile[] = [];
   let fontsRead = true;
   if (uses.length > 0) {

@@ -25,6 +25,7 @@
     type PlacingRow,
   } from "./map-panel.ts";
   import { ALL_MARKED, LAYERS, type Placing } from "./model.ts";
+  import NamesSection from "./NamesSection.svelte";
   import { smallMap } from "./small-map.ts";
   import { THEME_NAMES } from "./theme.ts";
   import { translator, type MapPanelProps } from "./view-panel.ts";
@@ -201,7 +202,8 @@
   let top: HTMLElement | undefined = $state();
   let shownParts = "";
   $effect(() => {
-    const parts = now?.picked?.parts.join() ?? "";
+    void now;
+    const parts = context.services.parts.get()?.parts?.join() ?? "";
     if (parts !== "" && parts !== shownParts) top?.scrollIntoView?.({ block: "nearest" });
     shownParts = parts;
   });
@@ -491,6 +493,8 @@
         {/if}
       </div>
     {/if}
+
+    <NamesSection {context} {state} {actions} {Control} {t} {focusCanvas} />
 
     <h3 class="foldable">
       <button
