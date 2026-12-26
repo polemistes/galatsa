@@ -13,7 +13,15 @@ import {
 } from "@galatsa/extension-api/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GRID, readCut, type MapCut } from "./cut.ts";
-import { closeness, drawMap, lineUnit, mapScene, placeCut, shownAs } from "./draw.ts";
+import {
+  closeness,
+  drawMap,
+  hatchOf,
+  lineUnit,
+  mapScene,
+  placeCut,
+  shownAs,
+} from "./draw.ts";
 import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
 import type { MapSource, Position, SourceItem } from "./make/source.ts";
@@ -229,6 +237,19 @@ describe("the picture", () => {
       w: 1920,
       h: 1080,
     });
+  });
+});
+
+describe("the hatching", () => {
+  it("is seen as hatching at any size of the map, its lines at the same places", () => {
+    const base = hatchOf(1, 1);
+    for (const scale of [1e-4, 0.05, 0.3, 1, 1.5, 8, 300, 2 ** 20]) {
+      const apart = hatchOf(1, scale);
+      expect(apart * scale, String(scale)).toBeGreaterThanOrEqual(7);
+      expect(apart * scale, String(scale)).toBeLessThan(56);
+      expect(Number.isInteger(Math.log2(apart / base)), String(scale)).toBe(true);
+    }
+    for (const scale of [0, NaN, Infinity]) expect(hatchOf(1, scale)).toBeGreaterThan(0);
   });
 });
 
