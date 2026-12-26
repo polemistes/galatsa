@@ -88,15 +88,14 @@ export async function insertMap(page: Page, map: TestMap): Promise<string> {
       const CUT = "application/vnd.galatsa.map-cut";
       const made: Record<string, unknown> = {};
       if (terrain === true) {
-        const load = (file: string): Promise<unknown> =>
-          import(/* @vite-ignore */ `${source}make/${file}`);
-        const { makeRelief } = (await load("relief.ts")) as {
+        const load = (file: string): Promise<unknown> => import(/* @vite-ignore */ file);
+        const { makeRelief } = (await load(`${source}make/relief.ts`)) as {
           makeRelief(
             request: object,
             heights: unknown,
           ): Promise<{ bytes: Uint8Array<ArrayBuffer>; width: number; height: number }>;
         };
-        const { makeBands } = (await load("bands.ts")) as {
+        const { makeBands } = (await load(`${source}make/bands.ts`)) as {
           makeBands(request: object, heights: unknown): Promise<Uint8Array<ArrayBuffer>>;
         };
         const heights = testHeights(1 / 60);
