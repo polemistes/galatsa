@@ -155,8 +155,8 @@ const MOST_LINES = 3;
 /** How much worse it is for each line more than one; and where a word is broken at a hyphen. */
 const LINE_COST = 0.05;
 const HYPHEN_COST = 0.1;
-/** How much better a place must be for a name to be written smaller for it. */
-const SMALLER_COST = 0.1;
+/** How much better a place must be for a name to be written smaller for it: for half the size. */
+const SMALLER_COST = 1;
 
 // ---------------------------------------------------------------------------
 // Placing one
@@ -546,7 +546,9 @@ class Planner {
       if (best === undefined) continue;
       if (best.shape <= good) return best.stand;
       // Smaller letters where they fit better.
-      if (kept === undefined || best.cost < kept.cost - SMALLER_COST) kept = best;
+      const smaller = kept === undefined ? 0 : 1 - size / kept.stand.size;
+      if (kept === undefined || best.cost < kept.cost - SMALLER_COST * smaller)
+        kept = best;
     }
     return kept?.stand;
   }

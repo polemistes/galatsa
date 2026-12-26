@@ -145,7 +145,7 @@
     </div>
   {/if}
 
-  <div id="{uid}-names" hidden={isFolded}>
+  <div id="{uid}-names" role="group" aria-label={t(mapLabel("names"))} hidden={isFolded}>
     <div class="field">
       <label for="{uid}-language">{t(mapLabel("language"))}</label>
       <select

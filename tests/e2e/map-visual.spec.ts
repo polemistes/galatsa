@@ -23,11 +23,13 @@ const PICTURES = join(import.meta.dirname, "fixtures", "maps");
 const SIZE = { width: 1280, height: 720 };
 /**
  * The share of pixels that may look different (threshold 0.1): each engine
- * smooths edges its own way. Measured when this was written: at most 0.0 % in
- * Firefox. A tripwire for something drawn wrong or not at all, not a limit of
- * what is good enough.
+ * smooths edges its own way. Measured: 0.0 % in Firefox for the shapes, and with
+ * the names on (docs/adr/0080-names-on-a-map.md) at most 1.0 %, all of it in the
+ * edges of letters. A tripwire for something drawn wrong or not at all, not a
+ * limit of what is good enough; where each name is, is compared by
+ * map-names.spec.ts.
  */
-const MOST_DIFFERING = 0.01;
+const MOST_DIFFERING = 0.03;
 
 const MAPS = {
   europe: "map=europe",

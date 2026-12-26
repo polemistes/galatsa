@@ -26,6 +26,9 @@ import { themeOf } from "./theme.ts";
 /** The smallest a country's, a sea's and a town's name is written, in line units. */
 const SMALLEST = 16;
 
+/** A landscape with this much room, as a share of the map, is on all sides of it. */
+const ALL_OF_IT = 0.35;
+
 /** Continents are named on maps up to this scale (`zoomOf`): half the globe wide, or more. */
 const CONTINENTS = 5;
 
@@ -216,14 +219,15 @@ function wishesOf(
       // The continents go across all there is, so their names are for a map without the countries'.
       kind === "continent"
         ? !look.countryNames.on && zoom < CONTINENTS
-        : // What is much larger than the map is no name for a part of it.
-          rank <= limit("regionNames") && rank >= zoom - 4,
+        : rank <= limit("regionNames"),
     );
     for (const item of [...regions].sort(byRank)) {
       const said = words(item, "regionNames", "sans-italic");
       const [x, y] = place(item);
       if (said === null || !isIn(x, y) || taken.has(said.text)) continue;
       const room = (item.room ?? 0) * at.k;
+      // The whole map lies in it: no name for a part of it.
+      if (room > ALL_OF_IT * Math.min(w, h)) continue;
       wishes.push({
         ...said,
         sizes: sizesFrom(

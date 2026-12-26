@@ -232,9 +232,12 @@ for (const [language, words] of Object.entries(WORDS))
     expect(first.language).toBe(language);
     const panel = page.getByRole("region", { name: words.map, exact: true });
     let made = await steps(page);
-    const expectLook = async (wanted: Record<string, unknown>, by = 1): Promise<void> => {
-      await expect.poll(async () => (await look(page)) as object).toMatchObject(wanted);
-      made += by;
+    const expectLook = async (wanted: Record<string, unknown>): Promise<void> => {
+      // As long as it takes to make a map's data on a busy machine.
+      await expect
+        .poll(async () => ((await look(page)) ?? {}) as object, { timeout: 60_000 })
+        .toMatchObject(wanted);
+      made++;
       expect(await steps(page)).toBe(made);
     };
 

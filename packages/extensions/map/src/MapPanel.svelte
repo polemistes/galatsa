@@ -508,7 +508,12 @@
         {t(mapLabel("layers"))}
       </button>
     </h3>
-    <div id="{uid}-layers" hidden={isFolded}>
+    <div
+      id="{uid}-layers"
+      role="group"
+      aria-label={t(mapLabel("layers"))}
+      hidden={isFolded}
+    >
       {#each layerRows(isAdvanced) as row (row.layer)}
         {@const { layer } = row}
         {@const id = `${uid}-${layer}`}

@@ -282,11 +282,13 @@ test("the choice of borders is not there where nothing is disputed", async ({ pa
   // What is only in advanced mode.
   await expect(panel.getByText("Provinces", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Advanced" }).click();
-  await panel.getByRole("checkbox", { name: "Provinces", exact: true }).check();
+  // The provinces themselves: their names have a box too.
+  const layers = panel.getByRole("group", { name: "Layers" });
+  await layers.getByRole("checkbox", { name: "Provinces", exact: true }).check();
   await expect
     .poll(async () => (await look(page))?.layers.entries)
     .toEqual({ "provinces/on": true });
-  await panel.getByRole("button", { name: "More about Provinces" }).click();
+  await layers.getByRole("button", { name: "More about Provinces" }).click();
   await panel.getByLabel("Width").fill("2");
   await expect
     .poll(async () => (await look(page))?.layers.entries)
