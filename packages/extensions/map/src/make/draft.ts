@@ -19,6 +19,43 @@ const LAYERS: readonly string[] = ["land", "borders", "coast", "ice", "lakes", "
 /** Points looked at along each side of the view to find what is in it. */
 const LOOKS = 10;
 
+/** Views wider than this (a hemisphere) are drawn with fewer points: `thinned`. */
+const WIDE = 2.8;
+/** How far apart those points are at the least, in degrees: a pixel on a world a thousand wide. */
+const APART = 0.35;
+
+/**
+ * A line without the points close to the one before; its ends stay, and a ring
+ * keeps the four it needs. The same border may lose others on each side of it:
+ * by less than can be seen on such a map.
+ */
+function thinned(line: readonly Position[]): Position[] {
+  const kept: Position[] = [];
+  for (const [i, point] of line.entries()) {
+    const last = kept.at(-1);
+    if (
+      last === undefined ||
+      i === line.length - 1 ||
+      Math.abs(point[0] - last[0]) + Math.abs(point[1] - last[1]) >= APART
+    )
+      kept.push(point);
+  }
+  return kept.length >= 4 ? kept : [...line];
+}
+
+/** An item with fewer points. */
+function coarser(item: SourceItem): SourceItem {
+  const { geometry } = item;
+  if (geometry === null || geometry.type === "Point") return item;
+  if (geometry.type === "MultiLineString")
+    return {
+      ...item,
+      geometry: { ...geometry, coordinates: geometry.coordinates.map(thinned) },
+    };
+  const coordinates = geometry.coordinates.map((polygon) => polygon.map(thinned));
+  return { ...item, geometry: { ...geometry, coordinates } };
+}
+
 /** An item, with the pieces of its shape and the rectangle of the globe each is in. */
 interface Prepared {
   readonly item: SourceItem;
@@ -61,13 +98,17 @@ function prepare(item: SourceItem): Prepared {
 export class Drafter {
   readonly #source: WorldSource;
   readonly #layers: ReadonlyMap<string, readonly Prepared[]>;
+  /** The same for the widest views. */
+  readonly #wide: ReadonlyMap<string, readonly Prepared[]>;
 
   private constructor(
     source: WorldSource,
     layers: ReadonlyMap<string, readonly Prepared[]>,
+    wide: ReadonlyMap<string, readonly Prepared[]>,
   ) {
     this.#source = source;
     this.#layers = layers;
+    this.#wide = wide;
   }
 
   /** `read` gives the bytes of a data file. */
@@ -81,16 +122,26 @@ export class Drafter {
       level: "110m",
     });
     const layers = new Map<string, Prepared[]>();
+    const wide = new Map<string, Prepared[]>();
     for (const [layer, items] of all)
-      if (LAYERS.includes(layer)) layers.set(layer, items.map(prepare));
-    return new Drafter(source, layers);
+      if (LAYERS.includes(layer)) {
+        layers.set(layer, items.map(prepare));
+        wide.set(
+          layer,
+          items.map((item) => prepare(coarser(item))),
+        );
+      }
+    return new Drafter(source, layers, wide);
   }
 
-  /** The draft of a view. Takes a few milliseconds. */
-  draft(view: MapWindow, aspect: number): MapCut | null {
+  /**
+   * The draft of a view, `hasGrid` for a map that shows the grid. Takes some
+   * milliseconds, the most for the whole world.
+   */
+  draft(view: MapWindow, aspect: number, hasGrid = false): MapCut | null {
     const box = boundsOf(view, aspect, LOOKS);
     const layers = new Map<string, SourceItem[]>();
-    for (const [layer, items] of this.#layers)
+    for (const [layer, items] of view.width > WIDE ? this.#wide : this.#layers)
       layers.set(
         layer,
         items.map(({ item, pieces }) => {
@@ -114,6 +165,7 @@ export class Drafter {
         layers,
       },
       box,
+      hasGrid,
     );
   }
 }

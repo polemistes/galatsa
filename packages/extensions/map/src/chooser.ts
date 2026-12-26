@@ -35,7 +35,7 @@ import type { At, Look, Place } from "./make/look.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { QuickKey } from "./make/quick.ts";
 import type { MapView } from "./model.ts";
-import { mapLabel } from "./view.ts";
+import { layersOf, mapLabel, themeOf } from "./view.ts";
 import { betterDraft, mapMaker, pageKit, readyKit, shelvedCut } from "./workshop.ts";
 
 /** How long the world must stand still before better data is made for it, in milliseconds. */
@@ -106,6 +106,7 @@ export class Chooser {
   readonly #language: string;
   /** The map's view in the document. */
   #stored: MapView | null = null;
+  #hasGrid = false;
   #look: Look;
   /** What the gesture shows now. */
   #shown: MapView | null = null;
@@ -136,8 +137,10 @@ export class Chooser {
     this.#language = services.language.locale();
     if (map === null) this.#look = worldLook(NEW_ASPECT);
     else {
-      const { view } = modelOf(session.environment(), map.id);
+      const model = modelOf(session.environment(), map.id);
+      const { view } = model;
       this.#stored = view;
+      this.#hasGrid = layersOf(model, themeOf(model.theme)).grid.on;
       const { id: _, ...look } = view;
       this.#look = look;
     }
@@ -202,6 +205,7 @@ export class Chooser {
   /** The pointer took hold of the world, or let it go. */
   hold(isHeld: boolean): void {
     this.#isHeld = isHeld;
+    if (!isHeld) this.#wait();
     this.#tell();
   }
 
@@ -280,11 +284,19 @@ export class Chooser {
     }
     this.#shown = view;
     const aspect = this.aspect;
-    const draft = readyKit()?.drafter.draft(view, aspect) ?? null;
+    const draft = readyKit()?.drafter.draft(view, aspect, this.#hasGrid) ?? null;
     if (draft !== null) keepDraft(view.id, { cut: draft, beside: false });
     this.#preview();
-    this.#timer = setTimeout(() => void this.#better(view, aspect), STILL_MS);
+    this.#wait();
     this.#tell();
+  }
+
+  /** Better data is made when the world has stood still, and is not held. */
+  #wait(): void {
+    const view = this.#shown;
+    clearTimeout(this.#timer);
+    if (view === null || this.#isHeld) return;
+    this.#timer = setTimeout(() => void this.#better(view, this.aspect), STILL_MS);
   }
 
   #preview(): void {

@@ -233,7 +233,7 @@ function* projected(
   { view, aspect, languages }: CutRequest,
   found: Found,
   box: DegreeBox,
-  bend?: number,
+  { bend, hasGrid = true }: { readonly bend?: number; readonly hasGrid?: boolean } = {},
 ): Generator<undefined, Projected> {
   const rank = zoomOf(view.width) + SPARE_RANKS;
   const projector = new Projector(view, aspect, bend);
@@ -246,7 +246,7 @@ function* projected(
 
   for (const [name, items] of [
     ...found.layers,
-    ["grid", gridLines(box, view.width)],
+    ["grid", hasGrid ? gridLines(box, view.width) : []],
   ] as const) {
     const list: Drawn[] = [];
     const away = new Map<string, SourceItem>();
@@ -351,8 +351,9 @@ export function draftCut(
   request: CutRequest,
   found: Found,
   box: DegreeBox,
+  hasGrid: boolean,
 ): MapCut | null {
-  const steps = projected(request, found, box, DRAFT_BEND);
+  const steps = projected(request, found, box, { bend: DRAFT_BEND, hasGrid });
   let step = steps.next();
   while (step.done !== true) step = steps.next();
   const { lines, header } = step.value;
