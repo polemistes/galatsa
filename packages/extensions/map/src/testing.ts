@@ -6,6 +6,7 @@
 
 import { PlaceSearch } from "./view-panel.ts";
 import { chooserOf } from "./chooser.ts";
+import { showsTerrain } from "./derive.ts";
 import type { MadeCut } from "./make/client.ts";
 import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
@@ -13,10 +14,10 @@ import { projectionOf } from "./make/project.ts";
 import { makeRelief } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { MapView } from "./model.ts";
-import { TEST_HEIGHTS, TEST_SOURCE } from "./test-world.ts";
+import { TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
-export { chooserOf, pageKit, PlaceSearch };
+export { chooserOf, pageKit, PlaceSearch, showsTerrain };
 export type { FoundPlace };
 
 /** A maker the tests hold back, and look into. */
@@ -48,6 +49,9 @@ function never(signal?: AbortSignal): Promise<never> {
   );
 }
 
+/** Few heights, so that a relief takes no time. */
+const HEIGHTS = testHeights(1 / 6);
+
 /** Puts a maker for tests in the place of the worker, and reads the map data from the disk. */
 export function equipForTests(): TestMaker {
   const maker: TestMaker = {
@@ -64,11 +68,11 @@ export function equipForTests(): TestMaker {
     async relief(request, signal) {
       maker.reliefs++;
       if (maker.isHung) await never(signal);
-      return { ...(await makeRelief(request, TEST_HEIGHTS, signal)), coarser: false };
+      return { ...(await makeRelief(request, HEIGHTS, signal)), coarser: false };
     },
     async bands(request, signal) {
       if (maker.isHung) await never(signal);
-      return { bytes: await makeBands(request, TEST_HEIGHTS, signal), coarser: false };
+      return { bytes: await makeBands(request, HEIGHTS, signal), coarser: false };
     },
     async search() {
       const { places } = maker;

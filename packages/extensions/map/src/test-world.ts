@@ -308,13 +308,14 @@ function testHeight(longitude: number, latitude: number): number {
   );
 }
 
-export const TEST_HEIGHTS: HeightSource = {
+/** The heights and the land of the small world, with a height every `cell` degrees. */
+export const testHeights = (cell: number): HeightSource => ({
   data: "test-1",
   heightSources: [{ name: "Hills", license: "CC0-1.0", credit: "Made up" }],
-  heights: () => Promise.resolve({ cell: 1 / 60, coarser: false, at: testHeight }),
+  heights: () => Promise.resolve({ cell, coarser: false, at: testHeight }),
   land: () =>
     Promise.resolve(TEST_LAYERS.get("land")!.flatMap(({ geometry }) => geometry ?? [])),
-};
+});
 
 export const LANGUAGES = ["nb", "nn", "en"];
 
