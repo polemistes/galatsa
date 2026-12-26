@@ -1,0 +1,418 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What the map's panel shows and does, without Svelte
+// (docs/adr/0078-layers-colours-and-disputed-areas.md), so it can be tested in
+// Node: the maps that are selected, their layers, the borders they follow, and
+// the areas that are picked.
+
+import type { ElementId, Json } from "@galatsa/core";
+import {
+  DEFAULT_PALETTE,
+  documentSettings,
+  isFillColor,
+  paletteColor,
+  paletteSetting,
+  pickPart,
+  pickableIn,
+  readData,
+  type CommandContext,
+} from "@galatsa/extension-api/editing";
+import { MAP_COMMANDS, mapOf } from "./commands.ts";
+import { cutDecoder, type CutItem, type MapCut } from "./cut.ts";
+import {
+  NO_SETS,
+  NamesOn,
+  choiceNow,
+  disputedOn,
+  isAsSet,
+  isWithoutSource,
+  placingsOf,
+  setsOn,
+  type SetsOnMap,
+} from "./disputes.ts";
+import { isDisputed, layersOf, shownAs } from "./draw.ts";
+import { ownColours } from "./style.ts";
+import {
+  ALL_MARKED,
+  DEFAULT_RECOGNITION,
+  readMap,
+  type LayerName,
+  type MapModel,
+  type Placing,
+} from "./model.ts";
+import { themeOf } from "./theme.ts";
+
+/** The maps that are selected, by themselves or as what their frames show; none where anything else is too. */
+export function selectedMaps(ctx: CommandContext): ElementId[] {
+  const found = ctx.services.selection.get().map((id) => mapOf(ctx, [id]));
+  return found.some((map) => map === null) ? [] : found.map((map) => map!.id);
+}
+
+/** A disputed area among those picked. */
+export interface PickedDispute {
+  /** Who holds it and who claims it: names, and "self" where it is ruled by itself. */
+  readonly controlledBy: readonly string[];
+  readonly claimedBy: readonly string[];
+  /** The map follows a set that no source was found for here. */
+  readonly isWithoutSource: boolean;
+}
+
+export interface PlacingRow {
+  readonly placing: Placing;
+  /** The country it is then a part of; null for the others. */
+  readonly country: string | null;
+  /** The names of the sets that have it so. */
+  readonly sets: readonly string[];
+}
+
+/** The areas that are picked, and what they have in common. */
+export interface Picked {
+  readonly parts: readonly string[];
+  readonly names: readonly string[];
+  /** The colour they have now: their own, or the one the map gives them. */
+  readonly fill: Json;
+  /** They do not all have the same. */
+  readonly isMixed: boolean;
+  /** Some of them have a colour of their own. */
+  readonly hasOwn: boolean;
+  /** The country a single province lies in, or a single disputed area is shown as part of. */
+  readonly whole: { readonly id: string; readonly name: string } | null;
+  /** Of a single disputed area. */
+  readonly dispute: PickedDispute | null;
+  /** The ways to show them, where all are disputed areas; those they have in common. */
+  readonly placings: readonly PlacingRow[];
+  readonly placing: Placing | null;
+}
+
+export interface MapPanelState {
+  /** The maps that are selected. What is shown is the first's. */
+  readonly ids: readonly ElementId[];
+  readonly models: readonly MapModel[];
+  readonly model: MapModel;
+  /** The first map's data; null until it is there, and for several maps. */
+  readonly cut: MapCut | null;
+  /** That data is being read; when it has been, or cannot be, the panel is to look again. */
+  readonly isReading: boolean;
+  readonly names: NamesOn | null;
+  readonly sets: SetsOnMap;
+  /** How many disputed areas are on the map. */
+  readonly disputed: readonly CutItem[];
+  /** The disputed areas on the map that are shown otherwise than the set has them. */
+  readonly ownPlacings: readonly string[];
+  readonly picked: Picked | null;
+  readonly palette: readonly { readonly value: string; readonly colour: string }[];
+}
+
+/** What does not change with the map's look: worked out once for its data. */
+const known = new WeakMap<MapCut, { sets: SetsOnMap; disputed: CutItem[] }>();
+
+function knownOf(cut: MapCut): { sets: SetsOnMap; disputed: CutItem[] } {
+  let found = known.get(cut);
+  if (found === undefined)
+    known.set(cut, (found = { sets: setsOn(cut), disputed: disputedOn(cut) }));
+  return found;
+}
+
+/** The colour an area has without one of its own. */
+function colourOf(model: MapModel, names: NamesOn, item: CutItem): Json {
+  const theme = themeOf(model.theme);
+  const { land } = layersOf(model, theme);
+  if (item.id?.startsWith("s:")) {
+    const country = item.in === undefined ? undefined : names.item(item.in);
+    if (country !== undefined) return colourOf(model, names, country);
+  }
+  const { as } = shownAs(model, item);
+  const whole = names.item(as);
+  const own = as === item.id ? undefined : model.areas.get(as)?.fill;
+  if (own !== undefined) return own as Json;
+  const tint = whole?.tint ?? item.tint;
+  return land.by === "country" && tint !== undefined
+    ? theme.tints[tint % theme.tints.length]!
+    : (land.fill as Json);
+}
+
+function pickedOf(
+  model: MapModel,
+  cut: MapCut,
+  names: NamesOn,
+  parts: readonly string[],
+): Picked | null {
+  const items = parts.flatMap((id) => names.item(id) ?? []);
+  if (items.length === 0) return null;
+  const fills = items.map((item) => {
+    const own = model.areas.get(item.id!)?.fill;
+    return (own as Json | undefined) ?? colourOf(model, names, item);
+  });
+  const only = items.length === 1 ? items[0]! : null;
+  const isPlaceable = items.every(
+    (item) => isDisputed(item) && item.placements !== undefined,
+  );
+  const nameOf = (id: string): string => (id === "self" ? id : names.area(id));
+  const wholeId =
+    only === null
+      ? undefined
+      : only.id!.startsWith("s:")
+        ? only.in
+        : shownAs(model, only).as;
+  const lists = isPlaceable ? items.map((item) => placingsOf(cut, item)) : [];
+  const nows = isPlaceable
+    ? items.map((item, i) => choiceNow(model, item, lists[i]!))
+    : [];
+  return {
+    parts: items.map((item) => item.id!),
+    names: items.map((item) => names.area(item.id!)),
+    fill: fills[0]!,
+    isMixed: fills.some((fill) => JSON.stringify(fill) !== JSON.stringify(fills[0])),
+    hasOwn: items.some((item) => model.areas.has(item.id!)),
+    whole:
+      wholeId === undefined || wholeId === only!.id || names.item(wholeId)?.box == null
+        ? null
+        : { id: wholeId, name: names.area(wholeId) },
+    dispute:
+      only === null || !isPlaceable
+        ? null
+        : {
+            controlledBy: (only.controlledBy ?? []).map(nameOf),
+            claimedBy: (only.claimedBy ?? []).map(nameOf),
+            isWithoutSource: isWithoutSource(model, cut, only),
+          },
+    placings: (lists[0] ?? [])
+      .filter(({ placing }) =>
+        lists.every((list) => list.some((choice) => choice.placing === placing)),
+      )
+      .map(({ placing, sets }) => ({
+        placing,
+        country: placing.startsWith("of:") ? names.area(placing.slice(3)) : null,
+        sets: only === null ? [] : sets.map((set) => names.set(set)),
+      })),
+    placing: nows.every((now) => now === nows[0]) ? (nows[0] ?? null) : null,
+  };
+}
+
+/** What the panel shows now; null where no map is selected. */
+export function panelState(ctx: CommandContext): MapPanelState | null {
+  const ids = selectedMaps(ctx);
+  if (ids.length === 0) return null;
+  const { services } = ctx;
+  const models = ids.map((id) =>
+    readMap(services.scene.shown(id) ?? readData(ctx, id), () => {}),
+  );
+  const model = models[0]!;
+  const read =
+    ids.length > 1 || model.cut === null
+      ? null
+      : services.decoded.get(model.cut.asset, cutDecoder);
+  const cut = read?.state === "ready" ? read.value : null;
+  const names = cut === null ? null : new NamesOn(cut, services.language.locale());
+  const { sets, disputed } =
+    cut === null ? { sets: NO_SETS, disputed: [] } : knownOf(cut);
+  const picked = services.parts.get();
+  const setting = documentSettings(ctx);
+  return {
+    ids,
+    models,
+    model,
+    cut,
+    isReading: read?.state === "loading",
+    names,
+    sets,
+    disputed,
+    ownPlacings: disputed
+      .filter(({ id }) => model.disputed.has(id!))
+      .filter((item) => !isAsSet(model, item, model.disputed.get(item.id!)!))
+      .map(({ id }) => id!),
+    picked:
+      cut === null || names === null || picked?.id !== ids[0]
+        ? null
+        : pickedOf(model, cut, names, picked!.parts ?? []),
+    palette: DEFAULT_PALETTE.map((fallback, i) => {
+      const own = setting(paletteSetting(i));
+      return { value: paletteColor(i), colour: isFillColor(own) ? own : fallback };
+    }),
+  };
+}
+
+/** A property of a layer over the maps selected: the first's, and whether they differ. */
+export function layerValue(
+  { models }: Pick<MapPanelState, "models">,
+  layer: LayerName,
+  property: string,
+): { readonly value: Json; readonly isMixed: boolean } {
+  const values = models.map((model) => {
+    const values = layersOf(model, themeOf(model.theme))[layer] as unknown as Record<
+      string,
+      Json
+    >;
+    return values[property] ?? null;
+  });
+  return {
+    value: values[0]!,
+    isMixed: values.some((value) => JSON.stringify(value) !== JSON.stringify(values[0])),
+  };
+}
+
+/** Whether the user has changed something of a layer. */
+export const isOwnLayer = (
+  { models }: Pick<MapPanelState, "models">,
+  layer: LayerName,
+): boolean => models.some((model) => model.layers[layer] !== undefined);
+
+/** Whether some layer has a colour of the user's own. */
+export const hasOwnColours = ({ models }: Pick<MapPanelState, "models">): boolean =>
+  models.some((model) => ownColours(model).length > 0);
+
+/** The set of borders before every disputed area was marked, by map: where the box goes back to. */
+const setsBefore = new Map<ElementId, string>();
+
+/** What the panel does. Each change is one command, one undo step. */
+export class MapPanelActions {
+  readonly #context: () => CommandContext;
+
+  constructor(context: () => CommandContext) {
+    this.#context = context;
+  }
+
+  #run(command: string, args: unknown): boolean {
+    this.clearPreview();
+    try {
+      this.#context().run(command, args);
+      return true;
+    } catch {
+      // Refused: the map was locked or taken away meanwhile. The panel shows what is.
+      return false;
+    }
+  }
+
+  changeView(ids: readonly ElementId[]): void {
+    this.#run(MAP_COMMANDS.changeView, { ids });
+  }
+
+  pickAreas(ids: readonly ElementId[]): void {
+    this.#run(MAP_COMMANDS.pickAreas, { ids });
+  }
+
+  setTheme(ids: readonly ElementId[], theme: string): boolean {
+    return this.#run(MAP_COMMANDS.setTheme, { ids, theme });
+  }
+
+  setLayer(
+    ids: readonly ElementId[],
+    layer: LayerName,
+    values: { readonly [property: string]: Json },
+  ): boolean {
+    return this.#run(MAP_COMMANDS.setLayer, { ids, layer, values });
+  }
+
+  /** Takes away all the user has changed of a layer. */
+  resetLayer(state: MapPanelState, layer: LayerName): boolean {
+    const own = new Set(
+      state.models.flatMap((model) => Object.keys(model.layers[layer] ?? {})),
+    );
+    return this.setLayer(
+      state.ids,
+      layer,
+      Object.fromEntries([...own].map((property) => [property, null])),
+    );
+  }
+
+  colour(id: ElementId, parts: readonly string[], fill: Json): boolean {
+    return this.#run(MAP_COMMANDS.colourAreas, { id, parts, fill });
+  }
+
+  /**
+   * Shows areas in one way. What is chosen is taken away again where it is
+   * what the set has, so that the area follows the set from then on.
+   */
+  place(state: MapPanelState, parts: readonly string[], placing: Placing): boolean {
+    const { model, names } = state;
+    const isSets = parts.every((id) => {
+      const item = names?.item(id);
+      return item !== undefined && isAsSet(model, item, placing);
+    });
+    return this.#run(MAP_COMMANDS.placeAreas, {
+      id: state.ids[0],
+      parts,
+      placing: isSets ? null : placing,
+    });
+  }
+
+  /** Every area as the set has it. */
+  dropPlacings({ ids, model }: MapPanelState): boolean {
+    return this.#run(MAP_COMMANDS.placeAreas, {
+      id: ids[0],
+      parts: [...model.disputed.keys()],
+      placing: null,
+    });
+  }
+
+  follow(ids: readonly ElementId[], recognition: string): boolean {
+    return this.#run(MAP_COMMANDS.setRecognition, { ids, recognition });
+  }
+
+  /** Marks every disputed area, or goes back to the set there was. */
+  markAll({ ids, model }: MapPanelState, isMarked: boolean): boolean {
+    const [id] = ids;
+    if (isMarked) setsBefore.set(id!, model.recognition);
+    return this.follow(
+      ids,
+      isMarked ? ALL_MARKED : (setsBefore.get(id!) ?? DEFAULT_RECOGNITION),
+    );
+  }
+
+  /** Picks an area by its id, as a click on it does; null lets go of those there are. */
+  pick(state: MapPanelState, part: string | null): void {
+    const ctx = this.#context();
+    const [selected] = ctx.services.selection.get();
+    const element = selected === undefined ? null : pickableIn(ctx, selected);
+    if (element !== null && element.id === state.ids[0]) pickPart(ctx, element, part);
+  }
+
+  // -------------------------------------------------------------------------
+  // A colour or a slider being dragged: shown, and written when it is let go
+  // -------------------------------------------------------------------------
+
+  /** Shows a layer's properties without writing them. */
+  previewLayer(
+    state: MapPanelState,
+    layer: LayerName,
+    property: string,
+    value: Json,
+  ): void {
+    this.#preview(state.ids, "layers", { [`${layer}/${property}`]: value });
+  }
+
+  previewAreas(state: MapPanelState, parts: readonly string[], fill: Json): void {
+    this.#preview(
+      state.ids,
+      "areas",
+      Object.fromEntries(parts.map((part) => [part, { fill }])),
+    );
+  }
+
+  #preview(
+    ids: readonly ElementId[],
+    key: string,
+    entries: { readonly [entry: string]: Json },
+  ): void {
+    const ctx = this.#context();
+    ctx.services.preview.show(
+      Object.fromEntries(
+        ids.map((id) => {
+          const shared = readData(ctx, id)[key] as { entries?: object } | undefined;
+          const all = { ...shared?.entries, ...entries };
+          return [id, { data: { [key]: { $y: "map", entries: all } } as never }];
+        }),
+      ),
+    );
+    this.#isPreviewing = true;
+  }
+
+  #isPreviewing = false;
+
+  /** Nothing is dragged any more. */
+  clearPreview(): void {
+    if (!this.#isPreviewing) return;
+    this.#isPreviewing = false;
+    this.#context().services.preview.clear();
+  }
+}

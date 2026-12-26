@@ -6,7 +6,9 @@ with xdotool, in the system's WebKitGTK (the engine of the Linux desktop
 app): Insert, Map, "Kaukasus" and Enter give a map with its data, made in the
 worker from the map data; then its view is changed with the button over the
 selection, a drag of the world, the wheel, and Enter, as one undo step; and
-Ctrl+Z has the first view back with its data at once.
+Ctrl+Z has the first view back with its data at once. Then a colour set is
+chosen, a country picked with a click and coloured
+(docs/adr/0078-layers-colours-and-disputed-areas.md).
 
 It uses the window, server and event loop of editor_check.py. Run it without
 a visible window, from the repository root:
@@ -42,6 +44,10 @@ base.PROBE = """
       const name = editor.doc.getMap("elements").get(live.parentOf(id)).get("name");
       return { name, view, done: cut !== null && cut.for === view.id };
     });
+  const [map] = [...live.ids()].filter(
+    (id) => !live.isGone(id) && live.get(id).type === "galatsa.map/map",
+  );
+  const data = map === undefined ? null : editor.scene.stored(map).data;
   const canvas = document.querySelector(".galatsa-canvas canvas");
   const rect = canvas.getBoundingClientRect();
   const box = (selector) => {
@@ -62,6 +68,10 @@ base.PROBE = """
     changeView: box('button[data-command="galatsa.map/change-view"]'),
     field: field === null ? null : { text: field.value, focus: field === document.activeElement },
     notice: editor.notice,
+    look: data && { theme: data.theme ?? "atlas", areas: data.areas.entries },
+    picked: editor.services.parts.get()?.parts ?? null,
+    theme: box('.map-panel [data-theme="political"]'),
+    swatch: box(".map-panel .swatch:nth-child(4)"),
   });
 })()
 """
@@ -145,6 +155,25 @@ def scenario():
     yield ("wait", 100)
     state = yield ("probe",)
     assert state["maps"] == [first], state
+
+    # How it looks (docs/adr/0078-layers-colours-and-disputed-areas.md): a colour
+    # set, a country picked with a click on it, and a colour for it.
+    assert state["look"]["theme"] == "atlas", state
+    yield page(state["theme"]["x"], state["theme"]["y"])
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 200)
+    yield at(0.5, 0.5)
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 300)
+    state = yield ("probe",)
+    assert state["look"]["theme"] == "political", state
+    assert len(state["picked"]) == 1 and state["swatch"] is not None, state
+    yield page(state["swatch"]["x"], state["swatch"]["y"])
+    yield ("xdo", ["click", "1"])
+    yield ("wait", 200)
+    state = yield ("probe",)
+    assert list(state["look"]["areas"]) == state["picked"], state
+    assert state["steps"] == 3 and state["maps"] == [first], state
 
 
 base.scenario = scenario

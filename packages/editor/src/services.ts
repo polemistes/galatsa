@@ -177,8 +177,10 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
         return;
       state.selection = next;
       host.changed("selection");
-      // Parts are picked in the one selected element.
-      if (state.parts !== null && !(next.length === 1 && next[0] === state.parts.id)) {
+      // Parts are picked in the one selected element, or in what fills it.
+      const { parts } = state;
+      const isTheirs = next.length === 1 && next[0] === (parts?.frame ?? parts?.id);
+      if (parts !== null && !isTheirs) {
         state.parts = null;
         host.changed("parts");
       }
@@ -195,12 +197,11 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
           parts === now ||
           (parts !== null &&
             now !== null &&
-            parts.id === now.id &&
-            parts.anchor === now.anchor &&
-            parts.focus === now.focus)
+            JSON.stringify([parts.id, parts.anchor, parts.focus, parts.parts]) ===
+              JSON.stringify([now.id, now.anchor, now.focus, now.parts]))
         )
           return;
-        if (parts !== null) selection.set([parts.id]);
+        if (parts !== null) selection.set([parts.frame ?? parts.id]);
         state.parts = parts === null ? null : { ...parts };
         host.changed("parts");
         host.invalidate();
@@ -298,6 +299,11 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
         const size = host.screen();
         return renderer.elementsInRect({ x: 0, y: 0, w: size.width, h: size.height });
       },
+      shown: (id) => scene.element(id)?.data ?? null,
+    },
+    decoded: {
+      get: (asset, decoder) => renderer.decoded(asset, decoder),
+      settled: () => renderer.decodedSettled(),
     },
     text: {
       current: () => host.text?.current() ?? null,

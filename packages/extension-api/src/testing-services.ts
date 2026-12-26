@@ -13,6 +13,7 @@ import {
 import { yLookup } from "@galatsa/core/ydoc";
 import type * as Y from "yjs";
 import type { TextContent, TextStyle } from "./draw.ts";
+import { readData } from "./element-ops.ts";
 import type { Mode } from "./ids.ts";
 import type {
   PartSelection,
@@ -224,7 +225,10 @@ export function createTestServices(
           return !r.isGone(id) && b !== null && intersects(b, state.viewport);
         });
       },
+      shown: (id) => (resolver().get(id) === undefined ? null : readData({ doc }, id)),
     },
+    // No assets in tests of commands.
+    decoded: { get: () => ({ state: "missing" }), settled: async () => {} },
     text: {
       current: () => state.text,
       select: (index, length) => {
@@ -327,7 +331,7 @@ export function createTestServices(
       get: () => state.parts,
       set: (selection) => {
         state.parts = selection;
-        if (selection !== null) state.selection = [selection.id];
+        if (selection !== null) state.selection = [selection.frame ?? selection.id];
       },
     },
   };

@@ -67,7 +67,7 @@ The renderer's source of bytes, `fontFiles`, is now `assetBytes`: the same reade
 
 What is drawn, in which order and colours is worked out once for a map's data and its cut (`mapScene`); each frame then draws what is seen of it.
 
-- **Order:** sea, land, forest, towns, ice, the hatching of disputed areas, lakes, rivers, ferries, roads, railways, provinces, borders, coast, grid. Symbols, names, relief and height bands come with later packages and go in between.
+- **Order:** sea, land, forest, towns, coast, ice, the hatching of disputed areas, lakes, rivers, ferries, roads, railways, provinces, borders, grid (the coast under the ice since [0078](0078-layers-colours-and-disputed-areas.md)). Symbols, names, relief and height bands come with later packages and go in between.
 - **Areas of one colour are one path,** so no line shows where two countries of the same colour meet, nor where a country is made of several areas: Ukraine and Crimea, or the ice of Antarctica, which the data divides along the claims there. An area placed as part of a country has that country's colour, also one the user gave it, and no border to it.
 - **A border** between two areas shown as one country is not drawn. One beside an area marked as disputed is dashed, in the disputed colour. One the data calls a ceasefire line or unsettled is dashed too, unless an area beside it has been placed: its borders are then borders like others.
 - **What is left out:** points that span less than a pixel's area with their neighbours (the thinned arcs are kept, two levels for each doubling of the zoom); rings and lines under two pixels; everything outside the view. An arc outside the view that belongs to a ring in view is drawn as the straight line between its ends. Both lie in the arc's own rectangle, which does not meet the view, so nothing in the view changes side.
@@ -134,7 +134,7 @@ Europe is larger than the 2.3 MB 0071 measured with throwaway code; why was not 
 
 1. A map follows the user's zoom with finer lines, never with more of them, and its lines get thinner as the camera comes close.
 2. A new map (`atlas`) has land of one colour, water, ice, towns, larger roads, borders and coast. Ferries, railways, provinces and the grid are off.
-3. An area marked as disputed is hatched at 45 degrees with a dashed border, over the land's colour, under water and roads.
+3. An area marked as disputed is hatched at 45 degrees with a dashed border, over the land's colour, under water and roads (on a small map with fewer lines, [0078](0078-layers-colours-and-disputed-areas.md)).
 4. An area shown as part of a country takes that country's colour, also when the user chose it.
 5. A map without its data is a sea that says so; everything on it stays.
 6. The data of a map is always in the presentation's file, also with media beside it.

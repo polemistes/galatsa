@@ -10,9 +10,13 @@
   import FieldsPanel from "./FieldsPanel.svelte";
   import { fieldsOf } from "./panel-fields.ts";
   import { columnPanels, panelChanges, svelteView, type PanelColumn } from "./panels.ts";
+  import PanelControl, { providePanelEditor } from "./PanelControl.svelte";
   import { Watched } from "./reactive.ts";
 
   let { editor, column }: { editor: Editor; column: PanelColumn } = $props();
+
+  // svelte-ignore state_referenced_locally
+  providePanelEditor(editor);
 
   // Not with every move of the camera: a pan would draw the panels again.
   const watched = $derived(new Watched(panelChanges(editor), () => editor.version));
@@ -36,7 +40,12 @@
 {#each open.shown as { panel, View, fields, context } (panel.id)}
   {#if View !== null}
     <div class="galatsa-panel" data-panel={panel.id}>
-      <View {context} i18n={editor.i18n} focusCanvas={() => editor.focusCanvas()} />
+      <View
+        {context}
+        i18n={editor.i18n}
+        focusCanvas={() => editor.focusCanvas()}
+        Control={PanelControl}
+      />
     </div>
   {:else if fields}
     <FieldsPanel {editor} {panel} {context} />

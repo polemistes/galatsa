@@ -4,7 +4,8 @@
 // (apps/web/map.html, docs/adr/0073-the-map-element.md): Europe, the Caucasus,
 // Fiji across the date line, the world, Kashmir with its areas hatched, and
 // Antarctica: one area of ice as the United Nations have it, and with borders
-// over the ice as the states with claims there do.
+// over the ice as the states with claims there do; and the other colour sets, one
+// with every disputed area marked.
 // Every engine is compared with the same stored pictures (fixtures/maps, drawn
 // by Chromium): a map must look the same wherever it is opened. Runs in the
 // "chromium", "editor-firefox" and "editor-webkit" projects.
@@ -36,6 +37,10 @@ const MAPS = {
   kashmir: "map=kashmir",
   antarctica: "map=antarctica",
   "antarctica-claims": "map=antarctica&recognition=c:NOR",
+  // The other colour sets (docs/adr/0078-layers-colours-and-disputed-areas.md).
+  "europe-political": "map=europe&theme=political",
+  "nordic-plain": "map=nordic&theme=plain",
+  "caucasus-dark": "map=caucasus&theme=dark&recognition=marked",
 };
 
 /** What the page puts on `window` (apps/web/src/map-measure.ts). */

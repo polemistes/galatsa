@@ -47,12 +47,14 @@ import {
   typeSettings,
   type AnyElementView,
   type DocumentSettings,
+  type ElementBox,
 } from "./element-type.ts";
 import type {
   ElementCapabilities,
   ElementHandles,
   FitCause,
   FittedSize,
+  PartPicking,
   RegisteredElementType,
 } from "./element-editing.ts";
 import { BACKGROUND_SLOT } from "./fill.ts";
@@ -448,6 +450,119 @@ export function fillFrame(
     if (Object.keys(data).length > 0) updateElementData(ctx, id, data);
   });
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Parts picked one by one (docs/adr/0078-layers-colours-and-disputed-areas.md)
+// ---------------------------------------------------------------------------
+
+/** Since 2.6. An element with parts to pick (`ElementTypeEditing.picking`), as it is drawn now. */
+export interface PickableElement {
+  readonly id: ElementId;
+  /** The frame it fills, which is what is selected; null when it is selected itself. */
+  readonly frame: ElementId | null;
+  readonly picking: PartPicking<unknown>;
+  readonly model: unknown;
+  /** Its box, and where that is in the space it is in. */
+  readonly box: ElementBox;
+  readonly space: ElementId | null;
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Since 2.6. The element whose parts are picked when `id` is selected: itself,
+ * or what fills it. Null where it has none, and for one that is turned or
+ * that the user may not change.
+ */
+export function pickableIn(
+  env: Pick<CommandContext, "doc" | "services" | "extensions">,
+  id: ElementId,
+): PickableElement | null {
+  const r = new Resolver(yLookup(env.doc));
+  if (r.get(id) === undefined || r.isGone(id) || r.isLocked(id)) return null;
+  const isFrame = r.get(id)!.type === FRAME_TYPE;
+  const own = isFrame
+    ? frameFillers(env, id, r).find(({ type }) => type.editing?.picking !== undefined)?.id
+    : id;
+  if (own === undefined) return null;
+  const facts = elementFacts(env, own);
+  const type = env.extensions.elementType(facts.type);
+  const picking = type?.editing?.picking;
+  if (type === undefined || picking === undefined) return null;
+  if (!env.extensions.capabilities(facts).editContent) return null;
+  const at = env.services.scene.placement(own);
+  const data = env.services.scene.shown(own);
+  if (at === null || data === null || at.rot !== 0 || !(at.w > 0 && at.h > 0))
+    return null;
+  return {
+    id: own,
+    frame: isFrame ? id : null,
+    picking,
+    model: type.view.read(
+      data,
+      facts.typeVersion,
+      () => {},
+      typeSettings(type.view, documentSettings(env)),
+    ),
+    box: { id: own, w: at.w, h: at.h },
+    space: at.parent,
+    x: at.x,
+    y: at.y,
+  };
+}
+
+/** Since 2.6. The part of an element at a point of the space it is in, or null. */
+export function partOf(
+  env: Pick<CommandContext, "services">,
+  { picking, model, box, x, y }: PickableElement,
+  point: Point,
+  reach: number,
+): string | null {
+  const at = { x: point.x - x, y: point.y - y };
+  const isInside = at.x >= 0 && at.y >= 0 && at.x <= box.w && at.y <= box.h;
+  return isInside ? picking.partAt(model, box, at, reach, env.services.decoded) : null;
+}
+
+/**
+ * Since 2.6. Picks a part, or none (null). `add` puts it to those picked in the
+ * element, or takes it away where it is one of them.
+ */
+export function pickPart(
+  env: Pick<CommandContext, "services">,
+  { id, frame }: PickableElement,
+  part: string | null,
+  add = false,
+): void {
+  const { parts } = env.services;
+  const now = parts.get();
+  const before = add && now?.id === id ? (now.parts ?? []) : [];
+  if (part === null) {
+    if (!add) parts.set(null);
+    return;
+  }
+  const next = before.includes(part)
+    ? before.filter((other) => other !== part)
+    : [...before, part];
+  if (next.length === 0) parts.set(null);
+  else
+    parts.set({
+      id,
+      anchor: next[0]!,
+      focus: next.at(-1)!,
+      parts: next,
+      ...(frame === null ? {} : { frame }),
+    });
+}
+
+/** Since 2.6. The parts picked one by one in the element that is selected, and that element. */
+export function pickedParts(
+  env: Pick<CommandContext, "doc" | "services" | "extensions">,
+): { readonly element: PickableElement; readonly parts: readonly string[] } | null {
+  const picked = env.services.parts.get();
+  if (picked?.parts === undefined) return null;
+  const element = pickableIn(env, picked.frame ?? picked.id);
+  return element?.id === picked.id ? { element, parts: picked.parts } : null;
 }
 
 export type NewTypedElement = Omit<

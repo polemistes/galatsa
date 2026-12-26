@@ -448,6 +448,7 @@
       {/if}
       <div class="column end" style:width="{endWidth}px">
         <div class="scroll">
+          <Panels {editor} column="first" />
           <Properties {editor} />
           <Panels {editor} column="end" />
         </div>
