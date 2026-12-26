@@ -66,11 +66,7 @@ export const sweep = defineShapeKind({
   params: [COURSE_NODES, TIP_LENGTH, TIP_WIDTH, TAPER, ...END_PARAMS],
   ends: courseEnds(BOW),
   outline(out, shape) {
-    drawCourse(
-      () => out.marks,
-      shape,
-      (course) => arrow(course, shape),
-    );
+    drawCourse(out, shape, (course) => arrow(course, shape));
   },
 });
 

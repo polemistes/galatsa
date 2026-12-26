@@ -181,6 +181,8 @@ export function penHandler(
       if (!course && points.length >= 2 && near(point, points[0]!)) return finish(true);
       if (points.length >= 2 && near(point, points[points.length - 1]!))
         return finish(false);
+      // A double click to begin with is one point.
+      if (course && points.length === 1 && near(point, points[0]!)) return;
       const p = placed(point, event.modifiers.shift);
       press = { at: p, screen: event.screen, dragged: false };
       points.push({ x: p.x, y: p.y });

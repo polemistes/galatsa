@@ -456,13 +456,17 @@ describe("how they are drawn", () => {
       expect(fills).toHaveLength(1);
       expect(fills[0]).toMatchObject({ color: stroke });
     }
-    // Without a colour, or without a width, there is nothing to draw.
+    // Without a colour, or without a width, nothing is seen, but the line is
+    // still there to be clicked, as other lines are.
     for (const none of [{ stroke: null }, { strokeWidth: 0 }]) {
       const ctx = createRecordingDrawContext();
       const model = shapeView.read({ kind, ...none } as ElementData, 1, () => {});
       shapeView.draw(model, ctx, { id: "x", w: 200, h: 80 });
-      const area = ctx.calls.filter((c) => c.op === "fill" && c.path.length > 0);
-      expect(area).toEqual([]);
+      const seen = ctx.calls.filter((c) => c.op === "fill" || c.op === "stroke");
+      expect(seen).toEqual([]);
+      const box = { id: "x", w: 200, h: 80 };
+      expect(shapeView.hitTest!(model, { x: 100, y: 0 }, box, 1)).toBe(true);
+      expect(shapeView.hitTest!(model, { x: 100, y: 40 }, box, 1)).toBe(false);
     }
   });
 
@@ -747,6 +751,20 @@ describe("the tools", () => {
     }
   });
 
+  it("takes a double click to begin with as one point", () => {
+    const t = setup();
+    const front = t.tool("galatsa.shape/front");
+    click(front, 0, 0);
+    click(front, 1, 0);
+    expect(front.keyDown!(key("Enter"))).toBe(true);
+    expect(t.undo.undoStack).toHaveLength(0);
+    click(front, 0, 0);
+    click(front, 0, 0);
+    click(front, 80, 0);
+    expect(front.keyDown!(key("Enter"))).toBe(true);
+    expect(t.points(t.services.state.selection[0]!)).toHaveLength(2);
+  });
+
   it("drops a front being drawn with Escape, also during the drag, and writes nothing", () => {
     const t = setup();
     const front = t.tool("galatsa.shape/front");
@@ -981,6 +999,16 @@ describe("fastened ends", () => {
     expect(t.element(id).size!.h).toBeCloseTo(120, 6);
     t.undo.undo();
     expect(t.points(id)[1]!.x).toBeCloseTo(400, 6);
+  });
+
+  it("bends again when its ends have stood on the same point", () => {
+    const t = setup();
+    drag(t.tool("galatsa.shape/sweep"), { x: 0, y: 100 }, { x: 200, y: 100 });
+    const id = t.services.state.selection[0]!;
+    t.must(SHAPE_MOVE_END, { id, end: 1, x: 0, y: 100, to: null });
+    t.must(SHAPE_MOVE_END, { id, end: 1, x: 100, y: 100, to: null });
+    expect(t.element(id).size!.w).toBeCloseTo(100, 6);
+    expect(t.element(id).size!.h).toBeCloseTo(20, 6);
   });
 
   it("writes nothing when the line and both its elements move together, and lets go when it is moved alone", () => {

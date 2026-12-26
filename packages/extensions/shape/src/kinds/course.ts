@@ -7,22 +7,24 @@
 // of two points, which has a handle of its own.
 
 import type { Json, Point } from "@galatsa/core";
-import type { Path } from "@galatsa/extension-api";
 import { Course, drawAreas, simplified, type Area } from "../band.ts";
 import {
   shapeLabel,
   type DataParam,
   type ShapeGeometry,
   type ShapeKind,
+  type ShapeOutline,
 } from "../kind.ts";
 import {
   allowsNodes,
   cubicAt,
   fitNodes,
+  nodesExtent,
   nodesJson,
   nodesToLocal,
   readNodes,
   segmentOf,
+  traceRun,
   type NodePoint,
   type NodeXY,
   type PathNodes,
@@ -95,15 +97,20 @@ const drawn = new WeakMap<PathNodes, { readonly from: string; readonly areas: Ar
  * them out from the course in the box, and from nothing but `shape`: they are
  * kept for the next time the same line is drawn in the same box and style, since
  * the renderer draws with every frame, and asks for the bounds and hits besides.
+ * Without a colour or a width, nothing is seen, but the line itself is drawn as
+ * the body, which a solid kind does not stroke, so that it can still be clicked.
  */
 export function drawCourse(
-  marks: () => Path,
+  out: ShapeOutline,
   shape: ShapeGeometry,
   areas: (course: Course) => Area[],
 ): void {
   const { w, h, strokeWidth, params } = shape;
-  if (!(strokeWidth > 0)) return;
   const nodes = params[NODES_KEY] as PathNodes;
+  if (!(strokeWidth > 0)) {
+    traceRun(out.body, nodesToLocal(nodes, w, h)[0]!);
+    return;
+  }
   const own = Object.values(params).filter((value) => value !== nodes);
   const from = JSON.stringify([w, h, strokeWidth, own]);
   let kept = drawn.get(nodes);
@@ -113,7 +120,7 @@ export function drawCourse(
     kept = { from, areas: course.length > 0 ? areas(course) : [] };
     drawn.set(nodes, kept);
   }
-  drawAreas(marks(), kept.areas);
+  drawAreas(out.marks, kept.areas);
 }
 
 /** The points of a line of straight pieces closer to it than this are left out, in widths of the line. */
@@ -259,7 +266,11 @@ export function courseEnds(bow: number): KindEnds {
       if (near(p, to[0]) && near(q, to[1]))
         return { ...line.box, params: { [NODES_KEY]: nodesJson(nodes) as Json } };
       const local = nodesToLocal(nodes, line.box.w, line.box.h)[0]!;
-      return placed(fitNodes([withEnds(local, to)], line.box));
+      // A line whose ends came to stand on each other has no form left: a new one.
+      const extent = nodesExtent([local])!;
+      const gone = extent.x0 === extent.x1 && extent.y0 === extent.y1;
+      const next = gone ? bowPoints(to[0], to[1], bow) : withEnds(local, to);
+      return placed(fitNodes([next], line.box));
     },
   };
 }

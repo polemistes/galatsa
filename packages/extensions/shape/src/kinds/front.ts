@@ -102,11 +102,7 @@ export const front = defineShapeKind({
   // Straight, as other lines; points and handles bend it.
   ends: courseEnds(0),
   outline(out, shape) {
-    drawCourse(
-      () => out.marks,
-      shape,
-      (course) => lineWithTeeth(course, shape),
-    );
+    drawCourse(out, shape, (course) => lineWithTeeth(course, shape));
   },
 });
 
