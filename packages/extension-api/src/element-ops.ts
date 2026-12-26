@@ -493,7 +493,8 @@ export function pickableIn(
   if (!env.extensions.capabilities(facts).editContent) return null;
   const at = env.services.scene.placement(own);
   const data = env.services.scene.shown(own);
-  if (at === null || data === null || at.rot !== 0 || !(at.w > 0 && at.h > 0)) return null;
+  if (at === null || data === null || at.rot !== 0 || !(at.w > 0 && at.h > 0))
+    return null;
   return {
     id: own,
     frame: isFrame ? id : null,

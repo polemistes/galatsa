@@ -4,9 +4,11 @@
 // (docs/adr/0074-inserting-a-map.md), so it can be tested in Node: the search
 // as it is typed, and Enter, which may come before the answer does.
 
+import type { Json } from "@galatsa/core";
 import type { Label } from "@galatsa/extension-api";
-import type { CommandContext } from "@galatsa/extension-api/editing";
+import type { CommandContext, Control } from "@galatsa/extension-api/editing";
 import type { I18n, MessageValues } from "@galatsa/i18n";
+import type { Component } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 import type * as Y from "yjs";
 import { FOUND_PLACES, chooserOf } from "./chooser.ts";
@@ -26,6 +28,20 @@ export interface ViewPanelProps {
   readonly context: CommandContext;
   readonly i18n: I18n;
   focusCanvas(): void;
+}
+
+/** The same for the map's own panel, which has the program's controls in it. */
+export interface MapPanelProps extends ViewPanelProps {
+  readonly Control: Component<{
+    readonly id: string;
+    readonly control: Control;
+    readonly value: Json;
+    readonly mixed?: boolean;
+    readonly label: string;
+    onchange(value: Json): boolean | void;
+    onpreview?(value: Json): void;
+    oncancel?(): void;
+  }>;
 }
 
 /** A translation that follows the user's choice of language in a Svelte component. */
