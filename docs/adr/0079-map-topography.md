@@ -101,14 +101,14 @@ The machine was busy, with a load of 6 to 20 on 16 processors, so the numbers ar
 
 | Map                                                      | Chromium, all / 4 times | Firefox, all / 4 times |
 | -------------------------------------------------------- | ----------------------- | ---------------------- |
-| Europe without the three                                 | 8.5 / 3.5               | 41 / 22                |
-| Europe as a new map has it, relief and forest            | 12 / 5.8                | 97 / 41                |
-| … with height colours too                                | 14 / 6.1                | not measured           |
+| Europe without the three                                 | 8.5 / 3.5               | 23 / 12                |
+| Europe as a new map has it, relief and forest            | 12 / 5.8                | 38 / 23                |
+| … with height colours too                                | 14 / 6.1                | 51 / 27                |
 | 1 000 km without the three                               | 2.4 / 1.0               | 9 / 5                  |
 | 1 000 km as a new map has it                             | 3.3 / 1.6               | 14 / 9                 |
 | 1 000 km with every layer on, provinces and railways too | 7.1 / 6.5               | 29 / 21                |
 
-Every layer on 1 000 km, the map the users asked for, is within the targets also on the busy machine: 95 % of the frames within 6.3 ms in Chromium and 31 in Firefox, in every movement of `bench-map.spec.ts`. Europe is within them in Chromium. **In Firefox it was not measured in a quiet moment.** In the least disturbed tenth of the frames it takes 1.6 times as long as without the three (41 ms against 25), which of the quiet 16.5 makes 27, and some 30 for 95 %: within 33, with little to spare.
+Every layer on 1 000 km, the map the users asked for, is within the targets also on the busy machine: 95 % of the frames within 6.3 ms in Chromium and 31 in Firefox, in every movement of `bench-map.spec.ts`. Europe is within them in Chromium. **In Firefox it is close to the limit, and was not measured in a quiet moment:** with relief and forest it takes 1.6 to 1.8 times as long as without them, which of the quiet 16.5 makes 27 to 30, and 30 to 33 for 95 % of the frames, for all of the continent in view; closer in there is room. Height colours on a whole continent are over it, as every layer at once was before (0073). The forest is most of it: `SMALLEST_ROUGH_PX` and `ROUGH_LEVELS` in `draw.ts` say how much of it is drawn.
 
 | Made in the worker, the map data read (Chromium / Firefox) | 1 000 km    | Europe      |
 | ---------------------------------------------------------- | ----------- | ----------- |
