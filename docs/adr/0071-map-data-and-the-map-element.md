@@ -117,7 +117,7 @@ Importing a GeoJSON file as areas on the map opens all of them to the users at l
 
 Media type `application/vnd.galatsa.map-cut`. Bytes 0–3 are `GMC1`; the rest is raw deflate of: the header's length (32 bits, little endian), the header (JSON), and the arcs.
 
-- **Header:** `{v: 1, data, sources, projection, aspect, languages, layers}`. `data` names the data set (`"ne5.1.2-1"`); `sources` lists each source's name, licence and credit; `projection` is the view's projection, centre, turn, width and offset as the cut was made; `aspect` is height divided by width; `layers` maps a layer's name to a list of items `{id, kind: "area" | "line" | "point", arcs | at, rank, names, …}`. Points and arcs a reader does not know are left alone.
+- **Header:** `{v: 1, data, sources, projection, aspect, languages, layers}`. `data` names the data set (`"ne5.1.2-1"`); `sources` lists each source's name, licence and credit; `projection` is the view's projection, centre, turn, width and offset as the cut was made; `aspect` is height divided by width; `layers` maps a layer's name to a list of items `{id, kind: "area" | "line" | "point", arcs | at, rank, names, between, …}`. A border says which two areas it lies `between`: when a disputed area is made part of the neighbour, the line between them is not drawn. Kinds a reader does not know are passed over.
 - **Arcs** are shared between the areas and lines that meet in them, as in TopoJSON, so that neighbours never gape. Coordinates are whole numbers, 2²⁰ to the width of the map, delta-coded; after them one byte per point says how much the point matters (the logarithm of the area it spans, after Visvalingam). A drawer leaves out the points that matter less than a pixel at the zoom it draws at; two areas that share an arc then leave out the same ones.
 - **The reader is total,** and refuses a cut that unpacks to more than 64 MB (a trip wire: nine times the largest measured) or has indices out of range; the map then says that its data is missing.
 
@@ -156,7 +156,7 @@ d3-geo ([ISC](https://github.com/d3/d3-geo), 3.1.2, 2026-11-03) does the project
 
 ### Names
 
-- **The language belongs to the map**, not to the program: Bokmål, Nynorsk, English, or the local name; the other languages of Natural Earth in advanced mode. A new map takes the user's language. The cut carries the four first and the one chosen.
+- **The language belongs to the map**, not to the program: Bokmål, Nynorsk or English; the other languages of Natural Earth in advanced mode. A new map takes the user's language. The cut carries the three first and the one chosen. (A "local name" is not offered: neither source has it reliably.)
 - **Placed the same in every browser** ([0032](0032-same-text-everywhere.md)): each name is one line anchored at its start, middle or end, as a chart's ([0050](0050-charts.md)), and which names give way is decided from a table of the letters' widths in the font, made when the program is built, never from a width the browser measures. Biggest first; a name tries eight places round its point, and is left out if none is free.
 - **Which names are shown follows from the map, not from the zoom.** Flying into a map makes its lines finer, never more crowded: the audience must see what the presenter chose.
 
@@ -175,7 +175,7 @@ Type `galatsa.map/map`, layout version 1. A missing key means its default; a val
 | `areas`    | Shared map: area id → `{fill}`; a colour, a gradient or a pattern                                                                                                                                                                                                                                                                                                                            | The theme's                  |
 | `disputed` | Shared map: area id → `"marked"`, `"own"` or `"of:<country id>"`                                                                                                                                                                                                                                                                                                                             | `"marked"`                   |
 | `names`    | Shared map of flat keys `"<id>/hide"` (true), `"<id>/move"` (`[dx, dy]` in units of the name's size), `"<id>/text"` (the user's own spelling)                                                                                                                                                                                                                                                | Shown, placed by the program |
-| `language` | `"nb"`, `"nn"`, `"en"`, `"local"` or another code of the data                                                                                                                                                                                                                                                                                                                                | `"en"`                       |
+| `language` | `"nb"`, `"nn"`, `"en"` or another language code of Natural Earth's                                                                                                                                                                                                                                                                                                                           | `"en"`                       |
 
 **Layers and their properties:**
 
@@ -196,7 +196,7 @@ Type `galatsa.map/map`, layout version 1. A missing key means its default; a val
 
 ### Derived assets are written after the command, outside undo
 
-Commands are synchronous; making a cut takes 0.1 s for 1 000 km and 1.2 s for Europe (measured), the relief 0.3 s. So `cut`, `relief` and `heights` are written as the stored line breaking is when fonts arrive late ([0023](0023-text-styles.md), [0032](0032-same-text-everywhere.md)): by the editor, on the machine where the user's command or undo changed the view, once they are made, and not as an undo step. They follow from the view, so undo of a view brings the view back and the cut is made again, or taken from the session's memory. Opening, showing and receiving others' changes never writes. A save or an export waits for a cut being made; if it cannot be made, it says so and keeps the old one.
+Commands are synchronous; making a cut takes 0.1 s for 1 000 km and 1.2 s for Europe (measured), the relief 0.3 s. So `cut`, `relief` and `heights` are written as the stored line breaking is when fonts arrive late ([0023](0023-text-styles.md), [0032](0032-same-text-everywhere.md)): by the editor, on the machine where the user's command or undo changed the view, once they are made, and not as an undo step. They follow from the view, so undo of a view brings the view back and the cut is made again, or taken from the session's memory. Opening, showing and receiving others' changes never writes. An export waits for a cut being made, with progress. A save waits a few seconds at most and then saves the map with the cut it has, since nothing may stand in the way of saving; the new cut comes with the next save.
 
 ## 5. What is laid on the map
 
@@ -264,7 +264,7 @@ The renderer maps every point of every path in JavaScript each frame (`packages/
 | 1 000 km, every layer                                   | 2.4 / 3.1    | 12 / 16     |
 | 1 000 km at 1 920 × 1 080, with height bands and forest | 4.8 / 5.5    | 23 / 25     |
 
-So **the targets hold without a new cache in the renderer**, if the element:
+So **the targets hold without a new cache in the renderer** for the map the port asks for with everything on, and for a continent with what a new map shows (towns and roads over all of Europe are at the limit in Chromium), if the element:
 
 - leaves out points that matter less than a pixel, with the thinned arcs kept per doubling of the zoom;
 - skips what is outside the view, and rings smaller than two pixels;
@@ -275,7 +275,7 @@ While the view is being chosen, the editor projects the 1:110m data every frame 
 
 **The interface grows by** (all additive):
 
-- `DrawContext.view`: the part of the element's box that is on the screen, in its own units. For culling, and for `hold`.
+- `DrawContext.view`: the visible rectangle in the element's own units, not cut to its box. For culling, and for `hold`.
 - `DrawContext.decoded(asset, decoder)`: an asset's bytes, decoded once and kept within the renderer's budget, or "loading" or "missing". Pictures, PDF, SVG and thumbnails wait for it as they wait for images.
 - `AfterCommand` gets the elements whose data or `ext` changed, beside those that moved.
 - Derived assets: work an extension does after a command, outside undo (part 4).
