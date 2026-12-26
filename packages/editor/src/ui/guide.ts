@@ -91,6 +91,8 @@ const IDS = {
   shapePen: "galatsa.shape/pen",
   shapePoints: "galatsa.shape/points",
   elbow: "galatsa.shape/elbow",
+  sweep: "galatsa.shape/sweep",
+  front: "galatsa.shape/front",
   pen: "galatsa.freehand/pen",
   highlighter: "galatsa.freehand/highlighter",
   eraser: "galatsa.freehand/eraser",
@@ -220,7 +222,7 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     return keys.length > 0 ? keys : undefined;
   };
   /** A modifier held with the mouse, as it is marked on this platform. */
-  const modifier = (name: "Shift" | "Mod"): string => {
+  const modifier = (name: "Shift" | "Mod" | "Alt"): string => {
     // The modifier alone: `shortcutText` marks the last part as the key.
     const text = shortcutText(`${name}+x`, platform, (key) => t(key));
     return platform.mac ? text.slice(0, -1) : text.slice(0, -2);
@@ -428,6 +430,23 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
         "guide.drawing.elbow",
         { tool: anyMode(IDS.elbow) },
         { elbow: t("galatsa.shape:kind.elbow") },
+      ),
+    ),
+    when([IDS.sweep], () =>
+      line(
+        "guide.drawing.sweep",
+        { tool: anyMode(IDS.sweep), alt: [modifier("Alt")] },
+        { sweep: t("galatsa.shape:kind.sweep") },
+      ),
+    ),
+    when([IDS.front], () =>
+      line(
+        "guide.drawing.front",
+        { tool: anyMode(IDS.front), enter: [mark("Enter")] },
+        {
+          front: t("galatsa.shape:kind.front"),
+          side: t("galatsa.shape:switch-side"),
+        },
       ),
     ),
     when([IDS.pen, IDS.highlighter, IDS.eraser], () =>

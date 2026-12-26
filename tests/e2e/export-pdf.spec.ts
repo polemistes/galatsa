@@ -5,8 +5,9 @@
 // exported from the export menu with the notes, saved, and read with qpdf
 // (strict check, the pages, the links) and pdftotext. The page count is the
 // slides plus the overview plus one page between; the text can be found;
-// the overview's numbers link to the slides' pages. Runs in "chromium" and
-// "editor-firefox"; needs qpdf and pdftotext (installed in CI).
+// the overview's numbers link to the slides' pages; a curved arrow and a
+// front line are in the last slide's picture. Runs in "chromium" and
+// "editor-firefox"; needs qpdf, pdftotext and pdftoppm (installed in CI).
 
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -134,6 +135,20 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   })) as string;
   // A word half as large again (docs/adr/0070-character-sizes.md).
   await sizeCharacters(page, greeting, 18, 8, 96);
+  // On the last slide, a curved arrow and a front line (docs/adr/0076).
+  for (const [kind, y, stroke, strokeWidth] of [
+    ["sweep", 100, "#facc15", 120],
+    ["front", 600, "#111827", 24],
+  ] as const)
+    await run(page, "galatsa.shape/insert", {
+      kind,
+      x: 200,
+      y,
+      w: 1100,
+      h: 200,
+      parent: frames[2],
+      style: { stroke, strokeWidth },
+    });
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as {
@@ -174,6 +189,33 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   expect(text(2)).toContain("Blåbærsyltetøy og καλημέρα");
   expect(text(2)).toContain("Husk å si hei på gresk: γειά σου");
   expect(text(1)).toMatch(/1[\s\S]*2[\s\S]*3/);
+  // The last slide's picture has the arrow's colour and the front line's.
+  const picture = testInfo.outputPath("slide");
+  execFileSync("pdftoppm", [
+    "-f",
+    "5",
+    "-l",
+    "5",
+    "-r",
+    "40",
+    "-singlefile",
+    path,
+    picture,
+  ]);
+  const ppm = readFileSync(`${picture}.ppm`);
+  const near = (r: number, g: number, b: number) => {
+    let count = 0;
+    // After the header, three bytes per pixel; the header is far shorter than a row.
+    for (let i = ppm.length - 3; i > 32; i -= 3)
+      if (
+        Math.abs(ppm[i]! - r) + Math.abs(ppm[i + 1]! - g) + Math.abs(ppm[i + 2]! - b) <
+        30
+      )
+        count += 1;
+    return count;
+  };
+  expect(near(0xfa, 0xcc, 0x15)).toBeGreaterThan(200);
+  expect(near(0x11, 0x18, 0x27)).toBeGreaterThan(50);
   // The overview's three numbers link to the slides' pages (2, 4 and 5).
   const raw = readFileSync(path).toString("latin1");
   const dests = [...raw.matchAll(/\/Dest \[(\d+) 0 R/g)]

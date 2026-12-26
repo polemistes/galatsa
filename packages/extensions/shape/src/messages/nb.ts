@@ -59,7 +59,7 @@ export default {
   "param.tooth.none": "Ingen",
   "param.toothSize": "Størrelse på tennene",
   "param.toothGap": "Mellomrom mellom tennene",
-  "param.toothSide": "Siden tennene står på",
+  "param.toothSide": "Sida tennene står på",
   "sweep.description":
     "Dra fra start til slutt. Hold Alt for å bøye pila den andre veien",
   "front.description":
@@ -104,7 +104,7 @@ export default {
   bend: "Bøy linja",
   "bend.step": "bøying av linja",
   "switch-side": "Bytt side",
-  "switch-side.description": "Flytt tennene på frontlinja til den andre siden",
+  "switch-side.description": "Flytt tennene på frontlinja til den andre sida",
   "switch-side.step": "bytte av side",
   "set-nodes": "Endre punkter",
   "set-nodes.step": "punktendring",

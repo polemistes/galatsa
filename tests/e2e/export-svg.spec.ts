@@ -294,6 +294,42 @@ async function scene(page: Page): Promise<void> {
       endHead: "arrow",
     },
   });
+  // A curved arrow in a colour of the palette, half opaque, and a front line
+  // with half circles round a sharp corner (docs/adr/0076).
+  await run(page, "galatsa.shape/insert", {
+    kind: "sweep",
+    x: 560,
+    y: 250,
+    w: 420,
+    h: 110,
+    parent: frame,
+    style: { stroke: "palette:4", strokeWidth: 40, opacity: 0.5 },
+  });
+  await run(page, "galatsa.shape/insert", {
+    kind: "front",
+    x: 90,
+    y: 250,
+    w: 380,
+    h: 110,
+    parent: frame,
+    style: { stroke: "#9a3412", strokeWidth: 6 },
+    params: {
+      nodes: [
+        {
+          closed: false,
+          points: [
+            { x: 0, y: 1, out: { x: 0.1, y: 0.2 } },
+            { x: 0.5, y: 0, in: { x: 0.4, y: 0 } },
+            { x: 0.3, y: 1 },
+            { x: 1, y: 0.8 },
+          ],
+        },
+      ],
+      tooth: "round",
+      toothSize: 4,
+      toothGap: 0.5,
+    },
+  });
   // Strokes drawn by hand (docs/adr/0062): a pen whose pressure grows along
   // a wave, drawn as a filled band, and a see-through highlighter across it
   // in a colour of the palette.
