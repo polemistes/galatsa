@@ -21,6 +21,8 @@ export function blobOf(bytes: Uint8Array, type = ""): Blob {
 }
 import type { MessageValues } from "@galatsa/i18n";
 import type {
+  AssetDecoder,
+  DecodedAsset,
   DetailLevel,
   DrawContext,
   ImageState,
@@ -87,13 +89,18 @@ export interface RecordingDrawContext extends DrawContext {
 /**
  * A drawing context that records calls. Text is laid out with fixed-width
  * glyphs (0.6 of the font size) and breaks only at newlines; images are
- * "drawn" unless listed in `missing` or `loading`. Messages are shown as
- * "label {values}" unless a translate function is given.
+ * "drawn" unless listed in `missing` or `loading`. What an asset is read as
+ * (`decoded`) is what `decoded` lists for it, else missing. Messages are shown
+ * as "label {values}" unless a translate function is given.
  */
 export function createRecordingDrawContext(
   options: {
     readonly scale?: number;
     readonly detail?: DetailLevel;
+    /** What can be seen; by default everything. */
+    readonly view?: Rect;
+    /** What assets are read as, whatever the decoder. */
+    readonly decoded?: { readonly [asset: string]: unknown };
     readonly missing?: readonly AssetId[];
     readonly loading?: readonly AssetId[];
     readonly t?: (label: Label, values?: MessageValues) => string;
@@ -127,6 +134,7 @@ export function createRecordingDrawContext(
     calls,
     scale: options.scale ?? 1,
     detail: options.detail ?? "full",
+    view: options.view ?? { x: -1e9, y: -1e9, w: 2e9, h: 2e9 },
     createPath,
     fill: (path, color, box) =>
       calls.push({ op: "fill", path: opsOf(path), color, ...(box ? { box } : {}) }),
@@ -157,6 +165,13 @@ export function createRecordingDrawContext(
         ...(drawOptions?.colorMatrix ? { colorMatrix: drawOptions.colorMatrix } : {}),
       });
       return "drawn";
+    },
+    decoded: <T>(asset: AssetId, _decoder: AssetDecoder<T>): DecodedAsset<T> => {
+      if (options.loading?.includes(asset)) return { state: "loading" };
+      const known = options.decoded ?? {};
+      return Object.hasOwn(known, asset)
+        ? { state: "ready", value: known[asset] as T }
+        : { state: "missing" };
     },
     layoutText: (content, style, width): FakeLayout => {
       const text = plain(content);

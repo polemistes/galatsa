@@ -19,6 +19,7 @@ import {
   type ContributionId,
   type DocumentFont,
   type FontFaceName,
+  type Label,
 } from "@galatsa/extension-api";
 import { readFontFile } from "@galatsa/extension-api/editing";
 import { familiesByElement } from "@galatsa/player/embed";
@@ -50,6 +51,11 @@ export interface AssetRow {
     readonly name: string | null;
     readonly face: FontFaceName;
   } | null;
+  /**
+   * For a file the program made for an element (a map's data): what the
+   * element's type calls it, with the element's name (`assetLabel`).
+   */
+  readonly made: { readonly label: Label; readonly name: string } | null;
 }
 
 /** One of the presentation's fonts. */
@@ -155,8 +161,40 @@ function idsIn(value: unknown, out: Map<string, number>): void {
     for (const v of Object.values(value)) idsIn(v, out);
 }
 
+/** The name the user gave an element, or the nearest frame around it that has one; "" for none. */
+function givenName(editor: Pick<Editor, "doc" | "live">, id: ElementId): string {
+  for (let at: ElementId | null = id; at !== null; at = editor.live.parentOf(at)) {
+    const name: unknown = roots(editor.doc).elements.get(at)?.get("name");
+    if (typeof name === "string" && name.trim() !== "") return name;
+  }
+  return "";
+}
+
+/** The files elements were given by the program, and what their types call them. */
+function madeFiles(
+  editor: Rows & Pick<Editor, "i18n">,
+): Map<string, NonNullable<AssetRow["made"]>> {
+  const out = new Map<string, NonNullable<AssetRow["made"]>>();
+  for (const id of editor.live.ids()) {
+    if (editor.live.isGone(id)) continue;
+    const element = editor.scene.element(id);
+    const type = element && editor.host.elementType(element.type);
+    if (!element || !type?.editing?.assetLabel || !type.view.assets) continue;
+    const model = editor.host.read(element)?.model;
+    if (model === undefined) continue;
+    for (const asset of type.view.assets(model)) {
+      const label = type.editing.assetLabel(model, asset);
+      if (label === undefined || out.has(asset)) continue;
+      const name = givenName(editor, id);
+      out.set(asset, { label, name: name || editor.i18n.t(type.view.label) });
+    }
+  }
+  return out;
+}
+
 /** The presentation's files, largest first. */
-export function assetRows(editor: Rows): AssetRow[] {
+export function assetRows(editor: Rows & Pick<Editor, "i18n">): AssetRow[] {
+  const made = madeFiles(editor);
   const used = new Map<string, number>();
   // A font's files are used by the texts in the font.
   const fontOf = new Map<
@@ -201,6 +239,7 @@ export function assetRows(editor: Rows): AssetRow[] {
       height: number("height"),
       used: used.get(id) ?? 0,
       font: fontOf.get(id) ?? null,
+      made: made.get(id) ?? null,
     });
   }
   return rows.sort((a, b) => b.byteLength - a.byteLength || a.id.localeCompare(b.id));

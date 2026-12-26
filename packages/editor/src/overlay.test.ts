@@ -39,6 +39,7 @@ function recordingScreen(scale = 2) {
   const ctx: DrawContext = {
     scale,
     detail: "full",
+    view: { x: 0, y: 0, w: 800, h: 600 },
     createPath: path,
     fill: (_p, color, box) =>
       calls.push(box === undefined ? ["fill", color] : ["fill", color, box]),
@@ -50,6 +51,7 @@ function recordingScreen(scale = 2) {
       calls.push(["drawImage", dest]);
       return "drawn";
     },
+    decoded: () => ({ state: "missing" }),
     layoutText: () => ({ width: 10, height: 10, lineCount: 1 }),
     drawText: (_l, x, y) => calls.push(["drawText", x, y]),
     t: (label) => label,

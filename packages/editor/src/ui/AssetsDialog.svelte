@@ -144,9 +144,11 @@
                       name: row.font.name ?? t("editor:assets.unnamed"),
                       face: t(FACE_KEYS[row.font.face]),
                     })
-                  : row.name !== ""
-                    ? row.name
-                    : t("editor:assets.unnamed")}
+                  : row.made !== null
+                    ? t(row.made.label, { name: row.made.name })
+                    : row.name !== ""
+                      ? row.name
+                      : t("editor:assets.unnamed")}
               </td>
               <td>{sizeText(row.byteLength, editor.i18n)}</td>
               <td>

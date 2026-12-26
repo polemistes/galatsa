@@ -734,7 +734,7 @@ export class ExportController {
           ...(this.#host.images ? { images: this.#host.images } : {}),
           ...(fonts !== undefined ? { fonts } : {}),
           // The presentation's own fonts, from what the export may read (docs/adr/0058).
-          fontFiles: async (asset) => {
+          assetBytes: async (asset) => {
             const content = await input.assets.get(asset as AssetId);
             return content === undefined
               ? undefined

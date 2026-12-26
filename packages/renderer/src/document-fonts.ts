@@ -18,11 +18,7 @@ import {
   fontFamilyName,
   type DocumentFont,
 } from "@galatsa/extension-api";
-
-/** Reads the bytes of an asset; undefined where there are none (missing). */
-export type FontFileSource = (
-  asset: string,
-) => Uint8Array | undefined | Promise<Uint8Array | undefined>;
+import type { AssetBytesSource } from "./decoded.ts";
 
 /**
  * How a font is in the page: its faces are loading, all have loaded, or one
@@ -66,7 +62,7 @@ export class DocumentFontFaces {
    */
   ensure(
     font: Pick<DocumentFont, "faces">,
-    source: FontFileSource | null,
+    source: AssetBytesSource | null,
   ): { readonly family: string; readonly state: DocumentFontState } {
     const family = fontFamilyName(font);
     let entry = this.#entries.get(family);
@@ -92,7 +88,7 @@ export class DocumentFontFaces {
   async #load(
     family: string,
     font: Pick<DocumentFont, "faces">,
-    source: FontFileSource,
+    source: AssetBytesSource,
     files: Entry["files"],
   ): Promise<boolean> {
     let ok = true;

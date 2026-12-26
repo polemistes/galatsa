@@ -107,6 +107,15 @@ export function projectedContext(
   const context: DrawContext = {
     scale: screen.scale * k,
     detail: screen.detail,
+    get view() {
+      const { x, y, w, h } = screen.view;
+      return {
+        x: (x - projection.ox) / k - dx,
+        y: (y - projection.oy) / k - dy,
+        w: w / k,
+        h: h / k,
+      };
+    },
     createPath: () => new RecordedPath(),
     // A gradient's box goes through the projection with the path.
     fill: (path, fill, box) => {
@@ -139,6 +148,7 @@ export function projectedContext(
       const [x, y] = map(dest.x, dest.y);
       return screen.drawImage(asset, { x, y, w: dest.w * k, h: dest.h * k }, options);
     },
+    decoded: (asset, decoder) => screen.decoded(asset, decoder),
     layoutText(content, style, width) {
       const inner = screen.layoutText(
         content,

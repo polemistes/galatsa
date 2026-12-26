@@ -398,6 +398,7 @@ describe("the route on the canvas", () => {
     const ctx: DrawContext = {
       scale: 1,
       detail: "full",
+      view: { x: 0, y: 0, w: 800, h: 600 },
       createPath: path,
       fill: (_p, color) => calls.push(`fill ${color}`),
       stroke: (_p, style) => calls.push(`stroke ${style.color}`),
@@ -405,6 +406,7 @@ describe("the route on the canvas", () => {
       withClip: (_p, draw) => draw(),
       withOffset: (_x, _y, draw) => draw(),
       drawImage: () => "drawn",
+      decoded: () => ({ state: "missing" }),
       layoutText: () => ({ width: 10, height: 10, lineCount: 1 }),
       drawText: (_l, x, y) => calls.push(`text ${x} ${y}`),
       t: (label) => label,

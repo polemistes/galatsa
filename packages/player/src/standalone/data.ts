@@ -89,10 +89,11 @@ export interface PlayerDataJson {
   readonly images?: { readonly [asset: string]: readonly EmbeddedImageLevel[] };
   readonly fonts?: readonly EmbeddedFont[];
   /**
-   * The files of the presentation's own fonts (docs/adr/0058-own-fonts.md):
-   * per asset, the part that holds it as it is.
+   * Files carried as they are, per asset the part that holds it: those of the
+   * presentation's own fonts (docs/adr/0058-own-fonts.md), and those element
+   * types read themselves, a map's data (docs/adr/0073-the-map-element.md).
    */
-  readonly fontFiles?: { readonly [asset: string]: number };
+  readonly files?: { readonly [asset: string]: number };
   /** Per video or sound asset, where its file is (docs/adr/0035). */
   readonly media?: { readonly [asset: string]: EmbeddedMedia };
 }
@@ -102,8 +103,8 @@ export interface PlayerData {
   readonly document: DocumentSnapshot;
   readonly images: ReadonlyMap<AssetId, readonly EmbeddedImageLevel[]>;
   readonly fonts: readonly EmbeddedFont[];
-  /** The part of each file of the presentation's own fonts. */
-  readonly fontFiles: ReadonlyMap<AssetId, number>;
+  /** The part of each file carried as it is (own fonts, maps' data). */
+  readonly files: ReadonlyMap<AssetId, number>;
   /** The videos and sounds the page has, in parts or beside it. */
   readonly media: ReadonlyMap<AssetId, EmbeddedMedia>;
   /** How many things did not fit and were left out or read as defaults (for developers). */
@@ -265,12 +266,12 @@ export function readPlayerData(text: string | null): PlayerData {
       else fonts.push(font);
     }
   } else if (rawFonts !== undefined) problems += 1;
-  const fontFiles = new Map<AssetId, number>();
-  const rawFiles = raw["fontFiles"];
+  const files = new Map<AssetId, number>();
+  const rawFiles = raw["files"];
   if (isObject(rawFiles)) {
     for (const [asset, part] of Object.entries(rawFiles)) {
       if (!ASSET_ID_PATTERN.test(asset) || !isPart(part)) problems += 1;
-      else fontFiles.set(asset as AssetId, part);
+      else files.set(asset as AssetId, part);
     }
   } else if (rawFiles !== undefined) problems += 1;
   const media = new Map<AssetId, EmbeddedMedia>();
@@ -282,7 +283,7 @@ export function readPlayerData(text: string | null): PlayerData {
       else media.set(asset as AssetId, read);
     }
   } else if (rawMedia !== undefined) problems += 1;
-  return { document, images, fonts, fontFiles, media, problems };
+  return { document, images, fonts, files, media, problems };
 }
 
 /**

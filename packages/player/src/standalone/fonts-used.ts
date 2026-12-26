@@ -70,6 +70,7 @@ function recordingContext(
   return {
     scale: 1,
     detail: "full",
+    view: { x: -1e9, y: -1e9, w: 2e9, h: 2e9 },
     createPath: () => NO_PATH,
     fill() {},
     stroke() {},
@@ -77,6 +78,8 @@ function recordingContext(
     withClip: (_path, draw) => draw(),
     withOffset: (_x, _y, draw) => draw(),
     drawImage: () => "drawn",
+    // Not "missing", which an element type may say in words.
+    decoded: () => ({ state: "loading" }),
     layoutText(content, style) {
       seen(content, style);
       return NO_LAYOUT;

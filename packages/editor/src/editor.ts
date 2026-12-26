@@ -91,7 +91,7 @@ import {
   spaceMap,
   type Canvas2D,
   type ImageSource,
-  type FontFileSource,
+  type AssetBytesSource,
   type MediaAddress,
   type SceneAssets,
   type ThumbnailScheduler,
@@ -363,7 +363,7 @@ export class Editor {
     readonly images?: ImageSource;
     readonly assets: SceneAssets;
     /** The bytes of the presentation's own fonts (docs/adr/0058-own-fonts.md). */
-    readonly fontFiles?: FontFileSource;
+    readonly assetBytes?: AssetBytesSource;
     /**
      * The files of videos and sounds, as URLs shared with the presentations
      * started from here (docs/adr/0064), so a file is opened once.
@@ -507,7 +507,7 @@ export class Editor {
       ...(options.images ? { images: options.images } : {}),
       assets: options.assets ?? documentAssets(doc),
       // A font is read whole: it is parsed and handed to the browser.
-      fontFiles: (asset) => this.assetBytes(asset),
+      assetBytes: (asset) => this.assetBytes(asset),
       mediaUrls,
     };
     const mediaListeners = this.#mediaListeners;

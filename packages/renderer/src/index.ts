@@ -95,8 +95,13 @@ export {
   fontStringFamily,
 } from "./fonts.ts";
 export {
+  type AssetBytesSource,
+  type DecodedCacheOptions,
+  DECODE_TIMEOUT_MS,
+  DecodedCache,
+} from "./decoded.ts";
+export {
   type DocumentFontState,
-  type FontFileSource,
   DocumentFontFaces,
   pageFontFaces,
 } from "./document-fonts.ts";

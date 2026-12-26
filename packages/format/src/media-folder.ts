@@ -135,6 +135,18 @@ export function mediaExtension(mediaType: string): string {
     : "bin";
 }
 
+/**
+ * True for the media types of the program's own data, which an element cannot
+ * be shown without and no other program reads: a map's piece of the map data
+ * (docs/adr/0073-the-map-element.md). It stays in the file when the media are
+ * beside it, since there is no reduced version of it to show instead.
+ */
+export function isProgramData(mediaType: unknown): boolean {
+  return (
+    typeof mediaType === "string" && mediaType.startsWith("application/vnd.galatsa.")
+  );
+}
+
 /** The name of an asset's media file in the folder: its id and an extension. */
 export function mediaFileName(id: AssetId, mediaType: string): string {
   return `${id}.${mediaExtension(mediaType)}`;

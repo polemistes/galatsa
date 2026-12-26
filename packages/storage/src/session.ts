@@ -17,6 +17,7 @@ import {
   assetsInUse,
   assetsToWrite,
   isMediaFolderName,
+  isProgramData,
   mediaFolderNameFor,
   normalizePreviews,
   type AssetPreview,
@@ -1259,8 +1260,8 @@ export class StorageSession {
     let failed = 0;
     for (const id of assetsToWrite(snapshot)) {
       control.signal?.throwIfAborted();
-      // Every asset the document describes goes beside; one it does not
-      // describe has no media type: in the file.
+      // Every asset the document describes goes beside, but the program's
+      // own data; one it does not describe has no media type: in the file.
       if (!goesBeside(snapshot, id)) continue;
       const info = snapshot.assets[id]!;
       const there = listed.get(id);
@@ -2037,21 +2038,25 @@ export class StorageSession {
   }
 }
 
-/** Where an asset of a stored document and its facts are kept. */
-/** How a save writes the media (docs/adr/0069). */
 /**
  * True for an asset that goes in the media folder: every one the document
  * describes, image files, videos, sounds and fonts alike (docs/adr/0069).
  * Their reduced versions stay in the file, so that a file without its
- * folder still shows its pictures. One the document does not describe has
- * no media type to name its file by: it stays in the file.
+ * folder still shows its pictures. The program's own data (a map's piece of
+ * the map data) has no reduced version and stays in the file itself
+ * (`isProgramData`). An asset the document does not describe has no media
+ * type to name its file by: it stays in the file too.
  */
 export function goesBeside(
-  snapshot: { assets: Record<string, unknown> },
+  snapshot: { assets: Record<string, { readonly mediaType?: unknown }> },
   id: string,
 ): boolean {
-  return Object.hasOwn(snapshot.assets, id);
+  return (
+    Object.hasOwn(snapshot.assets, id) && !isProgramData(snapshot.assets[id]!.mediaType)
+  );
 }
+
+/** How a save writes the media (docs/adr/0069). */
 
 export interface SaveOptions extends Progress {
   thumbnail?: Uint8Array;

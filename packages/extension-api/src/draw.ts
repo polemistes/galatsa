@@ -170,6 +170,37 @@ export interface TextLayout {
   readonly lineCount: number;
 }
 
+/**
+ * Since 2.4. How the bytes of an asset are read into what an element type
+ * draws from (`DrawContext.decoded`): a map's data, say
+ * (docs/adr/0073-the-map-element.md). One object for the life of the
+ * program (a constant of the extension's module): what it made is kept under
+ * the decoder itself, so a new object would read everything again.
+ */
+export interface AssetDecoder<T> {
+  /**
+   * Reads the bytes. Null, or an error thrown, for bytes that are not what it
+   * reads: the asset is then "missing", as one whose bytes are not there. The
+   * bytes come from a file anyone may have made. Work that takes longer than a
+   * few milliseconds should give way to the page now and then (`await`).
+   */
+  decode(bytes: Uint8Array): T | null | Promise<T | null>;
+  /**
+   * About how many bytes of memory `value` takes, with what will be kept with
+   * it while it is drawn. The renderer lets go of what was drawn longest ago
+   * when the values together take more than its budget.
+   */
+  bytes(value: T): number;
+}
+
+/** Since 2.4. What `DrawContext.decoded` gives. */
+export type DecodedAsset<T> =
+  | { readonly state: "ready"; readonly value: T }
+  /** Being read: drawn again when it is there. */
+  | { readonly state: "loading" }
+  /** Its bytes are not there, or are not what the decoder reads. */
+  | { readonly state: "missing" };
+
 /** Text content to lay out: plain text, or rich text in its JSON form. */
 export type TextContent = string | YTextValue;
 
@@ -202,6 +233,14 @@ export interface DrawContext {
   /** Device pixels per unit of the coordinates being drawn, at the element. */
   readonly scale: number;
   readonly detail: DetailLevel;
+  /**
+   * Since 2.4. What can be seen: the visible rectangle in the coordinates
+   * being drawn, not cut to the element's box, for leaving out what is
+   * outside it, and for what is to keep its size in the picture. All of the
+   * picture where it is drawn in pieces (a large export), so that the pieces
+   * fit together. Of a turned element, the rectangle round what is seen.
+   */
+  readonly view: Rect;
   createPath(): Path;
   /**
    * Fills `path` with a colour or a gradient (fill.ts). A gradient spans
@@ -235,6 +274,13 @@ export interface DrawContext {
    * draws its still picture (docs/adr/0064-video-and-sound.md).
    */
   drawMedia?(media: MediaDrawRequest, dest: Rect): MediaDrawn | undefined;
+  /**
+   * Since 2.4. An asset's bytes as `decoder` reads them: read once and kept,
+   * within the renderer's budget, for as long as they are drawn. Pictures,
+   * PDF, SVG and thumbnails wait for what is "loading", as they wait for
+   * images; the renderer draws again when it arrives.
+   */
+  decoded<T>(asset: AssetId, decoder: AssetDecoder<T>): DecodedAsset<T>;
   /**
    * Lays text out at `width` with the renderer's text engine, or by the
    * stored line breaking in `options` where that is for this text (since

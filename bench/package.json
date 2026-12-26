@@ -21,6 +21,11 @@
       "types": "./dist/text-layout.d.ts",
       "default": "./dist/text-layout.js"
     },
+    "./map": {
+      "@galatsa/source": "./src/map.ts",
+      "types": "./dist/map.d.ts",
+      "default": "./dist/map.js"
+    },
     "./harness": {
       "@galatsa/source": "./src/harness/harness.ts",
       "types": "./dist/harness/harness.d.ts",
@@ -37,6 +42,7 @@
   "dependencies": {
     "@galatsa/core": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
+    "@galatsa/extension-map": "workspace:*",
     "@galatsa/format": "workspace:*",
     "@galatsa/renderer": "workspace:*",
     "@galatsa/storage": "workspace:*",

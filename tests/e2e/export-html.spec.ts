@@ -8,7 +8,8 @@
 // background, and one at a time. A text written to break out of the page
 // ("</script>", an <img> with onerror) stays text. A click on a link to a
 // slide goes there, and one on a link to a web address opens it in a new
-// window (docs/adr/0057). A video shows its still picture, and plays from
+// window (docs/adr/0057). A map is drawn from its data in the file
+// (docs/adr/0073). A video shows its still picture, and plays from
 // the file when its slide is reached (docs/adr/0064, 0035). A video beside
 // the HTML file, in a folder (or a ZIP file where the browser cannot make a
 // folder), plays from the file next to the page, and the notes window's
@@ -19,6 +20,7 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { MAP_COLOURS, insertMap } from "./map-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -168,6 +170,8 @@ async function presentation(page: Page): Promise<void> {
   // A video beside the box, which the file shows by its still picture
   // and plays when the slide is reached (docs/adr/0064, 0035).
   await insertVideo(page, frames[1]!, VIDEO);
+  // A map, whose data goes along in the file (docs/adr/0073).
+  await insertMap(page, { parent: frames[1]!, x: 40, y: 450, w: 440, h: 248 });
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as { stop: string }[];
@@ -418,6 +422,19 @@ async function openFile(
       const w = window as unknown as { __violations?: string[] };
       (w.__violations ??= []).push(`${event.violatedDirective} ${event.blockedURI}`);
     });
+    // Media events do not bubble, but the document can catch them on their way.
+    document.addEventListener(
+      "timeupdate",
+      ({ target }) => {
+        if (
+          target instanceof HTMLVideoElement &&
+          !target.paused &&
+          target.currentTime > 0
+        )
+          (window as unknown as { __played?: boolean }).__played = true;
+      },
+      true,
+    );
   });
   const page = await ctx.newPage();
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -430,14 +447,19 @@ async function openFile(
 
 const player = (page: Page) => page.locator(".galatsa-player");
 
-/** The page's video element: where it plays from, and whether it has played on. */
+/**
+ * The page's video element: where it plays from, and whether it has played on
+ * since the page was opened. Remembered by the page (`openFile`): the clip is
+ * two seconds long and is wound back when it has ended, so on a slow machine a
+ * look at the element itself may come too late.
+ */
 const playing = (page: Page) =>
   page.evaluate(() => {
     const video = document.querySelector("video");
     if (video === null) return null;
     return {
       from: video.currentSrc.slice(0, video.currentSrc.indexOf(":") + 1),
-      playing: !video.paused && video.currentTime > 0,
+      playing: (window as unknown as { __played?: boolean }).__played === true,
     };
   });
 
@@ -520,6 +542,8 @@ test("a presentation exported as one HTML file plays from disk without a network
   await atStop(shown, 1, 0);
   await expect.poll(() => colours(shown)).toContain(COLORS.second);
   expect(await colours(shown)).not.toContain(COLORS.built);
+  await expect.poll(() => colours(shown)).toContain(MAP_COLOURS.land.colour);
+  expect(await colours(shown)).toContain(MAP_COLOURS.sea.colour);
   // The video, a test picture of many colours (not the film strip that
   // stands for a video without a picture), plays from the file itself.
   expect(new Set(await videoColours(shown)).size).toBeGreaterThanOrEqual(6);
