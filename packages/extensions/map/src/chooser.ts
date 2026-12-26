@@ -191,6 +191,7 @@ export class Chooser {
       () => this.#tell(),
     );
     mapMaker()
+      // i18n-ignore: a search nobody sees, that has the names read and ready
       .search({ text: "a", language: this.#language, limit: 1 })
       .catch(() => {});
   }
