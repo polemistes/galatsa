@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The path as PDF (docs/adr/0038-pdf-export.md): three slides, the second
-// far from the first, a text in Norwegian and Greek, notes on the first;
+// far from the first, a text in Norwegian and Greek, notes on the first, a
+// map on the last;
 // exported from the export menu with the notes, saved, and read with qpdf
 // (strict check, the pages, the links) and pdftotext. The page count is the
 // slides plus the overview plus one page between; the text can be found;
@@ -11,6 +12,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { MAP_COLOURS, insertMap } from "./map-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -43,6 +45,27 @@ function saveOverPrivateFiles(): void {
     const root = await navigator.storage.getDirectory();
     return root.getFileHandle(options.suggestedName, { create: true });
   };
+}
+
+/** The pixels of a PNG, red, green and blue. */
+async function colourCounts(
+  page: Page,
+  png: Buffer,
+): Promise<[number, number, number][]> {
+  return page.evaluate(
+    async (bytes) => {
+      const image = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      const out: [number, number, number][] = [];
+      for (let i = 0; i < data.length; i += 4)
+        out.push([data[i]!, data[i + 1]!, data[i + 2]!]);
+      return out;
+    },
+    [...png],
+  );
 }
 
 /** Exports the path as PDF with the notes; the saved file. */
@@ -134,6 +157,7 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   })) as string;
   // A word half as large again (docs/adr/0070-character-sizes.md).
   await sizeCharacters(page, greeting, 18, 8, 96);
+  await insertMap(page, { parent: frames[2]!, x: 0, y: 0, w: 1600, h: 900 });
   const added = (await run(page, "galatsa.routes/add-stops-from-elements", {
     ids: frames,
   })) as {
@@ -174,6 +198,18 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
   expect(text(2)).toContain("Blåbærsyltetøy og καλημέρα");
   expect(text(2)).toContain("Husk å si hei på gresk: γειά σου");
   expect(text(1)).toMatch(/1[\s\S]*2[\s\S]*3/);
+  // The map is on the last page, in its colours (a picture packed as JPEG may
+  // be a little off).
+  const picture = testInfo.outputPath("last");
+  execFileSync("pdftoppm", ["-r", "40", "-f", "5", "-l", "5", "-png", path, picture]);
+  const drawn = await colourCounts(page, readFileSync(`${picture}-5.png`));
+  for (const [what, { colour }] of Object.entries(MAP_COLOURS)) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+    const near = drawn.filter(
+      ([x, y, z]) => Math.max(Math.abs(x - r!), Math.abs(y - g!), Math.abs(z - b!)) <= 6,
+    );
+    expect(near.length / drawn.length, what).toBeGreaterThan(0.1);
+  }
   // The overview's three numbers link to the slides' pages (2, 4 and 5).
   const raw = readFileSync(path).toString("latin1");
   const dests = [...raw.matchAll(/\/Dest \[(\d+) 0 R/g)]

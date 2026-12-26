@@ -16,6 +16,7 @@ import { GRID, readCut, type MapCut } from "./cut.ts";
 import { closeness, drawMap, lineUnit, mapScene, placeCut, shownAs } from "./draw.ts";
 import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
+import type { MapSource, Position } from "./make/source.ts";
 import { readMap, type MapModel, type MapView } from "./model.ts";
 import { LANGUAGES, TEST_SOURCE, TEST_VIEW, WORLD_VIEW } from "./test-world.ts";
 import { themeOf } from "./theme.ts";
@@ -265,6 +266,62 @@ describe("what is left out", () => {
     const at = [0.05, 0.25, 1, 4, 64].map((scale) => points(draw(model(), { scale })));
     for (let i = 1; i < at.length; i++) expect(at[i]).toBeGreaterThanOrEqual(at[i - 1]!);
     expect(at[0]!).toBeLessThan(at[4]! / 2);
+  });
+
+  it("puts every point where it is on the globe, exactly, however close", () => {
+    // Where the two countries and the disputed area meet, at a zoom of a million.
+    const [x, y] = projectionOf(TEST_VIEW, 0.5625, 0)([44, 43])!;
+    const [cx, cy] = [x * BOX.w, y * BOX.w];
+    const calls = draw(model(), {
+      scale: 2 ** 20,
+      view: { x: cx - 0.001, y: cy - 0.0005, w: 0.002, h: 0.001 },
+    });
+    const border = strokes(calls).find((c) => c.style.color === borders.color)!;
+    const nearest = Math.min(
+      ...border.path.map((op) => {
+        const [px, py] = op.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number) as [
+          number,
+          number,
+        ];
+        return Math.hypot(px - cx, py - cy);
+      }),
+    );
+    // Half a step of the grid each way, and nothing lost in the drawing.
+    expect(nearest).toBeLessThan((Math.SQRT1_2 * BOX.w) / GRID);
+  });
+
+  it("fills islands some at a time, and an area with a hole in one piece", async () => {
+    const square = (x: number, y: number, side: number): Position[] => [
+      [x, y],
+      [x, y + side],
+      [x + side, y + side],
+      [x + side, y],
+      [x, y],
+    ];
+    const many = Array.from({ length: 120 }, (_, i) => [
+      square(40 + (i % 12) * 0.7, 40 + Math.floor(i / 12) * 0.4, 0.2),
+    ]);
+    const hole = [...square(45, 44.4, 0.3)].reverse();
+    const source = (coordinates: Position[][][]): MapSource => ({
+      ...TEST_SOURCE,
+      layers: () =>
+        Promise.resolve(
+          new Map([
+            ["land", [{ id: "c:AAA", geometry: { type: "MultiPolygon", coordinates } }]],
+          ]),
+        ),
+    });
+    const paths = async (coordinates: Position[][][]): Promise<number[]> => {
+      const request = { view: TEST_VIEW, aspect: 0.5625, languages: [] };
+      const made = await readCut(await makeCut(request, source(coordinates)));
+      return fills(draw(model(), {}, made!))
+        .slice(1)
+        .map((c) => c.path.filter((op) => op.startsWith("moveTo")).length);
+    };
+    const apart = await paths(many);
+    expect(apart.reduce((a, b) => a + b, 0)).toBe(120);
+    expect(Math.max(...apart)).toBeLessThanOrEqual(50);
+    expect(await paths([...many, [square(44.9, 44.2, 0.8), hole]])).toEqual([122]);
   });
 
   it("leaves out what is not in view, and draws the hidden part of a ring by its ends", () => {

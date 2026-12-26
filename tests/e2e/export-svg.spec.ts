@@ -7,13 +7,15 @@
 // fastened to two shapes,
 // a pattern in a colour of the palette with a dashed outline, a text in serif italic and Greek,
 // a table with a header row and merged cells, a chart, an image file
-// adjusted and masked, a video's still picture) and the canvas's gradient background, exported as PNG and
+// adjusted and masked, a video's still picture, a map with an area hatched as
+// disputed) and the canvas's gradient background, exported as PNG and
 // as SVG at the same width. The SVG drawn by the browser is the PNG within
 // a threshold, and its text is text. Runs in the "chromium",
 // "editor-firefox" and "editor-webkit" projects.
 
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { MAP_COLOURS, insertMap } from "./map-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -406,6 +408,15 @@ async function scene(page: Page): Promise<void> {
   // A video (docs/adr/0064), shown by its still picture, stored as reduced
   // versions when it came in: the SVG embeds that picture as the PNG draws it.
   await insertVideo(page, frame, { x: 1180, y: 640, w: 320, h: 180 });
+  // A map (docs/adr/0073-the-map-element.md): areas, lines and the hatching.
+  await insertMap(page, {
+    parent: frame,
+    x: 1020,
+    y: 420,
+    w: 360,
+    h: 203,
+    recognition: "eu",
+  });
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
 }
 
@@ -510,6 +521,8 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(text).toContain("Sommer");
   expect(text).toContain("@font-face");
   expect(text).toContain("data:image/png;base64,");
+  // The map is paths in its own colours, thinned to the size of the picture.
+  for (const { colour } of Object.values(MAP_COLOURS)) expect(text).toContain(colour);
   // The image file and the video's still picture.
   expect(text.match(/<image\b/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
 
