@@ -249,7 +249,7 @@ describe("the files of heights", () => {
 
   it("have an address each, found by the rectangle a map shows", () => {
     expect(heightAddresses(["heights-240s.gmd", "heights-60s/S10W020.gmd"])).toContain(
-      `  S10W020: new URL("../data/heights-60s/S10W020.gmd", import.meta.url),\n`,
+      `  S10W020: new URL("../data/heights-60s/S10W020.gmd?no-inline", import.meta.url),\n`,
     );
     const names = (box: Corners): string[] =>
       filesOf(box, "60s").map(({ pathname }) => pathname.replace(/^.*\/|\.gmd$/g, ""));

@@ -544,6 +544,51 @@ describe("the forest", () => {
   });
 });
 
+it("areas asked for with a box are the same inside it, with far fewer points", () => {
+  const north = (rings: readonly (readonly (readonly number[])[])[], x: number) =>
+    rings
+      .flatMap((ring) =>
+        ring.slice(1).flatMap(([bx, by], i) => {
+          const [ax, ay] = ring[i]!;
+          // The short way, also where a ring goes over the date line.
+          const dx = ((bx! - ax! + 540) % 360) - 180;
+          const from = ((ax! - x + 540) % 360) - 180;
+          if (from > 0 === from + dx > 0) return [];
+          return [ay! - ((by! - ay!) * from) / dx];
+        }),
+      )
+      .sort((a, b) => a - b);
+  for (const [name, box] of [
+    ["forest-10m", [94, 58, 106, 62]],
+    ["forest-10m", [176, 62, 186, 66]],
+    ["forest-50m", [-62, -8, -55, -2]],
+    ["land-10m", [175, 65, 190, 72]],
+  ] as const) {
+    const file = layer(name);
+    for (const item of file.inside(box)) {
+      if (item.kind !== "area") continue;
+      const [some, all] = [file.geometry(item, box), file.geometry(item)].map((shape) =>
+        shape.type === "MultiPolygon" ? shape.coordinates.flat() : [],
+      );
+      for (const ring of some!) expect(ring[0]).toEqual(ring.at(-1));
+      const size = (rings: readonly unknown[][]): number =>
+        rings.reduce((sum, ring) => sum + ring.length, 0);
+      if (size(all!) > 50_000) expect(size(some!)).toBeLessThan(size(all!) / 2);
+      for (let x = box[0] + 0.123; x < box[2]; x += 0.77) {
+        const inside = (rings: typeof some): number[] =>
+          north(rings!, x).filter((y) => y > box[1] && y < box[3]);
+        const [mine, whole] = [inside(some), inside(all)];
+        expect(mine.length).toBe(whole.length);
+        for (const [i, y] of mine.entries()) expect(y).toBeCloseTo(whole[i]!, 9);
+        // And as many lines north of the box, or an even number fewer.
+        const above = (rings: typeof some): number =>
+          north(rings!, x).filter((y) => y >= box[3]).length;
+        expect((above(all) - above(some)) % 2).toBe(0);
+      }
+    }
+  }
+});
+
 describe("the heights", () => {
   const read = async (url: URL): Promise<HeightTile> =>
     value(await openHeights(bytes(url)));
