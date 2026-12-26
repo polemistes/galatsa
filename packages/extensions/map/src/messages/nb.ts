@@ -12,6 +12,9 @@ export default {
   missing: "Dataene til dette kartet mangler",
   coarser:
     "Kartet er tegnet med grovere linjer, for du er uten nett. Endre utsnittet litt når du er på nett igjen, så blir det fint.",
+  text: "Kart",
+  "text.named": "Kart: {name}",
+  "text.places": "{map}. Viser {places}.",
   tool: "Kart",
   "tool.description": "Kart over et hvilket som helst sted i verden",
   "change-view": "Endre utsnitt",

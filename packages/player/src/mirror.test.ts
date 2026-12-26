@@ -4,8 +4,13 @@
 // the slide and shown there, in reading order, from the element types that
 // say what text they show.
 
-import { stopRegion, type ElementId, type Region } from "@galatsa/core";
-import { ViewHost } from "@galatsa/extension-api";
+import { FRAME_TYPE, stopRegion, type ElementId, type Region } from "@galatsa/core";
+import {
+  EXTENSION_API_VERSION,
+  ViewHost,
+  defineElementView,
+  defineViewExtension,
+} from "@galatsa/extension-api";
 import { shapeViewExtension } from "@galatsa/extension-shape/view";
 import { textViewExtension } from "@galatsa/extension-text/view";
 import { sceneFromSnapshot } from "@galatsa/renderer";
@@ -30,6 +35,66 @@ function setUp(document = mainSample()): {
 }
 
 const none: ReadonlySet<ElementId> = new Set();
+
+describe("an element whose words are not in its data", () => {
+  it("is asked with its name, else that of its frame", () => {
+    const words = new ViewHost();
+    words.load([
+      defineViewExtension({
+        id: "test.words",
+        version: "0.1.0",
+        api: EXTENSION_API_VERSION,
+        elementTypes: [
+          defineElementView<null>({
+            name: "word",
+            label: "common:a",
+            typeVersion: 1,
+            read: () => null,
+            draw: () => {},
+            text: (_model, about) => {
+              const read = about!.decoded("sha256-x", {
+                decode: () => 1,
+                bytes: () => 1,
+              });
+              return `${about!.name}: ${read.state}`;
+            },
+          }),
+        ],
+      }),
+    ]);
+    const sample = mainSample();
+    const [text] = Object.values(sample.elements).filter((e) => "size" in e);
+    const at = (type: string, name: string, parent: string | null, y: number) => ({
+      ...text!,
+      type,
+      name,
+      parent,
+      pos: { x: 10, y, space: parent },
+      size: { w: 10, h: 10 },
+    });
+    const document = {
+      ...sample,
+      elements: {
+        frame: { ...at(FRAME_TYPE, "Frame", null, 0), pos: { x: 0, y: 0, space: null } },
+        one: at("test.words/word", "", "frame", 10),
+        two: at("test.words/word", "Own", "frame", 60),
+      },
+    } as typeof sample;
+    const player = sourceFromSnapshot(document);
+    const scene = sceneFromSnapshot(document);
+    const source: MirrorSource = {
+      resolver: player.resolver,
+      element: (id) => scene.element(id),
+      nameOf: (id) => player.nameOf!(id),
+      about: { decoded: () => ({ state: "loading" }), t: (label) => label },
+    };
+    const region = { space: null, rect: { x: 0, y: 0, w: 100, h: 100 } };
+    expect(slideTexts(source, words, region, none)).toEqual([
+      "Frame: loading",
+      "Own: loading",
+    ]);
+  });
+});
 
 describe("the text of the slide shown", () => {
   it("is every text in the slide, from the top", () => {

@@ -8,8 +8,15 @@
 // `ElementTypeView.text`; the player knows no element type. See
 // docs/adr/0030-the-standalone-player.md.
 
-import type { ElementData, ElementId, Rect, Region, Resolver } from "@galatsa/core";
-import type { DocumentSettings, ViewHost } from "@galatsa/extension-api";
+import {
+  FRAME_TYPE,
+  type ElementData,
+  type ElementId,
+  type Rect,
+  type Region,
+  type Resolver,
+} from "@galatsa/core";
+import type { DocumentSettings, TextAbout, ViewHost } from "@galatsa/extension-api";
 import type { Hidden } from "./playback.ts";
 
 /** What the mirror reads the document through. */
@@ -23,6 +30,10 @@ export interface MirrorSource {
     | undefined;
   /** The document's settings, for element types that read them (text styles). */
   readonly settings?: DocumentSettings;
+  /** An element's name. */
+  nameOf?(id: ElementId): string;
+  /** For element types whose words are not in their data (a map). */
+  readonly about?: Omit<TextAbout, "name">;
 }
 
 /**
@@ -52,6 +63,15 @@ export function slideTexts(
       if (hidden.has(at)) return true;
     return false;
   };
+  /** Its own name, else that of the nearest frame round it with one. */
+  const nameOf = (id: ElementId): string => {
+    for (let at: ElementId | null = id; at !== null; at = resolver.parentOf(at)) {
+      const name =
+        at === id || resolver.get(at)?.type === FRAME_TYPE ? source.nameOf?.(at) : "";
+      if (name) return name;
+    }
+    return "";
+  };
   const found: Array<{ text: string; box: Rect }> = [];
   for (const id of resolver.drawOrder()) {
     const element = source.element(id);
@@ -68,7 +88,10 @@ export function slideTexts(
     let text = "";
     try {
       const read = host.read(element, source.settings);
-      if (read !== undefined) text = view.text(read.model).trim();
+      if (read !== undefined) {
+        const about = source.about && { ...source.about, name: nameOf(id) };
+        text = view.text(read.model, about).trim();
+      }
     } catch {
       // An element type that cannot say what it shows shows nothing here.
     }

@@ -4,7 +4,9 @@
 // editing needs it: it is loaded with the first map that is made or changed,
 // and runs in a worker (worker.ts).
 
+export { CutMaker, type MadeCut } from "./client.ts";
 export { makeCut, type CutRequest } from "./cut.ts";
+export { newMapData } from "../new-map.ts";
 export { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
 export type {
   LayerRequest,

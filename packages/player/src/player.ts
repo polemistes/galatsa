@@ -453,11 +453,22 @@ function start(
       parts.push(heading);
     }
     if (shown !== null) {
+      /** What an element's words are in is still being read (a map's data). */
+      let isReading = false;
       const texts = slideTexts(
         {
           resolver: options.source.resolver,
           element: (id) => options.scene.element(id),
           settings: (key) => options.scene.setting?.(key),
+          nameOf: (id) => options.source.nameOf?.(id) ?? "",
+          about: {
+            decoded: (asset, decoder) => {
+              const read = stage.renderer.decoded(asset, decoder);
+              if (read.state === "loading") isReading = true;
+              return read;
+            },
+            t: (label, values) => i18n.t(label, values),
+          },
         },
         options.host,
         shown.region,
@@ -468,6 +479,13 @@ function start(
         paragraph.textContent = text;
         parts.push(paragraph);
       }
+      if (isReading)
+        void stage.renderer.decodedSettled().then(() => {
+          // Unless another slide is shown by now, or the presentation is over.
+          if (mirrored !== key || !root.isConnected) return;
+          mirrored = "";
+          renderMirror();
+        });
     }
     mirror.replaceChildren(...parts);
   };

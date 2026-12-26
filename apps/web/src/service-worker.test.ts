@@ -7,6 +7,7 @@ import {
   installServiceWorker,
   metaCacheName,
   SKIP_WAITING,
+  usedCacheName,
   type WaitableEvent,
   type WorkerFetchEvent,
   type WorkerMessageEvent,
@@ -48,6 +49,9 @@ class MemoryCaches {
       },
       async delete(request: RequestInfo | URL) {
         return entries.delete(key(request));
+      },
+      async keys() {
+        return [...entries.keys()].map((url) => new Request(url));
       },
       async addAll(requests: Request[]) {
         // All or nothing, as the browser's addAll.
@@ -101,6 +105,7 @@ function worker(
   caches: MemoryCaches,
   version: string,
   files: string[],
+  whenUsed: string[] = [],
 ) {
   const listeners = new Map<string, (event: never) => void>();
   const calls = { skipWaiting: 0, claim: 0 };
@@ -116,7 +121,7 @@ function worker(
     },
     on: (type: string, listener: (event: never) => void) => listeners.set(type, listener),
   } as WorkerScope;
-  installServiceWorker(scope, { version, files });
+  installServiceWorker(scope, { version, files, whenUsed });
 
   const waitable = async (type: "install" | "activate"): Promise<void> => {
     let work: Promise<unknown> = Promise.resolve();
@@ -284,6 +289,38 @@ describe("the service worker", () => {
     await expect(two.fetch(`${SCOPE}assets/elsewhere.js`)).rejects.toThrow(
       "Failed to fetch",
     );
+  });
+
+  it("keeps the finer map data once it is used, through updates, until a version has it no more", async () => {
+    const [land, roads] = ["assets/land-10m-a.gmd", "assets/roads-10m-b.gmd"];
+    let current = site("1");
+    const caches = new MemoryCaches((request) => current.fetch(request));
+    current.files.set(`${SCOPE}${land}`, "land").set(`${SCOPE}${roads}`, "roads");
+    const one = worker(current, caches, "1", FILES, [land, roads]);
+    await one.install();
+    await one.activate();
+    // Not fetched before it is asked for.
+    expect(current.requests.map(({ url }) => url)).not.toContain(`${SCOPE}${land}`);
+    expect(await (await one.fetch(`${SCOPE}${land}`))!.text()).toBe("land");
+    // One that is not there is not kept.
+    current.files.delete(`${SCOPE}${roads}`);
+    expect((await one.fetch(`${SCOPE}${roads}`))!.status).toBe(404);
+    await Promise.resolve();
+    current.online = false;
+    expect(await (await one.fetch(`${SCOPE}${land}`))!.text()).toBe("land");
+    await expect(one.fetch(`${SCOPE}${roads}`)).rejects.toThrow("Failed to fetch");
+
+    current = site("2");
+    const two = worker(current, caches, "2", FILES, [land]);
+    await two.install();
+    await two.activate();
+    current.online = false;
+    expect(await (await two.fetch(`${SCOPE}${land}`))!.text()).toBe("land");
+    current = site("3");
+    const three = worker(current, caches, "3", FILES, ["assets/land-10m-c.gmd"]);
+    await three.install();
+    await three.activate();
+    expect(caches.stores.get(usedCacheName(SCOPE))!.size).toBe(0);
   });
 
   it("waits for the page to let it take over, and takes control of open pages when it does", async () => {

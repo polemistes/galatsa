@@ -14,6 +14,9 @@ export default {
   missing: "The data of this map is missing",
   coarser:
     "The map is drawn with coarser lines, as you are offline. Change its view a little once you are online again, and it will be fine.",
+  text: "Map",
+  "text.named": "Map: {name}",
+  "text.places": "{map}. Shows {places}.",
   tool: "Map",
   "tool.description": "A map of any place in the world",
   "change-view": "Change the view",

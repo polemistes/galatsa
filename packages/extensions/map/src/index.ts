@@ -41,7 +41,6 @@ export {
   NEW_MAP_TOOL,
   VIEW_TOOL,
   mapOf,
-  newMapData,
   type InsertMapArgs,
   type MakeMapArgs,
   type NewMapArgs,
@@ -49,8 +48,7 @@ export {
 } from "./commands.ts";
 export { cutLanguages } from "./derive.ts";
 export { viewFilling } from "./fit.ts";
-export { CutMaker } from "./make/client.ts";
-export type { CutRequest } from "./make/cut.ts";
+export { newMapData } from "./new-map.ts";
 
 export const mapEditing = defineElementEditing(mapView, {
   assetLabel: (model, asset) =>

@@ -15,7 +15,7 @@
 
 import type { DocumentSnapshot, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
-import { CutMaker, newMapData } from "@galatsa/extension-map";
+import { CutMaker, newMapData } from "@galatsa/extension-map/make";
 import {
   LAYERS,
   MAP_TYPE,
@@ -87,7 +87,7 @@ const maker = new CutMaker();
 const make = async (): Promise<{ bytes: Uint8Array; time: number }> => {
   const start = performance.now();
   const languages = ["nb", "nn", "en"];
-  const bytes = await maker.make({ view, aspect: size.h / size.w, languages });
+  const { bytes } = await maker.make({ view, aspect: size.h / size.w, languages });
   return { bytes, time: performance.now() - start };
 };
 
@@ -134,7 +134,7 @@ renderer.setScene(
         data: {
           ...newMapData({
             view,
-            cut: `sha256-${"0".repeat(64)}`,
+            cut: { asset: `sha256-${"0".repeat(64)}`, aspect: size.h / size.w },
             language: "nb",
             recognition: query.get("recognition") ?? undefined,
           }),

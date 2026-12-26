@@ -27,12 +27,18 @@
 //   site found in this version's cache, or else in the one kept from the
 //   version before, is answered from there; anything else goes to the
 //   network as it would without a worker. Nothing from other sites is
-//   touched, and nothing is stored that is not on the list.
+//   touched, and nothing is stored that is not on one of the lists.
+// - The finer map data (`whenUsed`) is not fetched at the first visit, but kept
+//   once a map has needed it (docs/adr/0074), in a cache of its own that lasts
+//   through updates: a file's name changes when its content does. Those that a
+//   new version no longer has are removed.
 
 /** The files to keep, relative to the worker's folder, and the version they make up. */
 export interface Precache {
   readonly version: string;
   readonly files: readonly string[];
+  /** Files kept when they are first used. */
+  readonly whenUsed: readonly string[];
 }
 
 /** The parts of an event the worker uses. */
@@ -86,6 +92,11 @@ export function metaCacheName(scopeUrl: string): string {
   return `${sitePrefix(scopeUrl)}meta`;
 }
 
+/** The cache of the files the site at `scopeUrl` keeps when they are used. */
+export function usedCacheName(scopeUrl: string): string {
+  return `${sitePrefix(scopeUrl)}used`;
+}
+
 /**
  * Which old caches to remove: every version cache of this site but the
  * current and the one in use before it. Other sites' caches are left alone.
@@ -109,6 +120,24 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
   const pageUrl = new URL("index.html", scope.scopeUrl).href;
   const noteKey = (entry: string) => new URL(`__galatsa/${entry}`, scope.scopeUrl).href;
   const scopePath = new URL(scope.scopeUrl).pathname;
+  const used = usedCacheName(scope.scopeUrl);
+  const whenUsed = new Set(
+    precache.whenUsed.map((file) => new URL(file, scope.scopeUrl).href),
+  );
+
+  /** A file that is kept when it is used: from the cache, else fetched and put there. */
+  const fromUsed = async (key: string, event: WorkerFetchEvent): Promise<Response> => {
+    const cache = await scope.caches.open(used).catch(() => null);
+    const kept = await cache?.match(key).catch(() => undefined);
+    if (kept !== undefined) return kept;
+    const response = await scope.fetch(event.request);
+    // Where there is no room for it, it is only fetched again next time.
+    if (response.status === 200 && cache !== null) {
+      const copy = response.clone();
+      event.waitUntil(cache.put(key, copy).catch(() => {}));
+    }
+    return response;
+  };
 
   /** The cache of the version in use before this one, once read from the note. */
   let previous: Promise<string | null> | null = null;
@@ -161,6 +190,11 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
         if (kept === null) await note.delete(noteKey(PREVIOUS_ENTRY));
         else await note.put(noteKey(PREVIOUS_ENTRY), new Response(kept));
         previous = Promise.resolve(kept);
+        if (await scope.caches.has(used)) {
+          const files = await scope.caches.open(used);
+          const gone = (await files.keys()).filter(({ url }) => !whenUsed.has(url));
+          await Promise.all(gone.map((request) => files.delete(request)));
+        }
         await scope.claimClients();
       })(),
     );
@@ -181,6 +215,10 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
       request.mode === "navigate" &&
       (url.pathname === scopePath || url.pathname === `${scopePath}index.html`);
     const key = isPage ? pageUrl : `${url.origin}${url.pathname}${url.search}`;
+    if (whenUsed.has(key)) {
+      event.respondWith(fromUsed(key, event));
+      return;
+    }
     event.respondWith(
       (async () => {
         const own = await (await scope.caches.open(current)).match(key);
