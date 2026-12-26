@@ -79,7 +79,7 @@ export function drawShape(
   };
   kind.outline(out, geometryOf(kind, model, box));
   const filled = fillsOf(kind, model.params) && model.fill !== null;
-  const stroked = model.stroke !== null && model.strokeWidth > 0;
+  const stroked = model.stroke !== null && model.strokeWidth > 0 && kind.solid !== true;
   const ends = strokeEndsOf(kind, model.params);
   ctx.withOpacity(model.opacity, () => {
     if (filled) ctx.fill(body, model.fill!, { x: 0, y: 0, w: box.w, h: box.h });

@@ -373,10 +373,12 @@ function boxFor(
   if (size === undefined) return undefined;
   const { w, h } = size;
   const at = r.localPosition(id);
+  // Next to nothing beside the other side, by rounding, is nothing.
+  const flat = (a: number, b: number) => a <= b * 1e-9;
   let next: number;
   if (to.drawing === "line" && !isCourse(to)) next = 0;
-  else if (h === 0) next = w;
-  else if (w === 0) return { x: at.x - h / 2, y: at.y, w: h, h };
+  else if (flat(h, w)) next = w;
+  else if (flat(w, h)) return { x: at.x - h / 2, y: at.y, w: h, h };
   else return undefined;
   if (next === h) return undefined;
   return { x: at.x, y: at.y + (h - next) / 2, w, h: next };

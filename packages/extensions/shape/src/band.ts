@@ -324,12 +324,10 @@ export type Band =
 
 /** A piece of the band between two places on the course, or round a corner of it. */
 interface Slice {
-  /** The course from the one to the other; one point for a corner. */
-  readonly course: readonly NodePoint[];
-  /** The middle of it. */
+  /** The course's own point in the middle of it. */
   readonly middle: NodeXY;
-  /** What is on each side of it; the inside of a corner has nothing. */
-  readonly sides: readonly Piece[];
+  /** Its two sides, the right one first; for a corner, only the outside. */
+  readonly sides: readonly [Piece] | readonly [Piece, Piece];
 }
 
 /** 1: the right side (as seen on screen, y down); -1: the left. */
@@ -439,9 +437,6 @@ export function band(
       });
     });
     slices.push({
-      course: sidePoints([
-        { ...right[right.length - 1]!, curve: part(segment.curve, a.t, b.t) },
-      ]),
       middle: inner[1]!.rib,
       sides: [right[right.length - 1]!, left[left.length - 1]!],
     });
@@ -459,10 +454,6 @@ export function band(
       right.push({ curve: straight(sides[0], sides[1]), ...flat });
       left.push({ curve: straight(sides[2], sides[3]), ...flat });
       slices.push({
-        course: [
-          { x: a.rib.x, y: a.rib.y },
-          { x: b.rib.x, y: b.rib.y },
-        ],
         middle: { x: (a.rib.x + b.rib.x) / 2, y: (a.rib.y + b.rib.y) / 2 },
         sides: [right[right.length - 1]!, left[left.length - 1]!],
       });
@@ -533,19 +524,40 @@ function covers(
   );
 }
 
-/** A slice as areas: what is on each side of the course, in two where the side runs backwards. */
-function partsOf({ course, sides }: Slice): NodePoint[][] {
-  const back = reversed(course);
-  return sides.flatMap((piece) => {
-    const side = sidePoints([piece]);
-    if (!piece.back) return [[...side, ...back]];
-    const at = ({ x, y }: NodeXY): NodePoint => ({ x, y });
-    const [a, b] = [at(side[0]!), at(side[side.length - 1]!)];
+/**
+ * A slice as areas that cover it. None meets another along the course itself,
+ * where a thin line might show between them.
+ */
+function partsOf({ middle, sides }: Slice): NodePoint[][] {
+  const [first, second] = sides;
+  if (second === undefined) {
+    // Round a corner: from a point inside the turn, which both legs cover.
+    const [a, , , b] = first.curve;
+    const inside = {
+      x: middle.x - ((a.x + b.x) / 2 - middle.x) / 2,
+      y: middle.y - ((a.y + b.y) / 2 - middle.y) / 2,
+    };
+    return [[...sidePoints([first]), inside]];
+  }
+  const right = sidePoints([first]);
+  const left = sidePoints([second]);
+  if (!first.back && !second.back) return [[...left, ...reversed(right)]];
+  // The slice's two ends cross where the inner side runs backwards: what is
+  // outside the crossing, and what is inside it.
+  const [r0, r1] = [first.curve[0], first.curve[3]];
+  const [l0, l1] = [second.curve[0], second.curve[3]];
+  const hit = chordsCross(l0, r0, l1, r1);
+  const at = ({ x, y }: NodeXY): NodePoint => ({ x, y });
+  if (hit === null)
     return [
-      [...course, b],
-      [at(course[0]!), b, a],
+      [...left, at(r1)],
+      [at(l0), ...right],
     ];
-  });
+  const x = { x: l0.x + (r0.x - l0.x) * hit.u, y: l0.y + (r0.y - l0.y) * hit.u };
+  return [
+    [...left, x],
+    [...right, x],
+  ];
 }
 
 /** One run of points after another; two that meet become one point. */
@@ -682,11 +694,7 @@ function corner(
       back: false,
       turn: step,
     });
-    slices.push({
-      course: [{ x: b.x, y: b.y }],
-      middle: b,
-      sides: [round[round.length - 1]!],
-    });
+    slices.push({ middle: b, sides: [round[round.length - 1]!] });
   }
   const inside: Side = outer === 1 ? -1 : 1;
   (inside === 1 ? right : left).push({

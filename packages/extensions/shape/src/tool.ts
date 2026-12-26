@@ -220,7 +220,9 @@ export function shapeTool(
         // The end of the drag, with the angle kept to steps when Shift is held.
         const c = Math.cos(drawn.rot ?? 0);
         const sn = Math.sin(drawn.rot ?? 0);
-        const to = { x: d.from.x + c * drawn.w, y: d.from.y + sn * drawn.w };
+        const to = shift
+          ? { x: d.from.x + c * drawn.w, y: d.from.y + sn * drawn.w }
+          : d.to;
         const over = [d.fromOver, d.toOver] as const;
         const fast = over.map((o) => (o === null ? null : { el: o.id, at: o.at })) as [
           Fastening | null,
