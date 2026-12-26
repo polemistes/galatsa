@@ -52,7 +52,7 @@ Nynorsk is there for about half as many places. What has no Norwegian name falls
 
 Natural Earth has none (0002). NASA's MODIS land cover (500 m, yearly, 17 classes) can be fetched without an account as coloured tiles from [GIBS](https://nasa-gibs.github.io/gibs-api-docs/) (measured: 852 tiles fetched). Data of the archive that publishes it is "public domain (CC0" with "no restrictions on reuse, sale, or redistribution" (source: [answer by the archive's staff](https://forum.earthdata.nasa.gov/viewtopic.php?t=5421)); NASA asks to be acknowledged ([GIBS](https://nasa-gibs.github.io/gibs-api-docs/)).
 
-Made into areas: classes 1–5 (forest) alone cover 15.5 % of the land and leave out much of what people call forest; with class 8 (woody savanna, trees over 30–60 % of the ground) 23.4 %. At a grid of 4 km the whole world is 298 kB; at 1 km the Caucasus view is 52 kB and looks right beside the relief. **Forest is thus a vector layer like the others**, with its colour, drawn sharp at every zoom. The towns of the same source are worse than Natural Earth's own layer and are not used.
+Made into areas: classes 1–5 (forest) alone cover 15.5 % of the land and leave out much of what people call forest; with class 8 ("Woody Savannas: tree cover 30-60%", [class table](https://developers.google.com/earth-engine/datasets/catalog/MODIS_061_MCD12Q1)) 23.4 %. At a grid of 4 km the whole world is 298 kB; at 1 km the Caucasus view is 52 kB and looks right beside the relief. **Forest is thus a vector layer like the others**, with its colour, drawn sharp at every zoom. The towns of the same source are worse than Natural Earth's own layer and are not used.
 
 [ESA WorldCover](https://registry.opendata.aws/esa-worldcover-vito/) (10 m, 2021) is finer and also open without an account, but CC BY 4.0: every map would have to carry a credit. It is the candidate if finer forest is wanted later.
 
@@ -77,7 +77,7 @@ For views of a few tens of kilometres, none of the sources above is enough. What
 | Source                                                                        | Gives                              | Terms                                                                                                                                                                                                   |
 | ----------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright)                      | Everything, finely                 | ODbL: credit on the map, and what is built on the data only under the same licence. A map's piece of the data inside a presentation is such data, so each presentation would carry the duty (judgement) |
-| [geoBoundaries](https://www.geoboundaries.org/)                               | Borders and provinces              | A licence per file, some ODbL (not opened; from a search)                                                                                                                                               |
+| [geoBoundaries](https://www.geoboundaries.org/api.html)                       | Borders and provinces              | "licenses compatible with CC-BY 4.0 or ODbL", set per file                                                                                                                                              |
 | [LSIB](https://catalog.data.gov/dataset/large-scale-international-boundaries) | Land borders, finely, updated 2025 | CC0; lines only, and "U.S. Government policy on international boundary alignment"                                                                                                                       |
 | ESA WorldCover                                                                | Forest, towns                      | CC BY 4.0                                                                                                                                                                                               |
 
@@ -99,3 +99,237 @@ Importing a GeoJSON file as areas on the map opens all of them to the users at l
 ### The choice
 
 **The first edition's maps are made of Natural Earth 1:10m, 1:50m and 1:110m, names from Wikidata, forest from MODIS and heights from ETOPO 2022.** All are free of conditions, so nothing follows a presentation the users share. The plan's proposal of Natural Earth alone would have left out forest and usable topography, which the users asked for by name.
+
+## 2. Where a map's data is
+
+**The map element carries its own piece of the data, as an asset** (a _cut_): the layers inside its view, already projected, in a compact file of its own. A presentation then opens anywhere without a network, the exported HTML file and the player need no map data and no projections, and the map looks the same to everyone.
+
+| Question                                        | Answer                                                                                                                                                                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The view changes                                | The editor makes a new cut from its own data. The old one is no longer referred to, so it is not in the next file saved ([0001](0001-document-model-and-file-format.md), section 8.3)                                                     |
+| The receiver has less data than the maker       | The map is shown as it is, and its colours, layers and names can be changed: every layer is in the cut, also those turned off. Changing the view makes a cut from what the receiver has; where that is coarser, the program says so first |
+| A later version of Galatsa has newer data       | Maps keep their cut. "Update the map data" (advanced) makes a new one, as an undo step                                                                                                                                                    |
+| Something deleted must not follow a shared file | What the users add is elements of their own, deleted as such. The cut holds only public data; a base name the user hides is still in it (section "Known limitations")                                                                     |
+
+**Size** (measured, deflated, all layers and everything of 1:10m): 106 kB for 1 000 km, 2.3 MB for all of Europe (0.74 MB without towns, roads and provinces). With height bands and forest the 1 000 km map is about 270 kB, and its relief picture 0.5 to 1.2 MB. That is the size of an ordinary photograph.
+
+### The cut's file
+
+Media type `application/vnd.galatsa.map-cut`. Bytes 0–3 are `GMC1`; the rest is raw deflate of: the header's length (32 bits, little endian), the header (JSON), and the arcs.
+
+- **Header:** `{v: 1, data, sources, projection, aspect, languages, layers}`. `data` names the data set (`"ne5.1.2-1"`); `sources` lists each source's name, licence and credit; `projection` is the view's projection, centre, turn, width and offset as the cut was made; `aspect` is height divided by width; `layers` maps a layer's name to a list of items `{id, kind: "area" | "line" | "point", arcs | at, rank, names, …}`. Points and arcs a reader does not know are left alone.
+- **Arcs** are shared between the areas and lines that meet in them, as in TopoJSON, so that neighbours never gape. Coordinates are whole numbers, 2²⁰ to the width of the map, delta-coded; after them one byte per point says how much the point matters (the logarithm of the area it spans, after Visvalingam). A drawer leaves out the points that matter less than a pixel at the zoom it draws at; two areas that share an arc then leave out the same ones.
+- **The reader is total,** and refuses a cut that unpacks to more than 64 MB (a trip wire: nine times the largest measured) or has indices out of range; the map then says that its data is missing.
+
+The browser's own `CompressionStream` and `DecompressionStream` do the packing ([`DecompressionStream`](https://developer.mozilla.org/en-US/docs/Web/API/DecompressionStream/DecompressionStream): "Baseline: Widely available", since May 2023), so the player needs no library.
+
+### Why not the others
+
+- **Pointing at shared data** that comes with the program: the HTML file has none, a newer version would silently change old maps, and a missing fine data set would leave a hole in someone's talk.
+- **Both** (a cut, and a reference to shared data): two truths about one picture.
+- **Longitudes and latitudes in the cut,** projected when drawn: the player would need the projections, and every frame or every opening would pay for them. What is laid on the map keeps its longitude and latitude (part 5).
+
+## 3. What is shown
+
+### Disputed areas
+
+- **Every disputed or breakaway area is an area of its own**, cut out of the countries around it, hatched and with a dashed border, whoever controls it. Nothing is silently given to one side, and nothing is hidden.
+- **The user decides per area** (click it, or a list in the panel): _disputed_ (the default), _an area of its own_, or _part of_ one of the countries that hold or claim it. That is a choice in the map, so everyone who sees it sees the same.
+- **The list is ours,** made from Natural Earth's by hand in the data package, each entry with a source: areas large enough to be seen, without leases, buffer zones and settled cases (Natural Earth is from 2022 and still has Nagorno-Karabakh as a breakaway area).
+- No choice of "point of view" by government: the files are uneven (part 1), and the choice per area does more.
+
+It is laid before the users as a question, with this as the proposal.
+
+### Projections
+
+d3-geo ([ISC](https://github.com/d3/d3-geo), 3.1.2, 2026-11-03) does the projecting, in the editor only, loaded with the first map. It cuts at the antimeridian, clips and resamples curves ([d3-geo](https://d3js.org/d3-geo)), which is the part that is easy to get wrong in code of our own.
+
+| Name in the data | Projection                                        | Chosen by itself for                |
+| ---------------- | ------------------------------------------------- | ----------------------------------- |
+| `equal-area`     | Lambert azimuthal equal-area, centred on the view | Everything up to about a hemisphere |
+| `world`          | Equal Earth                                       | Views wider than that               |
+| `conformal`      | Lambert conformal conic                           | –                                   |
+| `mercator`       | Mercator                                          | –                                   |
+| `globe`          | Orthographic, the globe seen from space           | –                                   |
+
+**Two are enough for the automatic choice**, because the first is centred on what is shown: shapes are true near the middle, north is up there, areas are right, and the date line and the poles are places like any other (Fiji, the Bering Strait, Antarctica). It is also the projection of the EU's own statistical maps ([EPSG:3035](https://epsg.io/3035)). The others are in advanced mode.
+
+### Names
+
+- **The language belongs to the map**, not to the program: Bokmål, Nynorsk, English, or the local name; the other languages of Natural Earth in advanced mode. A new map takes the user's language. The cut carries the four first and the one chosen.
+- **Placed the same in every browser** ([0032](0032-same-text-everywhere.md)): each name is one line anchored at its start, middle or end, as a chart's ([0050](0050-charts.md)), and which names give way is decided from a table of the letters' widths in the font, made when the program is built, never from a width the browser measures. Biggest first; a name tries eight places round its point, and is left out if none is free.
+- **Which names are shown follows from the map, not from the zoom.** Flying into a map makes its lines finer, never more crowded: the audience must see what the presenter chose.
+
+## 4. The map element
+
+Type `galatsa.map/map`, layout version 1. A missing key means its default; a value of the wrong form reads as the default and is reported; unknown keys, layers and properties are kept.
+
+| Key        | Value                                                                                                                                                                                                                                                                                                                                                                                        | Default                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `view`     | `{id, projection, auto, center: [lon, lat], turn, parallels, width, offset: [x, y]}`, one value. `id` is random and new at every change; `auto`: the program chooses projection and centre; `turn` in degrees; `parallels` for `conformal`; `width` is the box's width and `offset` the way from the projection's centre to the box's, both in units of the globe's radius in the projection | The world                    |
+| `cut`      | `{asset, for}`: the cut's asset id and the `view.id` it was made for                                                                                                                                                                                                                                                                                                                         | null: no data yet            |
+| `relief`   | `{asset, for}`: shaded relief as a picture that covers the box, black and white with transparency                                                                                                                                                                                                                                                                                            | null                         |
+| `heights`  | `{asset, for}`: height bands, a cut with one layer                                                                                                                                                                                                                                                                                                                                           | null                         |
+| `theme`    | Name of a colour set. The colours of a set never change once released; a new look gets a new name                                                                                                                                                                                                                                                                                            | `"atlas"`                    |
+| `layers`   | Shared map of flat keys `"<layer>/<property>"`, one value each (below)                                                                                                                                                                                                                                                                                                                       | The theme's                  |
+| `areas`    | Shared map: area id → `{fill}`; a colour, a gradient or a pattern                                                                                                                                                                                                                                                                                                                            | The theme's                  |
+| `disputed` | Shared map: area id → `"marked"`, `"own"` or `"of:<country id>"`                                                                                                                                                                                                                                                                                                                             | `"marked"`                   |
+| `names`    | Shared map of flat keys `"<id>/hide"` (true), `"<id>/move"` (`[dx, dy]` in units of the name's size), `"<id>/text"` (the user's own spelling)                                                                                                                                                                                                                                                | Shown, placed by the program |
+| `language` | `"nb"`, `"nn"`, `"en"`, `"local"` or another code of the data                                                                                                                                                                                                                                                                                                                                | `"en"`                       |
+
+**Layers and their properties:**
+
+| Layer                                                                                               | Properties                                                                                          |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `sea`, `land`                                                                                       | `fill`; `land/by`: `"one"` or `"country"` (each country its colour from the theme)                  |
+| `forest`, `urban`, `ice`, `lakes`                                                                   | `on`, `fill`                                                                                        |
+| `rivers`, `roads`, `ferries`, `rail`, `provinces`, `borders`, `coast`                               | `on`, `color`, `width`, `dash`; `rivers`, `roads` and `rail` also `rank` (how minor ones are shown) |
+| `disputed`                                                                                          | `color`, `dash`                                                                                     |
+| `relief`, `heights`                                                                                 | `on`, `strength` (0 to 1)                                                                           |
+| `places`                                                                                            | `on`, `rank`, `capitals`, `size`                                                                    |
+| `countryNames`, `provinceNames`, `seaNames`, `regionNames`, `riverNames`, `lakeNames`, `placeNames` | `on`, `size`, `color`                                                                               |
+| `grid`, `scale`, `credit`                                                                           | `on`, `color`                                                                                       |
+
+**Ids** are given by the data package and never reused or changed when the data is renewed: `c:` countries, `d:` disputed areas, `s:` provinces, `p:` places, and so on. Colours may follow the palette ([0059](0059-palette-colours-and-patterns.md)).
+
+**Two users at once.** Colours, layers, single areas and names merge entry by entry. The view is one value: the last writer's whole view holds, never half of each. The cut, the relief and the height bands say which view they are for: a reader draws the cut by the projection written in it, so a map is never torn, and leaves out relief and heights that are not for the same view as the cut.
+
+### Derived assets are written after the command, outside undo
+
+Commands are synchronous; making a cut takes 0.1 s for 1 000 km and 1.2 s for Europe (measured), the relief 0.3 s. So `cut`, `relief` and `heights` are written as the stored line breaking is when fonts arrive late ([0023](0023-text-styles.md), [0032](0032-same-text-everywhere.md)): by the editor, on the machine where the user's command or undo changed the view, once they are made, and not as an undo step. They follow from the view, so undo of a view brings the view back and the cut is made again, or taken from the session's memory. Opening, showing and receiving others' changes never writes. A save or an export waits for a cut being made; if it cannot be made, it says so and keeps the old one.
+
+## 5. What is laid on the map
+
+**A map is a frame with the map element as its background.** The frame exists already ([0014](0014-stacking-and-frames.md)), and so do backgrounds that the pointer passes over ([0021](0021-colours-and-the-canvas-background.md)). What the user puts on the map is ordinary elements in that frame. From this follows, without new code and already tested:
+
+- moving, copying, deleting, locking and stacking the map takes what is on it along, also when two users do different things at once (0001, sections 5.3 and 5.5);
+- every place, arrow and area can be shown one at a time ([0024](0024-one-at-a-time-overview-and-zoom.md)), linked, animated, found in the search and exported;
+- the frame clips at the map's edge, gives the map an outline or an ellipse for a shape, and can be a slide.
+
+Only a change of the view has to move what lies on the map. So each element on a map has a **pin**: an `ext` slot `galatsa.map.pin`, one JSON value:
+
+| Form                                                               | For                                                                                                      |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `{view, at: [lon, lat]}`                                           | An element as a whole; the point is its box's centre. It keeps its size and turn                         |
+| `{view, ends: [[lon, lat], [lon, lat]]}`                           | A line or an arrow                                                                                       |
+| `{view, runs: [[[lon, lat, inLon, inLat, outLon, outLat], …], …]}` | A free shape, one entry per point of its `nodes` ([0053](0053-free-shapes.md)); the handles are optional |
+| `{off: true}`                                                      | The user has loosened it from the map (a title, a legend)                                                |
+
+The pin is the truth about where on Earth something is; the element's place is worked out from it and stored, as a fastened line's is ([0063](0063-lines-fastened-to-elements.md)). `view` is the `id` of the view the place was worked out for. The map is found from the frame: the backmost map in the nearest frame around the element that has one, so a pin needs no reference and a copy needs no remapping.
+
+After each command, in the same undo step (`AfterCommand`):
+
+1. If the frame's size is no longer the map's, the map takes it, and the view widens or narrows with it: **a side handle shows more or less of the world**, and what is on the map stays put. The corner handles already scale a frame with everything in it, so **a corner makes the whole map larger**.
+2. If the view changed, everything pinned is moved to its longitude and latitude, and free shapes and lines are drawn anew point by point.
+3. If an element in the frame was added, moved or reshaped, its pin is written from its place. Taken out of the frame, it loses the pin.
+4. A pin whose `view` is not the map's was left behind by a merge of two users' work: the element is put where its pin says.
+
+**A point that cannot be shown** in the new view (the far side of the globe) is put just outside the frame, which clips it; its pin is unchanged, so it comes back with the view.
+
+**A place** (`galatsa.map/place`, layout version 1) is a new element type: a symbol with a name. Its box is the symbol, so the pin's point is always the box's centre; the name is drawn beside it.
+
+| Key                | Value                                                                                                                                                    | Default                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `symbol`           | Name of a built-in symbol; one not known is drawn as a dot                                                                                               | `"dot"`                 |
+| `image`            | Asset id of a symbol of the user's own, or null                                                                                                          | null                    |
+| `color`, `outline` | Colours, or null                                                                                                                                         | The theme's dark, white |
+| `text`             | Shared rich text, the name                                                                                                                               | Empty                   |
+| `side`             | Where the name stands: `"e"`, `"ne"`, `"n"`, … or `"none"`                                                                                               | `"e"`                   |
+| `move`             | `[dx, dy]` from there, in units of the text's size                                                                                                       | `[0, 0]`                |
+| `style`, `scale`   | Text style and scale, as a text box's                                                                                                                    | Body text, 1            |
+| `layout`           | The stored line breaking (0032)                                                                                                                          | –                       |
+| `hold`             | null, or the symbol's height as a part of the height of the picture shown: the symbol then never grows past that on the screen, however far one zooms in | null                    |
+
+`hold` is measured against the height of the view, not in pixels, so that a 4K export looks as the screen does; and the element's box is the largest it gets, so culling and hits need not know the zoom.
+
+**Areas and lines** are ordinary shapes with pins; there is no element type for them. An area made from the data ("an area of Georgia") is a free shape with the points of the cut.
+
+### Why not the others
+
+- **Features inside the map element** (the provisional layout of 0001, section 3.4): selection, text, stacking, one at a time, links and undo for things inside an element would all have to be built again.
+- **Siblings on the canvas, moved by the map** as fastened lines are: copying the map would leave its places behind, and moving it while another user adds a place would leave that one in the sea.
+- **A group:** its bounds are its members', it does not clip, and a click takes all of it.
+- **The map as the frame's own fill** (data on the frame): one record less, but every place that draws, reads, exports and shows properties of elements would need a second path for frames.
+
+## 6. Drawing
+
+The renderer maps every point of every path in JavaScript each frame (`packages/renderer/src/path.ts`). Measured with the real renderer and a prototype element, 1 280 × 720, headless, without a graphics card, `render()` median / 95th percentile in ms; the targets of [0004](0004-rendering-engine.md) are 16.7 (Chromium) and 33 (Firefox):
+
+| Map                                                     | Chromium 158 | Firefox 159  |
+| ------------------------------------------------------- | ------------ | ------------ |
+| Europe, every point drawn                               | about 300    | 83 / 91      |
+| Europe: land, ice, water, borders, disputed areas       | 5.4 / 6.9    | 12 / 14      |
+| … and towns and roads                                   | 12.5 / 17.4  | 20 / 26      |
+| … and provinces                                         | 12.2 / 14.2  | 35 / 41      |
+| 1 000 km, every layer                                   | 2.4 / 3.1    | 12 / 16      |
+| 1 000 km at 1 920 × 1 080, with height bands and forest | 3.4 / 3.8    | not measured |
+
+So **the targets hold without a new cache in the renderer**, if the element:
+
+- leaves out points that matter less than a pixel, with the thinned arcs kept per doubling of the zoom;
+- skips what is outside the view, and rings smaller than two pixels;
+- **fills small areas in batches of about 50 per path**: Chromium took 25 ms for 4 000 towns in one path and 2 ms in batches;
+- turns provinces and minor roads on only where the map's scale has room for them (Natural Earth's `min_zoom`): all of them over the whole of Europe is past the target in Firefox.
+
+While the view is being chosen, the editor projects the 1:110m data every frame (4–5 ms) and the 1:50m when the map rests (47–63 ms; both in Node).
+
+**The interface grows by** (all additive):
+
+- `DrawContext.view`: the part of the element's box that is on the screen, in its own units. For culling, and for `hold`.
+- `DrawContext.decoded(asset, decoder)`: an asset's bytes, decoded once and kept within the renderer's budget, or "loading" or "missing". Pictures, PDF, SVG and thumbnails wait for it as they wait for images.
+- `AfterCommand` gets the elements whose data or `ext` changed, beside those that moved.
+- Derived assets: work an extension does after a command, outside undo (part 4).
+- The properties of a frame's background map are shown with the frame's, since the map itself is passed over by the pointer.
+
+**The HTML export carries only images, fonts and media today** ([0035](0035-html-export.md)); the page's data gets a list of other assets, and the player reads them.
+
+## 7. Packing
+
+| Edition                        | Comes with it                                                                                           | More                                                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| App (Windows, macOS, portable) | Everything in part 1, heights at 60 arc-seconds                                                         | Heights at 15 arc-seconds, fetched when the user asks                                                              |
+| Linux packages                 | 1:110m and 1:50m in the main package; the rest in `galatsa-map-data`, which the main package recommends | The same                                                                                                           |
+| Web edition                    | 1:110m and 1:50m, kept for use without a network from the first visit (about 1 MB)                      | The rest is fetched from the program's own site when a map needs it, and kept; "Keep all map data on this machine" |
+
+The vector data is one file per layer and level, not tiles: with a filter on the bounding box a cut is fast enough (part 4). Heights are in tiles.
+
+Where the fine heights would be fetched from is not decided: GitHub Pages holds [at most 1 GB per site](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits), with a soft limit of 100 GB of traffic a month. Putting data packages out is publishing, which needs the user's yes.
+
+## What others do
+
+| Tool                                                                                                                               | Easy there                                                                                                                                                                                                             | For us                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [Datawrapper's locator maps](https://www.datawrapper.de/academy/how-to-create-a-locator-map)                                       | Three steps: markers, design, notes. "Markers stay fixed to their map positions" when the view changes; [highlighted regions](https://www.datawrapper.de/blog/locatormap-highlight-regions) lie under rivers and names | The same behaviour of pins; areas made from the data go under the names |
+| [MapChart](https://www.mapchart.net/about.html)                                                                                    | A colour, then a click on each country. The map is CC BY-SA and carries the site's name                                                                                                                                | Click and colour; no conditions on the result                           |
+| [ArcGIS StoryMaps' express maps](https://fwp-gis.mt.gov/arcgis/help/en/storymaps/author-and-share/add-maps.htm)                    | Points, lines, areas, arrows and text with leader lines in one toolbar. "Can't be exported" or used outside its story                                                                                                  | The same few tools; the map is the users' own                           |
+| [Map charts in Excel](https://support.microsoft.com/en-us/office/create-a-map-chart-in-excel-f2cfed55-d622-42cd-8ec9-ec8a358b593b) | A table becomes a map. "Requires an online connection (to connect to the Bing Map service)"                                                                                                                            | Never need a service                                                    |
+
+## User behaviour (Claude's choices)
+
+1. Disputed areas are hatched by default, and decided area by area.
+2. Side handles show more of the world, corner handles make the map larger.
+3. What is put on a map is fastened to it; "Loosen from the map" for titles and legends.
+4. The program chooses projection; the user need not know the word.
+5. Zooming in shows finer lines, never more names.
+6. A map keeps the data it was made with until the user updates it.
+7. The names' language is the map's.
+
+## Known limitations
+
+- Natural Earth's borders are from 2022, and its towns from 2002–2003 (0002).
+- Views under about 200 km are angular, and there is no finer source yet.
+- A base name that is hidden, and layers that are off, are still in the cut in a shared file. They are public data; what the users write themselves is not in the cut.
+- After two users' changes are merged, something on the map can stand where the old view had it, until the next command that touches the map (as for fastened lines, 0063).
+- While a new cut is made after a side handle is let go, the new part of the map is empty for a moment.
+
+## How it was measured
+
+Throwaway code, not in the repository. On one laptop (Linux, Node 26, Chromium 158, Firefox 159, headless), 2026-12-26, so that it can be done again:
+
+- **Data:** the GeoJSON files of `natural-earth-vector` at tag `v5.1.2`. Sizes: coordinates rounded to 10⁷ (1:10m), 10⁶ (1:50m) and 10⁵ (1:110m) steps round the globe, made into shared arcs with topojson-server 3.0.1, delta-coded in zigzag varints, raw deflate at level 9.
+- **Cuts:** each layer through d3-geo 3.1.2 (conic conformal, `clipExtent` at the box, `precision` 0.0004 of the width), rounded to 2²⁰ of the width, topojson-server, then `presimplify` of topojson-simplify 3.0.3 for the points' weights. Views: Europe 4 600 km about 15° E 54° N, the Caucasus 1 000 km about 44° E 41.8° N, Svinesund 40 km about 11.3° E 59.05° N. Times are of the second run, features outside the view's bounding box left out first.
+- **Drawing:** an element type in the bench's way over the real `CanvasRenderer`, 150 frames per movement (whole map, zoom 1 to 30 times, pans at 4 and 16 times), the first five left out.
+- **Names:** `wbgetentities` with `languages=nb|nn|no|mul|en`, 50 ids at a time.
+- **Forest:** GIBS layer `MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual`, 2022, tile matrix `500m`, level 5 for the world and 7 for the Caucasus; averaged two by two, smoothed twice (1-2-1), contoured at one half with d3-contour 4.0.3.
+- **Relief:** `ETOPO_2022_v1_60s_N90W180_surface.tif` and the 15-second tile `N45E030`, bilinear, Horn's slope, light from the north-west at 45°, heights times 3 or 4.
+- **Viewpoints:** point in polygon for 19 places in the standard file and 17 of the country files.
