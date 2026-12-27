@@ -102,7 +102,7 @@ jobs:
           /guides.spec.ts /recovery.spec.ts /language.spec.ts /shell.spec.ts
           /path-editing.spec.ts /routes.spec.ts /presentation.spec.ts /frame-styles.spec.ts
           /text-edit-more.spec.ts /guide.spec.ts /text-engines.spec.ts /standalone-player.spec.ts /export.spec.ts /library.spec.ts /export-images.spec.ts /export-html.spec.ts /export-pdf.spec.ts /file-size.spec.ts
-          /map-insert.spec.ts /map-style.spec.ts /map-terrain.spec.ts /map-heights.spec.ts /map-details.spec.ts /map-borders.spec.ts /map-names.spec.ts /map-places.spec.ts /map-areas.spec.ts /map-lines.spec.ts /map-files.spec.ts /map-symbols.spec.ts /map-visual.spec.ts
+          /map-insert.spec.ts /map-style.spec.ts /map-terrain.spec.ts /map-heights.spec.ts /map-details.spec.ts /map-borders.spec.ts /map-names.spec.ts /map-places.spec.ts /map-areas.spec.ts /map-lines.spec.ts /map-files.spec.ts /examples.spec.ts /map-symbols.spec.ts /map-visual.spec.ts
           /image-transparency.spec.ts /late-fonts.spec.ts
           --project=chromium --project=editor-firefox --project=editor-webkit
           --shard=${{ matrix.part }}/2

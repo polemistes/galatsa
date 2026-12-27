@@ -164,8 +164,8 @@ export default {
   "settings.maps.remove.detail":
     "Kartene i presentasjonene dine blir som de er. Dataene hentes på nytt når et kart trenger dem.",
   "settings.maps.network":
-    "Alle kom ikke med, for nettet svarte ikke. Galatsa fortsetter når det er tilbake.",
-  "settings.maps.room": "Alle kom ikke med, for nettleseren har ikke plass til mer.",
+    "Ikke alle ble hentet, for nettet svarte ikke. Galatsa fortsetter når det virker igjen.",
+  "settings.maps.room": "Ikke alle ble hentet, for nettleseren har ikke plass til mer.",
   "settings.fetched": "Hentet fra {name}",
   "settings.fetched.detail":
     "{size} MB som er hentet til kart, ligger på denne maskina, så det ikke må lastes ned igjen når du endrer kartene. Kartene i presentasjonene dine blir som de er om du fjerner det.",
@@ -360,7 +360,7 @@ export default {
   "guide.canvas.shapes":
     "Former: velg en form i verktøylinja, og dra på lerretet for å tegne den.",
   "guide.canvas.images":
-    "Bildefiler: trykk «Sett inn fra fil» i verktøylinja, dra fila inn på lerretet, eller lim inn med {paste}.",
+    "Bildefiler: velg «{fromFile}» i menyen «{insert}», dra fila inn på lerretet, eller lim inn med {paste}.",
   "guide.canvas.frames":
     "Rammer holder innhold sammen. Velg Ramme ({tool}) og dra rundt det som skal være med. Du kan også høyreklikke på noe du har valgt, og velge «Lag ramme rundt».",
   "guide.canvas.undo": "Angre med {undo}, og gjør om med {redo}.",
@@ -452,6 +452,76 @@ export default {
     "Tegn for hånd med «{pen}» ({penKey}), «{highlighter}» ({highlighterKey}) og «{eraser}» ({eraserKey}). De ligger bak samme knapp i verktøylinja. Farge og bredde velger du i panelet «{panel}» til høyre. Viskelæret fjerner hele strøk.",
   "guide.drawing.pressure":
     "Med en penn på et tegnebrett blir streken tykkere når du trykker hardere. Da flytter en finger lerretet i stedet for å tegne.",
+  // Maps. {…} are buttons, choices and layers as the map's panel names them.
+  "guide.maps": "Kart",
+  "guide.maps.insert":
+    "Velg «{map}» i menyen «{insert}». Skriv et land, en by, et hav eller et fjell, og trykk {enter}. Kartet kommer midt på lerretet. Vil du bestemme plassen selv, dra først på lerretet der kartet skal være, finn stedet, og trykk «{done}».",
+  "guide.maps.view":
+    "Skal kartet vise noe annet, velg det og trykk «{changeView}» i panelet til høyre. Søk etter et sted, eller dra i kartet for å flytte det og rull for å zoome. Små steder finnes ikke i søket: søk etter noe i nærheten, og zoom inn. Trykk «{done}» til slutt. Det du har lagt på kartet, følger med til rett sted.",
+  "guide.maps.look":
+    "Under «{theme}» velger du mellom fire utseender. Under «{layers}» slår du av og på skog, elver, veier, grenser og annet, og endrer fargene. «{relief}» og «{heights}» viser fjellene.",
+  "guide.maps.colour":
+    "Klikk på et land i kartet, og velg en farge i panelet. Hold {shift} for å velge flere land. Krysser du av for «{byCountry}» under «{layers}», får alle landene farger.",
+  "guide.maps.disputed":
+    "Noen grenser er omstridt. Kartet følger dem FN anerkjenner, til du velger noe annet under «{borders}». Valget kommer fram når kartet viser et omstridt område. Klikk på området for å se hvem som styrer det og hvem som gjør krav på det, og for å endre bare det.",
+  "guide.maps.names":
+    "Klikk på et navn i kartet for å flytte det, skrive det om eller skjule det. Under «{names}» velger du hva som skal ha navn, hvor mange byer som vises, og språket.",
+  "guide.mapPlaces": "Steder og områder på kartet",
+  "guide.mapPlaces.place":
+    "Trykk «{addPlace}» i panelet til kartet. Søk etter en by, så havner den der den er. Eller klikk på kartet der stedet er, skriv navnet, og klikk utenfor når du er ferdig.",
+  "guide.mapPlaces.symbol":
+    "Et nytt sted får en prikk. I lista ved siden av søket velger du et annet symbol, for eksempel et slag, en festning eller en havn. Med «{file}» nederst i lista bruker du din egen bildefil. Du kan også bytte symbol etterpå, i egenskapspanelet.",
+  "guide.mapPlaces.size":
+    "Velg stedet og dra i håndtaket ved symbolet for å gjøre det større. Symboler og navn blir også større på skjermen når kameraet flyr nærmere. Vil du ikke det, velg stedet og kryss av for «{holds}» i egenskapspanelet i avansert modus.",
+  "guide.mapPlaces.territory":
+    "Klikk på et land i kartet, og hold {shift} og klikk på flere hvis du vil. Trykk «{makeArea}». Da får du ett område oppå kartet, uten grenser inni. Velg området for å gi det en farge eller for å bruke «{writeName}». Skal området lages av provinser, slå på «{provinces}» under «{layers}» i avansert modus først.",
+  "guide.mapPlaces.draw":
+    "Med «{drawArea}» tegner du et område selv. Klikk for hvert hjørne, og klikk på det første punktet når du er ferdig.",
+  "guide.mapPlaces.follow":
+    "Setter du to punkter på samme grense, kyst eller elv, følger streken linja mellom dem. Det gjelder linjene som vises på kartet, og på et kart med detaljer også de større veiene. {tab} gir en annen vei eller en rett strek. Hold {mod} for å sette et punkt fritt. Ta bort krysset ved «{follow}» over lerretet hvis du bare vil ha rette streker.",
+  "guide.campaign": "Et felttog på kartet, steg for steg",
+  "guide.campaign.map":
+    "Sett inn kartet, og velg et utsnitt med plass til alt som skal skje. Slå av veier, byer og dagens grenser hvis de forstyrrer.",
+  "guide.campaign.battles":
+    "Sett inn stedene med «{addPlace}», med symbolet «{battle}» der det var slag. Trykk {enter} etter navnet for å skrive datoen på linja under.",
+  "guide.campaign.arrows":
+    "Tegn bevegelsene med «{sweep}» ({tool}): dra fra ett sted til et annet. Pila fester seg til stedene, og følger med når du flytter dem. Dra i håndtaket midt på pila for å bøye den. Ligger pila over symbolet, klikk på navnet for å velge stedet.",
+  "guide.campaign.front":
+    "En front tegner du med «{front}» ({tool}) i avansert modus. Klikk der den gikk, for eksempel langs ei grense eller ei elv, og trykk {enter} til slutt.",
+  "guide.campaign.area":
+    "Vis hvem som hadde hva, med områder: «{makeArea}» eller «{drawArea}».",
+  "guide.campaign.slide":
+    "Velg kartet, og trykk «{addToPath}» på verktøylinja over det. Nå er kartet et bilde i stien.",
+  "guide.campaign.steps":
+    "Klikk på det som skal komme fram først, hold {shift}, og klikk på resten i tur og orden. Trykk «{oneAtATime}» på verktøylinja over det du har valgt. Når du presenterer, kommer det fram én ting for hvert trykk på «neste». Rekkefølgen står under bildet i stipanelet, og der kan du dra tingene opp og ned.",
+  "guide.campaign.closer":
+    "Skal kameraet gå nærmere et sted på kartet, zoom inn dit og trykk «{fromView}» nederst i stipanelet.",
+  "guide.mapData": "Kartfiler, detaljer og kilder",
+  "guide.mapData.files":
+    "Gamle grenser følger ikke med Galatsa, men du kan hente dem i en kartfil. Dra fila inn på kartet, eller velg «{fromFile}» i menyen «{insert}». Velg år og hva som skal være med, og trykk «{insertButton}». Grensene blir områder, som du kan gi andre farger og bruke «{oneAtATime}» på.",
+  "guide.mapData.where":
+    "{cliopatria} har stater og riker fra 3400 f.Kr. til 2024 i én fil. {basemaps} har én fil for hvert av mange årstall, for eksempel «world_1914.geojson». Klikk på fila på nettsiden, og trykk på knappen «Download raw file». Du trenger ikke pakke ut en zip-fil. Gamle grenser er usikre, så sammenlign med andre kilder.",
+  "guide.mapData.terms":
+    "Les vilkårene der du henter fila. Skriv hvem som har laget den, i feltet «{credit}» når du setter den inn, så står det på kartet. Cliopatria krever det. For historical-basemaps er det uklart hva vilkårene betyr for kart du viser fram.",
+  "guide.mapData.tracks":
+    "Du kan også sette inn en tur fra en turklokke (GPX), steder og linjer fra Google Earth (KML eller KMZ), og en Shapefile i en zip-fil. Sier Galatsa at stedene ikke er oppgitt i grader, er fila ofte i UTM. Da må den lagres på nytt i et kartprogram, med lengdegrader og breddegrader (WGS 84).",
+  "guide.mapData.details":
+    "Viser kartet en by, et dalføre eller et annet område på mindre enn omtrent 290 km, kan du trykke «{details}» i panelet til kartet. Kryss av for det du vil ha: veier, vann, skog, byområder og stedsnavn fra OpenStreetMap, og finere høyder, så fjellene blir skarpe. Trykk «{start}».",
+  "guide.mapData.heights":
+    "Viser kartet et større område, heter knappen «{fetch}». Du får bruk for den når kartet viser mindre enn omtrent 400 km, for da blir fjellene uskarpe.",
+  "guide.mapData.fetched":
+    "Ingenting blir hentet før du trykker «{start}». Detaljene kommer fra tjenesten OpenFreeMap og høydene fra Mapterhorn. De får se hvilket område kartet viser, og nettadressen til maskina. Etterpå er alt en del av kartet, så de som ser presentasjonen, trenger ikke nett. Får kartet et nytt utsnitt, åpner du «{again}» i panelet og henter på nytt.",
+  "guide.mapData.borders":
+    "Du velger grenser og farger land på et kart med detaljer som på andre kart. Grensene er fra OpenStreetMap, i omstridte områder slik de sto der 1. november 2026. Har vi ikke nøyaktige nok linjer for et område, står det i panelet. «{makeArea}» gir deg bare den delen av landet som er med på kartet.",
+  "guide.mapData.notes":
+    "Slå på «{scale}» og «{credit}» under «{layers}» for å få dem i et hjørne av kartet. Har du hentet detaljer eller finere høyder, kommer kilden på kartet av seg selv. La den stå der når andre ser kartet: lisensen til OpenStreetMap krever det.",
+  "guide.mapData.data":
+    "Grenser, byer og veier er fra {naturalEarth}, slik de var våren 2022. Alle kan bruke dataene fritt. De andre kildene står i «{about}» under {settings}.",
+  "guide.mapData.offline":
+    "Kart du har laget, trenger aldri nett. Du kan også lage kart uten nett. Bruker du Galatsa i nettleseren, blir de fineste kartdataene hentet første gang et kart trenger dem. Vil du ha alle klare på forhånd, velg «{keep}» under {settings}.",
+  // An example, under the part of the guide it belongs to: a picture, this and a button.
+  "guide.example":
+    "{title}. {about} Eksempelet åpnes som en egen presentasjon. Den du har åpen nå, blir liggende i Mine presentasjoner.",
   "guide.text": "Tekst, skrifter og farger",
   "guide.text.styles":
     "Tekststiler: velg en tekst og trykk «{editStyle}» i egenskapspanelet. Da åpnes «{panel}». Endrer du en stil der, endres alle tekster som bruker den.",
@@ -486,7 +556,7 @@ export default {
     "I avansert modus viser «{textSizes}» under «{more}» i stipanelet om titler og andre tekster har ulik størrelse i ulike bilder. «{equalize}» gjør dem like.",
   "guide.media": "Video og lyd",
   "guide.media.insert":
-    "Sett inn en video eller en lydfil slik du setter inn en bildefil: med «{insertFile}», ved å dra fila inn på lerretet, eller ved å lime den inn.",
+    "Sett inn en video eller en lydfil slik du setter inn en bildefil: med «{fromFile}» i menyen «{insert}», ved å dra fila inn på lerretet, eller ved å lime den inn.",
   "guide.media.formats":
     "MP4-video med H.264 kan spilles nesten overalt. Kan ikke denne maskina spille fila, sier Galatsa fra.",
   "guide.media.play":
@@ -603,6 +673,12 @@ export default {
   "export.zipTooLarge":
     "Filene er til sammen for store for en ZIP-fil (høyst 4 GB). Eksporter færre eller mindre bildefiler.",
   "search.exporter": "Eksport",
+  // Finished presentations that come with the program (docs/adr/0091).
+  "examples.heading": "Eksempler",
+  "examples.open": "Åpne eksempelet",
+  "examples.openNamed": "Åpne «{name}»",
+  "examples.absent":
+    "Eksempelet kunne ikke hentes. Første gang det åpnes i nettleseren, må du være på nett.",
   "library.open": "Mine presentasjoner",
   "library.heading": "Mine presentasjoner",
   "library.new": "Ny presentasjon",

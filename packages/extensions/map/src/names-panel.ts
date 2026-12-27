@@ -76,10 +76,14 @@ export function namesPanelState(
   const parts = services.parts.get();
   const itemOf = (id: string): CutItem | undefined =>
     cut.layers.get(LAYER_OF[id[0]!] ?? "")?.find((item) => item.id === id);
-  const picked = namesIn(parts?.id === ids[0] ? (parts?.parts ?? []) : []).map((id) => {
-    const known = nameIn(itemOf(id)?.names, cut.languages, model.language);
+  const ofMap = namesIn(parts?.id === ids[0] ? (parts?.parts ?? []) : []);
+  const picked = ofMap.flatMap((id): PickedName[] => {
+    const item = itemOf(id);
+    // Picked before the map was given other data or another area, where it is not.
+    if (item === undefined) return [];
+    const known = nameIn(item.names, cut.languages, model.language);
     const choice = model.names.get(id);
-    return { part: namePart(id), text: choice?.text ?? known, known, choice };
+    return [{ part: namePart(id), text: choice?.text ?? known, known, choice }];
   });
   const byLayer = new Map<NameLayer, { part: string; text: string }[]>();
   for (const { id, layer, text } of names) {

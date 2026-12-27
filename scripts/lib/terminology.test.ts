@@ -81,7 +81,7 @@ const IMAGE_EN = words(["image", "images"]);
  * "utklippstavla"), so their en-ending is wrong:
  */
 const A_NOUNS_WITH_EN =
-  /(?<!\p{L})\p{L}*(?:filen|mappen|listen|klokken|rammen|linjen|tiden|pilen|maskinen|lenken|cellen|utklippstavlen)(?!\p{L})/giu;
+  /(?<!\p{L})\p{L}*(?:filen|mappen|listen|klokken|rammen|linjen|tiden|pilen|maskinen|lenken|cellen|utklippstavlen|grensen|jorden|elven)(?!\p{L})/giu;
 /**
  * and these take the en-ending, where the a-ending reads as unusual: "formen",
  * "skriften" and every noun in -ing ("lagringen"), so their a-ending is

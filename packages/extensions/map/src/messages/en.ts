@@ -27,7 +27,7 @@ export default {
   "terrain.blurred":
     "The mountains are blurred when the map shows less than 400 km. Choose “Get finer heights” at the top to make them sharp.",
   "terrain.blurred.small":
-    "The mountains are blurred when the map shows so little of the globe. The button for details at the top gets finer heights too.",
+    "The mountains are blurred when the map shows so little of the globe. You can get finer heights with the button for details at the top.",
   "panel.blurred": `The mountains are blurred when the map shows less than 400 km. You can get finer heights once the ${AREA} is chosen.`,
   "terrain.coarser": "The mountains are drawn from coarser heights. {why}",
   "heights.fetch": "Get finer heights …",
@@ -37,7 +37,7 @@ export default {
   "heights.off":
     "The map shows neither shaded relief nor height colours. Turn one of them on in the list of layers to get finer heights.",
   "heights.wide":
-    "This map shows so much of the globe that finer heights would not be seen. They make the mountains sharper on maps that show less than about {kilometres, number} km.",
+    "This map shows so much of the Earth that you would not see a difference with finer heights. They make the mountains sharper on maps that show less than about {kilometres, number} km.",
   "heights.none": "{name} has no heights this close to the poles.",
   "heights.gone":
     "Finer heights have not been fetched for all that the map shows now, so the mountains are drawn from coarser ones.",
@@ -53,12 +53,12 @@ export default {
   "details.offer":
     "Roads, water, forest, built-up land and place names from OpenStreetMap. About {size} MB from {name} ({host}).",
   "details.kept":
-    "Roads, water, forest, built-up land and place names from OpenStreetMap. They have been fetched before and are on this computer.",
+    "Roads, water, forest, built-up land and place names from OpenStreetMap. They have been fetched before and are on this machine.",
   "heights.offer":
     "Finer heights, so that the mountains are sharp. About {size} MB from {name} ({host}).",
   "heights.kept":
-    "Finer heights, so that the mountains are sharp. They have been fetched before and are on this computer.",
-  "finer.sees": `{name} will see which ${AREA} the map shows, that it is Galatsa that asks, and your computer’s address on the network (the IP address). Nothing is fetched before you press “Get”.`,
+    "Finer heights, so that the mountains are sharp. They have been fetched before and are on this machine.",
+  "finer.sees": `{name} will see which ${AREA} the map shows, that it is Galatsa that asks, and the network address of this machine (the IP address). Nothing is fetched before you press “Get”.`,
   "finer.privacy": "What {name} keeps",
   "finer.after":
     "It becomes part of the map, so those who watch the presentation need no network. The source is written in a corner.",
@@ -84,11 +84,11 @@ export default {
     "Maps that show less than about {kilometres, number} km can have roads, streets and place names from OpenStreetMap too.",
   "details.none": "There are no details this close to the poles.",
   "details.disputed":
-    "It is disputed who {areas} belongs to. On a map with details the borders are as OpenStreetMap has them. There you cannot choose whose borders the map follows.",
+    "It is disputed who {areas} belongs to. On this map the borders are as OpenStreetMap has them, and you cannot choose others.",
   "details.disputed.notice":
-    "It is disputed who {areas} belongs to. On a map with details the borders are as OpenStreetMap has them.",
+    "It is disputed who {areas} belongs to. On this map the borders are as OpenStreetMap has them.",
   "details.areas":
-    "Maps with details have no countries and areas that can have a colour each. You can draw areas of your own on the map.",
+    "Countries and territories cannot have a colour each on this map. You can draw territories of your own on it.",
   "finer.problem.offline":
     "Nothing was fetched. Either you are offline, or {name} does not answer. An ad blocker can be in the way of {host} too. The map is as it was. What came is kept until you try again.",
   "finer.problem.busy":
@@ -113,7 +113,7 @@ export default {
     "The map is made of older map data than Galatsa has now. Your colours, borders and names stay as they are.",
   "update.coarse": "The map is made of coarse map data.",
   "update.coarser":
-    "The map has not been changed: the fine map data was not to be had. {why}",
+    "The map has not been changed: the fine map data could not be fetched. {why}",
   "change-view": `Change the ${AREA}`,
   "change-view.step": `change of ${AREA}`,
   "change-view.failed": `The ${AREA} could not be changed. The frame may be locked.`,
@@ -121,7 +121,7 @@ export default {
   // The map's own panel: countries and territories, colour sets, borders and layers.
   "areas.tool": "Colour countries",
   "areas.tool.description":
-    "Click countries and territories on the map and give them colours. With Shift you pick more, and a drag picks all it passes.",
+    "Click countries and territories on the map and give them colours. Hold Shift to choose more, or drag over them.",
   "areas.find": "Choose a country or territory on the map",
   "areas.find.none": "Choose a country or territory …",
   "areas.several": "{count, plural, one {# chosen} other {# chosen}}",
@@ -131,7 +131,7 @@ export default {
   "areas.lakes": "Lakes",
   "areas.hint": "Or click it on the map. Hold Shift to choose more.",
   "areas.hint.tool":
-    "Click countries and territories on the map, or drag over them. Escape when you are done.",
+    "Click countries and territories on the map, or drag over them. Esc when you are done.",
   "areas.palette": "Colour {number} of the palette",
   "areas.colour": "Colour",
   "areas.colour.step": "colour on the map",
@@ -260,7 +260,7 @@ export default {
   "symbols.notImage":
     "“{name}” cannot be used as a symbol. PNG, SVG, JPEG and WebP files can.",
   "symbols.busy": "Another file is being read. Choose this one again when it is done.",
-  "symbols.noSize": "“{name}” was not used: how large the image is, could not be found.",
+  "symbols.noSize": "“{name}” was not used: the size of the image could not be found.",
   "place.tool": "Place",
   "place.tool.description": "Click the map and type the name, or look up a town",
   "place.panel": "New place",
@@ -397,14 +397,14 @@ export default {
   "names.move.hint": "Drag the name to where it is to be, or use the arrow keys.",
   "names.hide": "Hide",
   "names.hide.step": "hiding of names",
-  "names.reset": "Back to the map's name and place",
+  "names.reset": "Back to the map’s name and place",
   "names.reset.step": "names as the map has them",
   "names.hidden": "{count, plural, one {# name is hidden.} other {# names are hidden.}}",
   "names.show": "Show all again",
   "names.towns": "How many towns",
   "names.size": "Size",
-  "names.capitals": "Capitals by themselves",
-  "names.symbols": "Size of the towns' symbols",
+  "names.capitals": "A symbol of their own for capitals",
+  "names.symbols": "Size of the towns’ symbols",
   "names.countries": "Countries",
   "names.seas": "Seas",
   "names.places": "Towns",
@@ -418,7 +418,7 @@ export default {
   "language.step": "change of language",
   "language.offline":
     "The names in this language are not kept on this machine. They come when you are online again.",
-  "language.absent": "The names in this language are not to be had. {why}",
+  "language.absent": "The names in this language could not be fetched. {why}",
   "language.nb": "Norwegian (Bokmål)",
   "language.nn": "Norwegian (Nynorsk)",
   "language.en": "English",
@@ -474,7 +474,7 @@ export default {
   "panel.hint.new":
     "Type a place and press Enter, choose below, or drag on the canvas where the map is to be.",
   "panel.hint.view":
-    "Drag the map to move it, scroll to zoom. Enter when you are done, Escape to undo.",
+    "Drag the map to move it, scroll to zoom. Enter when you are done, Esc to undo.",
   "panel.quick": "Choose a part of the world",
   "panel.done": "Done",
   "panel.cancel": "Cancel",
@@ -520,7 +520,7 @@ export default {
   "projection.mercator": "Mercator",
   "projection.globe": "Globe",
   "projection.auto.about":
-    "The program chooses: equal-area for anything up to a hemisphere, and one of its own for the whole world.",
+    "Galatsa chooses: equal-area for maps of up to half of the Earth, and another projection for the whole world.",
   "projection.equal-area.about":
     "Every country has the right size beside the others. Best for most maps.",
   "projection.world.about":
@@ -535,5 +535,5 @@ export default {
   "details.unlined":
     "We do not have exact enough lines for the borders of {areas} on a map with details. There the map shows what the UN has, and not what you have chosen.",
   "territory.part":
-    "The shape was made of what the map shows. The rest of it is not to be had in lines as fine.",
+    "The shape was made of what the map shows. We do not have the rest of it in lines as fine.",
 } satisfies Record<keyof typeof nb, string>;

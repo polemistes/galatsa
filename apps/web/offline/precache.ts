@@ -6,6 +6,9 @@
 import { createHash } from "node:crypto";
 import { isFineMapData, isMapData } from "./map-files.ts";
 
+/** The ending of a presentation file: `FILE_EXTENSION` of @galatsa/format, which a build's configuration cannot import. */
+const PRESENTATION = ".galatsa";
+
 /** The parts of a bundle entry (Rolldown's output chunk or asset) used here. */
 export type BundleItem =
   | {
@@ -36,13 +39,28 @@ export interface PrecacheOptions {
 /**
  * Files not kept: source maps, and fonts in WOFF, which every browser that can
  * run the program reads as WOFF2 instead (the stylesheets list WOFF2 first).
- * The map data has a list of its own (`mapFiles`).
+ * The map data has a list of its own (`mapFiles`), and so have the examples.
  */
 function unwanted(fileName: string): boolean {
   return (
-    isMapData(fileName) || [".map", ".woff"].some((ending) => fileName.endsWith(ending))
+    isMapData(fileName) ||
+    [".map", ".woff", PRESENTATION].some((ending) => fileName.endsWith(ending))
   );
 }
+
+/**
+ * The presentations that come with the program (docs/adr/0091), sorted: each is
+ * kept once it has been opened, so that nobody fetches one that is never opened. A
+ * checksum of what is in it is in its name, so a new version of the program does not
+ * fetch it again.
+ */
+export const exampleFiles = (
+  bundle: Readonly<Record<string, BundleItem>>,
+): readonly string[] =>
+  Object.values(bundle)
+    .map(({ fileName }) => fileName)
+    .filter((fileName) => fileName.endsWith(PRESENTATION))
+    .sort();
 
 /** A file of the map data, and how large it is. */
 export interface MapFile {

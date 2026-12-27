@@ -42,7 +42,10 @@
   .top {
     top: calc(var(--galatsa-stage-top, 0px) + 28px);
   }
+  /* What drops down from a panel here opens upwards: under it, it would be off the screen. */
   .bottom {
     bottom: 56px;
+    --galatsa-drop-top: auto;
+    --galatsa-drop-bottom: calc(100% + 4px);
   }
 </style>
