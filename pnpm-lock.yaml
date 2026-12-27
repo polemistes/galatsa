@@ -341,6 +341,9 @@ importers:
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@galatsa/map-data':
+        specifier: workspace:*
+        version: link:../../packages/map-data
       '@galatsa/player':
         specifier: workspace:*
         version: link:../../packages/player

@@ -6,10 +6,15 @@
 // killed in the middle of its work whose next start offers that work, and
 // the page's settings kept from one start to the next.
 //
-// Usage: node scripts/desktop-check.ts <path to the built app's program> [--portable]
+// Usage: node scripts/desktop-check.ts <path to the built app's program>
+//          [--portable] [--coarse-maps]
 //
 // --portable: the program is the portable edition's start script; its own
 // galatsa-data folder is used, not a fresh data folder per check.
+//
+// --coarse-maps: the fine map data is not there (a Linux package without
+// galatsa-map-data, docs/adr/0081): the check "map" expects a coarser map, and
+// that the user is told.
 //
 // On Linux it needs a display: run it under xvfb-run, with
 // `env -u WAYLAND_DISPLAY GDK_BACKEND=x11` on a machine with a Wayland
@@ -31,6 +36,7 @@ import { join } from "node:path";
 
 const program = process.argv[2];
 const portable = process.argv.includes("--portable");
+const coarseMaps = process.argv.includes("--coarse-maps");
 if (program === undefined || !existsSync(program)) {
   console.error("Usage: node scripts/desktop-check.ts <path to the built app>");
   process.exit(2);
@@ -381,8 +387,9 @@ await check("pdf", (data) =>
 );
 
 await check("map", (data) =>
-  // A map from the map data that comes with the app (docs/adr/0074).
-  plain("map", data),
+  // A map from the map data that comes with the app (docs/adr/0074), and lies
+  // beside it (docs/adr/0081).
+  plain("map", data, coarseMaps ? { GALATSA_CHECK_VALUE: "coarse" } : {}),
 );
 
 await check("pptx", (data) =>

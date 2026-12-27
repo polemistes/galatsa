@@ -43,4 +43,6 @@ export default {
     "Galatsa lager nå en presentasjon med 40 store bildefiler i et eget bibliotek, viser hver av dem to ganger, og måler hvor mye minne programmet bruker. Det tar noen minutter. La vinduet være åpent og bruk maskina minst mulig til det står at det er ferdig.",
   "desktop.measure.done":
     "Ferdig. Mest minne brukt var {peak}. Tallene er lagret i {path}.",
+  "about.publicDomain": "Fritt for alle (public domain)",
+  "about.noRestrictions": "Ingen begrensninger på bruken",
 };

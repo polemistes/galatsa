@@ -151,6 +151,28 @@ export default {
   "settings.navigation.trackpad": "Styreflate",
   "settings.navigation.trackpad.detail":
     "To fingre flytter lerretet, og knip zoomer. Med mus flytter hjulet lerretet, og Ctrl + hjul zoomer.",
+  "settings.maps": "Kartdata",
+  "settings.maps.detail":
+    "Galatsa henter de fineste kartdataene når et kart trenger dem, og tar vare på dem. Vil du kunne lage kart over hvilket som helst sted uten nett, kan du hente alle nå: {all} MB. {here} MB av dem er her allerede.",
+  "settings.maps.all":
+    "Alle kartdata er på denne maskina ({all} MB). Du kan lage kart over hvilket som helst sted uten nett.",
+  "settings.maps.keep": "Ta vare på alle kartdata på denne maskina",
+  "settings.maps.progress": "Hvor mye av kartdataene som er hentet",
+  "settings.maps.stop": "Stopp",
+  "settings.maps.remove": "Fjern",
+  "settings.maps.remove.detail":
+    "Kartene i presentasjonene dine blir som de er. Dataene hentes på nytt når et kart trenger dem.",
+  "settings.maps.network":
+    "Alle kom ikke med, for nettet svarte ikke. Galatsa fortsetter når det er tilbake.",
+  "settings.maps.room": "Alle kom ikke med, for nettleseren har ikke plass til mer.",
+  "about.heading": "Om Galatsa",
+  "about.version": "Versjon {version}.",
+  "about.license":
+    "Galatsa er fri programvare under GPL-3.0-or-later. Kildekoden ligger her:",
+  "about.maps": "Kartdata",
+  "about.maps.detail":
+    "Takk til dem som har laget disse dataene og gitt dem fritt til alle. Grensene i omstridte områder, og en del av navnene, er satt sammen av oss.",
+  "about.fonts": "Skrifter",
   "settings.motion": "Bevegelse",
   "settings.motion.system": "Følg systemet",
   "settings.motion.reduce": "Alltid bevegelsesfri",

@@ -10,6 +10,11 @@ import { offline } from "./offline/plugin.ts";
 import { pdfResources } from "./pdf-resources/plugin.ts";
 import { playerScript } from "./player-script/plugin.ts";
 
+/** The program's version, for "About Galatsa": the root package.json, where it is written. */
+const { version } = JSON.parse(
+  readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+) as { version: string };
+
 /** The font packages whose files the page ships (packages/renderer/src/fonts.css). */
 const FONT_PACKAGES = ["noto-sans", "noto-serif", "noto-sans-mono"];
 
@@ -55,6 +60,7 @@ export default defineConfig(
       format: "es",
       rolldownOptions: { output: { assetFileNames: assetFileName } },
     },
+    define: { __GALATSA_VERSION__: JSON.stringify(version) },
     // Relative paths, so that the built page works from any folder (GitHub
     // Pages serves it from /galatsa/).
     base: "./",
