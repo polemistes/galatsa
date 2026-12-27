@@ -445,6 +445,7 @@ export const placeView = defineElementView<PlaceModel>({
       return true;
     return isShown(model) && isIn(namePlace(model, box).letters, at, reach);
   },
+  seen: (model, box) => seenPlace(model, box).rect({ x: 0, y: 0, w: box.w, h: box.h }),
   assets: ({ image }) => (image === null ? [] : [image]),
   text: nameText,
   // Also one too small to be read where it is drawn: an exported page has its letters.

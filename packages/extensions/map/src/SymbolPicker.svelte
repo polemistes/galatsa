@@ -25,13 +25,13 @@
     context,
     i18n,
     chosen,
-    closes = false,
+    floats = false,
     onchoose,
   }: Pick<ViewPanelProps, "context" | "i18n"> & {
     /** Null where there are several that differ. */
     chosen: SymbolChoice | null;
-    /** Whether the library is shut once one is chosen. */
-    closes?: boolean;
+    /** The library lies over what is under it, and is shut once a symbol is chosen. */
+    floats?: boolean;
     onchoose: (choice: SymbolChoice) => void;
   } = $props();
 
@@ -71,7 +71,13 @@
   }
   function choose(choice: SymbolChoice): void {
     onchoose(choice);
-    if (closes) shut();
+    if (floats) shut();
+  }
+
+  /** The keyboard went on to something else; not to the system's file picker. */
+  function onfocusout(event: FocusEvent & { currentTarget: HTMLElement }): void {
+    const to = event.relatedTarget;
+    if (floats && to instanceof Node && !event.currentTarget.contains(to)) isOpen = false;
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -102,7 +108,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="picker" {onkeydown}>
+<div class="picker" {onkeydown} {onfocusout}>
   <button
     bind:this={toggle}
     type="button"
@@ -119,7 +125,7 @@
     <span class="chevron" class:open={isOpen}></span>
   </button>
   {#if isOpen}
-    <div id="{id}-library" class="library">
+    <div id="{id}-library" class="library" class:floats>
       <input
         bind:this={field}
         type="search"
@@ -185,6 +191,7 @@
 
 <style>
   .picker {
+    position: relative;
     width: 100%;
     font-size: 13px;
     color: #1e293b;
@@ -245,6 +252,23 @@
     flex-direction: column;
     gap: 6px;
     margin-top: 6px;
+  }
+  .library.floats {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + 4px);
+    right: 0;
+    box-sizing: border-box;
+    width: max(100%, 19rem);
+    max-width: 90vw;
+    max-height: 70vh;
+    margin: 0;
+    padding: 8px;
+    overflow: auto;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
   }
   input[type="search"] {
     box-sizing: border-box;

@@ -851,13 +851,7 @@ export class CanvasRenderer {
   ): boolean {
     const m = elementMatrix(map, node.x, node.y, node.w, node.h, node.rot);
     const p = invert(m, px, py);
-    const { height, devicePixelRatio } = this.#viewport;
-    const box: ElementBox = {
-      id: node.id,
-      w: node.w,
-      h: node.h,
-      viewHeight: (height * devicePixelRatio) / map.scale,
-    };
+    const box = this.#boxOf(node, map);
     try {
       const resolved = this.#host.resolve(node.record);
       if (resolved.status === "known" && resolved.type.definition.hitTest) {
@@ -870,7 +864,31 @@ export class CanvasRenderer {
     return p.x >= -tol && p.x <= node.w + tol && p.y >= -tol && p.y <= node.h + tol;
   }
 
-  /** The screen rectangle of an element, or null if it is not in the scene or draws nothing. */
+  /** An element's box, with how high what the camera shows is. */
+  #boxOf({ id, w, h }: SceneNode, map: SpaceMap): ElementBox {
+    const { height, devicePixelRatio } = this.#viewport;
+    return { id, w, h, viewHeight: (height * devicePixelRatio) / map.scale };
+  }
+
+  /** What an element takes of its box now (`ElementTypeView.seen`). */
+  #seen(node: SceneNode, map: SpaceMap): Rect {
+    const whole = { x: 0, y: 0, w: node.w, h: node.h };
+    if (node.kind !== "element") return whole;
+    try {
+      const resolved = this.#host.resolve(node.record);
+      if (resolved.status !== "known" || !resolved.type.definition.seen) return whole;
+      const read = this.#host.read(node.record, this.#settings);
+      if (read === undefined) return whole;
+      return resolved.type.definition.seen(read.model, this.#boxOf(node, map));
+    } catch {
+      return whole;
+    }
+  }
+
+  /**
+   * The screen rectangle of an element as it is seen, or null if it is not in the
+   * scene or draws nothing.
+   */
   screenBounds(id: ElementId): ScreenRect | null {
     const node = this.#tree?.nodes.get(id);
     if (!node?.bounds) return null;
@@ -885,7 +903,8 @@ export class CanvasRenderer {
         const p = apply(m, x, y);
         return { x: p.x / dpr, y: p.y / dpr };
       };
-      corners = [at(0, 0), at(node.w, 0), at(node.w, node.h), at(0, node.h)];
+      const { x, y, w, h } = this.#seen(node, map);
+      corners = [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)];
       rotation = node.rot;
     } else {
       const b = node.bounds;

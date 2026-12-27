@@ -162,6 +162,13 @@ export interface ElementTypeView<M> {
   hitTest?(model: M, point: Point, box: ElementBox, tolerance: number): boolean;
 
   /**
+   * Since 2.9. What the element takes of its box as the camera shows it, for a type
+   * whose elements may keep their size on the screen (`ElementBox.viewHeight`): what
+   * is outlined where it is selected. Default: the box.
+   */
+  seen?(model: M, box: ElementBox): Rect;
+
+  /**
    * The assets the element shows, so a viewer can load them ahead and say which
    * are missing. Informational: the document finds asset references by scanning
    * for asset ids, so nothing is lost if this is incomplete.

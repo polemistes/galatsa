@@ -90,7 +90,7 @@
         {context}
         {i18n}
         chosen={now.symbol}
-        closes
+        floats
         onchoose={(choice) => {
           setNextSymbol(context.doc, choice);
           version++;
