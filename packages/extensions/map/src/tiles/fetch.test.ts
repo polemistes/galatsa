@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   TilesMissing,
   fetchTiles,
+  newestEdition,
   type FetchTilesOptions,
   type TileStore,
 } from "./fetch.ts";
@@ -238,5 +239,77 @@ describe("when not all tiles come", () => {
     const many = Array.from({ length: 51 }, (_, x) => ({ z: 5, x: x + 100, y: 3 }));
     expect(await whyOf(fetchTiles(SERVICE, many, options))).toBe("too-much");
     expect(asked).toEqual([]);
+  });
+});
+
+describe("a service that has every tile, in editions", () => {
+  const EDITED: TileService = {
+    ...SERVICE,
+    address: ({ z, x, y }, edition) => `https://tiles.invalid/${edition}/${z}/${x}/${y}`,
+    editions: {
+      address: "https://tiles.invalid/latest",
+      newest: (answer) => (answer as { is?: string } | null)?.is ?? null,
+      of: () => null,
+    },
+    hasAll: true,
+    saysWho: true,
+  };
+
+  it("is asked which is the newest, once, and told which site asks", async () => {
+    const calls: [string, RequestInit][] = [];
+    const answer = async (address: string, init: RequestInit): Promise<Response> => {
+      calls.push([address, init]);
+      return address.endsWith("latest") ? Response.json({ is: "b" }) : good();
+    };
+    const options = { fetch: answer as unknown as typeof fetch };
+    expect(await newestEdition(EDITED, options)).toBe("b");
+    const { options: all, kept } = setting(good);
+    await fetchTiles(EDITED, TILES.slice(0, 2), { ...all, ...options, edition: "b" });
+    expect(calls.map(([address]) => address)).toEqual([
+      "https://tiles.invalid/latest",
+      "https://tiles.invalid/b/5/0/3",
+      "https://tiles.invalid/b/5/1/3",
+    ]);
+    for (const [, { referrerPolicy, credentials }] of calls)
+      expect([referrerPolicy, credentials]).toEqual(["strict-origin", "omit"]);
+    expect(kept.size).toBe(2);
+    // One without editions is not asked.
+    expect(await newestEdition(SERVICE, options)).toBe("");
+    expect(calls).toHaveLength(3);
+  });
+
+  it("says why where that cannot be found out, and tries again where that may help", async () => {
+    const why = (response: () => Response, waits: number[] = []): Promise<unknown> =>
+      whyOf(
+        newestEdition(EDITED, {
+          fetch: (async () => response()) as unknown as typeof fetch,
+          wait: async (ms) => void waits.push(ms),
+        }),
+      );
+    expect(await why(() => new Response("<html>"))).toBe("damaged");
+    expect(await why(() => Response.json(null))).toBe("damaged");
+    expect(await why(() => status(404))).toBe("missing");
+    expect(await why(() => status(403))).toBe("refused");
+    const waits: number[] = [];
+    expect(await why(() => status(503), waits)).toBe("busy");
+    expect(waits).toEqual([1000, 3000, 8000]);
+  });
+
+  it("has something wrong where a tile is not there, but not where one is empty", async () => {
+    const run = (code: number) => {
+      const { options, kept } = setting((x) => (x === 3 ? status(code) : good()));
+      const fetching = fetchTiles(EDITED, TILES, {
+        ...options,
+        fetch: ((address: string, init: RequestInit) =>
+          options.fetch(address, init)) as unknown as typeof fetch,
+        edition: "b",
+        accept: () => true,
+      });
+      return { why: whyOf(fetching), kept };
+    };
+    expect(await run(404).why).toBe("missing");
+    const { why, kept } = run(204);
+    expect(await why).toBe("came");
+    expect(kept.get(3)).toEqual(new Uint8Array(0));
   });
 });

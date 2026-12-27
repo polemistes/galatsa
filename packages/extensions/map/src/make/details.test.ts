@@ -5,7 +5,9 @@
 
 import { describe, expect, it } from "vitest";
 import { GRID, readCut, zoomOf, type CutItem, type MapCut } from "../cut.ts";
-import type { MapWindow } from "../model.ts";
+import type { ElementData } from "@galatsa/core";
+import { readMap, type MapWindow } from "../model.ts";
+import { namesOn } from "../names-on-map.ts";
 import { TEST_VIEW } from "../test-world.ts";
 import { ShownPlaces, tilesOn } from "../tiles/grid.ts";
 import { detailLevel } from "../tiles/level.ts";
@@ -157,6 +159,31 @@ describe("the cut of a map of a small area", () => {
     const lake = cut.layers.get("lakes")!.find(({ kind }) => kind === "point")!;
     expect((lake.room! / GRID) * 40).toBeGreaterThan(1.1);
     expect((lake.room! / GRID) * 40).toBeLessThan(1.7);
+  });
+
+  it("writes the names of waters on the water, and of its lakes and rivers when asked", async () => {
+    const view = { ...viewOf(40), id: "v", auto: true };
+    const cut = await cutOf(view);
+    const box = { w: 960, h: 960 * ASPECT };
+    const named = (layers: Record<string, unknown> = {}) => {
+      const data = { view, language: "nb", layers: { $y: "map", entries: layers } };
+      return namesOn(
+        readMap(data as unknown as ElementData, () => {}),
+        cut,
+        box,
+      );
+    };
+    const plain = named();
+    const texts = plain.names.map(({ text }) => text);
+    expect(texts).toEqual(
+      expect.arrayContaining(["Vestfjorden", "Storby", "Skogen", "Lia"]),
+    );
+    expect(texts).not.toContain("Storvatnet");
+    const fjord = plain.names.find(({ id }) => id === "w:o41")!;
+    expect(plain.under(fjord.box)).toBe("open sea");
+    const all = named({ "lakeNames/on": true, "riverNames/on": true });
+    expect(all.names.map(({ id }) => id)).toContain("w:o51");
+    expect(all.names.some(({ id }) => id.startsWith("w:r-"))).toBe(true);
   });
 
   it("has the seas of the program's own data where the tiles have no name for them", async () => {

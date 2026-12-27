@@ -140,6 +140,8 @@ class Asker {
         return { file };
       }
       void response.body?.cancel().catch(() => {});
+      // There is a tile, with nothing in it.
+      if (status === 204 && this.#service.hasAll) return { file: new Uint8Array(0) };
       if (NONE.includes(status)) return { file: null };
       if (LATER.includes(status)) return { again: askedWait(response) };
       throw new TilesMissing("refused", `The service answered ${status}`);

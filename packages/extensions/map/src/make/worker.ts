@@ -251,8 +251,13 @@ async function makesCut(
 ): Promise<void> {
   // A draft of coarser data is asked for by its level.
   if (request.details === OPENFREEMAP.id && request.level === undefined) {
-    // Not here for all of what the map shows: then of the program's own data.
-    const made = await fetchedDetails.make(request, signal);
+    // Not here for all of what the map shows: then of the program's own data. The same
+    // if they are more than can be made into a map here, so that there is one.
+    const made = await fetchedDetails.make(request, signal).catch((error: unknown) => {
+      signal.throwIfAborted();
+      console.error(error);
+      return null;
+    });
     if (made !== null) {
       const { bytes, level, disputed } = made;
       scope.postMessage({ id, bytes, coarser: false, level, disputed }, [bytes.buffer]);
