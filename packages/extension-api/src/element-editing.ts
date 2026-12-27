@@ -443,7 +443,10 @@ export interface LinesUse {
  * ask with each move of the pointer; before the lines have been read there are none.
  */
 export interface LinesOn {
-  /** The lines and places within `reach` of a point, one spot on each, the nearest first. */
+  /**
+   * The lines and places within `reach` of a point, one spot on each, the nearest
+   * first. Asked for with a reach of 0 where a point goes to nothing.
+   */
   near(at: Point, reach: number): readonly LineSpot[];
   /**
    * The way along the lines from one of some spots to one of some others: the nearest

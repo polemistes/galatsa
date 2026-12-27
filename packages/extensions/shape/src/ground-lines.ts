@@ -93,9 +93,9 @@ export class GroundLines {
       : scene.offset(this.#container, this.#under.frame);
   }
 
-  /** What a point goes to within `reach`, the nearest first; nothing for a reach of 0. */
+  /** What a point goes to within `reach`, the nearest first. */
   near(at: Point, reach: number): readonly LineSpot[] {
-    if (this.#under === null || !(reach > 0)) return [];
+    if (this.#under === null) return [];
     const by = this.#offset();
     return this.#under.lines
       .near({ x: at.x + by.x, y: at.y + by.y }, reach)

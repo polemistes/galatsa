@@ -185,11 +185,19 @@ export class LinesOfMap implements LinesOn {
   readonly #plane: MapPlane;
   readonly #read: Read;
   readonly #drawn = new Map<number, DrawnLine>();
+  #isClosed = false;
   #places: { readonly at: Point; readonly box: Rect | null }[] | null = null;
 
   constructor(model: MapModel, box: Rect, use: LinesUse, plane: MapPlane) {
     [this.#model, this.#box, this.#use, this.#plane] = [model, box, use, plane];
-    this.#read = read(linesOf(model, box.h / box.w), use);
+    this.#read = read(linesOf(model, box.h / box.w), {
+      ...use,
+      changed: () => {
+        if (this.#isClosed) return;
+        this.#note();
+        use.changed();
+      },
+    });
     this.#note();
   }
 
@@ -200,6 +208,7 @@ export class LinesOfMap implements LinesOn {
 
   near(at: Point, reach: number): readonly MapSpot[] {
     this.#note();
+    if (!(reach > 0)) return [];
     const spots: (MapSpot & { readonly far: number })[] = [];
     for (const place of this.#placesNow()) {
       const far = place.box !== null && isIn(place.box, at) ? 0 : hypot(place.at, at);
@@ -369,6 +378,7 @@ export class LinesOfMap implements LinesOn {
   }
 
   close(): void {
+    this.#isClosed = true;
     noteFollowing("ready");
   }
 }

@@ -23,6 +23,7 @@ import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
 export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
+export { following } from "./following.ts";
 export { namesPanelState } from "./names-panel.ts";
 export { PlaceFinder } from "./place-search.ts";
 export { nextSymbol, ownSymbols, setNextSymbol } from "./symbol-choice.ts";
