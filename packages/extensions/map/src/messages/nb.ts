@@ -223,6 +223,87 @@ export default {
     "Området ble laget av de grove kartdataene, for du er uten nett. Lag det på nytt når du er på nett igjen.",
   "territory.coarser": "Området ble laget av de grove kartdataene. {why}",
 
+  // Following the map's lines.
+  follow: "Følg linjene i kartet",
+  "follow.description":
+    "Det du tegner, følger grenser, kyster og elver mellom punkter på samme linje",
+  "follow.ready":
+    "Sett to punkter på samme grense, kyst eller elv for å følge den. Hold Ctrl (Cmd på Mac) for å sette et punkt fritt.",
+  "follow.reading": "Henter linjene i kartet …",
+  "follow.failed": "Linjene kunne ikke hentes. Du kan tegne uten å følge dem.",
+  "follow.along": "Følger linja. Trykk Tab for en annen vei eller en rett strek.",
+  "follow.straight": "Ingen linje går hit. Det blir en rett strek.",
+  "follow.off": "Det blir rette streker mellom punktene.",
+  "follow.offline":
+    "Det du tegner, følger grovere linjer enn ellers, for du er uten nett.",
+  "follow.coarser": "Det du tegner, følger grovere linjer enn ellers. {why}",
+
+  // Kartfiler.
+  "file.name": "Kartfil",
+  "file.step": "innsetting av kartfil",
+  "file.panel": "Sett inn fra kartfil",
+  "file.reading": "Ser etter hva som er i fila …",
+  "file.areas": "{count, plural, one {# område} other {# områder}}",
+  "file.lines": "{count, plural, one {# linje} other {# linjer}}",
+  "file.places": "{count, plural, one {# sted} other {# steder}}",
+  "file.nothing": "Ingenting av det som er i fila, passer til valgene.",
+  "file.nothing.year": "Fila har ingenting for dette året.",
+  "file.insert": "Sett inn",
+  "file.cancel": "Avbryt",
+  "file.year": "År",
+  "file.year.about": "Fila går fra {first} til {last}.",
+  "file.year.bc": "{year} f.Kr.",
+  "file.year.minus": "Skriv år før Kristus med minus: −500.",
+  "file.field": "Navn fra",
+  "file.field.none": "Ingen navn",
+  "file.field.examples": "{field}: {examples} …",
+  "file.target": "Sett inn på",
+  "file.target.new": "et nytt kart",
+  "file.target.about": "Eller klikk på kartet det skal være på.",
+  "file.beside":
+    "Kartet viser ikke noe av det som er i fila. Derfor blir det et nytt kart.",
+  "file.beside.chosen":
+    "Kartet viser ikke noe av det som er i fila. Endre utsnittet etterpå for å se det.",
+  "file.seen": "Bare det kartet viser ({count} av {all})",
+  "file.names": "Skriv navnene i områdene",
+  "file.names.about":
+    "Der det er plass. Alle beholder navnet sitt i lista over elementer.",
+  "file.countries": "Skjul dagens landegrenser og landnavn på kartet",
+  "file.wholes":
+    "{count, plural, one {Ta med # område som er satt sammen av andre i fila} other {Ta med # områder som er satt sammen av andre i fila}}",
+  "file.many":
+    "Det er mer enn de {most} elementene som kan settes inn på én gang. Velg et år, bare det kartet viser, eller de største.",
+  "file.largest": "Bare {most} av dem, de største først",
+  "file.which": "Velg hvilke",
+  "file.which.all": "Alle",
+  "file.which.none": "Ingen",
+  "file.unnamed": "(uten navn)",
+  "file.credit": "Kilde",
+  "file.credit.placeholder": "Hvem har laget fila?",
+  "file.credit.about":
+    "Skrives nederst på kartet. Mange kartfiler er fri til bruk så lenge kilden er nevnt. Du har ansvaret for at vilkårene er fulgt.",
+  "file.busy": "En annen fil leses. Prøv igjen når den er ferdig.",
+  "file.failed": "Fila kunne ikke leses videre. Sett den inn på nytt.",
+  "file.cut": "«{name}» slutter midt i noe. Det som kom før, er satt inn.",
+  "file.layer": "«{name}» har flere kart i seg. Bare «{layer}» er satt inn.",
+  "file.nowhere":
+    "{count, plural, one {# ting i fila har ikke noe sted på jorda og ble ikke med.} other {# ting i fila har ikke noe sted på jorda og ble ikke med.}}",
+  "file.undrawn":
+    "{count, plural, one {# form dekker mer enn halve jorda eller har ingen utstrekning, og ble ikke med.} other {# former dekker mer enn halve jorda eller har ingen utstrekning, og ble ikke med.}}",
+  "file.left":
+    "{count, plural, one {# ting ble ikke med, siden det var for mange.} other {# ting ble ikke med, siden det var for mange.}}",
+  "file.simpler":
+    "Omrissene har litt færre detaljer enn fila, slik at kartet ikke blir tregt.",
+  "file.problem.not-map":
+    "«{name}» er ikke et kart Galatsa kan lese. GeoJSON, TopoJSON, GPX, KML og Shapefile går bra.",
+  "file.problem.empty": "«{name}» har ingenting med et sted på jorda.",
+  "file.problem.damaged": "«{name}» er ødelagt og kunne ikke leses.",
+  "file.problem.coordinates":
+    "Stedene i «{name}» er ikke oppgitt i grader. Lagre fila med lengdegrader og breddegrader (WGS 84, EPSG:4326), og prøv igjen.",
+  "file.problem.system":
+    "Stedene i «{name}» er oppgitt i {system}, som Galatsa ikke kan lese. Lagre fila med lengdegrader og breddegrader (WGS 84, EPSG:4326), og prøv igjen.",
+  "file.problem.memory": "Det er ikke nok minne til å lese «{name}».",
+
   // The names on the map.
   names: "Navn",
   "names.hint":

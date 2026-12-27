@@ -15,7 +15,7 @@ const STEPS = 10_000_000;
 const RADIANS = Math.PI / 180;
 
 /** A place as one number: 180 degrees west and east are the same. */
-function placeOf([longitude, latitude]: Position): number {
+export function placeOf([longitude, latitude]: Position): number {
   const x = Math.round((longitude * STEPS) / 360);
   const y = Math.round((latitude * STEPS) / 360);
   return (((x % STEPS) + STEPS) % STEPS) * STEPS + y + STEPS / 2;
@@ -148,29 +148,35 @@ const lengthOf = (v: Vector): number => Math.hypot(v[0], v[1], v[2]);
  */
 const LONGEST = RADIANS;
 
+/** Points between two places that are far apart, on the shortest way between them. */
+export function pointsBetween(from: Position, to: Position): Position[] {
+  const [a, b] = [vectorOf(from), vectorOf(to)];
+  const far = 2 * Math.asin(Math.min(1, lengthOf(between(a, b)) / 2));
+  const count = Math.ceil(far / LONGEST);
+  // Two places that are right behind each other have no shortest way.
+  if (count < 2 || far > Math.PI - 1e-6) return [];
+  const out: Position[] = [];
+  for (let k = 1; k < count; k++) {
+    const [s, t] = [
+      Math.sin(far * (1 - k / count)) / Math.sin(far),
+      Math.sin((far * k) / count) / Math.sin(far),
+    ];
+    const [x, y, z] = [0, 1, 2].map((n) => s * a[n]! + t * b[n]!) as [
+      number,
+      number,
+      number,
+    ];
+    out.push([Math.atan2(y, x) / RADIANS, Math.atan2(z, Math.hypot(x, y)) / RADIANS]);
+  }
+  return out;
+}
+
 /** A ring with points between those that are far apart, on the shortest way between them. */
 export function withPoints(ring: GeoRing): Position[] {
-  return ring.flatMap((place, i): Position[] => {
-    const [a, b] = [vectorOf(place), vectorOf(ring[(i + 1) % ring.length]!)];
-    const far = 2 * Math.asin(Math.min(1, lengthOf(between(a, b)) / 2));
-    const count = Math.ceil(far / LONGEST);
-    // Two places that are right behind each other have no shortest way.
-    if (count < 2 || far > Math.PI - 1e-6) return [place];
-    const out: Position[] = [place];
-    for (let k = 1; k < count; k++) {
-      const [s, t] = [
-        Math.sin(far * (1 - k / count)) / Math.sin(far),
-        Math.sin((far * k) / count) / Math.sin(far),
-      ];
-      const [x, y, z] = [0, 1, 2].map((n) => s * a[n]! + t * b[n]!) as [
-        number,
-        number,
-        number,
-      ];
-      out.push([Math.atan2(y, x) / RADIANS, Math.atan2(z, Math.hypot(x, y)) / RADIANS]);
-    }
-    return out;
-  });
+  return ring.flatMap((place, i): Position[] => [
+    place,
+    ...pointsBetween(place, ring[(i + 1) % ring.length]!),
+  ]);
 }
 
 /** How far a point is from the straight line between two others. */

@@ -58,7 +58,7 @@ A line that becomes another kind drawn from point to point keeps its ends where 
 
 ## User behaviour (Claude's choices)
 
-- An end is fastened when it is let go on an element, in both modes, with the element marked while the end is over it. Mod (Ctrl, Cmd on a Mac) held down fastens nothing, as it stops snapping elsewhere (the plan's choice).
+- An end is fastened when it is let go on an element (not on the frame the line is in, nor on an area on a map, and other lines are looked under, [0085](0085-following-lines-on-a-map.md)), in both modes, with the element marked while the end is over it. Mod (Ctrl, Cmd on a Mac) held down fastens nothing, as it stops snapping elsewhere (the plan's choice).
 - Let go within 10 screen pixels of the middle of a side, the end is fastened there; elsewhere on the element, to the middle of the side facing the other end, which may change as things move. Any point of the box (`fromAt`) is in the format, for an importer, but not offered with the mouse.
 - Moving a line on its own lets go of what it is fastened to, as in presentation programs; moving it with what it is fastened to keeps it fastened.
 - A line's handles are its two ends only: no box, no rotation handle. A line is turned and lengthened by its ends.

@@ -2,24 +2,26 @@
 
 The built-in shape extension (`galatsa.shape`). Every shape is an element of one type, `galatsa.shape/shape`, whose data names its **kind** (rectangle, ellipse, line, ...). A kind is a small object that draws an outline in the element's box; everything else comes from the framework in this package. The reasons are in [docs/adr/0010-shapes.md](../../../docs/adr/0010-shapes.md); free shapes, whose points are in the data, in [docs/adr/0053-free-shapes.md](../../../docs/adr/0053-free-shapes.md); the kinds drawn along a line of points in [docs/adr/0076-curved-arrows-and-front-lines.md](../../../docs/adr/0076-curved-arrows-and-front-lines.md).
 
-| File                | What it is                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| `src/kind.ts`       | `ShapeKind`, `ShapeParam`, `defineShapeKind`, `shapeLabel`: what a kind is.                       |
-| `src/kinds/*.ts`    | One file per kind, and `kinds/index.ts`, the list (`SHAPE_KINDS`).                                |
-| `src/outline.ts`    | Helpers for outlines: `polygon` (rounded corners).                                                |
-| `src/model.ts`      | The data: keys, value ranges, defaults, the reader, the growth rule.                              |
-| `src/draw.ts`       | Drawing, hit testing and bounds from a kind's outline.                                            |
-| `src/band.ts`       | The area a pen of a given width covers along a line of points, as one clean outline.              |
-| `src/geometry.ts`   | Flattening outlines to polylines (Canvas 2D rules), distances, the fill rule, the stroke's reach. |
-| `src/tool.ts`       | The drawing tool of each kind, with its preview.                                                  |
-| `src/nodes.ts`      | Free shapes' points: reading, writing, drawing, fitting the box to them, editing them.            |
-| `src/convert.ts`    | Any shape made a free shape, and the writes that change a free shape's points.                    |
-| `src/pen-tool.ts`   | The pen, which draws a free shape point by point, and a front line.                               |
-| `src/point-tool.ts` | The point tool, which moves, adds and removes a free shape's points.                              |
-| `src/index.ts`      | The editing part: insert and change commands, fields, tools (`shapeExtension`).                   |
-| `src/view.ts`       | The viewing part, for the player (`shapeViewExtension`; entry `@galatsa/extension-shape/view`).   |
-| `src/gallery.ts`    | The cases every kind is drawn in for its screenshot test.                                         |
-| `src/kinds.test.ts` | Checks every listed kind must pass, and kinds written in the test to show the framework is done.  |
+| File                  | What it is                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| `src/kind.ts`         | `ShapeKind`, `ShapeParam`, `defineShapeKind`, `shapeLabel`: what a kind is.                       |
+| `src/kinds/*.ts`      | One file per kind, and `kinds/index.ts`, the list (`SHAPE_KINDS`).                                |
+| `src/outline.ts`      | Helpers for outlines: `polygon` (rounded corners).                                                |
+| `src/model.ts`        | The data: keys, value ranges, defaults, the reader, the growth rule.                              |
+| `src/draw.ts`         | Drawing, hit testing and bounds from a kind's outline.                                            |
+| `src/band.ts`         | The area a pen of a given width covers along a line of points, as one clean outline.              |
+| `src/geometry.ts`     | Flattening outlines to polylines (Canvas 2D rules), distances, the fill rule, the stroke's reach. |
+| `src/tool.ts`         | The drawing tool of each kind, with its preview.                                                  |
+| `src/nodes.ts`        | Free shapes' points: reading, writing, drawing, fitting the box to them, editing them.            |
+| `src/convert.ts`      | Any shape made a free shape, and the writes that change a free shape's points.                    |
+| `src/pen-tool.ts`     | The pen, which draws a free shape point by point, and a front line.                               |
+| `src/laid.ts`         | What the pen has drawn: the points as they were put down, and where they came to be.              |
+| `src/ground-lines.ts` | The lines and places of what is drawn on, which points go to and a drawing follows (a map's).     |
+| `src/point-tool.ts`   | The point tool, which moves, adds and removes a free shape's points.                              |
+| `src/index.ts`        | The editing part: insert and change commands, fields, tools (`shapeExtension`).                   |
+| `src/view.ts`         | The viewing part, for the player (`shapeViewExtension`; entry `@galatsa/extension-shape/view`).   |
+| `src/gallery.ts`      | The cases every kind is drawn in for its screenshot test.                                         |
+| `src/kinds.test.ts`   | Checks every listed kind must pass, and kinds written in the test to show the framework is done.  |
 
 ## Adding a kind
 
