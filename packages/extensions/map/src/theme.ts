@@ -176,7 +176,7 @@ function roadsWith(
   ) as MapTheme["roads"];
 }
 /** In every set, as the classes of `ROAD_CLASSES`. */
-const ROAD_WIDTHS = [1.3, 1.6, 2.1, 2.7, 3.4] as const;
+const ROAD_WIDTHS = [0.95, 1.6, 2.1, 2.7, 3.4] as const;
 
 /**
  * What every set shows on a map of a small area, also those that leave it out of a map

@@ -217,6 +217,8 @@ export function notesOn(
   { w, h }: { readonly w: number; readonly h: number },
   times = 1,
 ): readonly MapNote[] {
+  // A map without a size has no room for a word.
+  if (!(w > 0 && h > 0 && k > 0)) return [];
   const look = layersOf(model, themeOf(model.theme));
   const blocks: Block[] = [];
   if (isCreditOn(model, cut)) {

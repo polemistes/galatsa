@@ -36,7 +36,7 @@ What is to have a name comes in order: countries, the largest first; seas; capit
 
 **Hidden is hidden, and nothing comes in its place.** Were the room given to the next, hiding one name would bring another.
 
-**What the user has moved or rewritten keeps its place**, whatever else is turned on, and only what is in the way of it finds another place or is left out. The rest do not move. `names/<id>/move` is therefore counted from where the name is at home, to the right of the town, about the middle of anything else, and not from where the program last put it. It is in the size of the name, so a map with larger letters looks the same.
+**What the user has moved or rewritten keeps its place**, whatever else is turned on, and only what is in the way of it finds another place or is left out. The rest do not move. `names/<id>/move` is therefore counted from where the name is at home, to the right of the town, about the middle of anything else, and not from where the program last put it. It is in the size of the name, so a map with larger letters looks the same. So do the map's source and its scale, where they are shown ([0087](0087-drawing-fine-maps.md)).
 
 ### Languages
 
@@ -113,7 +113,6 @@ Finding room for the names of Europe takes about 45 ms the first time and 8 to 1
 - Two states that are islets a few pixels wide side by side may leave one of them without a name.
 - A long name over a small country covers a part of its neighbours.
 - While a map's area is moved about in, it has no names; they come when it stands still, first those of the coarser data.
-- The layers `scale` and `credit` are in the data and still not drawn. A credit has to name the source of the heights when the relief is on: the map's own data names its other sources, the relief's picture none.
 
 ## Alternatives considered
 

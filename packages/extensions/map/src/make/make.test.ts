@@ -83,6 +83,11 @@ describe("makeCut", () => {
       languages: LANGUAGES,
       recognitions: [{ id: "un" }, { id: "eu" }, { id: "c:BBB" }],
     });
+    // As wide as was asked for, and at nearly the same scale all over.
+    const [least, most] = cut.kilometres!;
+    expect(least).toBeGreaterThan(995);
+    expect(most).toBeLessThan(1005);
+    expect(most).toBeGreaterThan(least);
     const { id: _id, auto: _auto, ...window } = TEST_VIEW;
     expect(cut.projection).toEqual(window);
     expect([...cut.layers.keys()]).toEqual([

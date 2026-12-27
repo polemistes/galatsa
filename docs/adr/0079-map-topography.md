@@ -25,6 +25,8 @@ A new map in `atlas` and `dark` has relief and forest, and no height colours; th
 
 `relief` and `heights` are two more entries of `ElementTypeEditing.derived`: made in the worker after a command that asks for them, written outside undo, taken from memory after an undo, shown and not written in a map that was opened without them. They are wanted only while their layer is on, so **the heights of the land are not fetched for a map that does not show them**. They wait until the map's own lines are made.
 
+Beside its asset each has the sources of the heights (`sources`), to be named on the map ([0087](0087-drawing-fine-maps.md)).
+
 **What is turned off is taken out.** A command that leaves a map with a layer off sets its key to null in the same undo step (`dropHiddenTerrain`, an `AfterCommand`, so it holds whatever turned it off, a colour set too). The file saved next is without it (the users' requirement that files are not needlessly large). How strong a layer is, is a property of the drawing and makes nothing new.
 
 ### The relief
@@ -140,7 +142,6 @@ What a map adds to the file, told and not limited: the relief 52 kB for the Neth
 - A change of the map's area leaves it without relief until the new one is made.
 - The coarse heights used without a network stay until the map's area is changed, or the user asks for finer data ([0081](0081-map-data-in-the-editions.md)).
 - The forest has a straight edge near 60° north in southern Norway, from its source ([0075](0075-forest-and-heights.md)). On a map of Norway or of all of southern Norway it reads as the edge of the mountain plateau; close up it can be seen. Nothing simple would hide it without moving forest that is right.
-- The map's data does not name the source of the relief, only that of the bands: what writes the sources on a map is to add NOAA's where the relief is on.
 - The border along the crest of the Himalayas is hard to follow in `dark` with height colours.
 - A relief of an area that is nearly all sea measures its slopes on little land, and islands of one shape can look a little different on another map.
 

@@ -36,12 +36,15 @@ function read(data: Record<string, unknown>): { model: MapModel; reports: string
   return { model, reports };
 }
 
+/** A source as something made for a map has it. */
+const SOURCE = { name: "S", license: "L", credit: "© S", required: true };
+
 describe("reading a map", () => {
   it("reads every key without reports", () => {
     const { model, reports } = read({
       view: VIEW,
       cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625, language: "de" },
-      relief: { asset: ASSET, for: "old" },
+      relief: { asset: ASSET, for: "old", sources: [SOURCE, { name: "no credit" }, 4] },
       heights: null,
       theme: "atlas",
       layers: map({
@@ -54,6 +57,7 @@ describe("reading a map", () => {
         "roads/rank": -1,
         "relief/strength": 0.4,
         "places/capitals": false,
+        "credit/corner": "nw",
       }),
       areas: map({
         "c:NOR": { fill: "#ff0000" },
@@ -75,7 +79,7 @@ describe("reading a map", () => {
       view: VIEW,
       cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625, language: "de" },
       // Without the shape it was made for: not known.
-      relief: { asset: ASSET, for: "old", aspect: 0 },
+      relief: { asset: ASSET, for: "old", aspect: 0, sources: [SOURCE] },
       heights: null,
       theme: "atlas",
       layers: {
@@ -85,6 +89,7 @@ describe("reading a map", () => {
         roads: { width: 1.5, dash: "dot", rank: -1 },
         relief: { strength: 0.4 },
         places: { capitals: false },
+        credit: { corner: "nw" },
       },
       areas: new Map([
         ["c:NOR", { fill: "#ff0000" }],
