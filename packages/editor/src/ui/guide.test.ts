@@ -83,7 +83,7 @@ describe("the quick guide", () => {
     const { editor, t } = setup();
     const model = guideModel(editor, t);
     expect(model.navigation).toBe("mouse");
-    // The parts on tables, charts and video are left out: their extensions
+    // The parts on tables, charts, maps and video are left out: their extensions
     // are not loaded here.
     expect(model.sections.map((s) => s.id)).toEqual([
       "canvas",
@@ -190,6 +190,23 @@ describe("the quick guide", () => {
     expect(playerKeys("laser")).toEqual([]);
   });
 
+  it("has a link in the place the message gives it", () => {
+    const { t } = setup({ locale: "nb" });
+    const link = { text: "Natural Earth", address: "https://example.test/" };
+    const parts = guideParts(
+      {
+        messageKey: "editor:guide.mapData.data",
+        keys: {},
+        names: { about: "Om Galatsa", settings: "Innstillinger" },
+        links: { naturalEarth: link },
+      },
+      t,
+    );
+    expect(parts).toHaveLength(3);
+    expect(parts[1]).toEqual(link);
+    expect(parts[2]).toMatchObject({ text: expect.stringContaining("«Om Galatsa»") });
+  });
+
   it("cuts a line into text and keys where the message puts them", () => {
     const { t } = setup({ locale: "en" });
     const parts = guideParts(
@@ -197,6 +214,7 @@ describe("the quick guide", () => {
         messageKey: "editor:guide.canvas.zoomKeys",
         keys: { zoomIn: ["A"], zoomOut: ["B", "C"], viewAll: ["D"] },
         names: {},
+        links: {},
       },
       t,
     );

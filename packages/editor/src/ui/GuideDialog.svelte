@@ -10,15 +10,22 @@
 -->
 <script lang="ts">
   import type { Editor } from "../editor.ts";
+  import type { Example } from "../examples.ts";
   import { NAVIGATION_SETTING } from "../user-settings.ts";
   import { guideModel, guideParts } from "./guide.ts";
   import { translator, Watched } from "./reactive.ts";
 
   let {
     editor,
+    examples,
+    onexample,
     onclose,
   }: {
     editor: Editor;
+    /** The program's examples: each is offered under the part it belongs to. */
+    examples: readonly Example[];
+    /** Called when the user wants to open one, once the guide has closed. */
+    onexample: (example: Example) => void;
     /** Called when the guide closes, with what had the keyboard when it opened. */
     onclose: (opener: HTMLElement | null) => void;
   } = $props();
@@ -33,7 +40,7 @@
   );
   const model = $derived.by(() => {
     void navigation.current;
-    return guideModel(editor, (key) => t(key));
+    return guideModel(editor, t);
   });
 
   let dialog: HTMLDialogElement | undefined = $state();
@@ -80,15 +87,37 @@
   {#each model.sections as section (section.id)}
     <section data-section={section.id} aria-labelledby="galatsa-guide-{section.id}">
       <h3 id="galatsa-guide-{section.id}" tabindex="-1">{t(section.heading)}</h3>
-      <ul>
+      <!-- What is done in order is numbered. -->
+      <svelte:element this={section.isSteps === true ? "ol" : "ul"}>
         {#each section.lines as line (line.messageKey)}
           <li data-line={line.messageKey}>
             {#each guideParts(line, t) as part, i (i)}
-              {#if "key" in part}<kbd>{part.key}</kbd>{:else}{part.text}{/if}
+              {#if "key" in part}<kbd>{part.key}</kbd>{:else if "address" in part}<a
+                  href={part.address}
+                  target="_blank"
+                  rel="noopener noreferrer">{part.text}</a
+                >{:else}{part.text}{/if}
             {/each}
           </li>
         {/each}
-      </ul>
+      </svelte:element>
+      {#each examples.filter(({ part }) => part === section.id) as example (example.id)}
+        {@const title = t(example.title)}
+        <div class="example">
+          <img src={example.files[editor.i18n.locale].picture} alt="" />
+          <div>
+            <p>{t("editor:guide.example", { title, about: t(example.about) })}</p>
+            <button
+              type="button"
+              data-example={example.id}
+              onclick={() => {
+                dialog?.close();
+                onexample(example);
+              }}>{t("editor:examples.open")}</button
+            >
+          </div>
+        </div>
+      {/each}
     </section>
   {/each}
   <div class="buttons">
@@ -164,7 +193,8 @@
     outline: 2px solid #2563eb;
     outline-offset: 2px;
   }
-  ul {
+  ul,
+  ol {
     margin: 0;
     padding-inline-start: 20px;
   }
@@ -197,6 +227,24 @@
   button:focus-visible {
     outline: 2px solid #2563eb;
     outline-offset: 1px;
+  }
+  .example {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0 0 20px;
+    padding: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8fafc;
+  }
+  .example img {
+    width: 160px;
+    aspect-ratio: 8 / 5;
+    object-fit: contain;
+  }
+  .example p {
+    margin: 0 0 6px;
   }
   .buttons {
     display: flex;

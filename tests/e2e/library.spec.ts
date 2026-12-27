@@ -285,7 +285,10 @@ test("200 stored presentations are listed from their descriptions and pictures",
   await page.waitForFunction(
     () => {
       const images = [
-        ...document.querySelectorAll<HTMLImageElement>(".galatsa-library img"),
+        // Theirs: the program's examples have pictures of their own under them.
+        ...document.querySelectorAll<HTMLImageElement>(
+          ".galatsa-library li[data-slot] img",
+        ),
       ];
       return (
         images.length === 200 &&

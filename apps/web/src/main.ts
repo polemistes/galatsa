@@ -31,6 +31,7 @@ import { fetchedHeights, mapDataIsInstalled } from "@galatsa/extension-map";
 import "@galatsa/renderer/fonts.css";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
 import { aboutGalatsa } from "./about.ts";
+import { EXAMPLES } from "./examples.ts";
 import { PROGRAM_EXTENSIONS } from "./extensions.ts";
 import { keptMaps, startKeepingMaps } from "./kept-maps.ts";
 import { webMessages } from "./messages/index.ts";
@@ -87,6 +88,7 @@ const ready = EditorApp.start({
   extensions: PROGRAM_EXTENSIONS,
   settings,
   about: aboutGalatsa(),
+  examples: EXAMPLES,
   ...(mapData === null ? {} : { mapData }),
   fetchedData: [fetchedHeights],
   ...(desktopStart !== null

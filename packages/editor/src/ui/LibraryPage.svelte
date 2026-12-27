@@ -5,7 +5,8 @@
   whether it is saved as a file, listed from the descriptions and pictures
   alone, without opening any. Open, new, rename, duplicate, delete (asked
   first; refused while the presentation is open in another tab), search by
-  name; recently opened files where the browser keeps them; and, while the
+  name; recently opened files where the browser keeps them; the program's
+  examples (docs/adr/0091-an-example-with-maps.md); and, while the
   browser has not promised to keep the stored presentations, a word about
   it with a button to ask.
 -->
@@ -21,6 +22,7 @@
   import { onDestroy, tick } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
   import type { EditorApp } from "../app.ts";
+  import type { Example } from "../examples.ts";
   import {
     displayName,
     fileState,
@@ -259,6 +261,13 @@
       const result = await app.newFromTemplate(doc.slot, name);
       if (result === null || !result.ok)
         message = t("editor:library.templateNewFailed", { name });
+    });
+  }
+
+  function openExample(example: Example): void {
+    void act(async () => {
+      if ((await app.openExample(example)) === "absent")
+        message = t("editor:examples.absent");
     });
   }
 
@@ -598,6 +607,39 @@
       </li>
     {/each}
   </ul>
+  {#if app.examples.length > 0}
+    <section aria-labelledby="galatsa-library-examples" class="examples">
+      <h2 id="galatsa-library-examples">{t("editor:examples.heading")}</h2>
+      <ul class="grid">
+        {#each app.examples as example (example.id)}
+          <li class="card" data-example={example.id}>
+            <div class="open still">
+              <img
+                src={example.files[i18n.locale].picture}
+                alt=""
+                width="200"
+                height="125"
+              />
+            </div>
+            <h3 class="name">{t(example.title)}</h3>
+            <p class="muted">{t(example.about)}</p>
+            <div class="row">
+              <button
+                type="button"
+                class="small"
+                data-action="open-example"
+                disabled={busy}
+                aria-label={t("editor:examples.openNamed", { name: t(example.title) })}
+                onclick={() => openExample(example)}
+              >
+                {t("editor:examples.open")}
+              </button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
   <datalist id="galatsa-library-folders">
     {#each folders as folder (folder)}
       <option value={folder}></option>
@@ -671,6 +713,9 @@
   }
   .templates h2 {
     font-size: 16px;
+  }
+  .examples {
+    margin-top: 28px;
   }
   .still {
     cursor: default;

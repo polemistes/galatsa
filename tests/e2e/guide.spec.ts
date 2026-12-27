@@ -10,7 +10,8 @@
 // editor's notice; F1 never reaches the browser (in the guide, in a text
 // being edited, in a presentation); closing gives the keyboard back to where
 // it was. The parts on the tools, in both languages, with every line
-// filled in, and the contents going to each part. Runs in the "chromium"
+// filled in, those on maps with their links, and the contents going to each part.
+// The example it offers is in examples.spec.ts. Runs in the "chromium"
 // and "editor-firefox" projects.
 
 import { expect, test, type Page } from "@playwright/test";
@@ -46,6 +47,10 @@ const EN_PARTS = [
   "Quick and advanced mode",
   "Tables and charts",
   "Images, shapes and drawing",
+  "Maps",
+  "Places and territories on the map",
+  "A campaign on the map, step by step",
+  "Map files, finer heights and sources",
   "Text, fonts and colours",
   "Rulers and text sizes",
   "Video and sound",
@@ -62,6 +67,10 @@ const NB_PARTS = [
   "Hurtig og avansert modus",
   "Tabeller og grafer",
   "Bildefiler, former og tegning",
+  "Kart",
+  "Steder og områder på kartet",
+  "Et felttog på kartet, steg for steg",
+  "Kartfiler, finere høyder og kilder",
   "Tekst, skrifter og farger",
   "Linjaler og tekststørrelser",
   "Video og lyd",
@@ -71,11 +80,15 @@ const NB_PARTS = [
   "Mine presentasjoner",
   "Appen",
 ] as const;
-/** The parts added for the tools of phase 3, by their ids. */
+/** The parts added for the tools of phase 3, and those on maps, by their ids. */
 const NEW_PARTS = [
   "advanced",
   "tables",
   "drawing",
+  "maps",
+  "mapPlaces",
+  "campaign",
+  "mapData",
   "text",
   "layout",
   "media",
@@ -354,6 +367,22 @@ for (const [lang, parts, offerButton] of [
     await expect(
       dialog.locator('[data-line="editor:guide.media.present"] kbd'),
     ).toHaveText("K");
+    // The arrows of a campaign, with their key; and what others have on the web, as links
+    // that the browser opens beside the program, and only when they are pressed.
+    await expect(
+      dialog.locator('[data-line="editor:guide.campaign.arrows"] kbd'),
+    ).toHaveText("U");
+    const links = dialog.locator('section[data-section="mapData"] a');
+    await expect(links).toHaveText([
+      "Cliopatria",
+      "historical-basemaps",
+      "Natural Earth",
+    ]);
+    for (const link of await links.all()) {
+      await expect(link).toHaveAttribute("href", /^https:\/\//);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    }
     // The warning for one who takes only the presentation file along.
     await expect(dialog.locator('[data-line="editor:guide.media.copy"]')).toContainText(
       lang === "en"

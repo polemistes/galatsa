@@ -39,6 +39,7 @@ import {
   type WorkerLike,
 } from "@galatsa/storage";
 import type { About } from "./about.ts";
+import type { Example, ExampleOutcome } from "./examples.ts";
 import type { FetchedData, KeptData } from "./kept-data.ts";
 import { mountEditor } from "./dom.ts";
 import { acceptsInput, EditorDocument } from "./document.ts";
@@ -129,6 +130,8 @@ export interface EditorAppOptions {
   readonly fetchedData?: readonly FetchedData[];
   /** What "About Galatsa" tells; without it the settings do not offer it. */
   readonly about?: About;
+  /** Finished presentations to look at (docs/adr/0091-an-example-with-maps.md). */
+  readonly examples?: readonly Example[];
 }
 
 /** Notices of a file that opened damaged: it does not become the place saves go without asking. */
@@ -193,6 +196,7 @@ export class EditorApp {
   readonly mapData: KeptData | null;
   readonly fetchedData: readonly FetchedData[];
   readonly about: About | null;
+  readonly examples: readonly Example[];
   /** Reads of original image files by the renderer, for the open document (tests, diagnosis). */
   readonly imageStats = { originalReads: 0 };
   readonly #options: EditorAppOptions;
@@ -231,6 +235,7 @@ export class EditorApp {
     this.mapData = options.mapData ?? null;
     this.fetchedData = options.fetchedData ?? [];
     this.about = options.about ?? null;
+    this.examples = options.examples ?? [];
     this.#loaded = loadExtensions(options.i18n, options.extensions);
     const root = options.root;
     root.replaceChildren();
@@ -440,6 +445,34 @@ export class EditorApp {
   async newFromTemplate(slot: string, title: string): Promise<OpenResult | null> {
     const made = await this.library.newFromTemplate(slot, { title });
     return made === null ? null : this.openStored(made);
+  }
+
+  /**
+   * Opens an example in the program's language, as a presentation of the user's
+   * own (docs/adr/0091-an-example-with-maps.md). Its file is fetched before anything
+   * else, so that nothing is closed for one that is not to be had; the open
+   * presentation is then stored and closed as on the way to the start page, and
+   * is found there. One opened before and not changed since is opened again.
+   */
+  async openExample(example: Example): Promise<ExampleOutcome> {
+    const title = this.i18n.t(example.title);
+    const file = await fetch(example.files[this.i18n.locale].file)
+      .then((answer) => (answer.ok ? answer.arrayBuffer() : null))
+      .catch(() => null);
+    if (file === null) return "absent";
+    if (this.#state.document !== null && !(await this.showLibrary())) return "held";
+    const before = (await this.library.list().catch(() => [])).find(
+      (doc) => doc.title === title && doc.changedAt === doc.createdAt && !doc.open,
+    );
+    if (before === undefined || !(await this.openStored(before.slot)).ok) {
+      const result = await this.storage.importFile(new Uint8Array(file));
+      if (!result.ok) return "absent";
+      await this.#replaceWith(result);
+    }
+    // All of it is in view once the panels have taken their room beside the canvas.
+    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+    this.#state.editor?.fitAll();
+    return "opened";
   }
 
   /**
