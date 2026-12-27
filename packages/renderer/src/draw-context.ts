@@ -32,6 +32,7 @@ import type { CanvasState } from "./canvas.ts";
 import type { DecodedCache } from "./decoded.ts";
 import type { ImageCache } from "./images.ts";
 import type { MediaFrames } from "./media.ts";
+import type { OutlinePictures } from "./outlines.ts";
 import { paintPath, RecordedPath } from "./path.ts";
 import type { StoredLayouts } from "./stored-layout.ts";
 import type { DomTextEngine } from "./text-dom.ts";
@@ -97,6 +98,8 @@ export interface DrawEnvironment {
   readonly measurer: TextMeasurer;
   readonly families: FontFamilies;
   readonly layouts: LayoutCache;
+  /** The lines round letters as pictures, for frames on screen; left out, each is drawn as it is. */
+  readonly outlines?: OutlinePictures;
   /** Line breaking stored with texts, read (stored-layout.ts). */
   readonly stored: StoredLayouts;
   /** The browser's text layout, where there is a document (text-dom.ts). */
@@ -468,12 +471,36 @@ export class CanvasDrawContext implements DrawContext {
           h: line.height,
         });
       state.font(`${f.prefix}${drawPx}px ${f.family}`);
+      const ratio = this.#fit(f, drawPx, s, k);
+      const fit = outline !== null && Math.abs(ratio - 1) < SAME_WIDTH ? 1 : ratio;
       if (isUnder) {
+        const picture = env.outlines?.get({
+          text: f.text,
+          prefix: f.prefix,
+          family: f.family,
+          px: sizedFor,
+          color: state.color(outline!.color),
+          line: (outline!.width * this.#scale) / sizedFor,
+        });
+        if (picture !== undefined && picture !== null) {
+          // As wide as the letters are drawn over it, and as large.
+          const wide = (f.width * s * fit) / ratio / picture.advance;
+          const high = sizedFor / picture.px;
+          state.transform(
+            (m.a / s) * wide,
+            (m.b / s) * wide,
+            -(m.b / s) * high,
+            (m.a / s) * high,
+            m.a * f.x + m.c * baseline + m.e,
+            m.b * f.x + m.d * baseline + m.f,
+          );
+          const { image, width, height, left, top } = picture;
+          ctx.drawImage(image, 0, 0, width, height, -left, -top, width, height);
+          return;
+        }
         state.stroke(outline!.color);
         state.lineWidth((outline!.width * this.#scale) / k);
       } else state.fill(f.color ?? lineColor ?? layout.color);
-      let fit = this.#fit(f, drawPx, s, k);
-      if (outline !== null && Math.abs(fit - 1) < SAME_WIDTH) fit = 1;
       state.transform(
         cos * fit,
         sin * fit,
