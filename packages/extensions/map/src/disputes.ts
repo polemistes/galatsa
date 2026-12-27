@@ -52,7 +52,31 @@ export function disputedOn(cut: MapCut): CutItem[] {
     .sort((a, b) => sizeOn(b, cut) - sizeOn(a, cut));
 }
 
+/**
+ * Whether a map knows whose its land is. One of details does, but for one whose borders
+ * could not be told apart, or were not to be had (docs/adr/0090-fine-borders.md).
+ */
+export const hasCountries = (cut: Pick<MapCut, "layers">): boolean =>
+  (cut.layers.get("land") ?? []).some(({ id, box }) => id !== undefined && box !== null);
+
 const same = (a: Shown, b: Shown): boolean => a.as === b.as && a.marked === b.marked;
+
+/**
+ * Those of the disputed areas a map of details has no fine lines for that it does not show
+ * as it is to: it has them as part of the country the United Nations do. Where it has no
+ * countries at all, that is every disputed area in view.
+ */
+export function wronglyShown<T extends Pick<CutItem, "id" | "placements" | "class">>(
+  model: Pick<MapModel, "disputed" | "recognition">,
+  areas: readonly T[],
+  isWithCountries: boolean,
+): T[] {
+  if (!isWithCountries) return [...areas];
+  return areas.filter(
+    (item) =>
+      !same(shownAs(model, item), shownAs(following(DEFAULT_RECOGNITION), item)),
+  );
+}
 
 /** Whether a source was found for how a set has an area. */
 export function isKnown(item: Pick<CutItem, "placements">, set: string): boolean {

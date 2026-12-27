@@ -26,6 +26,8 @@ import {
   NamesOn,
   choiceNow,
   disputedOn,
+  hasCountries,
+  wronglyShown,
   isAsSet,
   isWithoutSource,
   placingsOf,
@@ -107,8 +109,10 @@ export interface MapPanelState {
   readonly sets: SetsOnMap;
   /** How many disputed areas are on the map. */
   readonly disputed: readonly CutItem[];
-  /** The names of those on a map with details, whose borders are not the user's to choose. */
+  /** The names of those a map with details does not show as it is to, for want of fine lines. */
   readonly undecided: readonly string[];
+  /** Whether the map knows whose its land is: one with details can be without. */
+  readonly hasCountries: boolean;
   /** The disputed areas on the map that are shown otherwise than the set has them. */
   readonly ownPlacings: readonly string[];
   readonly picked: Picked | null;
@@ -239,10 +243,15 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     undecided:
       cut === null
         ? []
-        : (cut.layers.get("disputed") ?? []).flatMap(
+        : wronglyShown(
+            model,
+            cut.layers.get("disputed") ?? [],
+            hasCountries(cut),
+          ).flatMap(
             ({ names: own }) =>
               nameIn(own, cut.languages, services.language.locale()) || [],
           ),
+    hasCountries: cut === null || hasCountries(cut),
     ownPlacings: disputed
       .filter(({ id }) => model.disputed.has(id!))
       .filter((item) => !isAsSet(model, item, model.disputed.get(item.id!)!))

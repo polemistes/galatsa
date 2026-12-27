@@ -84,8 +84,15 @@ export interface MadeDetails {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** The level of the tiles it is made of. */
   readonly level: number;
-  /** The disputed areas in view whose borders it does not have right, as the cut has them. */
-  readonly disputed: readonly CutItemData[];
+  readonly undrawn: UndrawnAreas;
+}
+
+/** The disputed areas in view that a map of details has no fine lines for. */
+export interface UndrawnAreas {
+  /** As the cut has them, with their names in the languages asked for. */
+  readonly areas: readonly CutItemData[];
+  /** Whether the map knows whose its land is: else no border on it is the user's to choose. */
+  readonly hasCountries: boolean;
 }
 
 /** The tiles of one edition and level that hold all of a view. */
@@ -233,17 +240,21 @@ export class FetchedDetails {
     ]);
     signal?.throwIfAborted();
     const data = `osm-${dayOf(edition)}`;
-    let wrong: readonly CutItemData[] = [];
+    let undrawn: UndrawnAreas = { areas: [], hasCountries: false };
     const from: DetailTiles = {
       tiles,
       data,
       sources: SOURCES,
       countries: near.countries,
       recognitions: near.recognitions,
-      disputed: (hasCountries) => (wrong = near.disputed(hasCountries)),
+      disputed(hasCountries) {
+        undrawn = { areas: near.disputed(hasCountries), hasCountries };
+        return undrawn.areas;
+      },
       seas,
     };
-    return { bytes: await makeDetails(request, from, signal), level, disputed: wrong };
+    const bytes = await makeDetails(request, from, signal);
+    return { bytes, level, undrawn };
   }
 
   /** How much of each pixel of a picture of a view is land; null where the tiles do not hold all of it. */

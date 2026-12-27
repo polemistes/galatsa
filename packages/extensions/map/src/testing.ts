@@ -13,7 +13,7 @@ import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
 import { makeLines, netOnMap } from "./make/lines.ts";
 import { projectionOf } from "./make/project.ts";
-import type { DetailsPlan } from "./make/fetched-details.ts";
+import type { DetailsPlan, UndrawnAreas } from "./make/fetched-details.ts";
 import type { HeightPlan } from "./make/fetched-heights.ts";
 import { makeRelief, type TerrainRequest } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
@@ -63,8 +63,8 @@ export interface TestMaker extends Maker {
   readonly fetchedFor: { readonly heights: Set<string>; readonly details: Set<string> };
   /** The level the details are of; default what the view asks for. */
   detailLevel: number | undefined;
-  /** The disputed areas in view of a map with details, by their names. */
-  disputed: readonly (readonly string[])[];
+  /** The disputed areas in view that a map with details has no fine lines for. */
+  undrawn: UndrawnAreas;
   /** What a search finds, after `searchTakes` turns of the event loop. */
   places: readonly FoundPlace[];
   searchTakes: number;
@@ -118,7 +118,7 @@ export function equipForTests(): TestMaker {
     failure: null,
     fetchedFor: { heights: new Set(), details: new Set() },
     detailLevel: undefined,
-    disputed: [],
+    undrawn: { areas: [], hasCountries: true },
     places: [],
     searchTakes: 0,
     async make(request, signal): Promise<MadeCut> {
@@ -132,7 +132,7 @@ export function equipForTests(): TestMaker {
           bytes,
           coarser: false,
           level: maker.detailLevel ?? detailLevel(view),
-          disputed: maker.disputed,
+          undrawn: maker.undrawn,
         };
       return { bytes, coarser: maker.missing };
     },

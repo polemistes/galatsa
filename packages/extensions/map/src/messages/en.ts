@@ -530,4 +530,10 @@ export default {
   "projection.mercator.about":
     "North is straight up everywhere, as on web maps. Land far north and south becomes much too large.",
   "projection.globe.about": "The Earth seen from outside, as from space.",
+
+  // Borders on a map with details (docs/adr/0090-fine-borders.md).
+  "details.unlined":
+    "We do not have exact enough lines for the borders of {areas} on a map with details. There the map shows what the UN has, and not what you have chosen.",
+  "territory.part":
+    "The shape was made of what the map shows. The rest of it is not to be had in lines as fine.",
 } satisfies Record<keyof typeof nb, string>;

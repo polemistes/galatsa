@@ -7,6 +7,7 @@
 import type { CutSource } from "../cut.ts";
 import type { AreaRequest, MadeArea } from "./area.ts";
 import type { CutRequest } from "./cut.ts";
+import type { UndrawnAreas } from "./fetched-details.ts";
 import type { FlatLines, MadeLines } from "./lines.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
@@ -30,8 +31,7 @@ export interface MadeCut {
   readonly cell?: number;
   /** Of a cut made of fetched details: the level of their tiles. */
   readonly level?: number;
-  /** Of the same: the disputed areas in view, by their names in the languages asked for. */
-  readonly disputed?: readonly (readonly string[])[];
+  readonly undrawn?: UndrawnAreas;
 }
 
 /** A relief, as MadeCut has a cut. */
@@ -68,8 +68,13 @@ export class CutMaker {
   async make(request: CutRequest, signal?: AbortSignal): Promise<MadeCut> {
     const answer = await this.#ask((id) => ({ id, request }), signal);
     if (!("bytes" in answer)) throw new Error("Not a cut");
-    const { bytes, coarser, level, disputed = [] } = answer;
-    return { bytes, coarser, ...(level === undefined ? {} : { level, disputed }) };
+    const { bytes, coarser, level, undrawn } = answer;
+    return {
+      bytes,
+      coarser,
+      ...(level === undefined ? {} : { level }),
+      ...(undrawn === undefined ? {} : { undrawn }),
+    };
   }
 
   /** Makes the relief of a view, as `make` does its cut. */

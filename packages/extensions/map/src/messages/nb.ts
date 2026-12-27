@@ -529,4 +529,10 @@ export default {
   "projection.mercator.about":
     "Nord er rett opp overalt, som på nettkart. Land langt mot nord og sør blir altfor store.",
   "projection.globe.about": "Jorda sett utenfra, som fra verdensrommet.",
+
+  // Borders on a map with details (docs/adr/0090-fine-borders.md).
+  "details.unlined":
+    "Vi har ikke nøyaktige nok linjer for grensene til {areas} på et kart med detaljer. Der viser kartet det samme som FN, og ikke det du har valgt.",
+  "territory.part":
+    "Området ble laget av det som er med på kartet. Resten av det finnes ikke i like fine linjer.",
 };

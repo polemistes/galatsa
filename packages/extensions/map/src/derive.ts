@@ -15,6 +15,7 @@ import {
 } from "@galatsa/extension-api/editing";
 import { coarserText, languageText, type Coarser } from "./coarser.ts";
 import { isSmallArea, nameIn, type CutSource } from "./cut.ts";
+import { wronglyShown } from "./disputes.ts";
 import { layersOf } from "./draw.ts";
 import type { CutRequest } from "./make/cut.ts";
 import type { TerrainRequest } from "./make/relief.ts";
@@ -186,7 +187,7 @@ const makeCutAsset: Make = async (model, { w, h }, { cancellation, services }) =
     bytes,
     coarser,
     level,
-    disputed = [],
+    undrawn = { areas: [], hasCountries: true },
   } = await shelvedCut(request, signal).catch((error: unknown) => {
     if (cancellation.cancelled) throw new CancelledError();
     throw error;
@@ -203,11 +204,15 @@ const makeCutAsset: Make = async (model, { w, h }, { cancellation, services }) =
   else if (details !== null && level! < detailLevel(view))
     sayNotFetched(services, view.id, "details.fewer.notice");
   const { language: own, notices } = services;
+  const disputed = wronglyShown(model, undrawn.areas, undrawn.hasCountries);
   // Once for each time it was fetched: the panel says it for as long as it is so.
   if (disputed.length > 0 && !saidDisputed.has(details!.id)) {
     saidDisputed.add(details!.id);
-    const names = disputed.map((one) => nameIn(one, request.languages, own.locale()));
-    notices.show(mapLabel("details.disputed.notice"), {
+    const names = disputed.map((one) =>
+      nameIn(one.names, request.languages, own.locale()),
+    );
+    const { hasCountries } = undrawn;
+    notices.show(mapLabel(hasCountries ? "details.unlined" : "details.disputed.notice"), {
       areas: new Intl.ListFormat(own.locale()).format(names),
     });
   }

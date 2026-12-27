@@ -206,7 +206,7 @@
       {day === null
         ? t(mapLabel("details.has"))
         : t(mapLabel("details.has.day"), { date: day })}
-      {t(mapLabel("details.areas"))}
+      {#if !map.hasCountries}{t(mapLabel("details.areas"))}{/if}
     </p>
   {/if}
   {#if heights === "fetched"}

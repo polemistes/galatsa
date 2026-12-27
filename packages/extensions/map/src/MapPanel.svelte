@@ -178,8 +178,7 @@
   const listed = $derived.by(() => {
     if (now === null || now.cut === null || now.names === null) return null;
     const { cut, names, model } = now;
-    // A map with details has no countries to pick among.
-    if (model.cut?.level !== undefined) return null;
+    if (!now.hasCountries) return null;
     const seen = (layer: string, kind?: string): string[] =>
       names.sorted(
         (cut.layers.get(layer) ?? [])
@@ -256,7 +255,7 @@
           onclick={() => actions.changeView(state.ids)}
           >{t(mapLabel("change-view"))}</button
         >
-        {#if state.model.cut?.level === undefined}
+        {#if state.hasCountries}
           <button
             type="button"
             data-command={MAP_COMMANDS.pickAreas}
@@ -522,7 +521,9 @@
       <div data-part="borders-undecided">
         <h3>{t(mapLabel("borders"))}</h3>
         <p class="hint">
-          {t(mapLabel("details.disputed"), { areas: listOf(state.undecided) })}
+          {t(mapLabel(state.hasCountries ? "details.unlined" : "details.disputed"), {
+            areas: listOf(state.undecided),
+          })}
         </p>
       </div>
     {/if}

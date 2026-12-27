@@ -17,7 +17,9 @@ import {
 } from "@galatsa/extension-api/editing";
 import { canTarget } from "@galatsa/extension-basics";
 import * as Y from "yjs";
+import { cutOfMap } from "./areas.ts";
 import { AREAS_TOOL, MAP_COMMANDS, mapOf, modelOf } from "./commands.ts";
+import { hasCountries } from "./disputes.ts";
 import { noteMap } from "./last-map.ts";
 import {
   DATA_ID_PATTERN,
@@ -297,8 +299,12 @@ const pickAreas = defineCommand<unknown, boolean>({
   selectionMenu: { group: "map" },
   visible(ctx) {
     const found = mapOf(ctx, ctx.services.selection.get());
-    // A map of fetched details has no countries to pick (docs/adr/0089-details-for-a-map.md).
-    return found !== null && modelOf(ctx, found.id).cut?.level === undefined;
+    if (found === null) return false;
+    const model = modelOf(ctx, found.id);
+    if (model.cut?.level === undefined) return true;
+    // One of details can be without countries (docs/adr/0090-fine-borders.md).
+    const cut = cutOfMap(model, ctx.services.decoded);
+    return cut === null || hasCountries(cut);
   },
   active: (ctx) => ctx.services.tools.current() === AREAS_TOOL,
   enabled(ctx, args) {

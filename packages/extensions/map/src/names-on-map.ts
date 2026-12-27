@@ -6,7 +6,7 @@
 
 import type { ElementBox } from "@galatsa/extension-api";
 import type { Point } from "@galatsa/core";
-import { nameIn, zoomOf, type CutItem, type MapCut } from "./cut.ts";
+import { isSmallArea, nameIn, zoomOf, type CutItem, type MapCut } from "./cut.ts";
 import { layersOf, lineUnit, placeCut, shownAs, type Placed } from "./draw.ts";
 import { CELL, WATER, fillCells, groundOf, type Ground, type Spot } from "./ground.ts";
 import type { NameFace } from "./letters.ts";
@@ -129,7 +129,9 @@ function wishesOf(
       groups.set(as, { item: byId.get(as) ?? item, marked, areas: new Set([i]) });
     else group.areas.add(i);
   });
-  if (look.countryNames.on) {
+  // All of a small area in one country: its name would be across a town and say nothing.
+  const isInOne = isSmallArea(cut.projection) && groups.size === 1;
+  if (look.countryNames.on && !isInOne) {
     const { size } = look.countryNames;
     /** The disputed areas that are named as the country they are when they stand alone. */
     const named = new Set(
