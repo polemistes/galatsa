@@ -141,7 +141,8 @@
   {/each}
 </div>
 
-<div class="bar">
+<!-- The status is always there, for screen readers to hear it change; without words there is nothing to see. -->
+<div class="bar" class:quiet={statusLine === null && !state.savingFile}>
   <span role="status" class="galatsa-save-status">{statusLine}</span>
   {#if state.savingFile}
     <!-- A long save (a large video) can be stopped; the file stays as it was. -->
@@ -227,6 +228,10 @@
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     pointer-events: auto;
+  }
+  .quiet {
+    opacity: 0;
+    pointer-events: none;
   }
   .notices {
     position: absolute;
