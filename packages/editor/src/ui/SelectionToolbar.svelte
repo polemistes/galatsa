@@ -14,6 +14,7 @@
   import type { Editor } from "../editor.ts";
   import ColorPicker from "./ColorPicker.svelte";
   import Icon from "./Icon.svelte";
+  import { overCanvas } from "./over-canvas.ts";
   import { ColorDrag, type PropertyField } from "./properties.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
   import {
@@ -158,6 +159,7 @@
   <div class="clip">
     <div
       bind:this={element}
+      {@attach overCanvas}
       bind:offsetWidth={width}
       bind:offsetHeight={height}
       class="galatsa-selection-toolbar"

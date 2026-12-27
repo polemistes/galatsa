@@ -7,8 +7,9 @@
 // opens the canvas's menu (a new frame there, a text, the visible area added
 // to the path); and the toolbar over the selection, which never covers a
 // handle, hides during a drag, is reached with Tab and runs its commands as
-// one undo step each. Runs in the "chromium" and "editor-firefox" projects,
-// and in "editor-webkit" where Playwright's WebKit runs.
+// one undo step each, and lets the wheel through to the canvas under it. Runs
+// in the "chromium" and "editor-firefox" projects, and in "editor-webkit" where
+// Playwright's WebKit runs.
 
 import { expect, test, type Page } from "@playwright/test";
 import { WEB_PORT } from "./playwright.config.ts";
@@ -455,5 +456,33 @@ test("the toolbar over the selection follows a change of the canvas's size; a co
   await expect.poll(() => ofType(page, SHAPE)).toHaveLength(0);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => ofType(page, SHAPE)).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test("the wheel over the toolbar of the selection zooms the canvas, and never the page", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  const origin = await open(page);
+  const shape = await insertRect(page, 400, 300, 200, 100);
+  await page.mouse.click(origin.x + 500, origin.y + 350);
+  const bar = page.getByRole("toolbar", { name: "Selection tools" });
+  await expect(bar).toBeVisible();
+  const ratio = await page.evaluate(() => window.devicePixelRatio);
+  /** How wide the shape is on the screen. */
+  const width = async (): Promise<number> => {
+    const xs = (await handlesOnPage(page, shape)).map(({ x }) => x);
+    return Math.max(...xs) - Math.min(...xs);
+  };
+  for (const key of [null, "Control"] as const) {
+    const box = (await bar.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const before = await width();
+    if (key !== null) await page.keyboard.down(key);
+    await page.mouse.wheel(0, -100);
+    if (key !== null) await page.keyboard.up(key);
+    await expect.poll(width).toBeGreaterThan(before * 1.05);
+  }
+  expect(await page.evaluate(() => window.devicePixelRatio)).toBe(ratio);
   expect(errors).toEqual([]);
 });
