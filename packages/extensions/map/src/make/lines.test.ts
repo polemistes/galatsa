@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import { LineNet, type NetSpot, type NetWay } from "../line-net.ts";
 import type { Geo } from "../pin.ts";
-import { makeLines, netOf } from "./lines.ts";
+import { Lakes, makeLines, netOf } from "./lines.ts";
 import type { LinesRequest, Position, SourceLine } from "./source.ts";
 import { MissingFile, WorldSource } from "./world.ts";
 
@@ -151,6 +151,35 @@ describe("lines drawn by hand", () => {
     expect(rivers.near([1.5, 0.002], PLAIN, 0.0015)).toEqual([]);
   });
 
+  it("has a river in the stretches that are seen and those in a lake, whose islands are none of it", () => {
+    const square = (x0: number, y0: number, x1: number, y1: number): Position[] => [
+      [x0, y0],
+      [x0, y1],
+      [x1, y1],
+      [x1, y0],
+      [x0, y0],
+    ];
+    const lakes = new Lakes();
+    lakes.add([square(2, -1, 8, 1), square(4, -0.5, 6, 0.5)]);
+    lakes.add([]);
+    const river = Array.from({ length: 11 }, (_, x): Position => [x, 0]);
+    const parts = lakes.parts(river);
+    expect(
+      parts.map(({ places, isHidden }) => [places[0]![0], places.at(-1)![0], isHidden]),
+    ).toEqual([
+      [0, 2, false],
+      [2, 4, true],
+      [4, 6, false],
+      [6, 8, true],
+      [8, 10, false],
+    ]);
+    // Together they are the river, and it is followed as one.
+    const net = new LineNet(netOf(parts.map((part) => ({ kind: "river", ...part }))));
+    const way = net.way(spotAt(net, [1, 0]), spotAt(net, [9, 0]))!;
+    expect((way.length * 180) / Math.PI).toBeCloseTo(8, 2);
+    expect(net.near([3, 0.05], PLAIN, 0.1)).toEqual([]);
+  });
+
   it("finds and follows a line over the date line", () => {
     const over = new LineNet(
       netOf([
@@ -224,6 +253,46 @@ describe("the map data", () => {
     );
     expect(kilometres(way)).toBeGreaterThan(330);
     expect(kilometres(way)).toBeLessThan(700);
+  });
+
+  it("has no river to point at where a lake is drawn over it", async () => {
+    const { lines } = await source.lines({ ...request, lakes: 7 });
+    const lakes = lines.filter(({ kind }) => kind === "lake").map(({ places }) => places);
+    const boxes = lakes.map((ring) => {
+      const [xs, ys] = [ring.map(([x]) => x), ring.map(([, y]) => y)];
+      return [
+        Math.min(...xs),
+        Math.min(...ys),
+        Math.max(...xs),
+        Math.max(...ys),
+      ] as const;
+    });
+    /** How many lakes' shores go round a place, islands' too. */
+    const round = (x: number, y: number): number =>
+      lakes.filter((ring, n) => {
+        const [x0, y0, x1, y1] = boxes[n]!;
+        if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+        let isIn = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i++) {
+          const [ax, ay] = ring[j]!;
+          const [bx, by] = ring[i]!;
+          if (ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay))
+            isIn = !isIn;
+        }
+        return isIn;
+      }).length;
+    let [seen, hidden] = [0, 0];
+    for (const { kind, isHidden, places } of lines) {
+      if (kind !== "river") continue;
+      for (let i = 1; i < places.length; i++) {
+        const [a, b] = [places[i - 1]!, places[i]!];
+        const isIn = round((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) % 2 === 1;
+        if (isHidden) hidden++;
+        else if (isIn) seen++;
+      }
+    }
+    expect(seen).toBe(0);
+    expect(hidden).toBeGreaterThan(1000);
   });
 
   it("finds no way from Gotland to the mainland", async () => {

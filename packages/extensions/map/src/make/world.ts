@@ -33,6 +33,7 @@ import {
   type MapLevel,
 } from "@galatsa/map-data/files";
 import type { CutRecognition, CutSource } from "../cut.ts";
+import { Lakes } from "./lines.ts";
 import { shownAs } from "../draw.ts";
 import type {
   AreaShape,
@@ -322,21 +323,26 @@ export class WorldSource implements MapSource, HeightSource, AreaSource, LineSou
       else if (isDrawn(item)) add(land, item, { kind: "border" });
     for (const layer of provinces)
       for (const item of layer.items) add(layer, item, { kind: "province" });
+    const water = new Lakes();
     for (const layer of lakes)
       for (const item of layer.items)
-        if (item.rank <= request.lakes!)
-          for (const places of (
-            layer.geometry(item).coordinates as Position[][][]
-          ).flat())
-            out.push({ kind: "lake", places });
+        if (item.rank <= request.lakes!) {
+          const rings = (layer.geometry(item).coordinates as Position[][][]).flat();
+          water.add(rings);
+          for (const places of rings) out.push({ kind: "lake", places });
+        }
     for (const layer of rivers)
-      for (const item of layer.items)
-        if (item.rank <= request.rivers!)
-          add(layer, item, {
-            kind: "river",
-            // Under the lake it runs through, where lakes are shown.
-            isHidden: item.class === "lake-centerline" && request.lakes !== null,
-          });
+      for (const item of layer.items) {
+        if (item.rank > request.rivers!) continue;
+        // Under the lake it runs through, where lakes are shown: also what is not
+        // marked as such, since a map draws lakes over all rivers.
+        if (item.class === "lake-centerline" && request.lakes !== null)
+          add(layer, item, { kind: "river", isHidden: true });
+        else
+          for (const ref of layer.lines(item))
+            for (const part of water.parts(layer.arc(ref)))
+              out.push({ kind: "river", ...part });
+      }
     return out;
   }
 
