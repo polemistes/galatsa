@@ -96,8 +96,7 @@
         onclick={() => {
           actions.fetchHeights(id);
           focusCanvas();
-        }}
-        >{t(mapLabel(now.missing === 0 ? "heights.use" : "heights.start"))}</button
+        }}>{t(mapLabel(now.missing === 0 ? "heights.use" : "heights.start"))}</button
       >
       <button
         type="button"

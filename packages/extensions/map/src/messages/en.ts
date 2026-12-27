@@ -24,7 +24,9 @@ export default {
     "The fine map data is not on this machine. On Linux it is in the package galatsa-map-data.",
   "coarser.old-page":
     "The site has a newer version of Galatsa. Load the page again to get the fine map data.",
-  "terrain.blurred": "The mountains are blurred when the map shows less than 400 km. You can get finer heights in the map’s panel.",
+  "terrain.blurred":
+    "The mountains are blurred when the map shows less than 400 km. Choose “Get finer heights” at the top to make them sharp.",
+  "panel.blurred": `The mountains are blurred when the map shows less than 400 km. You can get finer heights once the ${AREA} is chosen.`,
   "terrain.coarser": "The mountains are drawn from coarser heights. {why}",
   "heights.fetch": "Get finer heights …",
   "heights.open": "Finer heights",

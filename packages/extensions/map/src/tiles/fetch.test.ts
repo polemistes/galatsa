@@ -153,7 +153,7 @@ describe("when not all tiles come", () => {
     throw new TypeError("Failed to fetch");
   };
 
-  it.each([
+  it.each<[string, Answer, string]>([
     ["the network is gone", down, "offline"],
     ["the service is busy for long", () => status(500), "busy"],
     ["it asks for a long wait", () => status(429, { "Retry-After": "600" }), "busy"],
@@ -165,20 +165,17 @@ describe("when not all tiles come", () => {
       () => new Response(FILE, { headers: { "Content-Length": "5000" } }),
       "damaged",
     ],
-  ] satisfies [string, Answer, string][])(
-    "since %s, it says why, stops, and keeps what came",
-    async (_, wrong, why) => {
-      const { run, kept, asked, now } = setting((x) => (x === 5 ? wrong(x, 1) : good()));
-      expect(await whyOf(run())).toBe(why);
-      expect(now.running).toBe(0);
-      expect(kept.has(5)).toBe(false);
-      expect(kept.size).toBeGreaterThan(3);
-      // Nobody goes on by themselves afterwards.
-      const before = asked.length;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      expect(asked).toHaveLength(before);
-    },
-  );
+  ])("since %s, it says why, stops, and keeps what came", async (_, wrong, why) => {
+    const { run, kept, asked, now } = setting((x) => (x === 5 ? wrong(x, 1) : good()));
+    expect(await whyOf(run())).toBe(why);
+    expect(now.running).toBe(0);
+    expect(kept.has(5)).toBe(false);
+    expect(kept.size).toBeGreaterThan(3);
+    // Nobody goes on by themselves afterwards.
+    const before = asked.length;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked).toHaveLength(before);
+  });
 
   it("one that says no is not asked again", async () => {
     const { run, asked } = setting(() => status(403));

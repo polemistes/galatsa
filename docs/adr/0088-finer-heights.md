@@ -59,7 +59,7 @@ From about 2 000 km and up the program's own heights fill the picture nearly as 
 
 `fetchTiles` knows nothing of what is in the tiles: it is given a service, tiles, a place to keep them, and a function that says whether a file can be read. Details fetched for a map ([0077](0077-finer-map-data.md), part 5) can use it with another `TileService`, which has the address, how many at once, and the most of tiles and bytes in one press.
 
-- Four at a time. No page, no cookies and no name are sent (`no-referrer`, `credentials: "omit"`), and a redirect to somewhere else is an error.
+- Four at a time. Neither the page nor any cookies are sent (`no-referrer`, `credentials: "omit"`); the browser itself says which site or app the request is from (`Origin`). A redirect to somewhere else is an error.
 - "Not there" is an answer, and is kept too.
 - When the service is busy (429, 5xx) everybody waits, 1, 3 and 8 seconds or as long as it asks for, up to 20; when the network fails, one and two seconds. Then the user is told which of the two it was. "No" (403 and the like) is taken for no, at once.
 - At most 2 MB a tile and 50 MB a press, counted as they come.
@@ -100,7 +100,7 @@ The desktop app's `connect-src` has one address more, `https://tiles.mapterhorn.
 1. The button is there for every single map, also where there is nothing to gain; the panel then says why: the map shows too much of the globe, it shows no heights, or it is by a pole.
 2. The size is said as "about", in whole megabytes.
 3. Finer heights are asked for one map at a time. Another map of the same place says that they are here already, and uses them when the user presses.
-4. A map that is given another view is never fetched for by itself. The user is told once for each view.
+4. A map that is given another view is never fetched for by itself. The user is told once for each view, but not where the map shows so much that finer heights would not be seen.
 5. "Use the heights that come with Galatsa" takes the map back, with the source gone from it, as one undo step.
 6. The credit can be turned off as any other, and the panel then says what to write elsewhere (0087).
 7. What was fetched is kept until the user removes it.
@@ -112,6 +112,7 @@ The desktop app's `connect-src` has one address more, `https://tiles.mapterhorn.
 - German states, Austrian states, Italian regions and the four parts of the United Kingdom are named together on the map, and one by one only on the page.
 - `height-makers.ts` is as of its date. When Mapterhorn gets a new source, the map names the page but not the source until the table is changed. Its terms and list should be read once a year, with those of [0077](0077-finer-map-data.md).
 - Outside the countries with data of their own the heights are of what the satellites saw: trees and houses too.
+- "Update the map data" ([0081](0081-map-data-in-the-editions.md)) makes the relief anew too. On a machine that does not have the tiles the map then gets the program's own heights; the user is told, and an undo has the fine ones back.
 - Tiles kept for long can be older than their neighbours that are fetched later. "Remove" in the settings starts over.
 - The height colours are lines at 1 600 by 900 places also with finer heights.
 

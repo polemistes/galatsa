@@ -27,6 +27,7 @@ import {
   type MapModel,
 } from "./model.ts";
 import { themeOf } from "./theme.ts";
+import { cellWanted, isWorth } from "./tiles/level.ts";
 import { mapLabel } from "./view.ts";
 import { betterDraft, ensureDraft, mapMaker, shelvedCut } from "./workshop.ts";
 
@@ -200,7 +201,11 @@ function terrainAsset(
         throw error;
       });
       if (coarser !== false) sayCoarser(services, view.id, "terrain.coarser", coarser);
-      else if (heightsFrom !== null && cell === undefined)
+      else if (
+        heightsFrom !== null &&
+        cell === undefined &&
+        isWorth(cellWanted(view, aspect))
+      )
         sayNotFetched(services, view.id);
       return {
         content,

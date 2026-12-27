@@ -19,7 +19,10 @@ export default {
     "De fine kartdataene er ikke på denne maskina. På Linux ligger de i pakka galatsa-map-data.",
   "coarser.old-page":
     "Nettstedet har fått en nyere versjon av Galatsa. Last sida på nytt for å få de fine kartdataene.",
-  "terrain.blurred": "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Du kan hente finere høyder i panelet til kartet.",
+  "terrain.blurred":
+    "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Velg «Hent finere høyder» øverst for å gjøre dem skarpe.",
+  "panel.blurred":
+    "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Du kan hente finere høyder når utsnittet er valgt.",
   "terrain.coarser": "Fjellene er tegnet grovere. {why}",
   "heights.fetch": "Hent finere høyder …",
   "heights.open": "Finere høyder",

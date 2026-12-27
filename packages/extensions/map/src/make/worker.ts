@@ -65,7 +65,10 @@ export type WorkerAnswer =
     }
   | { readonly id: number; readonly plan: HeightPlan }
   /** How far the fetching has come. More answers follow. */
-  | { readonly id: number; readonly step: { readonly done: number; readonly all: number } }
+  | {
+      readonly id: number;
+      readonly step: { readonly done: number; readonly all: number };
+    }
   /** It is over: null, all is here; else why not. */
   | { readonly id: number; readonly fetched: FetchProblem | null }
   | { readonly id: number; readonly forgotten: true }

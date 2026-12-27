@@ -20,6 +20,7 @@ import { TERRAIN, showsTerrain, signalOf } from "./derive.ts";
 import { newViewId } from "./fit.ts";
 import type { TerrainRequest } from "./make/relief.ts";
 import { isHeightsFrom, type HeightsFrom, type MapModel } from "./model.ts";
+import { cellWanted, isWorth } from "./tiles/level.ts";
 import { KeptTiles } from "./tiles/kept.ts";
 import { MAPTERHORN } from "./tiles/service.ts";
 import { mapLabel } from "./view.ts";
@@ -44,7 +45,10 @@ export function heightsState(
   const made = layers.map((layer) => model[layer]);
   if (made.some((one) => one?.for !== view.id || one.fetch !== heightsFrom.id))
     return "making";
-  return made.some((one) => one?.cell === undefined) ? "gone" : "fetched";
+  const missing = made.find((one) => one?.cell === undefined);
+  if (missing == null) return "fetched";
+  // A map of half the world does without them.
+  return isWorth(cellWanted(view, missing.aspect)) ? "gone" : "own";
 }
 
 /** How long a cell of the heights a map shows is, in degrees; null for the program's own. */

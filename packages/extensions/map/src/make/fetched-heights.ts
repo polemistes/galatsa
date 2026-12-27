@@ -10,25 +10,13 @@ import { heightCredits, type PlaceIn } from "../tiles/credits.ts";
 import { TilesMissing, fetchTiles, missingTiles } from "../tiles/fetch.ts";
 import { TILE_SIDE, TileHeights, openHeightTile } from "../tiles/heights.ts";
 import { KeptTiles } from "../tiles/kept.ts";
+import { cellWanted, isWorth, mostKilometres } from "../tiles/level.ts";
 import { MAPTERHORN, type TileService } from "../tiles/service.ts";
-import { RELIEF_PIXELS, pixelsAcross } from "../topography.ts";
 import type { TerrainRequest } from "./relief.ts";
 import type { HeightField, TerrainArea } from "./source.ts";
 
-/**
- * Pixels of the relief to a cell of the fetched heights, at the most: with two the
- * picture was a little soft (looked at, a valley 40 km wide), and with fewer than
- * one and a half four times as much is fetched for what is hardly seen.
- */
-const PIXELS_PER_CELL = 1.5;
-/** A cell of the program's own fine heights, in degrees. */
-const OWN_CELL = 1 / 60;
-/** Fetched heights are worth it when their cells are this much smaller than those. */
-const WORTH = 1.5;
 /** How large a tile of heights is, more or less: 30 kB of flat land, 75 to 160 of mountains. */
 const TILE_BYTES = 120_000;
-const DEGREES = 180 / Math.PI;
-const EARTH_KM = 6371;
 
 /** What finer heights for a view would be. */
 export type HeightPlan =
@@ -75,11 +63,8 @@ export class FetchedHeights {
   }
 
   async plan({ view, aspect }: TerrainRequest): Promise<HeightPlan> {
-    const cell = cellWanted(view, aspect);
-    if (cell > OWN_CELL / WORTH) {
-      const most = (OWN_CELL / WORTH / cell) * view.width * EARTH_KM;
-      return { kind: "wide", kilometres: Number(most.toPrecision(1)) };
-    }
+    if (!isWorth(cellWanted(view, aspect)))
+      return { kind: "wide", kilometres: mostKilometres(aspect) };
     const wanted = this.#wanted(view, aspect);
     if (wanted === null) return { kind: "none" };
     const missing = await missingTiles(this.#kept, wanted.tiles);
@@ -114,11 +99,10 @@ export class FetchedHeights {
     const first = this.#wanted(view, aspect);
     if (first === null) return null;
     const { shown, latitude } = first;
-    const isWorth = (z: number): boolean =>
-      z <= this.#service.finest &&
-      tileHeight(z, latitude) / TILE_SIDE <= OWN_CELL / WORTH;
+    const isUse = (z: number): boolean =>
+      z <= this.#service.finest && isWorth(tileHeight(z, latitude) / TILE_SIDE);
     const coarser = Array.from({ length: first.z }, (_, i) => first.z - 1 - i);
-    for (const z of [first.z, first.z + 1, ...coarser].filter(isWorth)) {
+    for (const z of [first.z, first.z + 1, ...coarser].filter(isUse)) {
       const tiles = z === first.z ? first.tiles : tilesOn(shown, z);
       const opened = await this.#open(tiles);
       if (opened !== null) return this.#field(view, { ...first, z, tiles }, opened);
@@ -195,10 +179,4 @@ export class FetchedHeights {
       at: (longitude, y) => field.at(longitude, y),
     };
   }
-}
-
-/** How long a cell of the heights may be at the most for a view, in degrees. */
-function cellWanted(view: MapWindow, aspect: number): number {
-  const pixels = pixelsAcross(Infinity, aspect, RELIEF_PIXELS);
-  return (view.width * DEGREES * PIXELS_PER_CELL) / pixels;
 }

@@ -181,6 +181,18 @@ describe("finer heights for a map", () => {
     expect(stored(editor, map)).toEqual(fetched);
   });
 
+  it("are not missed on a map that shows so much that they would not be seen", async () => {
+    const editor = open();
+    const made = insert(editor);
+    await editor.settled();
+    await fetchHeights(editor, made);
+    const view = viewOf([45, 42], 0.8);
+    run(editor, MAP_COMMANDS.setView, { id: made.map, view });
+    await editor.settled();
+    expect(editor.notice).toBeNull();
+    expect(stateOf(editor, made.map)).toBe("own");
+  });
+
   it("stay in the map where it is opened without them, whatever is changed but the view", async () => {
     const assets = memoryAssets();
     const editor = open(undefined, assets);
