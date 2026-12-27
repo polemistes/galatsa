@@ -13,14 +13,22 @@ import { cellsInside } from "../scripts/lib/raster.ts";
 import {
   heightFiles,
   languagesFile,
-  layerFile,
+  layerFiles,
   type LayerName,
   LEVELS,
   namesFile,
 } from "./files.ts";
 import { HEIGHT_TILES } from "./height-files.ts";
 import { Heights, type HeightTile, openHeights } from "./heights.ts";
-import { type DegreeBox, type MapItem, type MapLayer, openLayer } from "./layer.ts";
+import {
+  boxesMeet,
+  type DegreeBox,
+  type MapGeometry,
+  type MapItem,
+  type MapLayer,
+  openLayer,
+} from "./layer.ts";
+import { LAYER_PARTS } from "./layer-parts.ts";
 import { type MapNames, openLanguages, openNames, searchNames } from "./names.ts";
 import { MAP_DATA_SOURCES } from "./sources.ts";
 import {
@@ -79,16 +87,36 @@ const areas = own<AreasFile>("../sources/areas.json");
 const members = own<{ members: string[]; observers: string[] }>(
   "../sources/un-members.json",
 );
-const layers = new Map<string, MapLayer>();
+/** By the layer and the level; the large ones of the finest are several files. */
+const layers = new Map<string, readonly MapLayer[]>();
 let names: MapNames[] = [];
 let all: Standings;
-const layer = (name: string): MapLayer => layers.get(name)!;
+/** A layer that is one file. */
+const layer = (name: string): MapLayer => {
+  const [whole, ...others] = layers.get(name)!;
+  if (others.length > 0) throw new Error(`${name} is divided`);
+  return whole!;
+};
+/** The things in a layer, whether it is divided or not. */
+const itemsOf = (
+  name: string,
+  box?: DegreeBox,
+): { item: MapItem; file: MapLayer; shape(): MapGeometry }[] =>
+  layers.get(name)!.flatMap((file) =>
+    (box ? file.inside(box) : file.items).map((item) => ({
+      item,
+      file,
+      shape: () => file.geometry(item, box),
+    })),
+  );
 
 beforeAll(async () => {
   for (const name of LAYERS) {
     for (const level of LEVELS) {
-      const file = layerFile(name, level);
-      if (file) layers.set(`${name}-${level}`, value(await openLayer(bytes(file))));
+      const files = layerFiles(name, level).map(async (file) =>
+        value(await openLayer(bytes(file))),
+      );
+      if (files.length > 0) layers.set(`${name}-${level}`, await Promise.all(files));
     }
   }
   names = [
@@ -112,7 +140,13 @@ describe("the data files", () => {
       .filter((name) => name.endsWith(".gmd"));
     expect(there.sort()).toEqual(Object.keys(manifest).sort());
     const known = [
-      ...layers.keys(),
+      ...LAYERS.flatMap((name) =>
+        LEVELS.flatMap((level) =>
+          layerFiles(name, level).map(({ pathname }) =>
+            pathname.slice(pathname.indexOf("/data/") + 6, -".gmd".length),
+          ),
+        ),
+      ),
       ...["names-50m", "names-10m", "languages-50m", "languages-10m"],
       "heights-240s",
       ...Object.keys(HEIGHT_TILES).map((name) => `heights-60s/${name}`),
@@ -124,10 +158,36 @@ describe("the data files", () => {
     }
   });
 
+  it("of a divided layer have a rectangle with all that is in them", () => {
+    const divided = Object.entries(LAYER_PARTS);
+    expect(divided.length).toBeGreaterThan(0);
+    const outside: string[] = [];
+    for (const [name, parts] of divided) {
+      for (const [index, { box }] of parts.entries()) {
+        const file = layers.get(name)![index]!;
+        expect(file.items.length).toBeGreaterThan(0);
+        for (const { box: own } of file.items) {
+          // Going east from the rectangle's west side.
+          const from = (((own[0] - box[0]) % 360) + 360) % 360;
+          const width = box[2] - box[0];
+          const isInside =
+            boxesMeet(box, own) &&
+            box[1] <= own[1] &&
+            box[3] >= own[3] &&
+            (width >= 360 || from + own[2] - own[0] <= width + 1e-6);
+          if (!isInside) outside.push(`${name} ${index + 1}: ${own.join(", ")}`);
+        }
+      }
+    }
+    expect(outside).toEqual([]);
+  });
+
   it("say what they are", () => {
-    for (const [name, { layer, level, data }] of layers) {
-      expect(`${layer}-${level}`).toBe(name);
-      expect(data).toBe(names[0]!.data);
+    for (const [name, files] of layers) {
+      for (const { layer, level, data } of files) {
+        expect(`${layer}-${level}`).toBe(name);
+        expect(data).toBe(names[0]!.data);
+      }
     }
   });
 
@@ -136,9 +196,9 @@ describe("the data files", () => {
     { timeout: 30_000 },
     () => {
       const problems: string[] = [];
-      for (const [name, file] of layers) {
-        for (const item of file.items) {
-          const shape = file.geometry(item);
+      for (const name of layers.keys()) {
+        for (const { item, shape: read } of itemsOf(name)) {
+          const shape = read();
           if (shape.type !== "MultiPolygon") continue;
           if (shape.coordinates.length === 0)
             problems.push(`${name} ${item.id} is empty`);
@@ -159,8 +219,9 @@ describe("the data files", () => {
   );
 
   it("have lines without long steps along a parallel, which the globe would bend", () => {
-    for (const name of ["land-10m", "land-50m", "land-110m", "provinces-10m"]) {
-      const file = layer(name);
+    for (const file of ["land-10m", "land-50m", "land-110m", "provinces-10m"].flatMap(
+      (name) => layers.get(name)!,
+    )) {
       const allowed = { "10m": 1, "50m": 3, "110m": 7 }[file.level]!;
       for (let ref = 0; ref < file.arcCount; ref++) {
         const arc = file.arc(ref);
@@ -174,9 +235,10 @@ describe("the data files", () => {
           const middle = Math.atan(
             Math.tan(y * radians) / Math.cos((step / 2) * radians),
           );
-          expect(Math.abs(middle / radians - y) * 111, `${name} ${ref}`).toBeLessThan(
-            allowed,
-          );
+          expect(
+            Math.abs(middle / radians - y) * 111,
+            `${file.layer} ${ref}`,
+          ).toBeLessThan(allowed);
         }
       }
     }
@@ -197,24 +259,29 @@ describe("the land", () => {
 
   it("lets neighbours share their border, with each on its own side of it", () => {
     for (const name of [...levelsOf("land"), ...levelsOf("provinces")]) {
-      const file = layer(name);
-      // Which area has each side of each arc: `n` on the right, `~n` on the left.
-      const sides = new Map<number, string>();
-      for (const item of file.items) {
+      // Which area has each side of each arc: `n` on the right, `~n` on the left. By
+      // its points where the neighbour can be in another file.
+      const isDivided = layers.get(name)!.length > 1;
+      const sideOf = (file: MapLayer, ref: number): number | string =>
+        isDivided ? file.arc(ref).join(" ") : ref;
+      const sides = new Map<number | string, string>();
+      for (const { item, file } of itemsOf(name)) {
         for (const ref of file.polygons(item).flat(2)) {
-          expect(sides.has(ref), `${name} ${item.id}`).toBe(false);
-          sides.set(ref, item.id!);
+          const side = sideOf(file, ref);
+          expect(sides.has(side), `${name} ${item.id}`).toBe(false);
+          sides.set(side, item.id!);
         }
       }
-      for (const item of file.items) {
+      for (const { item, file } of itemsOf(name)) {
         for (const ref of file.lines(item)) {
           const [left, right] = item.between!;
-          expect(sides.get(~ref), name).toBe(left);
-          expect(sides.get(ref), name).toBe(right);
+          expect(sides.get(sideOf(file, ~ref)), name).toBe(left);
+          expect(sides.get(sideOf(file, ref)), name).toBe(right);
           expect(left).not.toBe(right);
         }
       }
       if (!name.startsWith("land")) continue;
+      const file = layer(name);
       // Every side of every area is a border or a coast, once.
       const drawn = file.items.flatMap((item) => file.lines(item));
       expect(new Set(drawn).size).toBe(drawn.length);
@@ -230,11 +297,11 @@ describe("the land", () => {
           .flat(2)
           .flatMap((ref) => file.arc(ref).map(String));
       const land = layer(`land-${level}`);
-      const provinces = layer(`provinces-${level}`);
-      const own = (id: string): MapItem[] =>
-        provinces.items.filter((item) => item.kind === "area" && item.in === id);
+      const provinces = itemsOf(`provinces-${level}`);
+      const own = (id: string): typeof provinces =>
+        provinces.filter(({ item }) => item.kind === "area" && item.in === id);
       for (const id of ["c:NOR", "c:CHE", "c:FJI", "d:kosovo", "d:crimea"]) {
-        const mine = new Set(own(id).flatMap((item) => points(provinces, item)));
+        const mine = new Set(own(id).flatMap(({ item, file }) => points(file, item)));
         const missing = points(land, land.find(id)!).filter((point) => !mine.has(point));
         expect(missing, id).toEqual([]);
       }
@@ -572,18 +639,17 @@ describe("the areas cut out by lines of our own", () => {
 
   it("leave the provinces they lie in whole", () => {
     const at = (box: DegreeBox, place: [number, number]): string[] =>
-      layer("provinces-10m")
-        .inside(box)
-        .filter((item) => item.kind === "area")
-        .filter((item) => geoContains(layer("provinces-10m").geometry(item), place))
-        .map(({ id }) => names[0]!.get(id!)?.en ?? id!);
+      itemsOf("provinces-10m", box)
+        .filter(({ item }) => item.kind === "area")
+        .filter(({ item, file }) => geoContains(file.geometry(item), place))
+        .map(({ item: { id } }) => names[0]!.get(id!)?.en ?? id!);
     expect(at([70, 21, 71, 22], [70.46, 21.52])).toEqual(["Gujarat"]);
     expect(at([72, 22, 73, 24], [72.57, 23.03])).toEqual(["Gujarat"]);
     expect(at([-10, -80, 10, -70], [0, -75])).toEqual(
       at([90, -80, 110, -70], [100, -75]),
     );
     // Two regions that are both disputed, and both in Ukraine for the UN.
-    const lines = layer("provinces-10m").items.flatMap(({ between }) =>
+    const lines = itemsOf("provinces-10m").flatMap(({ item: { between } }) =>
       between
         ? [
             between
@@ -605,7 +671,7 @@ describe("the ids", () => {
   it("are all on the list of ids that have been given out, and the other way round", () => {
     const given = new Set(all.recognitions.map(({ id }) => id));
     for (const { id } of names.flatMap(({ entries }) => entries)) given.add(id);
-    for (const file of layers.values()) {
+    for (const file of [...layers.values()].flat()) {
       for (const { id } of file.items) if (id !== undefined) given.add(id);
     }
     const kept = list.filter(({ retired }) => !retired).map(({ id }) => id);
@@ -628,8 +694,8 @@ describe("the ids", () => {
   });
 
   it("name one thing in a layer, but for rivers, which can have several parts", () => {
-    for (const [name, file] of layers) {
-      const ids = file.items.flatMap(({ id }) => id ?? []);
+    for (const name of layers.keys()) {
+      const ids = itemsOf(name).flatMap(({ item: { id } }) => id ?? []);
       if (!name.startsWith("rivers")) expect(new Set(ids).size, name).toBe(ids.length);
     }
   });
@@ -657,9 +723,9 @@ describe("the names", () => {
   });
 
   it("of the coarser levels are all in one file", () => {
-    for (const [name, file] of layers) {
+    for (const name of layers.keys()) {
       if (name.endsWith("-10m")) continue;
-      for (const { id } of file.items) {
+      for (const { id } of layer(name).items) {
         // A lake without a name has an id and no entry.
         if (id === undefined || id.startsWith("l:")) continue;
         expect(names[0]!.get(id), `${name} ${id}`).toBeDefined();
@@ -701,12 +767,9 @@ describe("the forest", () => {
     const perDegree = 10;
     for (const level of ["10m", "50m"]) {
       const [land, lakes, forest] = ["land", "lakes", "forest"].map((name) => {
-        const file = layer(`${name}-${level}`);
-        const isPart = (item: MapItem): boolean =>
-          name === "land" ? item.class === "coast" : true;
-        const lines = file.items
-          .filter(isPart)
-          .map((item) => file.geometry(item))
+        const lines = itemsOf(`${name}-${level}`)
+          .filter(({ item }) => name !== "land" || item.class === "coast")
+          .map(({ shape }) => shape())
           .flatMap((shape) =>
             shape.type === "MultiPolygon"
               ? shape.coordinates.flat()
@@ -728,11 +791,9 @@ describe("the forest", () => {
 
   it("is where there is forest, and not where there is none", () => {
     const isForest = (level: string, x: number, y: number): boolean => {
-      const file = layer(`forest-${level}`);
       const near = [x - 1, y - 1, x + 1, y + 1] as const;
-      const lines = file
-        .inside(near)
-        .map((item) => file.geometry(item, near))
+      const lines = itemsOf(`forest-${level}`, near)
+        .map(({ shape }) => shape())
         .flatMap((shape) =>
           shape.type === "MultiPolygon" ? shape.coordinates.flat() : [],
         );
@@ -791,8 +852,7 @@ it("areas asked for with a box are the same inside it, with far fewer points", (
     ["forest-50m", [-62, -8, -55, -2]],
     ["land-10m", [175, 65, 190, 72]],
   ] as const) {
-    const file = layer(name);
-    for (const item of file.inside(box)) {
+    for (const { item, file } of itemsOf(name, box)) {
       if (item.kind !== "area") continue;
       const [some, all] = [file.geometry(item, box), file.geometry(item)].map((shape) =>
         shape.type === "MultiPolygon" ? shape.coordinates.flat() : [],

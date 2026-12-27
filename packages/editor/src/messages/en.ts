@@ -63,7 +63,7 @@ export default {
     "“{name}” was inserted, but the storage is full, so Galatsa cannot keep it automatically. Save the presentation as a file, and free some space.",
   "import.tooMany": "Only the first {count} files were inserted.",
   "import.workFailed": "That could not be done.",
-  "import.running": "Inserting…",
+  "import.running": "Working…",
   "import.progress": "How far the insert has come",
   "import.cancel": "Cancel",
   "import.report.heading": "What was not kept",

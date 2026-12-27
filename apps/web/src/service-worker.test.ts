@@ -5,9 +5,9 @@ import {
   cacheName,
   cachesToRemove,
   installServiceWorker,
+  mapsCacheName,
   metaCacheName,
   SKIP_WAITING,
-  usedCacheName,
   type WaitableEvent,
   type WorkerFetchEvent,
   type WorkerMessageEvent,
@@ -106,6 +106,7 @@ function worker(
   version: string,
   files: string[],
   whenUsed: string[] = [],
+  maps: string[] = [],
 ) {
   const listeners = new Map<string, (event: never) => void>();
   const calls = { skipWaiting: 0, claim: 0 };
@@ -121,7 +122,7 @@ function worker(
     },
     on: (type: string, listener: (event: never) => void) => listeners.set(type, listener),
   } as WorkerScope;
-  installServiceWorker(scope, { version, files, whenUsed });
+  installServiceWorker(scope, { version, files, maps, whenUsed });
 
   const waitable = async (type: "install" | "activate"): Promise<void> => {
     let work: Promise<unknown> = Promise.resolve();
@@ -161,6 +162,11 @@ function site(version: string): Network {
 }
 
 const FILES = ["index.html", "assets/index.js", "assets/font.woff2"];
+/** The map data in the cache, by the files' names. */
+const mapsIn = (caches: MemoryCaches): string[] =>
+  [...(caches.stores.get(mapsCacheName(SCOPE))?.keys() ?? [])]
+    .map((url) => url.slice(SCOPE.length))
+    .sort();
 
 describe("the service worker", () => {
   it("keeps every listed file at install, past the HTTP cache", async () => {
@@ -226,6 +232,7 @@ describe("the service worker", () => {
       await sw.activate();
     }
     expect(await caches.keys()).toEqual([
+      mapsCacheName(SCOPE),
       metaCacheName(SCOPE),
       cacheName(SCOPE, "2"),
       cacheName(SCOPE, "3"),
@@ -256,6 +263,7 @@ describe("the service worker", () => {
     await three.activate();
     expect(await caches.keys()).toEqual([
       cacheName(SCOPE, "1"),
+      mapsCacheName(SCOPE),
       metaCacheName(SCOPE),
       cacheName(SCOPE, "3"),
     ]);
@@ -320,7 +328,109 @@ describe("the service worker", () => {
     const three = worker(current, caches, "3", FILES, ["assets/land-10m-c.gmd"]);
     await three.install();
     await three.activate();
-    expect(caches.stores.get(usedCacheName(SCOPE))!.size).toBe(0);
+    // A window may still run the version before, which has it.
+    expect(mapsIn(caches)).toEqual([land]);
+    current = site("4");
+    const four = worker(current, caches, "4", FILES, ["assets/land-10m-c.gmd"]);
+    await four.install();
+    await four.activate();
+    expect(mapsIn(caches)).toEqual([]);
+  });
+
+  it("fetches the coarser map data once, and not again with a new version that has the same", async () => {
+    const [land, names] = ["maps/land-50m.a.gmd", "maps/names-50m.b.gmd"];
+    const withMaps = (version: string, files: Record<string, string>): Network => {
+      const network = site(version);
+      for (const [file, body] of Object.entries(files))
+        network.files.set(`${SCOPE}${file}`, body);
+      return network;
+    };
+    const asked = (network: Network): string[] =>
+      network.requests
+        .map(({ url }) => url.slice(SCOPE.length))
+        .filter((file) => file.startsWith("maps/"))
+        .sort();
+    let current = withMaps("1", { [land]: "land", [names]: "names" });
+    const caches = new MemoryCaches((request) => current.fetch(request));
+    const start = async (version: string, maps: string[]) => {
+      const sw = worker(current, caches, version, FILES, [], maps);
+      await sw.install();
+      await sw.activate();
+      return sw;
+    };
+    await start("1", [land, names]);
+    expect(asked(current)).toEqual([land, names]);
+
+    current = withMaps("2", { [land]: "land", [names]: "names" });
+    await start("2", [land, names]);
+    expect(asked(current)).toEqual([]);
+    expect(current.requests.length).toBeGreaterThan(0);
+
+    // Of a version where one has changed, only that one.
+    const changed = "maps/names-50m.c.gmd";
+    current = withMaps("3", { [land]: "land", [changed]: "new names" });
+    const three = await start("3", [land, changed]);
+    expect(asked(current)).toEqual([changed]);
+    current.online = false;
+    expect(await (await three.fetch(`${SCOPE}${land}`))!.text()).toBe("land");
+    expect(await (await three.fetch(`${SCOPE}${changed}`))!.text()).toBe("new names");
+    expect(await (await three.fetch(`${SCOPE}${names}`))!.text()).toBe("names");
+  });
+
+  it("goes on with the map data it has when an install that failed is tried again", async () => {
+    const [land, names] = ["maps/land-50m.a.gmd", "maps/names-50m.b.gmd"];
+    const network = site("1");
+    network.files.set(`${SCOPE}${land}`, "land");
+    const caches = new MemoryCaches(network.fetch);
+    const sw = worker(network, caches, "1", FILES, [], [land, names]);
+    await expect(sw.install()).rejects.toThrow(/names-50m/);
+    expect(await caches.has(cacheName(SCOPE, "1"))).toBe(false);
+    network.files.set(`${SCOPE}${names}`, "names");
+    await sw.install();
+    const asked = network.requests.map(({ url }) => url);
+    expect(asked.filter((url) => url === `${SCOPE}${land}`)).toHaveLength(1);
+    expect(mapsIn(caches)).toEqual([land, names]);
+  });
+
+  it("fetches map data the browser has thrown away again, and keeps it", async () => {
+    const [coarse, fine] = ["maps/land-50m.a.gmd", "maps/land-10m.b.gmd"];
+    const network = site("1");
+    network.files.set(`${SCOPE}${coarse}`, "coarse").set(`${SCOPE}${fine}`, "fine");
+    const caches = new MemoryCaches(network.fetch);
+    const sw = worker(network, caches, "1", FILES, [fine], [coarse]);
+    await sw.install();
+    await sw.activate();
+    await sw.fetch(`${SCOPE}${fine}`);
+    expect(mapsIn(caches)).toEqual([fine, coarse]);
+    for (const isAllGone of [false, true]) {
+      if (isAllGone) await caches.delete(mapsCacheName(SCOPE));
+      else for (const store of caches.stores.values()) store.delete(`${SCOPE}${fine}`);
+      expect(await (await sw.fetch(`${SCOPE}${fine}`))!.text()).toBe("fine");
+      expect(await (await sw.fetch(`${SCOPE}${coarse}`))!.text()).toBe("coarse");
+      expect(mapsIn(caches)).toEqual([fine, coarse]);
+    }
+  });
+
+  it("does not keep a page that is given in place of map data, nor what the page keeps itself", async () => {
+    const fine = "maps/land-10m.b.gmd";
+    const network = site("1");
+    const caches = new MemoryCaches(network.fetch);
+    const sw = worker(network, caches, "1", FILES, [fine]);
+    await sw.install();
+    await sw.activate();
+    network.files.set(`${SCOPE}${fine}`, "fine");
+    const answer = await sw.fetch(`${SCOPE}${fine}`, { cache: "no-store" });
+    expect(await answer!.text()).toBe("fine");
+    expect(mapsIn(caches)).toEqual([]);
+    const page = (): Promise<Response> =>
+      Promise.resolve(
+        new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } }),
+      );
+    const wrong = worker({ ...network, fetch: page } as Network, caches, "1", FILES, [
+      fine,
+    ]);
+    expect(await (await wrong.fetch(`${SCOPE}${fine}`))!.text()).toBe("<!doctype html>");
+    expect(mapsIn(caches)).toEqual([]);
   });
 
   it("waits for the page to let it take over, and takes control of open pages when it does", async () => {

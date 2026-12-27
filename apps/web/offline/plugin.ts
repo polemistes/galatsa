@@ -9,7 +9,8 @@
 // - the icons (icons/*.svg and the PNGs drawn from them, see
 //   tests/e2e/render-icons.ts);
 // - sw.js, the service worker (src/service-worker.ts), with the list of files
-//   it keeps and their version.
+//   it keeps and their version, and the list of the map data that is fetched
+//   when it is needed.
 //
 // The development server serves the manifests and icons too, but no service
 // worker is registered there.
@@ -19,12 +20,7 @@ import { join } from "node:path";
 import { transformWithOxc, type HtmlTagDescriptor, type Plugin } from "vite";
 import en from "../src/messages/en.ts";
 import nb from "../src/messages/nb.ts";
-import {
-  filesKeptWhenUsed,
-  precacheFiles,
-  precacheVersion,
-  type BundleItem,
-} from "./precache.ts";
+import { mapFiles, precacheFiles, precacheVersion, type BundleItem } from "./precache.ts";
 
 const APP_DIR = join(import.meta.dirname, "..");
 const ICON_DIR = join(APP_DIR, "icons");
@@ -32,6 +28,12 @@ const WORKER_SOURCE = join(APP_DIR, "src", "service-worker.ts");
 
 /** The service worker's file, at the root of the site, so that its scope is the whole site. */
 export const WORKER_FILE = "sw.js";
+
+/**
+ * The fine map data there is, with sizes: what the settings can keep on the
+ * machine (src/kept-maps.ts).
+ */
+export const MAP_LIST = "fine-maps.json";
 
 /** The page's background (index.html) and the colour of the icon. */
 const BACKGROUND = "#f1f5f9";
@@ -114,6 +116,7 @@ function headTags(): HtmlTagDescriptor[] {
 export async function workerCode(precache: {
   version: string;
   files: readonly string[];
+  maps: readonly string[];
   whenUsed: readonly string[];
 }): Promise<string> {
   const source = readFileSync(WORKER_SOURCE, "utf8");
@@ -184,15 +187,20 @@ export function offline(options: { leaveOut: (moduleId: string) => boolean }): P
         // Emitted files may or may not show in `bundle` before this hook
         // ends, so the list is made of both.
         const all = { ...(bundle as unknown as Record<string, BundleItem>), ...added };
+        const { coarse, fine } = mapFiles(all);
+        const maps = coarse.map(({ file }) => file);
+        const whenUsed = fine.map(({ file }) => file);
+        add(MAP_LIST, `${JSON.stringify(fine)}\n`);
+        all[MAP_LIST] = added[MAP_LIST]!;
         const files = precacheFiles(all, {
           leaveOut: options.leaveOut,
           skip: [WORKER_FILE],
         });
-        const version = precacheVersion(all, files);
+        const version = precacheVersion(all, files, [...maps, ...whenUsed]);
         this.emitFile({
           type: "asset",
           fileName: WORKER_FILE,
-          source: await workerCode({ version, files, whenUsed: filesKeptWhenUsed(all) }),
+          source: await workerCode({ version, files, maps, whenUsed }),
         });
       },
     },

@@ -21,6 +21,7 @@
 // has no service worker.
 
 import { EditorApp, renderEditorUi, type Editor } from "@galatsa/editor";
+import { mapDataIsInstalled } from "@galatsa/extension-map";
 import "@galatsa/renderer/fonts.css";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
 import { PROGRAM_EXTENSIONS } from "./extensions.ts";
@@ -60,6 +61,8 @@ i18n.subscribe(showLanguage);
 // The desktop app's side, only where the page runs in it.
 const desktop = "__TAURI_INTERNALS__" in window ? await import("@galatsa/desktop") : null;
 const desktopStart = desktop?.installDesktop() ?? null;
+// The app has its map data with it, or on Linux in a package beside it.
+if (desktop !== null) mapDataIsInstalled();
 
 const root = document.getElementById("app");
 if (root === null) throw new Error("The page has no #app element");

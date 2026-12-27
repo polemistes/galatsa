@@ -9,7 +9,7 @@
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
 import { makeRelief, type MadeRelief, type TerrainRequest } from "./relief.ts";
-import type { HeightSource, MapSource } from "./source.ts";
+import type { HeightSource, MapSource, MissingData } from "./source.ts";
 import { findPlaces, type FoundPlace, type SearchRequest } from "./search.ts";
 import { WorldSource, readFile } from "./world.ts";
 
@@ -24,16 +24,21 @@ export type WorkerAnswer =
   | {
       readonly id: number;
       readonly bytes: Uint8Array<ArrayBuffer>;
-      /** The finest data was not to be had: there is no network. */
-      readonly coarser: boolean;
+      /** The finest data was not to be had, and why. */
+      readonly coarser: MissingData | false;
     }
   | {
       readonly id: number;
       readonly relief: MadeRelief;
-      /** The fine heights were not to be had. */
-      readonly coarser: boolean;
+      /** The fine heights were not to be had, and why. */
+      readonly coarser: MissingData | false;
     }
-  | { readonly id: number; readonly found: readonly FoundPlace[] }
+  | {
+      readonly id: number;
+      readonly found: readonly FoundPlace[];
+      /** Only the larger places were looked among: the names of the rest were not to be had. */
+      readonly coarser: MissingData | false;
+    }
   | { readonly id: number; readonly error: string };
 
 /** The parts of a dedicated worker's scope used here (the DOM's types have the page's). */
@@ -62,7 +67,7 @@ async function stoppable(
 }
 
 /** The heights, and whether the fine ones were to be had. */
-function notedHeights(): HeightSource & { coarser: boolean } {
+function notedHeights(): HeightSource & { coarser: MissingData | false } {
   return {
     coarser: false,
     data: source.data,
@@ -96,7 +101,7 @@ async function makesCut(
   request: CutRequest,
   signal: AbortSignal,
 ): Promise<void> {
-  let coarser = false;
+  let coarser: MissingData | false = false;
   const noted: MapSource = {
     data: source.data,
     sources: source.sources,
@@ -112,7 +117,8 @@ async function makesCut(
 }
 
 async function search(id: number, request: SearchRequest): Promise<void> {
-  scope.postMessage({ id, found: findPlaces(await source.names(), request) }, []);
+  const { files, coarser } = await source.names();
+  scope.postMessage({ id, found: findPlaces(files, request), coarser }, []);
 }
 
 scope.onmessage = ({ data }) => {

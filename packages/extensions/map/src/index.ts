@@ -35,6 +35,7 @@ import MapPanel from "./MapPanel.svelte";
 import { selectedMaps } from "./map-panel.ts";
 import { MAP_TYPE } from "./model.ts";
 import { styleCommands } from "./style.ts";
+import { updateCommands } from "./update.ts";
 import { dropHiddenTerrain } from "./terrain.ts";
 import { newMapTool, viewTool } from "./tools.ts";
 import { mapLabel, mapView, mapViewExtension } from "./view.ts";
@@ -61,6 +62,7 @@ export type {
   SetThemeArgs,
 } from "./style.ts";
 export { cutLanguages } from "./derive.ts";
+export { mapDataIsInstalled } from "./coarser.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
 
@@ -126,7 +128,7 @@ export const mapExtension: EditExtension = defineEditExtension({
   view: mapViewExtension,
   contributes: {
     elementTypes: [mapEditing],
-    commands: [...mapCommands, ...styleCommands],
+    commands: [...mapCommands, ...styleCommands, ...updateCommands],
     afterCommands: [keepFilled, dropHiddenTerrain],
     tools: [newMapTool, viewTool, areasTool],
     panels: [
@@ -153,6 +155,7 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.clearAreas,
           MAP_COMMANDS.placeAreas,
           MAP_COMMANDS.setRecognition,
+          MAP_COMMANDS.updateData,
         ],
       },
       {

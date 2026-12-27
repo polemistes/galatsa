@@ -8,7 +8,7 @@
 
 import { readFile } from "node:fs/promises";
 import { standings, openLayer } from "@galatsa/map-data";
-import { layerFile } from "@galatsa/map-data/files";
+import { layerFiles } from "@galatsa/map-data/files";
 import { describe, expect, it, vi } from "vitest";
 import { readCut, type CutItem, type MapCut } from "../cut.ts";
 import { mapScene } from "../draw.ts";
@@ -234,7 +234,7 @@ describe("cuts of the real map data", () => {
 
 async function landLayer() {
   const opened = await openLayer(
-    new Uint8Array(await readFile(layerFile("land", "10m")!)),
+    new Uint8Array(await readFile(layerFiles("land", "10m")[0]!)),
   );
   if (!opened.ok) throw new Error(opened.problem);
   return opened.value;

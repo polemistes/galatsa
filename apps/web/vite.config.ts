@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, type Plugin } from "vite";
 import { workspaceConfig } from "../../vite.shared.ts";
+import { assetFileName } from "./offline/map-files.ts";
 import { offline } from "./offline/plugin.ts";
 import { pdfResources } from "./pdf-resources/plugin.ts";
 import { playerScript } from "./player-script/plugin.ts";
@@ -48,11 +49,19 @@ export default defineConfig(
       playerScript(),
       offline({ leaveOut: (id) => id.endsWith("/src/sample-scene.ts") }),
     ],
-    // The checkpoint worker is an ES module (it imports the file format).
-    worker: { format: "es" },
+    // The checkpoint worker is an ES module (it imports the file format). The
+    // map data is read in one too, and is named the same in both builds.
+    worker: {
+      format: "es",
+      rolldownOptions: { output: { assetFileNames: assetFileName } },
+    },
     // Relative paths, so that the built page works from any folder (GitHub
     // Pages serves it from /galatsa/).
     base: "./",
-    build: { outDir: "dist", target: "es2023" },
+    build: {
+      outDir: "dist",
+      target: "es2023",
+      rolldownOptions: { output: { assetFileNames: assetFileName } },
+    },
   }),
 );

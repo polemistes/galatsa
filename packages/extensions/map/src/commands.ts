@@ -66,6 +66,8 @@ export const MAP_COMMANDS = {
   placeAreas: `${MAP_EXTENSION}/place-areas`,
   setRecognition: `${MAP_EXTENSION}/set-recognition`,
   pickAreas: `${MAP_EXTENSION}/pick-areas`,
+  updateData: `${MAP_EXTENSION}/update-data`,
+  renewData: `${MAP_EXTENSION}/renew-data`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;
@@ -120,12 +122,13 @@ export function modelOf(env: Pick<CommandContext, "doc">, id: ElementId): MapMod
   return readMap(readData(env, id), () => {});
 }
 
-function idsOf(args: unknown): unknown {
+/** The elements a command from a menu or a toolbar is given. */
+export function idsOf(args: unknown): unknown {
   return args !== null && typeof args === "object" ? (args as { ids?: unknown }).ids : [];
 }
 
 /** Whether the user may change what a map shows. */
-function changeable(ctx: CommandContext, id: ElementId): boolean {
+export function changeable(ctx: CommandContext, id: ElementId): boolean {
   const r = new Resolver(yLookup(ctx.doc));
   return r.get(id)?.type === MAP_TYPE && canTarget(ctx, r, id);
 }

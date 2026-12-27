@@ -12,16 +12,28 @@ export default {
   "data.relief": "Skyggerelieff for {name}",
   "data.heights": "Høydefarger for {name}",
   missing: "Dataene til dette kartet mangler",
-  coarser:
-    "Kartet er tegnet med grovere linjer, for du er uten nett. Endre utsnittet litt når du er på nett igjen, så blir det fint.",
+  coarser: "Kartet er tegnet med grovere linjer. {why}",
+  "coarser.offline":
+    "Du er uten nett. Når du er på nett igjen, velger du «Hent finere kartdata» i panelet til kartet.",
+  "coarser.not-installed":
+    "De fine kartdataene er ikke på denne maskina. På Linux ligger de i pakka galatsa-map-data.",
+  "coarser.old-page":
+    "Nettstedet har fått en nyere versjon av Galatsa. Last sida på nytt for å få de fine kartdataene.",
   "terrain.blurred": "Fjellene blir uskarpe når kartet viser mindre enn 400 km.",
-  "terrain.coarser":
-    "Fjellene er tegnet grovere, for du er uten nett. Endre utsnittet litt når du er på nett igjen, så blir de fine.",
+  "terrain.coarser": "Fjellene er tegnet grovere. {why}",
   text: "Kart",
   "text.named": "Kart: {name}",
   "text.places": "{map}. Viser {places}.",
   tool: "Kart",
   "tool.description": "Kart over et hvilket som helst sted i verden",
+  update: "Oppdater kartdata",
+  "update.finer": "Hent finere kartdata",
+  "update.step": "oppdatering av kartdata",
+  "update.older":
+    "Kartet er laget av eldre kartdata enn Galatsa har nå. Fargene, grensene og navnene du har valgt, blir som de er.",
+  "update.coarse": "Kartet er laget av grove kartdata.",
+  "update.coarser":
+    "Kartet er ikke endret, for de fine kartdataene kunne ikke hentes. {why}",
   "change-view": "Endre utsnitt",
   "change-view.step": "endring av utsnitt",
   "change-view.failed": "Utsnittet kunne ikke endres. Ramma kan være låst.",
@@ -128,6 +140,7 @@ export default {
   "panel.zoomOut": "Zoom ut",
   "panel.none": "Fant ikke «{text}»",
   "panel.failed": "Kartdataene kunne ikke leses. Prøv igjen.",
+  "panel.coarser": "Kartet blir tegnet med grovere linjer. {why}",
   "panel.found":
     "{count, plural, one {# sted funnet} other {# steder funnet}}. Bruk piltastene.",
   "panel.projection": "Projeksjon",

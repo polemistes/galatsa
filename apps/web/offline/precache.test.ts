@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import {
-  filesKeptWhenUsed,
-  precacheFiles,
-  precacheVersion,
-  type BundleItem,
-} from "./precache.ts";
+import { mapFiles, precacheFiles, precacheVersion, type BundleItem } from "./precache.ts";
 
 function chunk(
   fileName: string,
@@ -61,42 +56,49 @@ describe("precacheFiles", () => {
     asset("assets/font.woff"),
     asset("assets/index.js.map"),
     ...[
-      "land-10m-Ab3_.gmd",
-      "land-50m-Cd-4.gmd",
-      "land-110m.gmd",
-      "names-50m.gmd",
-      "names-10m.gmd",
-      "forest-50m.gmd",
-      "languages-50m.gmd",
-      "heights-240s.gmd",
-      "N60E010-x1.gmd",
-    ].map((name) => asset(`assets/${name}`)),
+      "land-10m.0a1b2c3d4e5f.gmd",
+      "land-50m.0a1b2c3d4e5f.gmd",
+      "land-110m.0a1b2c3d4e5f.gmd",
+      "names-50m.0a1b2c3d4e5f.gmd",
+      "names-10m.0a1b2c3d4e5f.gmd",
+      "forest-50m.0a1b2c3d4e5f.gmd",
+      "forest-10m-01.0a1b2c3d4e5f.gmd",
+      "languages-50m.0a1b2c3d4e5f.gmd",
+      "heights-240s.0a1b2c3d4e5f.gmd",
+      "heights-60s-N60E010.0a1b2c3d4e5f.gmd",
+    ].map((name) => asset(`maps/${name}`)),
     asset("sw.js"),
   ]);
 
-  it("keeps what the entries reach, and every asset but WOFF fonts, source maps and the finer map data", () => {
+  it("keeps what the entries reach, and every asset but WOFF fonts, source maps and map data", () => {
     expect(precacheFiles(bundle, { leaveOut, skip: ["sw.js"] })).toEqual([
       "assets/font.woff2",
-      "assets/forest-50m.gmd",
-      "assets/heights-240s.gmd",
       "assets/index.css",
       "assets/index.js",
-      "assets/land-110m.gmd",
-      "assets/land-50m-Cd-4.gmd",
       "assets/later.js",
-      "assets/names-50m.gmd",
       "assets/shared.js",
       "index.html",
     ]);
   });
 
-  it("keeps the finer map data once it is used, the heights of a rectangle too", () => {
-    expect(filesKeptWhenUsed(bundle)).toEqual([
-      "assets/N60E010-x1.gmd",
-      "assets/land-10m-Ab3_.gmd",
-      "assets/languages-50m.gmd",
-      "assets/names-10m.gmd",
+  it("has the map data for itself: the coarse, for the first visit, and the fine with its size", () => {
+    const sum = "0a1b2c3d4e5f";
+    const { coarse, fine } = mapFiles(bundle);
+    expect(coarse.map(({ file }) => file)).toEqual([
+      `maps/forest-50m.${sum}.gmd`,
+      `maps/heights-240s.${sum}.gmd`,
+      `maps/land-110m.${sum}.gmd`,
+      `maps/land-50m.${sum}.gmd`,
+      `maps/languages-50m.${sum}.gmd`,
+      `maps/names-50m.${sum}.gmd`,
     ]);
+    expect(fine.map(({ file }) => file)).toEqual([
+      `maps/forest-10m-01.${sum}.gmd`,
+      `maps/heights-60s-N60E010.${sum}.gmd`,
+      `maps/land-10m.${sum}.gmd`,
+      `maps/names-10m.${sum}.gmd`,
+    ]);
+    expect(fine[0]!.bytes).toBe(fine[0]!.file.length);
   });
 
   it("leaves out a named module's chunk and what only it imports, not what others share", () => {
@@ -134,6 +136,8 @@ describe("precacheVersion", () => {
     expect(precacheVersion(make("y", [1, 2]), files)).not.toBe(first);
     expect(precacheVersion(make("x", [1, 3]), files)).not.toBe(first);
     expect(precacheVersion(make("x", [1, 2]), ["a.js"])).not.toBe(first);
+    // Else a version with other map data would write in the cache of the one in use.
+    expect(precacheVersion(make("x", [1, 2]), files, ["maps/a.gmd"])).not.toBe(first);
   });
 
   it("refuses a file that is not in the build", () => {

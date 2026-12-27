@@ -9,7 +9,7 @@
 import { readFile } from "node:fs/promises";
 import { isColorValue } from "@galatsa/extension-api";
 import { openLayer } from "@galatsa/map-data";
-import { layerFile } from "@galatsa/map-data/files";
+import { layerFiles } from "@galatsa/map-data/files";
 import { describe, expect, it } from "vitest";
 import { LAYERS, isLayerValue } from "./model.ts";
 import { HEIGHT_BANDS } from "./model.ts";
@@ -142,7 +142,7 @@ describe.each(THEME_NAMES)("the colour set %s", (name) => {
 describe("the colour sets", () => {
   it("have a colour for every tint of the map data", async () => {
     const read = await openLayer(
-      new Uint8Array(await readFile(layerFile("land", "50m")!)),
+      new Uint8Array(await readFile(layerFiles("land", "50m")[0]!)),
     );
     if (!read.ok) throw new Error(read.problem);
     const most = Math.max(...read.value.items.map(({ tint }) => tint ?? 0));

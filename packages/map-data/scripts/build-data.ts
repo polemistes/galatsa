@@ -23,6 +23,8 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type MapLayer, openLayer } from "../src/layer.ts";
 import { buildFiles } from "./lib/build.ts";
+import type { Box } from "./lib/boxes.ts";
+import { boxAround, partAddresses } from "./lib/divide.ts";
 import { digest, Downloads, type SourceCollection } from "./lib/download.ts";
 import { buildForest } from "./lib/forest.ts";
 import {
@@ -196,10 +198,14 @@ if (isAsked("heights")) {
 }
 
 const manifest: Record<string, { bytes: number; sha256: string }> = {};
+const boxes = new Map<string, Box>();
 for (const name of await filesThere()) {
   const bytes = await readFile(join(data, name));
   manifest[name] = { bytes: bytes.length, sha256: digest(bytes) };
+  if (name.includes("/") && partOf(name) !== "heights")
+    boxes.set(name, boxAround(await layer(name.slice(0, -".gmd".length))));
 }
+await put(join(root, "src", "layer-parts.ts"), partAddresses(boxes));
 await put(join(data, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 if (differing.length > 0) {
   console.error(`Not the same: ${differing.join(", ")}`);

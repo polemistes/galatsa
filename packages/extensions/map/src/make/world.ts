@@ -13,6 +13,7 @@ import {
   openLayer,
   openNames,
   standings,
+  type DegreeBox,
   type HeightTile,
   type MapItem,
   type MapLanguages,
@@ -25,7 +26,7 @@ import {
 import {
   heightFiles,
   languagesFile,
-  layerFile,
+  layerFiles,
   namesFile,
   type HeightLevel,
   type LayerName as DataLayer,
@@ -37,24 +38,47 @@ import type {
   HeightSource,
   LayerRequest,
   MapSource,
+  MissingData,
   SourceGeometry,
   SourceItem,
   TerrainArea,
 } from "./source.ts";
 
-/** A data file that is not to be had: there is no network, and it is not kept. */
-export class MissingFile extends Error {}
+/** A data file that is not to be had, or cannot be read. */
+export class MissingFile extends Error {
+  readonly why: MissingData;
+
+  constructor(message: string, why: MissingData = "offline") {
+    super(message);
+    this.why = why;
+  }
+}
+
+/** What a server says of a file it does not have. */
+const NOT_THERE = [404, 410];
 
 /** Reads a data file in a page or a worker. */
 export async function readFile(file: URL): Promise<Uint8Array> {
-  let response: Response;
   try {
-    response = await fetch(file);
+    const response = await fetch(file);
+    if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    const why = NOT_THERE.includes(response.status) ? "absent" : "offline";
+    throw new MissingFile(`${file.href}: ${response.status}`, why);
   } catch (error) {
+    // Also a network that went while the file came.
+    if (error instanceof MissingFile) throw error;
     throw new MissingFile(`${file.href}: ${String(error)}`);
   }
-  if (!response.ok) throw new MissingFile(`${file.href}: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+}
+
+/**
+ * What a data file has. One that is something else, or damaged, is as good as
+ * not there: the desktop app gives its page in place of a file it lacks
+ * (docs/adr/0081).
+ */
+function valueOf<T>(file: URL, result: Result<T>): T {
+  if (result.ok) return result.value;
+  throw new MissingFile(`Map data ${file.href}: ${result.problem}`, "absent");
 }
 
 /**
@@ -137,14 +161,22 @@ export class WorldSource implements MapSource, HeightSource {
     }));
   }
 
-  /** The names there are to search in: all, or those of the coarser levels. */
-  async names(): Promise<readonly MapNames[]> {
+  /**
+   * The names there are to search in: all, or those of the coarser levels, and
+   * then why. That also tells, before a map is made, that the fine data is
+   * hardly to be had.
+   */
+  async names(): Promise<{
+    readonly files: readonly MapNames[];
+    readonly coarser: MissingData | false;
+  }> {
     const own = await this.#open(namesFile("50m"), openNames);
     try {
-      return [own, await this.#open(namesFile("10m"), openNames)];
+      const rest = await this.#open(namesFile("10m"), openNames);
+      return { files: [own, rest], coarser: false };
     } catch (error) {
       if (!(error instanceof MissingFile)) throw error;
-      return [own];
+      return { files: [own], coarser: error.why };
     }
   }
 
@@ -157,16 +189,17 @@ export class WorldSource implements MapSource, HeightSource {
   /** The layers, and whether they are coarser than they should be, for want of files. */
   async found(request: LayerRequest): Promise<{
     readonly layers: ReadonlyMap<string, readonly SourceItem[]>;
-    readonly coarser: boolean;
+    readonly coarser: MissingData | false;
   }> {
     const level = request.level ?? (request.width <= FINEST_WIDTH ? "10m" : "50m");
     try {
       return { layers: await this.#layers(request, level), coarser: false };
     } catch (error) {
       // Without a network the web edition has the finest level only where it
-      // was used before; the next one is always there (docs/adr/0074).
+      // was used before, and on Linux it is a package of its own; the next one
+      // is always there (docs/adr/0074, docs/adr/0081).
       if (!(error instanceof MissingFile) || level !== "10m") throw error;
-      return { layers: await this.#layers(request, "50m"), coarser: true };
+      return { layers: await this.#layers(request, "50m"), coarser: error.why };
     }
   }
 
@@ -206,7 +239,7 @@ export class WorldSource implements MapSource, HeightSource {
       // As for the lines: the coarse ones are always there, the fine ones where
       // they were used before (docs/adr/0079).
       if (!(error instanceof MissingFile)) throw error;
-      return { ...(await field("240s")), coarser: true };
+      return { ...(await field("240s")), coarser: error.why };
     }
   }
 
@@ -214,11 +247,7 @@ export class WorldSource implements MapSource, HeightSource {
     const known = this.#tiles.get(file.href);
     const tile =
       known ??
-      this.#read(file).then(async (bytes) => {
-        const result = await openHeights(bytes);
-        if (!result.ok) throw new Error(`Map data ${file.href}: ${result.problem}`);
-        return result.value;
-      });
+      this.#read(file).then(async (bytes) => valueOf(file, await openHeights(bytes)));
     // The last used is let go of last.
     this.#tiles.delete(file.href);
     this.#tiles.set(file.href, tile);
@@ -230,15 +259,13 @@ export class WorldSource implements MapSource, HeightSource {
     { box, rank, languages }: LayerRequest,
     level: MapLevel,
   ): Promise<ReadonlyMap<string, readonly SourceItem[]>> {
-    // The coarsest level does not have every layer.
-    const there = PLAIN.filter((layer) => layerFile(layer, level) !== undefined);
+    // The coarsest level does not have every layer; of the finest, the large
+    // ones are in files by region (docs/adr/0081).
     const [land, provinces, names, ...plain] = await Promise.all([
       this.#layer("land", level),
-      layerFile("provinces", level) === undefined
-        ? undefined
-        : this.#layer("provinces", level),
+      this.#parts("provinces", level, box),
       this.#names(level, languages),
-      ...there.map((layer) => this.#layer(layer, level)),
+      ...PLAIN.map((layer) => this.#parts(layer, level, box)),
     ]);
     const named = (id: string | undefined): Pick<SourceItem, "id" | "names"> =>
       id === undefined
@@ -291,9 +318,9 @@ export class WorldSource implements MapSource, HeightSource {
         geometry: null,
       });
     }
-    if (provinces !== undefined)
-      for (const item of provinces.inside(box)) put("provinces", itemOf(provinces, item));
-    for (const layer of plain)
+    for (const layer of provinces)
+      for (const item of layer.inside(box)) put("provinces", itemOf(layer, item));
+    for (const layer of plain.flat())
       for (const item of layer.inside(box))
         if (item.rank <= rank)
           put(layer.layer, {
@@ -307,18 +334,23 @@ export class WorldSource implements MapSource, HeightSource {
   #open<T>(file: URL, open: (bytes: Uint8Array) => Promise<Result<T>>): Promise<T> {
     const known = this.#opened.get(file.href);
     if (known !== undefined) return known as Promise<T>;
-    const opened = this.#read(file).then(async (bytes) => {
-      const result = await open(bytes);
-      if (!result.ok) throw new Error(`Map data ${file.href}: ${result.problem}`);
-      return result.value;
-    });
+    const opened = this.#read(file).then(async (bytes) =>
+      valueOf(file, await open(bytes)),
+    );
     this.#opened.set(file.href, opened);
     opened.catch(() => this.#opened.delete(file.href));
     return opened;
   }
 
-  async #layer(layer: DataLayer, level: MapLevel): Promise<MapLayer> {
-    const file = layerFile(layer, level);
+  /** The files of a layer with what is in a rectangle. */
+  #parts(layer: DataLayer, level: MapLevel, box: DegreeBox): Promise<MapLayer[]> {
+    const files = layerFiles(layer, level, box);
+    return Promise.all(files.map((file) => this.#open(file, openLayer)));
+  }
+
+  /** The land, which is one file at every level. */
+  async #layer(layer: "land", level: MapLevel): Promise<MapLayer> {
+    const [file] = layerFiles(layer, level);
     if (file === undefined) throw new Error(`No map data for ${layer} at 1:${level}`);
     return this.#open(file, openLayer);
   }

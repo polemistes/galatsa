@@ -41,6 +41,7 @@ import {
   type Placing,
 } from "./model.ts";
 import { themeOf } from "./theme.ts";
+import { outdated } from "./update.ts";
 
 /** The maps that are selected, by themselves or as what their frames show; none where anything else is too. */
 export function selectedMaps(ctx: CommandContext): ElementId[] {
@@ -101,6 +102,8 @@ export interface MapPanelState {
   readonly ownPlacings: readonly string[];
   readonly picked: Picked | null;
   readonly palette: readonly { readonly value: string; readonly colour: string }[];
+  /** Why the map can get better data; null for several maps. */
+  readonly outdated: "coarse" | "older" | null;
 }
 
 /** What does not change with the map's look: worked out once for its data. */
@@ -213,6 +216,7 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     models,
     model,
     cut,
+    outdated: ids.length > 1 ? null : outdated(model, cut),
     isReading: read?.state === "loading",
     names,
     sets,
@@ -285,6 +289,11 @@ export class MapPanelActions {
 
   changeView(ids: readonly ElementId[]): void {
     this.#run(MAP_COMMANDS.changeView, { ids });
+  }
+
+  /** The map gets the data there is now. */
+  updateData(ids: readonly ElementId[]): void {
+    this.#run(MAP_COMMANDS.updateData, { ids });
   }
 
   pickAreas(ids: readonly ElementId[]): void {

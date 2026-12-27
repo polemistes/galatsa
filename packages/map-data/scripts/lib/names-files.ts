@@ -5,7 +5,7 @@
 // rest come with the finest level. The languages beside Norwegian and English are files
 // by themselves: only a map in one of them needs them.
 
-import { DATA_SET, fold, type NamesHeader } from "../../src/format.ts";
+import { SOURCE_SET, fold, type NamesHeader } from "../../src/format.ts";
 import type { Box } from "./boxes.ts";
 import type { Place } from "./finding.ts";
 import { compareIds } from "./ids.ts";
@@ -68,7 +68,7 @@ function writeNames(
   ] as const;
   const header: NamesHeader = {
     v: 1,
-    data: DATA_SET,
+    data: SOURCE_SET,
     layer: "names",
     level,
     ids: list.map(({ id }) => id),
@@ -91,7 +91,7 @@ function writeLanguages(list: readonly Named[], level: string): Uint8Array {
   return pack(
     {
       v: 1,
-      data: DATA_SET,
+      data: SOURCE_SET,
       layer: "languages",
       level,
       ids: withNames.map(({ id }) => id),

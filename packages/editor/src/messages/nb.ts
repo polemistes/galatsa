@@ -60,7 +60,7 @@ export default {
     "«{name}» ble satt inn, men lagringsplassen er full, så Galatsa kan ikke ta vare på den automatisk. Lagre presentasjonen som fil, og frigjør plass.",
   "import.tooMany": "Bare de første {count} filene ble satt inn.",
   "import.workFailed": "Det lot seg ikke gjøre.",
-  "import.running": "Setter inn …",
+  "import.running": "Arbeider …",
   "import.progress": "Hvor langt innsettingen har kommet",
   "import.cancel": "Avbryt",
   "import.report.heading": "Det som ikke ble med",

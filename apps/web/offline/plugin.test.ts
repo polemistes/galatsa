@@ -21,6 +21,7 @@ describe("the service worker's code", () => {
     const code = await workerCode({
       version: "abc",
       files: ["index.html", "a.js"],
+      maps: [],
       whenUsed: [],
     });
     expect(() => new Script(code)).not.toThrow();

@@ -268,6 +268,12 @@ function toStepBox([west, south, east, north]: DegreeBox): StepBox | undefined {
   return [x, y, width, height];
 }
 
+/** Whether two rectangles of the globe have a place in common. */
+export function boxesMeet(a: DegreeBox, b: DegreeBox): boolean {
+  const [one, other] = [toStepBox(a), toStepBox(b)];
+  return one !== undefined && other !== undefined && meet(one, other);
+}
+
 /** Whether two boxes have a place in common, whichever way round the globe. */
 function meet(a: StepBox, b: StepBox): boolean {
   if (b[1] > a[1] + a[3] || b[1] + b[3] < a[1]) return false;

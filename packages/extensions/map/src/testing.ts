@@ -13,6 +13,7 @@ import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
 import { makeRelief } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
+import type { MissingData } from "./make/source.ts";
 import type { MapView } from "./model.ts";
 import { TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
@@ -29,6 +30,10 @@ export interface TestMaker extends Maker {
   reliefs: number;
   /** While true it answers nothing, as a worker that hangs. */
   isHung: boolean;
+  /** Why the fine data is not to be had; false: it is. */
+  missing: MissingData | false;
+  /** The name of the data set, instead of the test world's. */
+  data: string | undefined;
   /** What a search finds, after `searchTakes` turns of the event loop. */
   places: readonly FoundPlace[];
   searchTakes: number;
@@ -59,27 +64,30 @@ export function equipForTests(): TestMaker {
     asked: 0,
     reliefs: 0,
     isHung: false,
+    missing: false,
+    data: undefined,
     places: [],
     searchTakes: 0,
     async make(request, signal): Promise<MadeCut> {
       maker.asked++;
       if (maker.isHung) await never(signal);
-      return { bytes: await makeCut(request, TEST_SOURCE, signal), coarser: false };
+      const source = { ...TEST_SOURCE, data: maker.data ?? TEST_SOURCE.data };
+      return { bytes: await makeCut(request, source, signal), coarser: maker.missing };
     },
     async relief(request, signal) {
       maker.reliefs++;
       if (maker.isHung) await never(signal);
-      return { ...(await makeRelief(request, HEIGHTS, signal)), coarser: false };
+      return { ...(await makeRelief(request, HEIGHTS, signal)), coarser: maker.missing };
     },
     async bands(request, signal) {
       if (maker.isHung) await never(signal);
-      return { bytes: await makeBands(request, HEIGHTS, signal), coarser: false };
+      return { bytes: await makeBands(request, HEIGHTS, signal), coarser: maker.missing };
     },
     async search() {
       const { places } = maker;
       for (let i = 0; i < maker.searchTakes; i++)
         await new Promise((resolve) => setTimeout(resolve));
-      return places;
+      return { found: places, coarser: maker.missing };
     },
   };
   equip({ maker, read: fromDisk });
