@@ -273,15 +273,13 @@ export default {
   "file.simpler":
     "The outlines have a little less detail than the file, so that the map does not become slow.",
   "file.problem.not-map":
-    "“{name}” is not a map that Galatsa can read. GeoJSON, TopoJSON, GPX and KML are.",
+    "“{name}” is not a map that Galatsa can read. GeoJSON, TopoJSON, GPX, KML and Shapefiles are.",
   "file.problem.empty": "“{name}” has nothing with a place on Earth.",
   "file.problem.damaged": "“{name}” is damaged and could not be read.",
   "file.problem.coordinates":
     "The places in “{name}” are not given in degrees. Save the file with longitudes and latitudes (WGS 84, EPSG:4326), and try again.",
   "file.problem.system":
     "The places in “{name}” are given in {system}, which Galatsa cannot read. Save the file with longitudes and latitudes (WGS 84, EPSG:4326), and try again.",
-  "file.problem.shapefile":
-    "“{name}” is a Shapefile, which Galatsa cannot read. Convert it to GeoJSON, for example with QGIS or mapshaper.org.",
   "file.problem.memory": "There is not enough memory to read “{name}”.",
 
   // The names on the map.

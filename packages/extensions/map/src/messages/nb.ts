@@ -268,15 +268,13 @@ export default {
   "file.simpler":
     "Omrissene har litt færre detaljer enn fila, slik at kartet ikke blir tregt.",
   "file.problem.not-map":
-    "«{name}» er ikke et kart Galatsa kan lese. GeoJSON, TopoJSON, GPX og KML går bra.",
+    "«{name}» er ikke et kart Galatsa kan lese. GeoJSON, TopoJSON, GPX, KML og Shapefile går bra.",
   "file.problem.empty": "«{name}» har ingenting med et sted på jorda.",
   "file.problem.damaged": "«{name}» er ødelagt og kunne ikke leses.",
   "file.problem.coordinates":
     "Stedene i «{name}» er ikke oppgitt i grader. Lagre fila med lengdegrader og breddegrader (WGS 84, EPSG:4326), og prøv igjen.",
   "file.problem.system":
     "Stedene i «{name}» er oppgitt i {system}, som Galatsa ikke kan lese. Lagre fila med lengdegrader og breddegrader (WGS 84, EPSG:4326), og prøv igjen.",
-  "file.problem.shapefile":
-    "«{name}» er en Shapefile, som Galatsa ikke kan lese. Gjør den om til GeoJSON, for eksempel med QGIS eller mapshaper.org.",
   "file.problem.memory": "Det er ikke nok minne til å lese «{name}».",
 
   // The names on the map.

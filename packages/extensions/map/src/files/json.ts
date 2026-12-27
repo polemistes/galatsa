@@ -16,7 +16,6 @@ export type FileProblem =
   | "damaged"
   /** Its places are in a coordinate system that is not degrees. */
   | "coordinates"
-  | "shapefile"
   /** There is no memory for it. */
   | "memory";
 

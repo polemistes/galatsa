@@ -248,6 +248,166 @@ describe("a map file", () => {
   });
 });
 
+/** The bytes of numbers, each `[size, value]`: 4 and -4 whole, the least and the largest byte first; 8 with decimals. */
+function packed(
+  ...numbers: readonly (readonly [size: number, value: number])[]
+): number[] {
+  return numbers.flatMap(([size, value]) => {
+    const view = new DataView(new ArrayBuffer(Math.abs(size)));
+    if (size === 8) view.setFloat64(0, value, true);
+    else view.setInt32(0, value, size > 0);
+    return [...new Uint8Array(view.buffer)];
+  });
+}
+const whole = (...values: number[]): number[] => packed(...values.map((v) => [4, v] as const)); // prettier-ignore
+const reals = (...values: number[]): number[] => packed(...values.map((v) => [8, v] as const)); // prettier-ignore
+
+/** A shape of several parts, as polygons and lines are written. */
+const parted = (type: number, parts: readonly number[][][]): number[] => {
+  const starts = parts.map((_, i) =>
+    parts.slice(0, i).reduce((sum, { length }) => sum + length, 0),
+  );
+  const places = parts.flat(2);
+  return [
+    ...whole(type),
+    ...reals(0, 0, 0, 0),
+    ...whole(parts.length, places.length / 2, ...starts),
+    ...reals(...places),
+  ];
+};
+/** The file of the shapes. */
+function shp(records: readonly number[][]): Uint8Array {
+  const body = records.flatMap((record, i) => [
+    ...packed([-4, i + 1], [-4, record.length / 2]),
+    ...record,
+  ]);
+  const head = [...packed([-4, 9994]), ...new Array<number>(96).fill(0)];
+  return Uint8Array.from([...head, ...body]);
+}
+/** The table: fields of twelve letters each. */
+function dbf(fields: readonly string[], rows: readonly string[][]): Uint8Array {
+  const text = (value: string, length: number): number[] => {
+    const letters = [...bytes(value)].slice(0, length);
+    return [...letters, ...new Array<number>(length - letters.length).fill(32)];
+  };
+  const first = 32 + 32 * fields.length + 1;
+  const wide = 1 + 12 * fields.length;
+  const head = new Uint8Array(32);
+  const view = new DataView(head.buffer);
+  view.setUint32(4, rows.length, true);
+  view.setUint16(8, first, true);
+  view.setUint16(10, wide, true);
+  return Uint8Array.from([
+    ...head,
+    ...fields.flatMap((field) => {
+      const [name = "", type = "C"] = field.split(":");
+      const one = new Uint8Array(32);
+      one.set(bytes(name));
+      one[11] = type.charCodeAt(0);
+      one[16] = 12;
+      return [...one];
+    }),
+    0x0d,
+    ...rows.flatMap((row) => [32, ...row.flatMap((value) => text(value, 12))]),
+  ]);
+}
+
+describe("a Shapefile", () => {
+  const back = (ring: number[][]): number[][] => [...ring].reverse();
+  const HOLE_BACK = back(HOLE);
+  const small = [[30, 0], [30, 1], [31, 1], [30, 0]]; // prettier-ignore
+  const shapes = shp([
+    // Outlines go with the clock, and holes against it, in any order.
+    parted(5, [HOLE_BACK, small, back(SQUARE)]),
+    parted(3, [[[1, 2], [3, 4]], [[5, 5], [6, 6]]]), // prettier-ignore
+    [...whole(1), ...reals(5.32, 60.39)],
+    whole(0),
+    [...whole(8), ...reals(0, 0, 0, 0), ...whole(2), ...reals(1, 2, 3, 4)],
+  ]);
+  const table = dbf(
+    ["NAME", "FROM:N"],
+    [
+      ["Land", "-500"],
+      ["Veiå", "12.5"],
+      ["Town", ""],
+      ["Nothing", "1"],
+      ["Two", "7"],
+    ],
+  );
+  const zipped = (files: Record<string, Uint8Array>): Uint8Array =>
+    writeZip(
+      Object.entries(files).map(([name, data]) => ({ name, data, compress: true })),
+    );
+
+  it("is read with its table from a zip file", () => {
+    const { things, nowhere, isCut } = readMapFile(
+      zipped({ "a/lands.shp": shapes, "a/LANDS.DBF": table, "a/lands.shx": table }),
+      () => {},
+    );
+    const [land, road, town, two] = things.map(plain);
+    expect(land!.properties).toEqual({ NAME: "Land", FROM: -500 });
+    expect(land!.polygons.map((rings) => rings.map((ring) => ring.slice(0, 2)))).toEqual([
+      [[30, 0]],
+      [
+        [10, 50],
+        [10.5, 50.5],
+      ],
+    ]);
+    expect(road).toMatchObject({
+      properties: { NAME: "Veiå", FROM: 12.5 },
+      lines: [
+        [1, 2, 3, 4],
+        [5, 5, 6, 6],
+      ],
+    });
+    expect(town).toMatchObject({
+      properties: { NAME: "Town", FROM: "" },
+      points: [[5.32, 60.39]],
+    });
+    expect(two!.points).toEqual([[1, 2], [3, 4]]); // prettier-ignore
+    expect([nowhere, isCut]).toEqual([1, false]);
+  });
+
+  it("is read alone, without what the table says", () => {
+    const { things } = readMapFile(shapes, () => {});
+    expect(things).toHaveLength(4);
+    expect(things[0]!.properties).toEqual({});
+  });
+
+  it("says in what coordinate system it is", () => {
+    const prj = (text: string): FileProblem | string =>
+      problemOf(() => {
+        const files = { "a.shp": shapes, "a.dbf": table, "a.prj": bytes(text) };
+        return new MapFile(zipped(files));
+      });
+    expect(prj('GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984"]]')).toBe("none");
+    expect(prj('PROJCS["ETRS_1989_UTM_Zone_33N",GEOGCS["x"]]')).toBe("coordinates");
+  });
+
+  it("may be cut, or have any numbers in it", () => {
+    for (let length = 4; length < shapes.length; length += 5) {
+      const problem = problemOf(() => readMapFile(shapes.slice(0, length), () => {}));
+      expect(["none", "damaged", "empty"], `${length} bytes`).toContain(problem);
+    }
+    let state = 11;
+    const random = (n: number): number => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return Math.floor((state / 2 ** 32) * n);
+    };
+    for (let i = 0; i < 1000; i++) {
+      const [one, other] = [shapes.slice(), table.slice()];
+      for (let k = 0; k < 6; k++) {
+        one[100 + random(one.length - 100)] = random(256);
+        other[random(other.length)] = random(256);
+      }
+      const problem = problemOf(() =>
+        new MapFile(zipped({ "a.shp": one, "a.dbf": other })).facts("en"),
+      );
+      expect(problem.startsWith("threw"), `${i}: ${problem}`).toBe(false);
+    }
+  });
+});
+
 describe("a file that is no good", () => {
   it("says what is the matter", () => {
     const said: [FileProblem, unknown][] = [
@@ -272,10 +432,6 @@ describe("a file that is no good", () => {
     expect(problemOf(() => readMapFile(bytes("PK\u0003\u0004 and no more"), () => {}))).toBe("damaged"); // prettier-ignore
     const other = writeZip([{ name: "a.txt", data: bytes("a"), compress: true }]);
     expect(problemOf(() => readMapFile(other, () => {}))).toBe("not-map");
-    const shapes = writeZip([
-      { name: "a.shp", data: new Uint8Array([0, 0, 0x27, 0x0a, 0]), compress: true },
-    ]);
-    expect(problemOf(() => readMapFile(shapes, () => {}))).toBe("shapefile");
   });
 
   it("gives what came before the place it was cut at", () => {
@@ -315,7 +471,7 @@ describe("a file that is no good", () => {
       [null, null],
       [[1, 2], "x", [3], [true, 4]],
       { length: 1e9 },
-      [1e999, 0],
+      [Number.MAX_VALUE, 0],
       [1e308, 1e308],
       [-0, "0"],
       Array.from({ length: 20 }, () => [[[[1]]]]),

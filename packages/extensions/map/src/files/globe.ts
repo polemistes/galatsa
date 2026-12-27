@@ -32,9 +32,15 @@ export function isLineOnEarth(line: Line): boolean {
   return true;
 }
 
+/**
+ * This near a pole, in degrees, is at it. Files have the bottom of their sheet at 90
+ * degrees south, or a hundred metres short of it.
+ */
+const AT_POLE = 0.002;
+
 /** A place on the globe: from -180 to 180, and one and the same place at each pole. */
 export function placeAt(x: number, y: number): Position {
-  if (Math.abs(y) >= 90 - 1e-9) return [0, y > 0 ? 90 : -90];
+  if (Math.abs(y) >= 90 - AT_POLE) return [0, y > 0 ? 90 : -90];
   return [x >= -180 && x <= 180 ? x : x - 360 * Math.round(x / 360), y];
 }
 
@@ -70,28 +76,34 @@ interface Way {
 
 /** A ring or a line as places on the globe, near enough each other. */
 function wayOf(line: Line, isRing: boolean): Way {
-  const n = line.length / 2;
+  let n = line.length / 2;
+  // The first place is there again at the end of a ring.
+  while (isRing && n > 1 && line[2 * n - 2] === line[0] && line[2 * n - 1] === line[1])
+    n--;
   const [x, y] = [
     (i: number) => line[2 * (i % n)]!,
     (i: number) => line[2 * (i % n) + 1]!,
   ];
   const sides = isRing ? n : n - 1;
   const steps = new Float64Array(sides);
+  /** From one end of the sheet of the file to the other: all the way round, or no way at all. */
+  const isFull = (i: number): boolean =>
+    Math.abs(x(i + 1) - x(i)) === 360 && Math.abs(x(i)) === 180;
   let round = 0;
-  let hasFull = false;
+  let full = 0;
   for (let i = 0; i < sides; i++) {
     const dx = x(i + 1) - x(i);
-    // From one end of the sheet to the other: all the way round, or no way at all.
-    const isFull = Math.abs(dx) === 360 && Math.abs(x(i)) === 180;
-    hasFull ||= isFull;
-    steps[i] = isFull ? NaN : Math.abs(dx) > 180 ? dx - 360 * Math.round(dx / 360) : dx;
-    if (!isFull) round += steps[i]!;
+    if (isFull(i)) full += dx;
+    else round += steps[i] = Math.abs(dx) > 180 ? dx - 360 * Math.round(dx / 360) : dx;
   }
+  // Without them, the ring is closed: they are the same place, twice. Else one is a side
+  // where the ring came along the edge of the sheet to it, or goes on along that.
+  const isClosed = Math.abs(round) < 180 && Math.abs(full) > 180;
+  const isEdge = (i: number): boolean => Math.abs(x((i + n) % n)) === 180;
+  for (let i = 0; i < sides && !isClosed; i++)
+    if (isFull(i) && (isEdge(i - 1) || isEdge(i + 2)))
+      round += steps[i] = x(i + 1) - x(i);
   const turns = Math.round(round / 360);
-  // One that has come all the way round only ends there.
-  if (hasFull)
-    for (let i = 0; i < sides; i++)
-      if (Number.isNaN(steps[i])) steps[i] = turns === 0 ? x(i + 1) - x(i) : 0;
   const places: Position[] = [];
   let area = 0;
   for (let i = 0; i < sides; i++) {
@@ -143,6 +155,22 @@ function turnsOf(ring: readonly Position[]): number {
   return Math.round(round / 360);
 }
 
+/** A ring with what it goes round on its right, and how large that is; null where it is no area. */
+function sided(
+  line: Line,
+): { readonly right: Position[]; readonly covers: number } | null {
+  const { places, turns, area } = wayOf(line, true);
+  if (places.length < 3) return null;
+  if (turns === 0)
+    return { right: area > 0 ? places : places.reverse(), covers: Math.abs(area) };
+  // Round a pole: the one on its side of the equator. Eastwards, the south is on the right.
+  const isNorth = area * turns > 0;
+  return {
+    right: isNorth === turns < 0 ? places : places.reverse(),
+    covers: Math.abs(HEMISPHERE - Math.abs(area)),
+  };
+}
+
 /** An area on the globe. */
 export interface GlobeArea {
   /** Outlines with the area on the right of the way, and holes against them; the last place is not the first again. */
@@ -160,40 +188,25 @@ export function areaOnGlobe(polygons: readonly (readonly Line[])[]): GlobeArea |
   const rings: Position[][] = [];
   let size = 0;
   for (const polygon of polygons) {
-    const parts: Position[][] = [];
-    let own = 0;
-    for (const [k, line] of polygon.entries()) {
-      const { places, turns, area } = wayOf(line, true);
-      if (places.length < 3) {
-        if (k === 0) break;
-        continue;
-      }
-      let isRight = area > 0;
-      let covers = Math.abs(area);
-      if (turns !== 0) {
-        // Round a pole: the one on its side of the equator.
-        const isNorth = area * turns > 0;
-        covers = Math.abs(HEMISPHERE - covers);
-        // Eastwards round the south pole, the pole is on the right.
-        isRight = isNorth ? turns < 0 : turns > 0;
-      }
-      if (k === 0 && !(covers <= HEMISPHERE)) break;
-      if (isRight !== (k === 0)) places.reverse();
-      own += k === 0 ? covers : -covers;
-      parts.push(places);
-    }
-    rings.push(...parts);
-    size += Math.max(0, own);
+    const parts = polygon
+      .map(sided)
+      .filter((part) => part !== null)
+      .sort((a, b) => b.covers - a.covers);
+    // The largest is the outline, wherever in the list it is.
+    const [outline, ...holes] = parts;
+    if (outline === undefined || !(outline.covers <= HEMISPHERE)) continue;
+    rings.push(outline.right, ...holes.map(({ right }) => right.reverse()));
+    size += holes.reduce((left, { covers }) => left - covers, outline.covers);
   }
   if (rings.length === 0) return null;
   const hasSeam = rings.some((ring) =>
     ring.some((place) => isSeam(place) || isPole(place)),
   );
-  if (!hasSeam) return { rings, size };
+  if (!hasSeam) return { rings, size: Math.max(0, size) };
   const whole = joined([withSeamPlaces(rings)]).filter(({ length }) => length > 2);
   // A band round the globe has two edges, and no single ring has it inside: it keeps its seam.
   const isBand = whole.filter((ring) => turnsOf(ring) !== 0).length > 1;
-  return { rings: isBand || whole.length === 0 ? rings : whole, size };
+  return { rings: isBand || whole.length === 0 ? rings : whole, size: Math.max(0, size) };
 }
 
 /** A line on the globe, in one or more pieces; empty where it has no length. */

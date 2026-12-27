@@ -321,6 +321,7 @@ export function otherSystem(about: ReadonlyMap<string, unknown>): string | null 
   if (!isRecord(crs)) return null;
   const properties = own(crs, "properties");
   if (!isRecord(properties)) return null;
+  if (own(crs, "type") === "plane") return cleaned(String(own(properties, "name")), 80);
   const code = own(properties, "code");
   const name =
     own(properties, "name") ?? (code === undefined ? undefined : `EPSG:${String(code)}`);

@@ -84,6 +84,20 @@ describe("an area on the globe", () => {
       expect(contains(one, [0, 65])).toBe(false);
       expect(one[0]!.every(([x]) => Math.abs(x) <= 180)).toBe(true);
     }
+    // As in files that were put together again there: the place at the line is there twice.
+    const sewn: Ring = [
+      [178, 60],
+      [180, 60],
+      [-180, 60],
+      [-178, 60],
+      [-178, 70],
+      [-180, 70],
+      [180, 70],
+      [178, 70],
+      [178, 60],
+    ];
+    expect(contains(rings(lines(sewn)), [180, 65])).toBe(true);
+    expect(contains(rings(lines(sewn)), [0, 65])).toBe(false);
     const jumping: Ring = [[170, 60], [-170, 60], [-170, 70], [170, 70], [170, 60]]; // prettier-ignore
     expect(contains(rings(lines(jumping)), [180, 65])).toBe(true);
     expect(contains(rings(lines(jumping)), [0, 65])).toBe(false);
@@ -96,6 +110,8 @@ describe("an area on the globe", () => {
       [...coast, [180, -90], [-180, -90], [-180, -75]],
       // With the edge in pieces, and with places at the pole.
       [...coast, [180, -80], [180, -90], [0, -90], [-180, -90], [-180, -85], [-180, -75]],
+      // A hundred metres short of the pole.
+      [...coast, [180, -89.999], [90, -89.999], [-90, -89.999], [-180, -89.999]],
       // Or not at all.
       [...coast, [-180, -75]],
       coast.slice(0, -1),
@@ -110,6 +126,10 @@ describe("an area on the globe", () => {
       // Nothing is left of the way along the edge of the sheet.
       expect(one[0]!.some(([, y]) => y < -76)).toBe(false);
     }
+    // As files for d3-geo have it: a ring at the pole, and then the coast.
+    const bottom: Ring = [[-180, -89.999], [90, -89.999], [-90, -89.999], [-180, -89.999]]; // prettier-ignore
+    const sewn = rings(lines(bottom, coast));
+    expect([contains(sewn, [30, -88]), contains(sewn, [0, -60])]).toEqual([true, false]);
     const arctic = rings(lines(box(-180, 66.5, 180, 90)));
     expect(contains(arctic, [10, 80])).toBe(true);
     expect(contains(arctic, [10, 60])).toBe(false);
@@ -121,6 +141,14 @@ describe("an area on the globe", () => {
     expect(tropics).toHaveLength(1);
     expect(contains(tropics, [100, 0])).toBe(true);
     expect(contains(tropics, [100, 30])).toBe(false);
+  });
+
+  it("is the sea between a parallel and the coast round a pole", () => {
+    const coast: Ring = [[180, -75], [90, -65], [0, -72], [-90, -70], [-180, -75]]; // prettier-ignore
+    const sea = rings(lines([...coast, [-180, -60], [180, -60], [180, -75]]));
+    expect(contains(sea, [0, -65])).toBe(true);
+    expect(contains(sea, [0, -80])).toBe(false);
+    expect(contains(sea, [0, -50])).toBe(false);
   });
 
   it("is nothing where it covers most of the globe, or nothing of it", () => {
