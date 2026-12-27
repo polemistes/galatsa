@@ -85,7 +85,9 @@ export class KeptTiles implements TileStore {
     const headers = { [SIZE]: String(file?.length ?? 0) };
     const body = file === null ? "" : new Uint8Array(file);
     // Where there is no room for it, it is in memory.
-    await (await this.#cache())
+    await (
+      await this.#cache()
+    )
       ?.put(address, new Response(body, { headers }))
       .catch(() => {});
   }

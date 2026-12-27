@@ -114,7 +114,9 @@ export async function fetchTiles(
   /** Asks for a tile once. A number is how long to wait before the next try, null as long as is usual. */
   const ask = async (
     tile: Tile,
-  ): Promise<{ readonly file: Uint8Array | null } | { readonly again: number | null }> => {
+  ): Promise<
+    { readonly file: Uint8Array | null } | { readonly again: number | null }
+  > => {
     const one = new AbortController();
     const give = (): void => one.abort();
     all.signal.addEventListener("abort", give, { once: true });

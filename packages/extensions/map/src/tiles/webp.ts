@@ -200,8 +200,7 @@ function extended(symbol: number, bits: Bits): number {
 }
 
 /** How many squares of 2 ** `size` pixels a side takes. */
-const squares = (side: number, size: number): number =>
-  (side + (1 << size) - 1) >> size;
+const squares = (side: number, size: number): number => (side + (1 << size) - 1) >> size;
 
 /** The codes of one part of a picture: green and copies, red, blue, opacity, distance. */
 type Group = readonly [Code, Code, Code, Code, Code];
@@ -241,7 +240,7 @@ function readPixels(
   const keep = (pixel: number): void => {
     if (cacheBits > 0) cache[Math.imul(pixel, 0x1e35a7bd) >>> (32 - cacheBits)] = pixel;
   };
-  for (let at = 0; at < out.length; ) {
+  for (let at = 0; at < out.length;) {
     const part =
       parts === null
         ? 0
@@ -259,9 +258,7 @@ function readPixels(
       const told = extended(distance.next(bits), bits);
       const near = NEAR[told - 1];
       const back =
-        near === undefined
-          ? told - NEAR.length
-          : Math.max(1, near[1] * width + near[0]);
+        near === undefined ? told - NEAR.length : Math.max(1, near[1] * width + near[0]);
       if (back > at || at + length > out.length) throw new Damaged();
       for (const end = at + length; at < end; at++) {
         const pixel = out[at - back]!;
@@ -475,7 +472,7 @@ function losslessPart(file: Uint8Array): number | null {
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const word = (at: number): string => String.fromCharCode(...file.subarray(at, at + 4));
   if (file.length < 12 || word(0) !== "RIFF" || word(8) !== "WEBP") return null;
-  for (let at = 12; at + 8 <= file.length; ) {
+  for (let at = 12; at + 8 <= file.length;) {
     if (word(at) === "VP8L") return at + 8;
     const size = view.getUint32(at + 4, true);
     at += 8 + size + (size % 2);
