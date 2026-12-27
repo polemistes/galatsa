@@ -12,7 +12,7 @@ import { BAND_PLACES } from "../topography.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { areasOf, ringsOf, type Ring } from "./contour.ts";
 import { boundsOf } from "./project.ts";
-import { coverOf, type TerrainRequest } from "./relief.ts";
+import { landUnder, type TerrainRequest } from "./relief.ts";
 import type { HeightSource } from "./source.ts";
 import { heightsUnder, rasterOf } from "./terrain.ts";
 import { writeCut } from "./write.ts";
@@ -32,15 +32,14 @@ export async function makeBands(
   source: HeightSource,
   signal?: AbortSignal,
 ): Promise<MadeBands> {
-  const area = { box: boundsOf(view, aspect), width: view.width };
-  const [field, land] = await Promise.all([source.heights(area), source.land(area)]);
+  const field = await source.heights({ box: boundsOf(view, aspect), width: view.width });
   signal?.throwIfAborted();
   const raster = rasterOf(view, aspect, field.cell, BAND_PLACES);
   const pause = breather();
   const heights = await heightsUnder(view, aspect, raster, field, pause, signal);
   const columns = raster.width + 2;
   // Nothing at sea, also where the heights know another coast than the map does.
-  const cover = coverOf(land, view, aspect, raster);
+  const cover = await landUnder(view, aspect, raster, source);
   for (let i = 0; i < cover.length; i++) {
     const x = i % raster.width;
     if (cover[i]! < 0.5) heights[((i - x) / raster.width + 1) * columns + x + 1] = 0;

@@ -41,6 +41,10 @@ export interface CutRequest {
   readonly languages: readonly string[];
   /** How fine the data is; default what the view's width asks for. */
   readonly level?: SourceLevel;
+  /** Of details fetched from this service, where they are here (fetched-details.ts). */
+  readonly details?: string;
+  /** Which time they were fetched: what is asked for again then is something else. */
+  readonly fetching?: string;
 }
 
 /**

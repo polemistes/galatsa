@@ -7,9 +7,11 @@
 // ended.
 
 import type { CutSource } from "../cut.ts";
+import type { MapWindow } from "../model.ts";
 import { makeArea, type AreaRequest, type MadeArea } from "./area.ts";
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
+import { FetchedDetails, type DetailsPlan } from "./fetched-details.ts";
 import { FetchedHeights, type HeightPlan } from "./fetched-heights.ts";
 import { buffersOf, makeLines, type MadeLines } from "./lines.ts";
 import { makeRelief, type MadeRelief, type TerrainRequest } from "./relief.ts";
@@ -17,7 +19,32 @@ import type { HeightSource, LinesRequest, MapSource, MissingData } from "./sourc
 import { findPlaces, type FoundPlace, type SearchRequest } from "./search.ts";
 import { WorldSource, readFile } from "./world.ts";
 import { TilesMissing, type FetchProblem } from "../tiles/fetch.ts";
-import { MAPTERHORN } from "../tiles/service.ts";
+import { MAPTERHORN, OPENFREEMAP } from "../tiles/service.ts";
+
+/** What can be fetched for a map: its details, finer heights, or both. */
+export interface FinerWanted {
+  readonly details: boolean;
+  readonly heights: boolean;
+}
+
+export interface FinerRequest {
+  readonly view: MapWindow;
+  /** The height of the map divided by its width. */
+  readonly aspect: number;
+  readonly wanted: FinerWanted;
+}
+
+/** What each of them would be; null for what was not asked about. */
+export interface FinerPlan {
+  readonly details: DetailsPlan | null;
+  readonly heights: HeightPlan | null;
+}
+
+/** What went wrong, and with which service. */
+export interface FetchFailure {
+  readonly service: string;
+  readonly why: FetchProblem;
+}
 
 /** What the page sends, and what it gets back for it, by number. */
 export type WorkerRequest =
@@ -26,12 +53,12 @@ export type WorkerRequest =
   | { readonly id: number; readonly bands: TerrainRequest }
   | { readonly id: number; readonly search: SearchRequest }
   | { readonly id: number; readonly area: AreaRequest }
-  /** What finer heights for a view would be. Nobody is asked for anything. */
-  | { readonly id: number; readonly plan: TerrainRequest }
-  /** Fetches them: the user has said yes. */
-  | { readonly id: number; readonly fetch: TerrainRequest }
-  /** Lets go of all that has been fetched. */
-  | { readonly id: number; readonly forget: true }
+  /** What there is to fetch for a view. Nobody is asked for anything. */
+  | { readonly id: number; readonly plan: FinerRequest }
+  /** Fetches it: the user has said yes. */
+  | { readonly id: number; readonly fetch: FinerRequest }
+  /** Lets go of all that has been fetched from a service. */
+  | { readonly id: number; readonly forget: string }
   | { readonly id: number; readonly lines: LinesRequest }
   | { readonly id: number; readonly stop: true };
 export type WorkerAnswer =
@@ -44,6 +71,9 @@ export type WorkerAnswer =
       readonly sources?: readonly CutSource[];
       /** Of height bands made of fetched heights: how long a cell of them is, in degrees. */
       readonly cell?: number;
+      /** Of a cut made of fetched details: the level of their tiles, and the names of the disputed areas in view. */
+      readonly level?: number;
+      readonly disputed?: readonly (readonly string[])[];
     }
   | {
       readonly id: number;
@@ -65,14 +95,14 @@ export type WorkerAnswer =
       readonly area: MadeArea | null;
       readonly coarser: MissingData | false;
     }
-  | { readonly id: number; readonly plan: HeightPlan }
+  | { readonly id: number; readonly plan: FinerPlan }
   /** How far the fetching has come. More answers follow. */
   | {
       readonly id: number;
       readonly step: { readonly done: number; readonly all: number };
     }
   /** It is over: null, all is here; else why not. */
-  | { readonly id: number; readonly fetched: FetchProblem | null }
+  | { readonly id: number; readonly fetched: FetchFailure | null }
   | { readonly id: number; readonly forgotten: true }
   | { readonly id: number; readonly lines: MadeLines }
   | { readonly id: number; readonly error: string };
@@ -102,7 +132,8 @@ async function stoppable(
   }
 }
 
-const fetched = new FetchedHeights(source);
+const fetchedHeights = new FetchedHeights(source);
+const fetchedDetails = new FetchedDetails(source);
 
 /** What was found of the heights that were asked for. */
 interface NotedHeights extends HeightSource {
@@ -119,13 +150,15 @@ function notedHeights(request: TerrainRequest): NotedHeights {
     heightSources: source.heightSources,
     async heights(area) {
       const finer =
-        request.service === MAPTERHORN.id ? await fetched.heights(request) : null;
+        request.service === MAPTERHORN.id ? await fetchedHeights.heights(request) : null;
       if (finer !== null) this.cell = finer.cell;
       const field = finer ?? (await source.heights(area));
       this.coarser = field.coarser;
       return field;
     },
     land: (area) => source.land(area),
+    landCover: async (picture) =>
+      request.details === OPENFREEMAP.id ? fetchedDetails.land(request, picture) : null,
   };
 }
 
@@ -151,27 +184,55 @@ const bands = (id: number, request: TerrainRequest): Promise<void> =>
     ]);
   });
 
-const plan = async (id: number, request: TerrainRequest): Promise<void> =>
-  scope.postMessage({ id, plan: await fetched.plan(request) }, []);
+async function plan(id: number, request: FinerRequest): Promise<void> {
+  const { wanted } = request;
+  const [details, heights] = await Promise.all([
+    wanted.details ? fetchedDetails.plan(request) : null,
+    wanted.heights ? fetchedHeights.plan(request) : null,
+  ]);
+  scope.postMessage({ id, plan: { details, heights } }, []);
+}
 
-const fetchHeights = (id: number, request: TerrainRequest): Promise<void> =>
+/** How many tiles are still to come. */
+const missingOf = (one: DetailsPlan | HeightPlan | null): number =>
+  one?.kind === "offer" ? one.missing : 0;
+
+const fetchFiner = (id: number, request: FinerRequest): Promise<void> =>
   stoppable(id, async (signal) => {
-    let problem: FetchProblem | null = null;
-    try {
-      await fetched.fetch(request, {
-        signal,
-        progress: (done, all) => scope.postMessage({ id, step: { done, all } }, []),
-      });
-    } catch (error) {
-      if (!(error instanceof TilesMissing)) throw error;
-      console.warn(error.message);
-      problem = error.why;
-    }
-    scope.postMessage({ id, fetched: problem }, []);
+    /** One after the other, so that no more is under way at a time than one of them allows. */
+    const parts = [
+      { service: OPENFREEMAP, from: fetchedDetails, isAsked: request.wanted.details },
+      { service: MAPTERHORN, from: fetchedHeights, isAsked: request.wanted.heights },
+    ].filter(({ isAsked }) => isAsked);
+    const counts = await Promise.all(
+      parts.map(async ({ from }) => ({
+        done: 0,
+        all: missingOf(await from.plan(request)),
+      })),
+    );
+    for (const [i, { service, from }] of parts.entries())
+      try {
+        await from.fetch(request, {
+          signal,
+          progress(done, all) {
+            counts[i] = { done, all };
+            const sum = (key: "done" | "all"): number =>
+              counts.reduce((total, one) => total + one[key], 0);
+            scope.postMessage({ id, step: { done: sum("done"), all: sum("all") } }, []);
+          },
+        });
+      } catch (error) {
+        if (!(error instanceof TilesMissing)) throw error;
+        console.warn(error.message);
+        scope.postMessage({ id, fetched: { service: service.id, why: error.why } }, []);
+        return;
+      }
+    scope.postMessage({ id, fetched: null }, []);
   });
 
-async function forget(id: number): Promise<void> {
-  await fetched.forget();
+async function forget(id: number, service: string): Promise<void> {
+  if (service === MAPTERHORN.id) await fetchedHeights.forget();
+  if (service === OPENFREEMAP.id) await fetchedDetails.forget();
   scope.postMessage({ id, forgotten: true }, []);
 }
 
@@ -180,6 +241,16 @@ async function makesCut(
   request: CutRequest,
   signal: AbortSignal,
 ): Promise<void> {
+  // A draft of coarser data is asked for by its level.
+  if (request.details === OPENFREEMAP.id && request.level === undefined) {
+    // Not here for all of what the map shows: then of the program's own data.
+    const made = await fetchedDetails.make(request, signal);
+    if (made !== null) {
+      const { bytes, level, disputed } = made;
+      scope.postMessage({ id, bytes, coarser: false, level, disputed }, [bytes.buffer]);
+      return;
+    }
+  }
   let coarser: MissingData | false = false;
   const noted: MapSource = {
     data: source.data,
@@ -228,9 +299,9 @@ scope.onmessage = ({ data }) => {
             : "plan" in data
               ? plan(id, data.plan)
               : "fetch" in data
-                ? fetchHeights(id, data.fetch)
+                ? fetchFiner(id, data.fetch)
                 : "forget" in data
-                  ? forget(id)
+                  ? forget(id, data.forget)
                   : "lines" in data
                     ? lines(id, data.lines)
                     : search(id, data.search);

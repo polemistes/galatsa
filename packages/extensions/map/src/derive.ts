@@ -14,8 +14,9 @@ import {
   type EditorServices,
 } from "@galatsa/extension-api/editing";
 import { coarserText, languageText, type Coarser } from "./coarser.ts";
-import type { CutSource } from "./cut.ts";
+import { isSmallArea, nameIn, type CutSource } from "./cut.ts";
 import { layersOf } from "./draw.ts";
+import type { CutRequest } from "./make/cut.ts";
 import type { TerrainRequest } from "./make/relief.ts";
 import type { MissingData } from "./make/source.ts";
 import {
@@ -24,16 +25,58 @@ import {
   RELIEF_MEDIA_TYPE,
   isMadeFor,
   isOwnLanguage,
+  type FetchedFrom,
   type MapModel,
+  type MapView,
 } from "./model.ts";
+import { MORE_LANGUAGES } from "./languages.ts";
 import { themeOf } from "./theme.ts";
-import { cellWanted, isWorth } from "./tiles/level.ts";
+import { cellWanted, detailLevel, isWorth } from "./tiles/level.ts";
 import { mapLabel } from "./view.ts";
 import { betterDraft, ensureDraft, mapMaker, shelvedCut } from "./workshop.ts";
 
 /** The languages of the names in the cut of a map in `language`. */
 export function cutLanguages(language: string): string[] {
   return [...new Set<string>([...OWN_LANGUAGES, language])];
+}
+
+/** The details a map is to be made of; null where it shows too much for them. */
+const detailsOf = ({
+  detailsFrom,
+  view,
+}: Pick<MapModel, "detailsFrom" | "view">): FetchedFrom | null =>
+  isSmallArea(view) ? detailsFrom : null;
+
+/** What is asked of the maker of maps for a map that shows `view`. */
+export function cutRequest(
+  { language, detailsFrom }: Pick<MapModel, "language" | "detailsFrom">,
+  view: MapView,
+  aspect: number,
+): CutRequest & { readonly view: MapView } {
+  const details = detailsOf({ detailsFrom, view });
+  if (details === null) return { view, aspect, languages: cutLanguages(language) };
+  return {
+    view,
+    aspect,
+    // In every language there is: whoever gets the presentation cannot make it again in
+    // another, without the tiles.
+    languages: [...new Set([...cutLanguages(language), ...MORE_LANGUAGES])],
+    details: details.service,
+    fetching: details.id,
+  };
+}
+
+/**
+ * What a map's relief and height bands are made for beside its view: heights that were
+ * fetched, and the land of its own details, whose shore is another. Undefined for the
+ * program's own of both.
+ */
+export function terrainOf(
+  model: Pick<MapModel, "heightsFrom" | "detailsFrom" | "view">,
+): string | undefined {
+  const details = detailsOf(model);
+  const heights = model.heightsFrom?.id;
+  return details === null ? heights : `${heights ?? ""}_${details.id}`;
 }
 
 export function signalOf(cancellation: Cancellation): AbortSignal {
@@ -53,9 +96,12 @@ const cutsOnTheirWay = new Map<string, Promise<unknown>>();
 /** The views the user has been told are coarser than they should be. */
 const saidCoarser = new Set<string>();
 
+/** The fetched details of which it has been said that there are disputed areas in view. */
+const saidDisputed = new Set<string>();
+
 /** Whether a map's cut has names in its language. */
 const speaks = ({ cut, language }: MapModel): boolean =>
-  isOwnLanguage(language) || cut?.language === language;
+  isOwnLanguage(language) || cut?.language === language || cut?.level !== undefined;
 
 function sayCoarser(
   { notices, language }: EditorServices,
@@ -70,13 +116,18 @@ function sayCoarser(
 }
 
 /**
- * The map was given another view than the finer heights were fetched for. Nothing is
- * fetched that the user has not asked for, so they are told (docs/adr/0088-finer-heights.md).
+ * The map was given another view than the finer data was fetched for. Nothing is fetched
+ * that the user has not asked for, so they are told, once for each view
+ * (docs/adr/0088-finer-heights.md, docs/adr/0089-details-for-a-map.md).
  */
-function sayNotFetched({ notices }: EditorServices, view: string): void {
+function sayNotFetched(
+  { notices }: EditorServices,
+  view: string,
+  what: "heights.gone.notice" | "details.gone.notice" | "details.fewer.notice",
+): void {
   if (saidCoarser.has(view)) return;
   saidCoarser.add(view);
-  notices.show(mapLabel("heights.gone.notice"));
+  notices.show(mapLabel(what));
 }
 
 /** What is stored of something made for a view: the asset, what it is for, and whether it could be better. */
@@ -93,9 +144,15 @@ export const cutAsset: DerivedAsset<MapModel> = {
   wanted(model, box) {
     const word = shown(model, box);
     const { language } = model;
-    return word === null || isOwnLanguage(language) ? word : `${word} ${language}`;
+    if (word === null) return null;
+    const details = detailsOf(model);
+    if (details !== null) return `${word} details ${details.id}`;
+    return isOwnLanguage(language) ? word : `${word} ${language}`;
   },
-  isCurrent: (model, box) => isMadeFor(model.cut, model.view, box) && speaks(model),
+  isCurrent: (model, box) =>
+    isMadeFor(model.cut, model.view, box) &&
+    model.cut.fetch === detailsOf(model)?.id &&
+    speaks(model),
   make(model, box, work) {
     const { id } = model.view;
     const made = makeCutAsset(model, box, work);
@@ -110,38 +167,58 @@ export const cutAsset: DerivedAsset<MapModel> = {
 
 type Make = DerivedAsset<MapModel>["make"];
 
-const makeCutAsset: Make = async (
-  { cut, view, language },
-  { w, h },
-  { cancellation, services },
-) => {
+const makeCutAsset: Make = async (model, { w, h }, { cancellation, services }) => {
+  const { cut, view, language } = model;
   const aspect = h / w;
-  // Only its names are to be had in another language: it is seen as it is meanwhile.
+  const details = detailsOf(model);
+  // It is seen as it is meanwhile.
   const isThere = isMadeFor(cut, view, { w, h });
+  // Only its names are to be had in another language.
+  const isRenamed = isThere && cut.fetch === details?.id;
   const drawAgain = (): void => services.overlays.invalidate();
   if (!isThere) ensureDraft(view, aspect, { beside: true, drawAgain });
-  const request = { view, aspect, languages: cutLanguages(language) };
+  const request = cutRequest(model, view, aspect);
   const signal = signalOf(cancellation);
   // Something finer to look at meanwhile; the map's own data does without it.
   if (!isThere && (await betterDraft(request, signal).catch(() => false))) drawAgain();
   if (cancellation.cancelled) throw new CancelledError();
-  const { bytes, coarser } = await shelvedCut(request, signal).catch((error: unknown) => {
+  const {
+    bytes,
+    coarser,
+    level,
+    disputed = [],
+  } = await shelvedCut(request, signal).catch((error: unknown) => {
     if (cancellation.cancelled) throw new CancelledError();
     throw error;
   });
-  if (coarser !== false && isThere && cut?.coarse !== true) {
+  if (coarser !== false && isRenamed && cut.coarse !== true) {
     // Not coarser lines for the sake of the names: tried again when there is a network.
     const { message, values } = languageText((key) => services.language.t(key), coarser);
     services.notices.show(message, values);
     throw new CancelledError();
   }
   if (coarser !== false) sayCoarser(services, view.id, "coarser", coarser);
+  else if (details !== null && level === undefined)
+    sayNotFetched(services, view.id, "details.gone.notice");
+  else if (details !== null && level! < detailLevel(view))
+    sayNotFetched(services, view.id, "details.fewer.notice");
+  const { language: own, notices } = services;
+  // Once for each time it was fetched: the panel says it for as long as it is so.
+  if (disputed.length > 0 && !saidDisputed.has(details!.id)) {
+    saidDisputed.add(details!.id);
+    const names = disputed.map((one) => nameIn(one, request.languages, own.locale()));
+    notices.show(mapLabel("details.disputed.notice"), {
+      areas: new Intl.ListFormat(own.locale()).format(names),
+    });
+  }
   return {
     content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),
     info: { mediaType: CUT_MEDIA_TYPE },
     value: (asset) => ({
       ...madeFor(view.id, aspect, coarser)(asset),
       ...(isOwnLanguage(language) ? {} : { language }),
+      ...(details === null ? {} : { fetch: details.id }),
+      ...(level === undefined ? {} : { level }),
     }),
   };
 };
@@ -178,12 +255,15 @@ function terrainAsset(
     key,
     wanted(model, box) {
       const word = showsTerrain(model, key) ? shown(model, box) : null;
-      const { heightsFrom } = model;
-      return word === null || heightsFrom === null ? word : `${word} ${heightsFrom.id}`;
+      const from = terrainOf(model);
+      return word === null || from === undefined ? word : `${word} ${from}`;
     },
-    isCurrent: ({ view, heightsFrom, [key]: made }, box) =>
-      isMadeFor(made, view, box) && made.fetch === heightsFrom?.id,
-    async make({ view, heightsFrom }, { w, h }, { cancellation, services }) {
+    isCurrent: ({ [key]: made, ...model }, box) =>
+      isMadeFor(made, model.view, box) && made.fetch === terrainOf(model),
+    async make(model, { w, h }, { cancellation, services }) {
+      const { view, heightsFrom } = model;
+      const details = detailsOf(model);
+      const from = terrainOf(model);
       const aspect = h / w;
       // The map's lines first: they are what is looked for.
       await cutsOnTheirWay.get(view.id)?.catch(() => {});
@@ -192,6 +272,7 @@ function terrainAsset(
         view,
         aspect,
         ...(heightsFrom === null ? {} : { service: heightsFrom.service }),
+        ...(details === null ? {} : { details: details.service }),
       };
       const { content, info, coarser, sources, cell } = await make(
         request,
@@ -206,7 +287,7 @@ function terrainAsset(
         cell === undefined &&
         isWorth(cellWanted(view, aspect))
       )
-        sayNotFetched(services, view.id);
+        sayNotFetched(services, view.id, "heights.gone.notice");
       return {
         content,
         info,
@@ -215,7 +296,7 @@ function terrainAsset(
           ...(sources.length === 0
             ? {}
             : { sources: sources.map((one) => ({ ...one })) }),
-          ...(heightsFrom === null ? {} : { fetch: heightsFrom.id }),
+          ...(from === undefined ? {} : { fetch: from }),
           ...(cell === undefined ? {} : { cell }),
         }),
       };

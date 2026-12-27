@@ -33,7 +33,7 @@ import {
   type NewMapArgs,
 } from "./commands.ts";
 import { readCut } from "./cut.ts";
-import { cutLanguages } from "./derive.ts";
+import { cutRequest } from "./derive.ts";
 import { keepDraft } from "./drafts.ts";
 import { newViewId, worldLook } from "./fit.ts";
 import { Riders } from "./follow.ts";
@@ -411,8 +411,9 @@ export class Chooser {
     if (this.map === null) return;
     const still = new AbortController();
     this.#still = still;
-    const { language } = modelOf(this.#session.environment(), this.map.id);
-    const request = { view, aspect, languages: cutLanguages(language) };
+    const model = modelOf(this.#session.environment(), this.map.id);
+    // With what was fetched for the map, where that has all of the view.
+    const request = cutRequest(model, view, aspect);
     const isMeant = (): boolean => !still.signal.aborted && this.#shown === view;
     try {
       if ((await betterDraft(request, still.signal)) && isMeant()) this.#preview();

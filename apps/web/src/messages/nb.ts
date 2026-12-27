@@ -45,6 +45,8 @@ export default {
     "Ferdig. Mest minne brukt var {peak}. Tallene er lagret i {path}.",
   "about.publicDomain": "Fritt for alle (public domain)",
   "about.noRestrictions": "Ingen begrensninger på bruken",
+  "about.openfreemap":
+    "Gir ut detaljene fra OpenStreetMap til kart over små områder. De hentes bare når du ber om det",
   "about.mapterhorn":
     "Finere høyder, som bare hentes når du ber om det. Der står alle som har målt dem, og vilkårene deres",
   "about.copernicus":

@@ -45,6 +45,8 @@ export default {
     "Done. The most memory used was {peak}. The figures are saved in {path}.",
   "about.publicDomain": "Free for everyone (public domain)",
   "about.noRestrictions": "No restrictions on use",
+  "about.openfreemap":
+    "Gives out the details from OpenStreetMap for maps of small areas. They are fetched only when you ask for them",
   "about.mapterhorn":
     "Finer heights, fetched only when you ask for them. All who have measured them are there, with their terms",
   "about.copernicus":

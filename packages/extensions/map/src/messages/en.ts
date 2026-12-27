@@ -26,24 +26,12 @@ export default {
     "The site has a newer version of Galatsa. Load the page again to get the fine map data.",
   "terrain.blurred":
     "The mountains are blurred when the map shows less than 400 km. Choose “Get finer heights” at the top to make them sharp.",
+  "terrain.blurred.small":
+    "The mountains are blurred when the map shows so little of the globe. The button for details at the top gets finer heights too.",
   "panel.blurred": `The mountains are blurred when the map shows less than 400 km. You can get finer heights once the ${AREA} is chosen.`,
   "terrain.coarser": "The mountains are drawn from coarser heights. {why}",
   "heights.fetch": "Get finer heights …",
   "heights.open": "Finer heights",
-  "heights.step": "change of heights",
-  "heights.offer":
-    "The mountains on this map can be sharper. Galatsa downloads the heights from {name} ({host}), about {size} MB.",
-  "heights.sees":
-    "{name} gets to see what part of the world the map shows, and the network address of this machine (IP address). Nothing is fetched before you press “Get”.",
-  "heights.privacy": "What {name} keeps",
-  "heights.after":
-    "The heights become part of the map. Those who see the presentation need neither a network nor {name}. The source is written in a corner of the map.",
-  "heights.start": "Get",
-  "heights.later": "Not now",
-  "heights.kept":
-    "The heights for this map have been fetched before and are on this machine. Nothing is downloaded.",
-  "heights.use": "Use them",
-  "heights.making": "The mountains are being drawn again …",
   "heights.has": "The heights on this map are from {name}.",
   "heights.own": "Use the heights that come with Galatsa",
   "heights.off":
@@ -55,16 +43,64 @@ export default {
     "Finer heights have not been fetched for all that the map shows now, so the mountains are drawn from coarser ones.",
   "heights.gone.notice":
     "The mountains are drawn from coarser heights: finer ones have not been fetched for all that the map shows now. You can get them in the map’s panel.",
-  "heights.problem.offline":
-    "The heights were not fetched. Either you are offline, or {name} does not answer. The map is as it was. What did come is kept for your next try.",
-  "heights.problem.busy":
-    "The heights were not fetched: {name} is too busy right now. The map is as it was. Try again in a little while.",
-  "heights.problem.refused":
-    "The heights were not fetched: {name} would not give them out. The map is as it was.",
-  "heights.problem.damaged":
-    "The heights were not fetched: some of what {name} sent could not be read. The map is as it was.",
-  "heights.problem.too-much":
-    "The heights were not fetched: {name} sent far more than expected. The map is as it was.",
+  // Finer data for one map: details of a small area, and heights. What is fetched, from
+  // whom, and what became of it.
+  "details.fetch": "Get details for this map …",
+  "details.open": "Details on this map",
+  "details.step": "change of map data",
+  "finer.offers": "This can be fetched for the map:",
+  "details.offer":
+    "Roads, streets, rivers, water, forest, built-up land and place names from OpenStreetMap, downloaded from {name} ({host}). About {size} MB.",
+  "details.kept":
+    "Roads, streets, rivers, water, forest, built-up land and place names from OpenStreetMap. They have been fetched before and are on this computer.",
+  "heights.offer":
+    "Finer heights, so that the mountains are sharp, downloaded from {name} ({host}). About {size} MB.",
+  "heights.kept":
+    "Finer heights, so that the mountains are sharp. They have been fetched before and are on this computer.",
+  "finer.sees":
+    "{name} will see which area the map shows, that it is Galatsa that asks, and your computer’s address on the network (the IP address). Nothing is fetched before you press “Get”.",
+  "finer.privacy": "What {name} keeps",
+  "finer.after":
+    "What is fetched becomes part of the map. Those who watch the presentation need no network. The source is written in a corner of the map.",
+  "details.licence":
+    "The map data from OpenStreetMap has an open licence (ODbL). It asks for the source to be on the map when others get to see it. The rest of the presentation is yours, and the licence does not apply to it.",
+  "finer.start": "Get",
+  "finer.use": "Use them",
+  "finer.later": "Not now",
+  "details.making": "The map is being drawn again …",
+  "details.has": "The details on this map are from OpenStreetMap.",
+  "details.has.day":
+    "The details on this map are from OpenStreetMap as it was on {date}.",
+  "details.fewer":
+    "The details were fetched for a larger area than the map shows now. Get them again to have more roads, streets and places.",
+  "details.fewer.notice":
+    "The details were fetched for a larger area than the map shows now. You can get them again in the map’s panel, to have more roads and places.",
+  "details.gone":
+    "Details have not been fetched for all the map shows now, so it is drawn with the coarser map data that comes with Galatsa.",
+  "details.gone.notice":
+    "The map is drawn more coarsely, since details have not been fetched for all it shows now. You can get them in the map’s panel.",
+  "details.own": "Use the map data that comes with Galatsa",
+  "details.wide":
+    "Maps that show less than about {kilometres, number} km can have roads, streets and place names from OpenStreetMap too.",
+  "details.none": "There are no details this close to the poles.",
+  "details.disputed":
+    "It is disputed who {areas} belongs to. On this map the borders are as OpenStreetMap has them, and do not follow your choice under “Borders”.",
+  "details.disputed.notice":
+    "It is disputed who {areas} belongs to. On maps with details the borders are as OpenStreetMap has them.",
+  "details.areas":
+    "Maps with details have no countries and areas that can have a colour each. You can draw areas of your own on the map.",
+  "finer.problem.offline":
+    "Nothing was fetched. Either you are offline, or {name} does not answer. An ad blocker can stop {host} too. The map is as it was. What came is kept until you try again.",
+  "finer.problem.busy":
+    "Nothing was fetched, since {name} has too much to do now. The map is as it was. Try again in a little while.",
+  "finer.problem.refused":
+    "Nothing was fetched, since {name} said no to giving it out. The map is as it was.",
+  "finer.problem.missing":
+    "Nothing was fetched, since {name} does not have all of this area. The map is as it was.",
+  "finer.problem.damaged":
+    "Nothing was fetched, since some of what {name} sent could not be read. The map is as it was.",
+  "finer.problem.too-much":
+    "Nothing was fetched, since it was much more than {name} gives out at a time. The map is as it was. Try with a smaller area.",
   text: "Map",
   "text.named": "Map: {name}",
   "text.places": "{map}. Shows {places}.",

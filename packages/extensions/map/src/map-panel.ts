@@ -20,7 +20,7 @@ import {
   type CommandContext,
 } from "@galatsa/extension-api/editing";
 import { MAP_COMMANDS, PLACE_TOOL, mapOf } from "./commands.ts";
-import { cutDecoder, type CutItem, type MapCut } from "./cut.ts";
+import { cutDecoder, nameIn, type CutItem, type MapCut } from "./cut.ts";
 import {
   NO_SETS,
   NamesOn,
@@ -33,8 +33,8 @@ import {
   type SetsOnMap,
 } from "./disputes.ts";
 import { isDisputed, layersOf, shownAs } from "./draw.ts";
-import { heightsRequest } from "./fine-heights.ts";
-import type { HeightPlan } from "./make/fetched-heights.ts";
+import { finerRequest } from "./finer.ts";
+import type { FinerPlan, FinerWanted } from "./make/worker.ts";
 import { creditText, evenScale, isCreditOn, sourcesOf } from "./notes.ts";
 import { ownColours } from "./style.ts";
 import {
@@ -107,6 +107,8 @@ export interface MapPanelState {
   readonly sets: SetsOnMap;
   /** How many disputed areas are on the map. */
   readonly disputed: readonly CutItem[];
+  /** The names of those on a map with details, whose borders are not the user's to choose. */
+  readonly undecided: readonly string[];
   /** The disputed areas on the map that are shown otherwise than the set has them. */
   readonly ownPlacings: readonly string[];
   readonly picked: Picked | null;
@@ -234,6 +236,13 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     names,
     sets,
     disputed,
+    undecided:
+      cut === null
+        ? []
+        : (cut.layers.get("disputed") ?? []).flatMap(
+            ({ names: own }) =>
+              nameIn(own, cut.languages, services.language.locale()) || [],
+          ),
     ownPlacings: disputed
       .filter(({ id }) => model.disputed.has(id!))
       .filter((item) => !isAsSet(model, item, model.disputed.get(item.id!)!))
@@ -350,12 +359,12 @@ export class MapPanelActions {
     this.#run(MAP_COMMANDS.updateData, { ids });
   }
 
-  /** What finer heights for a map would be; null where that cannot be told. */
-  async planHeights(id: ElementId): Promise<HeightPlan | null> {
-    const request = heightsRequest(this.#context(), id);
+  /** What there is to fetch for a map; null where that cannot be told. */
+  async planFiner(id: ElementId, about: FinerWanted): Promise<FinerPlan | null> {
+    const request = finerRequest(this.#context(), id, about);
     if (request === null) return null;
     try {
-      return await mapMaker().planHeights(request);
+      return await mapMaker().planFiner(request);
     } catch (error) {
       console.error(error);
       return null;
@@ -363,13 +372,13 @@ export class MapPanelActions {
   }
 
   /** The user has read what is fetched and from whom, and said yes. */
-  fetchHeights(id: ElementId): boolean {
-    return this.#run(MAP_COMMANDS.fetchHeights, { ids: [id] });
+  fetchFiner(id: ElementId, what: FinerWanted): boolean {
+    return this.#run(MAP_COMMANDS.fetchFiner, { ids: [id], ...what });
   }
 
-  /** The map gets the heights that come with the program again. */
-  useOwnHeights(id: ElementId): boolean {
-    return this.#run(MAP_COMMANDS.useHeights, { id, heightsFrom: null });
+  /** The map gets the data, or the heights, that come with the program again. */
+  useOwn(id: ElementId, what: "detailsFrom" | "heightsFrom"): boolean {
+    return this.#run(MAP_COMMANDS.useFiner, { id, [what]: null });
   }
 
   /** The tool that puts places on the map. */

@@ -13,6 +13,7 @@
 // with is not found, never read as if it were.
 
 import { createHash } from "node:crypto";
+import { DETAIL_SOURCES, DETAILS_FROM } from "./details.ts";
 import { COPERNICUS, HEIGHT_MAKERS, HEIGHT_MAKERS_PAGE } from "./height-makers.ts";
 import { MAP_DATA_SOURCES } from "./sources.ts";
 
@@ -48,6 +49,21 @@ ${MAP_DATA_SOURCES.map(
   ({ name, version, credit, license, address, licenseAddress }) =>
     `${name} (${version})\n  ${credit}\n  ${address}\n  Terms: ${license}, ${licenseAddress}\n`,
 ).join("\n")}
+Details of small areas
+----------------------
+
+These are not in Galatsa. It fetches them through ${DETAILS_FROM.name} (${DETAILS_FROM.address}),
+which gives them out freely, for a map when the user asks for it.
+
+${DETAIL_SOURCES.map(
+  ({ name, by, license, address, licenseAddress }) =>
+    `${name}\n  ${by}\n  ${address}\n  Terms: ${license}, ${licenseAddress}\n`,
+).join("\n")}
+The map data inside such a map stays under the terms of OpenStreetMap (ODbL-1.0), also in a
+presentation: the map says where it is from when others see it, and whoever gets it may
+take the data out and use it on the same terms. That does not go for the rest of the
+presentation.
+
 Finer heights
 -------------
 

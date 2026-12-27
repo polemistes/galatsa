@@ -94,6 +94,22 @@ export interface HeightSource {
   heights(area: TerrainArea): Promise<HeightField>;
   /** All the land in or near the rectangle, as fine as a cut of the view has it. */
   land(area: TerrainArea): Promise<readonly SourceGeometry[]>;
+  /**
+   * How much of each pixel of a picture of the view is land, where the map's own land is
+   * not `land` (fetched-details.ts); null where it is.
+   */
+  landCover?(picture: {
+    readonly width: number;
+    readonly height: number;
+  }): Promise<Float32Array | null>;
+}
+
+export interface DisputeSource {
+  /** The disputed areas in or near a rectangle, with their shapes and their names in `languages`. */
+  disputedIn(
+    area: TerrainArea,
+    languages: readonly string[],
+  ): Promise<readonly SourceItem[]>;
 }
 
 /** An area of the map data as an area is made of it (area.ts): what it is, and its rings in degrees. */

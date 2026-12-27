@@ -20,10 +20,11 @@
 //! and its library move together; on macOS next to `Galatsa.app`, see
 //! `place.rs`); the system's folder for app data.
 //!
-//! The app makes no network requests: the page is in the program, and its
-//! content security policy allows no other origin, but for videos and
-//! sounds played from the program's own server on 127.0.0.1
-//! (`media_server.rs`, docs/adr/0068).
+//! The page is in the program, and the app asks nobody for anything by
+//! itself. Its content security policy allows no other origin than the two
+//! services the page fetches map data from when the user asks for it
+//! (docs/adr/0088, 0089), and videos and sounds played from the program's
+//! own server on 127.0.0.1 (`media_server.rs`, docs/adr/0068).
 
 mod maps;
 mod media_engine;
@@ -51,6 +52,26 @@ use tauri::{
     WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
+
+/// What the app calls itself to those the page asks for map data. A web view
+/// says that it is a browser; the services ask to know which program it is
+/// (docs/adr/0089). Nothing about the user or the machine beyond the kind of
+/// system, as every browser says.
+fn user_agent() -> String {
+    let web_view = tauri::webview_version().unwrap_or_default();
+    format!(
+        "Galatsa/{} ({}; web view {})",
+        env!("CARGO_PKG_VERSION"),
+        if cfg!(target_os = "macos") {
+            "Mac"
+        } else if cfg!(windows) {
+            "Windows"
+        } else {
+            "Linux"
+        },
+        web_view.trim(),
+    )
+}
 
 /// Counts the notes windows, for their labels.
 static NOTES_WINDOWS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -1427,6 +1448,7 @@ pub fn run() {
             let mut builder =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title("Galatsa")
+                    .user_agent(&user_agent())
                     .min_inner_size(800.0, 500.0)
                     .data_directory(data.join("webview"));
             // The presentation's notes (window.open from the page, which

@@ -7,13 +7,17 @@
 import type { CutSource } from "../cut.ts";
 import type { AreaRequest, MadeArea } from "./area.ts";
 import type { CutRequest } from "./cut.ts";
-import type { HeightPlan } from "./fetched-heights.ts";
-import type { FetchProblem } from "../tiles/fetch.ts";
 import type { MadeLines } from "./lines.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
 import type { LinesRequest, MissingData } from "./source.ts";
-import type { WorkerAnswer, WorkerRequest } from "./worker.ts";
+import type {
+  FetchFailure,
+  FinerPlan,
+  FinerRequest,
+  WorkerAnswer,
+  WorkerRequest,
+} from "./worker.ts";
 
 /** What the worker makes of a view: its cut, or its height bands. */
 export interface MadeCut {
@@ -24,6 +28,10 @@ export interface MadeCut {
   readonly sources?: readonly CutSource[];
   /** Of height bands made of fetched heights: how long a cell of them is, in degrees. */
   readonly cell?: number;
+  /** Of a cut made of fetched details: the level of their tiles. */
+  readonly level?: number;
+  /** Of the same: the disputed areas in view, by their names in the languages asked for. */
+  readonly disputed?: readonly (readonly string[])[];
 }
 
 /** A relief, as MadeCut has a cut. */
@@ -60,7 +68,8 @@ export class CutMaker {
   async make(request: CutRequest, signal?: AbortSignal): Promise<MadeCut> {
     const answer = await this.#ask((id) => ({ id, request }), signal);
     if (!("bytes" in answer)) throw new Error("Not a cut");
-    return { bytes: answer.bytes, coarser: answer.coarser };
+    const { bytes, coarser, level, disputed = [] } = answer;
+    return { bytes, coarser, ...(level === undefined ? {} : { level, disputed }) };
   }
 
   /** Makes the relief of a view, as `make` does its cut. */
@@ -79,27 +88,27 @@ export class CutMaker {
     return { bytes, coarser, sources, ...(cell === undefined ? {} : { cell }) };
   }
 
-  /** What finer heights for a view would be. Nobody is asked for anything. */
-  async planHeights(plan: TerrainRequest): Promise<HeightPlan> {
+  /** What there is to fetch for a view. Nobody is asked for anything. */
+  async planFiner(plan: FinerRequest): Promise<FinerPlan> {
     const answer = await this.#ask((id) => ({ id, plan }));
     if (!("plan" in answer)) throw new Error("Not a plan");
     return answer.plan;
   }
 
-  /** Fetches them, when the user has said yes. Null when all is here, else why it is not. */
-  async fetchHeights(
-    fetch: TerrainRequest,
+  /** Fetches it, when the user has said yes. Null when all is here, else why it is not. */
+  async fetchFiner(
+    fetch: FinerRequest,
     signal: AbortSignal,
     step: Steps,
-  ): Promise<FetchProblem | null> {
+  ): Promise<FetchFailure | null> {
     const answer = await this.#ask((id) => ({ id, fetch }), signal, step);
     if (!("fetched" in answer)) throw new Error("Not fetched");
     return answer.fetched;
   }
 
-  /** Lets go of all heights that have been fetched. */
-  async forgetHeights(): Promise<void> {
-    await this.#ask((id) => ({ id, forget: true }));
+  /** Lets go of all that has been fetched from a service. */
+  async forgetFetched(forget: string): Promise<void> {
+    await this.#ask((id) => ({ id, forget }));
   }
 
   /** Finds places by what is written. */

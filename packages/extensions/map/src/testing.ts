@@ -13,12 +13,15 @@ import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
 import { makeLines } from "./make/lines.ts";
 import { projectionOf } from "./make/project.ts";
+import type { DetailsPlan } from "./make/fetched-details.ts";
 import type { HeightPlan } from "./make/fetched-heights.ts";
 import { makeRelief, type TerrainRequest } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { MissingData } from "./make/source.ts";
 import type { MapView } from "./model.ts";
-import type { FetchProblem } from "./tiles/fetch.ts";
+import type { FetchFailure } from "./make/worker.ts";
+import { detailLevel } from "./tiles/level.ts";
+import { MAPTERHORN, OPENFREEMAP } from "./tiles/service.ts";
 import { forgetLines } from "./lines-on-map.ts";
 import { TEST_AREAS, TEST_LINES, TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
@@ -27,7 +30,12 @@ export { MapFile } from "./files/file.ts";
 export { fileChooserOf, type FileChooser } from "./files/choice.ts";
 export { openWith as openFilesWith } from "./files/client.ts";
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
-export { heightsState, type HeightsState } from "./fine-heights.ts";
+export {
+  detailsState,
+  heightsState,
+  type DetailsState,
+  type HeightsState,
+} from "./finer.ts";
 export { MapPanelActions, layerValue, noteAbout, panelState } from "./map-panel.ts";
 export { following } from "./following.ts";
 export { namesPanelState } from "./names-panel.ts";
@@ -47,12 +55,16 @@ export interface TestMaker extends Maker {
   missing: MissingData | false;
   /** The name of the data set, instead of the test world's. */
   data: string | undefined;
-  /** What finer heights for a map would be. */
-  plan: HeightPlan;
+  /** What finer heights and details for a map would be. */
+  plan: { heights: HeightPlan; details: DetailsPlan };
   /** Why they do not come, when they are fetched. */
-  fetchProblem: FetchProblem | null;
-  /** The views there are fetched heights for, by their ids. */
-  readonly fetchedFor: Set<string>;
+  failure: FetchFailure | null;
+  /** The views there are fetched heights for, and details, by their ids. */
+  readonly fetchedFor: { readonly heights: Set<string>; readonly details: Set<string> };
+  /** The level the details are of; default what the view asks for. */
+  detailLevel: number | undefined;
+  /** The disputed areas in view of a map with details, by their names. */
+  disputed: readonly (readonly string[])[];
   /** What a search finds, after `searchTakes` turns of the event loop. */
   places: readonly FoundPlace[];
   searchTakes: number;
@@ -90,7 +102,7 @@ export const FETCHED_SOURCE = {
 export function equipForTests(): TestMaker {
   /** What is told of what was made of fetched heights, where there are any for the view. */
   const fetchedBy = ({ view, service }: TerrainRequest) =>
-    service !== undefined && maker.fetchedFor.has((view as MapView).id)
+    service !== undefined && maker.fetchedFor.heights.has((view as MapView).id)
       ? { cell: FETCHED_CELL, sources: [FETCHED_SOURCE] }
       : {};
   const maker: TestMaker = {
@@ -99,16 +111,30 @@ export function equipForTests(): TestMaker {
     isHung: false,
     missing: false,
     data: undefined,
-    plan: { kind: "offer", missing: 4, bytes: 2_000_000, cell: FETCHED_CELL },
-    fetchProblem: null,
-    fetchedFor: new Set(),
+    plan: {
+      heights: { kind: "offer", missing: 4, bytes: 2_000_000, cell: FETCHED_CELL },
+      details: { kind: "offer", missing: 9, bytes: 3_000_000, level: 9 },
+    },
+    failure: null,
+    fetchedFor: { heights: new Set(), details: new Set() },
+    detailLevel: undefined,
+    disputed: [],
     places: [],
     searchTakes: 0,
     async make(request, signal): Promise<MadeCut> {
       maker.asked++;
       if (maker.isHung) await never(signal);
       const source = { ...TEST_SOURCE, data: maker.data ?? TEST_SOURCE.data };
-      return { bytes: await makeCut(request, source, signal), coarser: maker.missing };
+      const bytes = await makeCut(request, source, signal);
+      const view = request.view as MapView;
+      if (request.details !== undefined && maker.fetchedFor.details.has(view.id))
+        return {
+          bytes,
+          coarser: false,
+          level: maker.detailLevel ?? detailLevel(view),
+          disputed: maker.disputed,
+        };
+      return { bytes, coarser: maker.missing };
     },
     async relief(request, signal) {
       maker.reliefs++;
@@ -121,17 +147,25 @@ export function equipForTests(): TestMaker {
       const made = await makeBands(request, HEIGHTS, signal);
       return { ...made, coarser: maker.missing, ...fetchedBy(request) };
     },
-    async planHeights() {
-      return maker.plan;
+    async planFiner({ wanted }) {
+      const { details, heights } = maker.plan;
+      return {
+        details: wanted.details ? details : null,
+        heights: wanted.heights ? heights : null,
+      };
     },
-    async fetchHeights({ view }, signal, step) {
+    async fetchFiner({ view, wanted }, signal, step) {
       if (maker.isHung) await never(signal);
       step(1, 2);
-      if (maker.fetchProblem === null) maker.fetchedFor.add((view as MapView).id);
-      return maker.fetchProblem;
+      if (maker.failure !== null) return maker.failure;
+      const { id } = view as MapView;
+      if (wanted.details) maker.fetchedFor.details.add(id);
+      if (wanted.heights) maker.fetchedFor.heights.add(id);
+      return null;
     },
-    async forgetHeights() {
-      maker.fetchedFor.clear();
+    async forgetFetched(service) {
+      if (service === MAPTERHORN.id) maker.fetchedFor.heights.clear();
+      if (service === OPENFREEMAP.id) maker.fetchedFor.details.clear();
     },
     async area(request, signal) {
       if (maker.isHung) await never(signal);

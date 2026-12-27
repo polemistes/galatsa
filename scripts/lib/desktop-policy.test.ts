@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What the desktop app lets its page ask for on the network
-// (docs/adr/0088-finer-heights.md): the app itself, and the one service that
-// heights are fetched from when the user asks, with the address the map
-// extension has. The page of an exported presentation may ask for nothing
+// What the desktop app lets its page ask for on the network: the app itself, and
+// the services that heights (docs/adr/0088-finer-heights.md) and details of small
+// areas (docs/adr/0089-details-for-a-map.md) are fetched from when the user asks,
+// with the addresses the map extension has. The page of an exported presentation may ask for nothing
 // (packages/player/src/standalone/standalone.test.ts).
 
 import { readFileSync } from "node:fs";
@@ -25,7 +25,7 @@ describe("the desktop app's policy", () => {
   const { csp } = app.security;
 
   it("lets the page ask the services tiles are fetched from, and nobody else", () => {
-    expect(HOSTS).toEqual(["tiles.mapterhorn.com"]);
+    expect(HOSTS).toEqual(["tiles.mapterhorn.com", "tiles.openfreemap.org"]);
     const elsewhere = Object.entries(csp).flatMap(([directive, sources]) =>
       sources
         .split(" ")

@@ -80,6 +80,7 @@ export function smallMap(
     },
     areas: new Map(),
     heightsFrom: null,
+    detailsFrom: null,
     names: new Map(),
     language: "en",
   };

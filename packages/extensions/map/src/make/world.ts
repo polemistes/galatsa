@@ -35,11 +35,12 @@ import {
 import type { CutRecognition, CutSource } from "../cut.ts";
 import type { PlaceIn } from "../tiles/credits.ts";
 import { Lakes } from "./lines.ts";
-import { shownAs } from "../draw.ts";
+import { isDisputed, shownAs } from "../draw.ts";
 import type {
   AreaShape,
   AreaShapes,
   AreaSource,
+  DisputeSource,
   HeightField,
   HeightSource,
   LayerRequest,
@@ -150,7 +151,9 @@ interface Names {
   readonly languages: readonly MapLanguages[];
 }
 
-export class WorldSource implements MapSource, HeightSource, AreaSource, LineSource {
+export class WorldSource
+  implements MapSource, HeightSource, AreaSource, LineSource, DisputeSource
+{
   readonly data = DATA_SET;
   readonly sources = sourcesNamed([...SOURCES, FOREST_SOURCE]);
   readonly heightSources = sourcesNamed([HEIGHT_SOURCE]);
@@ -247,6 +250,26 @@ export class WorldSource implements MapSource, HeightSource, AreaSource, LineSou
       const found = areas.find(({ rings }) => isWithin(rings, longitude, latitude));
       return found === undefined ? [] : [{ longitude, latitude, area: found.area }];
     });
+  }
+
+  async disputedIn(
+    { box, width }: TerrainArea,
+    languages: readonly string[],
+  ): Promise<readonly SourceItem[]> {
+    const land = await this.#finestLand(width);
+    const items = land
+      .inside(box)
+      .filter((item) => item.kind === "area" && isDisputed(item));
+    if (items.length === 0) return [];
+    // The coarser levels name the countries and the areas already.
+    const names = await this.#names("50m", languages);
+    return items.map((item) => ({
+      class: item.class,
+      ...(item.id === undefined
+        ? {}
+        : { id: item.id, names: namesOf(item.id, names, languages) }),
+      geometry: land.geometry(item, box),
+    }));
   }
 
   async shapes(ids: readonly string[]): Promise<AreaShapes> {

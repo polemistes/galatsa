@@ -3,6 +3,7 @@
 // How fine the heights of a view have to be, and when fetched ones are worth having.
 
 import type { MapWindow } from "../model.ts";
+import { NEAR, zoomOf } from "../cut.ts";
 import { RELIEF_PIXELS, pixelsAcross } from "../topography.ts";
 
 /**
@@ -32,3 +33,24 @@ export const mostKilometres = (aspect: number): number =>
   Number(
     ((OWN_CELL / WORTH / cellWanted({ width: 1 }, aspect)) * EARTH_KM).toPrecision(1),
   );
+
+// ---------------------------------------------------------------------------
+// Details
+// ---------------------------------------------------------------------------
+
+/** The finest level tiles with roads and houses are made for: what is closer is made of the same. */
+const FINEST_DETAILS = 14;
+
+/**
+ * The level of the vector tiles a view is made of: what a web map of the same scale has
+ * (docs/adr/0077-finer-map-data.md; one finer is twice the data, for a camera that flies in).
+ */
+export const detailLevel = (view: Pick<MapWindow, "width">): number =>
+  Math.max(0, Math.min(FINEST_DETAILS, Math.floor(zoomOf(view.width) - 1)));
+
+/** How many radii of the globe a map at zoom 0 is wide. */
+const WIDTH_AT_0 = 2 ** zoomOf(1);
+
+/** About how many kilometres a map may be wide to be made of them (`isSmallArea`). */
+export const widestDetails = (): number =>
+  10 * Math.floor((WIDTH_AT_0 / 2 ** NEAR) * (EARTH_KM / 10));

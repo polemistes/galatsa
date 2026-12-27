@@ -24,6 +24,8 @@ const SERVICE: TileService = {
   mostTiles: 50,
   mostBytes: 10_000,
   mostTileBytes: 1_000,
+  hasAll: false,
+  saysWho: false,
 };
 const TILES: readonly Tile[] = Array.from({ length: 12 }, (_, x) => ({ z: 5, x, y: 3 }));
 const FILE = new Uint8Array([1, 2, 3]);
@@ -34,6 +36,7 @@ type Answer = (x: number, attempt: number) => Response | Promise<Response>;
 function setting(answer: Answer) {
   const kept = new Map<number, Uint8Array | null>();
   const store: TileStore = {
+    has: async ({ x }) => kept.has(x),
     get: async ({ x }) => kept.get(x),
     put: async ({ x }, file) => void kept.set(x, file),
   };

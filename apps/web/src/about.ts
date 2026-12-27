@@ -4,7 +4,13 @@
 // have made (docs/adr/0081-map-data-in-the-editions.md).
 
 import type { About, Credit } from "@galatsa/editor";
-import { COPERNICUS, HEIGHT_MAKERS_PAGE, MAP_DATA_SOURCES } from "@galatsa/map-data";
+import {
+  COPERNICUS,
+  DETAIL_SOURCES,
+  DETAILS_FROM,
+  HEIGHT_MAKERS_PAGE,
+  MAP_DATA_SOURCES,
+} from "@galatsa/map-data";
 
 /** The root package.json's version, put here by the build (vite.config.ts). */
 declare const __GALATSA_VERSION__: string;
@@ -25,8 +31,23 @@ const FONTS: readonly Credit[] = ["Noto Sans", "Noto Serif", "Noto Sans Mono"].m
   }),
 );
 
-/** Heights that are only here when the user has fetched them (docs/adr/0088-finer-heights.md). */
+/**
+ * What is only here when the user has fetched it: details of small areas
+ * (docs/adr/0089-details-for-a-map.md) and heights (docs/adr/0088-finer-heights.md).
+ */
 const FETCHED: readonly Credit[] = [
+  ...DETAIL_SOURCES.map(({ name, by, license, address }) => ({
+    name,
+    by,
+    address,
+    license,
+  })),
+  {
+    name: DETAILS_FROM.name,
+    by: DETAILS_FROM.name,
+    terms: "web:about.openfreemap",
+    address: DETAILS_FROM.address,
+  },
   {
     name: "Mapterhorn",
     by: "Mapterhorn",
