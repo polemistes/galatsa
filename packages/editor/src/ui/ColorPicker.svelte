@@ -68,6 +68,7 @@
     type PickerKind,
     type Stop,
   } from "./color-picker.ts";
+  import { inPageLanguage } from "./number-field.ts";
 
   let {
     value,
@@ -715,6 +716,7 @@
                 value={draft.scale}
                 data-scale=""
                 onchange={scaleChange}
+                {@attach inPageLanguage}
               />
             </label>
           {/if}
