@@ -92,7 +92,7 @@ const KIND_AFTER =
   /(?:[ -](?:departementet|distriktet|fylket|guvernementet|prefekturet|provinsen|regionen|staten|voivodskapet)| (?:\p{Ll}*kommune|departement|department|distrikt|district|fylke?|comarca|county|governorate|grevskapsdistrikt|guvernement|kanton|kraj|len|län|maakond|municipality|novads|oblast|okres|okrug|parish|prefektur|province|provins|quarter|region|sone|state|voblast(?:s|ć)|voblasć|voivodskap))$/iu;
 /** What is no name without the word for the kind: "Sør", "Schlesiske", "Den jødiske autonome". */
 const NOT_ALONE =
-  /^(?:(?:Nord|Sør|Øst|Aust|Vest|Sentral)(?:re|lige?|lege)?|(?:De[nti]|De) .*)$|(?:ske|skij|skaja)$/u;
+  /^(?:(?:Nord|Sør|Øst|Aust|Vest|Sentral)(?:re|lige?|lege)?|(?:De[nti]|De) .*)$|(?:ske|skij|[sc]kaja|autonome|metropol)$/u;
 
 /**
  * The name of a province without the word for what kind it is: "Lima" of "Lima provins"
@@ -100,6 +100,8 @@ const NOT_ALONE =
  * are provinces. `natural` is what Natural Earth calls it.
  */
 export function ofProvince(name: string, natural: string): string {
+  // Where the word is a part of the name: "Free State", "The Quarter".
+  if (name === natural) return name;
   const alone = name.replace(KIND_BEFORE, "").replace(KIND_AFTER, "");
   if (alone === "" || NOT_ALONE.test(alone)) return name;
   // Swedish counties: "Hallands län".

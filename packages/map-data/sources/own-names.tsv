@@ -1036,6 +1036,7 @@ s:1159307809	nb	Itapúa	Itapua	https://www.wikidata.org/wiki/Q222564, the name i
 s:1159307813	nb	Alto Paraguay	Alto Paraguai	https://www.wikidata.org/wiki/Q682642, the name in Nynorsk
 s:1159307815	nb	Boquerón	XVI Boqueron	https://www.wikidata.org/wiki/Q741017, the name in Nynorsk
 s:1159307939	nb	Nord-Maluku	Nord Maluku	the name in the land itself; the label was wrong
+s:1159307965	nb	Lima	Lima Province	the name without the word for its kind
 s:1159307977	nb	Nord-Sulawesi	Nord Sulawesi	https://nn.wikipedia.org/wiki/Nord-Sulawesi
 s:1159308047	nb	Sangre Grande	Sangre Grande regional	Natural Earth's own name; the label was wrong
 s:1159308053	nb	Princes Town	Princes Tiwn Regional Corpoation	Natural Earth's own name; the label was wrong
@@ -1227,6 +1228,11 @@ s:1159312277	nb	Lənkəran	Lankaran	https://no.wikipedia.org/wiki/Lənkəran
 s:1159312299	nb	Sumqayıt	Sumqayit	Natural Earth's own name; the label had lost an accent
 s:1159312395	nb	Elazığ	Elazığ	https://no.wikipedia.org/wiki/Elazığ_(provins)
 s:1159312495	nb	Veliko Tărnovo	Veliko Tarnovo	https://snl.no/Veliko_Tărnovo
+s:1159312991	nn	Brest	Bresckaja voblasć	the same as in Bokmål
+s:1159312993	nn	Homjel	Homieĺskaja voblasć	the same as in Bokmål
+s:1159312997	nn	Mahiljow	Mahilioŭskaja voblasć	the same as in Bokmål
+s:1159312999	nn	Vitsiebsk	Viciebskaja voblasć	the same as in Bokmål
+s:1159313003	nn	Minsk	Minskaja voblasć	the same as in Bokmål
 s:1159313605	nb	Den jødiske autonome oblast	Den jødiske autonome oblast	https://no.wikipedia.org/wiki/Den_jødiske_autonome_oblast
 s:1159314087	nb	Mexico by	Mexico by	https://snl.no/Mexico_by
 s:1159314143	nb	Ajdabiya	Ajdabuya	Natural Earth's own name; the label was wrong
@@ -1285,6 +1291,7 @@ s:1159315663	nn	Vestbreidda	Vestbredden	https://nn.wikipedia.org/wiki/Vestbreidd
 s:1159315761	nb	Spratlyøyene	Spratly Islands	https://snl.no/Spratlyøyene
 s:1159315779	nb	Zlín	Okres Zlín	https://nn.wikipedia.org/wiki/Zlín_okres
 s:1159315789	nb	Nord-Kypros	Northern Cyprus	https://snl.no/Nord-Kypros
+s:1159315835	nb	City of London	London	https://snl.no/City_of_London
 s:1159315871	nb	Kyiv	Kiev City	https://snl.no/Kyiv
 s:1159315871	en	Kyiv	Kiev City	https://snl.no/Kyiv
 s:1159315891	nb	Tien Giang	Tein Giang	the name in the land itself; the label was wrong

@@ -132,6 +132,7 @@ describe("names", () => {
     ])
       expect(ofProvince(label!, "Lima")).toBe(name);
     expect(ofProvince("Hallands län", "Halland")).toBe("Halland");
+    expect(ofProvince("Free State", "Free State")).toBe("Free State");
     const province = feature({ name: "Halland", adm1_code: "SWE-1" });
     expect(namesOf(province, { nb: "Hallands län", en: "Halland County" }, undefined))
       // English keeps the word: there the names are made with it.
