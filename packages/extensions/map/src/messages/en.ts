@@ -172,6 +172,7 @@ export default {
   "symbols.file": "From an image file …",
   "symbols.notImage":
     "“{name}” cannot be used as a symbol. PNG, SVG, JPEG and WebP files can.",
+  "symbols.busy": "Another file is being read. Choose this one again when it is done.",
   "symbols.noSize": "“{name}” was not used: how large the image is, could not be found.",
   "place.tool": "Place",
   "place.tool.description": "Click the map and type the name, or look up a town",

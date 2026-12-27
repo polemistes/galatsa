@@ -110,7 +110,8 @@
   function read(file: File): void {
     // For what was selected when the file was chosen.
     const give = onchoose;
-    context.services.imports.start({
+    const { imports, notices } = context.services;
+    const isStarted = imports.start({
       async read(work) {
         const found: OwnSymbol | Notice = await readSymbolFile(file, work);
         if ("message" in found) return { command: null, notices: [found] };
@@ -118,6 +119,7 @@
         return { command: null, notices: [] };
       },
     });
+    if (!isStarted) notices.show(mapLabel("symbols.busy"));
   }
 </script>
 

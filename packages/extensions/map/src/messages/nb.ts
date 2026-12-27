@@ -167,6 +167,7 @@ export default {
   "symbols.file": "Fra en bildefil …",
   "symbols.notImage":
     "«{name}» kan ikke brukes som symbol. Filer av typen PNG, SVG, JPEG og WebP kan.",
+  "symbols.busy": "En annen fil leses inn. Velg denne på nytt når det er ferdig.",
   "symbols.noSize":
     "«{name}» ble ikke brukt: størrelsen på bildefila lot seg ikke finne.",
   "place.tool": "Sted",
