@@ -47,6 +47,7 @@ export function isOwnSymbol(value: unknown): value is OwnSymbol {
     ASSET_ID_PATTERN.test(asset) &&
     info !== null &&
     typeof info === "object" &&
+    typeof info.mediaType === "string" &&
     info.mediaType.startsWith("image/") &&
     isSide(info.width) &&
     isSide(info.height)

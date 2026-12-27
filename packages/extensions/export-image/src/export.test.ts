@@ -403,6 +403,8 @@ describe("the picture exporters", () => {
       width: 800,
       height: 600,
     });
+    // A frame alone is what a slide of it shows; other elements are picked out of one.
+    expect(frame.pictures[0]!.request.pickedOut).toBeUndefined();
     const shapes = planPictures(
       input({ kind: "selection", elements: ["a", "b"] }),
       "Talk",
@@ -410,7 +412,11 @@ describe("the picture exporters", () => {
       65535,
     );
     // 150 × 50, grown by a tenth of 150 on every side.
-    expect(shapes.pictures[0]!.request.rect).toEqual({ x: 1085, y: 85, w: 180, h: 80 });
+    expect(shapes.pictures[0]!.request).toEqual({
+      space: null,
+      rect: { x: 1085, y: 85, w: 180, h: 80 },
+      pickedOut: true,
+    });
     expect(shapes.pictures[0]).toMatchObject({ width: 800, height: 356 });
     const canvas = planPictures(input({ kind: "canvas" }), "Talk", "png", 65535);
     expect(canvas.pictures[0]!.request.rect).toEqual({ x: -70, y: -70, w: 1540, h: 440 });

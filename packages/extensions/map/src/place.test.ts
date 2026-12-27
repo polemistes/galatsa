@@ -5,8 +5,16 @@
 
 import type { ElementData } from "@galatsa/core";
 import { describe, expect, it } from "vitest";
-import { SIDES, namePlace, nameText, placeView, readPlace, sideNear } from "./place.ts";
-import { SYMBOLS, symbolOf } from "./symbols.ts";
+import {
+  SIDES,
+  namePlace,
+  nameText,
+  placeView,
+  readPlace,
+  seenPlace,
+  sideNear,
+} from "./place.ts";
+import { symbolOf } from "./symbols.ts";
 
 const BOX = { id: "p", w: 12, h: 12 };
 const named = (name: string, data: object = {}): ElementData =>
@@ -19,6 +27,8 @@ describe("a place's data", () => {
     const problems: string[] = [];
     expect(read({}, problems)).toMatchObject({
       symbol: "dot",
+      image: null,
+      hold: null,
       color: "#1e293b",
       outline: "#ffffff",
       textColor: null,
@@ -30,6 +40,8 @@ describe("a place's data", () => {
     expect(problems).toEqual([]);
     const bad = {
       symbol: 7,
+      image: "ship.png",
+      hold: 0,
       color: "red",
       outline: [],
       textColor: {},
@@ -48,11 +60,10 @@ describe("a place's data", () => {
 
   it("keeps a symbol of a later version, drawn as a dot, and keys it does not know", () => {
     const problems: string[] = [];
-    const model = read({ symbol: "castle", image: "x", hold: 0.1 } as never, problems);
+    const model = read({ symbol: "castle", smoke: "x" } as never, problems);
     expect(problems).toEqual([]);
     expect(model.symbol).toBe("castle");
     expect(symbolOf("castle").name).toBe("dot");
-    expect(SYMBOLS.map(({ name }) => name)).toEqual(["dot", "ring", "star"]);
   });
 });
 
@@ -150,5 +161,103 @@ describe("a place's drawing", () => {
   it("has no name where it is empty or hidden", () => {
     for (const change of [{ text: { $y: "text", delta: [] } }, { side: "none" }])
       expect(drawn({ ...data, ...change } as never, 1)).toHaveLength(3);
+  });
+
+  it("is the user's image where it has one, and the symbol where the image is missing", () => {
+    const image = `sha256-${"b".repeat(64)}`;
+    const seen: unknown[] = [];
+    const path = new Proxy({}, { get: () => () => {} });
+    const drawnAs = (state: string): string[] => {
+      const calls: string[] = [];
+      const ctx = {
+        scale: 1,
+        createPath: () => path,
+        fill: () => calls.push("fill"),
+        stroke: () => calls.push("stroke"),
+        drawImage: (asset: string, dest: object) => {
+          seen.push([asset, dest]);
+          return state;
+        },
+      };
+      const box = { id: "p", w: 20, h: 10 };
+      placeView.draw(read({ image, symbol: "star" } as never), ctx as never, box);
+      return calls;
+    };
+    expect(drawnAs("drawn")).toEqual([]);
+    expect(seen).toEqual([[image, { x: 0, y: 0, w: 20, h: 10 }]]);
+    // On its way: it is drawn again when it is there.
+    expect(drawnAs("loading")).toEqual([]);
+    expect(drawnAs("missing")).toEqual(["stroke", "fill"]);
+    expect(placeView.assets!(read({ image } as never))).toEqual([image]);
+    expect(placeView.assets!(read({}))).toEqual([]);
+  });
+});
+
+describe("a place that keeps its size on the screen", () => {
+  // Where the camera shows 1200 units, 12 of them are a hundredth.
+  const model = read(named("Bergen", { hold: 0.01 }));
+  const at = (viewHeight?: number) =>
+    viewHeight === undefined ? BOX : { ...BOX, viewHeight };
+
+  it("is a share of the height that is seen, and never larger than its box", () => {
+    expect(seenPlace(model, at(1200)).times).toBe(1);
+    expect(seenPlace(model, at(5000)).times).toBe(1);
+    expect(seenPlace(model, at(300)).times).toBeCloseTo(0.25, 12);
+    // No camera shows it.
+    expect(seenPlace(model, at()).times).toBe(1);
+    expect(seenPlace(read(named("Bergen")), at(300)).times).toBe(1);
+    // The same on a screen of any number of pixels: they are not asked for.
+    expect(placeView.seen!(model, at(300))).toEqual({ x: 4.5, y: 4.5, w: 3, h: 3 });
+  });
+
+  it("has its name with it, laid out as before and drawn smaller", () => {
+    const texts: unknown[][] = [];
+    const path = new Proxy({}, { get: () => () => {} });
+    const ctx = {
+      scale: 8,
+      createPath: () => path,
+      fill() {},
+      stroke() {},
+      layoutText: (...how: unknown[]) => how,
+      drawText: (...what: unknown[]) => texts.push(what),
+    };
+    for (const viewHeight of [1200, 300])
+      placeView.draw(model, ctx as never, at(viewHeight));
+    const [[layout, x, y, options], [again, x2, y2, smaller]] = texts as [
+      [unknown, number, number, object],
+      [unknown, number, number, object],
+    ];
+    expect(again).toEqual(layout);
+    expect([x2 - 6, y2 - 6]).toEqual([(x - 6) / 4, (y - 6) / 4]);
+    expect(options).toEqual({ scale: 1, outline: { color: "#ffffff", width: 5.76 } });
+    expect(smaller).toEqual({ scale: 0.25, outline: { color: "#ffffff", width: 1.44 } });
+  });
+
+  it("is found where it is seen, not in all of its box, and stays within its bounds", () => {
+    const hits = (x: number, y: number, viewHeight: number, reach = 0): boolean =>
+      placeView.hitTest!(model, { x, y }, at(viewHeight), reach);
+    expect(hits(1, 1, 1200)).toBe(true);
+    expect(hits(1, 1, 300)).toBe(false);
+    expect(hits(5, 5, 300)).toBe(true);
+    // The middle of its name, near and far.
+    const { letters } = namePlace(model, BOX);
+    const middle = { x: letters.x + letters.w / 2, y: letters.y + letters.h / 2 };
+    expect(hits(middle.x, middle.y, 1200)).toBe(true);
+    expect(hits(middle.x, middle.y, 300)).toBe(false);
+    expect(hits(6 + (middle.x - 6) / 4, 6 + (middle.y - 6) / 4, 300)).toBe(true);
+    const bounds = placeView.bounds!(model, BOX);
+    const name = seenPlace(model, at(300)).rect(letters);
+    expect(name.x).toBeGreaterThan(bounds.x);
+    expect(name.x + name.w).toBeLessThan(bounds.x + bounds.w);
+  });
+
+  it("is taken from eight pixels where it is very small, as one that does not keep its size", () => {
+    // The tools ask within four pixels; here a pixel is five units, and the symbol 2.4 pixels.
+    const small = read(named("", {}));
+    const hits = (x: number): boolean =>
+      placeView.hitTest!(small, { x, y: 6 }, BOX, 4 * 5);
+    expect(hits(6 + 39)).toBe(true);
+    expect(hits(6 - 39)).toBe(true);
+    expect(hits(6 + 41)).toBe(false);
   });
 });

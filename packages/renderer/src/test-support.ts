@@ -18,6 +18,7 @@ import {
   ViewHost,
   type Label,
   type TextContent,
+  type ElementBox,
 } from "@galatsa/extension-api";
 import type { Canvas2D } from "./canvas.ts";
 
@@ -293,6 +294,8 @@ export const ELLIPSE = "test/ellipse";
 export const TEXT = "test/text";
 export const IMAGE = "test/image";
 export const CIRCLE_STROKE = "test/ring";
+/** Never higher than a tenth of what the camera shows: kept small about its middle. */
+export const HELD = "test/held";
 
 const label = "common:test" as Label;
 
@@ -337,6 +340,31 @@ export function testHost(): { host: ViewHost; drawn: ElementId[] } {
             const dx = point.x - b.w / 2;
             const dy = point.y - b.h / 2;
             return (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1;
+          },
+        }),
+        defineElementView<{ times(b: ElementBox): number }>({
+          name: "held",
+          label,
+          typeVersion: 1,
+          read: () => ({
+            times: ({ h, viewHeight }) => Math.min(1, (viewHeight ?? Infinity) / 10 / h),
+          }),
+          draw({ times }, ctx, b) {
+            drawn.push(b.id);
+            const p = ctx.createPath();
+            const [w, h] = [b.w * times(b), b.h * times(b)];
+            p.rect((b.w - w) / 2, (b.h - h) / 2, w, h);
+            ctx.fill(p, "#123456");
+          },
+          hitTest({ times }, point, b, tolerance) {
+            const far = Math.max(b.w, b.h) * (times(b) / 2) + 2 * tolerance;
+            return (
+              Math.max(Math.abs(point.x - b.w / 2), Math.abs(point.y - b.h / 2)) <= far
+            );
+          },
+          seen({ times }, b) {
+            const [w, h] = [b.w * times(b), b.h * times(b)];
+            return { x: (b.w - w) / 2, y: (b.h - h) / 2, w, h };
           },
         }),
         defineElementView<{ width: number }>({
