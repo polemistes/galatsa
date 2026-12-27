@@ -74,9 +74,9 @@ On one laptop that others used at the same time (a load of 18 to 30 on 16 proces
 | A move of the pointer after that, median / most                            | 1 / 7                  | 7 / 12                                           | 5 / 8                      |
 | From one picture to the next while it moves, without the drawing / with it | 17 to 50 / 17          | 33 / 50 to 67                                    | 33 / 33                    |
 | Making the shape                                                           | 15 to 24               | 75                                               | 53                         |
-| Points in the shape                                                        | 42                     | 7 900 (of some 25 000 in the way)                | 7 900                      |
+| Points in the shape                                                        | 42                     | 7 900, all there are                             | 7 900                      |
 
-The lines of all the world, with the rivers and lakes of it, are 860 000 points in 12 000 lines, some 20 MB in the page while they are kept, and take the worker 1.1 seconds the first time (Node).
+The lines of all the world, with the rivers and lakes of it, are 860 000 points in 12 000 lines, 19 MB in the page while they are kept, and take 1.6 seconds to put together (Node, the same machine).
 
 ## Known limitations
 

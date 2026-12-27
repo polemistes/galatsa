@@ -154,7 +154,8 @@ it.each([
     }
   }
   expect(count).toBeGreaterThan(5);
-  expect(worst).toBeLessThan(0.6);
+  // All of its points are in what follows it.
+  expect(worst).toBeLessThan(0.01);
 });
 
 it("gives the ways one after another, then none, and then the first again", async () => {
