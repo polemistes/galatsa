@@ -144,8 +144,7 @@ test("every symbol looks the same in every browser, in three sizes", async ({
     y: -10,
     w: SHEET.width + 20,
     h: SHEET.height + 20,
-    fill: "#cfe3c0",
-    stroke: null,
+    style: { fill: "#cfe3c0", stroke: null },
   });
   for (const [i, symbol] of SYMBOLS.entries()) {
     const left = (i % COLUMNS) * CELL.w;
@@ -333,7 +332,8 @@ for (const [language, words] of Object.entries(WORDS))
       "aria-pressed",
       "true",
     );
-    await expect(page.getByLabel(words.color, { exact: true })).toBeVisible();
+    const color = page.locator(".galatsa-properties [data-key='color']");
+    await expect(color).toContainText(words.color);
 
     // An image of the user's. One that is not is refused in words.
     const choose = async (name: string, content: string): Promise<void> => {
@@ -363,7 +363,7 @@ for (const [language, words] of Object.entries(WORDS))
       "true",
     );
     await expect(own.locator("img")).toHaveJSProperty("complete", true);
-    await expect(page.getByLabel(words.color, { exact: true })).toHaveCount(0);
+    await expect(color).toHaveCount(0);
     await settled(page);
     expect(
       await page.evaluate(() => (window as { __symbolRan?: boolean }).__symbolRan),
@@ -635,10 +635,8 @@ test("a symbol keeps its size on the screen in a flight to it, and in every file
   await page.addInitScript(saveOverPrivateFiles);
   const errors = await open(page);
   const frame = await run<string>(page, "galatsa.basics/frame", {
-    x: 0,
-    y: 0,
-    w: 1600,
-    h: 900,
+    rect: { x: 0, y: 0, w: 1600, h: 900 },
+    style: "rect",
   });
   const near = await run<string>(page, "galatsa.shape/insert", {
     kind: "rect",
@@ -647,8 +645,7 @@ test("a symbol keeps its size on the screen in a flight to it, and in every file
     y: 405,
     w: 160,
     h: 90,
-    fill: "#ddeeff",
-    stroke: null,
+    style: { fill: "#ddeeff", stroke: null },
   });
   const put = async (x: number, color: string): Promise<string> => {
     const id = await run<string>(page, "galatsa.map/insert-place", {
@@ -685,8 +682,14 @@ test("a symbol keeps its size on the screen in a flight to it, and in every file
   };
   const flown = await fly(page);
   check(flown);
+  // In full screen the first one only leaves that.
+  const isFull = () => page.evaluate(() => document.fullscreenElement !== null);
+  if (await isFull()) {
+    await page.keyboard.press("Escape");
+    await expect.poll(isFull).toBe(false);
+  }
   await page.keyboard.press("Escape");
-  await expect(page.locator(".galatsa-player")).toBeHidden();
+  await expect(page.locator(".galatsa-player")).toHaveCount(0);
 
   // Pictures of the second slide: as on the screen, in any number of pixels.
   await page.evaluate((id) => {
@@ -734,10 +737,8 @@ test("an image of the user's is in the HTML file, and seen without a network", a
   await page.addInitScript(saveOverPrivateFiles);
   const errors = await open(page);
   const frame = await run<string>(page, "galatsa.basics/frame", {
-    x: 0,
-    y: 0,
-    w: 160,
-    h: 90,
+    rect: { x: 0, y: 0, w: 160, h: 90 },
+    style: "rect",
   });
   const id = await run<string>(page, "galatsa.map/insert-place", {
     parent: frame,
@@ -785,7 +786,7 @@ test("an image of the user's is in the HTML file, and seen without a network", a
       const ctx = canvas.getContext("2d")!;
       return [
         [0.5, 0.6],
-        [0.45, 0.3],
+        [0.525, 0.344],
       ].map(([x, y]) =>
         ctx
           .getImageData(canvas.width * x!, canvas.height * y!, 1, 1)

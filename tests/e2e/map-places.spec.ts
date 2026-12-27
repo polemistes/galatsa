@@ -291,7 +291,9 @@ for (const [language, words] of Object.entries(WORDS))
     expect(larger.w / slag.w).toBeGreaterThan(1.8);
     expect(larger.w / slag.w).toBeLessThan(2.2);
     expect(larger.pin).toEqual(slag.pin);
-    await page.getByLabel(words.symbol, { exact: true }).selectOption(words.star);
+    const symbols = page.getByRole("region", { name: words.symbol, exact: true });
+    await symbols.getByRole("button", { name: `${words.symbol}: ` }).click();
+    await symbols.getByRole("button", { name: words.star, exact: true }).click();
     await expect.poll(() => steps(page)).toBe(++made);
 
     // One is loosened from the map, from the menu of a right click.
