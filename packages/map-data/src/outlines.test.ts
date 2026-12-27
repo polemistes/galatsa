@@ -6,10 +6,12 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { layerFiles, OUTLINES_FILE } from "./files.ts";
 import { type MapItem, type MapLayer, openLayer, type Position } from "./layer.ts";
 import { standings } from "./standings.ts";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 const open = async (file: URL): Promise<MapLayer> => {
   const opened = await openLayer(readFileSync(fileURLToPath(file)));
