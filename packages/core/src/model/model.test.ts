@@ -564,6 +564,35 @@ describe("routes and visibility", () => {
       w: 1200,
       h: 200,
     });
+    // What a frame cuts off is not seen, however far out it lies.
+    elements.F = el({
+      type: FRAME_TYPE,
+      pos: { x: 1000, y: 0, space: null },
+      size: { w: 200, h: 100 },
+      data: { clip: true },
+    });
+    elements.far = el({
+      parent: "F",
+      pos: { x: 1e7, y: -1e7, space: "F" },
+      size: { w: 50, h: 50 },
+    });
+    elements.G = el({
+      type: FRAME_TYPE,
+      parent: "F",
+      pos: { x: -500, y: 0, space: "F" },
+      size: { w: 100, h: 100 },
+    });
+    elements.farther = el({
+      parent: "G",
+      pos: { x: 0, y: 5000, space: "G" },
+      size: { w: 50, h: 50 },
+    });
+    expect(contentBounds(new Resolver(lookupFromRecord(elements)))).toEqual({
+      x: 0,
+      y: 0,
+      w: 1200,
+      h: 100,
+    });
   });
 
   it("fits a rectangle to a screen's shape, centred", () => {

@@ -46,11 +46,20 @@ export interface ElementEnvelope {
    * `core.background`), for readers that do not give `ext` (the Y.Doc's).
    */
   readonly background?: boolean;
+  /** The element's data, where the record has it at hand. */
+  readonly data?: { readonly [key: string]: unknown } | undefined;
+  /** Whether what lies in it is cut off at its edge (a frame's `clip`), for readers that do not give `data`. */
+  readonly clips?: boolean;
 }
 
 /** Whether an element is used as a background (its `ext` slot `core.background` is true). */
 export function isBackgroundEnvelope(element: ElementEnvelope): boolean {
   return element.background ?? element.ext?.[BACKGROUND_SLOT] === true;
+}
+
+/** Whether what lies in an element is cut off at its edge: a frame with `clip` on. */
+export function clipsContent(element: ElementEnvelope): boolean {
+  return element.type === FRAME_TYPE && (element.clips ?? element.data?.clip === true);
 }
 
 /** Read access to elements, implemented over snapshots and over a Y.Doc. */
