@@ -66,6 +66,8 @@
 <div class="heights" data-part="fine-heights">
   {#if stands === "off"}
     <p>{t(mapLabel("heights.off"))}</p>
+  {:else if stands === "making"}
+    <p role="status">{t(mapLabel("heights.making"))}</p>
   {:else if now?.kind === "wide"}
     <p>{t(mapLabel("heights.wide"), { kilometres: now.kilometres })}</p>
   {:else if now?.kind === "none"}

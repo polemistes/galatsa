@@ -36,6 +36,7 @@ export default {
   "heights.kept":
     "Høydene for dette kartet er hentet før og ligger på denne maskina. Ingenting blir lastet ned.",
   "heights.use": "Bruk dem",
+  "heights.making": "Fjellene blir tegnet på nytt …",
   "heights.has": "Høydene på dette kartet er hentet fra {name}.",
   "heights.own": "Bruk høydene som følger med Galatsa",
   "heights.off":

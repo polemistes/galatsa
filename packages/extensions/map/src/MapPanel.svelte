@@ -270,7 +270,13 @@
           data-part="heights-open"
           aria-expanded={showsHeights}
           onclick={() => (heightsOf = showsHeights ? null : state.ids[0]!)}
-          >{t(mapLabel(heights === "fetched" ? "heights.open" : "heights.fetch"))}</button
+          >{t(
+            mapLabel(
+              heights === "fetched" || heights === "making"
+                ? "heights.open"
+                : "heights.fetch",
+            ),
+          )}</button
         >
       </div>
       {#if isDrawing}

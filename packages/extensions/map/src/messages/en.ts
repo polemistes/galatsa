@@ -41,6 +41,7 @@ export default {
   "heights.kept":
     "The heights for this map have been fetched before and are on this machine. Nothing is downloaded.",
   "heights.use": "Use them",
+  "heights.making": "The mountains are being drawn again …",
   "heights.has": "The heights on this map are from {name}.",
   "heights.own": "Use the heights that come with Galatsa",
   "heights.off":

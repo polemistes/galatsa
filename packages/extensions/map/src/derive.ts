@@ -200,7 +200,8 @@ function terrainAsset(
         throw error;
       });
       if (coarser !== false) sayCoarser(services, view.id, "terrain.coarser", coarser);
-      else if (heightsFrom !== null && cell === undefined) sayNotFetched(services, view.id);
+      else if (heightsFrom !== null && cell === undefined)
+        sayNotFetched(services, view.id);
       return {
         content,
         info,

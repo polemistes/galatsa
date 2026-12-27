@@ -26,10 +26,10 @@ import { mapLabel } from "./view.ts";
 import { mapMaker } from "./workshop.ts";
 
 /**
- * Where a map's heights stand: it shows none; they are the program's own; fetched ones;
- * or fetched ones were asked for, but are not here for what it shows now.
+ * Where a map's heights stand: it shows none; they are the program's own; what is made of
+ * fetched ones is on its way; it is there; or they are not here for what the map shows now.
  */
-export type HeightsState = "off" | "own" | "fetched" | "gone";
+export type HeightsState = "off" | "own" | "making" | "fetched" | "gone";
 
 export function heightsState(
   model: Pick<
@@ -40,17 +40,11 @@ export function heightsState(
   const layers = TERRAIN.filter((layer) => showsTerrain(model, layer));
   if (layers.length === 0) return "off";
   if (model.heightsFrom === null) return "own";
-  // One that is still being made says nothing yet.
-  const isGone = layers.some((layer) => {
-    const made = model[layer];
-    return (
-      made !== null &&
-      made.for === model.view.id &&
-      made.fetch === model.heightsFrom!.id &&
-      made.cell === undefined
-    );
-  });
-  return isGone ? "gone" : "fetched";
+  const { view, heightsFrom } = model;
+  const made = layers.map((layer) => model[layer]);
+  if (made.some((one) => one?.for !== view.id || one.fetch !== heightsFrom.id))
+    return "making";
+  return made.some((one) => one?.cell === undefined) ? "gone" : "fetched";
 }
 
 /** How long a cell of the heights a map shows is, in degrees; null for the program's own. */
@@ -60,7 +54,10 @@ export function cellNow(model: Pick<MapModel, "relief" | "heights">): number | n
 }
 
 /** What is asked of the maker of maps for a map; null for one without a size. */
-export function heightsRequest(ctx: CommandContext, id: ElementId): TerrainRequest | null {
+export function heightsRequest(
+  ctx: CommandContext,
+  id: ElementId,
+): TerrainRequest | null {
   const box = ctx.services.scene.placement(id);
   if (box === null || !(box.w > 0) || !(box.h > 0)) return null;
   return { view: modelOf(ctx, id).view, aspect: box.h / box.w };
@@ -77,9 +74,7 @@ const fetchFiner = defineCommand<unknown, boolean>({
   undoable: false,
   enabled(ctx, args) {
     const found = mapOf(ctx, idsOf(args));
-    return (
-      found !== null && changeable(ctx, found.id) && !ctx.services.imports.running()
-    );
+    return found !== null && changeable(ctx, found.id) && !ctx.services.imports.running();
   },
   execute(ctx, args) {
     const found = mapOf(ctx, idsOf(args));
