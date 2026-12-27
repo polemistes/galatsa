@@ -1126,6 +1126,10 @@ describe("a map made of other data than there is now", () => {
     chooser.zoom(2);
     await vi.waitFor(() => expect(chooser.coarser).toBe(false));
     chooser.cancel();
+    // Of a map to come, already before a place is chosen.
+    maker.missing = "offline";
+    editor.services.tools.pick(NEW_MAP_TOOL);
+    await vi.waitFor(() => expect(chooserOf(editor.doc)!.coarser).toBe("offline"));
   });
 });
 

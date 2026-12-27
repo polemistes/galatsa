@@ -25,7 +25,12 @@ export function mapDataIsInstalled(): void {
  * What is said: that the map's lines, its mountains, or the map to come are
  * coarser, or that a map did not get better data.
  */
-export type Coarser = "coarser" | "terrain.coarser" | "panel.coarser" | "update.coarser";
+export type Coarser =
+  | "coarser"
+  | "terrain.coarser"
+  | "panel.coarser"
+  | "panel.coarser.new"
+  | "update.coarser";
 
 /** The message, with why and what can be done about it. */
 export function coarserText(

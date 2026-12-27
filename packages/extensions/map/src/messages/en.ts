@@ -146,6 +146,8 @@ export default {
   "panel.none": "Could not find “{text}”",
   "panel.failed": "The map data could not be read. Try again.",
   "panel.coarser": "The map will be drawn with coarser lines. {why}",
+  "panel.coarser.new":
+    "Maps of countries and smaller areas will be drawn with coarser lines. {why}",
   "panel.found":
     "{count, plural, one {# place found} other {# places found}}. Use the arrow keys.",
   "panel.projection": "Projection",

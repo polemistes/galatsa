@@ -286,7 +286,11 @@
     {/if}
   </p>
   {#if now.coarser !== false}
-    {@const { message, values } = coarserText(t, "panel.coarser", now.coarser)}
+    {@const { message, values } = coarserText(
+      t,
+      now.isNew ? "panel.coarser.new" : "panel.coarser",
+      now.coarser,
+    )}
     <p class="hint" role="status" data-part="coarser">{t(message, values)}</p>
   {/if}
   {#if now.isTerrainCoarse}

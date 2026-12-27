@@ -237,9 +237,12 @@ export class Chooser {
 
   /**
    * Why the map will be coarser than it should be, if the user is done now:
-   * known when its data is made, and mostly before, from the names.
+   * known when its data is made, and mostly before, from the names. Of a map
+   * that is to come, before a place is chosen: any but the whole world and its
+   * parts will be.
    */
   get coarser(): MissingData | false {
+    if (this.map === null) return this.#missing;
     if (this.#look.width > FINEST_WIDTH) return false;
     const view = this.#shown;
     return view !== null && this.#made?.view === view.id

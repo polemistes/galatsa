@@ -21,6 +21,7 @@
 // environment. They also add the AGPL guard (scripts/lib/agpl-guard.ts), which
 // fails a build that would bundle anything from packages/server.
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   defaultClientConditions,
@@ -76,6 +77,12 @@ export const workspaceSourceResolve = {
     return [agplGuard()];
   },
 } satisfies UserConfig;
+
+/** The program's version, from the one place it is written (scripts/version.ts). */
+export function programVersion(): string {
+  const file = readFileSync(join(import.meta.dirname, "package.json"), "utf8");
+  return (JSON.parse(file) as { version: string }).version;
+}
 
 /** The shared settings merged with a config's own; plugin lists are joined. */
 export function workspaceConfig(config: UserConfig): UserConfig {
