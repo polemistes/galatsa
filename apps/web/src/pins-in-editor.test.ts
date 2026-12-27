@@ -463,6 +463,12 @@ describe("a map that shows something else", () => {
     // The arrow goes from what is seen to the edge of the globe.
     expect(isSeen(across)).toBe(true);
     expect(pinsOf(editor)).toEqual(pins);
+    // What is made with a pin, and stands where that puts it, keeps it, also the part
+    // that cannot be seen.
+    run(editor, "galatsa.basics/duplicate", { ids: [across], dx: 0, dy: 0 });
+    const [copy] = editor.selection;
+    expect(pinsOf(editor).get(copy!)).toBe(pins.get(across));
+    run(editor, "galatsa.basics/delete", { ids: [copy!] });
     // Other work there, all of it moved a little too, does not lose where they belong.
     run(editor, "galatsa.basics/move", { ids: [far, ...group], dx: -3, dy: 2 });
     put(editor, made, [-90, 11]);
