@@ -89,7 +89,7 @@ class Places {
 /** A stretch of outline that one area has, or two have between them. */
 interface Arc {
   /** The places along it, by their numbers; of a whole ring, the first is not there again. */
-  line: Int32Array;
+  readonly line: Int32Array;
   readonly isRing: boolean;
   /** The areas that have it, once for each time they do. */
   readonly areas: number[];
@@ -183,29 +183,11 @@ function parted(
 // What matters least
 // ---------------------------------------------------------------------------
 
-/** More points than this in one arc are first made fewer in a way that cannot take long. */
-const LONG = 50_000;
-
-/** An arc without the points that lie closest to the one before. */
-function shortened(line: Int32Array, at: Float64Array): Int32Array {
-  let out = line;
-  const apart = (a: number, b: number): number =>
-    Math.hypot(
-      at[3 * a]! - at[3 * b]!,
-      at[3 * a + 1]! - at[3 * b + 1]!,
-      at[3 * a + 2]! - at[3 * b + 2]!,
-    );
-  // From a metre, twice as far each time.
-  for (let least = 1.6e-7; out.length > LONG; least *= 2) {
-    let last = line[0]!;
-    out = line.filter((place, i) => {
-      const stays = i === 0 || i === line.length - 1 || apart(last, place) > least;
-      if (stays) last = place;
-      return stays;
-    });
-  }
-  return out;
-}
+/**
+ * How many times each point may be looked at, before the points are no longer sought where
+ * they matter most: some lines, made for it, would else take the square of their length.
+ */
+const LOOKS = 64;
 
 /**
  * How far off an arc would be without each of its points: of those between two that
@@ -239,9 +221,11 @@ function weigh(arc: Arc, at: Float64Array): void {
     parts.push(0, n - 1);
     most.push(Infinity);
   }
+  let looks = LOOKS * n;
   while (parts.length > 0) {
     const [to, from, limit] = [parts.pop()!, parts.pop()!, most.pop()!];
     if (to - from < 2) continue;
+    looks -= to - from;
     const [a, b] = [3 * line[from]!, 3 * line[to % n]!];
     const [ax, ay, az] = [at[a]!, at[a + 1]!, at[a + 2]!];
     const [dx, dy, dz] = [at[b]! - ax, at[b + 1]! - ay, at[b + 2]! - az];
@@ -258,6 +242,7 @@ function weigh(arc: Arc, at: Float64Array): void {
     }
     // Never more than the point it is found after: then those over any limit are a line by themselves.
     const own = Math.min(limit, Math.sqrt(off));
+    if (looks < 0) best = (from + to) >> 1;
     offs[best] = own;
     parts.push(from, best, best, to);
     most.push(own, own);
@@ -374,10 +359,7 @@ export function together(
 
   const at = places.vectors();
   const { arcs } = known;
-  for (const arc of arcs) {
-    arc.line = shortened(arc.line, at);
-    weigh(arc, at);
-  }
+  for (const arc of arcs) weigh(arc, at);
   const everywhere = limitOf(
     arcs.flatMap((arc) => arc.areas.map(() => arc)),
     all,
@@ -433,10 +415,7 @@ export function thinnedLines(
     }),
   );
   const at = places.vectors();
-  for (const arc of numbered.flat()) {
-    arc.line = shortened(arc.line, at);
-    weigh(arc, at);
-  }
+  for (const arc of numbered.flat()) weigh(arc, at);
   const everywhere = limitOf(numbered.flat(), all);
   const limits = numbered.map((arcs) => Math.max(everywhere, limitOf(arcs, each)));
   return {

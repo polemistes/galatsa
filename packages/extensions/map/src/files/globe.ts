@@ -105,8 +105,10 @@ function wayOf(line: Line, isRing: boolean): Way {
       if (last === undefined || !isSame(last, place)) places.push(place);
     });
   }
-  if (!isRing) places.push(placeAt(x(n - 1), y(n - 1)));
-  else while (places.length > 1 && isSame(places[0]!, places.at(-1)!)) places.pop();
+  const end = placeAt(x(n - 1), y(n - 1));
+  if (!isRing && !(places.length > 0 && isSame(places.at(-1)!, end))) places.push(end);
+  if (isRing)
+    while (places.length > 1 && isSame(places[0]!, places.at(-1)!)) places.pop();
   return { places, turns, area };
 }
 
