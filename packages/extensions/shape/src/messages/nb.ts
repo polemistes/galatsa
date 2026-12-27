@@ -118,4 +118,14 @@ export default {
   points: "Endre punkter",
   "points.description":
     "Flytt punkter og håndtak, klikk på en kant for å legge til et punkt, dobbeltklikk på et punkt for å gjøre det til hjørne eller mykt, Delete for å fjerne",
+
+  // The name in the middle of an area.
+  "name.write": "Skriv navn i området",
+  "name.write.description": "Navnet står midt i området og følger med når det flyttes",
+  "name.change": "Endre navnet i området",
+  "name.change.step": "navn i området",
+  "name.size": "Størrelse på navnet",
+  "name.color": "Farge på navnet",
+  "name.style": "Tekststil på navnet",
+  "name.outline": "Kant rundt navnet",
 };

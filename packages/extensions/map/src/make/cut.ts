@@ -4,6 +4,7 @@
 // at the view's edge, with the lines that areas share kept once. Runs in a
 // worker (worker.ts) or, in the tests, in Node.
 
+import { deepestPoint } from "@galatsa/core";
 import { geoStream, type GeoStream } from "d3-geo";
 import { breather } from "../breather.ts";
 import {
@@ -21,7 +22,6 @@ import {
 } from "../cut.ts";
 import type { MapWindow } from "../model.ts";
 import { Lines, shareArcs } from "./arcs.ts";
-import { middleOf } from "./middle.ts";
 import { piecesOf } from "./pieces.ts";
 import { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
 import type {
@@ -199,7 +199,7 @@ function draw(item: SourceItem, projector: Projector): Drawn | null {
     return at === undefined ? null : { item, kind: "point", lines: [], at };
   }
   if (item.nameOnly) {
-    const middle = middleOf(projector.rings(geometry));
+    const middle = deepestPoint(projector.rings(geometry));
     if (middle === null) return null;
     return {
       item,

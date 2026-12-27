@@ -402,6 +402,24 @@ function fillerOf(
   };
 }
 
+/**
+ * Since 2.10. What areas are drawn on in a container: what the nearest frame round
+ * it shows, where its type says how they look (`ElementTypeEditing.areaLook`).
+ */
+export function areaGround(
+  env: Pick<CommandContext, "doc" | "extensions">,
+  container: ElementId | null,
+  r: Resolver = new Resolver(yLookup(env.doc)),
+): { readonly frame: ElementId; readonly filler: FrameFiller } | null {
+  for (let at = container; at !== null; at = r.parentOf(at)) {
+    const filler = frameFillers(env, at, r).find(
+      ({ type }) => type.editing?.areaLook !== undefined,
+    );
+    if (filler !== undefined) return { frame: at, filler };
+  }
+  return null;
+}
+
 /** Whether a box is all of a frame, but for what is lost in the numbers. */
 function fills(box: Rect, frame: Size): boolean {
   const close = (a: number, b: number, size: number): boolean =>

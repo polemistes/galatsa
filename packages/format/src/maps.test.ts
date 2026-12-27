@@ -199,4 +199,60 @@ describe("maps", () => {
       for (const gone of ["Hemmelig", "12.3456789", "77.7"])
         expect(fromUtf8(part)).not.toContain(gone);
   });
+
+  it("have areas with a name, whose many points are one list, and none of what was taken away", async () => {
+    const doc = buildSampleDocument(new Y.Doc(), 4);
+    const PIN = "galatsa.map.pin";
+    const count = 100;
+    const nodes = Array.from({ length: 2 * count }, (_, i) => ((i * 37) % 101) / 101);
+    const ring = Array.from({ length: 2 * count }, (_, i) => ((i * 53) % 80) + 0.0036);
+    addElement(doc, {
+      id: "realm",
+      type: "galatsa.shape/shape",
+      name: "Norge og Danmark",
+      x: -100,
+      y: 20,
+      size: { w: 1800, h: 900 },
+      ext: {
+        [PIN]: {
+          runs: [
+            ring,
+            [
+              [1.5, 2.5],
+              [3.5, 4.5],
+              [5.5, 7.5],
+            ],
+          ],
+          closed: true,
+        },
+      },
+      data: {
+        kind: "path",
+        nodes: [{ closed: true, points: nodes }],
+        text: { $y: "text", delta: [{ insert: "Hemmelig rike\n" }] },
+        textStyle: "body",
+        textScale: 1.5,
+        textColor: "#112233",
+        textOutline: null,
+        later: { of: "another version" },
+      } as never,
+    });
+    const saved = writeFile(doc, () => undefined).bytes;
+    const read = await readGalatsaFile(saved);
+    expect(read.snapshot).toEqual(toSnapshot(doc));
+    const again = readZip(writeFile(read.doc, () => undefined).bytes);
+    expect(again.get("ydoc.bin")).toEqual(readZip(saved).get("ydoc.bin"));
+
+    edit(doc, () => {
+      const text = dataMap(doc, "realm").get("text") as Y.Text;
+      text.delete(0, "Hemmelig".length);
+    });
+    setExt(doc, "realm", PIN, { runs: [ring], closed: true });
+    const shared = writeFile(doc, () => undefined, { forSharing: true }).bytes;
+    const { elements } = (await readGalatsaFile(shared)).snapshot;
+    expect(elements["realm"]!.ext).toEqual({ [PIN]: { runs: [ring], closed: true } });
+    for (const part of readZip(shared).values())
+      for (const gone of ["Hemmelig", "5.5,7.5"])
+        expect(fromUtf8(part)).not.toContain(gone);
+  });
 });

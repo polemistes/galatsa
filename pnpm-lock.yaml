@@ -714,6 +714,9 @@ importers:
       '@galatsa/extension-select':
         specifier: workspace:*
         version: link:../select
+      '@galatsa/extension-shape':
+        specifier: workspace:*
+        version: link:../shape
       '@galatsa/extension-text':
         specifier: workspace:*
         version: link:../text
@@ -945,6 +948,9 @@ importers:
       '@galatsa/extension-select':
         specifier: workspace:*
         version: link:../select
+      '@galatsa/extension-text':
+        specifier: workspace:*
+        version: link:../text
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n
@@ -952,6 +958,9 @@ importers:
         specifier: 13.6.33
         version: 13.6.33
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
       vitest:
         specifier: 'catalog:'
         version: 5.1.0(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(yaml@2.9.1))

@@ -20,11 +20,12 @@ import type {
   ToolSession,
 } from "@galatsa/extension-api/editing";
 import { contextIn, drawingParent, pointIn } from "@galatsa/extension-select";
+import { lookOfArea, styleOfArea } from "./areas.ts";
 import { drawShape } from "./draw.ts";
 import { shapeLabel, type ShapeKind } from "./kind.ts";
 import { isCourse } from "./kinds/course.ts";
 import { NODES_KEY } from "./kinds/path.ts";
-import { newShapeData, readShape, type KindTable } from "./model.ts";
+import { newShapeData, readShape, type KindTable, type ShapeStyle } from "./model.ts";
 import {
   fitNodes,
   nodesJson,
@@ -119,7 +120,8 @@ export interface PenHandler extends ToolHandler {
 /**
  * What the pen does with the pointer and the keys, drawing a free shape or
  * the line of a course. A course (a front line) is never closed, and goes
- * smoothly through the points that are clicked.
+ * smoothly through the points that are clicked. With `closes`, it draws an area:
+ * whatever ends it closes it.
  */
 export function penHandler(
   session: ToolSession,
@@ -127,6 +129,7 @@ export function penHandler(
   typeId: string,
   insertCommand: string,
   kind: ShapeKind,
+  { closes = false }: { readonly closes?: boolean } = {},
 ): PenHandler {
   const course = isCourse(kind);
   const services = () => session.environment().services;
@@ -141,6 +144,8 @@ export function penHandler(
   let press: { at: Point; screen: Point; dragged: boolean } | null = null;
   /** Where the pointer is, in `parent`, for the line to it. */
   let hover: Point | null = null;
+  /** How an area looks where the drawing began; null where nothing there says how. */
+  let look: Partial<ShapeStyle> | null = null;
 
   const at = (event: ToolPointerEvent): Point => pointIn(services().scene, event, parent);
   const near = (a: Point, b: Point): boolean =>
@@ -153,13 +158,21 @@ export function penHandler(
     session.requestOverlay();
   };
 
-  const finish = (closed: boolean): void => {
-    const shape = penShape(course ? through(points) : points, closed, parent, kind.kind);
+  const finish = (ends: boolean): void => {
+    const closed = ends || closes;
+    // Two points are no area.
+    const isNothing =
+      closes && points.length < 3 && !points.some((p) => p.in !== undefined);
+    const shape = isNothing
+      ? undefined
+      : penShape(course ? through(points) : points, closed, parent, kind.kind);
+    const isArea = closed && look !== null;
     reset();
     if (shape !== undefined)
       session.run(insertCommand, {
         ...shape,
-        style: newStyleAt(kind, zoom()),
+        style: isArea ? look! : newStyleAt(kind, zoom()),
+        ...(isArea ? { area: true } : {}),
       } satisfies InsertShapeArgs);
     session.done();
   };
@@ -176,6 +189,18 @@ export function penHandler(
       if (points.length === 0) {
         const env = session.environment();
         parent = drawingParent(env.doc, env.services, event);
+        const { x, y } = at(event);
+        const from = { x, y, w: 0, h: 0 };
+        const found = course
+          ? null
+          : lookOfArea(
+              { ...env, extensions: session.extensions },
+              table,
+              typeId,
+              parent,
+              from,
+            );
+        look = found === null ? null : styleOfArea(found);
       }
       const point = at(event);
       if (!course && points.length >= 2 && near(point, points[0]!)) return finish(true);
@@ -242,7 +267,7 @@ export function penHandler(
       if (points.length === 0) return;
       const z = zoom();
       contextIn(ctx, inSpace, services().scene, parent, (c) => {
-        drawDrawing(c, table, typeId, kind, points, hover, z);
+        drawDrawing(c, table, typeId, kind, points, hover, z, closes ? look : null);
       });
     },
     stop: reset,
@@ -325,28 +350,31 @@ function drawDrawing(
   points: readonly PenPoint[],
   hover: Point | null,
   zoom: number,
+  area: Partial<ShapeStyle> | null,
 ): void {
   const px = 1 / zoom;
   const course = isCourse(kind);
-  // A course is drawn on to the pointer, as a click there would make it.
-  const shape = course
-    ? penShape(
-        through(hover === null ? points : [...points, { x: hover.x, y: hover.y }]),
-        false,
-        null,
-        kind.kind,
-      )
-    : penShape(points, false, null);
+  // A course and an area are drawn on to the pointer, as a click there would make them.
+  const isOn = course || area !== null;
+  const drawn =
+    hover === null || !isOn ? points : [...points, { x: hover.x, y: hover.y }];
+  const shape = penShape(
+    course ? through(drawn) : drawn,
+    area !== null && drawn.length > 2,
+    null,
+    kind.kind,
+  );
   if (shape !== undefined) {
+    const style = area ?? newStyleAt(kind, zoom);
     const model = readShape(
       table,
-      { ...newShapeData(table, kind.kind, newStyleAt(kind, zoom)), ...shape.params },
+      { ...newShapeData(table, kind.kind, style), ...shape.params },
       () => {},
     );
     ctx.withOffset(shape.x, shape.y, () => drawShape(table, typeId, model, ctx, shape));
   }
   const last = points[points.length - 1]!;
-  if (hover !== null && !course) {
+  if (hover !== null && !isOn) {
     const line = ctx.createPath();
     line.moveTo(last.x, last.y);
     if (last.out !== undefined)

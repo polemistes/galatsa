@@ -237,6 +237,8 @@ export function createTestServices(
           state.text = { ...rest, index, length };
         }
       },
+      // Nothing is typed in a fake host.
+      edit: () => false,
       pend: (attributes) => {
         if (state.text === null || state.text.length > 0) return;
         const { pending: _dropped, ...rest } = state.text;

@@ -415,6 +415,37 @@ async function scene(page: Page): Promise<void> {
     ids: [map],
     entries: { "countryNames/size": 3, "seaNames/size": 3 },
   });
+  // An area over a part of it, hatched, with a name in its middle and a line round
+  // the letters (docs/adr/0084-areas-on-a-map.md).
+  const area = await run(page, "galatsa.shape/insert", {
+    kind: "path",
+    ...{ x: 1040, y: 440, w: 150, h: 160, parent: frame },
+    style: {
+      fill: {
+        kind: "pattern",
+        pattern: "hatch",
+        ...{ color: "#a81e1eb3", background: "#a81e1e2e", scale: 7, angle: 135 },
+      },
+      stroke: "#a81e1e",
+      strokeWidth: 2,
+    },
+    params: {
+      nodes: [
+        {
+          closed: true,
+          points: [
+            { x: 0, y: 0.1 },
+            { x: 0.8, y: 0 },
+            { x: 1, y: 0.9 },
+            { x: 0.1, y: 1 },
+          ],
+        },
+      ],
+    },
+  });
+  await run(page, "galatsa.shape/write-name", { ids: [area] });
+  await page.keyboard.type("Riket");
+  await page.keyboard.press("Escape");
   await run(page, "galatsa.routes/add-stops-from-elements", { ids: [frame] });
 }
 

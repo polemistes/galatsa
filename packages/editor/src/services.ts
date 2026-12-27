@@ -87,7 +87,7 @@ export interface ServiceHost {
    */
   measureAgain?(id: ElementId): void;
   /** The text being edited in place (text-edit.ts). */
-  readonly text?: Pick<TextEditingService, "current" | "select" | "pend">;
+  readonly text?: Pick<TextEditingService, "current" | "select" | "pend" | "edit">;
   /** The tools: the current one, and picking another (tools.ts). */
   readonly tools: ToolService;
   /** The user's settings, for the extensions' own (user-settings.ts). */
@@ -309,6 +309,7 @@ export function createServices(host: ServiceHost, state: EditorState): EditorSer
       current: () => host.text?.current() ?? null,
       select: (index, length) => host.text?.select(index, length),
       pend: (attributes) => host.text?.pend(attributes),
+      edit: (id) => host.text?.edit(id) ?? false,
       height: (content, style, width, id) => {
         const measured = renderer.textHeight(content, style, width, id);
         if (measured.provisional && id !== undefined) host.measureAgain?.(id);

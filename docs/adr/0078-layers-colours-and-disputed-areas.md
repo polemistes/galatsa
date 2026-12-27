@@ -52,7 +52,7 @@ Interface 2.6 lets a type have **parts that are picked one by one** (`ElementTyp
 
 The parts are in the `parts` service, with a list (`parts`) beside the range that table cells have, and the frame that is selected meanwhile (`frame`).
 
-**What is at a point** is read from the map's own data at full detail: the province where provinces are shown, else the disputed area or the country. A lake is the country it lies in. Islands no larger than eight pixels are taken from eight pixels away. The line round what is picked is round all that the colour is for: a country with the disputed areas that are shown as part of it, but for those that have a colour of their own.
+**What is at a point** is read from the map's own data at full detail: the province where provinces are shown, else the disputed area or the country. A lake is the country it lies in, but for a large one ([0084](0084-areas-on-a-map.md)). Islands no larger than eight pixels are taken from eight pixels away. The line round what is picked is round all that the colour is for: a country with the disputed areas that are shown as part of it, but for those that have a colour of their own.
 
 "Colour countries" is a tool that does the same with every click, also through what lies on the map; a drag picks all it passes. All areas can also be chosen from a list in the panel, for the keyboard and for what is too small to hit.
 
@@ -101,7 +101,7 @@ In the same program a change (a colour set, a layer, a country's colour, a set o
 1. A new map takes over the colour set of the one before, as well as its borders. The colours of single layers and countries it does not.
 2. A click on a map that is not selected selects it; the next picks a country. A double click does both.
 3. A click on a disputed area picks that area, also where it is shown as part of a country; "Choose all of …" is beside it. A colour is for what is outlined.
-4. A lake is not picked: the country under it is.
+4. A lake is not picked: the country under it is. Since [0084](0084-areas-on-a-map.md) one of at least 24 pixels both ways is.
 5. Where provinces are shown, a click picks the province.
 6. Delete takes the colour from the areas that are picked and never deletes the map meanwhile.
 7. Choosing a colour set keeps what the user turned on and off, and the colours of countries.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Which country, area or province is at a point of a map, and the line round
+// Which country, area, province or lake is at a point of a map, and the line round
 // those that are picked (`ElementTypeEditing.picking`,
 // docs/adr/0078-layers-colours-and-disputed-areas.md). Read from the map's own
 // data at full detail, so an island a few pixels wide is found where it is.
@@ -13,7 +13,7 @@ import type {
 } from "@galatsa/extension-api/editing";
 import type { ElementBox } from "@galatsa/extension-api";
 import { cutDecoder, type Arcs, type CutItem, type CutPart, type MapCut } from "./cut.ts";
-import { layersOf, placeCut, shownAs, type Placed } from "./draw.ts";
+import { itemsShown, layersOf, placeCut, shownAs, type Placed } from "./draw.ts";
 import type { MapModel } from "./model.ts";
 import { themeOf } from "./theme.ts";
 
@@ -62,10 +62,26 @@ function toSmall({ box }: CutPart, x: number, y: number, reach: number): number 
   return Math.hypot(dx, dy);
 }
 
-/** The areas a click can pick, the first first: provinces where they are shown, and the land. */
-function pickable(model: MapModel, cut: MapCut): (readonly CutItem[])[] {
+/** A lake is picked where it is as large as this both ways, in reaches: elsewhere the country it lies in is meant. */
+const LAKE = 3;
+
+/** The lakes a map shows that are large enough to be picked, `least` being in the grid's steps. */
+export function lakesOn(model: MapModel, cut: MapCut, least: number): CutItem[] {
+  if (!layersOf(model, themeOf(model.theme)).lakes.on) return [];
+  return itemsShown(model, cut, "lakes").filter(
+    ({ id, box, kind }) =>
+      id !== undefined &&
+      kind === "area" &&
+      box !== null &&
+      Math.min(box[2] - box[0], box[3] - box[1]) >= least,
+  );
+}
+
+/** The areas a click can pick, the first first: lakes, provinces where they are shown, and the land. */
+function pickable(model: MapModel, cut: MapCut, far: number): (readonly CutItem[])[] {
   const { provinces } = layersOf(model, themeOf(model.theme));
   return [
+    lakesOn(model, cut, LAKE * far),
     ...(provinces.on ? [cut.layers.get("provinces") ?? []] : []),
     cut.layers.get("land") ?? [],
   ];
@@ -82,11 +98,11 @@ export function areaAt(
   const { k, dx, dy } = placeCut(model.view, cut, box);
   const [x, y] = [(point.x - dx) / k, (point.y - dy) / k];
   let nearest: { readonly id: string; readonly far: number } | null = null;
-  for (const items of pickable(model, cut))
+  const far = reach / k;
+  for (const items of pickable(model, cut, far))
     for (const item of items) {
       const { id, box: around } = item;
       if (id === undefined || item.kind !== "area" || around === null) continue;
-      const far = reach / k;
       if (x < around[0] - far || x > around[2] + far) continue;
       if (y < around[1] - far || y > around[3] + far) continue;
       if (holds(item, cut.arcs, x, y)) return id;
@@ -104,7 +120,8 @@ export function areaAt(
  */
 export function areasOf(model: MapModel, cut: MapCut, id: string): CutItem[] {
   const land = cut.layers.get("land") ?? [];
-  const own = [...(cut.layers.get("provinces") ?? []), ...land].filter(
+  const others = cut.layers.get(id.startsWith("l:") ? "lakes" : "provinces") ?? [];
+  const own = [...others, ...land].filter(
     (item) => item.id === id && item.kind === "area" && item.box !== null,
   );
   if (!id.startsWith("c:")) return own;

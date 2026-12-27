@@ -31,16 +31,19 @@ import {
   createTestServices,
 } from "@galatsa/extension-api/testing";
 import { GUIDE_COLOR } from "@galatsa/extension-select";
+import { textExtension } from "@galatsa/extension-text";
 import { createI18n, memoryLocaleStorage, type Locale } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
   DEFAULT_STYLE,
   MAX_LENGTH,
+  SHAPE_ADD_NAME,
   SHAPE_INSERT,
   SHAPE_MOVE_END,
   SHAPE_KINDS,
   SHAPE_SET,
+  SHAPE_SET_NAME,
   SHAPE_SWITCH_SIDE,
   SHAPE_BEND,
   SHAPE_CLOSE_PATH,
@@ -50,6 +53,7 @@ import {
   SHAPE_SET_NODES,
   SHAPE_TO_PATH,
   SHAPE_TYPE,
+  SHAPE_WRITE_NAME,
   shapeExtension,
   shapeView,
   shapeViewExtension,
@@ -62,7 +66,7 @@ function setup(mode: Mode = "advanced", locale: Locale = "en") {
   const undo = createUndoManager(doc);
   const i18n = createI18n({ dev: false, locale, storage: memoryLocaleStorage() });
   const host = new EditorHost({ i18n });
-  const problems = host.load([shapeExtension]);
+  const problems = host.load([textExtension, shapeExtension]);
   const services = createTestServices(doc, { mode });
   const env = (): CommandEnvironment => ({ doc, undo, services });
   const run = <R = unknown>(id: string, args?: unknown) =>
@@ -125,24 +129,30 @@ describe("loading", () => {
   it("loads without problems and offers its commands, tools and properties per mode", () => {
     const t = setup("quick");
     expect(t.problems).toEqual([]);
-    expect(t.host.active()).toEqual(["galatsa.shape"]);
-    expect(t.host.tools("quick").map((tool) => tool.id)).toEqual(
+    expect(t.host.active()).toEqual(["galatsa.text", "galatsa.shape"]);
+    // The text extension's are its own.
+    const own = <T extends { readonly id: string }>(all: readonly T[]): string[] =>
+      all.map(({ id }) => id).filter((id) => id.startsWith("galatsa.shape/"));
+    expect(own(t.host.tools("quick"))).toEqual(
       SHAPE_KINDS.filter((k) => k.quick ?? true).map((k) => `galatsa.shape/${k.kind}`),
     );
-    expect(t.host.tools("advanced").map((tool) => tool.id)).toEqual([
+    expect(own(t.host.tools("advanced"))).toEqual([
       ...SHAPE_KINDS.filter((k) => k.drawing !== "none").map(
         (k) => `galatsa.shape/${k.kind}`,
       ),
       SHAPE_PEN_TOOL,
       SHAPE_POINT_TOOL,
     ]);
-    expect(t.host.commands.list("quick").map((c) => c.id)).toEqual([
+    expect(own(t.host.commands.list("quick"))).toEqual([
       SHAPE_INSERT,
       SHAPE_SET,
       SHAPE_MOVE_END,
       SHAPE_BEND,
+      SHAPE_WRITE_NAME,
+      SHAPE_ADD_NAME,
+      SHAPE_SET_NAME,
     ]);
-    expect(t.host.commands.list("advanced").map((c) => c.id)).toEqual([
+    expect(own(t.host.commands.list("advanced"))).toEqual([
       SHAPE_INSERT,
       SHAPE_SET,
       SHAPE_MOVE_END,
@@ -152,6 +162,9 @@ describe("loading", () => {
       SHAPE_SET_NODES,
       SHAPE_CLOSE_PATH,
       SHAPE_OPEN_PATH,
+      SHAPE_WRITE_NAME,
+      SHAPE_ADD_NAME,
+      SHAPE_SET_NAME,
     ]);
     const quickParams = SHAPE_KINDS.flatMap((k) =>
       (k.params ?? []).filter((p) => p.quick === true).map((p) => p.key),
@@ -161,6 +174,8 @@ describe("loading", () => {
       "stroke",
       "strokeWidth",
       ...new Set(quickParams),
+      "size",
+      "textColor",
     ]);
     expect(t.host.properties(SHAPE_TYPE, "advanced").map((f) => f.key)).toEqual([
       "fill",
@@ -171,6 +186,10 @@ describe("loading", () => {
       "opacity",
       "kind",
       ...PARAM_KEYS,
+      "size",
+      "textColor",
+      "textStyle",
+      "textOutline",
     ]);
     const { conflicts } = t.host.commands.shortcuts("advanced");
     expect(conflicts).toEqual([]);
@@ -216,7 +235,7 @@ describe("loading", () => {
 describe("reading data", () => {
   it("reads every key, with the defaults for missing keys and no reports", () => {
     expect(read({})).toEqual({
-      model: { kind: "rect", ...DEFAULT_STYLE, params: paramsOf("rect") },
+      model: { kind: "rect", ...DEFAULT_STYLE, params: paramsOf("rect"), name: null },
       reports: [],
     });
     expect(
@@ -239,6 +258,7 @@ describe("reading data", () => {
         cornerRadius: 3,
         opacity: 0,
         params: paramsOf("line"),
+        name: null,
       },
       reports: [],
     });
@@ -253,7 +273,12 @@ describe("reading data", () => {
       cornerRadius: Number.NaN,
       opacity: null,
     });
-    expect(model).toEqual({ kind: "rect", ...DEFAULT_STYLE, params: paramsOf("rect") });
+    expect(model).toEqual({
+      kind: "rect",
+      ...DEFAULT_STYLE,
+      params: paramsOf("rect"),
+      name: null,
+    });
     expect(reports.map((r) => r.split(":")[0])).toEqual([
       "kind",
       "fill",
@@ -275,6 +300,7 @@ describe("reading data", () => {
         cornerRadius: 0,
         opacity: 1,
         params: paramsOf("rect"),
+        name: null,
       },
       reports: [],
     });
@@ -282,7 +308,7 @@ describe("reading data", () => {
 
   it("keeps a kind from a newer version, and leaves keys it does not know alone", () => {
     expect(read({ kind: "future-star", points: 5 })).toEqual({
-      model: { kind: "future-star", ...DEFAULT_STYLE, params: {} },
+      model: { kind: "future-star", ...DEFAULT_STYLE, params: {}, name: null },
       reports: [],
     });
   });
@@ -711,7 +737,10 @@ describe("fields", () => {
     expect(applies("cornerRadius", "future-star")).toBe(true);
     expect(applies("opacity", "future-star")).toBe(true);
     expect(fields.get("strokeWidth")!.get(read({ strokeWidth: 7 }).model)).toBe(7);
-    for (const field of fields.values()) expect(field.command).toBe(SHAPE_SET);
+    for (const [key, { command }] of fields)
+      expect(command).toBe(/^text|^size$/.test(key) ? SHAPE_SET_NAME : SHAPE_SET);
+    // Those of a name are for a shape that has one written.
+    expect(applies("size", "path")).toBe(false);
   });
 
   it("change one shape through their command, one undo step per change", () => {

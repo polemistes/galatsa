@@ -198,6 +198,18 @@ export function landFill(
   return { fill, own: false };
 }
 
+/** The items of a layer there is room for at the map's scale. */
+export function itemsShown(
+  model: Pick<MapModel, "theme" | "layers">,
+  cut: MapCut,
+  layer: LayerName,
+): readonly CutItem[] {
+  const theme = themeOf(model.theme);
+  const { rank = 0 } = layersOf(model, theme)[layer] as { readonly rank?: number };
+  const limit = zoomOf(cut.projection.width) + (theme.ranks[layer] ?? 0) + rank;
+  return (cut.layers.get(layer) ?? []).filter((item) => item.rank <= limit);
+}
+
 /**
  * Everything a map draws, bottom first: sea, land, height bands, forest, towns,
  * coast, ice, the relief, the hatching of disputed areas, lakes, rivers,
@@ -206,15 +218,9 @@ export function landFill(
 export function mapScene(model: MapModel, cut: MapCut): MapScene {
   const theme = themeOf(model.theme);
   const look = layersOf(model, theme);
-  const zoom = zoomOf(cut.projection.width);
   const steps: Step[] = [];
   const all = (layer: string): readonly CutItem[] => cut.layers.get(layer) ?? [];
-  /** The items of a layer there is room for at the map's scale. */
-  const shown = (layer: LayerName): readonly CutItem[] => {
-    const chosen = (look[layer] as { readonly rank?: number }).rank ?? 0;
-    const limit = zoom + (theme.ranks[layer] ?? 0) + chosen;
-    return all(layer).filter((item) => item.rank <= limit);
-  };
+  const shown = (layer: LayerName): readonly CutItem[] => itemsShown(model, cut, layer);
   /** Fills areas, those the user gave a fill of their own each by itself, over the rest. */
   const areas = (
     items: readonly CutItem[],

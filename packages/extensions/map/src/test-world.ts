@@ -6,7 +6,14 @@
 // across the date line, a lake, a river, a road and a ferry, two towns and a
 // sea that is only a name. Not exported from the package.
 
-import type { HeightSource, MapSource, Position, SourceItem } from "./make/source.ts";
+import type {
+  AreaShape,
+  AreaSource,
+  HeightSource,
+  MapSource,
+  Position,
+  SourceItem,
+} from "./make/source.ts";
 import { WORLD_VIEW, type MapView } from "./model.ts";
 
 /** A line with `count` steps between two points, jagged by `by` degrees, the same each time. */
@@ -279,6 +286,27 @@ export const TEST_SOURCE: MapSource = {
       { id: "c:BBB", names: ["B-land", "B-land", "Bland"] },
     ]),
   layers: () => Promise.resolve(TEST_LAYERS),
+};
+
+/** The areas of the small world. */
+export const TEST_AREAS: AreaSource = {
+  shapes(ids) {
+    const all = (layer: string): AreaShape[] =>
+      TEST_LAYERS.get(layer)!.flatMap(({ geometry, names: _, rank: _r, ...facts }) =>
+        geometry?.type === "MultiPolygon"
+          ? {
+              ...facts,
+              rings: () => geometry.coordinates.flat().map((r) => r.slice(0, -1)),
+            }
+          : [],
+      );
+    return Promise.resolve({
+      land: all("land"),
+      provinces: [],
+      lakes: all("lakes").filter(({ id }) => id !== undefined && ids.includes(id)),
+      coarser: false,
+    });
+  },
 };
 
 /** The top of the mountain in Aland, 3 000 m high and 1.4 degrees round. */

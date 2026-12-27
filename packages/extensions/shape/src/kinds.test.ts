@@ -22,6 +22,7 @@ import {
   createRecordingDrawContext,
   createTestServices,
 } from "@galatsa/extension-api/testing";
+import { textExtension } from "@galatsa/extension-text";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
@@ -137,7 +138,7 @@ function setup(kinds: readonly ShapeKind[]) {
   const i18n = createI18n({ dev: false, locale: "en", storage: memoryLocaleStorage() });
   const host = new EditorHost({ i18n });
   const parts = createShapeExtension(kinds);
-  const problems = host.load([parts.editExtension]);
+  const problems = host.load([textExtension, parts.editExtension]);
   const services = createTestServices(doc);
   const env = (): CommandEnvironment => ({ doc, undo, services });
   return { doc, undo, i18n, host, problems, services, env, parts };

@@ -22,6 +22,7 @@ import {
   readFill,
   type ColorValue,
   type DataReport,
+  type DocumentSettings,
   type Fill,
   type StrokeDash,
 } from "@galatsa/extension-api";
@@ -31,6 +32,7 @@ import {
   type ShapeKind,
   type ShapeParam,
 } from "./kind.ts";
+import { NAME_KEYS, readName, type AreaName } from "./name.ts";
 
 /**
  * A colour as the data stores it: "#rrggbb" or "#rrggbbaa", hexadecimal, or a
@@ -90,6 +92,8 @@ export interface ShapeModel extends ShapeStyle {
   readonly kind: string;
   /** The parameters of the shape's own kind, by key, read or defaulted; none for an unknown kind. */
   readonly params: Readonly<Record<string, ParamValue>>;
+  /** The text in the middle of a closed shape; null for one that has none (name.ts). */
+  readonly name: AreaName | null;
 }
 
 /** Data keys of the style. */
@@ -272,7 +276,7 @@ export function kindTable(kinds: readonly ShapeKind[]): KindTable {
   const byName = new Map<string, ShapeKind>();
   const params = new Map<string, ShapeParam>();
   const paramKinds = new Map<string, Set<string>>();
-  const reserved = new Set<string>(["kind", ...STYLE_KEYS]);
+  const reserved = new Set<string>(["kind", ...STYLE_KEYS, ...NAME_KEYS]);
   for (const kind of kinds) {
     if (!KIND_PATTERN.test(kind.kind))
       throw new Error(`Bad shape kind name "${kind.kind}"`);
@@ -316,6 +320,7 @@ export function readShape(
   table: KindTable,
   data: ElementData,
   report: DataReport,
+  settings?: DocumentSettings,
 ): ShapeModel {
   let kind = DEFAULT_KIND;
   const rawKind = own(data, "kind");
@@ -346,7 +351,12 @@ export function readShape(
     }
     params[param.key] = read;
   }
-  return { kind, ...(style as unknown as ShapeStyle), params };
+  return {
+    kind,
+    ...(style as unknown as ShapeStyle),
+    params,
+    name: readName(data, report, settings),
+  };
 }
 
 /**

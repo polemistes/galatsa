@@ -120,6 +120,7 @@ function knownOf(cut: MapCut): { sets: SetsOnMap; disputed: CutItem[] } {
 function colourOf(model: MapModel, names: NamesOn, item: CutItem): Json {
   const theme = themeOf(model.theme);
   const { land } = layersOf(model, theme);
+  if (item.id?.startsWith("l:")) return layersOf(model, theme).lakes.fill as Json;
   if (item.id?.startsWith("s:")) {
     const country = item.in === undefined ? undefined : names.item(item.in);
     if (country !== undefined) return colourOf(model, names, country);
@@ -156,7 +157,9 @@ function pickedOf(
       ? undefined
       : only.id!.startsWith("s:")
         ? only.in
-        : shownAs(model, only).as;
+        : only.id!.startsWith("l:")
+          ? only.id
+          : shownAs(model, only).as;
   const lists = isPlaceable ? items.map((item) => placingsOf(cut, item)) : [];
   const nows = isPlaceable
     ? items.map((item, i) => choiceNow(model, item, lists[i]!))
@@ -335,6 +338,16 @@ export class MapPanelActions {
     values: { readonly [property: string]: Json },
   ): boolean {
     return this.#run(MAP_COMMANDS.setLayer, { ids, layer, values });
+  }
+
+  /** One shape of what is picked. */
+  makeArea(ids: readonly ElementId[]): boolean {
+    return this.#run(MAP_COMMANDS.makeArea, { ids });
+  }
+
+  /** The tool that draws a shape on the map. */
+  drawArea(ids: readonly ElementId[]): void {
+    this.#run(MAP_COMMANDS.drawArea, { ids });
   }
 
   /** Takes away all the user has changed of a layer. */

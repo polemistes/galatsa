@@ -83,6 +83,9 @@ export const MAP_COMMANDS = {
   setPlace: `${MAP_EXTENSION}/set-place`,
   setSymbol: `${MAP_EXTENSION}/set-symbol`,
   putName: `${MAP_EXTENSION}/put-name`,
+  makeArea: `${MAP_EXTENSION}/make-area`,
+  insertArea: `${MAP_EXTENSION}/insert-area`,
+  drawArea: `${MAP_EXTENSION}/draw-area`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;
@@ -97,6 +100,9 @@ export const PLACE_TOOL = `${MAP_EXTENSION}/place`;
 
 /** Picks countries and other areas of the selected map (areas-tool.ts). */
 export const AREAS_TOOL = `${MAP_EXTENSION}/areas`;
+
+/** Draws an area on a map, point by point (areas-make.ts). */
+export const DRAW_AREA_TOOL = `${MAP_EXTENSION}/draw-area`;
 
 /** The longest name a map's frame is given from a place. */
 const LONGEST_NAME = 200;

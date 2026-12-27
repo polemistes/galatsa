@@ -162,6 +162,11 @@ export interface TextEditingService {
   /** Moves the caret or the selection in the text being edited. */
   select(index: number, length: number): void;
   /**
+   * Since 2.10. Starts editing an element's text in place, as Enter does with it
+   * selected: for a command that asks for a name. False where it has none to edit.
+   */
+  edit(id: ElementId): boolean;
+  /**
    * Since 2.3. Gives the next characters typed at the caret of the text
    * being edited these character attributes, over those they take from the
    * character before them (null takes one off), writing nothing now. They

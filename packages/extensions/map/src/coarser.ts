@@ -35,7 +35,7 @@ export type Coarser =
 /** The message, with why and what can be done about it. */
 export function coarserText(
   t: (key: Label) => string,
-  what: Coarser | "language.absent",
+  what: Coarser | "language.absent" | "territory.coarser",
   why: MissingData,
 ): { readonly message: Label; readonly values: MessageValues } {
   const reason =
@@ -45,6 +45,16 @@ export function coarserText(
         ? mapLabel("coarser.not-installed")
         : mapLabel("coarser.old-page");
   return { message: mapLabel(what), values: { why: t(reason) } };
+}
+
+/** That an area was made of coarser data, and what can be done about it. */
+export function areaText(
+  t: (key: Label) => string,
+  why: MissingData,
+): { readonly message: Label; readonly values?: MessageValues } {
+  // The area is no map: it does not get better data by itself, or by asking for it.
+  if (why === "offline") return { message: mapLabel("territory.offline") };
+  return coarserText(t, "territory.coarser", why);
 }
 
 /** Why a map does not get its names in the language that was chosen: its lines would be coarser for it. */

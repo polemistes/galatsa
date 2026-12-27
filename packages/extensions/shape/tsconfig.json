@@ -1,8 +1,10 @@
 {
-  // Environment-agnostic, like the extension interface it is written against.
+  // Environment-agnostic, like the extension interface it is written against. The
+  // text extension, whose names areas have, reads its fonts with Node's Blob in tests.
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    "types": ["node"]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.mts", "src/**/*.cts"]
 }

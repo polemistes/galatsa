@@ -290,6 +290,11 @@ export interface SelectionMenuEntry {
   readonly group?: string;
   /** The entry's text; default: the command's `label`. */
   readonly label?: Label;
+  /**
+   * Since 2.10. The entry's text where it is to say what it is for now, in the
+   * user's language ("Make a shape of Norway"); undefined: `label`.
+   */
+  text?(ctx: CommandContext): string | undefined;
 }
 
 /** What a follow-up command (`CommandDefinition.follows`) gets as its arguments. */

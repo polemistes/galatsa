@@ -58,6 +58,11 @@ export interface InsertShapeArgs {
   readonly style?: Partial<ShapeStyle>;
   /** Values of the kind's parameters over their defaults (a free shape's points). */
   readonly params?: Readonly<Record<string, Json>>;
+  /**
+   * A closed free shape that is an area of what it is drawn on (a map): under what
+   * else lies there, with the look areas have there (areas.ts). `style` goes before it.
+   */
+  readonly area?: boolean;
 }
 
 /** Outline width of a new shape, in screen pixels at the zoom it is drawn at. */

@@ -51,7 +51,8 @@ export const areasTool: ToolDefinition = {
       const env = { ...session.environment(), extensions: session.extensions };
       const part = areaUnder(element, event);
       const isPicked = part !== null && env.services.parts.get()?.parts?.includes(part);
-      if (how === "add" && (part === null || isPicked)) return;
+      // A drag is over countries; the lakes in them are clicked.
+      if (how === "add" && (part === null || isPicked || part.startsWith("l:"))) return;
       pickPart(env, element, part, how !== "alone");
     };
     const isOnMap = (event: ToolPointerEvent): boolean => {

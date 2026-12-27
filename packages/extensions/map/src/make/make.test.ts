@@ -5,6 +5,7 @@
 // world a view shows, also across the date line, at a pole and past the edge
 // of the globe.
 
+import { deepestPoint } from "@galatsa/core";
 import { describe, expect, it } from "vitest";
 import { FIXED, GRID, readCut, weightOf, type MapCut } from "../cut.ts";
 import { WORLD_VIEW, type MapView } from "../model.ts";
@@ -17,7 +18,6 @@ import {
 } from "../test-world.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { gridStep, makeCut } from "./cut.ts";
-import { middleOf } from "./middle.ts";
 import { boundsOf, projectionOf } from "./project.ts";
 import type { Position } from "./source.ts";
 import { weigh } from "./thin.ts";
@@ -359,17 +359,17 @@ describe("weigh", () => {
   });
 });
 
-describe("middleOf", () => {
+describe("deepestPoint", () => {
   it("is inside an area whose centre is not", () => {
     // A horseshoe, thicker at the bottom.
     const horseshoe = [0, 0, 0, 100, 100, 100, 100, 0, 80, 0, 80, 60, 20, 60, 20, 0];
-    const middle = middleOf([horseshoe])!;
+    const middle = deepestPoint([horseshoe])!;
     expect(middle.y).toBeGreaterThan(60);
     // Between the notch and the bottom, 40 apart.
     expect(middle.room).toBeGreaterThan(19.5);
     expect(middle.room).toBeLessThanOrEqual(24.5);
-    expect(middleOf([[0, 0, 10, 0, 20, 0]])).toBeNull();
-    expect(middleOf([])).toBeNull();
+    expect(deepestPoint([[0, 0, 10, 0, 20, 0]])).toBeNull();
+    expect(deepestPoint([])).toBeNull();
   });
 });
 

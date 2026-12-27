@@ -141,28 +141,37 @@ export function fromAnyTree(tree: AnyTree): unknown {
   return null;
 }
 
-/** The JSON value of an any tree, or undefined if it holds something JSON cannot. */
-function jsonOfTree(tree: AnyTree): Json | undefined {
-  if (tree === null || typeof tree !== "object") return tree;
-  if ("a" in tree) {
+/**
+ * The JSON value of a plain value as every replica reads it, or undefined if it
+ * holds something JSON cannot: `toAnyTree` where that is only JSON, in one pass, since
+ * the points of a large shape are thousands of numbers.
+ */
+function jsonOf(value: unknown, depth = 0): Json | undefined {
+  if (value === null || typeof value === "boolean") return value;
+  if (typeof value === "string") return wellFormed(value);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return undefined;
+    return value === 0 ? 0 : value;
+  }
+  if (typeof value !== "object" || value instanceof Uint8Array) return undefined;
+  if (depth > CONVERSION_DEPTH) return null;
+  if (Array.isArray(value)) {
     const out: Json[] = [];
-    for (const item of tree.a) {
-      const json = jsonOfTree(item);
+    for (let i = 0; i < value.length; i++) {
+      const json = jsonOf(value[i], depth + 1);
       if (json === undefined) return undefined;
       out.push(json);
     }
     return out;
   }
-  if ("o" in tree) {
-    const out: JsonObject = {};
-    for (const key of Object.keys(tree.o)) {
-      const json = jsonOfTree(tree.o[key]!);
-      if (json === undefined) return undefined;
-      setOwn(out, key, json);
-    }
-    return out;
+  const out: JsonObject = {};
+  for (const key of Object.keys(value)) {
+    if (key === "__proto__") continue;
+    const json = jsonOf((value as Record<string, unknown>)[key], depth + 1);
+    if (json === undefined) return undefined;
+    setOwn(out, wellFormed(key), json);
   }
-  return undefined;
+  return out;
 }
 
 function isMarkerShaped(value: JsonObject): boolean {
@@ -188,9 +197,8 @@ function escaped(json: Json): unknown {
  */
 function plainFromY(value: unknown, inArray = false): unknown {
   if (typeof value === "bigint" || (inArray && value === undefined)) return null;
-  const tree = toAnyTree(value);
-  const json = jsonOfTree(tree);
-  return json === undefined ? { $y: "any", value: tree } : escaped(json);
+  const json = jsonOf(value);
+  return json === undefined ? { $y: "any", value: toAnyTree(value) } : escaped(json);
 }
 
 /**

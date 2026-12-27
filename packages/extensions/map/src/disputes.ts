@@ -210,14 +210,15 @@ export class NamesOn {
     this.#cut = cut;
     this.#language = language;
     this.#byId = new Map(
-      [...(cut.layers.get("provinces") ?? []), ...(cut.layers.get("land") ?? [])].flatMap(
-        (item) =>
+      ["lakes", "provinces", "land"]
+        .flatMap((layer) => cut.layers.get(layer) ?? [])
+        .flatMap((item) =>
           item.id === undefined || item.kind !== "area" ? [] : [[item.id, item]],
-      ),
+        ),
     );
   }
 
-  /** The item of an area, a country or a province. */
+  /** The item of an area, a country, a province or a lake. */
   item(id: string): CutItem | undefined {
     return this.#byId.get(id);
   }

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-Galatsa-Player-exception-1.0
 
 // Where a name goes in an area: the middle of the largest circle that fits in
 // it (D. Garcia-Castellanos and U. Lombardo, "Poles of inaccessibility", 2007),
@@ -6,10 +6,10 @@
 // far.
 
 /** x and y of points one after the other; the last need not be the first again. */
-export type Ring = readonly number[];
+export type FlatRing = readonly number[];
 
 /** How far a place is inside the rings (negative outside), squared root and all. */
-function depth(rings: readonly Ring[], x: number, y: number): number {
+function depth(rings: readonly FlatRing[], x: number, y: number): number {
   let inside = false;
   let nearest = Infinity;
   for (const ring of rings) {
@@ -36,8 +36,8 @@ function depth(rings: readonly Ring[], x: number, y: number): number {
 }
 
 /** The place farthest inside the rings, and how far that is; null where there is none. */
-export function middleOf(
-  rings: readonly Ring[],
+export function deepestPoint(
+  rings: readonly FlatRing[],
 ): { readonly x: number; readonly y: number; readonly room: number } | null {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (const ring of rings)
@@ -47,10 +47,12 @@ export function middleOf(
       y0 = Math.min(y0, ring[i + 1]!);
       y1 = Math.max(y1, ring[i + 1]!);
     }
-  const side = Math.min(x1 - x0, y1 - y0);
-  if (!(side > 0)) return null;
+  const [short, long] = [Math.min(x1 - x0, y1 - y0), Math.max(x1 - x0, y1 - y0)];
+  if (!(short > 0) || !Number.isFinite(long)) return null;
+  // A strip a thousand times as long as it is wide is looked at in few squares too.
+  const side = Math.max(short, long / 64);
   // A hundredth of the area's shorter side is nearer than a name can be seen to be off.
-  const enough = side / 100;
+  const enough = Math.max(short / 100, long / 2000);
   let best = { x: 0, y: 0, room: 0 };
   let squares: { x: number; y: number; half: number; most: number }[] = [];
   const look = (x: number, y: number, half: number): void => {

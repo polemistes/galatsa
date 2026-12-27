@@ -28,6 +28,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
     "vitest": "catalog:"
   },
   "dependencies": {
@@ -35,6 +36,7 @@
     "@galatsa/extension-api": "workspace:*",
     "@galatsa/extension-basics": "workspace:*",
     "@galatsa/extension-select": "workspace:*",
+    "@galatsa/extension-text": "workspace:*",
     "@galatsa/i18n": "workspace:*",
     "yjs": "13.6.33"
   }

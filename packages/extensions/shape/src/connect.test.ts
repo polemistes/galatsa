@@ -32,6 +32,7 @@ import {
 } from "@galatsa/extension-api/editing";
 import { createTestServices } from "@galatsa/extension-api/testing";
 import { startSelectTool } from "@galatsa/extension-select";
+import { textExtension } from "@galatsa/extension-text";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
@@ -58,7 +59,7 @@ function setup(other?: Y.Doc) {
   if (other === undefined) initDocument(doc);
   const undo = createUndoManager(doc);
   const host = new EditorHost();
-  const problems = host.load([basicsExtension, shapeExtension]);
+  const problems = host.load([basicsExtension, textExtension, shapeExtension]);
   const services = createTestServices(doc, { mode: "advanced" });
   const env = (): CommandEnvironment => ({ doc, undo, services });
   const run = <R = unknown>(id: string, args?: unknown) =>

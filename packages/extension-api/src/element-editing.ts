@@ -18,6 +18,7 @@ import type {
 import type { ElementBox, ElementTypeView } from "./element-type.ts";
 import type { DrawContext, TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
+import type { ColorValue, Fill } from "./fill.ts";
 import type { ContributionId, ExtensionId, Label } from "./ids.ts";
 import type { ToolPointerEvent, ToolSession } from "./tool.ts";
 import type { DecodedService, EditorServices } from "./services.ts";
@@ -223,6 +224,14 @@ export interface ElementTypeEditing<M> {
    */
   readonly points?: ElementPoints<M>;
 
+  /**
+   * Since 2.10. For a type that may be what a frame shows (`fillsFrame`) and that
+   * areas are drawn on, as on a map (docs/adr/0084): how a new one looks, so that
+   * what is under it is seen through it and it can be told from those beside it.
+   * `box`, `area` and `others`, the areas that are there, are in the frame's space.
+   */
+  areaLook?(model: M, box: Rect, area: Rect, others: readonly AreaThere[]): AreaLook;
+
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
 
@@ -392,6 +401,24 @@ export interface PartMoving<M> {
   ): ElementData | null;
 }
 
+/** Since 2.10. How a new area looks on what it is drawn on (`ElementTypeEditing.areaLook`). */
+export interface AreaLook {
+  readonly fill: Fill;
+  readonly outline: ColorValue;
+  /** How wide the outline is, and how large a name in the area, in the frame's units. */
+  readonly outlineWidth: number;
+  readonly textSize: number;
+  readonly textColor: ColorValue;
+  /** The line round the letters, which parts them from what is under them. */
+  readonly textOutline: ColorValue;
+}
+
+/** Since 2.10. An area that lies beside a new one, or under it. */
+export interface AreaThere {
+  readonly box: Rect;
+  readonly fill: Fill | null;
+}
+
 /** Since 2.8. An element's box in some space: top-left corner of the unturned box, size, rotation. */
 export interface PlacedElement extends Rect {
   readonly rot: number;
@@ -416,6 +443,12 @@ export interface DrawnPoints {
    * to, and so follow (docs/adr/0063); null where they are free.
    */
   readonly fastenedTo?: readonly [first: ElementId | null, last: ElementId | null];
+  /**
+   * Since 2.10. Every run is closed: the element is one or more areas, with or
+   * without holes (docs/adr/0084). A map that cuts the world open where one lies
+   * then draws it in other runs than it was made with.
+   */
+  readonly isArea?: boolean;
 }
 
 /** Since 2.8. How the points of an element are read and moved. */
@@ -428,7 +461,8 @@ export interface ElementPoints<M> {
   at(model: M, place: PlacedElement, data: ElementData): DrawnPoints | null;
   /**
    * The element with its points elsewhere, in the same space: as many as `at`
-   * gave, in the same order. Null where it cannot be drawn so.
+   * gave, in the same order. Since 2.10, for an area (`DrawnPoints.isArea`), any
+   * number of closed runs of any length. Null where it cannot be drawn so.
    */
   moveTo(
     model: M,

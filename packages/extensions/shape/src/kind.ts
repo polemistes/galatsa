@@ -116,6 +116,11 @@ export interface ShapeGeometry {
   readonly strokeWidth: number;
   /** Values of the kind's parameters, by key, read and checked. */
   readonly params: Readonly<Record<string, ParamValue>>;
+  /**
+   * What cannot be told apart where it is drawn, a part of a device pixel: a coast of
+   * thousands of points need not be drawn through all of them. Absent: every point counts.
+   */
+  readonly least?: number;
 }
 
 /**
@@ -202,6 +207,12 @@ export interface ShapeKind {
    * open runs only): whether this one has. Default: it has.
    */
   fills?(params: Readonly<Record<string, ParamValue>>): boolean;
+  /**
+   * For a kind whose outline may have thousands of points: whether this one has. Its
+   * line then has no round corners where it is too thin for them to be seen, which
+   * takes a browser far longer.
+   */
+  isDetailed?(params: Readonly<Record<string, ParamValue>>): boolean;
   /**
    * Style a new shape of this kind gets instead of the common defaults
    * (DEFAULT_STYLE), as a speech bubble's rounded corners. Lengths
