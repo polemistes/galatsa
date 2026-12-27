@@ -14,7 +14,7 @@ import {
 import { FILE_TOOL, MAP_COMMANDS } from "../commands.ts";
 import { signalOf } from "../derive.ts";
 import { mapLabel } from "../view.ts";
-import { FileChooser, askAbout, isKept, keepFile } from "./choice.ts";
+import { FileChooser, askAbout, dropFile, isKept, keepFile } from "./choice.ts";
 import { openFile } from "./client.ts";
 import { FileError } from "./json.ts";
 
@@ -72,6 +72,8 @@ export const mapFileImporter: ImporterDefinition = {
       const file = await openFile(source.blob(), progress, signal);
       throwIfCancelled(cancellation);
       const id = keepFile({ file, name, at: at ?? null });
+      // Stopped while the next file is read, nobody asks about this one.
+      cancellation.onCancel(() => dropFile(id));
       return {
         fragment: NOTHING,
         notices: [],
@@ -144,7 +146,7 @@ export const fileTool: ToolDefinition = {
       keyDown({ key }) {
         if (key === "Escape") chooser.cancel();
         else if (key !== "Enter") return false;
-        else chooser.insert();
+        else void chooser.insert();
         return true;
       },
       ownsPress: () => true,

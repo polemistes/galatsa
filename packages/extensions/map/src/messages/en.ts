@@ -251,7 +251,7 @@ export default {
     "{count, plural, one {Also # territory that is others in the file put together} other {Also # territories that are others in the file put together}}",
   "file.many":
     "It is more than the {most} elements that can be inserted at a time. Choose a year, only what the map shows, or the largest.",
-  "file.largest": "Only the {most} largest",
+  "file.largest": "Only {most} of them, the largest first",
   "file.which": "Choose which",
   "file.which.all": "All",
   "file.which.none": "None",
@@ -260,6 +260,7 @@ export default {
   "file.credit.placeholder": "Who made the file?",
   "file.credit.about":
     "Written at the bottom of the map. Many map files are free to use as long as the source is given. You are responsible for keeping to the terms.",
+  "file.busy": "Another file is being read. Try again when it is done.",
   "file.failed": "The rest of the file could not be read. Insert it again.",
   "file.cut":
     "“{name}” ends in the middle of something. What came before has been inserted.",
@@ -269,7 +270,7 @@ export default {
   "file.undrawn":
     "{count, plural, one {# shape covers more than half of the Earth, or has no size, and was left out.} other {# shapes cover more than half of the Earth, or have no size, and were left out.}}",
   "file.left":
-    "{count, plural, one {# of the smallest was left out.} other {# of the smallest were left out.}}",
+    "{count, plural, one {# thing did not come, since there were too many.} other {# things did not come, since there were too many.}}",
   "file.simpler":
     "The outlines have a little less detail than the file, so that the map does not become slow.",
   "file.problem.not-map":

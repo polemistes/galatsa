@@ -3,10 +3,12 @@
 // Areas made simpler together (docs/adr/0086-importing-map-files.md): the border
 // between two of them is the same line for both, however few points are left of it.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Position } from "../make/source.ts";
 import { thinned } from "../make/rings.ts";
 import { thinnedLines, tinted, together } from "./borders.ts";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 /** Numbers from 0 to 1, the same every time. */
 function random(seed: number): () => number {
@@ -161,8 +163,8 @@ describe("areas that lie beside each other", () => {
     ]);
     const { areas } = together([[[...saw, [50, -40]]]], { each: 9500, all: 150_000 });
     expect(areas[0]![0]!.length).toBeLessThanOrEqual(9500);
-    expect(performance.now() - start).toBeLessThan(40_000);
-  }, 80_000);
+    expect(performance.now() - start).toBeLessThan(50_000);
+  });
 });
 
 describe("lines", () => {

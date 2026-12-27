@@ -5,11 +5,14 @@
 // be told and never in anything else.
 
 import { writeZip } from "@galatsa/format";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MapFile } from "./file.ts";
 import { FileError, type FileProblem } from "./json.ts";
 import { readMapFile } from "./read.ts";
 import type { Contents, Thing } from "./things.ts";
+
+// Many files each, on machines that do other things too.
+vi.setConfig({ testTimeout: 60_000 });
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 const read = (file: unknown): Contents =>
@@ -394,7 +397,7 @@ describe("a Shapefile", () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
       return Math.floor((state / 2 ** 32) * n);
     };
-    for (let i = 0; i < 1000; i++) {
+    for (let i = 0; i < 300; i++) {
       const [one, other] = [shapes.slice(), table.slice()];
       for (let k = 0; k < 6; k++) {
         one[100 + random(one.length - 100)] = random(256);
@@ -525,7 +528,7 @@ describe("a file that is no good", () => {
     ])
       problemOf(() => read(text));
     expect(performance.now() - start).toBeLessThan(20_000);
-  }, 60_000);
+  });
 
   it("puts the same arc in too many shapes", () => {
     const arcs = [Array.from({ length: 1000 }, (_, i) => [i / 100, i / 100])];

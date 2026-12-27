@@ -4,12 +4,14 @@
 // (docs/adr/0086-importing-map-files.md): years, names, what a map shows, areas that are
 // others put together, and no more than there can be.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MapWindow } from "../model.ts";
 import { creditOf, yearInName, yearOf } from "./facts.ts";
 import { around, MapFile, type FileChoice } from "./file.ts";
 import { MOST } from "./file-limits.ts";
 import { FileError } from "./json.ts";
+
+vi.setConfig({ testTimeout: 60_000 });
 
 type Properties = Record<string, unknown>;
 const box = (west: number, south: number, east: number, north: number) => [

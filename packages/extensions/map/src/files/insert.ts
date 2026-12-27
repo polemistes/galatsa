@@ -40,7 +40,7 @@ import {
   type PinnedPoint,
 } from "../pin.ts";
 import { placesOn } from "../place-commands.ts";
-import type { SetLayerArgs } from "../style.ts";
+import { mapsIn, type SetLayerArgs } from "../style.ts";
 import { mapLabel } from "../view.ts";
 import type { MadeOfFile } from "./file.ts";
 
@@ -195,11 +195,7 @@ export const insertFile = defineCommand<unknown, ElementId[]>({
     const map = mapIn(elementsNow(ctx), frame)!;
     const plane = planeOf(map);
     if (plane === null) throw new Error("A map this version cannot put anything on");
-    if (how.hidesCountries)
-      for (const layer of ["borders", "countryNames"] as const) {
-        const off: SetLayerArgs = { ids: [map.id], layer, values: { on: false } };
-        ctx.run(MAP_COMMANDS.setLayer, off);
-      }
+    if (how.hidesCountries) hideCountries(ctx, map.id);
     const model = modelOf(ctx, map.id);
     const unit = lineUnit(map.box);
     const shapes = areas.flatMap(({ name, rings, tint }): NewTypedElement[] => {
@@ -250,6 +246,16 @@ export const insertFile = defineCommand<unknown, ElementId[]>({
     return made;
   },
 });
+
+/** Turns off the map's own borders and names of countries. */
+function hideCountries(ctx: CommandContext, map: ElementId): void {
+  // Not where the map's looks cannot be changed (it is locked): the areas are there all the same.
+  if (mapsIn(ctx, [map]) === undefined) return;
+  for (const layer of ["borders", "countryNames"] as const) {
+    const args: SetLayerArgs = { ids: [map], layer, values: { on: false } };
+    ctx.run(MAP_COMMANDS.setLayer, args);
+  }
+}
 
 /** The source of the file at the bottom of the map, where it stays whatever the map shows. */
 function writeCredit(

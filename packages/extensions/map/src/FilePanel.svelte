@@ -70,8 +70,8 @@
     text.trim() === "" ? NaN : Number(text.trim().replace("−", "-"));
   const isYear = $derived(written === null || yearIn(written) === now?.year);
 
-  function insert(): void {
-    if (chooser?.insert() === true) focusCanvas();
+  async function insert(): Promise<void> {
+    if ((await chooser?.insert()) === true) focusCanvas();
   }
 
   function cancel(): void {
@@ -90,7 +90,7 @@
       event.target.type !== "checkbox"
     ) {
       event.preventDefault();
-      if (isYear) insert();
+      if (isYear) void insert();
     }
   }
 </script>

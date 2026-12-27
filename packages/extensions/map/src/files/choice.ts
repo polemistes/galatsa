@@ -46,6 +46,11 @@ export function keepFile(file: ReadFile): number {
   read.set(++last, file);
   return last;
 }
+/** Closes one that nobody came for. */
+export function dropFile(id: number): void {
+  read.get(id)?.file.close();
+  read.delete(id);
+}
 export const isKept = (id: unknown): id is number => read.has(id as number);
 
 interface Room {
@@ -143,6 +148,8 @@ export class FileChooser {
   readonly #read: ReadFile;
   #state: FileState;
   #asked = 0;
+  /** Until what is chosen now has been counted. */
+  #counting: Promise<void> = Promise.resolve();
   /** What the user said of taking only what the map shows; null: nothing. */
   #wantsSeen: boolean | null = null;
   /** The map it goes on when it can be seen there; the user can choose another. */
@@ -265,6 +272,14 @@ export class FileChooser {
     );
   }
 
+  /** The map it goes on is the one that is selected. */
+  #showTarget(): void {
+    const { target } = this.#state;
+    const { selection } = this.#env.services;
+    const [now = null, ...more] = selection.get();
+    if (now !== target || more.length > 0) selection.set(target === null ? [] : [target]);
+  }
+
   /** The map under a click is the one. */
   pick(event: ToolPointerEvent): void {
     const hit = this.#env.services.scene.elementAt(event.world, 0, { locked: true });
@@ -297,7 +312,8 @@ export class FileChooser {
         hidesCountries: years !== null || yearInName(this.#read.name) !== null,
         credit: facts.credit,
       });
-      await this.#count();
+      this.#count();
+      await this.#counting;
     } catch {
       if (!this.#isDone) this.#set({ hasFailed: true });
     }
@@ -322,7 +338,12 @@ export class FileChooser {
     };
   }
 
-  async #count(): Promise<void> {
+  /** Counts anew, after any change of what is chosen. */
+  #count(): void {
+    this.#counting = this.#countNow();
+  }
+
+  async #countNow(): Promise<void> {
     const asked = ++this.#asked;
     const { file } = this.#read;
     const target = this.#isTargetChosen ? this.#state.target : this.#meant;
@@ -345,6 +366,7 @@ export class FileChooser {
         isBeside,
         isSeenOnly: seen !== null && (this.#wantsSeen ?? isMostlyOutside),
       });
+      this.#showTarget();
     } catch {
       if (!this.#isDone && asked === this.#asked) this.#set({ hasFailed: true });
     }
@@ -353,19 +375,20 @@ export class FileChooser {
   setYear(year: number): void {
     if (year === this.#state.year) return;
     this.#set({ year });
-    void this.#count();
+    this.#count();
   }
 
   setField(field: string | null): void {
     this.#set({ field });
-    void this.#count();
+    this.#count();
   }
 
   setTarget(target: ElementId | null): void {
     this.#isTargetChosen = true;
     if (target === this.#state.target) return;
     this.#set({ target, seen: null });
-    void this.#count();
+    this.#showTarget();
+    this.#count();
   }
 
   setSeenOnly(isSeenOnly: boolean): void {
@@ -375,7 +398,7 @@ export class FileChooser {
 
   setWholes(takesWholes: boolean): void {
     this.#set({ takesWholes });
-    void this.#count();
+    this.#count();
   }
 
   /** Takes a thing out, or in again; or all that are listed. */
@@ -385,7 +408,7 @@ export class FileChooser {
       if (isTaken) without.delete(id);
       else without.add(id);
     this.#set({ without });
-    void this.#count();
+    this.#count();
   }
 
   choose(change: Partial<Chosen>): void {
@@ -421,8 +444,11 @@ export class FileChooser {
     return newRect(this.#session, { parent, ...pointIn(services.scene, event, parent) });
   }
 
-  /** Makes what is chosen, and puts it on the map as one undo step. */
-  insert(): boolean {
+  /** Makes what is chosen, and puts it on the map as one undo step. False: it cannot be, or not yet. */
+  async insert(): Promise<boolean> {
+    // The year may have been written a moment ago: how much there is for it is not known yet.
+    for (let last: unknown = null; last !== this.#counting;)
+      await (last = this.#counting);
     if (!this.canInsert || this.#isDone) return false;
     const { file, name } = this.#read;
     const targets = this.#maps();
@@ -431,7 +457,7 @@ export class FileChooser {
       this.#isTargetChosen = false;
       this.#meant = null;
       this.#set({ targets });
-      void this.#count();
+      this.#count();
       return false;
     }
     const { target, isSeenOnly, writesNames, hidesCountries, credit, facts } =
@@ -465,8 +491,9 @@ export class FileChooser {
             hidesCountries,
             credit,
           };
+          const count = made.areas.length + made.lines.length + made.places.length;
           return {
-            command: MAP_COMMANDS.insertFile,
+            command: count === 0 ? null : MAP_COMMANDS.insertFile,
             args,
             notices: noticesOf(made, facts!, name, width ?? made.look.width),
           };
@@ -478,7 +505,10 @@ export class FileChooser {
         }
       },
     });
-    if (!isStarted) return false;
+    if (!isStarted) {
+      this.#env.services.notices.show(mapLabel("file.busy"));
+      return false;
+    }
     // The work has the file now, and closes it.
     this.#isDone = true;
     this.#leave();

@@ -247,7 +247,7 @@ export default {
     "{count, plural, one {Ta med # område som er satt sammen av andre i fila} other {Ta med # områder som er satt sammen av andre i fila}}",
   "file.many":
     "Det er mer enn de {most} elementene som kan settes inn på én gang. Velg et år, bare det kartet viser, eller de største.",
-  "file.largest": "Bare de {most} største",
+  "file.largest": "Bare {most} av dem, de største først",
   "file.which": "Velg hvilke",
   "file.which.all": "Alle",
   "file.which.none": "Ingen",
@@ -256,6 +256,7 @@ export default {
   "file.credit.placeholder": "Hvem har laget fila?",
   "file.credit.about":
     "Skrives nederst på kartet. Mange kartfiler er fri til bruk så lenge kilden er nevnt. Du har ansvaret for at vilkårene er fulgt.",
+  "file.busy": "En annen fil leses. Prøv igjen når den er ferdig.",
   "file.failed": "Fila kunne ikke leses videre. Sett den inn på nytt.",
   "file.cut": "«{name}» slutter midt i noe. Det som kom før, er satt inn.",
   "file.layer": "«{name}» har flere kart i seg. Bare «{layer}» er satt inn.",
@@ -264,7 +265,7 @@ export default {
   "file.undrawn":
     "{count, plural, one {# form dekker mer enn halve jorda eller har ingen utstrekning, og ble ikke med.} other {# former dekker mer enn halve jorda eller har ingen utstrekning, og ble ikke med.}}",
   "file.left":
-    "{count, plural, one {# av de minste ble ikke med.} other {# av de minste ble ikke med.}}",
+    "{count, plural, one {# ting ble ikke med, siden det var for mange.} other {# ting ble ikke med, siden det var for mange.}}",
   "file.simpler":
     "Omrissene har litt færre detaljer enn fila, slik at kartet ikke blir tregt.",
   "file.problem.not-map":

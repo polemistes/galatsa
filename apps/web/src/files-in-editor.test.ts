@@ -36,12 +36,19 @@ import {
 vi.setConfig({ testTimeout: 60_000 });
 /** The files that are open, by their names. */
 let opened: string[] = [];
+/** One that is read until it is stopped. */
+let endless = "";
 beforeEach(() => {
   equipForTests();
   opened = [];
+  endless = "";
   // The reader itself, without a worker round it.
   openFilesWith(async (blob, progress, signal) => {
     const name = (blob as File).name;
+    if (name === endless)
+      await new Promise((_, reject) =>
+        signal.addEventListener("abort", () => reject(new Error("Stopped"))),
+      );
     const file = new MapFile(new Uint8Array(await blob.arrayBuffer()), progress);
     const isOpen = (): void => {
       if (signal.aborted || !opened.includes(name)) throw new Error("Closed");
@@ -157,7 +164,7 @@ describe("a map file that is dropped on a map", () => {
     await vi.waitFor(() => expect(chooser.counted?.areas).toBe(2));
     // The one that is far away is not on the map.
     expect([chooser.state.isSeenOnly, chooser.state.all!.areas]).toEqual([true, 3]);
-    expect(chooser.insert()).toBe(true);
+    expect(await chooser.insert()).toBe(true);
     await inserted(editor);
     expect(editor.undo.undoStack).toHaveLength(steps + 1);
     expect(opened).toEqual([]);
@@ -197,7 +204,7 @@ describe("a map file that is dropped on a map", () => {
     const editor = open();
     const { frame, map } = insert(editor);
     await editor.importFiles([fileOf()], { x: 400, y: 300 });
-    (await asked(editor)).insert();
+    await (await asked(editor)).insert();
     await inserted(editor);
     const pins = (): unknown[] =>
       alive(editor, frame).map((id) => elementsNow(editor).ext(id, PIN_SLOT));
@@ -221,7 +228,7 @@ describe("a map file that is dropped on a map", () => {
     const chooser = await asked(editor);
     chooser.setYear(1914);
     await vi.waitFor(() => expect(chooser.counted?.areas).toBe(2));
-    chooser.insert();
+    await chooser.insert();
     await inserted(editor);
     run(other, MAP_COMMANDS.insertPlace, { x: 9, y: 9, parent: frame, name: "Mine" });
     syncDocs(editor.doc, other.doc);
@@ -237,7 +244,7 @@ describe("a map file that is dropped on a map", () => {
     const chooser = await asked(editor);
     expect(chooser.state.credit).toBe("The makers");
     chooser.choose({ credit: " The makers, 2026 ", writesNames: false });
-    chooser.insert();
+    await chooser.insert();
     await inserted(editor);
     const credit = alive(editor, frame).at(-1)!;
     expect(editor.live.get(credit)!.type).toBe("galatsa.text/text");
@@ -265,14 +272,17 @@ describe("a map file that is dropped on a map", () => {
       second.frame,
     ]);
     expect(chooser.state.target).toBe(first.frame);
+    // It is seen which one it is.
+    expect(editor.selection).toEqual([first.frame]);
     editor.pointerDown(press(500, 100));
     editor.pointerUp(press(500, 100));
     expect(chooser.state.target).toBe(second.frame);
+    expect(editor.selection).toEqual([second.frame]);
     editor.pointerDown(press(100, 500));
     editor.pointerUp(press(100, 500));
     expect(chooser.state.target).toBe(second.frame);
     await vi.waitFor(() => expect(chooser.counted).not.toBeNull());
-    chooser.insert();
+    await chooser.insert();
     await inserted(editor);
     expect(alive(editor, first.frame)).toHaveLength(1);
     expect(alive(editor, second.frame).length).toBeGreaterThan(1);
@@ -289,7 +299,7 @@ describe("a map file without a map for it", () => {
     const chooser = await asked(editor);
     expect([chooser.state.target, chooser.state.targets]).toEqual([null, []]);
     expect(editor.undo.undoStack).toHaveLength(0);
-    chooser.insert();
+    await chooser.insert();
     await inserted(editor);
     expect(editor.undo.undoStack).toHaveLength(1);
     const [frame] = alive(editor, null);
@@ -325,7 +335,7 @@ describe("a map file without a map for it", () => {
     await vi.waitFor(() => expect(chooser.state.seen).not.toBeNull());
     expect(chooser.state).toMatchObject({ target: frame, isBeside: true });
     expect(chooser.state.isSeenOnly).toBe(false);
-    chooser.insert();
+    await chooser.insert();
     await inserted(editor);
     expect(alive(editor, null)).toEqual([frame]);
     check(editor, frame);
@@ -353,10 +363,10 @@ describe("a map file without a map for it", () => {
     }
     // The map is deleted meanwhile: the user is asked about a new one, and nothing is lost.
     run(editor, "galatsa.basics/delete", { ids: [frame] });
-    expect(chooser.insert()).toBe(false);
+    expect(await chooser.insert()).toBe(false);
     await vi.waitFor(() => expect(chooser.state).toMatchObject({ target: null, targets: [] })); // prettier-ignore
     await vi.waitFor(() => expect(chooser.canInsert).toBe(true));
-    expect(chooser.insert()).toBe(true);
+    expect(await chooser.insert()).toBe(true);
     await inserted(editor);
     expect(alive(editor, null)).toHaveLength(1);
   });
@@ -410,12 +420,19 @@ describe("a map file that is given up, or no good", () => {
     await microtasks();
     const second = await asked(editor);
     expect(second.state.name).toBe("b.geojson");
-    second.insert();
+    await second.insert();
     await inserted(editor);
     expect([opened, fileChooserOf(editor.doc)]).toEqual([[], null]);
     await editor.importFiles(two, { x: 400, y: 300 });
     await asked(editor);
     editor.tools.select("galatsa.select/select");
+    expect([opened, fileChooserOf(editor.doc)]).toEqual([[], null]);
+    // Stopped while the second is read, the first is closed too.
+    endless = "b.geojson";
+    const reading = editor.importFiles(two, { x: 400, y: 300 });
+    await vi.waitFor(() => expect(opened).toContain("a.geojson"));
+    editor.cancelImport();
+    expect(await reading).toBe(false);
     expect([opened, fileChooserOf(editor.doc)]).toEqual([[], null]);
   });
 
@@ -454,7 +471,7 @@ describe("a map file that is given up, or no good", () => {
         feature("Point", [0, 100], {}),
       ]),
     ]);
-    (await asked(editor)).insert();
+    await (await asked(editor)).insert();
     await inserted(editor);
     const report = editor.importReport!.map(({ message, values }) => [
       message.split(":")[1],
