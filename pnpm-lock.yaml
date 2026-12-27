@@ -717,9 +717,15 @@ importers:
       '@galatsa/extension-shape':
         specifier: workspace:*
         version: link:../shape
+      '@galatsa/extension-svg':
+        specifier: workspace:*
+        version: link:../svg
       '@galatsa/extension-text':
         specifier: workspace:*
         version: link:../text
+      '@galatsa/format':
+        specifier: workspace:*
+        version: link:../../format
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n
