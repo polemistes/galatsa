@@ -13,6 +13,7 @@
 // with is not found, never read as if it were.
 
 import { createHash } from "node:crypto";
+import { COPERNICUS, HEIGHT_MAKERS, HEIGHT_MAKERS_PAGE } from "./height-makers.ts";
 import { MAP_DATA_SOURCES } from "./sources.ts";
 
 /** The name of a file of data/ ("forest-10m/01.gmd") with this content. */
@@ -46,4 +47,19 @@ under the program's own licence, GPL-3.0-or-later.
 ${MAP_DATA_SOURCES.map(
   ({ name, version, credit, license, address, licenseAddress }) =>
     `${name} (${version})\n  ${credit}\n  ${address}\n  Terms: ${license}, ${licenseAddress}\n`,
-).join("\n")}`;
+).join("\n")}
+Finer heights
+-------------
+
+These are not in Galatsa. It fetches them from Mapterhorn (https://mapterhorn.com/) for a
+map when the user asks for it, and the map then names those it has them from. All of them,
+with their licences: https://${HEIGHT_MAKERS_PAGE}
+
+${COPERNICUS.name}
+  ${COPERNICUS.credit}
+  ${COPERNICUS.liability}
+  Terms: ${COPERNICUS.license}, ${COPERNICUS.licenseAddress}
+
+${[...new Map(HEIGHT_MAKERS.flatMap(({ credits }) => credits))]
+  .map(([credit, license]) => `${credit} (${license})\n`)
+  .join("")}`;

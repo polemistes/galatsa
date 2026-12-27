@@ -169,6 +169,10 @@ export default {
   "settings.maps.network":
     "Not all of it came, since the network did not answer. Galatsa goes on when it is back.",
   "settings.maps.room": "Not all of it came, since the browser has no room for more.",
+  "settings.fetched": "Fetched from {name}",
+  "settings.fetched.detail":
+    "{size} MB fetched for maps are on this machine, so that they need not be downloaded again when you change the maps. The maps in your presentations stay as they are if you remove it.",
+  "settings.fetched.remove": "Remove",
   "about.heading": "About Galatsa",
   "about.version": "Version {version}.",
   "about.license": "Galatsa is free software under GPL-3.0-or-later. Its source is here:",

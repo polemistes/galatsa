@@ -166,6 +166,10 @@ export default {
   "settings.maps.network":
     "Alle kom ikke med, for nettet svarte ikke. Galatsa fortsetter når det er tilbake.",
   "settings.maps.room": "Alle kom ikke med, for nettleseren har ikke plass til mer.",
+  "settings.fetched": "Hentet fra {name}",
+  "settings.fetched.detail":
+    "{size} MB som er hentet til kart, ligger på denne maskina, så det ikke må lastes ned igjen når du endrer kartene. Kartene i presentasjonene dine blir som de er om du fjerner det.",
+  "settings.fetched.remove": "Fjern",
   "about.heading": "Om Galatsa",
   "about.version": "Versjon {version}.",
   "about.license":

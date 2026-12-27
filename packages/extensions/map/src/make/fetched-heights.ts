@@ -25,8 +25,8 @@ const PIXELS_PER_CELL = 1.5;
 const OWN_CELL = 1 / 60;
 /** Fetched heights are worth it when their cells are this much smaller than those. */
 const WORTH = 1.5;
-/** How large a tile of heights is, more or less: 28 kB of flat land, 160 of mountains. */
-const TILE_BYTES = 100_000;
+/** How large a tile of heights is, more or less: 30 kB of flat land, 75 to 160 of mountains. */
+const TILE_BYTES = 120_000;
 const DEGREES = 180 / Math.PI;
 const EARTH_KM = 6371;
 

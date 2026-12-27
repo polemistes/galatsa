@@ -20,6 +20,7 @@ import { TERRAIN, showsTerrain, signalOf } from "./derive.ts";
 import { newViewId } from "./fit.ts";
 import type { TerrainRequest } from "./make/relief.ts";
 import { isHeightsFrom, type HeightsFrom, type MapModel } from "./model.ts";
+import { KeptTiles } from "./tiles/kept.ts";
 import { MAPTERHORN } from "./tiles/service.ts";
 import { mapLabel } from "./view.ts";
 import { mapMaker } from "./workshop.ts";
@@ -141,5 +142,13 @@ const useHeights = defineCommand<unknown, void>({
     updateElementData(ctx, id, { heightsFrom: heightsFrom as unknown as Json } as never);
   },
 });
+
+/** The heights that have been fetched and are kept on this machine, for the settings. */
+export const fetchedHeights = {
+  name: MAPTERHORN.name,
+  size: (): Promise<number> => new KeptTiles(MAPTERHORN).size(),
+  // By the maker of maps, which has some of them in memory as well.
+  remove: (): Promise<void> => mapMaker().forgetHeights(),
+};
 
 export const heightCommands = [fetchFiner, useHeights];

@@ -26,6 +26,12 @@ export {
   type SearchOptions,
   searchNames,
 } from "./names.ts";
+export {
+  COPERNICUS,
+  HEIGHT_MAKERS,
+  HEIGHT_MAKERS_PAGE,
+  type HeightMaker,
+} from "./height-makers.ts";
 export { MAP_DATA_SOURCES, type MapDataSource } from "./sources.ts";
 export {
   DEFAULT_RECOGNITION,

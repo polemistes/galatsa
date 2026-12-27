@@ -84,6 +84,7 @@ export type {
 export type { InsertAreaArgs } from "./areas-make.ts";
 export { cutLanguages } from "./derive.ts";
 export { mapDataIsInstalled } from "./coarser.ts";
+export { fetchedHeights } from "./fine-heights.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
 export { PIN_SLOT } from "./pin.ts";

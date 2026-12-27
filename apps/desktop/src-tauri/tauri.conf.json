@@ -21,7 +21,7 @@
         "font-src": "'self' blob: data:",
         "media-src": "'self' blob: data: http://127.0.0.1:*",
         "worker-src": "'self' blob:",
-        "connect-src": "'self' ipc: http://ipc.localhost blob: data:"
+        "connect-src": "'self' ipc: http://ipc.localhost blob: data: https://tiles.mapterhorn.com"
       }
     }
   },
