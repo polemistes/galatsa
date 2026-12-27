@@ -354,20 +354,24 @@ export function penHandler(
     // Two points are no area.
     const isNothing =
       closes && drawn.length < 3 && !drawn.some((p) => p.in !== undefined);
-    const { points, fast = {} } = course
+    const { points, fast } = course
       ? fastened(all, through(drawn))
-      : { points: drawn };
+      : { points: drawn, fast: undefined };
     const shape = isNothing ? undefined : penShape(points, isClosed, parent, kind.kind);
     const isArea = isClosed && look !== null;
     reset();
     lines.close();
-    if (shape !== undefined)
-      session.run(insertCommand, {
-        ...shape,
-        params: { ...shape.params, ...fast },
-        style: isArea ? look! : style,
-        ...(isArea ? { area: true } : {}),
-      } satisfies InsertShapeArgs);
+    if (shape !== undefined) {
+      const insert = (params: InsertShapeArgs["params"]): boolean =>
+        session.run(insertCommand, {
+          ...shape,
+          params: { ...shape.params, ...params },
+          style: isArea ? look! : style,
+          ...(isArea ? { area: true } : {}),
+        } satisfies InsertShapeArgs).ok;
+      // What an end was put on may be gone by now, by another user: then without it.
+      if (!insert(fast) && fast !== undefined) insert({});
+    }
     session.done();
   };
 

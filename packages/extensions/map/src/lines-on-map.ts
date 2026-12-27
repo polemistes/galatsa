@@ -62,7 +62,8 @@ function linesOf(model: MapModel, aspect: number): LinesRequest {
     return on ? zoomOf(view.width) + (theme.ranks[layer] ?? 0) + rank : null;
   };
   return {
-    box: boundsOf(view, aspect, 12),
+    // The same as for the map's own data: so the files are those that are there already.
+    box: boundsOf(view, aspect),
     recognition: model.recognition,
     disputed: [...model.disputed],
     // Without lines, countries of a colour each have a border that is seen as well.

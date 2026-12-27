@@ -14,6 +14,7 @@ import {
 import {
   addElement,
   createUndoManager,
+  deleteElements,
   initDocument,
   setExt,
   toSnapshot,
@@ -452,6 +453,15 @@ describe("lines and fronts on lines", () => {
       { x: 1320, y: 220 },
     ]);
     expect(t.undo.undoStack).toHaveLength(1);
+    // Another user removes one of them meanwhile: the front is made all the same.
+    const again = t.tool(FRONT);
+    click(again, 40, -280);
+    click(again, 180, -200);
+    deleteElements(t.doc, [boxes[0]!]);
+    again.keyDown!(key("Enter"));
+    const free = t.made();
+    expect(free.params).toMatchObject({ fromEl: null, toEl: null });
+    expect(free.points).toHaveLength(2);
   });
 
   it("follows a line smoothly", () => {
