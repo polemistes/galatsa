@@ -22,7 +22,7 @@ import {
   TERRAIN_COLOURS,
   insertMap,
 } from "./map-support.ts";
-import { differingShare } from "./picture-support.ts";
+import { differingShare, nearestTo } from "./picture-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -577,6 +577,7 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
     const [, letters, ...none] = tagsOf(words);
     expect(letters).toContain(`fill="${colour}"`);
     expect(none).toEqual([]);
+    expect(await nearestTo(page, png, colour)).toBeLessThan(40);
   }
   // The map is paths in its own colours, thinned to the size of the picture.
   for (const { colour } of [MAP_COLOURS.sea, TERRAIN_COLOURS.plain])

@@ -113,7 +113,8 @@ export async function insertMap(page: Page, map: TestMap): Promise<string> {
           makeBands(request: object, heights: unknown): Promise<Uint8Array<ArrayBuffer>>;
         };
         const heights = testHeights(1 / 60);
-        const { bytes: png, ...size } = await makeRelief(request, heights);
+        const { bytes: png, width, height } = await makeRelief(request, heights);
+        const size = { width, height };
         made["relief"] = await put(png, "application/vnd.galatsa.map-relief+png", size);
         made["heights"] = await put(await makeBands(request, heights), CUT);
       }

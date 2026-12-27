@@ -76,3 +76,33 @@ export async function differingShare(
     ] as const,
   );
 }
+
+/** How near the nearest pixel of a picture is to a colour ("#rrggbb"): the largest difference in red, green and blue. */
+export async function nearestTo(
+  page: Page,
+  bytes: Buffer,
+  colour: string,
+): Promise<number> {
+  return page.evaluate(
+    async ([base64, wanted]) => {
+      const packed = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([packed]));
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      ctx.drawImage(image, 0, 0);
+      const { data } = ctx.getImageData(0, 0, image.width, image.height);
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(wanted.slice(i, i + 2), 16));
+      let nearest = 255;
+      for (let i = 0; i < data.length; i += 4)
+        nearest = Math.min(
+          nearest,
+          Math.max(
+            Math.abs(data[i]! - r!),
+            Math.abs(data[i + 1]! - g!),
+            Math.abs(data[i + 2]! - b!),
+          ),
+        );
+      return nearest;
+    },
+    [bytes.toString("base64"), colour] as const,
+  );
+}
