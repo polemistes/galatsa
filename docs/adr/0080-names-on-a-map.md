@@ -66,7 +66,7 @@ Names come in few sizes, and one with a line is not stretched to the width of it
 
 A name is a part of the map as a country is (`PartPicking`): `name/c:NOR` beside `c:NOR`. A click on the map that is selected takes the name before the land under it; the tool that colours countries does not see the names. New in the interface is that a part can be moved (`PartPicking.move`): a drag of one that is picked, and the arrow keys, move the names; a drag of anything else moves the map as before. Delete hides names, and takes the colours from areas.
 
-"Make a place of its own" of a town comes with places ([0071](0071-map-data-and-the-map-element.md)): `names/<id>/hide` takes the town's symbol away with its name, so that the place can stand there instead.
+"Make it a place of its own" for a town is in [0082](0082-places-and-pins.md): `names/<id>/hide` takes the town's symbol away with its name, so that the place can stand there instead.
 
 ### The panel
 

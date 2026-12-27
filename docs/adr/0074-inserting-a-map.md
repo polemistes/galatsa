@@ -25,9 +25,9 @@ The map says that it fills its frame (`ElementTypeEditing.fillsFrame`, `FrameFil
 - the background dialog does not list it;
 - the selection tool's preview gives it all of the frame while a side is dragged (`fillPreview`).
 
-**After every command** (`AfterCommand`), a map whose frame has another size than it has gets all of the frame (`fillFrame`). A corner handle scales both, so there is nothing to do: the same map, larger. For any other change, a side handle, a number in the panel, another extension's command, the projection stays and the view becomes the part of its plane that the frame now covers (`viewFilling`): everything in view keeps its place to the last decimal, and there is more or less of the world at the sides. What lies on the map is not touched, since the frame's own resize keeps it where it is on the canvas ([0014](0014-stacking-and-frames.md)). Where the frame was removed and its content kept, the mark as a background is taken off: the map is an element like others.
+**After every command** (`AfterCommand`), a map whose frame has another size than it has gets all of the frame (`fillFrame`). A corner handle scales both, so there is nothing to do: the same map, larger. For any other change, a side handle, a number in the panel, another extension's command, the projection stays and the view becomes the part of its plane that the frame now covers (`viewFilling`): everything in view keeps its place to the last decimal, and there is more or less of the world at the sides. What lies on the map stays where it is on the canvas, since the frame's own resize keeps it there ([0014](0014-stacking-and-frames.md)). Where the frame was removed and its content kept, the mark as a background is taken off: the map is an element like others.
 
-`AfterCommand` now also gets the elements whose data or `ext` a command changed (`edited`), apart from those it moved. The map needs only that it is called; places on the map will need to know.
+`AfterCommand` now also gets the elements whose data or `ext` a command changed (`edited`), apart from those it moved. The map needs only that it is called; what lies on the map is moved from this ([0082](0082-places-and-pins.md)).
 
 ### Assets made from an element's data
 
@@ -119,7 +119,6 @@ The drafts are slower than the 4 to 5 ms 0071 measured with throwaway code that 
 - The data of every view that was stopped at and written stays in the browser's store until the presentation is deleted there, as image files that are taken out do. It is not in the file.
 - Drafts drawn while the world is moved have no towns, roads or names; the finer ones, once it stands still, have ([0080](0080-names-on-a-map.md)).
 - A file saved while a map was being made, and opened in a player and not in the editor, shows what there was: the map as it was before, or sea.
-- What stands on the map keeps its place in the frame when the view is chosen anew; following the world comes with the next packages.
 - The iPad's keyboard is not opened when the panel opens; the user taps the field.
 
 ## Alternatives considered

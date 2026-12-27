@@ -283,7 +283,9 @@ for (const [language, words] of Object.entries(WORDS))
     const under = { x: slag.on.x, y: slag.on.y + symbol / 2 + letters };
     await drag(under, { x: under.x, y: slag.on.y + 2 * (under.y - slag.on.y) });
     const larger = (await places(page))["Slaget"]!;
-    expect(larger.w / slag.w).toBeCloseTo(2, 1);
+    // The mouse goes to whole pixels in some browsers.
+    expect(larger.w / slag.w).toBeGreaterThan(1.8);
+    expect(larger.w / slag.w).toBeLessThan(2.2);
     expect(larger.pin).toEqual(slag.pin);
     await page.getByLabel(words.symbol, { exact: true }).selectOption(words.star);
     await expect.poll(() => steps(page)).toBe(++made);
