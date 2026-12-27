@@ -114,3 +114,40 @@ test("the system's language first, a choice in the settings kept, ?lang= for one
   expect(errors).toEqual([]);
   await context.close();
 });
+
+test("the numbers in the properties have a decimal comma in Norwegian", async ({
+  page,
+  browserName,
+}) => {
+  // The other browsers write them as the system does, whatever the page is in.
+  test.skip(browserName !== "firefox", "Firefox goes by the page's language");
+  const errors = collect(page);
+  await open(page, `${PAGE}?scene=empty&lang=nb`);
+  const canvas = (await page.locator("canvas").first().boundingBox())!;
+  const [x, y] = [canvas.x + 200, canvas.y + 200];
+  await page.keyboard.press("r");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 150, y + 100, { steps: 4 });
+  await page.mouse.up();
+  const width = page.getByRole("spinbutton", { name: "Strektykkelse" });
+  await width.fill("2.5");
+  await width.press("Enter");
+  // Chosen again: the box is made with its number.
+  await page.mouse.click(x + 300, y + 300);
+  await expect(width).toHaveCount(0);
+  await page.mouse.click(x + 75, y + 50);
+  await expect(width).toHaveValue("2.5");
+  // What is seen is what is copied; the value is the same in all languages.
+  await width.press("ControlOrMeta+a");
+  await width.press("ControlOrMeta+c");
+  await page.evaluate(() => {
+    const box = document.createElement("textarea");
+    box.id = "copied";
+    document.body.append(box);
+    box.focus();
+  });
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.locator("#copied")).toHaveValue("2,5");
+  expect(errors).toEqual([]);
+});
