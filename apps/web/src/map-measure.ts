@@ -154,8 +154,6 @@ const host = new ViewHost();
 const problems = host.load([mapViewExtension]);
 if (problems.length > 0) throw new Error(problems.map((p) => p.detail).join("; "));
 
-let arrived = (): void => {};
-const drawn = new Promise<void>((resolve) => (arrived = resolve));
 const first = make();
 const RELIEF = `sha256-${"1".repeat(64)}`;
 const HEIGHTS = `sha256-${"2".repeat(64)}`;
@@ -193,10 +191,7 @@ const renderer = new CanvasRenderer({
   background: "#ffffff",
   images,
   assetBytes: async (asset) => (await (asset === HEIGHTS ? heights! : first)).bytes,
-  onInvalidate: () => {
-    renderer.render();
-    if (!renderer.stats.imagesIncomplete) arrived();
-  },
+  onInvalidate: () => renderer.render(),
 });
 renderer.attach(canvas.getContext("2d")!, screen_);
 renderer.setScene(
@@ -242,14 +237,17 @@ const MOVEMENTS: { readonly [name: string]: (t: number) => [number, number, numb
 const FRAMES = 150;
 const WARM_UP = 5;
 
-/** Draws again until all of it is there: a version of a picture is decoded when it is drawn. */
+/**
+ * Draws again until all of it is there: a version of a picture is decoded when it
+ * is drawn, and data that took too long is asked for again when it is drawn.
+ */
 async function settled(): Promise<void> {
   do {
     await new Promise((next) => setTimeout(next, 50));
     renderer.render();
   } while (renderer.stats.imagesIncomplete);
 }
-const ready = Promise.all([drawn, first, reduced, heights]).then(settled);
+const ready = Promise.all([first, reduced, heights]).then(settled);
 window.galatsaMap = {
   ready,
   settled,

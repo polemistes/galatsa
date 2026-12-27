@@ -174,7 +174,8 @@ test("the relief, the height colours and the forest are turned on and off, and a
   expect(flat.relief).toBeNull();
   expect(flat.undoSteps).toBe(2);
   expect(flat.cut).toEqual(map.cut);
-  expect(dark(await pixels(page))).toBeLessThan(shade / 3);
+  // The edges of names are dark too, with the relief and without.
+  expect(dark(await pixels(page))).toBeLessThan(shade / 2);
   await withEditor(page, (editor) => editor.undo.undo(), null);
   expect((await mapData(page)).relief).toEqual(map.relief);
   await settled(page);
