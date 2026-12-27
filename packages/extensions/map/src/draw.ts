@@ -98,9 +98,13 @@ const HATCH_PX = [7, 56] as const;
 const HATCH_ANGLE = 45;
 /** The hatching lets the map under it through: names and roads are to be read there too. */
 const HATCH_OPACITY = 0.6;
-/** How wide a river that runs dry a part of the year is, and a stream, beside a river. */
-const DRY_WIDTH = 0.6;
-const STREAM_WIDTH = 0.75;
+/** How wide rivers are beside a river (null): a stream, and one that runs dry a part of the year. */
+const RIVERS = [
+  [1, null],
+  [0.75, "stream"],
+  [0.6, "intermittent-river"],
+] as const;
+const NARROW: readonly string[] = ["stream", "intermittent-river"];
 /**
  * How much wider all of a road is than what is between its edges, in line units;
  * and from which scale of a map (`zoomOf`, about 290 km wide) there is room for
@@ -221,6 +225,29 @@ export function landFill(
   return { fill, own: false };
 }
 
+/** What is worked out of a list of items, or of a cut, kept for as long as that is. */
+const remembered = new WeakMap<object, Map<string, unknown>>();
+
+/**
+ * What `make` makes of `of`, made once. A list that is the same is the same object
+ * then: the paths of what is drawn are kept by it (`CutPainter.#pathOf`), also when
+ * the user drags a colour and the scene is worked out for each step of it.
+ */
+function once<T>(of: object, what: string, make: () => T): T {
+  let known = remembered.get(of);
+  if (known === undefined) remembered.set(of, (known = new Map()));
+  if (!known.has(what)) known.set(what, make());
+  return known.get(what) as T;
+}
+
+/** Those of some items that a test lets through: the list itself where that is all of them. */
+const only = (
+  items: readonly CutItem[],
+  what: string,
+  fits: (item: CutItem) => boolean,
+): readonly CutItem[] =>
+  once(items, what, () => (items.every(fits) ? items : items.filter(fits)));
+
 /** The items of a layer there is room for at the map's scale. */
 export function itemsShown(
   model: Pick<MapModel, "theme" | "layers">,
@@ -230,7 +257,7 @@ export function itemsShown(
   const theme = themeOf(model.theme);
   const { rank = 0 } = layersOf(model, theme)[layer] as { readonly rank?: number };
   const limit = zoomOf(cut.projection.width) + (theme.ranks[layer] ?? 0) + rank;
-  return (cut.layers.get(layer) ?? []).filter((item) => item.rank <= limit);
+  return only(cut.layers.get(layer) ?? [], `to ${limit}`, (item) => item.rank <= limit);
 }
 
 /**
@@ -251,21 +278,21 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     apart: boolean,
     rough = false,
   ): void => {
-    const rest: CutItem[] = [];
-    const own: Step[] = [];
-    for (const item of items) {
-      const chosen = item.id === undefined ? undefined : model.areas.get(item.id);
-      if (item.kind !== "area" || item.box === null) continue;
-      if (chosen === undefined) rest.push(item);
-      else
-        own.push({
-          kind: "fill",
-          items: [item],
-          fill: chosen.fill,
-          over: "items",
-          apart: false,
-        });
-    }
+    const drawn = only(
+      items,
+      "areas",
+      ({ kind, box }) => kind === "area" && box !== null,
+    );
+    const chosen = drawn.filter(({ id }) => id !== undefined && model.areas.has(id));
+    const own = chosen.map((item): Step => ({
+      kind: "fill",
+      items: [item],
+      fill: model.areas.get(item.id!)!.fill,
+      over: "items",
+      apart: false,
+    }));
+    const rest =
+      own.length === 0 ? drawn : drawn.filter((item) => !chosen.includes(item));
     if (fill !== null && rest.length > 0)
       steps.push({ kind: "fill", items: rest, fill, over: "map", apart, rough });
     steps.push(...own);
@@ -280,9 +307,7 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
       readonly least?: number;
     },
   ): void => {
-    // The same list again where it can be: what is drawn of it is kept by it.
-    const isDrawn = (item: CutItem): boolean => item.kind === "line" && item.box !== null;
-    const kept = items.every(isDrawn) ? items : items.filter(isDrawn);
+    const kept = only(items, "lines", ({ kind, box }) => kind === "line" && box !== null);
     const width = theme.widths[layer] * (style.width ?? 1);
     if (kept.length > 0 && width > 0)
       steps.push({
@@ -296,7 +321,7 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   };
 
   // The land: areas of one colour together, so that no line shows between them.
-  const land = all("land").filter((item) => item.kind === "area");
+  const land = only(all("land"), "land", (item) => item.kind === "area");
   const byId = new Map(
     land.flatMap((item) => (item.id === undefined ? [] : [[item.id, item]])),
   );
@@ -315,7 +340,7 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     if (group === undefined) colours.set(key, { fill, own, items: [item] });
     else group.items.push(item);
   }
-  const islands = islandsOf(land, cut.arcs);
+  const islands = once(land, "islands", () => islandsOf(land, cut.arcs));
   const parted = (items: readonly CutItem[]): LandShapes => ({
     mainland: items.map((item) => islands.get(item)?.rest ?? item),
     islands: items.flatMap((item) => islands.get(item)?.islands ?? []),
@@ -358,17 +383,11 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     steps.push({ kind: "hatch", items: marked, color: look.disputed.color });
   // Under all water: of a river that is an area, the line in the middle is not seen.
   if (look.rivers.on)
-    for (const [kind, share] of [
-      ["", 1],
-      ["stream", STREAM_WIDTH],
-      ["intermittent-river", DRY_WIDTH],
-    ] as const)
+    for (const [share, kinds] of RIVERS)
       lines(
         "rivers",
-        shown("rivers").filter(({ class: name = "" }) =>
-          kind === ""
-            ? name !== "stream" && name !== "intermittent-river"
-            : name === kind,
+        only(shown("rivers"), `rivers ${share}`, ({ class: kind = "river" }) =>
+          kinds === null ? !NARROW.includes(kind) : kinds === kind,
         ),
         { ...look.rivers, width: look.rivers.width * share },
       );
@@ -441,8 +460,9 @@ function* roadLines(
   readonly dash: StrokeDash;
   readonly least?: number;
 }> {
-  const classes = new Map<RoadClass, CutItem[]>(ROAD_CLASSES.map((name) => [name, []]));
-  for (const road of roads) classes.get(roadClass(road))!.push(road);
+  const classes = ROAD_CLASSES.map(
+    (name) => [name, only(roads, name, (road) => roadClass(road) === name)] as const,
+  );
   const scale = roadScale(zoom);
   const hasEdges = zoom >= EDGES_FROM && own === undefined && dash === "solid";
   if (hasEdges)
@@ -598,65 +618,70 @@ export function closeness(view: Rect, box: Pick<ElementBox, "w" | "h">): number 
 // Drawing
 // ---------------------------------------------------------------------------
 
+/** Rings of any size a batch may have: the small ones are drawn when the camera is near. */
+const BATCH_ALL = 400;
 /** How many batches are filled at the same time: an area goes in the first it fits in. */
 const OPEN_BATCHES = 8;
 
-const batches = new WeakMap<readonly CutItem[], readonly (readonly CutItem[])[]>();
+/** The larger side of a rectangle. */
+const sizeOf = ([x0, y0, x1, y1]: GridBox): number => Math.max(x1 - x0, y1 - y0);
 
 /**
  * Areas in batches, each filled as one path: with some `BATCH` rings, and no two
  * areas whose rectangles meet. A browser smooths the edges of a path as if none lay
  * over another, so where two pieces of a wood reach a little over each other in one
- * path, a pale line shows between them; in two paths none does.
+ * path, a pale line shows between them; in two paths none does. The largest areas come
+ * first, so that a map seen from far off, without the small ones, has few batches.
  */
-function batchesOf(items: readonly CutItem[]): readonly (readonly CutItem[])[] {
-  const known = batches.get(items);
-  if (known !== undefined) return known;
-  const all: CutItem[][] = [];
-  const open: { readonly items: CutItem[]; rings: number }[] = [];
-  for (const item of items) {
-    const { box, parts } = item;
-    if (box === null) continue;
-    let batch = open.find((one) =>
-      one.items.every(
-        ({ box: other }) =>
-          other![0] > box[2] ||
-          other![2] < box[0] ||
-          other![1] > box[3] ||
-          other![3] < box[1],
-      ),
-    );
-    if (batch === undefined) {
-      open.push((batch = { items: [], rings: 0 }));
-      all.push(batch.items);
-      if (open.length > OPEN_BATCHES) open.shift();
+const batchesOf = (items: readonly CutItem[]): readonly (readonly CutItem[])[] =>
+  once(items, "batches", () => {
+    const all: CutItem[][] = [];
+    const open: { readonly items: CutItem[]; large: number; rings: number }[] = [];
+    const sorted = items
+      .filter(({ box }) => box !== null)
+      .sort((a, b) => sizeOf(b.box!) - sizeOf(a.box!));
+    for (const item of sorted) {
+      const box = item.box!;
+      let large = 0;
+      for (const part of item.parts) if (sizeOf(part.box) >= sizeOf(box) / 4) large++;
+      let batch = open.find(
+        (one) =>
+          one.large + large <= BATCH &&
+          one.items.every(
+            ({ box: other }) =>
+              other![0] > box[2] ||
+              other![2] < box[0] ||
+              other![1] > box[3] ||
+              other![3] < box[1],
+          ),
+      );
+      if (batch === undefined) {
+        open.push((batch = { items: [], large: 0, rings: 0 }));
+        all.push(batch.items);
+        if (open.length > OPEN_BATCHES) open.shift();
+      }
+      batch.items.push(item);
+      batch.rings += item.parts.length;
+      batch.large += large;
+      if (batch.large >= BATCH || batch.rings >= BATCH_ALL)
+        open.splice(open.indexOf(batch), 1);
     }
-    batch.items.push(item);
-    batch.rings += parts.length;
-    if (batch.rings >= BATCH) open.splice(open.indexOf(batch), 1);
-  }
-  batches.set(items, all);
-  return all;
-}
-
-const boxes = new WeakMap<readonly CutItem[], GridBox | null>();
+    return all;
+  });
 
 /** The bounds of some items together; null for none in view. */
-function boxOf(items: readonly CutItem[]): GridBox | null {
-  let box = boxes.get(items);
-  if (box === undefined) {
+const boxOf = (items: readonly CutItem[]): GridBox | null =>
+  once(items, "box", () => {
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const { box: one } of items)
-      if (one !== null) {
-        x0 = Math.min(x0, one[0]);
-        y0 = Math.min(y0, one[1]);
-        x1 = Math.max(x1, one[2]);
-        y1 = Math.max(y1, one[3]);
+    for (const { box } of items)
+      if (box !== null) {
+        x0 = Math.min(x0, box[0]);
+        y0 = Math.min(y0, box[1]);
+        x1 = Math.max(x1, box[2]);
+        y1 = Math.max(y1, box[3]);
       }
-    boxes.set(items, (box = x0 <= x1 ? [x0, y0, x1, y1] : null));
-  }
-  return box;
-}
+    return x0 <= x1 ? [x0, y0, x1, y1] : null;
+  });
 
 /** Draws the part of a cut that is seen, at the detail of the screen. */
 export class CutPainter {
