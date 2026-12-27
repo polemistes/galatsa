@@ -11,7 +11,7 @@ import type { MadeCut } from "./make/client.ts";
 import { makeArea } from "./make/area.ts";
 import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
-import { makeLines } from "./make/lines.ts";
+import { makeLines, netOnMap } from "./make/lines.ts";
 import { projectionOf } from "./make/project.ts";
 import type { DetailsPlan } from "./make/fetched-details.ts";
 import type { HeightPlan } from "./make/fetched-heights.ts";
@@ -174,6 +174,7 @@ export function equipForTests(): TestMaker {
     },
     async lines(request) {
       if (maker.isHung) await never();
+      if ("points" in request) return { ...netOnMap(request), coarser: false };
       return { ...(await makeLines(request, TEST_LINES)), coarser: maker.missing };
     },
     async search() {

@@ -7,7 +7,7 @@
 import type { CutSource } from "../cut.ts";
 import type { AreaRequest, MadeArea } from "./area.ts";
 import type { CutRequest } from "./cut.ts";
-import type { MadeLines } from "./lines.ts";
+import type { FlatLines, MadeLines } from "./lines.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
 import type { LinesRequest, MissingData } from "./source.ts";
@@ -128,9 +128,11 @@ export class CutMaker {
     return answer.area === null ? null : { ...answer.area, coarser: answer.coarser };
   }
 
-  /** Puts together the lines a map shows, to be followed. */
-  async lines(lines: LinesRequest): Promise<MadeLines> {
-    const answer = await this.#ask((id) => ({ id, lines }));
+  /** Puts together the lines a map shows, to be followed: the world's, or its own. */
+  async lines(lines: LinesRequest | FlatLines): Promise<MadeLines> {
+    const answer = await this.#ask((id) =>
+      "points" in lines ? { id, flat: lines } : { id, lines },
+    );
     if (!("lines" in answer)) throw new Error("Not lines");
     return answer.lines;
   }

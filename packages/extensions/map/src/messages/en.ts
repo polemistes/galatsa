@@ -306,7 +306,7 @@ export default {
   // Following the map's lines.
   follow: "Follow the lines on the map",
   "follow.description":
-    "What you draw follows borders, coasts and rivers between points on the same line",
+    "What you draw follows borders, coasts and rivers between points on the same line, and roads on a map with details",
   "follow.ready":
     "Put two points on the same border, coast or river to follow it. Hold Ctrl (Cmd on a Mac) to put a point anywhere.",
   "follow.reading": "Getting the lines on the map …",

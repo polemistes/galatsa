@@ -6,6 +6,7 @@
 // user has put there. The lines are not the map's own piece of the data but the
 // world's, in full, so that what follows one lies on it also when the map comes to
 // show less of the world. The worker reads them once, and all else is worked out here.
+// A map of fetched details has its own lines followed (lines-of-details.ts).
 
 import type { Point, Rect } from "@galatsa/core";
 import type {
@@ -20,10 +21,11 @@ import { lineUnit, layersOf } from "./draw.ts";
 import { linesText } from "./coarser.ts";
 import { isFollowing, noteFollowing, type Following } from "./following.ts";
 import { LineNet, type Lens, type NetSpot, type NetWay } from "./line-net.ts";
-import { nearLongitude } from "./make/lines.ts";
+import { OwnGlobe, linesOfDetails } from "./lines-of-details.ts";
+import { nearLongitude, type FlatLines } from "./make/lines.ts";
 import { boundsOf } from "./make/project.ts";
 import type { LineKind, LinesRequest } from "./make/source.ts";
-import type { MapModel } from "./model.ts";
+import { isMadeFor, type MapModel } from "./model.ts";
 import { namesOn } from "./names-on-map.ts";
 import { anchorOf, elementsNow, liesOn, onMap } from "./on-map.ts";
 import { planeOf, type Geo, type MapPlane } from "./pin.ts";
@@ -74,8 +76,12 @@ function linesOf(model: MapModel, aspect: number): LinesRequest {
   };
 }
 
-function read(request: LinesRequest, { ctx, changed }: LinesUse): Read {
-  const name = JSON.stringify(request);
+/** `name` is a word for the same lines; `request` is asked for when they are not here. */
+function read(
+  name: string,
+  request: () => LinesRequest | FlatLines,
+  { ctx, changed }: LinesUse,
+): Read {
   const known = reads.get(name);
   if (known !== undefined && !known.hasFailed) {
     // Also for one that is being read for somebody else.
@@ -88,7 +94,7 @@ function read(request: LinesRequest, { ctx, changed }: LinesUse): Read {
     net: null,
     hasFailed: false,
     done: mapMaker()
-      .lines(request)
+      .lines(request())
       .then(
         ({ coarser, ...lines }) => {
           one.net = new LineNet(lines);
@@ -169,31 +175,64 @@ export class LinesOfMap implements LinesOn {
   readonly #model: MapModel;
   readonly #box: Rect;
   readonly #use: LinesUse;
-  readonly #plane: MapPlane;
-  readonly #read: Read;
+  readonly #plane: Pick<MapPlane, "toMap" | "toGeo">;
+  /** How wide the map is on the globe of its lines, in radii. */
+  readonly #width: number;
+  /** Null while the map's own data is read, where its lines are followed. */
+  #read: Read | null = null;
   readonly #drawn = new Map<number, DrawnLine>();
   #isClosed = false;
   #places: { readonly at: Point; readonly box: Rect | null }[] | null = null;
 
   constructor(model: MapModel, box: Rect, use: LinesUse, plane: MapPlane) {
-    [this.#model, this.#box, this.#use, this.#plane] = [model, box, use, plane];
-    this.#read = read(linesOf(model, box.h / box.w), {
+    [this.#model, this.#box] = [model, box];
+    this.#use = {
       ...use,
       changed: () => {
         if (this.#isClosed) return;
         this.#note();
         use.changed();
       },
-    });
+    };
+    // The details of the map are drawn, and have lines that can be followed.
+    const isDetailed =
+      model.cut?.level !== undefined && isMadeFor(model.cut, model.view, box);
+    if (isDetailed) {
+      const globe = new OwnGlobe(box.h / box.w);
+      this.#plane = {
+        toMap: (place) => globe.toMap(place, box),
+        toGeo: (point) => globe.toGeo(point, box),
+      };
+      this.#width = (globe.width * Math.PI) / 180;
+      this.#readOwn();
+    } else {
+      this.#plane = plane;
+      this.#width = model.view.width;
+      const request = linesOf(model, box.h / box.w);
+      this.#read = read(JSON.stringify(request), () => request, this.#use);
+    }
     this.#note();
   }
 
+  /** The lines of the map's own data, as soon as that is read: it is, where the map is seen. */
+  #readOwn(): Read | null {
+    if (this.#read !== null) return this.#read;
+    const { ctx } = this.#use;
+    const cut = cutOfMap(this.#model, ctx.services.decoded);
+    if (cut === null) return null;
+    const { theme, layers } = this.#model;
+    const name = JSON.stringify([this.#model.cut!.asset, theme, layers]);
+    this.#read = read(name, () => linesOfDetails(this.#model, cut), this.#use);
+    return this.#read;
+  }
+
   #note(is: Following = "ready"): void {
-    const { net, hasFailed } = this.#read;
+    const { net = null, hasFailed = false } = this.#read ?? {};
     noteFollowing(net !== null ? is : hasFailed ? "failed" : "reading");
   }
 
   near(at: Point, reach: number): readonly MapSpot[] {
+    const { net = null } = this.#readOwn() ?? {};
     this.#note();
     if (!(reach > 0)) return [];
     const spots: (MapSpot & { readonly far: number })[] = [];
@@ -201,11 +240,10 @@ export class LinesOfMap implements LinesOn {
       const far = place.box !== null && isIn(place.box, at) ? 0 : hypot(place.at, at);
       if (far <= reach) spots.push({ kind: "place", at: place.at, far });
     }
-    const { net } = this.#read;
     const place = this.#plane.toGeo(at);
     const lens = place === null ? null : this.#lensAt(place, at, reach);
     if (isFollowing() && net !== null && place !== null && lens !== null) {
-      const { width } = this.#model.view;
+      const width = this.#width;
       const off = width > FINEST_WIDTH ? (COARSER / width) * this.#box.w : 0;
       for (const spot of net.near(place, lens, Math.max(reach, off)).slice(0, MOST)) {
         const on = this.#plane.toMap(spot.place);
@@ -218,7 +256,7 @@ export class LinesOfMap implements LinesOn {
   /** What a degree east and one north are on the map at a place. */
   #lensAt([x, y]: Geo, at: Point, reach: number): Lens | null {
     // A tenth of the reach: small, and not lost in the numbers.
-    const { width } = this.#model.view;
+    const width = this.#width;
     const step = Math.min(0.5, ((reach / this.#box.w) * width * 180) / Math.PI / 10);
     const north = y + step > 90 ? -step : step;
     const [e, n] = [
@@ -264,7 +302,7 @@ export class LinesOfMap implements LinesOn {
     turn: number,
     drawn?: readonly (readonly Point[])[],
   ): LineWay | null {
-    const { net } = this.#read;
+    const { net = null } = this.#read ?? {};
     const found = net === null ? null : this.#wayOver(net, from, to, turn, drawn);
     if (found !== null) this.#note(found.points === null ? "straight" : "along");
     return found;
@@ -354,7 +392,7 @@ export class LinesOfMap implements LinesOn {
     const points: (Point | null)[] = [];
     const torn = new Set<number>();
     /** The map's units for a degree. */
-    const scale = ((this.#box.w / this.#model.view.width) * Math.PI) / 180;
+    const scale = ((this.#box.w / this.#width) * Math.PI) / 180;
     let before: { readonly place: Geo; readonly at: Point | null } | null = null;
     for (let i = 0; i < net.count(line); i++) {
       const place = net.placeAt(line, i);

@@ -13,7 +13,13 @@ import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
 import { FetchedDetails, type DetailsPlan } from "./fetched-details.ts";
 import { FetchedHeights, type HeightPlan } from "./fetched-heights.ts";
-import { buffersOf, makeLines, type MadeLines } from "./lines.ts";
+import {
+  buffersOf,
+  makeLines,
+  netOnMap,
+  type FlatLines,
+  type MadeLines,
+} from "./lines.ts";
 import { makeRelief, type MadeRelief, type TerrainRequest } from "./relief.ts";
 import type { HeightSource, LinesRequest, MapSource, MissingData } from "./source.ts";
 import { findPlaces, type FoundPlace, type SearchRequest } from "./search.ts";
@@ -60,6 +66,8 @@ export type WorkerRequest =
   /** Lets go of all that has been fetched from a service. */
   | { readonly id: number; readonly forget: string }
   | { readonly id: number; readonly lines: LinesRequest }
+  /** The same of lines that are on the map already. */
+  | { readonly id: number; readonly flat: FlatLines }
   | { readonly id: number; readonly stop: true };
 export type WorkerAnswer =
   | {
@@ -276,8 +284,11 @@ async function area(id: number, request: AreaRequest): Promise<void> {
   scope.postMessage({ id, area: made, coarser: made?.coarser ?? false }, []);
 }
 
-async function lines(id: number, request: LinesRequest): Promise<void> {
-  const made = await makeLines(request, source);
+async function lines(id: number, request: LinesRequest | FlatLines): Promise<void> {
+  const made =
+    "points" in request
+      ? { ...netOnMap(request), coarser: false as const }
+      : await makeLines(request, source);
   scope.postMessage({ id, lines: made }, buffersOf(made));
 }
 
@@ -304,6 +315,8 @@ scope.onmessage = ({ data }) => {
                   ? forget(id, data.forget)
                   : "lines" in data
                     ? lines(id, data.lines)
-                    : search(id, data.search);
+                    : "flat" in data
+                      ? lines(id, data.flat)
+                      : search(id, data.search);
   work.catch((error: unknown) => scope.postMessage({ id, error: String(error) }, []));
 };

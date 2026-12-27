@@ -140,8 +140,11 @@ export interface AreaSource {
   shapes(ids: readonly string[]): Promise<AreaShapes>;
 }
 
-/** What lines a map has that can be followed (docs/adr/0085-following-lines-on-a-map.md). */
-export type LineKind = "coast" | "border" | "lake" | "river" | "province";
+/**
+ * What lines a map has that can be followed (docs/adr/0085-following-lines-on-a-map.md);
+ * roads on a map of fetched details only.
+ */
+export type LineKind = "coast" | "border" | "lake" | "river" | "province" | "road";
 
 /** Which lines are asked for: those a map shows, wherever on Earth they go on to. */
 export interface LinesRequest {

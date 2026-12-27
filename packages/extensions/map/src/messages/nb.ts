@@ -302,7 +302,7 @@ export default {
   // Following the map's lines.
   follow: "Følg linjene i kartet",
   "follow.description":
-    "Det du tegner, følger grenser, kyster og elver mellom punkter på samme linje",
+    "Det du tegner, følger grenser, kyster og elver mellom punkter på samme linje, og veier på et kart med detaljer",
   "follow.ready":
     "Sett to punkter på samme grense, kyst eller elv for å følge den. Hold Ctrl (Cmd på Mac) for å sette et punkt fritt.",
   "follow.reading": "Henter linjene i kartet …",
