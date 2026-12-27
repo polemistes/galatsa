@@ -112,6 +112,9 @@ const PLAIN = [
 /** Those the data has shapes for only to tell where a name goes. */
 const NAMES_ONLY: readonly string[] = ["seas", "regions"];
 
+/** Roads shown from this zoom of a web map on are the main ones of their country. */
+const MAIN_ROADS = 5;
+
 /** Areas that can reach far outside a map, with points there that it can do without. */
 const WIDE: readonly string[] = ["forest", "lakes", "ice"];
 
@@ -337,7 +340,7 @@ export class WorldSource implements MapSource, HeightSource, AreaSource {
           : { id, names: namesOf(id, names, languages) };
     const itemOf = (layer: MapLayer, item: MapItem): SourceItem => ({
       ...named(item.id),
-      ...(item.class === layer.layer ? {} : { class: item.class }),
+      ...(item.class === layer.layer ? {} : { class: classOf(layer, item) }),
       rank: item.rank,
       ...(item.between === undefined
         ? {}
@@ -429,6 +432,17 @@ export class WorldSource implements MapSource, HeightSource, AreaSource {
     ]);
     return { names, languages: more };
   }
+}
+
+/**
+ * What sort of thing an item is. Where Natural Earth calls the highways of a country
+ * nothing but roads (all of the Caucasus), those it has on a map of a continent
+ * are main roads all the same (docs/adr/0087-drawing-fine-maps.md).
+ */
+function classOf({ layer }: MapLayer, { class: kind, rank }: MapItem): string {
+  return layer === "roads" && kind === "road" && rank <= MAIN_ROADS
+    ? "secondary-road"
+    : kind;
 }
 
 /** The rings of an area as they are, but for the place that is there twice. */

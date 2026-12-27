@@ -19,8 +19,37 @@ export type LineLayer =
   | "disputed"
   | "grid";
 
+/**
+ * The classes of road that are told apart, the smallest first: the `class` of the
+ * cut's roads (docs/adr/0087-drawing-fine-maps.md). One this version does not know
+ * is drawn as `road`, and a `track` as a `street`.
+ */
+export const ROAD_CLASSES = [
+  "street",
+  "road",
+  "secondary-road",
+  "major-road",
+  "motorway",
+] as const;
+export type RoadClass = (typeof ROAD_CLASSES)[number];
+
+/** How the roads of a class are drawn. */
+export interface RoadLook {
+  /** A share of the layer's own width, on a map 40 km wide (`roadScale` in draw.ts). */
+  readonly width: number;
+  readonly color: ColorValue;
+  /**
+   * The thin line along both sides; null for none, and then the road is drawn once
+   * and not twice, which tells where a town has thousands of them.
+   */
+  readonly edge: ColorValue | null;
+  /** The colour where it is one thin line: on a map of a country or more. */
+  readonly thin: ColorValue;
+}
+
 export interface MapTheme {
   readonly layers: LayerSet;
+  readonly roads: { readonly [C in RoadClass]: RoadLook };
   /**
    * How wide lines are on a map of 1 920 by 1 080 (`lineUnit` in draw.ts);
    * the layers' own `width` is a share of this.
@@ -130,8 +159,33 @@ const RANKS: MapTheme["ranks"] = {
   riverNames: -1.5,
 };
 
+/** The looks of the roads, from the smallest to the largest: colour, edge, and thin line. */
+function roadsWith(
+  looks: readonly (readonly [
+    color: ColorValue,
+    edge: ColorValue | null,
+    thin: ColorValue,
+  ])[],
+): MapTheme["roads"] {
+  return Object.fromEntries(
+    ROAD_CLASSES.map((name, i): [RoadClass, RoadLook] => {
+      const [color, edge, thin] = looks[i]!;
+      return [name, { width: ROAD_WIDTHS[i]!, color, edge, thin }];
+    }),
+  ) as MapTheme["roads"];
+}
+/** In every set, as the classes of `ROAD_CLASSES`. */
+const ROAD_WIDTHS = [1.3, 1.6, 2.1, 2.7, 3.4] as const;
+
 /** Muted colours of nature: what a new map has. */
 const ATLAS: MapTheme = {
+  roads: roadsWith([
+    ["#fffaf0", null, "#d8b69c"],
+    ["#fdf3dc", "#cbb292", "#d8af93"],
+    ["#f6d9a8", "#c9a176", "#d3a585"],
+    ["#f0c08a", "#c08a5c", "#cb916c"],
+    ["#e8a06f", "#b9714a", "#bf7a55"],
+  ]),
   layers: layersWith({
     sea: "#bcd9ea",
     land: "#eff0dd",
@@ -140,7 +194,7 @@ const ATLAS: MapTheme = {
     ice: "#ffffff",
     lakes: "#bcd9ea",
     rivers: "#83b3d3",
-    roads: "#d8a48f",
+    roads: "#f0c08a",
     ferries: "#7c9db4",
     rail: "#8c8c8c",
     provinces: "#a9a3a8",
@@ -179,6 +233,13 @@ const ATLAS: MapTheme = {
 
 /** Each country its own colour, and little else: who borders on whom. */
 const POLITICAL: MapTheme = {
+  roads: roadsWith([
+    ["#fffdf8", null, "#a99c92"],
+    ["#fffaf0", "#a08f84", "#a5958b"],
+    ["#fbe9cf", "#9a8374", "#98836f"],
+    ["#f6d3a8", "#8f7059", "#8a6f5e"],
+    ["#eeb088", "#84573f", "#7d5a48"],
+  ]),
   layers: layersWith({
     sea: "#dce9f1",
     land: "#f2ecdc",
@@ -188,7 +249,7 @@ const POLITICAL: MapTheme = {
     ice: "#ffffff",
     lakes: "#dce9f1",
     rivers: "#8fb4cc",
-    roads: "#a5897c",
+    roads: "#f6d3a8",
     ferries: "#7c9db4",
     rail: "#7d7a80",
     provinces: "#8f8792",
@@ -229,6 +290,13 @@ const POLITICAL: MapTheme = {
 
 /** Light and quiet: for a map that something else is to be seen on. */
 const PLAIN: MapTheme = {
+  roads: roadsWith([
+    ["#ffffff", null, "#e0d8d0"],
+    ["#ffffff", "#d6cdc5", "#ddd3ca"],
+    ["#f7efe8", "#cbbfb5", "#d3c6bb"],
+    ["#efe2d8", "#bfafa2", "#c6b6a9"],
+    ["#e6d2c4", "#b19d8d", "#b8a393"],
+  ]),
   layers: layersWith({
     sea: "#e6ecf0",
     land: "#fbfaf7",
@@ -237,7 +305,7 @@ const PLAIN: MapTheme = {
     ice: "#ffffff",
     lakes: "#e6ecf0",
     rivers: "#c3d2dc",
-    roads: "#dccfc6",
+    roads: "#efe2d8",
     ferries: "#b5c3cd",
     rail: "#bdbab8",
     provinces: "#d2cdc9",
@@ -278,6 +346,13 @@ const PLAIN: MapTheme = {
 
 /** Light lines and names on dark land and darker sea. */
 const DARK: MapTheme = {
+  roads: roadsWith([
+    ["#757069", null, "#5f625f"],
+    ["#837a6d", "#26313b", "#6a655c"],
+    ["#9b8462", "#26313b", "#7f6e55"],
+    ["#b58f5e", "#26313b", "#967a54"],
+    ["#d39a5c", "#26313b", "#b48753"],
+  ]),
   layers: layersWith({
     sea: "#17222d",
     land: "#36434e",
@@ -286,7 +361,7 @@ const DARK: MapTheme = {
     ice: "#5b6b79",
     lakes: "#17222d",
     rivers: "#3d5f79",
-    roads: "#80694f",
+    roads: "#b58f5e",
     ferries: "#4f6b80",
     rail: "#73777b",
     provinces: "#5a6873",
