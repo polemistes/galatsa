@@ -414,8 +414,12 @@ export interface DrawnPoints {
 
 /** Since 2.8. How the points of an element are read and moved. */
 export interface ElementPoints<M> {
-  /** The points, in the space `place` is in. Null: this element is moved as one thing. */
-  at(model: M, place: PlacedElement): DrawnPoints | null;
+  /**
+   * The points, in the space `place` is in. Null: this element is moved as one
+   * thing, as one is whose `data` has points a later version wrote that would be
+   * lost if they were written again.
+   */
+  at(model: M, place: PlacedElement, data: ElementData): DrawnPoints | null;
   /**
    * The element with its points elsewhere, in the same space: as many as `at`
    * gave, in the same order. Null where it cannot be drawn so.

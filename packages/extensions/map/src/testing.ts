@@ -104,3 +104,6 @@ export function placeOnMap(
   const [x, y] = projectionOf(view, h / w, Infinity)([...place])!;
   return [x * w, y * w];
 }
+
+export { elementsNow, liesOn, mapFrameOf, mapIn, onMap, pinOn, type OnMap } from "./on-map.ts";
+export { planeOf, readPin, writePin, type MapPlane, type Pin } from "./pin.ts";

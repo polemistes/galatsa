@@ -19,5 +19,6 @@ export * from "./overlay.ts";
 export * from "./edit-extension.ts";
 export * from "./editor-host.ts";
 export * from "./element-ops.ts";
+export * from "./placed.ts";
 export * from "./transfer-ops.ts";
 export * from "./font-file.ts";

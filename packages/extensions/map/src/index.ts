@@ -30,6 +30,7 @@ import { areasTool } from "./areas-tool.ts";
 import { MAP_COMMANDS, NEW_MAP_TOOL, VIEW_TOOL, mapCommands } from "./commands.ts";
 import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
 import { viewFilling } from "./fit.ts";
+import { keepPinned, writePins } from "./follow.ts";
 import MapPanel from "./MapPanel.svelte";
 import { selectedMaps } from "./map-panel.ts";
 import { nameCommands } from "./name-commands.ts";
@@ -66,6 +67,7 @@ export { cutLanguages } from "./derive.ts";
 export { mapDataIsInstalled } from "./coarser.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
+export { PIN_SLOT } from "./pin.ts";
 
 export const mapEditing = defineElementEditing(mapView, {
   assetLabel: (model, asset) =>
@@ -96,6 +98,8 @@ export const mapEditing = defineElementEditing(mapView, {
  */
 const keepFilled: AfterCommand = {
   name: "keep-filled",
+  // What lies on the map follows it (follow.ts), and lines what they are fastened to.
+  stage: "first",
   run(ctx, moved, edited) {
     const r = new Resolver(yLookup(ctx.doc));
     const maps = new Set<ElementId>();
@@ -130,7 +134,7 @@ export const mapExtension: EditExtension = defineEditExtension({
   contributes: {
     elementTypes: [mapEditing],
     commands: [...mapCommands, ...styleCommands, ...nameCommands, ...updateCommands],
-    afterCommands: [keepFilled, dropHiddenTerrain],
+    afterCommands: [keepFilled, keepPinned, dropHiddenTerrain, writePins],
     tools: [newMapTool, viewTool, areasTool],
     panels: [
       {

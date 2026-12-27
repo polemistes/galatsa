@@ -1,0 +1,405 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What lies on a map follows the world (docs/adr/0082-places-and-pins.md): two
+// pieces of work after every command, in its undo step.
+//
+// `keepPinned` runs first, before the ends of lines are put on what they are
+// fastened to (docs/adr/0063): what the command did not itself move on a map
+// belongs where its pin says, whatever was done to the map, to its frame, or by
+// another user. So a map that shows another part of the world writes the places of
+// what lies on it and never the pins, and what another user moved meanwhile is not
+// lost: the pin says where it was moved to.
+//
+// `writePins` runs last: what is new on a map, was moved on it, or has no pin,
+// is pinned where it is now; what no longer lies on a map loses its pin.
+
+import type { ElementId, Point } from "@galatsa/core";
+import {
+  edit,
+  moveElement,
+  resizeElement,
+  roots,
+  rotateElement,
+  setExt,
+} from "@galatsa/core/ydoc";
+import {
+  updateElementData,
+  type AfterCommand,
+  type CommandContext,
+  type ElementsThen,
+} from "@galatsa/extension-api/editing";
+import * as Y from "yjs";
+import type { MapView } from "./model.ts";
+import { MAP_TYPE } from "./model.ts";
+import {
+  SAME,
+  anchorOf,
+  elementsNow,
+  followPins,
+  heldBy,
+  liesOn,
+  mapFrameAround,
+  mapFrameOf,
+  mapIn,
+  middleIn,
+  onMap,
+  pinAt,
+  pinOn,
+  type Followed,
+  type MapInFrame,
+  type OnMap,
+} from "./on-map.ts";
+import { PIN_SLOT, planeOf, writePin, type MapPlane, type Pin } from "./pin.ts";
+
+// ---------------------------------------------------------------------------
+// Which maps
+// ---------------------------------------------------------------------------
+
+/**
+ * Documents changed by another user, or by an undo, since their maps were last
+ * looked over: what lies on any of them may be elsewhere than its pin says, and
+ * the next command, whatever it is, puts it right.
+ */
+const unchecked = new WeakMap<Y.Doc, { isDue: boolean }>();
+
+function checksOf(doc: Y.Doc): { isDue: boolean } {
+  let checks = unchecked.get(doc);
+  if (checks === undefined) {
+    // One that was opened a moment ago may have been saved so.
+    unchecked.set(doc, (checks = { isDue: true }));
+    const due = checks;
+    doc.on("afterTransaction", (change: Y.Transaction) => {
+      if (change.changed.size === 0) return;
+      if (!change.local || change.origin instanceof Y.UndoManager) due.isDue = true;
+    });
+  }
+  return checks;
+}
+
+/** The frames whose maps a command may have done something to. */
+function framesTouched(
+  { doc }: CommandContext,
+  state: ElementsThen,
+  ids: Iterable<ElementId>,
+): Set<ElementId> {
+  const { resolver: r } = state;
+  const frames = new Set<ElementId>();
+  const add = (frame: ElementId | null): void => {
+    if (frame !== null && mapIn(state, frame) !== null) frames.add(frame);
+  };
+  for (const id of ids) {
+    if (r.get(id) === undefined) continue;
+    add(id);
+    add(r.parentOf(id));
+    add(mapFrameAround(state, id));
+  }
+  if (checksOf(doc).isDue)
+    for (const [id, element] of roots(doc).elements)
+      if (element.get("type") === MAP_TYPE) add(r.parentOf(id));
+  return frames;
+}
+
+// ---------------------------------------------------------------------------
+// What a command moved
+// ---------------------------------------------------------------------------
+
+/** Whether two views lay the globe out on the same plane, whatever part of it they show. */
+function samePlane(a: MapView, b: MapView): boolean {
+  const flat = ({ projection, center, turn, parallels }: MapView): string =>
+    JSON.stringify([projection, center, turn, parallels]);
+  return flat(a) === flat(b);
+}
+
+/** A point of a frame as one of the plane its map's globe is laid out on, in radii. */
+function onPlane({ view, box }: MapInFrame, { x, y }: Point): Point {
+  const scale = view.width / box.w;
+  return {
+    x: view.offset[0] + (x - box.x - box.w / 2) * scale,
+    y: view.offset[1] + (y - box.y - box.h / 2) * scale,
+  };
+}
+
+/** The points that say where an element is. */
+function spotsOf(item: OnMap): Point[] {
+  const { points } = item;
+  if (points === null) return [anchorOf(item, item.isTop ? "top" : "middle")];
+  return points.runs.flatMap((run) =>
+    run.flatMap((point) => [
+      point,
+      ...(point.in === undefined ? [] : [point.in]),
+      ...(point.out === undefined ? [] : [point.out]),
+    ]),
+  );
+}
+
+function sameSpots(a: readonly Point[], b: readonly Point[], size: number): boolean {
+  const same = (p: number, q: number): boolean =>
+    Math.abs(p - q) <= 1e-9 * size + 1e-12 * Math.max(Math.abs(p), Math.abs(q));
+  return a.length === b.length && a.every(({ x, y }, i) => same(x, b[i]!.x) && same(y, b[i]!.y));
+}
+
+/**
+ * Whether an element is where it was on a map: at the same place in its frame, or
+ * at the same place on the globe's plane, as when a side of the frame was dragged
+ * or all of it scaled.
+ */
+function isStill(was: MapInFrame, now: MapInFrame, before: OnMap, after: OnMap): boolean {
+  const [from, to] = [spotsOf(before), spotsOf(after)];
+  if (sameSpots(from, to, now.box.w)) return true;
+  return (
+    samePlane(was.view, now.view) &&
+    sameSpots(
+      from.map((spot) => onPlane(was, spot)),
+      to.map((spot) => onPlane(now, spot)),
+      now.view.width,
+    )
+  );
+}
+
+/** One map with what lies on it, before and after a command. */
+class Looked {
+  readonly map: MapInFrame;
+  /** The map its frame showed before; null where it had none, as when all of it was copied. */
+  readonly was: MapInFrame | null;
+  readonly #ctx: CommandContext;
+  readonly #now: ElementsThen;
+  readonly #before: ElementsThen;
+  readonly #touched: ReadonlySet<ElementId>;
+
+  constructor(
+    ctx: CommandContext,
+    now: ElementsThen,
+    before: ElementsThen,
+    touched: ReadonlySet<ElementId>,
+    map: MapInFrame,
+  ) {
+    this.#ctx = ctx;
+    this.#now = now;
+    this.#before = before;
+    this.#touched = touched;
+    this.map = map;
+    this.was = mapIn(before, map.frame);
+  }
+
+  /** The map shows something else, or its frame has another size. */
+  get isChanged(): boolean {
+    const { map, was } = this;
+    if (was === null) return false;
+    const { x, y, w, h } = map.box;
+    const same = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * w;
+    return !(
+      samePlane(map.view, was.view) &&
+      map.view.width === was.view.width &&
+      map.view.offset.every((n, i) => n === was.view.offset[i]) &&
+      same(x, was.box.x) &&
+      same(y, was.box.y) &&
+      same(w, was.box.w) &&
+      same(h, was.box.h)
+    );
+  }
+
+  /** The element as it lay on the map before; null where it did not. */
+  before(id: ElementId): OnMap | null {
+    const { frame } = this.map;
+    return this.was === null || mapFrameOf(this.#before, id) !== frame
+      ? null
+      : onMap(this.#ctx, this.#before, id, frame);
+  }
+
+  /** Whether the command left an element where it was on the map. */
+  isStill(item: OnMap): boolean {
+    const { was, map } = this;
+    // It came with the map: a copy.
+    if (was === null) return true;
+    if (!this.#isTouched(item.id)) return true;
+    const before = this.before(item.id);
+    return before !== null && isStill(was, map, before, item);
+  }
+
+  #isTouched(id: ElementId): boolean {
+    const { resolver: r } = this.#now;
+    for (let at: ElementId | null = id; at !== null; at = r.parentOf(at)) {
+      if (this.#touched.has(at)) return true;
+      if (at === this.map.frame) return false;
+    }
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The work
+// ---------------------------------------------------------------------------
+
+/** Writes where an element belongs; one that cannot be written so is left where it is. */
+function write(ctx: CommandContext, id: ElementId, to: Followed): void {
+  const { doc } = ctx;
+  if (to.data !== null && Object.keys(to.data).length > 0)
+    try {
+      updateElementData(ctx, id, to.data);
+    } catch {
+      return;
+    }
+  const element = roots(doc).elements.get(id)!;
+  const size = element.get("size") as { w: number; h: number };
+  if (size.w !== to.w || size.h !== to.h) resizeElement(doc, id, to.w, to.h);
+  if ((element.get("rot") ?? 0) !== to.rot) rotateElement(doc, id, to.rot);
+  moveElement(doc, id, to.x, to.y);
+}
+
+const writePinOf = (ctx: CommandContext, id: ElementId, pin: Pin): void =>
+  setExt(ctx.doc, id, PIN_SLOT, writePin(pin));
+
+/** The pin of an element where it is, for `pinAt`. */
+function pinned(
+  state: ElementsThen,
+  item: OnMap,
+  { box, frame }: MapInFrame,
+  plane: MapPlane,
+  old: Pin | null,
+): Pin {
+  return pinAt(item, plane, box, old, heldBy(state, item), (id) =>
+    middleIn(state, id, frame),
+  );
+}
+
+/**
+ * An end whose element was deleted stays where it is (docs/adr/0063), and is not
+ * drawn to the middle of what is gone: its pin as if it had been written there.
+ */
+function withLooseEnds(state: ElementsThen, item: OnMap, pin: Pin, plane: MapPlane): Pin {
+  const { points } = item;
+  if (!("runs" in pin) || points?.fastenedTo === undefined) return pin;
+  const held = heldBy(state, item);
+  const isLoose = points.fastenedTo.map((id, end) => id !== null && held[end] === null);
+  if (!isLoose.includes(true)) return pin;
+  const runs = pin.runs.map((run) => [...run]);
+  for (const end of [0, 1] as const) {
+    if (!isLoose[end]) continue;
+    const run = runs.at(end === 0 ? 0 : -1)!;
+    const now = points.runs.at(end === 0 ? 0 : -1)!.at(end === 0 ? 0 : -1)!;
+    const at = plane.toGeo(now);
+    const i = end === 0 ? 0 : run.length - 1;
+    if (at !== null) run[i] = { ...run[i], at };
+  }
+  return { form: pin.form, runs };
+}
+
+export const keepPinned: AfterCommand = {
+  name: "keep-pinned",
+  stage: "first",
+  run(ctx, moved, edited, { before }) {
+    const now = elementsNow(ctx);
+    const touched = new Set([...moved, ...edited]);
+    for (const frame of framesTouched(ctx, now, touched)) {
+      const map = mapIn(now, frame)!;
+      const plane = planeOf(map);
+      if (plane === null) continue;
+      const looked = new Looked(ctx, now, before, touched, map);
+      const { was, isChanged } = looked;
+      const from = isChanged && was !== null ? planeOf(was) : null;
+      const fresh = new Map<ElementId, Pin>();
+      const pinOf = (item: OnMap): Pin | null => {
+        if (!looked.isStill(item)) return null;
+        const pin = pinOn(now, item.id);
+        if (pin !== null)
+          return isChanged ? pin : withLooseEnds(now, item, pin, plane);
+        // Never pinned, and the map shows something else now: where it was before.
+        if (from === null) return null;
+        const old = looked.before(item.id);
+        if (old === null) return null;
+        const made = pinned(before, old, was!, from, null);
+        fresh.set(item.id, made);
+        return made;
+      };
+      const to = followPins(ctx, now, map, plane, liesOn(now, frame), pinOf);
+      if (to.size === 0 && fresh.size === 0) continue;
+      edit(ctx.doc, () => {
+        for (const [id, pin] of fresh) writePinOf(ctx, id, pin);
+        for (const [id, place] of to) write(ctx, id, place);
+      });
+    }
+  },
+};
+
+export const writePins: AfterCommand = {
+  name: "write-pins",
+  stage: "last",
+  run(ctx, moved, edited, { before }) {
+    const now = elementsNow(ctx);
+    const touched = new Set([...moved, ...edited]);
+    const pins = new Map<ElementId, Pin | null>();
+    for (const frame of framesTouched(ctx, now, touched)) {
+      const map = mapIn(now, frame)!;
+      const plane = planeOf(map);
+      if (plane === null) continue;
+      const looked = new Looked(ctx, now, before, touched, map);
+      for (const id of liesOn(now, frame)) {
+        const old = pinOn(now, id);
+        if (old?.form === "off") continue;
+        const item = onMap(ctx, now, id, frame);
+        if (item === null) continue;
+        // One off the Earth stays there, whatever the map comes to show under it.
+        if (old?.form === "away" && looked.isStill(item)) continue;
+        const pin = pinned(now, item, map, plane, old?.form === "away" ? null : old);
+        if (old === null || JSON.stringify(pin) !== JSON.stringify(old)) pins.set(id, pin);
+      }
+    }
+    for (const id of offMaps(now, touched)) pins.set(id, null);
+    checksOf(ctx.doc).isDue = false;
+    if (pins.size === 0) return;
+    edit(ctx.doc, () => {
+      for (const [id, pin] of pins)
+        if (pin === null) setExt(ctx.doc, id, PIN_SLOT, null);
+        else writePinOf(ctx, id, pin);
+    });
+    settle(ctx, pins);
+  },
+};
+
+/** What has a pin and lies on no map any more, among what a command did something to and what is in it. */
+function offMaps(state: ElementsThen, touched: ReadonlySet<ElementId>): Set<ElementId> {
+  const { resolver: r } = state;
+  const out = new Set<ElementId>();
+  const seen = new Set<ElementId>();
+  const look = (id: ElementId): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    if (r.isGone(id) || state.ext(id, PIN_SLOT) === null) return;
+    if (mapFrameOf(state, id) === null) out.add(id);
+  };
+  for (const id of touched) {
+    const type = r.get(id)?.type;
+    if (type === undefined) continue;
+    look(id);
+    const parent = r.parentOf(id);
+    // Without its map, a frame is a frame like others.
+    const inside = type === MAP_TYPE && parent !== null ? parent : r.isContainer(id) ? id : null;
+    if (inside !== null) for (const within of r.descendants(inside)) look(within);
+  }
+  return out;
+}
+
+/**
+ * Close to a pole the numbers of a place are too coarse for a map of a few
+ * kilometres: an element is then moved by the little it takes to be just where its
+ * new pin says.
+ */
+function settle(ctx: CommandContext, pins: ReadonlyMap<ElementId, Pin | null>): void {
+  const now = elementsNow(ctx);
+  const frames = new Map<ElementId, ElementId[]>();
+  for (const [id, pin] of pins) {
+    const frame = pin === null ? null : mapFrameOf(now, id);
+    if (frame !== null) frames.set(frame, [...(frames.get(frame) ?? []), id]);
+  }
+  for (const [frame, ids] of frames) {
+    const map = mapIn(now, frame)!;
+    const plane = planeOf(map)!;
+    const to = followPins(ctx, now, map, plane, ids, ({ id }) => pins.get(id) ?? null);
+    if (to.size > 0)
+      edit(ctx.doc, () => {
+        for (const [id, place] of to) write(ctx, id, place);
+      });
+  }
+}
+
+export { SAME };
