@@ -230,7 +230,7 @@ describe("room", () => {
         own,
       );
     }
-    expect(written).toBeGreaterThan(1500);
+    expect(written).toBeGreaterThan(1000);
   });
 
   /** No name is over another, none over a town's symbol but its own, and all are on the map. */
@@ -407,37 +407,45 @@ describe("the names as they are drawn", () => {
         TEST_SOURCE,
       ),
     ))!;
-    const outlines = (data: Record<string, unknown>): Record<string, string> => {
+    /** The colour of the line round each name; undefined where there is none. */
+    const outlines = (data: Record<string, unknown>, layers: object = {}) => {
       const ctx = createRecordingDrawContext({ decoded: { [ASSET]: cut } });
-      const found: Record<string, string> = {};
-      const drawText = ctx.drawText.bind(ctx);
+      const found: Record<string, string | undefined> = {};
       let text = "";
       const { layoutText } = ctx;
       ctx.layoutText = (content, ...rest) => {
         text = content as string;
         return layoutText.call(ctx, content, ...rest);
       };
-      ctx.drawText = (layout, x, y, options) => {
-        found[text] = options!.outline!.color;
-        drawText(layout, x, y, options);
+      ctx.drawText = (_layout, _x, _y, options) => {
+        found[text] = options?.outline?.color;
       };
-      drawMap(model(TEST_VIEW, { language: "en", ...data }), ctx, BOX);
+      drawMap(
+        model(TEST_VIEW, { language: "en", ...data, layers: map(layers) }),
+        ctx,
+        BOX,
+      );
       return found;
     };
     const { land } = THEMES.atlas.layers;
-    const plain = outlines({});
-    expect(plain["Aland"]).toBe(land.fill);
-    const coloured = outlines({
-      areas: map({ "c:AAA": { fill: "#f0d0d0" }, "c:BBB": { fill: "#301010" } }),
-      layers: map({ "lakes/on": false }),
-    });
+    const small = { "countryNames/size": 0.6, "lakes/on": false };
+    const plain = Object.entries(outlines({}, small));
+    const on = plain.filter(([, colour]) => colour === land.fill);
+    expect(on.map(([text]) => text).sort()).toEqual(["Acity", "Aland", "Bcity", "Bland"]);
+    // Nothing but water under the rest: nothing to part it from.
+    const none = plain.filter(([, colour]) => colour === undefined);
+    expect(none.map(([text]) => text).join(" ")).toBe("The southern sea");
+    const areas = map({ "c:AAA": { fill: "#f0d0d0" }, "c:BBB": { fill: "#301010" } });
+    const coloured = outlines({ areas }, small);
     expect(coloured["Aland"]).toBe("#f0d0d0");
     // Dark letters on a dark country: a light line, not the country's colour.
     expect(coloured["Bland"]).toBe(land.fill);
+    // Letters so large are read without, but not on a country that dark.
+    const large = outlines({ areas }, { "lakes/on": false });
+    expect(large).toMatchObject({ Aland: undefined, Bland: land.fill });
     // On a lake, the lake's.
-    expect(outlines({ layers: map({ "lakes/fill": "#c0ffc0" }) })["Bland"]).toBe(
-      "#c0ffc0",
-    );
+    const lake = { "countryNames/size": 0.6, "lakes/fill": "#c0ffc0" };
+    expect(outlines({}, lake)["Bland"]).toBe("#c0ffc0");
   });
 
   it("say all their letters to a page that is exported, however small the map is", async () => {

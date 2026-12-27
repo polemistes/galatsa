@@ -172,12 +172,24 @@ export function deviceBounds(
     if (dy + r > maxY) maxY = dy + r;
   };
   const o = path.ops;
-  each(o, (op, i) => {
+  const { a, b, c, d, e, f } = m;
+  for (let i = 0; i < o.length;) {
+    const op = o[i++]!;
+    // Nearly all there is in a large path: the coasts, borders and woods of a map
+    // are a hundred thousand points, gone through twice in every frame.
+    if (op === L || op === M) {
+      const x = o[i]!;
+      const y = o[i + 1]!;
+      const dx = a * x + c * y + e;
+      const dy = b * x + d * y + f;
+      if (dx < minX) minX = dx;
+      if (dx > maxX) maxX = dx;
+      if (dy < minY) minY = dy;
+      if (dy > maxY) maxY = dy;
+      i += 2;
+      continue;
+    }
     switch (op) {
-      case M:
-      case L:
-        add(o[i]!, o[i + 1]!);
-        break;
       case Q:
         add(o[i]!, o[i + 1]!);
         add(o[i + 2]!, o[i + 3]!);
@@ -201,7 +213,8 @@ export function deviceBounds(
         add(o[i]!, o[i + 1]! + o[i + 3]!);
         break;
     }
-  });
+    i += ARGS[op]!;
+  }
   return [minX, minY, maxX, maxY];
 }
 
@@ -213,19 +226,23 @@ function emitDirect(state: CanvasState, path: RecordedPath, m: Matrix): void {
   const o = path.ops;
   const X = (x: number, y: number): number => m.a * x + m.c * y + m.e;
   const Y = (x: number, y: number): number => m.b * x + m.d * y + m.f;
+  const { a, b, c, d, e, f } = m;
   ctx.beginPath();
-  each(o, (op, i) => {
+  for (let i = 0; i < o.length;) {
+    const op = o[i++]!;
+    // Straight lines first, as in `deviceBounds`.
+    if (op === L) {
+      const x = o[i]!;
+      const y = o[i + 1]!;
+      ctx.lineTo(a * x + c * y + e, b * x + d * y + f);
+      i += 2;
+      continue;
+    }
     switch (op) {
       case M: {
         const x = o[i]!;
         const y = o[i + 1]!;
         ctx.moveTo(X(x, y), Y(x, y));
-        break;
-      }
-      case L: {
-        const x = o[i]!;
-        const y = o[i + 1]!;
-        ctx.lineTo(X(x, y), Y(x, y));
         break;
       }
       case Q: {
@@ -317,7 +334,8 @@ function emitDirect(state: CanvasState, path: RecordedPath, m: Matrix): void {
         ctx.closePath();
         break;
     }
-  });
+    i += ARGS[op]!;
+  }
 }
 
 /** A flattened subpath in device pixels. */

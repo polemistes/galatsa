@@ -81,6 +81,8 @@ export type Room =
       readonly y: number;
       readonly radius: number;
       readonly symbol: TownSymbol;
+      /** How far it must be from the towns there are already; 0 for one that is shown beside any. */
+      readonly apart: number;
     };
 
 export type TownSymbol = "capital" | "town";
@@ -511,13 +513,15 @@ class Planner {
     const { room } = wish;
     if (room.kind === "town") {
       const at = symbolBox(room);
-      // No symbol over another, nor over a name that is there.
-      const isTaken = this.given.some(
-        (other) =>
-          (other.wish.room.kind === "town" &&
-            meets(at, symbolBox(other.wish.room), APART_TOWN, APART_TOWN)) ||
-          (other.stand !== null && meets(at, other.stand.box, APART_TOWN, APART_TOWN)),
-      );
+      // No symbol over another, too near one, nor over a name that is there.
+      const isTaken = this.given.some(({ wish: { room: other }, stand }) => {
+        if (other.kind === "town") {
+          const [dx, dy] = [other.x - room.x, other.y - room.y];
+          if (dx * dx + dy * dy < room.apart * room.apart) return true;
+          if (meets(at, symbolBox(other), APART_TOWN, APART_TOWN)) return true;
+        }
+        return stand !== null && meets(at, stand.box, APART_TOWN, APART_TOWN);
+      });
       if (isTaken) return;
       if (wish.isSilent) {
         this.given.push({ wish, stand: null, name: null });

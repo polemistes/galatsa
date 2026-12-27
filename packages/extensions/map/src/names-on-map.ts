@@ -29,6 +29,12 @@ const SMALLEST = 16;
 /** A landscape with this much room, as a share of the map, is on all sides of it. */
 const ALL_OF_IT = 0.35;
 
+/**
+ * How far the towns are from each other, in line units, but for the capitals: spread
+ * over the land as in an atlas, and not in heaps where many live.
+ */
+const TOWNS_APART = 70;
+
 /** Continents are named on maps up to this scale (`zoomOf`): half the globe wide, or more. */
 const CONTINENTS = 5;
 
@@ -194,6 +200,8 @@ function wishesOf(
     const { rank, capitals, size: symbolSize } = look.places;
     const { on, size } = look.placeNames;
     const most = limit("places", rank);
+    // As many as a map at twice the scale would have are twice as near each other.
+    const apart = Math.round((8 * TOWNS_APART) / 2 ** rank) / 8;
     const towns: { item: CutItem; isCapital: boolean }[] = [];
     for (const item of all("places")) {
       if (item.kind !== "point") continue;
@@ -214,7 +222,14 @@ function wishesOf(
       (item.rank <= most ? wishes : later).push({
         ...said,
         sizes: [(isCapital || above >= 2 ? 18 : SMALLEST) * size],
-        room: { kind: "town", x, y, radius, symbol: isCapital ? "capital" : "town" },
+        room: {
+          kind: "town",
+          x,
+          y,
+          radius,
+          symbol: isCapital ? "capital" : "town",
+          apart: isCapital ? 0 : apart,
+        },
         ...(on ? {} : { isSilent: true }),
       });
       if (on) taken.add(said.text);
