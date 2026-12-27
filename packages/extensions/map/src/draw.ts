@@ -49,6 +49,7 @@ import {
   type Placing,
 } from "./model.ts";
 import {
+  NEAR_LAYERS,
   ROAD_CLASSES,
   themeOf,
   type LineLayer,
@@ -106,12 +107,13 @@ const RIVERS = [
 ] as const;
 const NARROW: readonly string[] = ["stream", "intermittent-river"];
 /**
- * How much wider all of a road is than what is between its edges, in line units;
- * and from which scale of a map (`zoomOf`, about 290 km wide) there is room for
- * edges.
+ * From this scale on (`zoomOf`, a map about 290 km wide) a map shows a small area: a
+ * region, a valley, a town. Its roads have room for an edge along each side, and are
+ * shown in every colour set.
  */
+const NEAR = 10;
+/** How much wider all of a road is than what is between its edges, in line units. */
 const EDGES = 1.3;
-const EDGES_FROM = 10;
 
 // ---------------------------------------------------------------------------
 // What is drawn
@@ -156,11 +158,22 @@ export interface MapScene {
   readonly steps: readonly Step[];
 }
 
-/** The layers' properties, the user's over the theme's. */
-export function layersOf(model: Pick<MapModel, "layers">, theme: MapTheme): LayerSet {
+/**
+ * The layers' properties, the user's over the theme's. On a map of a small area
+ * (`NEAR`) every theme shows the layers that such a map is made of (`NEAR_LAYERS`).
+ */
+export function layersOf(
+  { layers: own, view }: Pick<MapModel, "layers"> & Partial<Pick<MapModel, "view">>,
+  theme: MapTheme,
+): LayerSet {
+  const isNear = view !== undefined && zoomOf(view.width) >= NEAR;
   const layers: Record<string, unknown> = {};
   for (const [name, values] of Object.entries(theme.layers))
-    layers[name] = { ...values, ...model.layers[name as LayerName] };
+    layers[name] = {
+      ...values,
+      ...(isNear && NEAR_LAYERS.includes(name as LayerName) ? { on: true } : {}),
+      ...own[name as LayerName],
+    };
   return layers as LayerSet;
 }
 
@@ -209,7 +222,7 @@ export function shownAs(
 
 /** What an area of the land is filled with, shown as part of `as`, and whether the user chose it. */
 export function landFill(
-  model: Pick<MapModel, "areas" | "layers" | "theme">,
+  model: Pick<MapModel, "areas" | "layers" | "theme"> & Partial<Pick<MapModel, "view">>,
   item: Pick<CutItem, "id" | "tint">,
   as: string,
   country: Pick<CutItem, "tint"> | undefined,
@@ -250,7 +263,7 @@ const only = (
 
 /** The items of a layer there is room for at the map's scale. */
 export function itemsShown(
-  model: Pick<MapModel, "theme" | "layers">,
+  model: Pick<MapModel, "theme" | "layers" | "view">,
   cut: MapCut,
   layer: LayerName,
 ): readonly CutItem[] {
@@ -369,7 +382,7 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   steps.push(...chosen);
 
   areas(all("provinces"), null, false);
-  // Its pieces lie a little over each other: one by one only where nothing shows through.
+  // Its pieces lie a little over each other: some at a time only where nothing shows through.
   if (look.forest.on)
     areas(shown("forest"), look.forest.fill, isOpaque(look.forest.fill), true);
   if (look.urban.on) areas(shown("urban"), look.urban.fill, isOpaque(look.urban.fill));
@@ -464,7 +477,7 @@ function* roadLines(
     (name) => [name, only(roads, name, (road) => roadClass(road) === name)] as const,
   );
   const scale = roadScale(zoom);
-  const hasEdges = zoom >= EDGES_FROM && own === undefined && dash === "solid";
+  const hasEdges = zoom >= NEAR && own === undefined && dash === "solid";
   if (hasEdges)
     for (const [name, items] of classes) {
       const { edge, width: share } = looks[name];
@@ -620,51 +633,34 @@ export function closeness(view: Rect, box: Pick<ElementBox, "w" | "h">): number 
 
 /** Rings of any size a batch may have: the small ones are drawn when the camera is near. */
 const BATCH_ALL = 400;
-/** How many batches are filled at the same time: an area goes in the first it fits in. */
-const OPEN_BATCHES = 8;
 
 /** The larger side of a rectangle. */
 const sizeOf = ([x0, y0, x1, y1]: GridBox): number => Math.max(x1 - x0, y1 - y0);
 
 /**
- * Areas in batches, each filled as one path: with some `BATCH` rings, and no two
- * areas whose rectangles meet. A browser smooths the edges of a path as if none lay
- * over another, so where two pieces of a wood reach a little over each other in one
- * path, a pale line shows between them; in two paths none does. The largest areas come
- * first, so that a map seen from far off, without the small ones, has few batches.
+ * Areas in batches, each filled as one path, with some `BATCH` rings that are about as
+ * large. The largest areas come first, so that a map seen from far off, without the
+ * small ones, has few batches, and those of nothing but specks are not gone through.
  */
 const batchesOf = (items: readonly CutItem[]): readonly (readonly CutItem[])[] =>
   once(items, "batches", () => {
-    const all: CutItem[][] = [];
-    const open: { readonly items: CutItem[]; large: number; rings: number }[] = [];
     const sorted = items
       .filter(({ box }) => box !== null)
       .sort((a, b) => sizeOf(b.box!) - sizeOf(a.box!));
+    const all: CutItem[][] = [];
+    let batch: CutItem[] = [];
+    let [large, rings] = [BATCH, 0];
     for (const item of sorted) {
-      const box = item.box!;
-      let large = 0;
-      for (const part of item.parts) if (sizeOf(part.box) >= sizeOf(box) / 4) large++;
-      let batch = open.find(
-        (one) =>
-          one.large + large <= BATCH &&
-          one.items.every(
-            ({ box: other }) =>
-              other![0] > box[2] ||
-              other![2] < box[0] ||
-              other![1] > box[3] ||
-              other![3] < box[1],
-          ),
-      );
-      if (batch === undefined) {
-        open.push((batch = { items: [], large: 0, rings: 0 }));
-        all.push(batch.items);
-        if (open.length > OPEN_BATCHES) open.shift();
+      const sizes = item.parts.map((part) => sizeOf(part.box));
+      const largest = sizes.reduce((a, b) => Math.max(a, b), 0);
+      const own = sizes.filter((size) => size >= largest / 4).length;
+      if (large + own > BATCH || rings + sizes.length > BATCH_ALL) {
+        all.push((batch = []));
+        [large, rings] = [0, 0];
       }
-      batch.items.push(item);
-      batch.rings += item.parts.length;
-      batch.large += large;
-      if (batch.large >= BATCH || batch.rings >= BATCH_ALL)
-        open.splice(open.indexOf(batch), 1);
+      batch.push(item);
+      large += own;
+      rings += sizes.length;
     }
     return all;
   });

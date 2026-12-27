@@ -178,6 +178,12 @@ function roadsWith(
 /** In every set, as the classes of `ROAD_CLASSES`. */
 const ROAD_WIDTHS = [1.3, 1.6, 2.1, 2.7, 3.4] as const;
 
+/**
+ * What every set shows on a map of a small area, also those that leave it out of a map
+ * of a country: a map of a town without its roads is a blank.
+ */
+export const NEAR_LAYERS: readonly LayerName[] = ["urban", "rivers", "roads"];
+
 /** Muted colours of nature: what a new map has. */
 const ATLAS: MapTheme = {
   roads: roadsWith([
@@ -295,8 +301,8 @@ const PLAIN: MapTheme = {
     ["#ffffff", null, "#e0d8d0"],
     ["#ffffff", "#d6cdc5", "#ddd3ca"],
     ["#f7efe8", "#cbbfb5", "#d3c6bb"],
-    ["#efe2d8", "#bfafa2", "#c6b6a9"],
-    ["#e6d2c4", "#b19d8d", "#b8a393"],
+    ["#ecd9cb", "#b7a496", "#c6b6a9"],
+    ["#dcbca7", "#a68c7b", "#b8a393"],
   ]),
   layers: layersWith({
     sea: "#e6ecf0",
@@ -306,7 +312,7 @@ const PLAIN: MapTheme = {
     ice: "#ffffff",
     lakes: "#e6ecf0",
     rivers: "#c3d2dc",
-    roads: "#efe2d8",
+    roads: "#ecd9cb",
     ferries: "#b5c3cd",
     rail: "#bdbab8",
     provinces: "#d2cdc9",

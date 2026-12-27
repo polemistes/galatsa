@@ -483,29 +483,27 @@ describe("areas in pieces", () => {
       ],
     },
   });
+  const rings = (calls: readonly DrawCall[], color: string): number[] =>
+    fills(calls)
+      .filter((c) => c.color === color)
+      .map(({ path }) => path.filter((p) => p.startsWith("moveTo")).length)
+      .filter((count) => count > 0);
 
-  it("that reach over each other are never in one path: a pale line would show between them", async () => {
-    // Four that meet, and one away from them.
-    const urban = [
-      square(43, 42, 0.52),
-      square(43.5, 42, 0.52),
-      square(43, 42.5, 0.52),
-      square(43.5, 42.5, 0.52),
-      square(45, 42, 0.5),
-    ];
-    const made = await cutWith({ urban });
-    const paths = fills(draw(model(), {}, made)).filter(
-      (c) => c.color === atlas.layers.urban.fill,
+  it("are filled some at a time, the largest first; as one where something shows through", async () => {
+    const lakes = Array.from({ length: 70 }, (_, i) =>
+      square(42 + 0.4 * (i % 10), 40.5 + 0.4 * Math.floor(i / 10), 0.1 + i / 700),
     );
-    const rings = paths.map(({ path }) => path.filter((p) => p.startsWith("moveTo")));
-    expect(rings.map((one) => one.length)).toEqual([2, 1, 1, 1]);
-  });
-
-  it("are one path where something shows through them, or they would be darker where they meet", async () => {
-    const made = await cutWith({ urban: [square(43, 42, 0.52), square(43.5, 42, 0.52)] });
-    const map = model({ layers: entries({ "urban/fill": "#d3bfae80" }) });
-    const paths = fills(draw(map, {}, made)).filter((c) => c.color === "#d3bfae80");
-    expect(paths).toHaveLength(1);
+    const made = await cutWith({ lakes });
+    const { fill } = atlas.layers.lakes;
+    expect(rings(draw(model(), {}, made), fill as string)).toEqual([50, 20]);
+    const first = mapScene(model(), made).steps[0]!;
+    expect(first).toMatchObject({ kind: "fill", apart: true });
+    // So small that only the largest are left: one path of them.
+    const far = rings(draw(model(), { scale: 0.09 }, made), fill as string);
+    expect(far).toHaveLength(1);
+    expect(far[0]).toBeLessThan(50);
+    const see = model({ layers: entries({ "lakes/fill": "#d3bfae80" }) });
+    expect(rings(draw(see, {}, made), "#d3bfae80")).toEqual([70]);
   });
 });
 
