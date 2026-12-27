@@ -1079,6 +1079,7 @@ describe("a place", () => {
       ["color", "red"],
       ["side", "up"],
       ["size", 0],
+      ["style", "No style"],
       ["text", "x"],
       ["toString", "x"],
     ])

@@ -31,6 +31,7 @@ import {
   allHave,
   formatChars,
   isScale,
+  isStyleName,
   linkedStops,
   readStyle,
   styleOptions,
@@ -359,7 +360,7 @@ const FITS: { readonly [key: string]: (value: Json) => boolean } = {
   textColor: isColorValue,
   side: (value) => value === "none" || (SIDES as readonly Json[]).includes(value),
   size: (value) => isNumber(value) && value > 0,
-  style: (value) => typeof value === "string",
+  style: isStyleName,
 };
 
 const setPlace = defineCommand<unknown, void>({

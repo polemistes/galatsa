@@ -11,6 +11,7 @@ import type { ToolDefinition } from "@galatsa/extension-api/editing";
 import { drawingParent, pointIn } from "@galatsa/extension-select";
 import { MAP_COMMANDS } from "./commands.ts";
 import type { InsertPlaceArgs } from "./place-commands.ts";
+import { isTyped } from "./tools.ts";
 import { mapLabel } from "./view.ts";
 
 /** A letter typed on the canvas begins a search in the panel. */
@@ -61,9 +62,7 @@ export const placeTool: ToolDefinition = {
           session.done();
           return true;
         }
-        const { mod, ctrl, meta, alt } = modifiers;
-        if (mod || ctrl || meta || alt || typed === null) return false;
-        if ([...key].length !== 1 || !/[\p{Letter}\p{Number}]/u.test(key)) return false;
+        if (typed === null || !isTyped(key, modifiers)) return false;
         typed(key);
         return true;
       },

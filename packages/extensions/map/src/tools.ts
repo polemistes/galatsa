@@ -58,8 +58,8 @@ export function onTyped(listener: (text: string) => void): () => void {
   };
 }
 
-/** A letter or a digit, typed with no more than Shift. */
-function isTyped(
+/** A letter or a digit, typed with no more than Shift: the beginning of a place's name. */
+export function isTyped(
   key: string,
   modifiers: { mod: boolean; ctrl: boolean; meta: boolean; alt: boolean },
 ): boolean {
