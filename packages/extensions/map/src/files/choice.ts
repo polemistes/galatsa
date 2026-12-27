@@ -23,7 +23,7 @@ import { MAP_TYPE } from "../model.ts";
 import { elementsNow, mapFrameAround } from "../on-map.ts";
 import { mapLabel } from "../view.ts";
 import type { OpenFile } from "./client.ts";
-import { isLikelyName, yearInName } from "./facts.ts";
+import { cleaned, isLikelyName, yearInName } from "./facts.ts";
 import type { Counted, FileChoice, FileFacts, MadeOfFile } from "./file.ts";
 import { MOST } from "./file-limits.ts";
 import type { InsertFileArgs } from "./insert.ts";
@@ -500,11 +500,7 @@ export class FileChooser {
 
 /** A file's name as the name of a map: "world_1914.geojson" is "world 1914". */
 export const titleOf = (name: string): string =>
-  name
-    .replace(/(\.\w{2,8}){1,2}$/, "")
-    .replace(/[_\s]+/g, " ")
-    .trim()
-    .slice(0, LONGEST);
+  cleaned(name.replace(/(\.\w{2,8}){1,2}$/, "").replaceAll("_", " "), LONGEST);
 
 /** What did not come, and what is otherwise than in the file. */
 export function noticesOf(

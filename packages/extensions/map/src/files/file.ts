@@ -32,8 +32,6 @@ import type { Contents, Line, Thing } from "./things.ts";
  * and all of them together, so that the canvas can still be moved about on.
  */
 const LIMITS: Limits = { each: 9_500, all: 150_000 };
-/** A longer name is cut. */
-const LONGEST = 200;
 
 export interface FileFacts {
   readonly years: Years | null;
@@ -337,7 +335,7 @@ export class MapFile {
   }
 
   #nameOf({ thing: { properties } }: Known, { name }: FileChoice): string {
-    return name === null ? "" : (wordsOf(properties, name) ?? "").slice(0, LONGEST);
+    return name === null ? "" : (wordsOf(properties, name) ?? "");
   }
 
   /** How much a choice gives, and what. */

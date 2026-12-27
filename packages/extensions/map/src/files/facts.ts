@@ -5,6 +5,7 @@
 // years something was so, and whom the file is to be credited to. The user sees the
 // guesses and can choose another name.
 
+import { wellFormed } from "@galatsa/core";
 import { isRecord, own, type Thing } from "./things.ts";
 
 /** A field's name without what differs between programs: "FromYear" and "from_year". */
@@ -13,12 +14,24 @@ const plain = (key: string): string =>
 
 type Properties = Thing["properties"];
 
+/** A text of a file as it can be written in a presentation: on one line, and no longer than `most`. */
+export const cleaned = (text: string, most: number): string =>
+  wellFormed(
+    text
+      .replace(/[\s\p{Cc}]+/gu, " ")
+      .trim()
+      .slice(0, most),
+  );
+
+/** The longest name anything gets. */
+const LONGEST = 200;
+
 /** What a field says in words; null where it says nothing. */
 export function wordsOf(properties: Properties, key: string): string | null {
   const value = own(properties, key);
   if (typeof value === "number") return String(value);
   if (typeof value !== "string") return null;
-  const words = value.replace(/\s+/g, " ").trim();
+  const words = cleaned(value, LONGEST);
   return words === "" ? null : words;
 }
 
@@ -284,14 +297,9 @@ export function creditOf(about: ReadonlyMap<string, unknown>): string {
   );
   // Links and tags are taken away; what is between them is the text.
   const words = [...new Set(found)]
-    .map((text) =>
-      text
-        .replace(/<[^<>]*>/g, "")
-        .replace(/\s+/g, " ")
-        .trim(),
-    )
+    .map((text) => cleaned(text.replace(/<[^<>]*>/g, ""), CREDIT))
     .filter((text) => text !== "");
-  return words.join(". ").slice(0, CREDIT);
+  return cleaned(words.join(". "), CREDIT);
 }
 
 // ---------------------------------------------------------------------------
