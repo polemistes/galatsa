@@ -217,6 +217,21 @@ export default {
     "The shape was made of the coarse map data, since you are offline. Make it again when you are online.",
   "territory.coarser": "The shape was made of the coarse map data. {why}",
 
+  // Following the map's lines.
+  follow: "Follow the lines on the map",
+  "follow.description":
+    "What you draw follows borders, coasts and rivers between points on the same line",
+  "follow.ready":
+    "Put two points on the same border, coast or river to follow it. Hold Ctrl (Cmd on a Mac) to put a point anywhere.",
+  "follow.reading": "Getting the lines on the map …",
+  "follow.failed": "The lines could not be read. You can draw without following them.",
+  "follow.along": "Follows the line. Press Tab for another way or a straight line.",
+  "follow.straight": "No line leads here. It will be a straight line.",
+  "follow.off": "The lines between the points will be straight.",
+  "follow.offline":
+    "What you draw follows coarser lines than usual, since you are offline.",
+  "follow.coarser": "What you draw follows coarser lines than usual. {why}",
+
   // Map files.
   "file.name": "Map file",
   "file.step": "insertion of a map file",

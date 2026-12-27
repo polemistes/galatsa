@@ -59,6 +59,8 @@ import type {
   ElementHandles,
   FitCause,
   FittedSize,
+  LinesOn,
+  LinesUse,
   PartPicking,
   RegisteredElementType,
 } from "./element-editing.ts";
@@ -422,6 +424,24 @@ export function areaGround(
     );
     if (filler !== undefined) return { frame: at, filler };
   }
+  return null;
+}
+
+/**
+ * Since 2.11. The lines of what is drawn on in a container: of what the nearest frame
+ * round it shows, where its type has any (`ElementTypeEditing.linesOn`).
+ */
+export function linesUnder(
+  ctx: LinesUse["ctx"],
+  container: ElementId | null,
+  changed: () => void,
+): { readonly frame: ElementId; readonly box: Rect; readonly lines: LinesOn } | null {
+  const r = new Resolver(yLookup(ctx.doc));
+  for (let at = container; at !== null; at = r.parentOf(at))
+    for (const { type, model, box } of frameFillers(ctx, at, r)) {
+      const lines = type.editing?.linesOn?.(model, box, { ctx, frame: at, changed });
+      if (lines != null) return { frame: at, box, lines };
+    }
   return null;
 }
 

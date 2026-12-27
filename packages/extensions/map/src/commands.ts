@@ -86,6 +86,7 @@ export const MAP_COMMANDS = {
   makeArea: `${MAP_EXTENSION}/make-area`,
   insertArea: `${MAP_EXTENSION}/insert-area`,
   drawArea: `${MAP_EXTENSION}/draw-area`,
+  followLines: `${MAP_EXTENSION}/follow-lines`,
   chooseFile: `${MAP_EXTENSION}/choose-from-file`,
   insertFile: `${MAP_EXTENSION}/insert-file`,
   insert: `${MAP_EXTENSION}/insert`,

@@ -11,12 +11,14 @@ import type { MadeCut } from "./make/client.ts";
 import { makeArea } from "./make/area.ts";
 import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
+import { makeLines } from "./make/lines.ts";
 import { projectionOf } from "./make/project.ts";
 import { makeRelief } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { MissingData } from "./make/source.ts";
 import type { MapView } from "./model.ts";
-import { TEST_AREAS, TEST_SOURCE, testHeights } from "./test-world.ts";
+import { forgetLines } from "./lines-on-map.ts";
+import { TEST_AREAS, TEST_LINES, TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { MapFile } from "./files/file.ts";
@@ -24,6 +26,7 @@ export { fileChooserOf, type FileChooser } from "./files/choice.ts";
 export { openWith as openFilesWith } from "./files/client.ts";
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
 export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
+export { following } from "./following.ts";
 export { namesPanelState } from "./names-panel.ts";
 export { PlaceFinder } from "./place-search.ts";
 export { nextSymbol, ownSymbols, setNextSymbol } from "./symbol-choice.ts";
@@ -95,6 +98,10 @@ export function equipForTests(): TestMaker {
       const made = await makeArea(request, TEST_AREAS);
       return made === null ? null : { ...made, coarser: maker.missing };
     },
+    async lines(request) {
+      if (maker.isHung) await never();
+      return { ...(await makeLines(request, TEST_LINES)), coarser: maker.missing };
+    },
     async search() {
       const { places } = maker;
       for (let i = 0; i < maker.searchTakes; i++)
@@ -103,6 +110,7 @@ export function equipForTests(): TestMaker {
     },
   };
   equip({ maker, read: fromDisk });
+  forgetLines();
   return maker;
 }
 

@@ -59,6 +59,6 @@ Block arrow (head length, shaft width), star (tips 3–32, inner radius), polygo
 
 - Two users who change the same shape's points at the same time keep one version (last writer wins on the whole value), and the box and the points may come from different users for a moment, until the next change fits them again.
 - Arrowheads become plain marks on conversion: they no longer follow a changed outline width.
-- The pen does not snap to guides or other points; Shift only keeps the angle to steps of 15°.
+- The pen does not snap to guides or other points; Shift only keeps the angle to steps of 15°. On a map it goes to the map's lines and places, and follows a line from one point on it to the next ([0085](0085-following-lines-on-a-map.md)).
 - No boolean operations (union, difference), no knife, no simplifying of points.
 - The bundle of the viewing part grew from 57 137 to 67 647 bytes (the reader, the drawing of points, the new kinds and their texts in two languages).
