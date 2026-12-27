@@ -404,7 +404,13 @@ async function scene(page: Page): Promise<void> {
     recognition: "eu",
     terrain: true,
   });
-  // Its names large enough to be read here (docs/adr/0080-names-on-a-map.md).
+  // Its names large enough to be read here (docs/adr/0080-names-on-a-map.md), one of
+  // them on a colour it could not be read on without a line round its letters.
+  await run(page, "galatsa.map/colour-areas", {
+    id: map,
+    parts: ["c:BBB"],
+    fill: "#301010",
+  });
   await run(page, "galatsa.map/set-layers", {
     ids: [map],
     entries: { "countryNames/size": 3, "seaNames/size": 3 },
@@ -513,13 +519,17 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(text).toContain("Sommer");
   expect(text).toContain("@font-face");
   expect(text).toContain("data:image/png;base64,");
-  // The names on the map are text too, over a line round their letters that is not read out.
-  const written = [...text.matchAll(/<text ([^>]*)>(?:A-?land)<\/text>/g)].map(
-    (m) => m[1]!,
-  );
-  expect(written).toHaveLength(2);
-  expect(written[0]).toMatch(/aria-hidden="true" fill="none" stroke="#[0-9a-f]{6}"/);
-  expect(written[1]).not.toContain("stroke");
+  // The names on the map are text too, over the line round their letters, where they
+  // have one, that is not read out.
+  const tagsOf = (words: RegExp): string[] =>
+    [...text.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)]
+      .filter(([, , said]) => words.test(said!))
+      .map(([, attributes]) => attributes!);
+  expect(tagsOf(/^A-?land$/)).toHaveLength(1);
+  const [under, over, ...more] = tagsOf(/^B-?land$/);
+  expect(under).toMatch(/aria-hidden="true" fill="none" stroke="#[0-9a-f]{6}"/);
+  expect(over).not.toContain("stroke");
+  expect(more).toEqual([]);
   // The map is paths in its own colours, thinned to the size of the picture.
   for (const { colour } of [MAP_COLOURS.sea, TERRAIN_COLOURS.plain])
     expect(text).toContain(colour);

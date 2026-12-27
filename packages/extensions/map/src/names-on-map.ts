@@ -68,7 +68,7 @@ function sheetOf(box: Pick<ElementBox, "w" | "h">): {
   aspect: number;
 } {
   // So that a map made larger by a corner, whose numbers differ in the last place, is the same.
-  const aspect = Math.round((box.h / box.w) * 1e5) / 1e5;
+  const aspect = Number((box.h / box.w).toPrecision(6));
   const w = Math.sqrt((1920 * 1080) / aspect);
   return { w, h: w * aspect, aspect };
 }
@@ -97,7 +97,8 @@ function wishesOf(
     (item.at?.[1] ?? 0) * at.k + at.dy,
   ];
   const kept = OWN_LANGUAGES.filter((language) => cut.languages.includes(language));
-  const taken = new Set<string>();
+  /** The names there are, told apart in the same language whatever the map's is. */
+  const taken = new Set<string | undefined>();
   /** The words of a wish; null for something without a name. */
   const words = (
     { id, names }: CutItem,
@@ -164,7 +165,7 @@ function wishesOf(
       }
       if (spot === null) continue;
       const largest = clamp(0.2 * across, SMALLEST, marked ? 24 : 38);
-      taken.add(said.text);
+      taken.add(said.names[0]);
       found.push({
         across: isTiny ? 0 : across,
         wish: {
@@ -232,7 +233,7 @@ function wishesOf(
         },
         ...(on ? {} : { isSilent: true }),
       });
-      if (on) taken.add(said.text);
+      if (on) taken.add(said.names[0]);
     }
   }
   wishes.push(...later);
@@ -248,7 +249,7 @@ function wishesOf(
     for (const item of [...regions].sort(byRank)) {
       const said = words(item, "regionNames", "sans-italic");
       const [x, y] = place(item);
-      if (said === null || !isIn(x, y) || taken.has(said.text)) continue;
+      if (said === null || !isIn(x, y) || taken.has(said.names[0])) continue;
       const room = (item.room ?? 0) * at.k;
       // The whole map lies in it: no name for a part of it.
       if (room > ALL_OF_IT * Math.min(w, h)) continue;
@@ -266,13 +267,13 @@ function wishesOf(
   if (look.lakeNames.on) {
     const { size } = look.lakeNames;
     const lakes = all("lakes").filter((item) => item.rank <= limit("lakeNames"));
-    const seen = new Set<string>();
+    const seen = new Set<string | undefined>();
     for (const item of [...lakes].sort(byRank)) {
       const said = words(item, "lakeNames", "serif-italic");
       const spot = spotOn(item, at, w, h);
-      if (said === null || spot === null || seen.has(said.text)) continue;
+      if (said === null || spot === null || seen.has(said.names[0])) continue;
       if (spot.w + spot.h < 5) continue;
-      seen.add(said.text);
+      seen.add(said.names[0]);
       wishes.push({
         ...said,
         sizes: sizesFrom(clamp(0.2 * Math.min(spot.w, 2 * spot.h), 14, 23), 14, size),
@@ -304,15 +305,15 @@ function wishesOf(
   }
   if (look.riverNames.on) {
     const { size } = look.riverNames;
-    const seen = new Set<string>();
+    const seen = new Set<string | undefined>();
     const rivers = all("rivers").filter((item) => item.rank <= limit("riverNames"));
     for (const item of [...rivers].sort(byRank)) {
       if (item.class === "lake-centerline") continue;
       const said = words(item, "riverNames", "serif-italic");
-      if (said === null || seen.has(said.text)) continue;
+      if (said === null || seen.has(said.names[0])) continue;
       const spots = spotsAlong(item, cut, at, w, h);
       if (spots.length === 0) continue;
-      seen.add(said.text);
+      seen.add(said.names[0]);
       wishes.push({
         ...said,
         sizes: [14 * size],
@@ -441,6 +442,8 @@ const sheets = new WeakMap<MapCut, Sheet>();
 const plans = new WeakMap<MapModel, { cut: MapCut; aspect: number; plan: NamesOnMap }>();
 const KEPT = 4;
 
+const NOTHING: NamesOnMap = { names: [], towns: [], under: () => null };
+
 /** The names on a map, in line units: the same for a map of any size. */
 export function namesOn(
   model: MapModel,
@@ -448,6 +451,8 @@ export function namesOn(
   box: Pick<ElementBox, "w" | "h">,
 ): NamesOnMap {
   const { w, h, aspect } = sheetOf(box);
+  // A strip with no room for a word, or no box at all.
+  if (!(Math.min(w, h) > SMALLEST)) return NOTHING;
   const known = plans.get(model);
   if (known?.cut === cut && known.aspect === aspect) return known.plan;
   const at = placeCut(model.view, cut, { w, h });

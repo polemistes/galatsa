@@ -264,6 +264,14 @@ describe("room", () => {
       expect(places(namesOn(model(EUROPE), cut, { w, h: (w * 9) / 16 }))).toEqual(
         places(plan),
       );
+    // On a strip too low for a word, and a box that is none, there are none.
+    for (const box of [
+      { w: 1e6, h: 1 },
+      { w: 1, h: 1e6 },
+      { w: 0, h: 0 },
+      { w: 1920, h: 0 },
+    ])
+      expect(namesOn(model(EUROPE), cut, box).names).toEqual([]);
     // What is drawn is the same text at the same places close up, but for what is not seen.
     const texts = (view: object, scale: number) => {
       const ctx = createRecordingDrawContext({
@@ -284,10 +292,12 @@ describe("room", () => {
   });
 
   it("is the same in Bokmål, Nynorsk and English, and for the same towns in every language", async () => {
-    for (const view of [EUROPE, CAUCASUS, near(10.5, 51, 1300)]) {
+    const all = ["lakeNames", "riverNames", "provinceNames", "regionNames"];
+    const layers = map(Object.fromEntries(all.map((layer) => [`${layer}/on`, true])));
+    for (const view of [EUROPE, CAUCASUS, NORDIC, near(33, 35, 900)]) {
       const cut = await cutOf(view, [...LANGUAGES, ...MORE_LANGUAGES], "50m");
       const inLanguage = (language: string) =>
-        namesOn(model(view, { language }), cut, BOX);
+        namesOn(model(view, { language, layers }), cut, BOX);
       const plan = inLanguage("nb");
       for (const language of ["nn", "en"]) {
         const other = inLanguage(language);

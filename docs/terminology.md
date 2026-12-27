@@ -31,6 +31,7 @@ What stays as it is in the code:
 | shaded relief              | skyggerelieff                | `relief`                                                           | Mountains on a map as light and shade.                                                                                                 |
 | height colours             | høydefarger                  | `heights`, "bands"                                                 | The land of a map coloured by how high it lies.                                                                                        |
 | territory (of a map)       | område                       | `area`, `CutItem`; `d:` ids for disputed ones                      | A country, a disputed area or a province that can be picked and coloured. Not "area" in English, which is the part of the world shown. |
+| name (on a map)            | navn (på kartet)             | `names`, `MapName`; `name/<id>` as a part that is picked           | What is written on a map: of a country, a sea, a town, mountains. A town is named together with its symbol.                            |
 
 ## Where the words are kept
 
