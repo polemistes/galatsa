@@ -114,6 +114,7 @@ The desktop app's `connect-src` has one address more, `https://tiles.mapterhorn.
 - Outside the countries with data of their own the heights are of what the satellites saw: trees and houses too.
 - "Update the map data" ([0081](0081-map-data-in-the-editions.md)) makes the relief anew too. On a machine that does not have the tiles the map then gets the program's own heights; the user is told, and an undo has the fine ones back.
 - Tiles kept for long can be older than their neighbours that are fetched later. "Remove" in the settings starts over.
+- In `mercator` far north the relief is softer than it could be, as the program's own is: both take a pixel to be as long there as at the equator.
 - The height colours are lines at 1 600 by 900 places also with finer heights.
 
 ## Alternatives considered

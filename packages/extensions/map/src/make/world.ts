@@ -236,7 +236,7 @@ export class WorldSource implements MapSource, HeightSource, AreaSource {
     const land = await this.#finestLand(width);
     const areas = land.inside(box).flatMap((item) => {
       if (item.kind !== "area" || item.id === undefined) return [];
-      return [{ area: item.id, rings: ringsOf(land.geometry(item, box)) }];
+      return [{ area: item.id, rings: ringsOf(land.geometry(item, box)).map(ringOf) }];
     });
     return places.flatMap(([longitude, latitude]) => {
       const found = areas.find(({ rings }) => isWithin(rings, longitude, latitude));
@@ -470,24 +470,41 @@ function ringsOf(geometry: SourceGeometry): Position[][] {
   return geometry.coordinates.flat().map((ring) => ring.slice(0, -1));
 }
 
+/** A ring, and how far west and east of its first point it goes, in degrees. */
+interface Ring {
+  readonly line: readonly Position[];
+  readonly from: number;
+  readonly west: number;
+  readonly east: number;
+}
+
+/** The shortest way round the globe, in degrees: the date line is no edge. */
+const shortest = (degrees: number): number => degrees - 360 * Math.round(degrees / 360);
+
+function ringOf(line: readonly Position[]): Ring {
+  const from = line[0]?.[0] ?? 0;
+  let [west, east] = [0, 0];
+  for (const [x] of line) {
+    const away = shortest(x - from);
+    west = Math.min(west, away);
+    east = Math.max(east, away);
+  }
+  // One that goes far round the globe can be anywhere.
+  if (east - west > 170) [west, east] = [-Infinity, Infinity];
+  return { line, from, west, east };
+}
+
 /** Whether a place is inside some rings: an odd number of their lines are north of it. */
-function isWithin(
-  rings: readonly (readonly Position[])[],
-  longitude: number,
-  latitude: number,
-): boolean {
+function isWithin(rings: readonly Ring[], longitude: number, latitude: number): boolean {
   let isInside = false;
-  // From the place's own meridian, so that the date line is no edge.
-  const east = ([x]: Position): number => {
-    const away = x - longitude;
-    return away - 360 * Math.round(away / 360);
-  };
-  for (const ring of rings) {
-    let before = ring[ring.length - 1];
-    if (before === undefined) continue;
-    let x0 = east(before);
-    for (const here of ring) {
-      const x1 = east(here);
+  for (const { line, from, west, east } of rings) {
+    const away = shortest(longitude - from);
+    let before = line[line.length - 1];
+    if (before === undefined || away < west || away > east) continue;
+    // From the place's own meridian.
+    let x0 = shortest(before[0] - longitude);
+    for (const here of line) {
+      const x1 = shortest(here[0] - longitude);
       if (x0 < 0 !== x1 < 0 && Math.abs(x1 - x0) < 180) {
         const at = before[1] + ((here[1] - before[1]) * -x0) / (x1 - x0);
         if (at > latitude) isInside = !isInside;

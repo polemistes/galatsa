@@ -134,6 +134,16 @@ describe("the heights of a view", () => {
     expect(field.at(8.3, 61.6)).not.toBeCloseTo(own.at(8.3, 61.6), 0);
   });
 
+  it("are the program's own where the service has nothing at all", async () => {
+    const { heights, fetchAll } = setting(() => false);
+    const view = at(-3, 62, 300);
+    await fetchAll(view);
+    const field = (await heights(view))!;
+    for (let x = -6; x < 0; x += 0.37) expect(field.at(x, 62)).toBeGreaterThanOrEqual(0);
+    const own = await world.heights({ box: [-8, 60, 2, 64], width: view.width });
+    expect(field.at(-6.9, 62.1)).toBeCloseTo(own.at(-6.9, 62.1), 6);
+  });
+
   it("are gone when all that is kept has been removed", async () => {
     const { heights, fetchAll, fetched } = setting();
     await fetchAll(VALLEY);

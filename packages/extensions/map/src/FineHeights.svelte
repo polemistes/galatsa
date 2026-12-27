@@ -5,6 +5,7 @@
   why there is nothing to gain. And the way back to the heights that come with the program.
 -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { Label } from "@galatsa/extension-api";
   import type { CommandContext } from "@galatsa/extension-api/editing";
   import type { MessageValues } from "@galatsa/i18n";
@@ -42,8 +43,10 @@
     void isBusy;
     if (stands === "off") return;
     const of = shown;
+    const map = id;
     let isLate = false;
-    void actions.planHeights(id).then((found) => {
+    // Not again for all else that changes in the document.
+    void untrack(() => actions.planHeights(map)).then((found) => {
       if (!isLate) plan = { of, plan: found };
     });
     return () => (isLate = true);
