@@ -95,7 +95,7 @@ Both buttons are one command. It makes the data for the map's view under a new i
 
 ### Where it comes from
 
-"About Galatsa" is new, opened from the settings: the version, the licence, the four sources of the map data with thanks, and the fonts. The same is in `licenses/map-data.txt` in the web edition, the packages and the portable editions, and in Debian's `copyright`.
+"About Galatsa" is new, opened from the settings: the version, the licence, the four sources of the map data with thanks, and the fonts. Since [0088](0088-finer-heights.md) it also names where finer heights are fetched from. The same is in `licenses/map-data.txt` in the web edition, the packages and the portable editions, and in Debian's `copyright`.
 
 ## User behaviour (Claude's choices)
 

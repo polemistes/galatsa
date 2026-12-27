@@ -1,6 +1,6 @@
 # 0077 Finer map data for small areas: a study
 
-- Status: **a study.** The users said yes to its terms on 2026-12-27. The drawing of such maps is built ([0087](0087-drawing-fine-maps.md)); fetching the data is not.
+- Status: **a study.** The users said yes to its terms on 2026-12-27. The drawing of such maps is built ([0087](0087-drawing-fine-maps.md)); finer heights can be fetched for them ([0088](0088-finer-heights.md)); fetching the rest is not built.
 - Date: 2026-12-26
 - Code: a prototype, not kept here, that made maps of a town, a valley, a place with poor data and a disputed border, at 10, 40 and 150 km, with the program's own maker of cuts and renderer.
 
@@ -52,7 +52,7 @@ The full texts read: the licence, and the Foundation's [FAQ](https://osmfoundati
 
 **So take the strict reading, which costs little:** treat the cut as a derived database that stays under the ODbL inside a presentation that does not. Its duties are a notice of the licence with the data (4.2), which `sources` in the cut's header holds already, and the right of whoever receives it to take the map data out and use it on the same terms, which an open format gives. The program can meet all of it; the user has the credit to leave in place. 0071 says that "each presentation would carry the duty": it is the map's piece, not the presentation.
 
-Two things to keep in mind. A shape made to follow OpenStreetMap's lines (K-08b) is made of them, and has the same terms. And OpenMapTiles, whose layers the tiles have, also asks to be named ([licence](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md)): the credit is "© OpenMapTiles © OpenStreetMap contributors".
+Two things to keep in mind. A shape made to follow OpenStreetMap's lines is made of them, and has the same terms. And OpenMapTiles, whose layers the tiles have, also asks to be named ([licence](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md)): the credit is "© OpenMapTiles © OpenStreetMap contributors".
 
 ## 3. How the data is fetched
 
@@ -113,7 +113,7 @@ In order; each about the size of the packages of the map track, the second the l
 
 1. **Drawing:** roads by class, rivers under lakes, large areas in pieces, and the credit on the map. Good for Natural Earth's maps as well.
 2. **"Fetch details for this map":** the tiles, a reader that never throws, the plane projection, joining and leaving out; size first, progress, cancelling; what happens offline; the address in one place, with another to fall back on. The cut's format needs nothing new but the layer for the sea as areas.
-3. **Heights for small views** from Mapterhorn. It could also take the place of the files of our own in K-09b, some hundreds of megabytes.
+3. **Heights for small views** from Mapterhorn. Built since ([0088](0088-finer-heights.md)); the way tiles are fetched and kept there can be used for the details too.
 4. **Borders:** the fine outlines of the 66 areas, and land by country.
 
 **Afterwards:** no server and no data of ours to keep. What can happen is that OpenFreeMap changes its terms or stops. Maps already made are not touched; new ones need another address with the same layers, at worst a server of our own with a file of the world (67 GB at VersaTiles, 134.5 at Protomaps). Someone must look at the terms once a year, and before each release.
