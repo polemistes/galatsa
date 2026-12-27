@@ -16,7 +16,7 @@
 
 import { latitudeAt, tileAcross, tileDown, type Tile } from "../tiles/grid.ts";
 import { Faces, Lines2D, type Grid } from "./faces.ts";
-import { lineWithin, type Box, type Line } from "./plane.ts";
+import { within, type Box, type Line } from "./plane.ts";
 import type { LandItem, Position } from "./source.ts";
 
 /** Steps along a tile's side: a quarter of the step that tiles of 4 096 have. */
@@ -211,12 +211,10 @@ export class CountryLines {
     const wide: Box = [x0 - SIDE, y0 - SIDE, x1 + SIDE, y1 + SIDE];
     const outlines = new Along(loose);
     for (const [area, { rings }] of source.outlines.entries()) {
-      const near = rings.flatMap((ring) =>
-        lineWithin(
-          ring.flatMap((place) => this.#at(place)),
-          wide,
-        ).map(inShort),
-      );
+      const near = within(
+        rings.map((ring) => ring.slice(0, -1).flatMap((place) => this.#at(place))),
+        wide,
+      ).map((ring) => inShort([...ring, ring[0]!, ring[1]!]));
       add({ kind: "outline", area }, near);
       for (const line of near) outlines.add(line);
     }
@@ -231,25 +229,10 @@ export class CountryLines {
     owners.push({ kind: "link" });
     if (joinLoose(lines, owners, JOINS * loose, JOINS_END * (x1 - x0))) lines.cut();
 
-    // Whatever place there is in the tiles, for where no outline goes through them.
-    const outlineAt = (): number =>
-      source.outlines.findIndex(({ rings }) => this.#holds(rings, SIDE / 2, SIDE / 2));
     const faces = new Faces(lines);
-    return new Telling(faces, owners, source, coarse, loose, outlineAt).told((x, y) =>
+    return new Telling(faces, owners, source, coarse, loose).told((x, y) =>
       this.#degrees(x, y),
     );
-  }
-
-  /** Whether a place is inside some rings. */
-  #holds(rings: readonly (readonly Position[])[], x: number, y: number): boolean {
-    let isInside = false;
-    for (const ring of rings)
-      for (let i = 1; i < ring.length; i++) {
-        const [[ax, ay], [bx, by]] = [this.#at(ring[i - 1]!), this.#at(ring[i]!)];
-        if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax))
-          isInside = !isInside;
-      }
-    return isInside;
   }
 
   /** The edge of all the tiles, with them on the right. */
@@ -760,6 +743,8 @@ class Telling {
   readonly #source: CountrySource;
   readonly #coarse: Coarse;
   readonly #isWater: Uint8Array;
+  /** Whether there are tiles for each face: outside them nothing is told. */
+  readonly #isOn: Uint8Array;
   /** The outline each face is inside; -1 none. */
   readonly #inside: Int32Array;
   /** Faces that are one piece: a gap between two lines is a part of what lies beside it. */
@@ -768,21 +753,23 @@ class Telling {
   readonly #size: Float64Array;
   readonly #area: Int32Array;
 
-  /** `outlineAt` is the outline round a place in the map, -1 for none; `loose` is how wide a gap can be. */
+  /** `loose` is how wide a gap can be. */
   constructor(
     faces: Faces,
     owners: readonly Owner[],
     source: CountrySource,
     coarse: Coarse,
     loose: number,
-    outlineAt: () => number,
   ) {
     this.#faces = faces;
     this.#owners = owners;
     this.#source = source;
     this.#coarse = coarse;
     const { count } = faces;
-    [this.#isWater, this.#inside] = this.#sort(outlineAt);
+    this.#isWater = new Uint8Array(count);
+    this.#isOn = new Uint8Array(count);
+    this.#inside = new Int32Array(count).fill(-1);
+    this.#sort();
     this.#piece = this.#withoutGaps(loose);
     this.#size = new Float64Array(count);
     this.#area = new Int32Array(count).fill(-1);
@@ -797,61 +784,50 @@ class Telling {
   }
 
   /**
-   * Which faces are water, and the outline each is inside. A line that is no shore has
-   * water on both its sides or on neither, and one that is no outline does not lead out of
-   * one, so that what one face knows goes for all that hang together with it.
+   * Which faces are water, which outline each is inside, and where there are tiles. All of
+   * them have rings that close: outside there is nothing, and each line that is gone over
+   * on the way in says what is on its other side. A tile's edge goes out of the water of
+   * one tile and into that of the next.
    */
-  #sort(outlineAt: () => number): [isWater: Uint8Array, inside: Int32Array] {
+  #sort(): void {
     const { lines, count, faceOf } = this.#faces;
-    const wet = new Same(count);
-    const within = new Same(count);
-    const wetness = new Float64Array(count);
-    const insides: { readonly face: number; readonly area: number; readonly long: number }[] =
-      [];
-    for (let s = 0; s < lines.from.length; s++) {
-      const [right, left] = [faceOf[2 * s]!, faceOf[2 * s + 1]!];
-      const water = [false, false];
-      const area = [-1, -1];
-      let isOutline = false;
-      for (const [number, back] of lines.ownersOf(s)) {
-        const owner = this.#owners[number]!;
-        if (owner.kind === "sea") water[back ? 1 : 0] = true;
-        if (owner.kind !== "outline") continue;
-        isOutline = true;
-        area[back ? 1 : 0] = owner.area;
-      }
-      const long = this.#faces.lengthOf(2 * s);
-      if (right > 0 && left > 0) {
-        if (water[0] === water[1]) wet.join(right, left);
-        if (!isOutline) within.join(right, left);
-      }
-      if (water[0] || water[1]) {
-        wetness[right]! += water[0] ? long : -long;
-        wetness[left]! += water[1] ? long : -long;
-      }
-      if (isOutline)
-        insides.push(
-          { face: right, area: area[0]!, long },
-          { face: left, area: area[1]!, long },
-        );
+    /** The halves round each face, one leading to the next. */
+    const first = new Int32Array(count).fill(-1);
+    const next = new Int32Array(faceOf.length);
+    for (let half = 0; half < faceOf.length; half++) {
+      next[half] = first[faceOf[half]!]!;
+      first[faceOf[half]!] = half;
     }
-    const all = new Float64Array(count);
-    for (let face = 1; face < count; face++) all[wet.of(face)]! += wetness[face]!;
-    const votes = new Map<number, Votes>();
-    for (const { face, area, long } of insides)
-      if (face > 0) votesOf(votes, within.of(face)).add(String(area), long);
-    // Where no outline is in sight, all of the map may be inside one.
-    let around: number | null = null;
-    return [
-      Uint8Array.from({ length: count }, (_, face) =>
-        face > 0 && all[wet.of(face)]! > 0 ? 1 : 0,
-      ),
-      Int32Array.from({ length: count }, (_, face) => {
-        if (face === 0) return -1;
-        const best = votes.get(within.of(face))?.best?.word;
-        return best === undefined ? (around ??= outlineAt()) : Number(best);
-      }),
-    ];
+    const water = new Int32Array(count);
+    const tiles = new Int32Array(count);
+    const seen = new Uint8Array(count);
+    const queue = [0];
+    seen[0] = 1;
+    for (let face = queue.pop(); face !== undefined; face = queue.pop())
+      for (let half = first[face]!; half >= 0; half = next[half]!) {
+        const other = faceOf[half ^ 1]!;
+        if (seen[other] === 1) continue;
+        seen[other] = 1;
+        queue.push(other);
+        [water[other], tiles[other]] = [water[face]!, tiles[face]!];
+        this.#inside[other] = this.#inside[face]!;
+        let into = -1;
+        for (const [number, back] of lines.ownersOf(half >> 1)) {
+          const owner = this.#owners[number]!;
+          // What a line goes round is on its right: into it, seen from the left.
+          const isInto = ((half & 1) === 0) === back;
+          if (owner.kind === "sea") water[other]! += isInto ? 1 : -1;
+          else if (owner.kind === "frame") tiles[other]! += isInto ? 1 : -1;
+          else if (owner.kind !== "outline") continue;
+          else if (isInto) into = owner.area;
+          else if (this.#inside[other] === owner.area) this.#inside[other] = -1;
+        }
+        if (into >= 0) this.#inside[other] = into;
+      }
+    for (let face = 0; face < count; face++) {
+      this.#isWater[face] = water[face]! > 0 ? 1 : 0;
+      this.#isOn[face] = tiles[face]! > 0 ? 1 : 0;
+    }
   }
 
   /** Whether a segment is more than a shore or the edge of the tiles: something that parts land. */
@@ -867,15 +843,21 @@ class Telling {
   #withoutGaps(loose: number): Same {
     const { lines, count, faceOf, size, round } = this.#faces;
     const piece = new Same(count);
+    const isLand = (face: number): boolean =>
+      this.#isOn[face] === 1 && this.#isWater[face] === 0;
     const isGap = (face: number): boolean =>
-      face > 0 && this.#isWater[face] === 0 && 2 * size[face]! < loose * round[face]!;
+      isLand(face) && 2 * size[face]! < loose * round[face]!;
     /** How long each gap lies beside each other face. */
     const beside = new Map<number, Map<number, number>>();
     for (let s = 0; s < lines.from.length; s++) {
       const [right, left] = [faceOf[2 * s]!, faceOf[2 * s + 1]!];
-      if (right === left || right === 0 || left === 0) continue;
-      if (this.#isWater[right] === 1 || this.#isWater[left] === 1) continue;
-      if (!this.#parts(s)) continue;
+      if (right === left) continue;
+      if (!isLand(right) || !isLand(left)) {
+        // The water of two tiles.
+        const isWater = this.#isWater[right]! + this.#isWater[left]! === 2;
+        if (isWater && !this.#parts(s)) piece.join(right, left);
+        continue;
+      }
       const long = this.#faces.lengthOf(2 * s);
       for (const [face, other] of [
         [right, left],
@@ -897,19 +879,19 @@ class Telling {
     return piece;
   }
 
-  /** The pieces on the right and on the left of a segment; 0 is outside the tiles. */
+  /** The pieces on the right and on the left of a segment; -1 is outside the tiles. */
   #sides(segment: number): readonly [right: number, left: number] {
     const { faceOf } = this.#faces;
     const side = (half: number): number => {
       const face = faceOf[half]!;
-      return face === 0 ? 0 : this.#piece.of(face);
+      return this.#isOn[face] === 0 ? -1 : this.#piece.of(face);
     };
     return [side(2 * segment), side(2 * segment + 1)];
   }
 
   /** What each piece is. */
   #tell(): Told[] {
-    const { lines, count, faceOf } = this.#faces;
+    const { lines, count } = this.#faces;
     const known = new Set(this.#coarse.near.map(({ id }) => id));
     /** What the borders round a piece say, by its number; and the pieces beside it. */
     const said = new Map<number, Votes>();
@@ -939,7 +921,7 @@ class Telling {
           [left, back ? r : l],
         ] as const) {
           // Another word for it than ours: the bases on Cyprus are the United Kingdom's.
-          if (piece === 0 || code === null || !known.has(`c:${code}`)) continue;
+          if (piece < 0 || code === null || !known.has(`c:${code}`)) continue;
           votesOf(said, piece).add(`c:${code}`, long);
         }
       }
@@ -973,26 +955,38 @@ class Telling {
       );
     };
     const told = Array.from({ length: count }, (_, face): Told => {
-      if (face === 0 || this.#piece.of(face) !== face) return NOBODY;
+      if (this.#isOn[face] === 0 || this.#piece.of(face) !== face) return NOBODY;
       if (this.#isWater[face] === 0) return tell(face);
       const id = bySea(face);
       return id === null ? NOBODY : { id, by: "border" };
     });
 
     // Two countries lie on the two sides of a border: where both seem to be the same,
-    // the coarse data does not know of the one.
+    // the coarse data does not know of the one. But a disputed border beside an outline
+    // is only another word for that.
+    const isRound = new Set<number>();
+    for (let s = 0; s < lines.from.length; s++)
+      for (const [number] of lines.ownersOf(s))
+        if (this.#owners[number]!.kind === "outline")
+          for (const piece of this.#sides(s)) isRound.add(piece);
+    const isOther = (s: number): boolean =>
+      [...lines.ownersOf(s)].some(([number]) => {
+        const owner = this.#owners[number]!;
+        return owner.kind === "border" && !owner.facts.isDisputed;
+      });
     for (const s of borders) {
       const [right, left] = this.#sides(s);
-      if (right === 0 || left === 0) continue;
+      if (right < 0 || left < 0) continue;
       if (this.#isWater[right] === 1 || this.#isWater[left] === 1) continue;
       const [a, b] = [told[right]!, told[left]!];
       if (a.id === null || a.id !== b.id) continue;
+      if (!isOther(s) && (isRound.has(right) || isRound.has(left))) continue;
       if (a.by === "coarse" && (b.by !== "coarse" || this.#size[right]! < this.#size[left]!))
         told[right] = NOBODY;
       else if (b.by === "coarse") told[left] = NOBODY;
     }
     return told.map((_, face) =>
-      face === 0 || faceOf.length === 0 ? NOBODY : told[this.#piece.of(face)]!,
+      this.#isOn[face] === 0 ? NOBODY : told[this.#piece.of(face)]!,
     );
   }
 
@@ -1009,12 +1003,12 @@ class Telling {
       } else if (nearest[at]! >= 0) known.votes.add(ids[nearest[at]!]!, BESIDE);
     };
     for (const [at, face] of this.#faces.at(grid).entries())
-      if (face > 0 && this.#isWater[face] === 0) note(this.#piece.of(face), at);
+      if (this.#isOn[face] === 1 && this.#isWater[face] === 0) note(this.#piece.of(face), at);
     // What lies between the places: one of its corners.
     const { lines, faceOf } = this.#faces;
     for (let half = 0; half < faceOf.length; half++) {
       const face = faceOf[half]!;
-      if (face === 0 || this.#isWater[face] === 1) continue;
+      if (this.#isOn[face] === 0 || this.#isWater[face] === 1) continue;
       const piece = this.#piece.of(face);
       if (seen.has(piece)) continue;
       const point = this.#faces.startOf(half);
@@ -1037,8 +1031,10 @@ class Telling {
       return waters !== id && isThere && looked.there.all >= 4
         ? NOBODY
         : { id: waters, by: "border" };
-    if (share < (isOpen ? CLEAR_OPEN : CLEAR)) return NOBODY;
-    if (looked.there.all === 0 && !this.#coarse.isClear(looked.at)) return NOBODY;
+    // An island the coarse data does not have is told by what lies about it: all of it.
+    const isUnseen = looked.there.all === 0;
+    if (share < (isOpen || isUnseen ? CLEAR_OPEN : CLEAR)) return NOBODY;
+    if (isUnseen && !this.#coarse.isClear(looked.at)) return NOBODY;
     return { id, by: "coarse" };
   }
 
@@ -1054,7 +1050,7 @@ class Telling {
     };
     /** What is on the right of a half in one word: "" for all that is not land. */
     const words = told.map(({ id }, face) =>
-      face === 0 || this.#isWater[face] === 1 ? "" : (id ?? `?${this.#piece.of(face)}`),
+      this.#isOn[face] === 0 || this.#isWater[face] === 1 ? "" : (id ?? `?${this.#piece.of(face)}`),
     );
     const word = (half: number): string => words[faceOf[half]!]!;
 
@@ -1082,7 +1078,7 @@ class Telling {
     const groups = new Map<string, { readonly border: Omit<CountryBorder, "line">; readonly halves: number[] }>();
     for (let s = 0; s < lines.from.length; s++) {
       const [right, left] = [faceOf[2 * s]!, faceOf[2 * s + 1]!];
-      if (right === 0 || left === 0) continue;
+      if (this.#isOn[right] === 0 || this.#isOn[left] === 0) continue;
       let [isDrawn, isDisputed] = [false, false];
       for (const [number] of lines.ownersOf(s)) {
         const owner = this.#owners[number]!;

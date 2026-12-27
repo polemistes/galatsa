@@ -78,15 +78,13 @@ export class Lines2D {
       this.#first.push(-1);
     }
     const word = 2 * owner + (a < b ? 0 : 1);
-    for (let at = this.#first[segment]!; at >= 0; at = this.#next[at]!)
-      if (this.#owner[at] === word) return segment;
     this.#owner.push(word);
     this.#next.push(this.#first[segment]!);
     this.#first[segment] = this.#owner.length - 1;
     return segment;
   }
 
-  /** Whose a segment is, and whether that runs from its `to` to its `from`. */
+  /** Whose a segment is, and whether that runs from its `to` to its `from`: as many times as it was added. */
   *ownersOf(segment: number): Generator<readonly [owner: number, back: boolean]> {
     for (let at = this.#first[segment]!; at >= 0; at = this.#next[at]!)
       yield [this.#owner[at]! >> 1, (this.#owner[at]! & 1) === 1];
