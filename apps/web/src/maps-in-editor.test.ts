@@ -11,13 +11,7 @@
 // (docs/adr/0080-names-on-a-map.md).
 
 import { FRAME_TYPE, type ElementId } from "@galatsa/core";
-import {
-  dataMap,
-  edit,
-  forkDoc,
-  syncDocs,
-  toSnapshot,
-} from "@galatsa/core/ydoc";
+import { dataMap, edit, forkDoc, syncDocs, toSnapshot } from "@galatsa/core/ydoc";
 import type { Editor } from "@galatsa/editor";
 import { BACKGROUND_SLOT } from "@galatsa/extension-api/editing";
 import {

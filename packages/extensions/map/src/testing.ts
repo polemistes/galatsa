@@ -105,5 +105,13 @@ export function placeOnMap(
   return [x * w, y * w];
 }
 
-export { elementsNow, liesOn, mapFrameOf, mapIn, onMap, pinOn, type OnMap } from "./on-map.ts";
+export {
+  elementsNow,
+  liesOn,
+  mapFrameOf,
+  mapIn,
+  onMap,
+  pinOn,
+  type OnMap,
+} from "./on-map.ts";
 export { planeOf, readPin, writePin, type MapPlane, type Pin } from "./pin.ts";

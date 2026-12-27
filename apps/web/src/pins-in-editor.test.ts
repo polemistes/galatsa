@@ -66,7 +66,7 @@ function standings(editor: Editor): Standing[] {
       const item = onMap(envOf(editor), now, id, frame)!;
       const pin = pinOn(now, id);
       expect(pin, `${id} has a pin`).not.toBeNull();
-      if (pin!.form === "off" || pin!.form === "away") continue;
+      if (pin === null || pin.form === "off" || pin.form === "away") continue;
       const far = (p: Point, geo: Geo): number => {
         const at = plane.toMap(geo);
         if (at === null) return 0; // Behind the globe: looked at by the tests of that.
@@ -74,14 +74,14 @@ function standings(editor: Editor): Standing[] {
       };
       const { x, y, w, h } = item.place;
       const off =
-        pin!.form === "whole"
-          ? far({ x: x + w / 2, y: pin!.edge === "top" ? y : y + h / 2 }, pin!.at)
+        pin.form === "whole"
+          ? far({ x: x + w / 2, y: pin.edge === "top" ? y : y + h / 2 }, pin.at)
           : Math.max(
-              ...pin!.runs.flatMap((points, k) => {
+              ...pin.runs.flatMap((points, k) => {
                 const run = item.points!.runs[k]!;
                 expect(run.length).toBe(points.length);
                 return points.flatMap(({ at, in: into, out: outOf }, i) => {
-                  const last = pin!.runs.length - 1;
+                  const last = pin.runs.length - 1;
                   if (k === 0 && i === 0 && isHeld(editor, item, 0)) return [0];
                   if (k === last && i === points.length - 1 && isHeld(editor, item, 1))
                     return [0];
@@ -169,7 +169,8 @@ const SWEEP = { kind: "sweep", w: 90, h: 30 };
 /** A text box and a line drawn by hand, near the middle of a map. */
 function putOther(editor: Editor, { frame }: MadeMap, next: () => number): void {
   const at = { parent: frame, x: 200 * next(), y: 150 * next() };
-  if (next() < 0.5) run(editor, "galatsa.text/insert", { ...at, text: "Slag\nved elva", w: 90 });
+  if (next() < 0.5)
+    run(editor, "galatsa.text/insert", { ...at, text: "Slag\nved elva", w: 90 });
   else
     run(editor, "galatsa.freehand/insert", {
       ...at,
@@ -253,7 +254,13 @@ describe("what lies on a map", () => {
           putOther(editor, pick(all), next);
         } else if (kind < 0.42 || found.length < 3) {
           why += "something new";
-          const shape = pick<object>([{}, FREE, ARROW, SWEEP, { kind: "ellipse", rot: 1 }]);
+          const shape = pick<Record<string, unknown>>([
+            {},
+            FREE,
+            ARROW,
+            SWEEP,
+            { kind: "ellipse", rot: 1 },
+          ]);
           put(editor, pick(all), geo(), shape);
         } else {
           const { frame, map } = pick(all);
@@ -267,7 +274,8 @@ describe("what lies on a map", () => {
               (g) => editor.live.get(g)!.type === GROUP_TYPE && !editor.live.isGone(g),
             ) ?? id;
           const inner =
-            found.find((f) => editor.live.get(f)!.type === FRAME_TYPE && next() < 0.6) ?? id;
+            found.find((f) => editor.live.get(f)!.type === FRAME_TYPE && next() < 0.6) ??
+            id;
           const [command, args] = pick<[string, unknown]>([
             [MAP_COMMANDS.setView, { id: map, view: viewOf(geo(), 0.08 + next() / 8) }],
             [MAP_COMMANDS.setView, { id: map, view: viewOf(geo(), 0.08 + next() / 8) }],
@@ -314,12 +322,15 @@ describe("what lies on a map", () => {
               "galatsa.basics/scale",
               { ids: [id, other], anchor: { x: 200, y: 200 }, factor: 0.7 + next() },
             ],
-            ["galatsa.basics/rotate", { ids: [id, other], by: next(), about: { x: 9, y: 9 } }],
+            [
+              "galatsa.basics/rotate",
+              { ids: [id, other], by: next(), about: { x: 9, y: 9 } },
+            ],
             ["galatsa.basics/group", { ids: [id, other] }],
             ["galatsa.basics/ungroup", { ids: [group] }],
             ["galatsa.basics/move", { ids: [group], dx: 15 * next(), dy: 4 }],
             ["galatsa.basics/frame", { ids: [id, other] }],
-            ["galatsa.basics/set-frame", { ids: [inner], key: "style", value: "rounded" }],
+            ["galatsa.basics/set-frame", { ids: [inner], key: "style", value: "rect" }],
             ["galatsa.basics/set-frame", { ids: [inner], key: "style", value: "none" }],
             ["galatsa.basics/remove-frame", { ids: [inner] }],
             ["galatsa.basics/remove-frame", { ids: [next() < 0.2 ? frame : inner] }],
@@ -344,7 +355,8 @@ describe("what lies on a map", () => {
           editor.run(command, args);
           // What is done to a map and its frame moves nothing on the Earth.
           const { ids, id: one } = args as { ids?: ElementId[]; id?: ElementId };
-          const isOfMap = one === map || one === frame || (ids?.length === 1 && ids[0] === frame);
+          const isOfMap =
+            one === map || one === frame || (ids?.length === 1 && ids[0] === frame);
           if (isOfMap && !/remove-frame|duplicate|delete/.test(command))
             expect(pinsOf(editor), why).toEqual(pins);
         }
@@ -359,6 +371,476 @@ describe("what lies on a map", () => {
       while (editor.undo.redo() !== null) check(editor, `seed ${seed}, all again`);
       await editor.settled();
       check(editor, `seed ${seed}, the end`);
+    }
+  });
+});
+
+describe("a map that shows something else", () => {
+  const views: [string, MapView][] = [
+    ["nearer", viewOf([45, 42], 0.05)],
+    ["farther", viewOf([40, 45], 1)],
+    ["the world", { ...viewOf([0, 0], 5.6), projection: "world" }],
+    ["Mercator", { ...viewOf([30, 30], 2), projection: "mercator" }],
+    ["turned", { ...viewOf([44, 42]), turn: 40 }],
+    ["conformal", { ...viewOf([44, 42]), projection: "conformal", parallels: [40, 44] }],
+  ];
+  it.each(views)("moves all on it to where it belongs: %s", (_, view) => {
+    const editor = open();
+    const made = insert(editor);
+    const town = put(editor, made, [44.5, 42.5], { kind: "ellipse", w: 12, h: 12 });
+    const turned = put(editor, made, [43.5, 41.5], { rot: 0.7 });
+    const arrow = put(editor, made, [44, 42], ARROW);
+    const area = put(editor, made, [44, 41], FREE);
+    const curved = put(editor, made, [45, 42], SWEEP);
+    const before = { pins: pinsOf(editor), size: editor.live.get(turned)!.size };
+    const steps = editor.undo.undoStack.length;
+    const world = editor.live.worldOrigin(area);
+    setView(editor, made.map, view);
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    close(geoOf(editor, town), [44.5, 42.5]);
+    close(geoOf(editor, turned), [43.5, 41.5]);
+    for (const id of [arrow, area, curved, town]) expect(before.pins.has(id)).toBe(true);
+    expect(standings(editor)).toHaveLength(5);
+    check(editor, "there");
+    // The pins are the truth, and are not written anew.
+    expect(pinsOf(editor)).toEqual(before.pins);
+    // As one thing, it is as large as before, and turned as much.
+    expect(editor.live.get(turned)!.size).toEqual(before.size);
+    expect(editor.live.get(turned)!.rot).toBeCloseTo(0.7, 12);
+    editor.undo.undo();
+    expect(editor.live.worldOrigin(area)).toEqual(world);
+    editor.undo.redo();
+    check(editor, "again");
+  });
+
+  it("puts what is behind the globe outside itself, and has it back when it comes round again", () => {
+    const editor = open();
+    const made = insert(editor, viewOf([20, 50], 1.5));
+    const near = put(editor, made, [0, 55]);
+    const far = put(editor, made, [40, 40], { kind: "ellipse", w: 10, h: 10 });
+    const group = [put(editor, made, [42, 42]), put(editor, made, [43, 41], FREE)];
+    const across = put(editor, made, [28, 47], { kind: "arrow", w: 300, h: 0, rot: 0.5 });
+    const was = new Map(standings(editor).map(({ id, item }) => [id, item]));
+    const pins = pinsOf(editor);
+    const view: MapView = { ...viewOf([-90, 10], 4), projection: "globe" };
+    setView(editor, made.map, view);
+    const { size } = editor.live.get(made.map)!;
+    const isSeen = (id: ElementId): boolean => {
+      const { x, y } = editor.live.localPosition(id);
+      const { w, h } = editor.live.get(id)!.size!;
+      return x < size!.w && y < size!.h && x + w > 0 && y + h > 0;
+    };
+    expect(isSeen(near)).toBe(true);
+    for (const id of [far, ...group]) expect(isSeen(id), id).toBe(false);
+    // The arrow goes from what is seen to the edge of the globe.
+    expect(isSeen(across)).toBe(true);
+    expect(pinsOf(editor)).toEqual(pins);
+    // Other work there, all of it moved a little too, does not lose where they belong.
+    run(editor, "galatsa.basics/move", { ids: [far, ...group], dx: -3, dy: 2 });
+    put(editor, made, [-90, 11]);
+    expect([...pinsOf(editor)].filter(([id]) => pins.has(id))).toEqual([...pins]);
+    setView(editor, made.map, viewOf([20, 50], 1.5));
+    for (const [id, { place, points }] of was) {
+      const now = standings(editor).find((one) => one.id === id)!.item;
+      // The box of a free shape is fitted to its curves.
+      const spots = (of: OnMap["points"]): number[] =>
+        of!.runs.flatMap((run) => run.flatMap(({ x, y }) => [x, y]));
+      const [from, to] =
+        points === null
+          ? [Object.values(place), Object.values(now.place)]
+          : [spots(points), spots(now.points)];
+      to.forEach((n, i) => expect(n).toBeCloseTo(from[i] as number, 6));
+    }
+  });
+
+  it("has a line follow what it is fastened to, and its other end the world", () => {
+    const editor = open();
+    const made = insert(editor);
+    const town = put(editor, made, [44, 42], { kind: "ellipse", w: 20, h: 20 });
+    const other = put(editor, made, [45, 43], { kind: "ellipse", w: 20, h: 20 });
+    const from = { params: { fromEl: town, fromAt: [1, 0.5] } };
+    const line = put(editor, made, [44.5, 42.5], { kind: "line", w: 80, h: 0, ...from });
+    const both = put(editor, made, [44.5, 42.5], {
+      kind: "sweep",
+      w: 80,
+      h: 20,
+      params: { fromEl: town, toEl: other },
+    });
+    const ends = (id: ElementId): readonly Point[] =>
+      standings(editor).find((one) => one.id === id)!.item.points!.runs[0]!;
+    const free = pinOn(elementsNow(editor), line)!;
+    const side = (id: ElementId): Point => {
+      const { x, y } = editor.live.localPosition(id);
+      return { x: x + 20, y: y + 10 };
+    };
+    for (const view of [
+      viewOf([44.2, 42.1], 0.06),
+      viewOf([40, 45], 0.8),
+      viewOf([44, 42]),
+    ]) {
+      setView(editor, made.map, view);
+      const [start, end] = ends(line);
+      expect(Math.hypot(start!.x - side(town).x, start!.y - side(town).y)).toBeLessThan(
+        1e-6,
+      );
+      const { box } = mapIn(elementsNow(editor), made.frame)!;
+      const at = planeOf({ view, box })!.toMap(
+        (free as unknown as { runs: { at: Geo }[][] }).runs[0]![1]!.at,
+      );
+      expect(Math.hypot(end!.x - at!.x, end!.y - at!.y)).toBeLessThan(1e-4);
+      for (const [i, id] of [town, other].entries()) {
+        const { x, y } = editor.live.localPosition(id);
+        const point = ends(both).at(i === 0 ? 0 : -1)!;
+        // On the side of it that faces the other.
+        expect(Math.hypot(point.x - x - 10, point.y - y - 10)).toBeCloseTo(10, 5);
+      }
+      check(editor, "a line");
+      const data = elementsNow(editor).data(line) as { fromEl?: unknown };
+      expect(data.fromEl).toBe(town);
+    }
+    // The place is deleted: the end stays where it was, and there on the Earth.
+    const [start] = ends(line);
+    const plane = planeOf(mapIn(elementsNow(editor), made.frame)!)!;
+    const geo = plane.toGeo(start!)!;
+    run(editor, "galatsa.basics/delete", { ids: [town] });
+    expect(ends(line)[0]).toEqual(start);
+    setView(editor, made.map, viewOf([43, 41], 0.2));
+    const now = planeOf(mapIn(elementsNow(editor), made.frame)!)!;
+    close(now.toGeo(ends(line)[0]!)!, geo, 5);
+    // An undo has it fastened again.
+    while (editor.live.isGone(town)) editor.undo.undo();
+    setView(editor, made.map, viewOf([44, 43], 0.1));
+    expect(Math.hypot(ends(line)[0]!.x - side(town).x)).toBeLessThan(1e-6);
+  });
+
+  it("gives what never had a pin one before it moves it: maps from before there were pins", () => {
+    const editor = open();
+    const made = insert(editor);
+    const ids = [put(editor, made, [44, 42]), put(editor, made, [45, 41], FREE)];
+    const text = editor.run<ElementId>("galatsa.text/insert", {
+      parent: made.frame,
+      x: 50,
+      y: 60,
+      text: "Kaukasus",
+    });
+    if (!text.ok) throw new Error(text.reason);
+    ids.push(text.value);
+    const pins = pinsOf(editor);
+    const at = geoOf(editor, text.value);
+    // As the file was: no pins, opened by an editor that has not looked at it yet.
+    for (const id of ids) setExt(editor.doc, id, PIN_SLOT, null);
+    const again = open(forkDoc(editor.doc));
+    setView(again, made.map, viewOf([46, 44], 0.07));
+    close(geoOf(again, ids[0]!), [44, 42]);
+    close(geoOf(again, text.value), at);
+    expect(pinsOf(again)).toEqual(pins);
+    // Another command does the same, before the view is changed.
+    const other = open(forkDoc(editor.doc));
+    run(other, "galatsa.basics/move", { ids: [made.frame], dx: 5, dy: 5 });
+    expect(pinsOf(other)).toEqual(pins);
+    check(other, "pinned");
+  });
+
+  it("leaves a map in a projection of a later version alone, with all on it", () => {
+    const editor = open();
+    const made = insert(editor);
+    const id = put(editor, made, [44, 42]);
+    const pins = pinsOf(editor);
+    setView(editor, made.map, { ...viewOf([44, 42]), projection: "heart-shaped" });
+    const at = editor.live.localPosition(id);
+    run(editor, "galatsa.basics/resize", { id: made.frame, w: 700, h: 500 });
+    expect(editor.live.localPosition(id)).toEqual(at);
+    expect(pinsOf(editor)).toEqual(pins);
+    setView(editor, made.map, viewOf([45, 42]));
+    close(geoOf(editor, id), [44, 42]);
+  });
+});
+
+describe("where something is pinned", () => {
+  it("is where it is put, moved, dropped or pasted, and nowhere when it leaves the map", () => {
+    const editor = open();
+    const made = insert(editor);
+    const other = insert(editor, viewOf([44, 43], 0.4), { x: 900, y: 0, w: 500, h: 500 });
+    const id = put(editor, made, [44, 42]);
+    const pin = () => pinOn(elementsNow(editor), id);
+    close((pin() as { at: Geo }).at, [44, 42]);
+    run(editor, "galatsa.basics/move", { ids: [id], dx: 40, dy: 0 });
+    close((pin() as { at: Geo }).at, geoOf(editor, id));
+    expect((pin() as { at: Geo }).at[0]).toBeGreaterThan(44.3);
+    // Out of the frame, and into another map: at the place it is dropped on there.
+    run(editor, "galatsa.basics/move", { ids: [id], dx: 500, dy: 300, target: null });
+    expect(pin()).toBeNull();
+    run(editor, "galatsa.basics/move", {
+      ids: [id],
+      dx: 200,
+      dy: 10,
+      target: other.frame,
+    });
+    const there = geoOf(editor, id);
+    close((pin() as { at: Geo }).at, there);
+    // A copy of a place lands where it is pasted, not at the same place on Earth.
+    const copied = editor.run<unknown>("galatsa.basics/copy", { ids: [id] });
+    if (!copied.ok) throw new Error(copied.reason);
+    const at = editor.live.localPosition(id);
+    const pasted = editor.run<{ ids: ElementId[] }>("galatsa.basics/paste", {
+      fragment: copied.value,
+      parent: made.frame,
+      dx: 100 - at.x,
+      dy: 50 - at.y,
+    });
+    expect(pasted.ok).toBe(true);
+    const [copy] = editor.selection;
+    expect(editor.live.localPosition(copy!).x).toBeCloseTo(100, 6);
+    expect(
+      Math.hypot(geoOf(editor, copy!)[0] - there[0], geoOf(editor, copy!)[1] - there[1]),
+    ).toBeGreaterThan(0.5);
+    check(editor, "pasted");
+  });
+
+  it("is the same in a copy of the map, with all on it", () => {
+    const editor = open();
+    const made = insert(editor);
+    const ids = [put(editor, made, [44, 42]), put(editor, made, [45, 43], FREE)];
+    run(editor, "galatsa.basics/duplicate", { ids: [made.frame] });
+    const [frame] = editor.selection;
+    const now = elementsNow(editor);
+    const copies = liesOn(now, frame!);
+    expect(copies.map((id) => now.ext(id, PIN_SLOT))).toEqual(
+      ids.map((id) => now.ext(id, PIN_SLOT)),
+    );
+    // Each map moves its own.
+    setView(editor, mapIn(now, frame!)!.id, viewOf([43, 41], 0.3));
+    check(editor, "two maps");
+    expect(editor.live.localPosition(ids[0]!)).not.toEqual(
+      editor.live.localPosition(copies[0]!),
+    );
+  });
+
+  it("is the upper edge of a text, which grows downwards while it is written", () => {
+    const editor = open();
+    const made = insert(editor);
+    const text = editor.run<ElementId>("galatsa.text/insert", {
+      parent: made.frame,
+      x: 50,
+      y: 60,
+      w: 60,
+      text: "Slag",
+    });
+    if (!text.ok) throw new Error(text.reason);
+    const id = text.value;
+    const at = geoOf(editor, id);
+    const height = editor.live.get(id)!.size!.h;
+    // As typing does: outside a command.
+    editor.doc.transact(() => {
+      const map = (editor.doc.getMap("elements") as Y.Map<Y.Map<unknown>>).get(id)!;
+      map.set("size", { w: 60, h: height * 3 });
+    }, "galatsa:text-binding");
+    run(editor, "galatsa.basics/move", { ids: [made.frame], dx: 1, dy: 0 });
+    expect(editor.live.localPosition(id)).toEqual({ x: 50, y: 60 });
+    setView(editor, made.map, viewOf([44, 42.5], 0.1));
+    close(geoOf(editor, id), at);
+  });
+
+  it("is that of each member of a group, and of what is in a frame that is not seen", () => {
+    const editor = open();
+    const made = insert(editor);
+    const ids = [put(editor, made, [44, 42]), put(editor, made, [45, 43])];
+    const more = [put(editor, made, [43.5, 41]), put(editor, made, [43, 42.5])];
+    run(editor, "galatsa.basics/group", { ids });
+    const [group] = editor.selection;
+    run(editor, "galatsa.basics/frame", { ids: more });
+    const [inner] = editor.selection;
+    setView(editor, made.map, viewOf([45, 41], 0.4));
+    const places: Geo[] = [
+      [44, 42],
+      [45, 43],
+      [43.5, 41],
+      [43, 42.5],
+    ];
+    [...ids, ...more].forEach((id, i) => close(geoOf(editor, id), places[i]!));
+    run(editor, "galatsa.basics/move", { ids: [group!], dx: 30, dy: 0 });
+    for (const [i, id] of ids.entries())
+      expect(geoOf(editor, id)[0]).toBeGreaterThan(places[i]![0] + 0.5);
+    check(editor, "the group is moved");
+    // A frame that is seen is one thing: what is in it stays where it is in it.
+    run(editor, "galatsa.basics/set-frame", {
+      ids: [inner!],
+      key: "style",
+      value: "rect",
+    });
+    for (const id of more) expect(pinOn(elementsNow(editor), id)).toBeNull();
+    const inside = more.map((id) => editor.live.localPosition(id));
+    const at = geoOf(editor, inner!);
+    setView(editor, made.map, viewOf([44, 42], 0.1));
+    expect(more.map((id) => editor.live.localPosition(id))).toEqual(inside);
+    close(geoOf(editor, inner!), at);
+    run(editor, "galatsa.basics/set-frame", {
+      ids: [inner!],
+      key: "style",
+      value: "none",
+    });
+    for (const id of more) expect(pinOn(elementsNow(editor), id)).not.toBeNull();
+    check(editor, "a frame that is not seen again");
+  });
+
+  it("is on the nearest map: a small map in the corner of another", () => {
+    const editor = open();
+    const outer = insert(editor);
+    const run2 = editor.run<MadeMap>(MAP_COMMANDS.new, {
+      view: viewOf([44, 42], 0.5),
+      rect: { x: 10, y: 10, w: 160, h: 90 },
+      parent: outer.frame,
+    });
+    if (!run2.ok) throw new Error(run2.reason);
+    const inner = run2.value;
+    const id = put(editor, inner, [45, 42]);
+    const on = put(editor, outer, [44.5, 42]);
+    const corner = geoOf(editor, inner.frame);
+    const place = editor.live.localPosition(id);
+    setView(editor, outer.map, viewOf([43, 41], 0.2));
+    close(geoOf(editor, inner.frame), corner);
+    expect(editor.live.localPosition(id)).toEqual(place);
+    close(geoOf(editor, on), [44.5, 42]);
+    setView(editor, inner.map, viewOf([45, 43], 0.9));
+    close(geoOf(editor, id), [45, 42]);
+    check(editor, "two maps");
+  });
+
+  it("is not on the Earth beside it: that stays in its corner, until it is moved in", () => {
+    const editor = open();
+    const world: MapView = { ...viewOf([0, 0], 5.6), projection: "world" };
+    const made = insert(editor, world);
+    const id = editor.run<ElementId>("galatsa.shape/insert", {
+      kind: "rect",
+      parent: made.frame,
+      x: 2,
+      y: 2,
+      w: 30,
+      h: 10,
+    });
+    if (!id.ok) throw new Error(id.reason);
+    const pin = () => pinOn(elementsNow(editor), id.value)?.form;
+    expect(pin()).toBe("away");
+    const at = editor.live.localPosition(id.value);
+    setView(editor, made.map, viewOf([44, 42]));
+    run(editor, "galatsa.shape/set-style", {
+      ids: [id.value],
+      key: "fill",
+      value: "#aabbcc",
+    });
+    expect(pin()).toBe("away");
+    expect(editor.live.localPosition(id.value)).toEqual(at);
+    run(editor, "galatsa.basics/move", { ids: [id.value], dx: 100, dy: 100 });
+    expect(pin()).toBe("whole");
+    check(editor, "on the Earth");
+  });
+});
+
+describe("several users", () => {
+  it("lose no place that is added while another changes what the map shows", () => {
+    const first = open();
+    const made = insert(first);
+    const old = put(first, made, [44, 42]);
+    const line = put(first, made, [44.5, 42], ARROW);
+    const [second, third] = [open(forkDoc(first.doc)), open(forkDoc(first.doc))];
+    const geos: Geo[] = [
+      [45, 43],
+      [43, 41.5],
+      [43.4, 43],
+    ];
+    const added = [put(first, made, geos[0]!), put(second, made, geos[1]!)];
+    // And one of them moves what was there.
+    const moved = put(second, made, geos[2]!);
+    run(second, "galatsa.basics/move", { ids: [old, line], dx: 25, dy: 10 });
+    const to = [old, line].map((id) => pinsOf(second).get(id));
+    setView(third, made.map, viewOf([42, 44], 0.3));
+    run(third, "galatsa.basics/scale", {
+      ids: [made.frame],
+      anchor: { x: 0, y: 0 },
+      factor: 1.5,
+    });
+    for (let i = 0; i < 2; i++) {
+      syncDocs(first.doc, second.doc);
+      syncDocs(second.doc, third.doc);
+    }
+    syncDocs(first.doc, third.doc);
+    const before = Y.encodeStateAsUpdate(first.doc);
+    expect(Y.encodeStateAsUpdate(first.doc)).toEqual(before);
+    // The next command, whatever it is and wherever, puts all right.
+    run(first, "galatsa.shape/insert", { kind: "rect", x: 2000, y: 0, w: 10, h: 10 });
+    check(first, "after the merge");
+    [...added, moved].forEach((id, i) => close(geoOf(first, id), geos[i]!));
+    expect([old, line].map((id) => pinsOf(first).get(id))).toEqual(to);
+    // For the others too, and what they do at once themselves gives the same.
+    run(second, "galatsa.shape/insert", { kind: "rect", x: 2100, y: 0, w: 10, h: 10 });
+    syncDocs(first.doc, second.doc);
+    syncDocs(second.doc, third.doc);
+    syncDocs(first.doc, third.doc);
+    for (const editor of [first, second, third]) check(editor, "all of them");
+  });
+
+  it("end with everything at its place after any commands at once, with undo and redo", () => {
+    for (const seed of [21, 22, 23, 24, 25, 26]) {
+      const next = random(seed);
+      const first = open();
+      const made = insert(first);
+      const geo = (): Geo => [43 + 2 * next(), 41 + 2 * next()];
+      for (const shape of [{}, FREE, ARROW, SWEEP]) put(first, made, geo(), shape);
+      const editors = [first, open(forkDoc(first.doc)), open(forkDoc(first.doc))];
+      for (let round = 0; round < 6; round++) {
+        for (const editor of editors)
+          for (let i = 0; i < 3; i++) {
+            const all = standings(editor).map(({ id }) => id);
+            const id = all[Math.floor(next() * all.length)]!;
+            const size = editor.live.get(made.frame)!.size!;
+            const kind = next();
+            if (kind < 0.2) setView(editor, made.map, viewOf(geo(), 0.1 + next() / 5));
+            else if (kind < 0.45)
+              put(editor, made, geo(), [{}, FREE, ARROW][Math.floor(next() * 3)]!);
+            else if (kind < 0.65)
+              editor.run("galatsa.basics/move", { ids: [id], dx: 20 * next(), dy: 9 });
+            else if (kind < 0.75)
+              editor.run("galatsa.basics/scale", {
+                ids: [made.frame],
+                anchor: { x: 0, y: 0 },
+                factor: 0.7 + next(),
+              });
+            else if (kind < 0.85)
+              editor.run("galatsa.basics/resize", {
+                id: made.frame,
+                w: size.w * (0.7 + next()),
+                h: size.h,
+                x: 30 * next(),
+                y: 0,
+              });
+            else if (kind < 0.9) editor.undo.undo();
+            else if (kind < 0.93) editor.undo.redo();
+            else if (kind < 0.96) editor.run("galatsa.basics/delete", { ids: [id] });
+            else editor.run("galatsa.basics/group", { ids: all.slice(0, 2) });
+          }
+        const [a, b, c] = editors as [Editor, Editor, Editor];
+        syncDocs(a.doc, b.doc);
+        syncDocs(b.doc, c.doc);
+        syncDocs(a.doc, c.doc);
+        // What each has pinned, all have, whoever changed the map meanwhile.
+        const pins = pinsOf(a);
+        const one = editors[Math.floor(next() * 3)]!;
+        run(one, "galatsa.shape/insert", {
+          kind: "rect",
+          x: 3000 + round,
+          y: 0,
+          w: 5,
+          h: 5,
+        });
+        check(one, `seed ${seed}, round ${round}`);
+        for (const [id, pin] of pins)
+          if (!one.live.isGone(id))
+            expect(pinsOf(one).get(id), `${seed}, ${round}`).toBe(pin);
+        syncDocs(a.doc, b.doc);
+        syncDocs(b.doc, c.doc);
+        syncDocs(a.doc, c.doc);
+        for (const editor of editors) check(editor, `seed ${seed}, round ${round}, all`);
+      }
     }
   });
 });

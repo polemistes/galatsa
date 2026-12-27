@@ -41,8 +41,10 @@ export type Pin =
   | { readonly form: "whole"; readonly at: Geo; readonly edge: "middle" | "top" }
   | { readonly form: "ends"; readonly runs: readonly (readonly PinnedPoint[])[] }
   | { readonly form: "runs"; readonly runs: readonly (readonly PinnedPoint[])[] }
-  /** `off`: by the user, or by a later version in a way of its own; `away`: off the Earth. */
-  | { readonly form: "off" | "away" };
+  /** By the user, or by a later version in a way of its own. */
+  | { readonly form: "off" }
+  /** Off the Earth. */
+  | { readonly form: "away" };
 
 const isWithin = (value: unknown, limit: number): boolean =>
   typeof value === "number" && Math.abs(value) <= limit;
@@ -99,7 +101,9 @@ export function readPin(value: unknown): Pin | null {
 export function writePin(pin: Pin): DataValue {
   switch (pin.form) {
     case "whole":
-      return (pin.edge === "top" ? { top: [...pin.at] } : { at: [...pin.at] }) as DataValue;
+      return (
+        pin.edge === "top" ? { top: [...pin.at] } : { at: [...pin.at] }
+      ) as DataValue;
     case "ends":
       return { ends: pin.runs[0]!.map(({ at }) => [...at]) } as DataValue;
     case "runs":
@@ -124,7 +128,12 @@ export function writePin(pin: Pin): DataValue {
 /** What a map shows, and its box in the space of its frame. */
 export interface MapPlace {
   readonly view: MapWindow;
-  readonly box: { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+  readonly box: {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  };
 }
 
 /** Between the globe and the space of a map's frame. */
@@ -211,7 +220,11 @@ export function planeOf({ view, box }: MapPlace): MapPlane | null {
         return null;
       const longitude = short(found[0]);
       return [
-        longitude > 180 ? longitude - 360 : longitude < -180 ? longitude + 360 : longitude,
+        longitude > 180
+          ? longitude - 360
+          : longitude < -180
+            ? longitude + 360
+            : longitude,
         Math.max(-90, Math.min(90, short(found[1]))),
       ];
     },

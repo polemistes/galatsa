@@ -100,7 +100,8 @@ function findMap(state: ElementsThen, frame: ElementId): MapInFrame | null {
   if (r.get(frame)?.type !== FRAME_TYPE || r.isGone(frame)) return null;
   for (const id of r.children(frame)) {
     const element = r.get(id);
-    if (element?.type !== MAP_TYPE || element.size === undefined || r.isGone(id)) continue;
+    if (element?.type !== MAP_TYPE || element.size === undefined || r.isGone(id))
+      continue;
     if (state.ext(id, BACKGROUND_SLOT) !== true) continue;
     const { x, y } = r.localPosition(id);
     const { view } = readMap(state.data(id), () => {});
@@ -148,7 +149,8 @@ export function liesOn(state: ElementsThen, frame: ElementId): ElementId[] {
       const isFrame = element.type === FRAME_TYPE;
       if (!isGone && element.size !== undefined) out.push(id);
       if (!r.isContainer(id)) continue;
-      if (isFrame && !isGone && (mapIn(state, id) !== null || isCard(state, id))) continue;
+      if (isFrame && !isGone && (mapIn(state, id) !== null || isCard(state, id)))
+        continue;
       visit(id);
     }
   };
@@ -208,8 +210,12 @@ export function anchorOf({ place }: OnMap, edge: "middle" | "top"): Point {
   return { x: place.x + place.w / 2, y: place.y + (edge === "top" ? 0 : place.h / 2) };
 }
 
-const middleOf = (rect: Rect): Point => ({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
-const apart = (a: Point, b: Point): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const middleOf = (rect: Rect): Point => ({
+  x: rect.x + rect.w / 2,
+  y: rect.y + rect.h / 2,
+});
+const apart = (a: Point, b: Point): number =>
+  Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 /** An end that follows what it is fastened to, so its pin does not say where it is. */
 export type Fastened = readonly [first: ElementId | null, last: ElementId | null];
@@ -315,7 +321,10 @@ interface Put {
 /** Whether every place of a pin is behind the globe. */
 export function isHidden(pin: Pin, plane: MapPlane): boolean {
   if (pin.form === "whole") return plane.toMap(pin.at) === null;
-  return "runs" in pin && pin.runs.every((run) => run.every(({ at }) => plane.toMap(at) === null));
+  return (
+    "runs" in pin &&
+    pin.runs.every((run) => run.every(({ at }) => plane.toMap(at) === null))
+  );
 }
 
 /**
@@ -338,7 +347,9 @@ function putByPin(
     if (to === null) return { place: parked(item, box, plane.toEdge(pin.at)) };
     const from = anchorOf(item, pin.edge);
     if (apart(from, to) <= slack) return { place };
-    return { place: { ...place, x: place.x + to.x - from.x, y: place.y + to.y - from.y } };
+    return {
+      place: { ...place, x: place.x + to.x - from.x, y: place.y + to.y - from.y },
+    };
   }
   if (!("runs" in pin)) return null;
   const { points } = item;
@@ -383,7 +394,7 @@ export interface Followed {
 /**
  * Where all that lies on a map goes when it is put where the pins say it belongs
  * on `plane`: only what is not there. `pinOf` gives the pins; what has none
- * stays where it is in its container.
+ * stays where it is in its container. `fitting` gets what the pins fit.
  */
 export function followPins(
   env: Env,
@@ -392,6 +403,7 @@ export function followPins(
   plane: MapPlane,
   ids: readonly ElementId[],
   pinOf: (item: OnMap) => Pin | null,
+  fitting?: Set<ElementId>,
 ): Map<ElementId, Followed> {
   const { resolver: r } = state;
   const items = new Map<ElementId, OnMap>();
@@ -405,7 +417,11 @@ export function followPins(
 
   /** How far a container, or an element, is moved with those it is in, or by itself. */
   const shiftOf = (id: ElementId): Point => {
-    for (let at: ElementId | null = id; at !== null && at !== frame; at = r.parentOf(at)) {
+    for (
+      let at: ElementId | null = id;
+      at !== null && at !== frame;
+      at = r.parentOf(at)
+    ) {
       const put = puts.get(at);
       if (put === undefined) continue;
       const from = items.get(at)!.place;
@@ -438,7 +454,9 @@ export function followPins(
     if (pin === null) return;
     const shifts = [middleShift(held[0]), middleShift(held[1])] as const;
     const found = putByPin(item, pin, plane, box, held, shifts);
-    if (found !== null) puts.set(item.id, found);
+    if (found === null) return;
+    puts.set(item.id, found);
+    fitting?.add(item.id);
   };
   // Lines last: they follow what they are fastened to.
   const lines: [OnMap, Fastened][] = [];
@@ -456,7 +474,8 @@ export function followPins(
     const by = parent === null || parent === frame ? none : shiftOf(parent);
     const [dx, dy] = [place.x - was.x - by.x, place.y - was.y - by.y];
     // What moves with the frame it is in, and belongs there, is not moved again.
-    if (data === undefined && Math.max(Math.abs(dx), Math.abs(dy)) <= SAME * box.w) continue;
+    if (data === undefined && Math.max(Math.abs(dx), Math.abs(dy)) <= SAME * box.w)
+      continue;
     const local = r.localPosition(id);
     out.set(id, {
       x: local.x + dx,
@@ -492,7 +511,8 @@ export function pinAt(
   const slack = 1e-9 * box.w;
   if (old !== null && isHidden(old, plane) && isOutside(item, box)) return old;
   if (points !== null) {
-    const known = old !== null && old.form === points.form && "runs" in old ? old.runs : [];
+    const known =
+      old !== null && old.form === points.form && "runs" in old ? old.runs : [];
     const place = (point: Point, was: Geo | undefined): Geo | null => {
       if (was !== undefined) {
         const at = plane.toMap(was) ?? plane.toEdge(was);
@@ -509,10 +529,12 @@ export function pinAt(
         const to = on === null ? null : middle(on);
         if (on !== null && to === null && was !== undefined) return was;
         const at = (to === null ? null : place(to, was?.at)) ?? place(point, was?.at);
-        const handles = ([
-          ["in", point.in, was?.in],
-          ["out", point.out, was?.out],
-        ] as const).map(([name, now, before]) =>
+        const handles = (
+          [
+            ["in", point.in, was?.in],
+            ["out", point.out, was?.out],
+          ] as const
+        ).map(([name, now, before]) =>
           now === undefined ? {} : { [name]: place(now, before) },
         );
         const pinned = { at, ...handles[0], ...handles[1] };

@@ -32,7 +32,6 @@ import * as Y from "yjs";
 import type { MapView } from "./model.ts";
 import { MAP_TYPE } from "./model.ts";
 import {
-  SAME,
   anchorOf,
   elementsNow,
   followPins,
@@ -76,21 +75,49 @@ function checksOf(doc: Y.Doc): { isDue: boolean } {
   return checks;
 }
 
+/** What a command did something to, and what is in it. */
+function within(
+  { resolver: r }: ElementsThen,
+  touched: Iterable<ElementId>,
+): Set<ElementId> {
+  const out = new Set<ElementId>();
+  for (const id of touched) {
+    const type = r.get(id)?.type;
+    if (type === undefined) continue;
+    out.add(id);
+    // Without its map, a frame is a frame like others.
+    const inside = type === MAP_TYPE ? r.parentOf(id) : r.isContainer(id) ? id : null;
+    if (inside !== null) for (const found of r.descendants(inside)) out.add(found);
+  }
+  return out;
+}
+
+/** Whether an element refers to one of `ids`: a line that is fastened to it. */
+function refersTo(doc: Y.Doc, id: ElementId, ids: ReadonlySet<ElementId>): boolean {
+  const refs: unknown = roots(doc).elements.get(id)?.get("refs");
+  if (!(refs instanceof Y.Map) || refs.size === 0) return false;
+  return [...refs.keys()].some((ref) => ids.has(ref));
+}
+
 /** The frames whose maps a command may have done something to. */
 function framesTouched(
   { doc }: CommandContext,
   state: ElementsThen,
-  ids: Iterable<ElementId>,
+  touched: Iterable<ElementId>,
 ): Set<ElementId> {
   const { resolver: r } = state;
   const frames = new Set<ElementId>();
+  const seen = new Set<ElementId | null>();
   const add = (frame: ElementId | null): void => {
     if (frame !== null && mapIn(state, frame) !== null) frames.add(frame);
   };
-  for (const id of ids) {
+  for (const id of touched) {
     if (r.get(id) === undefined) continue;
-    add(id);
-    add(r.parentOf(id));
+    if (r.isContainer(id)) add(id);
+    const parent = r.parentOf(id);
+    if (seen.has(parent)) continue;
+    seen.add(parent);
+    add(parent);
     add(mapFrameAround(state, id));
   }
   if (checksOf(doc).isDue)
@@ -135,7 +162,10 @@ function spotsOf(item: OnMap): Point[] {
 function sameSpots(a: readonly Point[], b: readonly Point[], size: number): boolean {
   const same = (p: number, q: number): boolean =>
     Math.abs(p - q) <= 1e-9 * size + 1e-12 * Math.max(Math.abs(p), Math.abs(q));
-  return a.length === b.length && a.every(({ x, y }, i) => same(x, b[i]!.x) && same(y, b[i]!.y));
+  return (
+    a.length === b.length &&
+    a.every(({ x, y }, i) => same(x, b[i]!.x) && same(y, b[i]!.y))
+  );
 }
 
 /**
@@ -234,7 +264,9 @@ class Looked {
     const [before, now] = [this.before(id), onMap(this.#ctx, this.#now, id, map.frame)];
     if (before === null || now === null) return false;
     const ends = ({ points }: OnMap): string => JSON.stringify(points?.fastenedTo);
-    return ends(before) !== ends(now) || !areStill(was, map, spotsOf(before), spotsOf(now));
+    return (
+      ends(before) !== ends(now) || !areStill(was, map, spotsOf(before), spotsOf(now))
+    );
   }
 
   #isTouched(id: ElementId): boolean {
@@ -316,12 +348,48 @@ function withLooseEnds(state: ElementsThen, item: OnMap, pin: Pin, plane: MapPla
   return { form: pin.form, runs };
 }
 
+/**
+ * What was put where its pin says after a command, by the elements before it:
+ * its pin need not be looked at again.
+ */
+const settled = new WeakMap<ElementsThen, Set<ElementId>>();
+
+/**
+ * What to look at on a map after a command: all of it where the map shows
+ * something else, or where it is not known that all stands where it should;
+ * else only what the command did something to.
+ */
+function toLookAt(
+  ctx: CommandContext,
+  now: ElementsThen,
+  looked: Looked,
+  touched: ReadonlySet<ElementId>,
+): ElementId[] {
+  const { frame } = looked.map;
+  if (looked.isChanged || looked.was === null || checksOf(ctx.doc).isDue)
+    return liesOn(now, frame);
+  const { resolver: r } = now;
+  const depth = (id: ElementId): number => {
+    let steps = 0;
+    for (let at = r.parentOf(id); at !== null; at = r.parentOf(at)) steps++;
+    return steps;
+  };
+  // Each frame before what is in it.
+  return [...within(now, touched)]
+    .filter((id) => r.get(id)?.size !== undefined && mapFrameOf(now, id) === frame)
+    .map((id) => [id, depth(id)] as const)
+    .sort(([, a], [, b]) => a - b)
+    .map(([id]) => id);
+}
+
 export const keepPinned: AfterCommand = {
   name: "keep-pinned",
   stage: "first",
   run(ctx, moved, edited, { before }) {
     const now = elementsNow(ctx);
     const touched = new Set([...moved, ...edited]);
+    const done = new Set<ElementId>();
+    settled.set(before, done);
     for (const frame of framesTouched(ctx, now, touched)) {
       const map = mapIn(now, frame)!;
       const plane = planeOf(map);
@@ -333,8 +401,7 @@ export const keepPinned: AfterCommand = {
       const pinOf = (item: OnMap): Pin | null => {
         if (!looked.isStill(item)) return null;
         const pin = pinOn(now, item.id);
-        if (pin !== null)
-          return isChanged ? pin : withLooseEnds(now, item, pin, plane);
+        if (pin !== null) return isChanged ? pin : withLooseEnds(now, item, pin, plane);
         // Never pinned, and the map shows something else now: where it was before.
         if (from === null) return null;
         const old = looked.before(item.id);
@@ -343,7 +410,8 @@ export const keepPinned: AfterCommand = {
         fresh.set(item.id, made);
         return made;
       };
-      const to = followPins(ctx, now, map, plane, liesOn(now, frame), pinOf);
+      const ids = toLookAt(ctx, now, looked, touched);
+      const to = followPins(ctx, now, map, plane, ids, pinOf, done);
       if (to.size === 0 && fresh.size === 0) continue;
       edit(ctx.doc, () => {
         for (const [id, pin] of fresh) writePinOf(ctx, id, pin);
@@ -357,10 +425,14 @@ export const writePins: AfterCommand = {
   name: "write-pins",
   stage: "last",
   run(ctx, moved, edited, command) {
+    const { doc } = ctx;
     const now = elementsNow(ctx);
     const { before } = command;
-    const touched = new Set([...moved, ...edited]);
     const byCommand = new Set([...command.moved, ...command.edited]);
+    const touched = new Set([...moved, ...edited]);
+    for (const id of now.resolver.ids())
+      if (!touched.has(id) && refersTo(doc, id, byCommand)) touched.add(id);
+    const done = settled.get(before);
     const pins = new Map<ElementId, Pin | null>();
     for (const frame of framesTouched(ctx, now, touched)) {
       const map = mapIn(now, frame)!;
@@ -368,52 +440,42 @@ export const writePins: AfterCommand = {
       if (plane === null) continue;
       const looked = new Looked(ctx, now, before, touched, map);
       const isMoved = (id: ElementId): boolean => looked.isMoved(id, byCommand);
-      for (const id of liesOn(now, frame)) {
+      for (const id of toLookAt(ctx, now, looked, touched)) {
         const old = pinOn(now, id);
         if (old?.form === "off") continue;
         const item = onMap(ctx, now, id, frame);
         if (item === null) continue;
+        // A line may have followed what it is fastened to since.
+        if (done?.has(id) === true && item.points?.fastenedTo === undefined) continue;
         // One off the Earth stays there, whatever the map comes to show under it.
         if (old?.form === "away" && looked.isStill(item)) continue;
         const known = old?.form === "away" ? null : old;
-        const pin = pinned(now, item, map, plane, known, isMoved(id) ? undefined : isMoved);
-        if (old === null || JSON.stringify(pin) !== JSON.stringify(old)) pins.set(id, pin);
+        const pin = pinned(
+          now,
+          item,
+          map,
+          plane,
+          known,
+          isMoved(id) ? undefined : isMoved,
+        );
+        if (old === null || JSON.stringify(pin) !== JSON.stringify(old))
+          pins.set(id, pin);
       }
     }
-    for (const id of offMaps(now, touched)) pins.set(id, null);
-    checksOf(ctx.doc).isDue = false;
+    // What has a pin and lies on no map any more.
+    for (const id of within(now, touched))
+      if (now.ext(id, PIN_SLOT) !== null && !now.resolver.isGone(id))
+        if (mapFrameOf(now, id) === null) pins.set(id, null);
+    checksOf(doc).isDue = false;
     if (pins.size === 0) return;
-    edit(ctx.doc, () => {
+    edit(doc, () => {
       for (const [id, pin] of pins)
-        if (pin === null) setExt(ctx.doc, id, PIN_SLOT, null);
+        if (pin === null) setExt(doc, id, PIN_SLOT, null);
         else writePinOf(ctx, id, pin);
     });
     settle(ctx, pins);
   },
 };
-
-/** What has a pin and lies on no map any more, among what a command did something to and what is in it. */
-function offMaps(state: ElementsThen, touched: ReadonlySet<ElementId>): Set<ElementId> {
-  const { resolver: r } = state;
-  const out = new Set<ElementId>();
-  const seen = new Set<ElementId>();
-  const look = (id: ElementId): void => {
-    if (seen.has(id)) return;
-    seen.add(id);
-    if (r.isGone(id) || state.ext(id, PIN_SLOT) === null) return;
-    if (mapFrameOf(state, id) === null) out.add(id);
-  };
-  for (const id of touched) {
-    const type = r.get(id)?.type;
-    if (type === undefined) continue;
-    look(id);
-    const parent = r.parentOf(id);
-    // Without its map, a frame is a frame like others.
-    const inside = type === MAP_TYPE && parent !== null ? parent : r.isContainer(id) ? id : null;
-    if (inside !== null) for (const within of r.descendants(inside)) look(within);
-  }
-  return out;
-}
 
 /**
  * Close to a pole the numbers of a place are too coarse for a map of a few
@@ -437,5 +499,3 @@ function settle(ctx: CommandContext, pins: ReadonlyMap<ElementId, Pin | null>): 
       });
   }
 }
-
-export { SAME };
