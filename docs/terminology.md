@@ -41,6 +41,7 @@ What stays as it is in the code:
 | scale (of a map)               | målestokk                    | `scale`; `notes.ts`                                                | The line on a map that is a round number of kilometres long.                                                                           |
 | line (on a map), follow        | linje (i kartet), følge      | `linesOn`, `LineSpot`, `LineWay`, `LineNet`; `following`           | A border, coast, shore or river that what is drawn goes along: "Follow the lines on the map".                                          |
 | map file                       | kartfil                      | `MapFile`, `files/` in the map extension                           | A file of borders, roads or places from elsewhere (GeoJSON and others) that is put on a map.                                           |
+| example                        | eksempel                     | `Example`, `EXAMPLES`                                              | A finished presentation that comes with the program, to look at and change.                                                            |
 | fasten to, loosen from the map | feste til, løsne fra kartet  | `pin`, the slot `galatsa.map.pin`; `fasten`, `loosen`              | Whether what lies on a map follows its place on Earth when the map shows another area.                                                 |
 
 ## Where the words are kept
@@ -54,5 +55,5 @@ What stays as it is in the code:
 
 Feminine nouns take the a-ending where no reader stops at it, and the en-ending where the a-ending reads as unusual in bokmål. Nouns on neither list are not checked.
 
-- With the a-ending, also at the end of a compound: fila (bildefila, presentasjonsfila, mediefila, skriftfila), mappa, lista, klokka, ramma, linja (verktøylinja, hjelpelinja), tida, pila, maskina, lenka, cella, utklippstavla.
+- With the a-ending, also at the end of a compound: fila (bildefila, presentasjonsfila, mediefila, skriftfila), mappa, lista, klokka, ramma, linja (verktøylinja, hjelpelinja), tida, pila, maskina, lenka, cella, utklippstavla, grensa (landegrensa), jorda, elva.
 - With the en-ending: formen, skriften, and every noun in -ing (lagringen, meldingen, tegningen, åpningen, innsettingen, avspillingen, endringen).
