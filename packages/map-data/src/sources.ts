@@ -8,7 +8,10 @@ export interface MapDataSource {
   readonly address: string;
   readonly license: string;
   readonly licenseAddress: string;
-  /** What the source likes to be called by; none of them requires it. */
+  /**
+   * What the source likes to be called by. Only OpenStreetMap requires it, and what is its
+   * is used on maps of small areas alone, which name it (details.ts).
+   */
   readonly credit: string;
 }
 
@@ -48,5 +51,14 @@ export const MAP_DATA_SOURCES: readonly MapDataSource[] = [
     licenseAddress:
       "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem:etopo_2022",
     credit: "NOAA National Centers for Environmental Information",
+  },
+  {
+    // The fine outlines of the disputed areas, in a file of their own.
+    name: "OpenStreetMap",
+    version: "2026-11-01",
+    address: "https://www.openstreetmap.org/copyright",
+    license: "ODbL-1.0",
+    licenseAddress: "https://opendatacommons.org/licenses/odbl/1-0/",
+    credit: "© OpenStreetMap contributors",
   },
 ];

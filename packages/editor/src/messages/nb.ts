@@ -511,6 +511,8 @@ export default {
     "Viser kartet et større område, heter knappen «{fetch}». Du får bruk for den når kartet viser mindre enn omtrent 400 km, for da blir fjellene uskarpe.",
   "guide.mapData.fetched":
     "Ingenting blir hentet før du trykker «{start}». Detaljene kommer fra tjenesten OpenFreeMap og høydene fra Mapterhorn. De får se hvilket område kartet viser, og nettadressen til maskina. Etterpå er alt en del av kartet, så de som ser presentasjonen, trenger ikke nett. Får kartet et nytt utsnitt, åpner du «{again}» i panelet og henter på nytt.",
+  "guide.mapData.borders":
+    "Du velger grenser og farger land på et kart med detaljer som på andre kart. Grensene er fra OpenStreetMap, i omstridte områder slik de sto der 1. november 2026. Har vi ikke nøyaktige nok linjer for et område, står det i panelet. «{makeArea}» gir deg bare den delen av landet som er med på kartet.",
   "guide.mapData.notes":
     "Slå på «{scale}» og «{credit}» under «{layers}» for å få dem i et hjørne av kartet. Har du hentet detaljer eller finere høyder, kommer kilden på kartet av seg selv. La den stå der når andre ser kartet: lisensen til OpenStreetMap krever det.",
   "guide.mapData.data":

@@ -296,32 +296,31 @@ describe("an area made of what is picked on a map", () => {
 
   it("says why there is none, that it is coarser, and that it has less detail", async () => {
     const { editor, ...made } = await ready();
-    const told: string[] = [];
-    vi.spyOn(editor.services.notices, "show").mockImplementation((message) => {
-      told.push(message.split(":")[1]!);
-    });
+    /** What the user is told when the shape is in, or is not to be had. */
+    const told = (): string | undefined => editor.notice?.message.split(":")[1];
     pick(editor, made, ["s:gone"]);
     run(editor, MAP_COMMANDS.makeArea, { ids: [made.frame] });
-    await vi.waitFor(() => expect(told).toEqual(["territory.none"]));
+    await vi.waitFor(() => expect(told()).toBe("territory.none"));
     expect(areas(editor)).toEqual([]);
-    maker.missing = "offline";
-    pick(editor, made, ["c:AAA"]);
-    await make(editor, made);
-    maker.missing = "absent";
-    pick(editor, made, ["c:AAA"]);
-    await make(editor, made);
-    expect(told).toEqual(["territory.none", "territory.offline", "territory.coarser"]);
-    maker.missing = false;
+    for (const [why, says] of [
+      ["offline", "territory.offline"],
+      ["absent", "territory.coarser"],
+      [false, undefined],
+    ] as const) {
+      maker.missing = why;
+      pick(editor, made, ["c:AAA"]);
+      await make(editor, made);
+      expect(told()).toBe(says);
+    }
     const { area } = maker;
     maker.area = async (request) => ({ ...(await area(request))!, off: 0.01 });
     pick(editor, made, ["c:AAA"]);
     await make(editor, made);
+    expect(told()).toBe("territory.simpler");
     maker.area = () => Promise.reject(new Error("no worker"));
     pick(editor, made, ["c:AAA"]);
     run(editor, MAP_COMMANDS.makeArea, { ids: [made.frame] });
-    await vi.waitFor(() =>
-      expect(told.slice(3)).toEqual(["territory.simpler", "territory.failed"]),
-    );
+    await vi.waitFor(() => expect(told()).toBe("territory.failed"));
   });
 
   it("is not offered where nothing is picked, or the map is locked", async () => {

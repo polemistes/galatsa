@@ -84,11 +84,11 @@ export default {
     "Maps that show less than about {kilometres, number} km can have roads, streets and place names from OpenStreetMap too.",
   "details.none": "There are no details this close to the poles.",
   "details.disputed":
-    "It is disputed who {areas} belongs to. On a map with details the borders are as OpenStreetMap has them. There you cannot choose whose borders the map follows.",
+    "It is disputed who {areas} belongs to. On this map the borders are as OpenStreetMap has them, and you cannot choose others.",
   "details.disputed.notice":
-    "It is disputed who {areas} belongs to. On a map with details the borders are as OpenStreetMap has them.",
+    "It is disputed who {areas} belongs to. On this map the borders are as OpenStreetMap has them.",
   "details.areas":
-    "Maps with details have no countries and areas that can have a colour each. You can draw areas of your own on the map.",
+    "Countries and territories cannot have a colour each on this map. You can draw territories of your own on it.",
   "finer.problem.offline":
     "Nothing was fetched. Either you are offline, or {name} does not answer. An ad blocker can be in the way of {host} too. The map is as it was. What came is kept until you try again.",
   "finer.problem.busy":
@@ -530,4 +530,10 @@ export default {
   "projection.mercator.about":
     "North is straight up everywhere, as on web maps. Land far north and south becomes much too large.",
   "projection.globe.about": "The Earth seen from outside, as from space.",
+
+  // Borders on a map with details (docs/adr/0090-fine-borders.md).
+  "details.unlined":
+    "We do not have exact enough lines for the borders of {areas} on a map with details. There the map shows what the UN has, and not what you have chosen.",
+  "territory.part":
+    "The shape was made of what the map shows. We do not have the rest of it in lines as fine.",
 } satisfies Record<keyof typeof nb, string>;

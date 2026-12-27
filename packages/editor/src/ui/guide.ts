@@ -639,7 +639,7 @@ export function guideModel(
     ),
   );
 
-  // Files, finer data and sources (docs/adr/0081, 0086, 0088, 0089).
+  // Files, finer data and sources (docs/adr/0081, 0086, 0088, 0089, 0090).
   const mapData = lines(
     when([IDS.map, IDS.oneAtATime], () =>
       line(
@@ -680,6 +680,9 @@ export function guideModel(
         {},
         { start: map("finer.start"), again: map("details.open") },
       ),
+    ),
+    when([IDS.map], () =>
+      line("guide.mapData.borders", {}, { makeArea: map("territory.make") }),
     ),
     when([IDS.map], () =>
       line(

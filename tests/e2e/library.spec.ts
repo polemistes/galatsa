@@ -113,7 +113,11 @@ test("the start page: from a presentation and back, new, rename, duplicate, sear
   // A first visit starts in a new presentation, as before.
   await page.goto(URL);
   await editorReady(page);
+  // Nothing to tell of yet, and no empty box for it.
+  const bar = page.locator(".bar", { has: page.locator(".galatsa-save-status") });
+  await expect(bar).toHaveCSS("opacity", "0");
   await addShape(page);
+  await expect(bar).toHaveCSS("opacity", "1");
 
   // To the start page: the presentation is there, with its picture.
   await page.getByRole("button", { name: "My presentations" }).click();

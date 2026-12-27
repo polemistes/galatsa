@@ -82,11 +82,11 @@ export default {
     "Kart som viser mindre enn omtrent {kilometres, number} km, kan også få veier, gater og stedsnavn fra OpenStreetMap.",
   "details.none": "Det finnes ikke detaljer så nær polene.",
   "details.disputed":
-    "Det er omstridt hvem {areas} hører til. På et kart med detaljer er grensene slik OpenStreetMap har dem. Der kan du ikke velge hvem sine grenser kartet skal følge.",
+    "Det er omstridt hvem {areas} hører til. På dette kartet er grensene slik OpenStreetMap har dem, og du kan ikke velge andre.",
   "details.disputed.notice":
-    "Det er omstridt hvem {areas} hører til. På et kart med detaljer er grensene slik OpenStreetMap har dem.",
+    "Det er omstridt hvem {areas} hører til. På dette kartet er grensene slik OpenStreetMap har dem.",
   "details.areas":
-    "Kart med detaljer har ikke land og områder som kan få hver sin farge. Du kan tegne egne områder på kartet.",
+    "På dette kartet kan ikke land og områder få hver sin farge. Du kan tegne egne områder på det.",
   "finer.problem.offline":
     "Ingenting ble hentet. Enten er du uten nett, eller så svarer ikke {name}. En reklameblokkerer kan også sperre for {host}. Kartet er som før. Det som kom, er tatt vare på til du prøver igjen.",
   "finer.problem.busy":
@@ -529,4 +529,10 @@ export default {
   "projection.mercator.about":
     "Nord er rett opp overalt, som på nettkart. Land langt mot nord og sør blir altfor store.",
   "projection.globe.about": "Jorda sett utenfra, som fra verdensrommet.",
+
+  // Borders on a map with details (docs/adr/0090-fine-borders.md).
+  "details.unlined":
+    "Vi har ikke nøyaktige nok linjer for grensene til {areas} på et kart med detaljer. Der viser kartet det samme som FN, og ikke det du har valgt.",
+  "territory.part":
+    "Området ble laget av det som er med på kartet. Vi har ikke resten av det i like fine linjer.",
 };

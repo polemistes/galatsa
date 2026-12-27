@@ -8,7 +8,7 @@
 
 import type { Point, Rect } from "@galatsa/core";
 import { GRID, type CutItem, type MapCut } from "./cut.ts";
-import { itemsShown, layersOf } from "./draw.ts";
+import { bordersShown, itemsShown, layersOf } from "./draw.ts";
 import { LINE_KINDS, WATER, type FlatLines } from "./make/lines.ts";
 import type { LineKind } from "./make/source.ts";
 import type { MapModel } from "./model.ts";
@@ -90,7 +90,7 @@ export function linesOfDetails(model: MapModel, cut: MapCut): FlatLines {
     add(all("shores").filter(isLake), as("lake"));
     add(all("lakes"), WATER, true);
   }
-  if (look.borders.on) add(all("borders"), as("border"));
+  if (look.borders.on) add(bordersShown(model, cut), as("border"));
   if (look.provinces.on) add(all("provinces"), as("province"));
   if (look.rivers.on) add(itemsShown(model, cut, "rivers"), as("river"));
   if (look.roads.on)

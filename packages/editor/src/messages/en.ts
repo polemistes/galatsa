@@ -511,6 +511,8 @@ export default {
     "When the map shows more than that, the button is called “{fetch}”. You need it when the map shows less than about 400 km, since the mountains are blurred then.",
   "guide.mapData.fetched":
     "Nothing is fetched before you press “{start}”. The details come from the service OpenFreeMap, and the heights from Mapterhorn. They get to see what part of the world the map shows, and the network address of your machine. Afterwards all of it is part of the map, so those who see the presentation need no network. When the map shows another part of the world, open “{again}” in the panel and get them again.",
+  "guide.mapData.borders":
+    "You choose borders and colour countries on a map with details as on other maps. The borders are from OpenStreetMap, in disputed territories as they were there on 1 November 2026. When we do not have exact enough lines for a territory, the panel says so. “{makeArea}” gives you only the part of the country that the map shows.",
   "guide.mapData.notes":
     "Turn on “{scale}” and “{credit}” under “{layers}” to have them in a corner of the map. If you have fetched details or finer heights, their source comes on the map by itself. Leave it there when others see the map: the licence of OpenStreetMap asks for it.",
   "guide.mapData.data":

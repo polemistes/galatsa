@@ -8,7 +8,8 @@ import { initDocument } from "@galatsa/core/ydoc";
 import type { LinesUse } from "@galatsa/extension-api/editing";
 import { afterAll, expect, it } from "vitest";
 import * as Y from "yjs";
-import { GRID, readCut, type MapCut } from "./cut.ts";
+import { GRID, readCut, type CutItem, type MapCut } from "./cut.ts";
+import { bordersShown } from "./draw.ts";
 import { following } from "./following.ts";
 import { OwnGlobe } from "./lines-of-details.ts";
 import { LinesOfMap, forgetLines } from "./lines-on-map.ts";
@@ -61,7 +62,15 @@ async function setting(layers: Record<string, unknown> = {}) {
   const cut = (await readCut(
     await makeDetails(
       { view: VIEW, aspect, languages: ["en"] },
-      { tiles, data: "osm-20261220", sources: [], disputed: [], seas: [] },
+      {
+        tiles,
+        data: "osm-20261220",
+        sources: [],
+        countries: null,
+        recognitions: [],
+        disputed: () => [],
+        seas: [],
+      },
     ),
   ))!;
   const model = readMap(
@@ -140,6 +149,33 @@ it("what the map does not show is not followed", async () => {
   expect(kinds(lines.near(at(6, 5.5), 10))).not.toContain("lake");
   // Then the river is seen all the way.
   expect(kinds(lines.near(at(6, 4), 10))).toContain("river");
+});
+
+it("only the borders the map draws are followed, whoever has a disputed area", () => {
+  const item = (more: Partial<CutItem>): CutItem => ({
+    kind: "area",
+    rank: 0,
+    parts: [],
+    box: [0, 0, 1, 1],
+    ...more,
+  });
+  const hills = item({
+    id: "d:hills",
+    class: "disputed",
+    placements: { un: "of:c:AAA", "c:BBB": "of:c:BBB" },
+  });
+  const border = (one: string, other: string) =>
+    item({ kind: "line", class: "border", between: [one, other] });
+  const borders = [border("c:AAA", "d:hills"), border("c:BBB", "d:hills")];
+  const layers = new Map([
+    ["land", [item({ id: "c:AAA" }), item({ id: "c:BBB" }), hills]],
+    ["borders", borders],
+  ]);
+  const shownTo = (recognition: string): readonly CutItem[] =>
+    bordersShown({ recognition, disputed: new Map() }, { layers });
+  expect(shownTo("un")).toEqual([borders[1]]);
+  expect(shownTo("c:BBB")).toEqual([borders[0]]);
+  expect(shownTo("marked")).toHaveLength(2);
 });
 
 it.each([0.01, 0.5625, 1, 40])(

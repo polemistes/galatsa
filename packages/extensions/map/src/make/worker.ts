@@ -11,7 +11,11 @@ import type { MapWindow } from "../model.ts";
 import { makeArea, type AreaRequest, type MadeArea } from "./area.ts";
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
-import { FetchedDetails, type DetailsPlan } from "./fetched-details.ts";
+import {
+  FetchedDetails,
+  type DetailsPlan,
+  type UndrawnAreas,
+} from "./fetched-details.ts";
 import { FetchedHeights, type HeightPlan } from "./fetched-heights.ts";
 import {
   buffersOf,
@@ -79,9 +83,9 @@ export type WorkerAnswer =
       readonly sources?: readonly CutSource[];
       /** Of height bands made of fetched heights: how long a cell of them is, in degrees. */
       readonly cell?: number;
-      /** Of a cut made of fetched details: the level of their tiles, and the names of the disputed areas in view. */
+      /** Of a cut made of fetched details: the level of their tiles, and `UndrawnAreas`. */
       readonly level?: number;
-      readonly disputed?: readonly (readonly string[])[];
+      readonly undrawn?: UndrawnAreas;
     }
   | {
       readonly id: number;
@@ -259,8 +263,8 @@ async function makesCut(
       return null;
     });
     if (made !== null) {
-      const { bytes, level, disputed } = made;
-      scope.postMessage({ id, bytes, coarser: false, level, disputed }, [bytes.buffer]);
+      const { bytes, level, undrawn } = made;
+      scope.postMessage({ id, bytes, coarser: false, level, undrawn }, [bytes.buffer]);
       return;
     }
   }

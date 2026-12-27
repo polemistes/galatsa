@@ -545,5 +545,24 @@
         "sha256": "9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e"
       }
     ]
+  },
+  "outlines": {
+    "name": "OpenStreetMap",
+    "version": "2026-11-01",
+    "address": "https://overpass-api.de/api/interpreter",
+    "license": "ODbL-1.0",
+    "licenseAddress": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "files": [
+      {
+        "name": "osm-2026-11-01.json",
+        "bytes": 5872862,
+        "sha256": "efe840dcb1de6c4bc52b36ff238742a59fe85d1b0a1799fe400e037d996e55e9"
+      },
+      {
+        "name": "osm-2026-12-27.json",
+        "bytes": 258429,
+        "sha256": "c11abab6e4ea024adcea9a36fddefdb34069622301927089e4252f82beb1fa48"
+      }
+    ]
   }
 }

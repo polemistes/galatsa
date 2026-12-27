@@ -15,7 +15,9 @@ import {
   isAsSet,
   isWithoutSource,
   placingsOf,
+  hasCountries,
   setsOn,
+  wronglyShown,
 } from "./disputes.ts";
 import { mapScene, shownAs, type MapScene } from "./draw.ts";
 import { makeCut } from "./make/cut.ts";
@@ -208,6 +210,21 @@ describe("the sets of borders", () => {
     expect(isWithoutSource(model("c:NOR", { [item.id!]: "own" }), world, item)).toBe(
       false,
     );
+  });
+
+  it("without fine lines are wrong only where they are to be other than the United Nations have them", () => {
+    const junagadh = byId("d:junagadh");
+    const wrong = (set: string, own = {}, isWithCountries = true): number =>
+      wronglyShown(model(set, own), [junagadh], isWithCountries).length;
+    expect([wrong("un"), wrong("c:IND"), wrong("c:NOR")]).toEqual([0, 0, 0]);
+    expect([wrong("c:PAK"), wrong(ALL_MARKED)]).toEqual([1, 1]);
+    expect(wrong("un", { "d:junagadh": "of:c:PAK" })).toBe(1);
+    expect(wrong("c:PAK", { "d:junagadh": "of:c:IND" })).toBe(0);
+    // A map without countries has none of them as it is to.
+    expect(wrong("un", {}, false)).toBe(1);
+    expect(hasCountries(world)).toBe(true);
+    const nobody = [{ ...junagadh, id: undefined }] as unknown as CutItem[];
+    expect(hasCountries({ layers: new Map([["land", nobody]]) })).toBe(false);
   });
 
   it("know what is no change", () => {

@@ -8,12 +8,12 @@
 # the program does not bring them down again. GALATSA_GIT as in ../arch/PKGBUILD.
 
 pkgname=galatsa-map-data
-pkgver=5.1.2.2
+pkgver=5.1.2.3
 pkgrel=1
 pkgdesc="Fine map data for Galatsa: coasts, borders, roads, forest and mountains close up"
 arch=('any')
 url="https://github.com/polemistes/galatsa"
-license=('GPL-3.0-or-later' 'CC0-1.0' 'LicenseRef-Natural-Earth-public-domain')
+license=('GPL-3.0-or-later' 'CC0-1.0' 'ODbL-1.0' 'LicenseRef-Natural-Earth-public-domain')
 makedepends=('git' 'nodejs')
 _commit=0000000000000000000000000000000000000000
 source=("galatsa::git+${GALATSA_GIT:-https://github.com/polemistes/galatsa.git}#commit=${_commit}")

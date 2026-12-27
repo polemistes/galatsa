@@ -56,6 +56,8 @@ The parts are in the `parts` service, with a list (`parts`) beside the range tha
 
 "Colour countries" is a tool that does the same with every click, also through what lies on the map; a drag picks all it passes. All areas can also be chosen from a list in the panel, for the keyboard and for what is too small to hit.
 
+A map with details from OpenStreetMap has its countries, borders and disputed areas in the same form since [0090](0090-fine-borders.md), so all of this goes for it too.
+
 ### The panel
 
 A map has a panel of its own over the properties, not fields among them: the layers are a table with a box and a colour at the same place in each row, which a list of fields cannot be. The properties of its frame come after it. `PanelDefinition.first` puts it there, and `PanelProps.Control` gives it the program's own controls.

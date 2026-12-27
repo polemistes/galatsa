@@ -9,7 +9,7 @@ import { DETAIL_SOURCES } from "@galatsa/map-data";
 import { isSmallArea, type CutItemData, type CutSource } from "../cut.ts";
 import type { MapWindow } from "../model.ts";
 import { TilesMissing, fetchTiles, missingTiles, newestEdition } from "../tiles/fetch.ts";
-import { ShownPlaces, TILE_EDGE, tilesOn, type Tile } from "../tiles/grid.ts";
+import { ShownPlaces, TILE_EDGE, latitudeAt, tilesOn, type Tile } from "../tiles/grid.ts";
 import { KeptTiles } from "../tiles/kept.ts";
 import { detailLevel, widestDetails } from "../tiles/level.ts";
 import { readVectorTile, unpacked } from "../tiles/mvt.ts";
@@ -20,11 +20,12 @@ import {
   areasOn,
   makeDetails,
   type DetailsRequest,
+  type DetailTiles,
   type NamedArea,
 } from "./details.ts";
 import { within, type Line } from "./plane.ts";
-import { boundsOf, projectionOf } from "./project.ts";
-import type { BesideDetails, SourceGeometry } from "./source.ts";
+import { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
+import type { BesideDetails, NearbyLand, SourceGeometry } from "./source.ts";
 
 /**
  * How large a tile is on its way here, more or less: those of a wide area have more of
@@ -77,8 +78,15 @@ export interface MadeDetails {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** The level of the tiles it is made of. */
   readonly level: number;
-  /** The disputed areas in view, by their names in the languages asked for. */
-  readonly disputed: readonly (readonly string[])[];
+  readonly undrawn: UndrawnAreas;
+}
+
+/** The disputed areas in view that a map of details has no fine lines for. */
+export interface UndrawnAreas {
+  /** As the cut has them, with their names in the languages asked for. */
+  readonly areas: readonly CutItemData[];
+  /** Whether the map knows whose its land is: else no border on it is the user's to choose. */
+  readonly hasCountries: boolean;
 }
 
 /** The tiles of one edition and level that hold all of a view. */
@@ -220,18 +228,30 @@ export class FetchedDetails {
     if (found === null) return null;
     const { tiles, level, edition } = found;
     // Without the program's own data there is only less to say.
-    const [disputed, seas] = await Promise.all([
-      this.#disputed(request).catch(() => []),
+    const [near, seas] = await Promise.all([
+      this.#near(
+        request,
+        tiles.map(([tile]) => tile),
+      ),
       this.#seas(request).catch(() => []),
     ]);
     signal?.throwIfAborted();
     const data = `osm-${dayOf(edition)}`;
-    const from = { tiles, data, sources: SOURCES, disputed, seas };
-    return {
-      bytes: await makeDetails(request, from, signal),
-      level,
-      disputed: disputed.flatMap(({ names }) => (names === undefined ? [] : [names])),
+    let undrawn: UndrawnAreas = { areas: [], hasCountries: false };
+    const from: DetailTiles = {
+      tiles,
+      data,
+      sources: SOURCES,
+      countries: near.countries,
+      recognitions: near.recognitions,
+      disputed(hasCountries) {
+        undrawn = { areas: near.disputed(hasCountries), hasCountries };
+        return undrawn.areas;
+      },
+      seas,
     };
+    const bytes = await makeDetails(request, from, signal);
+    return { bytes, level, undrawn };
   }
 
   /** How much of each pixel of a picture of a view is land; null where the tiles do not hold all of it. */
@@ -248,27 +268,61 @@ export class FetchedDetails {
     return sea.done().map((share) => 1 - share);
   }
 
-  /** The disputed areas in or right beside a view, by what the program's own data has. */
-  async #disputed({ view, aspect, languages }: DetailsRequest): Promise<CutItemData[]> {
-    const area = { box: boundsOf(view, aspect), width: view.width };
-    const items = await this.#own.disputedIn(area, languages);
+  /**
+   * The countries and disputed areas about a view, in the program's own data: what the
+   * land on the tiles is told by (countries.ts).
+   */
+  async #near(
+    { view, aspect, languages }: DetailsRequest,
+    tiles: readonly Tile[],
+  ): Promise<Pick<DetailTiles, "countries" | "recognitions" | "disputed">> {
+    // All of the tiles, which are more than the view.
+    const box = boxOf(tiles);
+    const area = { box, width: view.width };
+    const { outlines, ids: outlined } = await this.#own
+      .outlinesIn(area)
+      .catch(() => ({ outlines: null, ids: new Set<string>() }));
+    const also = new Set(outlines?.map(({ id }) => id));
+    const { land, borders } = await this.#own
+      .landIn(area, languages, also)
+      .catch((): NearbyLand => ({ land: [], borders: [] }));
+    const recognitions = await this.#own.recognitions(languages).catch(() => []);
     const project = projectionOf(view, aspect, Infinity);
-    const near = BESIDE / view.width;
-    return items.flatMap(({ geometry, id, names }) =>
-      ringsOn(geometry, project).some(
-        (rings) => within(rings, [-near, -near, 1 + near, aspect + near]).length > 0,
-      )
-        ? [
-            {
-              kind: "area" as const,
-              class: "disputed",
-              ...(id === undefined ? {} : { id }),
-              ...(names === undefined ? {} : { names }),
-              arcs: [],
-            },
-          ]
-        : [],
+    const reach = BESIDE / view.width;
+    const inView = land.filter(
+      ({ class: kind, geometry }) =>
+        kind === "disputed" &&
+        ringsOn(geometry, project).some(
+          (rings) =>
+            within(rings, [-reach, -reach, 1 + reach, aspect + reach]).length > 0,
+        ),
     );
+    return {
+      recognitions,
+      countries:
+        outlines === null || land.length === 0
+          ? null
+          : {
+              land,
+              borders,
+              outlined,
+              outlines: outlines.map(({ id, polygons }) => ({
+                id,
+                rings: polygons.flat(),
+              })),
+            },
+      disputed: (hasCountries) =>
+        inView
+          .filter(
+            ({ id = "", hasLandBorder }) =>
+              !hasCountries || (hasLandBorder === true && !outlined.has(id)),
+          )
+          .map(({ geometry: _, hasLandBorder: _on, rank: _rank, ...facts }) => ({
+            ...facts,
+            kind: "area",
+            arcs: [],
+          })),
+    };
   }
 
   async #seas({ view, aspect, languages }: DetailsRequest): Promise<NamedArea[]> {
@@ -288,6 +342,27 @@ export class FetchedDetails {
 
 /** How far off, in radii of the globe (4 km), the program's own lines may be from where they are. */
 const BESIDE = 4 / 6371;
+
+/** The rectangle of the globe that some tiles of one level cover, across the date line too. */
+function boxOf(tiles: readonly Tile[]): DegreeBox {
+  const [first] = tiles;
+  if (first === undefined) return [0, 0, 0, 0];
+  const count = 2 ** first.z;
+  const columns = tiles.map(({ x }) => {
+    const across = x - first.x;
+    return first.x + across - count * Math.round(across / count);
+  });
+  const rows = tiles.map(({ y }) => y);
+  const west = Math.min(...columns);
+  const east = Math.max(...columns) + 1;
+  const turns = Math.floor(west / count);
+  return [
+    ((west - turns * count) / count) * 360 - 180,
+    latitudeAt((Math.max(...rows) + 1) / count),
+    ((east - turns * count) / count) * 360 - 180,
+    latitudeAt(Math.min(...rows) / count),
+  ];
+}
 
 /** The polygons of a shape on the flat map, point by point: near enough for this. */
 function ringsOn(

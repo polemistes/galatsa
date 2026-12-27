@@ -13,12 +13,11 @@ import {
   insertElement,
   throwIfCancelled,
   type CommandContext,
-  type EditorServices,
   type ToolDefinition,
 } from "@galatsa/extension-api/editing";
 import { isOpenContainer } from "@galatsa/extension-basics";
 import { areaOf, areaPen, SHAPE_INSERT } from "@galatsa/extension-shape";
-import { cutOfMap } from "./areas.ts";
+import { areasOf, cutOfMap } from "./areas.ts";
 import { areaText } from "./coarser.ts";
 import {
   AREAS_TOOL,
@@ -28,11 +27,11 @@ import {
   mapOf,
   modelOf,
 } from "./commands.ts";
-import type { MapCut } from "./cut.ts";
+import { GRID, type MapCut } from "./cut.ts";
 import { signalOf } from "./derive.ts";
 import { shownAs } from "./draw.ts";
-import { NamesOn } from "./disputes.ts";
-import type { AreaRequest } from "./make/area.ts";
+import { hasCountries, NamesOn } from "./disputes.ts";
+import type { AreaRequest, AreasOnMap } from "./make/area.ts";
 import type { MapModel } from "./model.ts";
 import { namedBy } from "./name-parts.ts";
 import { elementsNow, mapIn } from "./on-map.ts";
@@ -139,7 +138,9 @@ const makeArea = defineCommand<unknown, boolean>({
     if (picked === null) return false;
     const { services } = ctx;
     const { model, ids, frame } = picked;
+    const own = ownAreas(picked);
     const request: AreaRequest = {
+      ...(own === null ? {} : { onMap: own }),
       ids,
       recognition: model.recognition,
       disputed: [...model.disputed],
@@ -147,9 +148,8 @@ const makeArea = defineCommand<unknown, boolean>({
       most: AREA_POINTS,
     };
     const name = namesOf(picked, model.language).slice(0, LONGEST);
-    const tell = (
-      key: "territory.none" | "territory.failed" | "territory.simpler",
-    ): void => services.notices.show(mapLabel(key));
+    const tell = (key: "territory.none" | "territory.failed"): void =>
+      services.notices.show(mapLabel(key));
     return services.imports.start({
       async read({ cancellation }) {
         const nothing = { command: null, notices: [] };
@@ -165,29 +165,70 @@ const makeArea = defineCommand<unknown, boolean>({
           return nothing;
         }
         const off = (made.off / model.view.width) * FULL_HD;
-        if (made.coarser !== false) sayCoarser(services, made.coarser);
-        else if (off > SEEN) tell("territory.simpler");
+        // Given with the shape: what is told before that is in goes when it comes.
+        const notice =
+          made.coarser !== false
+            ? areaText((key) => services.language.t(key), made.coarser)
+            : own !== null && reachesOut(picked)
+              ? { message: mapLabel("territory.part") }
+              : off > SEEN
+                ? { message: mapLabel("territory.simpler") }
+                : null;
         return {
           command: MAP_COMMANDS.insertArea,
           args: { frame, rings: made.rings, name } satisfies InsertAreaArgs,
-          notices: [],
+          notices: notice === null ? [] : [notice],
         };
       },
     });
   },
 });
 
+/**
+ * The areas of a map of details, for a shape of what is picked: it has the map's own fine
+ * lines, and is of what the map shows. The world's are kilometres beside them, and nobody
+ * has the rest of the country in lines as fine. Null for a map of the world's data.
+ */
+function ownAreas({ model, cut, ids }: Picked): AreasOnMap | null {
+  if (model.cut?.level === undefined || !hasCountries(cut)) return null;
+  const items = new Set(ids.flatMap((id) => areasOf(model, cut, id)));
+  return {
+    view: cut.projection,
+    aspect: cut.aspect,
+    areas: [...items].map(({ id, class: kind, placements, country, parts }) => ({
+      ...(id === undefined ? {} : { id }),
+      ...(kind === undefined ? {} : { class: kind }),
+      ...(placements === undefined ? {} : { placements }),
+      ...(country === undefined ? {} : { country }),
+      rings: parts.map(({ arcs }) => {
+        const ring: number[] = [];
+        for (const ref of arcs) {
+          const { points, start, count } = cut.arcs.at(-1, ref < 0 ? ~ref : ref);
+          // Each arc ends where the next begins, and the last where the first does.
+          for (let n = 0; n + 1 < count; n++) {
+            const i = 2 * (start + (ref < 0 ? count - 1 - n : n));
+            ring.push(points[i]! / GRID, points[i + 1]! / GRID);
+          }
+        }
+        return Float64Array.from(ring);
+      }),
+    })),
+  };
+}
+
+/** Whether some of what is picked goes on outside the map. */
+const reachesOut = ({ model, cut, ids }: Picked): boolean =>
+  ids
+    .flatMap((id) => areasOf(model, cut, id))
+    .some(
+      ({ box }) =>
+        box !== null &&
+        (box[0] < 0 || box[1] < 0 || box[2] > GRID || box[3] > GRID * cut.aspect),
+    );
+
 /** Names for a line of a menu: not all of ten provinces. */
 function shortened(names: string): string {
   return names.length <= 40 ? names : `${names.slice(0, 38).trimEnd()} …`;
-}
-
-function sayCoarser(
-  { notices, language }: EditorServices,
-  why: Parameters<typeof areaText>[1],
-): void {
-  const { message, values } = areaText((key) => language.t(key), why);
-  notices.show(message, values);
 }
 
 // ---------------------------------------------------------------------------

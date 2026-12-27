@@ -20,6 +20,19 @@ Comment: Thanks to those who have made this data and given it freely to everyone
  Heights from ETOPO 2022, https://doi.org/10.25921/fd45-gt74
  What was done with them is in packages/map-data in the source.
 
+Files: usr/share/galatsa/maps/outlines-10m.*
+Copyright: OpenStreetMap contributors
+License: ODbL-1.0
+Comment: The fine outlines of the disputed areas, for maps of small areas.
+ https://www.openstreetmap.org/copyright
+
+License: ODbL-1.0
+ OpenStreetMap is open data, licensed under the Open Data Commons Open Database
+ License (ODbL) by the OpenStreetMap Foundation: you may copy, distribute and
+ adapt it, as long as you credit OpenStreetMap and its contributors, and give what
+ you make of the data on under the same licence. The whole of it:
+ https://opendatacommons.org/licenses/odbl/1-0/
+
 License: CC0-1.0
  To the extent possible under law, those who made the work have waived all
  copyright and related or neighboring rights to it.

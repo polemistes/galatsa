@@ -121,7 +121,7 @@ Some 5 ms a frame for each country of so many points; half of it is the lines of
 
 - An area does not follow the map when its borders are chosen otherwise, or its data updated: it is a shape of its own.
 - The outline of Norway was made with points for maps of about 600 km and up. Closer, it is seen to leave the border at the coast (3 pixels on a map 190 km across). Canada's does from about 6 000 km. Smaller countries have all their points.
-- A map with fetched details has no countries to make areas of, and an area that was made before they came is coarser than the map ([0089](0089-details-for-a-map.md)).
+- An area that was made before a map got details is coarser than the map ([0089](0089-details-for-a-map.md)). One made of a country on such a map has the map's own fine border, and is of what the map shows ([0090](0090-fine-borders.md)).
 - A country is all of it: the shape of Norway reaches from Svalbard to Bouvet Island in the South Atlantic, and the box round it when it is selected goes far outside the map.
 - Antarctica is the land; the shelves of ice are not in it, as they are not in the map's land.
 - The Vatican is 75 by 130 metres in the map data, and so is the shape.

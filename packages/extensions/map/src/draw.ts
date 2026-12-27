@@ -534,6 +534,24 @@ function islandsOf(
   return out;
 }
 
+/** The borders a map shows, whatever they are drawn as: those between two areas it has as one are not there. */
+export function bordersShown(
+  model: Pick<MapModel, "disputed" | "recognition">,
+  cut: Pick<MapCut, "layers">,
+): readonly CutItem[] {
+  const land = (cut.layers.get("land") ?? []).filter(({ kind }) => kind === "area");
+  const byId = new Map(
+    land.flatMap((item) => (item.id === undefined ? [] : [[item.id, item]])),
+  );
+  const standing = new Map(land.map((item) => [item, shownAs(model, item)]));
+  const { plain, broken, disputed } = bordersOf(
+    cut.layers.get("borders") ?? [],
+    byId,
+    standing,
+  );
+  return [...plain, ...broken, ...disputed];
+}
+
 /**
  * The borders as they are drawn: none between two areas shown as one country,
  * dashed about an area marked as disputed, and dashed where the map data says

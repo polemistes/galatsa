@@ -220,8 +220,14 @@ export class LinesOfMap implements LinesOn {
     const { ctx } = this.#use;
     const cut = cutOfMap(this.#model, ctx.services.decoded);
     if (cut === null) return null;
-    const { theme, layers } = this.#model;
-    const name = JSON.stringify([this.#model.cut!.asset, theme, layers]);
+    const { theme, layers, recognition, disputed } = this.#model;
+    const name = JSON.stringify([
+      this.#model.cut!.asset,
+      theme,
+      layers,
+      recognition,
+      [...disputed],
+    ]);
     this.#read = read(name, () => linesOfDetails(this.#model, cut), this.#use);
     return this.#read;
   }

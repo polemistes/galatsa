@@ -336,9 +336,7 @@ test("what goes wrong on the way leaves the map as it was, and is told in words"
   expect(elsewhere).toEqual([]);
 });
 
-test("another view is not fetched by itself, and what is disputed in view is said", async ({
-  page,
-}) => {
+test("another view is not fetched by itself", async ({ page }) => {
   test.setTimeout(240_000);
   const golan: [number, number] = [35.72, 33];
   const { details, heights, elsewhere } = await serve(page, golan);
@@ -356,11 +354,10 @@ test("another view is not fetched by itself, and what is disputed in view is sai
     timeout: 90_000,
   });
   const first = await settled(page);
-  await expect(notice(page)).toContainText("Det er omstridt hvem Golanhøydene hører til");
-  const undecided = page.locator('[data-part="borders-undecided"]');
-  await expect(undecided).toContainText("Golanhøydene");
-  // A map with details has no countries to give colours.
-  await expect(page.getByRole("button", { name: "Fargelegg" })).toHaveCount(0);
+  // The Golan Heights have borders as on any other map (map-borders.spec.ts).
+  await expect(notice(page)).toHaveCount(0);
+  const borders = page.getByLabel("Grenser slik de anerkjennes av");
+  await expect(borders).toHaveValue("un");
   const count = details.length + heights.length;
 
   const show = (view: string, center: [number, number], km: number) =>
@@ -378,7 +375,6 @@ test("another view is not fetched by itself, and what is disputed in view is sai
   expect((await settled(page)).cut!.level).toBeUndefined();
   await expect(notice(page)).toContainText("det er ikke hentet detaljer for alt");
   await expect(page.locator('[data-part="finer-gone"]')).toBeVisible();
-  await expect(undecided).toHaveCount(0);
   // A part of what was fetched has what there is of it, and can have more.
   await show("third", golan, 12);
   expect((await settled(page)).cut!.level).toBe(11);

@@ -228,7 +228,9 @@ function drawInPieces(item: SourceItem, projector: Projector): Drawn[] {
 }
 
 /** The countries an area's placements and parties name. */
-function* named(item: SourceItem): Generator<string> {
+export function* partiesOf(
+  item: Pick<CutItemData, "placements" | "country" | "controlledBy" | "claimedBy">,
+): Generator<string> {
   for (const placing of Object.values(item.placements ?? {}))
     if (placing.startsWith("of:")) yield placing.slice(3);
   if (item.country !== undefined) yield item.country;
@@ -287,7 +289,7 @@ function* projected(
       const drawn = draw(item, projector);
       if (drawn !== null && item.geometry !== null) {
         list.push(drawn);
-        for (const id of named(item)) wanted.add(id);
+        for (const id of partiesOf(item)) wanted.add(id);
       } else if (item.id !== undefined) away.set(item.id, item);
     }
     // A country an area here can be shown as part of, though none of it is in view.
