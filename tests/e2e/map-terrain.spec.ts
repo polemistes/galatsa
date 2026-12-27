@@ -165,7 +165,6 @@ test("the relief, the height colours and the forest are turned on and off, and a
   expect(green(first)).toBeGreaterThan(100);
   expect(brown(first)).toBeLessThan(20);
   const shade = dark(first);
-  expect(shade).toBeGreaterThan(40);
 
   const box = (name: string) => page.getByRole("checkbox", { name, exact: true });
   // Off: the mountains are flat, and the picture is out of the presentation.
@@ -174,8 +173,8 @@ test("the relief, the height colours and the forest are turned on and off, and a
   expect(flat.relief).toBeNull();
   expect(flat.undoSteps).toBe(2);
   expect(flat.cut).toEqual(map.cut);
-  // The edges of names are dark too, with the relief and without.
-  expect(dark(await pixels(page))).toBeLessThan(shade / 2);
+  // Names are dark too, with the relief and without: the rest are slopes in the shade.
+  expect(shade - dark(await pixels(page))).toBeGreaterThan(40);
   await withEditor(page, (editor) => editor.undo.undo(), null);
   expect((await mapData(page)).relief).toEqual(map.relief);
   await settled(page);
