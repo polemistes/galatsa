@@ -69,7 +69,17 @@ times its own size, about the middle of its box: the symbol, the line round it, 
 
 ## Measured
 
-SEEBELOW
+On one laptop that others used heavily at the same time (a load of about 41 on 16 processors), 2026-12-27, the development build, no window: a frame with 100 places of one symbol, without names, 1 280 by 720; milliseconds, the least / the median / 95 of 100 frames under.
+
+| Symbol              | Chromium          | Firefox     |
+| ------------------- | ----------------- | ----------- |
+| Dot                 | 5.0 / 8.7 / 15.1  | 4 / 7 / 26  |
+| Town                | 4.9 / 8.8 / 15.8  | 4 / 7 / 14  |
+| Battle, the dearest | 7.9 / 13.0 / 21.8 | 8 / 12 / 33 |
+| Harbour             | 7.1 / 12.4 / 21.1 | 6 / 10 / 22 |
+| Monastery           | 5.6 / 11.2 / 19.5 | 5 / 9 / 20  |
+
+So the dearest symbol takes about 0.04 ms more to draw than a dot. The same picture of the symbols was drawn in Firefox and in WebKit to within 0.2 % of the pixels (`tests/e2e/map-symbols.spec.ts`).
 
 ## Known limitations
 
