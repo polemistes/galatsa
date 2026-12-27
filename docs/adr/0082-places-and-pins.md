@@ -50,6 +50,8 @@ After every command, in its undo step, in this order:
 
 **Why this holds for several users.** A change of the view writes places and never pins. A move or an insertion writes both, together. Two users who move the same element write the same two keys, so one of them has both. Whatever is merged, each pin is then what somebody last meant, and step 2 puts the element there. The places in the document can be wrong for a while, since receiving a change writes nothing ([0074](0074-inserting-a-map.md)); **the next command puts them right, whatever it is and wherever**, as the first command after a presentation is opened looks over all its maps.
 
+**A place does not move because it is made larger.** By a number in the panel, whose corner stays where it is, or by the corner of several that are selected, which would move them apart, each grows about its middle. Its name grows with it where it is scaled with the map or with others (`fitSize`), as the map's own names do.
+
 **Points are compared one by one.** When a point of a free shape is dragged, the others keep their pins to the last decimal, also those behind the globe. An end that is fastened to something that is there follows it, and not its pin, which is then the middle of what it is fastened to. The end of a line whose element is deleted stays where it is, and is pinned there.
 
 ### What lies on a map
@@ -144,6 +146,8 @@ The goal was less than 100 ms for the 300, beside making the map's data. Most of
 - A line or an area that goes off the edge of the world is pinned as one thing.
 - Near the poles, on maps a few kilometres wide, a place is moved by up to a ten-thousandth of the map's width when it is pinned.
 - The name of a place is not in a PDF's hidden text, which has only the text boxes ([0038](0038-pdf-export.md)).
+- While a corner of the map is dragged, the names of places keep their size, and get the new one when it is let go; places scaled together are seen to move apart until then.
+- A title one user loosens while another changes the view may stand where that view put it.
 - Two places can lie on top of each other, and on the map's own names; the program moves neither.
 - The bar over a name being written has bold and italic, and no colour or size of single letters.
 

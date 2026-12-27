@@ -213,6 +213,14 @@ function pinsOf(editor: Editor): Map<ElementId, string> {
   );
 }
 
+/** A place of the user's own. */
+function putPlace(editor: Editor, { frame }: MadeMap, x: number, y: number): ElementId {
+  const args = { parent: frame, x, y, name: "Slaget ved elva" };
+  const made = editor.run<ElementId>(MAP_COMMANDS.insertPlace, args);
+  if (!made.ok) throw new Error(made.reason);
+  return made.value;
+}
+
 const setView = (editor: Editor, id: ElementId, view: MapView): void =>
   run(editor, MAP_COMMANDS.setView, { id, view });
 
@@ -269,8 +277,9 @@ describe("what lies on a map", () => {
           why += "a map";
           insert(editor);
         } else if (kind < 0.25) {
-          why += "a text or a stroke";
-          putOther(editor, pick(all), next);
+          why += "a text, a stroke or a place";
+          if (next() < 0.6) putOther(editor, pick(all), next);
+          else putPlace(editor, pick(all), 300 * next(), 200 * next());
         } else if (kind < 0.42 || found.length < 3) {
           why += "something new";
           const shape = pick<Record<string, unknown>>([
@@ -1088,6 +1097,49 @@ describe("a place", () => {
     expect(editor.live.get(id)!.size!.w).toBeCloseTo(2 * w, 6);
     close(geoOf(editor, id), geo);
     check(editor, "larger");
+  });
+});
+
+describe("places that are made larger", () => {
+  const scaleOf = (editor: Editor, id: ElementId): number =>
+    elementsNow(editor).data(id)["scale"] as number;
+
+  it("stay where they are on Earth, each about its middle, with their names", () => {
+    const editor = open();
+    const made = insert(editor);
+    const ids = [putPlace(editor, made, 200, 100), putPlace(editor, made, 400, 300)];
+    const geos = ids.map((id) => geoOf(editor, id));
+    const [w, scale] = [editor.live.get(ids[0]!)!.size!.w, scaleOf(editor, ids[0]!)];
+    // By the corner of what is selected, which would move them apart.
+    const anchor = { x: 0, y: 0 };
+    run(editor, "galatsa.basics/scale", { ids, anchor, factor: 3 });
+    ids.forEach((id, i) => close(geoOf(editor, id), geos[i]!));
+    expect(editor.live.get(ids[1]!)!.size!.w).toBeCloseTo(3 * w, 9);
+    expect(scaleOf(editor, ids[1]!)).toBeCloseTo(3 * scale, 9);
+    // By a number, which leaves the corner where it is; the name is as it was.
+    run(editor, "galatsa.basics/resize", { id: ids[0], w: 2 * w, h: 2 * w });
+    close(geoOf(editor, ids[0]!), geos[0]!);
+    expect(scaleOf(editor, ids[0]!)).toBeCloseTo(3 * scale, 9);
+    // And moved, they are moved.
+    run(editor, "galatsa.basics/move", { ids: [ids[0]], dx: 50, dy: 0 });
+    expect(geoOf(editor, ids[0]!)[0]).toBeGreaterThan(geos[0]![0] + 0.2);
+    check(editor, "larger");
+  });
+
+  it("are so with the whole map, by as much", () => {
+    const editor = open();
+    const made = insert(editor);
+    const id = putPlace(editor, made, 200, 100);
+    const [geo, pins, scale] = [geoOf(editor, id), pinsOf(editor), scaleOf(editor, id)];
+    const { w } = editor.live.get(id)!.size!;
+    const anchor = { x: 100, y: 100 };
+    run(editor, "galatsa.basics/scale", { ids: [made.frame], anchor, factor: 2 });
+    expect(editor.live.get(id)!.size!.w).toBeCloseTo(2 * w, 9);
+    expect(scaleOf(editor, id)).toBeCloseTo(2 * scale, 9);
+    close(geoOf(editor, id), geo);
+    expect(pinsOf(editor)).toEqual(pins);
+    editor.undo.undo();
+    expect(scaleOf(editor, id)).toBe(scale);
   });
 });
 

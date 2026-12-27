@@ -189,6 +189,8 @@ export interface OnMap {
   readonly points: DrawnPoints | null;
   /** Its height follows what is in it: its place is that of its upper edge. */
   readonly isTop: boolean;
+  /** A place: where it is does not change with the size of its symbol. */
+  readonly isPlace: boolean;
   /** The element with its points elsewhere (`ElementPoints.moveTo`). */
   moved(runs: DrawnPoints["runs"]): { place: PlacedElement; data: ElementData } | null;
 }
@@ -205,8 +207,9 @@ export function onMap(
   if (element?.size === undefined) return null;
   const place = { ...r.positionIn(id, frame), ...element.size, rot: element.rot ?? 0 };
   const type = env.extensions.elementType(element.type);
-  const isTop = type?.editing?.fitSize !== undefined && element.type !== PLACE_TYPE;
-  const none: OnMap = { id, place, points: null, isTop, moved: () => null };
+  const isPlace = element.type === PLACE_TYPE;
+  const isTop = type?.editing?.fitSize !== undefined && !isPlace;
+  const none: OnMap = { id, place, points: null, isTop, isPlace, moved: () => null };
   const drawn = type?.editing?.points;
   if (type === undefined || drawn === undefined) return none;
   const facts = { type: element.type, typeVersion: versionOf(env, id) };

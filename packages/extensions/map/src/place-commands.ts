@@ -30,6 +30,7 @@ import { canTarget, isOpenContainer } from "@galatsa/extension-basics";
 import {
   allHave,
   formatChars,
+  isScale,
   linkedStops,
   readStyle,
   styleOptions,
@@ -532,6 +533,12 @@ export const placeEditing = defineElementEditing(placeView, {
     return { key: "text", style, box: at, optional: true };
   },
   handles: placeHandles,
+  // Scaled with the map, or with what else is selected, the name is too.
+  fitSize({ scale }, { w, h }, _services, cause) {
+    if (cause?.kind !== "scale") return undefined;
+    const scaled = scale * cause.factor;
+    return isScale(scaled) ? { w, h, data: { scale: scaled } } : undefined;
+  },
   // The name is level, and a symbol of a place is upright.
   capabilities: { rotate: false },
   properties: FIELDS,

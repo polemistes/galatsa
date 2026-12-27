@@ -192,6 +192,22 @@ function areStill(
   );
 }
 
+/**
+ * Whether an element has another size beside the map it lies on. A town does not
+ * move because its symbol is made larger, by a handle at a corner, by a number, or
+ * with others that are selected: it grows about its middle.
+ */
+function isResized(
+  was: MapInFrame,
+  now: MapInFrame,
+  before: OnMap,
+  after: OnMap,
+): boolean {
+  const differs = (a: number, b: number): boolean =>
+    Math.abs(a / was.box.w - b / now.box.w) > 1e-9 * (b / now.box.w);
+  return differs(before.place.w, after.place.w) || differs(before.place.h, after.place.h);
+}
+
 /** One map with what lies on it, before and after a command. */
 class Looked {
   readonly map: MapInFrame;
@@ -249,7 +265,11 @@ class Looked {
     if (was === null) return true;
     if (!this.#isTouched(item.id)) return true;
     const before = this.before(item.id);
-    return before !== null && areStill(was, map, spotsOf(before), spotsOf(item));
+    if (before === null) return false;
+    return (
+      (item.isPlace && isResized(was, map, before, item)) ||
+      areStill(was, map, spotsOf(before), spotsOf(item))
+    );
   }
 
   /**
