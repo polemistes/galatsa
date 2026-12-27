@@ -55,6 +55,12 @@ const DOUBT = 0.3;
  */
 const DEEP = 6;
 const MOST_DEEP = 0.05;
+/**
+ * And a country has to go on for so many from its coarse border in a piece of land without
+ * borders to have it. Held against the tiles, one in ten places of those borders is more
+ * than two and a half kilometres off, and hardly any is four.
+ */
+const SURE = 3;
 /** Points of shores and borders, and ends of borders that lead nowhere: more is no map. */
 const MOST_POINTS = 1_500_000;
 const MOST_ENDS = 2_000;
@@ -329,7 +335,7 @@ export class CountryLines {
         .flatMap((ring) => this.#ringsAt(ring.slice(0, -1)));
       areas.push({ id: as, rings });
     }
-    return new Coarse(grid, areas, near, DEEP * this.#perKilometre());
+    return new Coarse(grid, areas, near, this.#perKilometre());
   }
 }
 
@@ -629,15 +635,15 @@ class Coarse {
   readonly far: Float32Array;
   /** The items there is something of. */
   readonly near: readonly LandItem[];
-  /** Whether a place is farther into a country than its border can be wrong. */
-  readonly isDeep: Uint8Array;
+  /** How many kilometres each place in a country is from another that it has a border with. */
+  readonly inwards: Float32Array;
 
-  /** `deep` is how far that is, in the steps of the tiles. */
+  /** `kilometre` is that in the steps of the tiles. */
   constructor(
     grid: Grid,
     areas: readonly { readonly id: string; readonly rings: readonly Line[] }[],
     near: readonly LandItem[],
-    deep: number,
+    kilometre: number,
   ) {
     this.grid = grid;
     this.near = near;
@@ -687,7 +693,7 @@ class Coarse {
           inwards[at] = inwards[other] = 0.5;
     });
     spread(inwards, columns);
-    this.isDeep = Uint8Array.from(inwards, (far) => (far * step > deep ? 1 : 0));
+    this.inwards = inwards.map((far) => (far * step) / kilometre);
   }
 
   /** The place on the grid nearest to a point. */
@@ -1024,7 +1030,7 @@ class Telling {
       if (area >= 0) return { id: this.#source.outlines[area]!.id, by: "outline" };
       const votes = said.get(piece)?.best;
       if (votes != null)
-        return votes.next > DOUBT * votes.count
+        return votes.next > DOUBT * votes.count || goesOn(seen.get(piece), votes.word)
           ? NOBODY
           : { id: votes.word, by: "border" };
       return this.#byCoarse(
@@ -1077,13 +1083,14 @@ class Telling {
 
   /** What the coarse data has at all the places in each piece of land. */
   #look(): Map<number, Looked> {
-    const { grid, ids, there, nearest, isDeep } = this.#coarse;
+    const { grid, ids, there, nearest, inwards } = this.#coarse;
     const seen = new Map<number, Looked>();
     const note = (piece: number, at: number): void => {
       const known = seen.get(piece) ?? {
         votes: new Votes(),
         there: new Votes(),
         deep: new Votes(),
+        sure: new Votes(),
         at,
         corner: 0,
       };
@@ -1091,7 +1098,8 @@ class Telling {
       if (there[at]! >= 0) {
         known.votes.add(ids[there[at]!]!, 1);
         known.there.add(ids[there[at]!]!, 1);
-        if (isDeep[at] === 1) known.deep.add(ids[there[at]!]!, 1);
+        if (inwards[at]! > DEEP) known.deep.add(ids[there[at]!]!, 1);
+        if (inwards[at]! > SURE) known.sure.add(ids[there[at]!]!, 1);
       } else if (nearest[at]! >= 0) known.votes.add(ids[nearest[at]!]!, BESIDE);
     };
     for (const [at, face] of this.#faces.at(grid).entries())
@@ -1124,11 +1132,9 @@ class Telling {
     // An island the coarse data does not have is told by what lies about it: all of it.
     const isUnseen = looked.there.all === 0;
     if (share < (isOpen || isUnseen ? CLEAR_OPEN : CLEAR)) return NOBODY;
-    if (isUnseen && !this.#coarse.isClear(looked.at)) return NOBODY;
-    // There should have been a border.
-    if (looked.deep.all - looked.deep.of(id) > MOST_DEEP * looked.votes.all)
+    if (isUnseen ? !this.#coarse.isClear(looked.at) : looked.sure.of(id) === 0)
       return NOBODY;
-    return { id, by: "coarse" };
+    return goesOn(looked, id) ? NOBODY : { id, by: "coarse" };
   }
 
   /** The coarse borders between two areas, with their kinds. */
@@ -1267,11 +1273,22 @@ interface Looked {
   readonly there: Votes;
   /** The same of the places that are far into a country. */
   readonly deep: Votes;
+  /** And of those far enough into it that it must be that country. */
+  readonly sure: Votes;
   /** One of the places. */
   readonly at: number;
   /** A point on its edge. */
   corner: number;
 }
+
+/**
+ * Whether a piece of land is of one country and goes on far into another: there should have
+ * been a border. An enclave the coarse data does not know is all in the other.
+ */
+const goesOn = (looked: Looked | undefined, id: string): boolean =>
+  looked !== undefined &&
+  looked.there.of(id) > 0 &&
+  looked.deep.all - looked.deep.of(id) > MOST_DEEP * looked.votes.all;
 
 /** The borders that say whose their sides are, to see on which side of the nearest a place is. */
 class Sides {

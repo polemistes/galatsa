@@ -98,12 +98,16 @@ const MIDDLE = border(
   "EST",
 );
 
-async function cutOf(things: TestThing[], countries: CountrySource): Promise<MapCut> {
-  const tiles = tilesOn(new ShownPlaces(VIEW, ASPECT), detailLevel(VIEW)).map(
+async function cutOf(
+  things: TestThing[],
+  countries: CountrySource,
+  view = VIEW,
+): Promise<MapCut> {
+  const tiles = tilesOn(new ShownPlaces(view, ASPECT), detailLevel(view)).map(
     (tile) => [tile, tileOf(tile, things)] as const,
   );
   const bytes = await makeDetails(
-    { view: VIEW, aspect: ASPECT, languages: ["en"] },
+    { view, aspect: ASPECT, languages: ["en"] },
     {
       tiles,
       data: "osm-20261220",
@@ -396,6 +400,39 @@ describe("the countries of a map of details", () => {
     expect(Object.keys(landOf(await cutOf([sea()], upTo(5))))).toEqual(["?"]);
     // A few by the edge are not.
     expect(Object.keys(landOf(await cutOf([sea()], upTo(24))))).toEqual(["c:WST"]);
+  });
+
+  it("have no country on a map that is smaller than a coarse border can be wrong, unless it says so all over", async () => {
+    const small = { ...VIEW, width: 2 / 6371 };
+    const upTo = (east: number) =>
+      source([
+        area("c:WST", box(-40, -40, east, 40)),
+        area("c:EST", box(east, -40, 60, 40)),
+      ]);
+    const told = async (east: number) =>
+      (await cutOf([], upTo(east), small)).layers.get("land")!.map(({ id }) => id);
+    expect(await told(0.5)).toEqual([undefined]);
+    expect(await told(5)).toEqual(["c:WST"]);
+  });
+
+  it("have no country either where the borders there are speak of the one of two alone", async () => {
+    const north = border(
+      [
+        [-12.5, 5],
+        [60, 5],
+      ],
+      "NOR",
+      "WST",
+    );
+    const land = (east: number) => [
+      area("c:NOR", box(-13, 5, 60, 40)),
+      area("c:WST", box(-13, -40, east, 5)),
+      area("c:EST", box(east, -40, 60, 5)),
+    ];
+    const told = async (east: number) =>
+      Object.keys(landOf(await cutOf([sea(), north], source(land(east))))).sort();
+    expect(await told(5)).toEqual(["?", "c:NOR"]);
+    expect(await told(24)).toEqual(["c:NOR", "c:WST"]);
   });
 
   it("are left out where thousands of borders lead nowhere, and it does not take long", async () => {
