@@ -36,6 +36,7 @@ What stays as it is in the code:
 | name (on a map)                | navn (på kartet)             | `names`, `MapName`; `name/<id>` as a part that is picked           | What is written on a map: of a country, a sea, a town, mountains. A town is named together with its symbol.                            |
 | place                          | sted                         | the element type `galatsa.map/place`                               | A symbol with a name that the user puts on a map. The map's own are towns, countries and so on.                                        |
 | symbol                         | symbol                       | `symbol`, `SYMBOLS`; `image` for one of the user's own             | What a place is drawn as: one of the program's, by its name, or an image file.                                                         |
+| map file                       | kartfil                      | `MapFile`, `files/` in the map extension                           | A file of borders, roads or places from elsewhere (GeoJSON and others) that is put on a map.                                           |
 | fasten to, loosen from the map | feste til, løsne fra kartet  | `pin`, the slot `galatsa.map.pin`; `fasten`, `loosen`              | Whether what lies on a map follows its place on Earth when the map shows another area.                                                 |
 
 ## Where the words are kept

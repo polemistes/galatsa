@@ -28,7 +28,7 @@ There is no new element type. An area is a free shape ([0053](0053-free-shapes.m
 - **A point every degree at the least** on long, straight borders. The globe has the shortest way between two points, and a shape a straight line.
 - **Without the fine data** (the web edition without a network, a Linux machine without the package), the area is made of the coarse data, and the user is told so. It is no error.
 
-The command `insert-area` puts it on the map, as the one undo step. It takes any rings of places and knows nothing of countries.
+The command `insert-area` puts it on the map, as the one undo step. It takes any rings of places and knows nothing of countries. The areas of a map file are put in many at a time, by a command of their own ([0086](0086-importing-map-files.md)).
 
 **The border and the outline.** Measured on maps 1 920 pixels wide (`make/area-on-map.test.ts`): how far the farthest point of the border in the map's data is from the area's outline.
 
