@@ -16,7 +16,7 @@ import { makeCut } from "./make/cut.ts";
 import type { SourceLevel } from "./make/source.ts";
 import { WorldSource } from "./make/world.ts";
 import { WORLD_VIEW, readMap, type MapModel, type MapView } from "./model.ts";
-import { MORE_LANGUAGES } from "./names-panel.ts";
+import { MORE_LANGUAGES } from "./languages.ts";
 import { nameAt, namesOn, type NamesOnMap } from "./names-on-map.ts";
 import { movedNames } from "./name-parts.ts";
 import { collide, type MapName } from "./place-names.ts";

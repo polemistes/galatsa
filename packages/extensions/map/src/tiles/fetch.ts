@@ -13,6 +13,8 @@ import type { TileService } from "./service.ts";
 
 /** Where tiles are kept (kept.ts). */
 export interface TileStore {
+  /** Whether a tile is here, or it is known that the service has none. */
+  has(tile: Tile): Promise<boolean>;
   /** A tile's file; null where the service has none, undefined where it is not here. */
   get(tile: Tile): Promise<Uint8Array | null | undefined>;
   put(tile: Tile, file: Uint8Array | null): Promise<void>;
@@ -20,10 +22,11 @@ export interface TileStore {
 
 /**
  * Why tiles did not come: no network, or the service does not answer; it has too much to
- * do; it says no; what it gave is not what it should be; there was more of it than there
- * can be.
+ * do; it says no; it does not have what it should have; what it gave is not what it should
+ * be; there was more of it than there can be.
  */
-export type FetchProblem = "offline" | "busy" | "refused" | "damaged" | "too-much";
+export type FetchProblem =
+  "offline" | "busy" | "refused" | "missing" | "damaged" | "too-much";
 
 export class TilesMissing extends Error {
   readonly why: FetchProblem;
@@ -37,7 +40,9 @@ export class TilesMissing extends Error {
 export interface FetchTilesOptions {
   readonly store: TileStore;
   /** Whether a tile's file can be read: one that cannot is not kept. */
-  accept(file: Uint8Array, tile: Tile): boolean;
+  accept(file: Uint8Array, tile: Tile): boolean | Promise<boolean>;
+  /** Of a service with editions: which of them. */
+  readonly edition?: string;
   readonly signal?: AbortSignal;
   /** How many of the tiles that were not here have come. */
   progress?(done: number, all: number): void;
@@ -82,8 +87,150 @@ export async function missingTiles(
   store: TileStore,
   tiles: readonly Tile[],
 ): Promise<Tile[]> {
-  const kept = await Promise.all(tiles.map((tile) => store.get(tile)));
-  return tiles.filter((_, i) => kept[i] === undefined);
+  const kept = await Promise.all(tiles.map((tile) => store.has(tile)));
+  return tiles.filter((_, i) => !kept[i]);
+}
+
+/** How a service is asked: a few tries for each file, and all of it stopped together. */
+class Asker {
+  readonly #service: TileService;
+  readonly #fetch: typeof fetch;
+  readonly #wait: NonNullable<FetchTilesOptions["wait"]>;
+  /** Stops the others when one goes wrong. */
+  readonly #all = new AbortController();
+  /** When the service has asked for a pause, nobody asks before this. */
+  #pause: Promise<void> | null = null;
+
+  constructor(service: TileService, options: Pick<FetchTilesOptions, "fetch" | "wait">) {
+    this.#service = service;
+    this.#fetch = options.fetch ?? ((...asked) => fetch(...asked));
+    this.#wait = options.wait ?? waitFor;
+  }
+
+  stop(): void {
+    this.#all.abort();
+  }
+
+  /** Asks once. A number is how long to wait before the next try, null as long as is usual. */
+  async #ask(
+    address: string,
+  ): Promise<{ readonly file: Uint8Array | null } | { readonly again: number | null }> {
+    const { signal } = this.#all;
+    const one = new AbortController();
+    const give = (): void => one.abort();
+    signal.addEventListener("abort", give, { once: true });
+    let silence = setTimeout(give, SILENCE);
+    const heard = (): void => {
+      clearTimeout(silence);
+      silence = setTimeout(give, SILENCE);
+    };
+    try {
+      const response = await this.#fetch(address, {
+        // Never from which page, and of the site or the app only where the service asks.
+        credentials: "omit",
+        referrerPolicy: this.#service.saysWho ? "strict-origin" : "no-referrer",
+        redirect: "error",
+        signal: one.signal,
+      });
+      heard();
+      const { status } = response;
+      if (status === 200) {
+        const file = await readBody(response, this.#service.mostTileBytes, heard);
+        if (file === null) throw new TilesMissing("damaged", "A file is too large");
+        return { file };
+      }
+      void response.body?.cancel().catch(() => {});
+      // There is a tile, with nothing in it.
+      if (status === 204 && this.#service.hasAll) return { file: new Uint8Array(0) };
+      if (NONE.includes(status)) return { file: null };
+      if (LATER.includes(status)) return { again: askedWait(response) };
+      throw new TilesMissing("refused", `The service answered ${status}`);
+    } finally {
+      clearTimeout(silence);
+      signal.removeEventListener("abort", give);
+    }
+  }
+
+  /** A file; null where the service has none. */
+  async file(address: string): Promise<Uint8Array | null> {
+    const { signal } = this.#all;
+    for (let attempt = 0; ; attempt++) {
+      while (this.#pause !== null) await this.#pause;
+      if (signal.aborted) throw stopped();
+      let why: keyof typeof WAITS = "busy";
+      let again: number | null = null;
+      try {
+        const answer = await this.#ask(address);
+        if ("file" in answer) return answer.file;
+        again = answer.again;
+      } catch (error) {
+        if (error instanceof TilesMissing || signal.aborted) throw error;
+        // No network, or none to there; or it said nothing for so long that that is an answer.
+        why = "offline";
+        if (error instanceof DOMException) attempt = Infinity;
+      }
+      const usual = WAITS[why][attempt];
+      if (usual === undefined || (again ?? 0) > LONGEST_WAIT)
+        throw new TilesMissing(why, `${address} did not come`);
+      const resting = this.#wait(Math.max(usual, again ?? 0), signal);
+      if (why === "busy" && this.#pause === null) {
+        // One that is busy is not asked by the others either.
+        const done = (): void => {
+          this.#pause = null;
+        };
+        this.#pause = resting.then(done, done);
+      }
+      await resting;
+    }
+  }
+}
+
+/** Does some work that `signal` stops, and that leaves nothing under way when it is over. */
+async function together<T>(
+  asker: Asker,
+  signal: AbortSignal | undefined,
+  work: readonly (() => Promise<T>)[],
+): Promise<T[]> {
+  if (signal?.aborted) throw stopped();
+  const stop = (): void => asker.stop();
+  signal?.addEventListener("abort", stop, { once: true });
+  const working = work.map((one) => one());
+  try {
+    return await Promise.all(working);
+  } catch (error) {
+    asker.stop();
+    await Promise.allSettled(working);
+    if (signal?.aborted) throw stopped();
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", stop);
+  }
+}
+
+/**
+ * Which edition of its tiles a service has now; "" for one that has none. Rejects as
+ * `fetchTiles` does.
+ */
+export async function newestEdition(
+  service: TileService,
+  options: Pick<FetchTilesOptions, "fetch" | "wait" | "signal"> = {},
+): Promise<string> {
+  const { editions } = service;
+  if (editions === undefined) return "";
+  const asker = new Asker(service, options);
+  const [file] = await together(asker, options.signal, [
+    () => asker.file(editions.address),
+  ]);
+  if (file == null) throw new TilesMissing("missing", `Nothing at ${editions.address}`);
+  let edition: string | null = null;
+  try {
+    edition = editions.newest(JSON.parse(new TextDecoder().decode(file)));
+  } catch {
+    // No JSON.
+  }
+  if (edition === null)
+    throw new TilesMissing("damaged", `${editions.address} does not say which edition`);
+  return edition;
 }
 
 /**
@@ -96,98 +243,25 @@ export async function fetchTiles(
   tiles: readonly Tile[],
   options: FetchTilesOptions,
 ): Promise<{ readonly fetched: number; readonly bytes: number }> {
-  const { store, accept, signal } = options;
+  const { store, accept, edition = "", signal } = options;
   signal?.throwIfAborted();
   const missing = await missingTiles(store, tiles);
   if (missing.length > service.mostTiles)
     throw new TilesMissing("too-much", `${missing.length} tiles`);
-  // Stops the others when one goes wrong.
-  const all = new AbortController();
-  const stop = (): void => all.abort();
-  if (signal?.aborted) throw stopped();
-  signal?.addEventListener("abort", stop, { once: true });
-  const wait = options.wait ?? waitFor;
+  const asker = new Asker(service, options);
   const count = { done: 0, bytes: 0 };
-  /** When the service has asked for a pause, nobody asks before this. */
-  let pause: Promise<void> | null = null;
-
-  /** Asks for a tile once. A number is how long to wait before the next try, null as long as is usual. */
-  const ask = async (
-    tile: Tile,
-  ): Promise<
-    { readonly file: Uint8Array | null } | { readonly again: number | null }
-  > => {
-    const one = new AbortController();
-    const give = (): void => one.abort();
-    all.signal.addEventListener("abort", give, { once: true });
-    let silence = setTimeout(give, SILENCE);
-    const heard = (): void => {
-      clearTimeout(silence);
-      silence = setTimeout(give, SILENCE);
-    };
-    try {
-      const response = await (options.fetch ?? fetch)(service.address(tile), {
-        // Nothing that tells who asks, or from which page.
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        redirect: "error",
-        signal: one.signal,
-      });
-      heard();
-      const { status } = response;
-      if (status === 200) {
-        const file = await readBody(response, service.mostTileBytes, heard);
-        if (file === null) throw new TilesMissing("damaged", "A tile is too large");
-        return { file };
-      }
-      void response.body?.cancel().catch(() => {});
-      if (NONE.includes(status)) return { file: null };
-      if (LATER.includes(status)) return { again: askedWait(response) };
-      throw new TilesMissing("refused", `The service answered ${status}`);
-    } finally {
-      clearTimeout(silence);
-      all.signal.removeEventListener("abort", give);
-    }
-  };
 
   const get = async (tile: Tile): Promise<void> => {
-    for (let attempt = 0; ; attempt++) {
-      while (pause !== null) await pause;
-      if (all.signal.aborted) throw stopped();
-      let why: keyof typeof WAITS = "busy";
-      let again: number | null = null;
-      try {
-        const answer = await ask(tile);
-        if ("file" in answer) {
-          const { file } = answer;
-          count.bytes += file?.length ?? 0;
-          if (count.bytes > service.mostBytes)
-            throw new TilesMissing("too-much", `${count.bytes} bytes`);
-          if (file !== null && !accept(file, tile))
-            throw new TilesMissing("damaged", `${service.address(tile)} cannot be read`);
-          await store.put(tile, file);
-          return;
-        }
-        again = answer.again;
-      } catch (error) {
-        if (error instanceof TilesMissing || all.signal.aborted) throw error;
-        // No network, or none to there; or it said nothing for so long that that is an answer.
-        why = "offline";
-        if (error instanceof DOMException) attempt = Infinity;
-      }
-      const usual = WAITS[why][attempt];
-      if (usual === undefined || (again ?? 0) > LONGEST_WAIT)
-        throw new TilesMissing(why, `${service.address(tile)} did not come`);
-      const resting = wait(Math.max(usual, again ?? 0), all.signal);
-      if (why === "busy" && pause === null) {
-        // One that is busy is not asked by the others either.
-        const done = (): void => {
-          pause = null;
-        };
-        pause = resting.then(done, done);
-      }
-      await resting;
-    }
+    const address = service.address(tile, edition);
+    const file = await asker.file(address);
+    if (file === null && service.hasAll)
+      throw new TilesMissing("missing", `${address} is not there`);
+    count.bytes += file?.length ?? 0;
+    if (count.bytes > service.mostBytes)
+      throw new TilesMissing("too-much", `${count.bytes} bytes`);
+    if (file !== null && !(await accept(file, tile)))
+      throw new TilesMissing("damaged", `${address} cannot be read`);
+    await store.put(tile, file);
   };
 
   options.progress?.(0, missing.length);
@@ -199,18 +273,7 @@ export async function fetchTiles(
       options.progress?.(count.done, missing.length);
     }
   };
-  const working = Array.from({ length: service.atOnce }, work);
-  try {
-    await Promise.all(working);
-  } catch (error) {
-    all.abort();
-    // None of the others is under way when this is over.
-    await Promise.allSettled(working);
-    if (signal?.aborted) throw stopped();
-    throw error;
-  } finally {
-    signal?.removeEventListener("abort", stop);
-  }
+  await together(asker, signal, Array<typeof work>(service.atOnce).fill(work));
   return { fetched: missing.length, bytes: count.bytes };
 }
 

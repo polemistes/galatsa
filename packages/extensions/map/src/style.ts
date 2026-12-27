@@ -295,7 +295,11 @@ const pickAreas = defineCommand<unknown, boolean>({
   // The short name: the description is a sentence, and the button would be read as it.
   selectionToolbar: { label: mapLabel("areas.tool") },
   selectionMenu: { group: "map" },
-  visible: (ctx) => mapOf(ctx, ctx.services.selection.get()) !== null,
+  visible(ctx) {
+    const found = mapOf(ctx, ctx.services.selection.get());
+    // A map of fetched details has no countries to pick (docs/adr/0089-details-for-a-map.md).
+    return found !== null && modelOf(ctx, found.id).cut?.level === undefined;
+  },
   active: (ctx) => ctx.services.tools.current() === AREAS_TOOL,
   enabled(ctx, args) {
     const found = mapOf(ctx, recordOf(args)["ids"]);

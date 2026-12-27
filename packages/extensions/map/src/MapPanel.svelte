@@ -29,8 +29,8 @@
     type PlacingRow,
   } from "./map-panel.ts";
   import { ALL_MARKED, LAYERS, type Placing } from "./model.ts";
-  import FineHeights from "./FineHeights.svelte";
-  import { heightsState } from "./fine-heights.ts";
+  import FinerData from "./FinerData.svelte";
+  import { detailsState, heightsState } from "./finer.ts";
   import NamesSection from "./NamesSection.svelte";
   import { smallMap } from "./small-map.ts";
   import { coarseTerrain } from "./terrain.ts";
@@ -73,10 +73,25 @@
   });
 
   const isAdvanced = $derived(context.mode === "advanced");
-  /** What the panel says of finer heights is shown, for the map it was opened for. */
-  let heightsOf = $state<string | null>(null);
-  const showsHeights = $derived(now !== null && heightsOf === now.ids[0]);
+  /** What the panel says of finer data is shown, for the map it was opened for. */
+  let finerOf = $state<string | null>(null);
+  const showsFiner = $derived(now !== null && finerOf === now.ids[0]);
   const heights = $derived(now === null ? "off" : heightsState(now.model));
+  const details = $derived(now === null ? "off" : detailsState(now.model));
+  const listOf = (names: readonly string[]): string =>
+    new Intl.ListFormat(context.services.language.locale()).format(names);
+  /** One button, for what this map can have: a map of a small area gets both with it. */
+  const finerLabel = $derived.by(() => {
+    if (details !== "off") return details === "own" ? "details.fetch" : "details.open";
+    return heights === "fetched" || heights === "making"
+      ? "heights.open"
+      : "heights.fetch";
+  });
+  /** Why the map is coarser than what was fetched for it. */
+  const gone = $derived.by(() => {
+    if (details === "gone") return "details.gone";
+    return heights === "gone" ? "heights.gone" : null;
+  });
   const isPicking = $derived(context.services.tools.current() === AREAS_TOOL);
   const isDrawing = $derived(context.services.tools.current() === DRAW_AREA_TOOL);
 
@@ -163,6 +178,8 @@
   const listed = $derived.by(() => {
     if (now === null || now.cut === null || now.names === null) return null;
     const { cut, names, model } = now;
+    // A map with details has no countries to pick among.
+    if (model.cut?.level !== undefined) return null;
     const seen = (layer: string, kind?: string): string[] =>
       names.sorted(
         (cut.layers.get(layer) ?? [])
@@ -239,16 +256,18 @@
           onclick={() => actions.changeView(state.ids)}
           >{t(mapLabel("change-view"))}</button
         >
-        <button
-          type="button"
-          data-command={MAP_COMMANDS.pickAreas}
-          aria-pressed={isPicking}
-          title={t(mapLabel("areas.tool.description"))}
-          onclick={() => {
-            actions.pickAreas(state.ids);
-            focusCanvas();
-          }}>{t(mapLabel("areas.tool"))}</button
-        >
+        {#if state.model.cut?.level === undefined}
+          <button
+            type="button"
+            data-command={MAP_COMMANDS.pickAreas}
+            aria-pressed={isPicking}
+            title={t(mapLabel("areas.tool.description"))}
+            onclick={() => {
+              actions.pickAreas(state.ids);
+              focusCanvas();
+            }}>{t(mapLabel("areas.tool"))}</button
+          >
+        {/if}
         <button
           type="button"
           data-tool={PLACE_TOOL}
@@ -267,16 +286,10 @@
         >
         <button
           type="button"
-          data-part="heights-open"
-          aria-expanded={showsHeights}
-          onclick={() => (heightsOf = showsHeights ? null : state.ids[0]!)}
-          >{t(
-            mapLabel(
-              heights === "fetched" || heights === "making"
-                ? "heights.open"
-                : "heights.fetch",
-            ),
-          )}</button
+          data-part="finer-open"
+          aria-expanded={showsFiner}
+          onclick={() => (finerOf = showsFiner ? null : state.ids[0]!)}
+          >{t(mapLabel(finerLabel))}</button
         >
       </div>
       {#if isDrawing}
@@ -284,18 +297,18 @@
       {/if}
     {/if}
 
-    {#if state.ids.length === 1 && (showsHeights || heights === "gone")}
-      {#if heights === "gone"}
-        <p class="hint" data-part="heights-gone">{t(mapLabel("heights.gone"))}</p>
+    {#if state.ids.length === 1 && (showsFiner || gone !== null)}
+      {#if gone !== null}
+        <p class="hint" data-part="finer-gone">{t(mapLabel(gone))}</p>
       {/if}
-      {#if showsHeights}
-        <FineHeights
+      {#if showsFiner}
+        <FinerData
           {context}
           {state}
           {actions}
           {t}
           {focusCanvas}
-          onclose={() => (heightsOf = null)}
+          onclose={() => (finerOf = null)}
         />
       {/if}
     {/if}
@@ -505,6 +518,14 @@
         >
       {/each}
     {/snippet}
+    {#if state.undecided.length > 0}
+      <div data-part="borders-undecided">
+        <h3>{t(mapLabel("borders"))}</h3>
+        <p class="hint">
+          {t(mapLabel("details.disputed"), { areas: listOf(state.undecided) })}
+        </p>
+      </div>
+    {/if}
     {#if state.disputed.length > 0 && asked !== null}
       <div data-part="borders">
         <h3>{t(mapLabel("borders"))}</h3>
@@ -717,7 +738,11 @@
             {/each}
           {/if}
           {#if coarseTerrain(state.model, state.model.view.width) === layer}
-            <p class="blurred">{t(mapLabel("terrain.blurred"))}</p>
+            <p class="blurred">
+              {t(
+                mapLabel(details === "off" ? "terrain.blurred" : "terrain.blurred.small"),
+              )}
+            </p>
           {/if}
           {#if about !== null}
             <p class="blurred">{t(about.message, about.values)}</p>

@@ -63,8 +63,16 @@ export class KeptTiles implements TileStore {
     }
   }
 
-  async get(tile: Tile): Promise<Uint8Array | null | undefined> {
-    const address = this.#service.address(tile);
+  async #has(address: string): Promise<boolean> {
+    if (this.#memory.has(address)) return true;
+    const cache = await this.#cache();
+    return (
+      cache !== undefined &&
+      (await cache.match(address).catch(() => undefined)) !== undefined
+    );
+  }
+
+  async #get(address: string): Promise<Uint8Array | null | undefined> {
     const known = this.#memory.get(address);
     if (known !== undefined) return known;
     const kept = await (await this.#cache())?.match(address).catch(() => undefined);
@@ -79,8 +87,7 @@ export class KeptTiles implements TileStore {
     }
   }
 
-  async put(tile: Tile, file: Uint8Array | null): Promise<void> {
-    const address = this.#service.address(tile);
+  async #put(address: string, file: Uint8Array | null): Promise<void> {
     this.#remember(address, file);
     const headers = { [SIZE]: String(file?.length ?? 0) };
     const body = file === null ? "" : new Uint8Array(file);
@@ -92,12 +99,48 @@ export class KeptTiles implements TileStore {
       .catch(() => {});
   }
 
-  /** Lets go of one whose file turned out not to be what it should. */
-  async drop(tile: Tile): Promise<void> {
-    const address = this.#service.address(tile);
+  async #drop(address: string): Promise<void> {
     this.#held -= this.#memory.get(address)?.length ?? 0;
     this.#memory.delete(address);
     await (await this.#cache())?.delete(address).catch(() => false);
+  }
+
+  /** The tiles of one edition, of a service that has them. */
+  edition(name: string): TileStore & { drop(tile: Tile): Promise<void> } {
+    const address = (tile: Tile): string => this.#service.address(tile, name);
+    return {
+      has: (tile) => this.#has(address(tile)),
+      get: (tile) => this.#get(address(tile)),
+      put: (tile, file) => this.#put(address(tile), file),
+      drop: (tile) => this.#drop(address(tile)),
+    };
+  }
+
+  has(tile: Tile): Promise<boolean> {
+    return this.edition("").has(tile);
+  }
+
+  get(tile: Tile): Promise<Uint8Array | null | undefined> {
+    return this.edition("").get(tile);
+  }
+
+  put(tile: Tile, file: Uint8Array | null): Promise<void> {
+    return this.edition("").put(tile, file);
+  }
+
+  /** Lets go of one whose file turned out not to be what it should. */
+  drop(tile: Tile): Promise<void> {
+    return this.edition("").drop(tile);
+  }
+
+  /** The editions there is something of here, the newest first. */
+  async editions(): Promise<string[]> {
+    const { editions } = this.#service;
+    if (editions === undefined) return [""];
+    const kept = (await (await this.#cache())?.keys().catch(() => [])) ?? [];
+    const addresses = [...this.#memory.keys(), ...kept.map(({ url }) => url)];
+    const found = new Set(addresses.flatMap((address) => editions.of(address) ?? []));
+    return [...found].sort().reverse();
   }
 
   /** How many bytes are kept on the machine. */

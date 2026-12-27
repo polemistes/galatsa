@@ -81,10 +81,10 @@ The lines of all the world, with the rivers and lakes of it, are 860 000 points 
 ## Known limitations
 
 - What follows a line does not follow it later: when the map's borders are chosen otherwise or its data updated, the shape is as it was drawn ([0084](0084-areas-on-a-map.md)).
-- Roads, railways and ferries are not followed, nor the outlines of other areas the user has drawn.
+- Railways and ferries are not followed, nor roads on a map of the program's own data, nor the outlines of other areas the user has drawn.
 - Two lines that lie beside each other in the data (a river, and the border that follows it) are two lines: to go from one to the other takes a point on each.
 - On a globe, and on a map that cuts the world open, a line is not followed over the edge.
-- Closer than the map data is made for (about 200 km across), the lines are as coarse as the map's own ([0071](0071-map-data-and-the-map-element.md)).
+- Closer than the map data is made for (about 200 km across), the lines are as coarse as the map's own ([0071](0071-map-data-and-the-map-element.md)). A map with fetched details has its own lines followed, larger roads too; they end at its edge ([0089](0089-details-for-a-map.md)).
 - When another user changes what the map shows while something is being drawn on it, it is made where it was seen.
 - The point tool does not go to lines when points are moved afterwards.
 - The first time on a map takes about a second, longer where the lines have to come over a network; until then the lines are straight.

@@ -27,6 +27,8 @@ import {
   cutDecoder,
   ENDS_ONLY,
   GRID,
+  NEAR,
+  isSmallArea,
   zoomOf,
   type Arcs,
   type CutItem,
@@ -108,12 +110,6 @@ const RIVERS = [
   [0.6, "intermittent-river"],
 ] as const;
 const NARROW: readonly string[] = ["stream", "intermittent-river"];
-/**
- * From this scale on (`zoomOf`, a map about 290 km wide) a map shows a small area: a
- * region, a valley, a town. Its roads have room for an edge along each side, and are
- * shown in every colour set.
- */
-const NEAR = 10;
 /** How much wider all of a road is than what is between its edges, in line units. */
 const EDGES = 1.3;
 
@@ -168,7 +164,7 @@ export function layersOf(
   { layers: own, view }: Pick<MapModel, "layers"> & Partial<Pick<MapModel, "view">>,
   theme: MapTheme,
 ): LayerSet {
-  const isNear = view !== undefined && zoomOf(view.width) >= NEAR;
+  const isNear = view !== undefined && isSmallArea(view);
   const layers: Record<string, unknown> = {};
   for (const [name, values] of Object.entries(theme.layers))
     layers[name] = {

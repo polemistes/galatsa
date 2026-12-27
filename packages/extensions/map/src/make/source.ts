@@ -94,6 +94,25 @@ export interface HeightSource {
   heights(area: TerrainArea): Promise<HeightField>;
   /** All the land in or near the rectangle, as fine as a cut of the view has it. */
   land(area: TerrainArea): Promise<readonly SourceGeometry[]>;
+  /**
+   * How much of each pixel of a picture of the view is land, where the map's own land is
+   * not `land` (fetched-details.ts); null where it is.
+   */
+  landCover?(picture: {
+    readonly width: number;
+    readonly height: number;
+  }): Promise<Float32Array | null>;
+}
+
+/** What a map of fetched details has from the world's data all the same (fetched-details.ts). */
+export interface BesideDetails {
+  /** The disputed areas in or near a rectangle, with their shapes and their names in `languages`. */
+  disputedIn(
+    area: TerrainArea,
+    languages: readonly string[],
+  ): Promise<readonly SourceItem[]>;
+  /** The seas and fjords there, the same way. */
+  seasIn(area: TerrainArea, languages: readonly string[]): Promise<readonly SourceItem[]>;
 }
 
 /** An area of the map data as an area is made of it (area.ts): what it is, and its rings in degrees. */
@@ -121,8 +140,11 @@ export interface AreaSource {
   shapes(ids: readonly string[]): Promise<AreaShapes>;
 }
 
-/** What lines a map has that can be followed (docs/adr/0085-following-lines-on-a-map.md). */
-export type LineKind = "coast" | "border" | "lake" | "river" | "province";
+/**
+ * What lines a map has that can be followed (docs/adr/0085-following-lines-on-a-map.md);
+ * roads on a map of fetched details only.
+ */
+export type LineKind = "coast" | "border" | "lake" | "river" | "province" | "road";
 
 /** Which lines are asked for: those a map shows, wherever on Earth they go on to. */
 export interface LinesRequest {

@@ -56,7 +56,8 @@ const context = (editor: Editor) => editor.host.commands.context(editor.environm
 /** What the button "Get" of the panel does, until the map has what it wants. */
 async function fetchHeights(editor: Editor, { frame, map }: MadeMap): Promise<void> {
   editor.services.selection.set([frame]);
-  expect(new MapPanelActions(() => context(editor)).fetchHeights(map)).toBe(true);
+  const what = { details: false, heights: true };
+  expect(new MapPanelActions(() => context(editor)).fetchFiner(map, what)).toBe(true);
   await vi.waitFor(() => expect(editor.services.imports.running()).toBe(false));
   await editor.settled();
 }
@@ -104,7 +105,7 @@ describe("finer heights for a map", () => {
     expect(stored(editor, map)).toEqual(now);
 
     // Back to the program's own: one step too, and at once.
-    run(editor, MAP_COMMANDS.useHeights, { id: map, heightsFrom: null });
+    run(editor, MAP_COMMANDS.useFiner, { id: map, heightsFrom: null });
     await microtasks();
     expect(steps(editor)).toBe(count + 2);
     expect(stored(editor, map)).toEqual(before);
@@ -118,15 +119,15 @@ describe("finer heights for a map", () => {
       await editor.settled();
       const before = toSnapshot(editor.doc);
       const count = steps(editor);
-      maker.fetchProblem = problem;
+      maker.failure = { service: "mapterhorn", why: problem };
       await fetchHeights(editor, made);
       expect(editor.notice).toMatchObject({
-        message: `galatsa.map:heights.problem.${problem}`,
+        message: `galatsa.map:finer.problem.${problem}`,
       });
       expect(toSnapshot(editor.doc)).toEqual(before);
       expect(steps(editor)).toBe(count);
       // And the next try can be another one.
-      maker.fetchProblem = null;
+      maker.failure = null;
       await fetchHeights(editor, made);
       expect(stateOf(editor, made.map)).toBe("fetched");
     },
@@ -139,10 +140,13 @@ describe("finer heights for a map", () => {
     const before = toSnapshot(editor.doc);
     maker.isHung = true;
     editor.services.selection.set([made.frame]);
-    new MapPanelActions(() => context(editor)).fetchHeights(made.map);
+    const what = { details: false, heights: true };
+    new MapPanelActions(() => context(editor)).fetchFiner(made.map, what);
     expect(editor.services.imports.running()).toBe(true);
     // One at a time.
-    expect(editor.run(MAP_COMMANDS.fetchHeights, { ids: [made.map] }).ok).toBe(false);
+    expect(editor.run(MAP_COMMANDS.fetchFiner, { ids: [made.map], ...what }).ok).toBe(
+      false,
+    );
     editor.cancelImport();
     await vi.waitFor(() => expect(editor.services.imports.running()).toBe(false));
     maker.isHung = false;
@@ -238,10 +242,12 @@ describe("finer heights for a map", () => {
     const made = insert(editor);
     await editor.settled();
     for (const heightsFrom of ["mapterhorn", { service: "x" }, undefined, 3])
-      expect(editor.run(MAP_COMMANDS.useHeights, { id: made.map, heightsFrom }).ok).toBe(
+      expect(editor.run(MAP_COMMANDS.useFiner, { id: made.map, heightsFrom }).ok).toBe(
         false,
       );
     run(editor, "galatsa.basics/lock", { ids: [made.frame] });
-    expect(editor.run(MAP_COMMANDS.fetchHeights, { ids: [made.map] }).ok).toBe(false);
+    expect(
+      editor.run(MAP_COMMANDS.fetchFiner, { ids: [made.map], heights: true }).ok,
+    ).toBe(false);
   });
 });

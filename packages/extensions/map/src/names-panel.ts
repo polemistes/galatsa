@@ -7,34 +7,11 @@
 import type { CommandContext } from "@galatsa/extension-api/editing";
 import { nameIn, type CutItem } from "./cut.ts";
 import type { MapPanelState } from "./map-panel.ts";
+import { MORE_LANGUAGES } from "./languages.ts";
 import { OWN_LANGUAGES, type NameChoice } from "./model.ts";
 import { namePart, namesIn } from "./name-parts.ts";
 import { namesOn } from "./names-on-map.ts";
 import type { NameLayer } from "./place-names.ts";
-
-/**
- * The languages of the map data whose letters are in the program's fonts, and read
- * from left to right, beside those every map has. The data has Arabic, Bengali,
- * Chinese, Hebrew, Hindi, Japanese, Korean, Persian and Urdu too, which would be
- * drawn in whatever font each machine has.
- */
-export const MORE_LANGUAGES = [
-  "de",
-  "el",
-  "es",
-  "fr",
-  "hu",
-  "id",
-  "it",
-  "nl",
-  "pl",
-  "pt",
-  "ru",
-  "sv",
-  "tr",
-  "uk",
-  "vi",
-] as const;
 
 export type OfferedLanguage =
   (typeof OWN_LANGUAGES)[number] | (typeof MORE_LANGUAGES)[number];
