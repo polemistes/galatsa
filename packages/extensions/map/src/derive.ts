@@ -16,6 +16,7 @@ import {
 import { coarserText, languageText, type Coarser } from "./coarser.ts";
 import type { CutSource } from "./cut.ts";
 import { layersOf } from "./draw.ts";
+import type { TerrainRequest } from "./make/relief.ts";
 import type { MissingData } from "./make/source.ts";
 import {
   CUT_MEDIA_TYPE,
@@ -26,6 +27,7 @@ import {
   type MapModel,
 } from "./model.ts";
 import { themeOf } from "./theme.ts";
+import { mapLabel } from "./view.ts";
 import { betterDraft, ensureDraft, mapMaker, shelvedCut } from "./workshop.ts";
 
 /** The languages of the names in the cut of a map in `language`. */
@@ -64,6 +66,16 @@ function sayCoarser(
   saidCoarser.add(view);
   const { message, values } = coarserText((key) => language.t(key), what, why);
   notices.show(message, values);
+}
+
+/**
+ * The map was given another view than the finer heights were fetched for. Nothing is
+ * fetched that the user has not asked for, so they are told (docs/adr/0088-finer-heights.md).
+ */
+function sayNotFetched({ notices }: EditorServices, view: string): void {
+  if (saidCoarser.has(view)) return;
+  saidCoarser.add(view);
+  notices.show(mapLabel("heights.gone.notice"));
 }
 
 /** What is stored of something made for a view: the asset, what it is for, and whether it could be better. */
@@ -151,34 +163,44 @@ export function showsTerrain(
 function terrainAsset(
   key: (typeof TERRAIN)[number],
   make: (
-    view: MapModel["view"],
-    aspect: number,
+    request: TerrainRequest,
     signal: AbortSignal,
   ) => Promise<
     Pick<DerivedMade, "content" | "info"> & {
       readonly coarser: MissingData | false;
       readonly sources: readonly CutSource[];
+      readonly cell?: number;
     }
   >,
 ): DerivedAsset<MapModel> {
   return {
     key,
-    wanted: (model, box) => (showsTerrain(model, key) ? shown(model, box) : null),
-    isCurrent: (model, box) => isMadeFor(model[key], model.view, box),
-    async make({ view }, { w, h }, { cancellation, services }) {
+    wanted(model, box) {
+      const word = showsTerrain(model, key) ? shown(model, box) : null;
+      const { heightsFrom } = model;
+      return word === null || heightsFrom === null ? word : `${word} ${heightsFrom.id}`;
+    },
+    isCurrent: ({ view, heightsFrom, [key]: made }, box) =>
+      isMadeFor(made, view, box) && made.fetch === heightsFrom?.id,
+    async make({ view, heightsFrom }, { w, h }, { cancellation, services }) {
       const aspect = h / w;
       // The map's lines first: they are what is looked for.
       await cutsOnTheirWay.get(view.id)?.catch(() => {});
       if (cancellation.cancelled) throw new CancelledError();
-      const { content, info, coarser, sources } = await make(
+      const request: TerrainRequest = {
         view,
         aspect,
+        ...(heightsFrom === null ? {} : { service: heightsFrom.service }),
+      };
+      const { content, info, coarser, sources, cell } = await make(
+        request,
         signalOf(cancellation),
       ).catch((error: unknown) => {
         if (cancellation.cancelled) throw new CancelledError();
         throw error;
       });
       if (coarser !== false) sayCoarser(services, view.id, "terrain.coarser", coarser);
+      else if (heightsFrom !== null && cell === undefined) sayNotFetched(services, view.id);
       return {
         content,
         info,
@@ -187,35 +209,29 @@ function terrainAsset(
           ...(sources.length === 0
             ? {}
             : { sources: sources.map((one) => ({ ...one })) }),
+          ...(heightsFrom === null ? {} : { fetch: heightsFrom.id }),
+          ...(cell === undefined ? {} : { cell }),
         }),
       };
     },
   };
 }
 
-export const reliefAsset = terrainAsset("relief", async (view, aspect, signal) => {
-  const { bytes, width, height, coarser, sources } = await mapMaker().relief(
-    { view, aspect },
-    signal,
-  );
+export const reliefAsset = terrainAsset("relief", async (request, signal) => {
+  const { bytes, width, height, ...found } = await mapMaker().relief(request, signal);
   return {
+    ...found,
     content: new Blob([bytes], { type: RELIEF_MEDIA_TYPE }),
     info: { mediaType: RELIEF_MEDIA_TYPE, width, height },
-    coarser,
-    sources,
   };
 });
 
-export const heightsAsset = terrainAsset("heights", async (view, aspect, signal) => {
-  const {
-    bytes,
-    coarser,
-    sources = [],
-  } = await mapMaker().bands({ view, aspect }, signal);
+export const heightsAsset = terrainAsset("heights", async (request, signal) => {
+  const { bytes, sources = [], ...found } = await mapMaker().bands(request, signal);
   return {
+    ...found,
     content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),
     info: { mediaType: CUT_MEDIA_TYPE },
-    coarser,
     sources,
   };
 });

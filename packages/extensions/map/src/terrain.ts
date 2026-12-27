@@ -10,6 +10,7 @@ import type { AfterCommand } from "@galatsa/extension-api/editing";
 import { modelOf } from "./commands.ts";
 import { TERRAIN, showsTerrain } from "./derive.ts";
 import { MAP_TYPE, type MapModel } from "./model.ts";
+import { cellsOf } from "./topography.ts";
 
 /**
  * After a command: what was made for a layer a map no longer shows is taken
@@ -34,16 +35,20 @@ export const dropHiddenTerrain: AfterCommand = {
 };
 
 /**
- * Mountains on a map narrower than 400 km, in radii of the globe, look blurred:
- * a cell of the heights is nine pixels on a full HD screen.
+ * Mountains look blurred where a map is fewer cells of its heights wide than this, and a
+ * cell is nine pixels on a full HD screen: under 400 km with the program's own.
  */
-const COARSE = 400 / 6371;
+const FEWEST_CELLS = (400 / 6371) * cellsOf(null);
 
 /** The layer whose heights look blurred on a map `width` radii of the globe wide; null for none. */
 export function coarseTerrain(
-  model: Pick<MapModel, "theme" | "layers">,
+  model: Pick<MapModel, "theme" | "layers" | (typeof TERRAIN)[number]>,
   width: number,
 ): (typeof TERRAIN)[number] | null {
-  if (width >= COARSE) return null;
-  return TERRAIN.find((layer) => showsTerrain(model, layer)) ?? null;
+  return (
+    TERRAIN.find(
+      (layer) =>
+        showsTerrain(model, layer) && width * cellsOf(model[layer]) < FEWEST_CELLS,
+    ) ?? null
+  );
 }

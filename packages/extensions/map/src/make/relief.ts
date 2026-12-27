@@ -26,6 +26,8 @@ export interface TerrainRequest {
   readonly view: MapWindow;
   /** The height of the map divided by its width. */
   readonly aspect: number;
+  /** Of heights fetched from this service, where they are here (fetched-heights.ts). */
+  readonly service?: string;
 }
 
 /**
@@ -94,7 +96,7 @@ export async function makeRelief(
   const pixels = shade(heights, cover, raster, metres);
   signal?.throwIfAborted();
   const bytes = await writePng(pixels, raster.width, raster.height, RELIEF_COLOURS);
-  return { bytes, ...raster, sources: source.heightSources };
+  return { bytes, ...raster, sources: field.sources ?? source.heightSources };
 }
 
 /** How much of each pixel is land. */

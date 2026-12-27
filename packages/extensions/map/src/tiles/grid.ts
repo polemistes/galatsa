@@ -5,7 +5,7 @@
 // next level.
 
 import type { MapWindow } from "../model.ts";
-import { projectionOf } from "../make/project.ts";
+import { boundsOf, projectionOf, type DegreeBox } from "../make/project.ts";
 
 export interface Tile {
   /** The level: there are 2 ** z tiles each way. */
@@ -68,6 +68,10 @@ export class ShownPlaces {
   readonly columns: number;
   readonly rows: number;
   readonly places: readonly (readonly [longitude: number, latitude: number] | null)[];
+  /** The place in the middle of the view. */
+  readonly middle: readonly [longitude: number, latitude: number] | null;
+  /** A rectangle of the globe round all of it. */
+  readonly box: DegreeBox;
 
   constructor(view: MapWindow, aspect: number, looks = LOOKS) {
     const project = projectionOf(view, aspect, Infinity);
@@ -90,6 +94,9 @@ export class ShownPlaces {
         ? found
         : null;
     });
+    const middle = Math.floor(this.rows / 2) * this.columns + (this.columns >> 1);
+    this.middle = this.places[middle] ?? null;
+    this.box = boundsOf(view, aspect);
   }
 }
 

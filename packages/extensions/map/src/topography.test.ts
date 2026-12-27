@@ -31,7 +31,7 @@ let bands: MapCut;
 beforeAll(async () => {
   const request = { view: TEST_VIEW, aspect: ASPECT };
   cut = (await readCut(await makeCut({ ...request, languages: [] }, TEST_SOURCE)))!;
-  bands = (await readCut(await makeBands(request, testHeights(1 / 10))))!;
+  bands = (await readCut((await makeBands(request, testHeights(1 / 10))).bytes))!;
 });
 
 const made = (asset: string, view: MapView = TEST_VIEW) => ({

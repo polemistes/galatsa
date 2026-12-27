@@ -24,8 +24,44 @@ export default {
     "The fine map data is not on this machine. On Linux it is in the package galatsa-map-data.",
   "coarser.old-page":
     "The site has a newer version of Galatsa. Load the page again to get the fine map data.",
-  "terrain.blurred": "The mountains are blurred when the map shows less than 400 km.",
+  "terrain.blurred": "The mountains are blurred when the map shows less than 400 km. You can get finer heights in the map’s panel.",
   "terrain.coarser": "The mountains are drawn from coarser heights. {why}",
+  "heights.fetch": "Get finer heights …",
+  "heights.open": "Finer heights",
+  "heights.step": "change of heights",
+  "heights.offer":
+    "The mountains on this map can be sharper. Galatsa downloads the heights from {name} ({host}), about {size} MB.",
+  "heights.sees":
+    "{name} gets to see which area the map shows, and the network address of this machine (IP address). Nothing is fetched before you press “Get”.",
+  "heights.privacy": "What {name} keeps",
+  "heights.after":
+    "The heights become part of the map. Those who see the presentation need neither a network nor {name}. The source is written in a corner of the map.",
+  "heights.start": "Get",
+  "heights.later": "Not now",
+  "heights.kept":
+    "The heights for this map have been fetched before and are on this machine. Nothing is downloaded.",
+  "heights.use": "Use them",
+  "heights.has": "The heights on this map are from {name}.",
+  "heights.own": "Use the heights that come with Galatsa",
+  "heights.off":
+    "The map shows neither shaded relief nor height colours. Turn one of them on in the list of layers to get finer heights.",
+  "heights.wide":
+    "This map shows so much of the globe that finer heights would not be seen. They make the mountains sharper on maps that show less than about {kilometres, number} km.",
+  "heights.none": "{name} has no heights this close to the poles.",
+  "heights.gone":
+    "Finer heights have not been fetched for all that the map shows now, so the mountains are drawn from coarser ones.",
+  "heights.gone.notice":
+    "The mountains are drawn from coarser heights: finer ones have not been fetched for all that the map shows now. You can get them in the map’s panel.",
+  "heights.problem.offline":
+    "The heights were not fetched. Either you are offline, or {name} does not answer. The map is as it was. What did come is kept for your next try.",
+  "heights.problem.busy":
+    "The heights were not fetched: {name} is too busy right now. The map is as it was. Try again in a little while.",
+  "heights.problem.refused":
+    "The heights were not fetched: {name} would not give them out. The map is as it was.",
+  "heights.problem.damaged":
+    "The heights were not fetched: some of what {name} sent could not be read. The map is as it was.",
+  "heights.problem.too-much":
+    "The heights were not fetched: {name} sent far more than expected. The map is as it was.",
   text: "Map",
   "text.named": "Map: {name}",
   "text.places": "{map}. Shows {places}.",

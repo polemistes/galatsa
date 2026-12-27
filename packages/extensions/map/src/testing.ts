@@ -12,14 +12,17 @@ import { makeArea } from "./make/area.ts";
 import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
-import { makeRelief } from "./make/relief.ts";
+import type { HeightPlan } from "./make/fetched-heights.ts";
+import { makeRelief, type TerrainRequest } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { MissingData } from "./make/source.ts";
 import type { MapView } from "./model.ts";
+import type { FetchProblem } from "./tiles/fetch.ts";
 import { TEST_AREAS, TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
+export { heightsState } from "./fine-heights.ts";
 export { MapPanelActions, layerValue, noteAbout, panelState } from "./map-panel.ts";
 export { namesPanelState } from "./names-panel.ts";
 export { PlaceFinder } from "./place-search.ts";
@@ -38,6 +41,12 @@ export interface TestMaker extends Maker {
   missing: MissingData | false;
   /** The name of the data set, instead of the test world's. */
   data: string | undefined;
+  /** What finer heights for a map would be. */
+  plan: HeightPlan;
+  /** Why they do not come, when they are fetched. */
+  fetchProblem: FetchProblem | null;
+  /** The views there are fetched heights for, by their ids. */
+  readonly fetchedFor: Set<string>;
   /** What a search finds, after `searchTakes` turns of the event loop. */
   places: readonly FoundPlace[];
   searchTakes: number;
@@ -62,14 +71,31 @@ function never(signal?: AbortSignal): Promise<never> {
 /** Few heights, so that a relief takes no time. */
 const HEIGHTS = testHeights(1 / 6);
 
+/** What the fetched heights are like: they are the same heights, but say that they are not. */
+export const FETCHED_CELL = 1 / 6000;
+export const FETCHED_SOURCE = {
+  name: "Fetched",
+  license: "Test",
+  credit: "© Fetched",
+  required: true,
+} as const;
+
 /** Puts a maker for tests in the place of the worker, and reads the map data from the disk. */
 export function equipForTests(): TestMaker {
+  /** What is told of what was made of fetched heights, where there are any for the view. */
+  const fetchedBy = ({ view, service }: TerrainRequest) =>
+    service !== undefined && maker.fetchedFor.has((view as MapView).id)
+      ? { cell: FETCHED_CELL, sources: [FETCHED_SOURCE] }
+      : {};
   const maker: TestMaker = {
     asked: 0,
     reliefs: 0,
     isHung: false,
     missing: false,
     data: undefined,
+    plan: { kind: "offer", missing: 4, bytes: 2_000_000, cell: FETCHED_CELL },
+    fetchProblem: null,
+    fetchedFor: new Set(),
     places: [],
     searchTakes: 0,
     async make(request, signal): Promise<MadeCut> {
@@ -81,15 +107,25 @@ export function equipForTests(): TestMaker {
     async relief(request, signal) {
       maker.reliefs++;
       if (maker.isHung) await never(signal);
-      return { ...(await makeRelief(request, HEIGHTS, signal)), coarser: maker.missing };
+      const made = await makeRelief(request, HEIGHTS, signal);
+      return { ...made, coarser: maker.missing, ...fetchedBy(request) };
     },
     async bands(request, signal) {
       if (maker.isHung) await never(signal);
-      return {
-        bytes: await makeBands(request, HEIGHTS, signal),
-        coarser: maker.missing,
-        sources: HEIGHTS.heightSources,
-      };
+      const made = await makeBands(request, HEIGHTS, signal);
+      return { ...made, coarser: maker.missing, ...fetchedBy(request) };
+    },
+    async planHeights() {
+      return maker.plan;
+    },
+    async fetchHeights({ view }, signal, step) {
+      if (maker.isHung) await never(signal);
+      step(1, 2);
+      if (maker.fetchProblem === null) maker.fetchedFor.add((view as MapView).id);
+      return maker.fetchProblem;
+    },
+    async forgetHeights() {
+      maker.fetchedFor.clear();
     },
     async area(request, signal) {
       if (maker.isHung) await never(signal);

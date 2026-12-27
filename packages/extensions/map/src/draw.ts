@@ -57,6 +57,7 @@ import {
   type RoadClass,
 } from "./theme.ts";
 import {
+  cellsOf,
   drawHeights,
   drawRelief,
   reliefWindow,
@@ -1065,17 +1066,18 @@ function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut
         const over = new CutPainter(ctx, bands.arcs, at);
         const place = windowOf(at, bands);
         const { heights } = themeOf(model.theme);
-        drawHeights(ctx, bands, heights, step, { painter, over, whole, place, plain });
+        const cells = cellsOf(model.heights);
+        const parts = { painter, over, cells, whole, place, plain };
+        drawHeights(ctx, bands, heights, step, parts);
         break;
       }
       case "relief": {
         const projection = reliefWindow(model);
         if (model.relief === null || projection === null) break;
         if (!sameProjection(projection, cut.projection)) break;
-        const { asset, aspect } = model.relief;
-        const made = { projection, aspect };
+        const made = { projection, aspect: model.relief.aspect };
         const place = windowOf(placeCut(model.view, made, box), made);
-        drawRelief(ctx, asset, made, place, step, painter);
+        drawRelief(ctx, model.relief, made, place, step, painter);
         break;
       }
       case "line":

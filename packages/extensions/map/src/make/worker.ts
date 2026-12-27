@@ -10,10 +10,13 @@ import type { CutSource } from "../cut.ts";
 import { makeArea, type AreaRequest, type MadeArea } from "./area.ts";
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
+import { FetchedHeights, type HeightPlan } from "./fetched-heights.ts";
 import { makeRelief, type MadeRelief, type TerrainRequest } from "./relief.ts";
 import type { HeightSource, MapSource, MissingData } from "./source.ts";
 import { findPlaces, type FoundPlace, type SearchRequest } from "./search.ts";
 import { WorldSource, readFile } from "./world.ts";
+import { TilesMissing, type FetchProblem } from "../tiles/fetch.ts";
+import { MAPTERHORN } from "../tiles/service.ts";
 
 /** What the page sends, and what it gets back for it, by number. */
 export type WorkerRequest =
@@ -22,6 +25,12 @@ export type WorkerRequest =
   | { readonly id: number; readonly bands: TerrainRequest }
   | { readonly id: number; readonly search: SearchRequest }
   | { readonly id: number; readonly area: AreaRequest }
+  /** What finer heights for a view would be. Nobody is asked for anything. */
+  | { readonly id: number; readonly plan: TerrainRequest }
+  /** Fetches them: the user has said yes. */
+  | { readonly id: number; readonly fetch: TerrainRequest }
+  /** Lets go of all that has been fetched. */
+  | { readonly id: number; readonly forget: true }
   | { readonly id: number; readonly stop: true };
 export type WorkerAnswer =
   | {
@@ -31,10 +40,14 @@ export type WorkerAnswer =
       readonly coarser: MissingData | false;
       /** Of height bands: where the heights come from. */
       readonly sources?: readonly CutSource[];
+      /** Of height bands made of fetched heights: how long a cell of them is, in degrees. */
+      readonly cell?: number;
     }
   | {
       readonly id: number;
       readonly relief: MadeRelief;
+      /** Of one made of fetched heights: how long a cell of them is, in degrees. */
+      readonly cell?: number;
       /** The fine heights were not to be had, and why. */
       readonly coarser: MissingData | false;
     }
@@ -50,6 +63,12 @@ export type WorkerAnswer =
       readonly area: MadeArea | null;
       readonly coarser: MissingData | false;
     }
+  | { readonly id: number; readonly plan: HeightPlan }
+  /** How far the fetching has come. More answers follow. */
+  | { readonly id: number; readonly step: { readonly done: number; readonly all: number } }
+  /** It is over: null, all is here; else why not. */
+  | { readonly id: number; readonly fetched: FetchProblem | null }
+  | { readonly id: number; readonly forgotten: true }
   | { readonly id: number; readonly error: string };
 
 /** The parts of a dedicated worker's scope used here (the DOM's types have the page's). */
@@ -77,14 +96,26 @@ async function stoppable(
   }
 }
 
-/** The heights, and whether the fine ones were to be had. */
-function notedHeights(): HeightSource & { coarser: MissingData | false } {
+const fetched = new FetchedHeights(source);
+
+/** What was found of the heights that were asked for. */
+interface NotedHeights extends HeightSource {
+  /** The fine ones were not to be had, and why. */
+  coarser: MissingData | false;
+  /** Of fetched ones: how long a cell is, in degrees. */
+  cell?: number;
+}
+
+function notedHeights(request: TerrainRequest): NotedHeights {
   return {
     coarser: false,
     data: source.data,
     heightSources: source.heightSources,
     async heights(area) {
-      const field = await source.heights(area);
+      const finer =
+        request.service === MAPTERHORN.id ? await fetched.heights(request) : null;
+      if (finer !== null) this.cell = finer.cell;
+      const field = finer ?? (await source.heights(area));
       this.coarser = field.coarser;
       return field;
     },
@@ -92,21 +123,51 @@ function notedHeights(): HeightSource & { coarser: MissingData | false } {
   };
 }
 
+const cellOf = ({ cell }: NotedHeights) => (cell === undefined ? {} : { cell });
+
 const relief = (id: number, request: TerrainRequest): Promise<void> =>
   stoppable(id, async (signal) => {
-    const heights = notedHeights();
+    const heights = notedHeights(request);
     const made = await makeRelief(request, heights, signal);
     const { coarser } = heights;
-    scope.postMessage({ id, relief: made, coarser }, [made.bytes.buffer]);
+    scope.postMessage({ id, relief: made, coarser, ...cellOf(heights) }, [
+      made.bytes.buffer,
+    ]);
   });
 
 const bands = (id: number, request: TerrainRequest): Promise<void> =>
   stoppable(id, async (signal) => {
-    const heights = notedHeights();
-    const bytes = await makeBands(request, heights, signal);
-    const { coarser, heightSources: sources } = heights;
-    scope.postMessage({ id, bytes, coarser, sources }, [bytes.buffer]);
+    const heights = notedHeights(request);
+    const { bytes, sources } = await makeBands(request, heights, signal);
+    const { coarser } = heights;
+    scope.postMessage({ id, bytes, coarser, sources, ...cellOf(heights) }, [
+      bytes.buffer,
+    ]);
   });
+
+const plan = async (id: number, request: TerrainRequest): Promise<void> =>
+  scope.postMessage({ id, plan: await fetched.plan(request) }, []);
+
+const fetchHeights = (id: number, request: TerrainRequest): Promise<void> =>
+  stoppable(id, async (signal) => {
+    let problem: FetchProblem | null = null;
+    try {
+      await fetched.fetch(request, {
+        signal,
+        progress: (done, all) => scope.postMessage({ id, step: { done, all } }, []),
+      });
+    } catch (error) {
+      if (!(error instanceof TilesMissing)) throw error;
+      console.warn(error.message);
+      problem = error.why;
+    }
+    scope.postMessage({ id, fetched: problem }, []);
+  });
+
+async function forget(id: number): Promise<void> {
+  await fetched.forget();
+  scope.postMessage({ id, forgotten: true }, []);
+}
 
 async function makesCut(
   id: number,
@@ -153,6 +214,12 @@ scope.onmessage = ({ data }) => {
           ? bands(id, data.bands)
           : "area" in data
             ? area(id, data.area)
-            : search(id, data.search);
+            : "plan" in data
+              ? plan(id, data.plan)
+              : "fetch" in data
+                ? fetchHeights(id, data.fetch)
+                : "forget" in data
+                  ? forget(id)
+                  : search(id, data.search);
   work.catch((error: unknown) => scope.postMessage({ id, error: String(error) }, []));
 };

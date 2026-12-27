@@ -17,6 +17,8 @@ export interface TileService {
   /** Where it is, without the path: shown to the user. */
   readonly host: string;
   address(tile: Tile): string;
+  /** Where it says what it keeps of those who ask it. */
+  readonly privacy: string;
   /** The finest level it has everywhere. */
   readonly finest: number;
   /** How many tiles are asked for at the same time. */
@@ -37,6 +39,7 @@ export const MAPTERHORN: TileService = {
   name: "Mapterhorn",
   host: "tiles.mapterhorn.com",
   address: ({ z, x, y }) => `https://${MAPTERHORN.host}/${z}/${x}/${y}.webp`,
+  privacy: "https://mapterhorn.com/privacy-policy/",
   finest: 12,
   atOnce: 4,
   mostTiles: 200,

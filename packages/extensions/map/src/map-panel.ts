@@ -33,6 +33,8 @@ import {
   type SetsOnMap,
 } from "./disputes.ts";
 import { isDisputed, layersOf, shownAs } from "./draw.ts";
+import { heightsRequest } from "./fine-heights.ts";
+import type { HeightPlan } from "./make/fetched-heights.ts";
 import { creditText, evenScale, isCreditOn, sourcesOf } from "./notes.ts";
 import { ownColours } from "./style.ts";
 import {
@@ -46,6 +48,7 @@ import {
 import { themeOf } from "./theme.ts";
 import { outdated } from "./update.ts";
 import { mapLabel } from "./view.ts";
+import { mapMaker } from "./workshop.ts";
 
 /** The maps that are selected, by themselves or as what their frames show; none where anything else is too. */
 export function selectedMaps(ctx: CommandContext): ElementId[] {
@@ -345,6 +348,28 @@ export class MapPanelActions {
   /** The map gets the data there is now. */
   updateData(ids: readonly ElementId[]): void {
     this.#run(MAP_COMMANDS.updateData, { ids });
+  }
+
+  /** What finer heights for a map would be; null where that cannot be told. */
+  async planHeights(id: ElementId): Promise<HeightPlan | null> {
+    const request = heightsRequest(this.#context(), id);
+    if (request === null) return null;
+    try {
+      return await mapMaker().planHeights(request);
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }
+
+  /** The user has read what is fetched and from whom, and said yes. */
+  fetchHeights(id: ElementId): boolean {
+    return this.#run(MAP_COMMANDS.fetchHeights, { ids: [id] });
+  }
+
+  /** The map gets the heights that come with the program again. */
+  useOwnHeights(id: ElementId): boolean {
+    return this.#run(MAP_COMMANDS.useHeights, { id, heightsFrom: null });
   }
 
   /** The tool that puts places on the map. */

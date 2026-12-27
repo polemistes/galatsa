@@ -73,6 +73,8 @@ export interface HeightField {
   readonly cell: number;
   /** The fine data was not to be had, and why; false where it was, or was not needed. */
   readonly coarser: MissingData | false;
+  /** Where they come from, where that is not `HeightSource.heightSources`. */
+  readonly sources?: readonly CutSource[];
   at(longitude: number, latitude: number): number;
 }
 

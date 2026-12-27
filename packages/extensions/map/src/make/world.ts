@@ -33,6 +33,7 @@ import {
   type MapLevel,
 } from "@galatsa/map-data/files";
 import type { CutRecognition, CutSource } from "../cut.ts";
+import type { PlaceIn } from "../tiles/credits.ts";
 import type {
   AreaShape,
   AreaShapes,
@@ -211,18 +212,36 @@ export class WorldSource implements MapSource, HeightSource, AreaSource {
   }
 
   async land({ box, width }: TerrainArea): Promise<readonly SourceGeometry[]> {
-    const shapes = async (level: MapLevel): Promise<readonly SourceGeometry[]> => {
-      const land = await this.#layer("land", level);
-      const areas = land.inside(box).filter(({ kind }) => kind === "area");
-      return areas.map((item) => land.geometry(item, box));
-    };
-    if (width > FINEST_WIDTH) return shapes("50m");
+    const land = await this.#finestLand(width);
+    const areas = land.inside(box).filter(({ kind }) => kind === "area");
+    return areas.map((item) => land.geometry(item, box));
+  }
+
+  /** The land as fine as a cut of a view `width` wide has it. */
+  async #finestLand(width: number): Promise<MapLayer> {
+    if (width > FINEST_WIDTH) return this.#layer("land", "50m");
     try {
-      return await shapes("10m");
+      return await this.#layer("land", "10m");
     } catch (error) {
       if (!(error instanceof MissingFile)) throw error;
-      return shapes("50m");
+      return this.#layer("land", "50m");
     }
+  }
+
+  /** Those of some places that are on land, with the country or disputed area each is in. */
+  async areasAt(
+    places: readonly (readonly [longitude: number, latitude: number])[],
+    { box, width }: TerrainArea,
+  ): Promise<readonly PlaceIn[]> {
+    const land = await this.#finestLand(width);
+    const areas = land.inside(box).flatMap((item) => {
+      if (item.kind !== "area" || item.id === undefined) return [];
+      return [{ area: item.id, rings: ringsOf(land.geometry(item, box)) }];
+    });
+    return places.flatMap(([longitude, latitude]) => {
+      const found = areas.find(({ rings }) => isWithin(rings, longitude, latitude));
+      return found === undefined ? [] : [{ longitude, latitude, area: found.area }];
+    });
   }
 
   async shapes(ids: readonly string[]): Promise<AreaShapes> {
@@ -449,6 +468,35 @@ function classOf({ layer }: MapLayer, { class: kind, rank }: MapItem): string {
 function ringsOf(geometry: SourceGeometry): Position[][] {
   if (geometry.type !== "MultiPolygon") return [];
   return geometry.coordinates.flat().map((ring) => ring.slice(0, -1));
+}
+
+/** Whether a place is inside some rings: an odd number of their lines are north of it. */
+function isWithin(
+  rings: readonly (readonly Position[])[],
+  longitude: number,
+  latitude: number,
+): boolean {
+  let isInside = false;
+  // From the place's own meridian, so that the date line is no edge.
+  const east = ([x]: Position): number => {
+    const away = x - longitude;
+    return away - 360 * Math.round(away / 360);
+  };
+  for (const ring of rings) {
+    let before = ring[ring.length - 1];
+    if (before === undefined) continue;
+    let x0 = east(before);
+    for (const here of ring) {
+      const x1 = east(here);
+      if (x0 < 0 !== x1 < 0 && Math.abs(x1 - x0) < 180) {
+        const at = before[1] + ((here[1] - before[1]) * -x0) / (x1 - x0);
+        if (at > latitude) isInside = !isInside;
+      }
+      before = here;
+      x0 = x1;
+    }
+  }
+  return isInside;
 }
 
 /**

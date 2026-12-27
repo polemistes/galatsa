@@ -110,13 +110,16 @@ export async function insertMap(page: Page, map: TestMap): Promise<string> {
           ): Promise<{ bytes: Uint8Array<ArrayBuffer>; width: number; height: number }>;
         };
         const { makeBands } = (await load(`${source}make/bands.ts`)) as {
-          makeBands(request: object, heights: unknown): Promise<Uint8Array<ArrayBuffer>>;
+          makeBands(
+            request: object,
+            heights: unknown,
+          ): Promise<{ bytes: Uint8Array<ArrayBuffer> }>;
         };
         const heights = testHeights(1 / 60);
         const { bytes: png, width, height } = await makeRelief(request, heights);
         const size = { width, height };
         made["relief"] = await put(png, "application/vnd.galatsa.map-relief+png", size);
-        made["heights"] = await put(await makeBands(request, heights), CUT);
+        made["heights"] = await put((await makeBands(request, heights)).bytes, CUT);
       }
       const placed = galatsaDev.editor().run("galatsa.map/insert", {
         ...place,

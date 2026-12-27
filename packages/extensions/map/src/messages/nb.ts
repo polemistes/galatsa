@@ -19,8 +19,44 @@ export default {
     "De fine kartdataene er ikke på denne maskina. På Linux ligger de i pakka galatsa-map-data.",
   "coarser.old-page":
     "Nettstedet har fått en nyere versjon av Galatsa. Last sida på nytt for å få de fine kartdataene.",
-  "terrain.blurred": "Fjellene blir uskarpe når kartet viser mindre enn 400 km.",
+  "terrain.blurred": "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Du kan hente finere høyder i panelet til kartet.",
   "terrain.coarser": "Fjellene er tegnet grovere. {why}",
+  "heights.fetch": "Hent finere høyder …",
+  "heights.open": "Finere høyder",
+  "heights.step": "bytte av høyder",
+  "heights.offer":
+    "Fjellene på dette kartet kan bli skarpere. Galatsa laster ned høydene fra {name} ({host}), omtrent {size} MB.",
+  "heights.sees":
+    "{name} får se hvilket område kartet viser, og nettadressen til maskina (IP-adressen). Ingenting blir hentet før du trykker på «Hent».",
+  "heights.privacy": "Hva {name} tar vare på",
+  "heights.after":
+    "Høydene blir en del av kartet. De som ser presentasjonen, trenger verken nett eller {name}. Kilden skrives i et hjørne av kartet.",
+  "heights.start": "Hent",
+  "heights.later": "Ikke nå",
+  "heights.kept":
+    "Høydene for dette kartet er hentet før og ligger på denne maskina. Ingenting blir lastet ned.",
+  "heights.use": "Bruk dem",
+  "heights.has": "Høydene på dette kartet er hentet fra {name}.",
+  "heights.own": "Bruk høydene som følger med Galatsa",
+  "heights.off":
+    "Kartet viser verken skyggerelieff eller høydefarger. Slå på ett av dem i lista over lag, så kan du hente finere høyder.",
+  "heights.wide":
+    "Dette kartet viser så mye av jorda at finere høyder ikke ville synes. De gjør fjellene skarpere på kart som viser mindre enn omtrent {kilometres, number} km.",
+  "heights.none": "{name} har ikke høyder så nær polene.",
+  "heights.gone":
+    "Det er ikke hentet finere høyder for alt kartet viser nå, så fjellene er tegnet grovere.",
+  "heights.gone.notice":
+    "Fjellene er tegnet grovere, for det er ikke hentet finere høyder for alt kartet viser nå. Du kan hente dem i panelet til kartet.",
+  "heights.problem.offline":
+    "Høydene ble ikke hentet. Enten er du uten nett, eller så svarer ikke {name}. Kartet er som før. Det som kom, er tatt vare på til du prøver igjen.",
+  "heights.problem.busy":
+    "Høydene ble ikke hentet, for {name} har for mye å gjøre nå. Kartet er som før. Prøv igjen om litt.",
+  "heights.problem.refused":
+    "Høydene ble ikke hentet, for {name} sa nei til å gi dem ut. Kartet er som før.",
+  "heights.problem.damaged":
+    "Høydene ble ikke hentet, for noe av det {name} sendte, kunne ikke leses. Kartet er som før.",
+  "heights.problem.too-much":
+    "Høydene ble ikke hentet, for {name} sendte mye mer enn ventet. Kartet er som før.",
   text: "Kart",
   "text.named": "Kart: {name}",
   "text.places": "{map}. Viser {places}.",

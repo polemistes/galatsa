@@ -39,6 +39,7 @@ import {
   mapCommands,
 } from "./commands.ts";
 import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
+import { heightCommands } from "./fine-heights.ts";
 import { viewFilling } from "./fit.ts";
 import { keepPinned, writePins } from "./follow.ts";
 import MapPanel from "./MapPanel.svelte";
@@ -165,6 +166,7 @@ export const mapExtension: EditExtension = defineEditExtension({
       ...styleCommands,
       ...nameCommands,
       ...updateCommands,
+      ...heightCommands,
       ...placeCommands,
       ...pinCommands,
       ...areaCommands,
@@ -202,6 +204,8 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.resetNames,
           MAP_COMMANDS.setLanguage,
           MAP_COMMANDS.updateData,
+          MAP_COMMANDS.fetchHeights,
+          MAP_COMMANDS.useHeights,
           MAP_COMMANDS.ownPlaces,
           MAP_COMMANDS.makeArea,
           MAP_COMMANDS.drawArea,

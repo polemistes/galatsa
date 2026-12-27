@@ -237,9 +237,14 @@ export class Chooser {
     return this.#look.auto;
   }
 
-  /** So little of the world is shown that the heights there are look coarse. */
+  /**
+   * So little of the world is shown that the program's own heights look coarse. A map
+   * with fetched ones may have them for this view as well: it is told when it has not.
+   */
   get isTerrainCoarse(): boolean {
-    return this.#model !== null && coarseTerrain(this.#model, this.#look.width) !== null;
+    const model = this.#model;
+    if (model === null || model.heightsFrom !== null) return false;
+    return coarseTerrain(model, this.#look.width) !== null;
   }
 
   /**
