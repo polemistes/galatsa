@@ -17,7 +17,7 @@
 import { latitudeAt, tileAcross, tileDown, type Tile } from "../tiles/grid.ts";
 import { Faces, Lines2D, type Grid } from "./faces.ts";
 import { within, type Box, type Line } from "./plane.ts";
-import type { LandItem, Position } from "./source.ts";
+import type { LandItem, NearbyLand, Position, SourceItem } from "./source.ts";
 
 /** Steps along a tile's side: a quarter of the step that tiles of 4 096 have. */
 const SIDE = 16384;
@@ -60,10 +60,8 @@ export interface BorderFacts {
   readonly isDisputed: boolean;
 }
 
-/** The land about a map, in degrees. */
-export interface CountrySource {
-  /** The program's own countries and areas; without a shape those that are elsewhere. */
-  readonly land: readonly LandItem[];
+/** The land about a map, in degrees: the program's own countries and borders, which are coarse. */
+export interface CountrySource extends NearbyLand {
   /** The fine outlines of disputed areas. */
   readonly outlines: readonly Outline[];
   /** The ids of those there is an outline of, also elsewhere. */
@@ -84,8 +82,9 @@ export interface CountryPiece {
 }
 
 export interface CountryBorder {
-  readonly between: readonly [left: string | null, right: string | null];
-  readonly isDisputed: boolean;
+  readonly between: readonly [one: string | null, other: string | null];
+  /** As the coarse data has the border between the two ("border", "ceasefire", "unsettled"). */
+  readonly class: string;
   readonly line: readonly Position[];
 }
 
@@ -1084,6 +1083,14 @@ class Telling {
     return { id, by: "coarse" };
   }
 
+  /** The coarse borders between two areas, with their kinds. */
+  #kindsOf([one, other]: CountryBorder["between"]): readonly SourceItem[] {
+    return this.#source.borders.filter(
+      ({ between: [a, b] = [null, null] }) =>
+        (a === one && b === other) || (a === other && b === one),
+    );
+  }
+
   told(degrees: (x: number, y: number) => Position): Countries {
     const { lines, next, faceOf } = this.#faces;
     const told = this.#tell();
@@ -1121,7 +1128,14 @@ class Telling {
       else list.push(ring);
     }
 
-    const groups = new Map<string, { readonly border: Omit<CountryBorder, "line">; readonly halves: number[] }>();
+    const groups = new Map<
+      string,
+      {
+        readonly between: CountryBorder["between"];
+        readonly isDisputed: boolean;
+        readonly halves: number[];
+      }
+    >();
     for (let s = 0; s < lines.from.length; s++) {
       const [right, left] = [faceOf[2 * s]!, faceOf[2 * s + 1]!];
       if (this.#isOn[right] === 0 || this.#isOn[left] === 0) continue;
@@ -1141,23 +1155,58 @@ class Telling {
       // The line as it runs from the area with the first name, always the same way.
       const isBack = (a.id ?? "") > (b.id ?? "");
       const between = isBack ? ([b.id, a.id] as const) : ([a.id, b.id] as const);
-      const isOutlined = a.by === "outline" || b.by === "outline";
-      const border = { between, isDisputed: isDisputed && !isOutlined };
-      const key = JSON.stringify(border);
+      // Where the coarse data has the border, that says what sort it is.
+      isDisputed &&= this.#kindsOf(between).length === 0;
+      const key = JSON.stringify([between, isDisputed]);
       const group = groups.get(key);
       const half = isBack ? 2 * s + 1 : 2 * s;
-      if (group === undefined) groups.set(key, { border, halves: [half] });
+      if (group === undefined) groups.set(key, { between, isDisputed, halves: [half] });
       else group.halves.push(half);
     }
     return {
       land: [...pieces]
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([id, rings]) => ({ id: id === "" ? null : id, rings })),
-      borders: [...groups.values()].flatMap(({ border, halves }) =>
-        chains(this.#faces, halves).map((points) => ({ ...border, line: points.map(place) })),
-      ),
+      borders: [...groups.values()].flatMap(({ between, isDisputed, halves }) => {
+        const kinds = this.#kindsOf(between);
+        return chains(this.#faces, halves).map((points) => {
+          const line = points.map(place);
+          // What the tiles say is only for where there is nobody to ask: they have the
+          // whole border between Belgium and the Netherlands as disputed.
+          const kind =
+            nearestKind(line, kinds) ?? (isDisputed ? "unsettled" : "border");
+          return { between, class: kind, line };
+        });
+      }),
     };
   }
+}
+
+/** The kind that most of a line has: that of the coarse border nearest to each of some of its places. */
+function nearestKind(
+  line: readonly Position[],
+  borders: readonly SourceItem[],
+): string | null {
+  const [first] = borders;
+  if (first === undefined) return null;
+  if (borders.every((one) => one.class === first.class)) return first.class ?? "border";
+  const votes = new Votes();
+  const step = Math.max(1, Math.floor(line.length / 16));
+  for (let i = 0; i < line.length; i += step) {
+    const [x, y] = line[i]!;
+    const across = Math.cos((y * Math.PI) / 180);
+    let [best, kind] = [Infinity, "border"];
+    for (const { geometry, class: name = "border" } of borders) {
+      if (geometry?.type !== "MultiLineString") continue;
+      for (const [px, py] of geometry.coordinates.flat()) {
+        const wide = px - x - 360 * Math.round((px - x) / 360);
+        const far = Math.hypot(wide * across, py - y);
+        if (far < best) [best, kind] = [far, name];
+      }
+    }
+    votes.add(kind, 1);
+  }
+  return votes.best!.word;
 }
 
 /** What the coarse data has in a piece of land: in it and beside it, and in it alone. */

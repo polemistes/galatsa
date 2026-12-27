@@ -669,12 +669,12 @@ export async function makeDetails(
       else away.push(item);
       await breathe();
     }
-    for (const { between, isDisputed, line } of countries.borders)
+    for (const { between, class: kind, line } of countries.borders)
       keep(
         "borders",
         {
           kind: "line",
-          class: isDisputed ? "unsettled" : "border",
+          class: kind,
           ...(between[0] === null && between[1] === null ? {} : { between }),
         },
         lineWithin(found.plane(line), window).flatMap((piece) => add(piece, false)),

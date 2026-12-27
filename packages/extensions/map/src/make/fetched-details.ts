@@ -31,7 +31,7 @@ import {
 } from "./details.ts";
 import { within, type Line } from "./plane.ts";
 import { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
-import type { BesideDetails, SourceGeometry } from "./source.ts";
+import type { BesideDetails, NearbyLand, SourceGeometry } from "./source.ts";
 
 /**
  * How large a tile is on its way here, more or less: those of a wide area have more of
@@ -286,7 +286,9 @@ export class FetchedDetails {
       .outlinesIn(area)
       .catch(() => ({ outlines: null, ids: new Set<string>() }));
     const also = new Set(outlines?.map(({ id }) => id));
-    const land = await this.#own.landIn(area, languages, also).catch(() => []);
+    const { land, borders } = await this.#own
+      .landIn(area, languages, also)
+      .catch((): NearbyLand => ({ land: [], borders: [] }));
     const recognitions = await this.#own.recognitions(languages).catch(() => []);
     const project = projectionOf(view, aspect, Infinity);
     const reach = BESIDE / view.width;
@@ -305,6 +307,7 @@ export class FetchedDetails {
           ? null
           : {
               land,
+              borders,
               outlined,
               outlines: outlines.map(({ id, polygons }) => ({
                 id,

@@ -45,12 +45,12 @@ import type {
   FineOutline,
   HeightField,
   HeightSource,
-  LandItem,
   LayerRequest,
   LinesRequest,
   LineSource,
   MapSource,
   MissingData,
+  NearbyLand,
   Position,
   SourceGeometry,
   SourceItem,
@@ -259,7 +259,7 @@ export class WorldSource
     { box, width }: TerrainArea,
     languages: readonly string[],
     also: ReadonlySet<string>,
-  ): Promise<readonly LandItem[]> {
+  ): Promise<NearbyLand> {
     const land = await this.#finestLand(width);
     // The coarser levels name the countries and the areas already.
     const names = await this.#names("50m", languages);
@@ -269,10 +269,17 @@ export class WorldSource
       ),
     );
     const named = (id: string) => namesOf(id, names, languages);
-    return landItems(land, box, named, { also }).map((item) => ({
-      ...item,
-      hasLandBorder: item.id !== undefined && onLand.has(item.id),
-    }));
+    return {
+      land: landItems(land, box, named, { also }).map((item) => ({
+        ...item,
+        hasLandBorder: item.id !== undefined && onLand.has(item.id),
+      })),
+      borders: land.inside(box).flatMap((item): SourceItem[] => {
+        const { kind, class: name, between: [a, b] = [undefined, undefined] } = item;
+        if (kind !== "line" || a === undefined || b === undefined) return [];
+        return [{ class: name, between: [a, b], geometry: land.geometry(item, box) }];
+      }),
+    };
   }
 
   async outlinesIn({ box }: TerrainArea): Promise<{

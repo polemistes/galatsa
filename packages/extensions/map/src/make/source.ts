@@ -109,6 +109,17 @@ export interface HeightSource {
   }): Promise<Float32Array | null>;
 }
 
+/** The land about a rectangle as the program's own data has it. */
+export interface NearbyLand {
+  /**
+   * The countries and disputed areas in or near it, with their shapes and what a cut says
+   * of them, and without a shape those that one of these can be shown as part of.
+   */
+  readonly land: readonly LandItem[];
+  /** The borders there, each with what it lies between and what sort it is. */
+  readonly borders: readonly SourceItem[];
+}
+
 /** The fine outline of a disputed area: polygons, each an outer ring and its holes. */
 export interface FineOutline {
   readonly id: string;
@@ -117,16 +128,12 @@ export interface FineOutline {
 
 /** What a map of fetched details has from the world's data all the same (fetched-details.ts). */
 export interface BesideDetails {
-  /**
-   * The countries and disputed areas in or near a rectangle, with their shapes and what a
-   * cut says of them, and without a shape those that one of these can be shown as part of.
-   * Those of `also` too, wherever they are.
-   */
+  /** With the names in `languages`, and the areas of `also` wherever they are. */
   landIn(
     area: TerrainArea,
     languages: readonly string[],
     also: ReadonlySet<string>,
-  ): Promise<readonly LandItem[]>;
+  ): Promise<NearbyLand>;
   /** The sets of borders, with their names in `languages`, the default one first. */
   recognitions(languages: readonly string[]): Promise<readonly CutRecognition[]>;
   /**
