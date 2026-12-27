@@ -29,7 +29,7 @@ export type Coarser =
   | "coarser"
   | "terrain.coarser"
   | "panel.coarser"
-  | "panel.coarser.new"
+  | "panel.coarser.any"
   | "update.coarser";
 
 /** The message, with why and what can be done about it. */

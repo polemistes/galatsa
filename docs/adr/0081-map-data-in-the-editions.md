@@ -89,7 +89,7 @@ A map says which data set it was made of. The program knows the names of those t
 
 **`ne5.1.2-2` is new,** and the same files as `-1`: it is what maps get that has changed, and they have forest, relief and height colours now. So a map made before that is offered them.
 
-Both buttons are one command. It makes the data for the map's view under a new id, and only if the fine data was there does it give the map that view, as one undo step. The editor then has the relief and the height bands made as for any new view (0074). The map is never given anything coarser than it has. Colours, layers, how disputed areas are shown and names are stored by ids that last, and are not touched, nor is any other map.
+Both buttons are one command. It makes the data for the map's view under a new id, and only if the fine data was there does it give the map that view, as one undo step. The editor then has the relief and the height bands made as for any new view (0074). So the map is never given coarser lines than it has. Colours, layers, how disputed areas are shown and names are stored by ids that last, and are not touched, nor is any other map.
 
 **An undo gives back the data the map had,** not the same view made of what there is now. For that, the editor remembers what a document came with, as it did what it had made itself (`derived.ts`). It holds for a changed view as well: before this, undoing back to a view the file was opened with made its data anew.
 
@@ -113,6 +113,7 @@ Both buttons are one command. It makes the data for the map's view under a new i
 
 - Not tried on macOS: that the app finds the data in `Galatsa.app/Contents/Resources/maps`, with its signature whole.
 - When only the heights are missing (the lines are kept from a map without relief), the user is told after the view is taken, not before.
+- Where the lines are to be had and the heights are not, an update can give a map coarser mountains than it had. The user is told, and an undo has the old ones back.
 - A window that still runs an older version two updates later may not find its map data; it says to load the page again.
 - A damaged file in the browser's cache is taken for absent until it is removed in the settings.
 - A program and a package of map data from different editions of the data give coarse maps, with the message that names the package, not that it is another version.

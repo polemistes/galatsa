@@ -237,17 +237,20 @@ export class Chooser {
 
   /**
    * Why the map will be coarser than it should be, if the user is done now:
-   * known when its data is made, and mostly before, from the names. Of a map
-   * that is to come, before a place is chosen: any but the whole world and its
-   * parts will be.
+   * known when its data is made, and mostly before, from the names. Before
+   * anything is chosen (`isUntouched`), why maps of countries and smaller places
+   * will be.
    */
   get coarser(): MissingData | false {
-    if (this.map === null) return this.#missing;
-    if (this.#look.width > FINEST_WIDTH) return false;
     const view = this.#shown;
-    return view !== null && this.#made?.view === view.id
-      ? this.#made.coarser
-      : this.#missing;
+    if (view === null) return this.#missing;
+    if (view.width > FINEST_WIDTH) return false;
+    return this.#made?.view === view.id ? this.#made.coarser : this.#missing;
+  }
+
+  /** There is no map yet, or it shows what it did. */
+  get isUntouched(): boolean {
+    return this.#shown === null;
   }
 
   /** Where the map is, as the document has it; null when it is gone. */

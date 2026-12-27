@@ -50,6 +50,7 @@
       isMoving: chooser?.isMoving ?? false,
       isTerrainCoarse: chooser?.isTerrainCoarse ?? false,
       coarser: chooser?.coarser ?? false,
+      isUntouched: chooser?.isUntouched ?? true,
     };
   });
   const advanced = $derived(context.mode === "advanced");
@@ -288,7 +289,7 @@
   {#if now.coarser !== false}
     {@const { message, values } = coarserText(
       t,
-      now.isNew ? "panel.coarser.new" : "panel.coarser",
+      now.isUntouched ? "panel.coarser.any" : "panel.coarser",
       now.coarser,
     )}
     <p class="hint" role="status" data-part="coarser">{t(message, values)}</p>

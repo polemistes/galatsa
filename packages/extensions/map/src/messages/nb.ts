@@ -141,7 +141,7 @@ export default {
   "panel.none": "Fant ikke «{text}»",
   "panel.failed": "Kartdataene kunne ikke leses. Prøv igjen.",
   "panel.coarser": "Kartet blir tegnet med grovere linjer. {why}",
-  "panel.coarser.new":
+  "panel.coarser.any":
     "Kart over land og mindre områder blir tegnet med grovere linjer. {why}",
   "panel.found":
     "{count, plural, one {# sted funnet} other {# steder funnet}}. Bruk piltastene.",
