@@ -112,11 +112,11 @@ export const styleOfArea = (look: AreaLook): Partial<ShapeStyle> => ({
   strokeWidth: look.outlineWidth,
 });
 
-/** The data of an area's name, empty and ready to be written (name.ts). */
-export function emptyName(env: Env, look: AreaLook): ElementData {
+/** The data of an area's name (name.ts), empty and ready to be written where none is given. */
+export function newName(env: Env, look: AreaLook, letters = ""): ElementData {
   const body = readStyle(documentSettings(env), "body").fontSize;
   return {
-    text: { $y: "text", delta: [{ insert: "\n" }] },
+    text: { $y: "text", delta: [{ insert: `${letters}\n` }] },
     textStyle: "body",
     textScale: look.textSize / body,
     textColor: look.textColor,
@@ -146,26 +146,42 @@ export function placeArea(
   return {
     index: indexOfNew(env, r, container, areasIn(env, table, typeId, container, r)),
     style: styleOfArea(look),
-    name: emptyName(env, look),
+    name: newName(env, look),
   };
 }
 
 /** A closed run round an area, or round a hole in one, in the space of the container. */
 export type AreaRun = readonly NodePoint[];
 
-/**
- * A new area of `runs` in a container, for `insertElement`; null where it cannot be
- * drawn: it has no points, or more than a free shape can have (MAX_POINTS).
- */
-export function newArea(
+/** What `placeArea` finds out about a new area, or about each of many that come at the same time. */
+export type AreaPlace = ReturnType<typeof placeArea>;
+
+/** Where new areas in a container go among what lies there: the first of them, and each after the one before. */
+export function firstIndex(
   env: Env,
   table: KindTable,
   typeId: string,
   container: ElementId | null,
+): number {
+  const r = new Resolver(yLookup(env.doc));
+  return indexOfNew(env, r, container, areasIn(env, table, typeId, container, r));
+}
+
+/**
+ * A new free shape of `runs` in a container, for `insertElement`; null where it cannot be
+ * drawn: it has no points, or more than a free shape can have (MAX_POINTS). `place` says
+ * how it looks and where among the others it lies, for the box it has.
+ */
+function newFreeShape(
+  table: KindTable,
+  typeId: string,
+  container: ElementId | null,
   runs: readonly AreaRun[],
+  closed: boolean,
+  place: (box: Rect) => AreaPlace,
 ): NewTypedElement | null {
   const fitted = fitNodes(
-    runs.map((points) => ({ closed: true, points })),
+    runs.map((points) => ({ closed, points })),
     { x: 0, y: 0, w: 0, h: 0, rot: 0 },
   );
   if (fitted === null) return null;
@@ -173,7 +189,7 @@ export function newArea(
   const param = table.kinds.get(PATH_KIND)?.params?.find(({ key }) => key === NODES_KEY);
   if (param === undefined || !allowsParam(param, nodes)) return null;
   const { x, y, w, h } = fitted.box;
-  const { index, style, name } = placeArea(env, table, typeId, container, { x, y, w, h });
+  const { index, style, name } = place({ x, y, w, h });
   return {
     type: typeId,
     parent: container,
@@ -187,4 +203,34 @@ export function newArea(
       ...name,
     } as ElementData,
   };
+}
+
+/** A new area; without `given`, as what is under it says that areas look, and beside what is there. */
+export function newArea(
+  env: Env,
+  table: KindTable,
+  typeId: string,
+  container: ElementId | null,
+  runs: readonly AreaRun[],
+  given?: AreaPlace,
+): NewTypedElement | null {
+  return newFreeShape(
+    table,
+    typeId,
+    container,
+    runs,
+    true,
+    (box) => given ?? placeArea(env, table, typeId, container, box),
+  );
+}
+
+/** A new line in one or more open runs, in front of what is there. */
+export function newLine(
+  table: KindTable,
+  typeId: string,
+  container: ElementId | null,
+  runs: readonly AreaRun[],
+  style: Partial<ShapeStyle>,
+): NewTypedElement | null {
+  return newFreeShape(table, typeId, container, runs, false, () => ({ style, name: {} }));
 }

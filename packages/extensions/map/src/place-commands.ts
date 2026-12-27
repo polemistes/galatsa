@@ -158,11 +158,27 @@ interface NewPlace {
   readonly side?: Side;
   /** Instead of what suits the map under it. */
   readonly look?: Partial<NewLook>;
+  /** `look` says all of it: the map is not asked. */
+  readonly isWhole?: boolean;
+  readonly ext?: ElementData;
+}
+
+/** A place that is there at once, wherever its middle is. */
+export type PlacePutter = (at: Point, name: string, ext: ElementData) => ElementId;
+
+/** Makes many places on the map of a frame, each a dot with a name: what they look as is found once. */
+export function placesOn(ctx: CommandContext, map: MapInFrame): PlacePutter {
+  const look = lookOn(ctx, map);
+  return (at, name, ext) =>
+    makePlace(ctx, { at, parent: map.frame, name, look, isWhole: true, ext });
 }
 
 function makePlace(ctx: CommandContext, place: NewPlace): ElementId {
   const { at, parent, name, choice = { symbol: DEFAULT_SYMBOL }, side = "e" } = place;
-  const look = { ...lookOn(ctx, mapUnder(ctx, parent)), ...place.look };
+  const look =
+    place.isWhole === true
+      ? (place.look as NewLook)
+      : { ...lookOn(ctx, mapUnder(ctx, parent)), ...place.look };
   const { w, h } = boxFor(look.symbol ** 2, choice);
   if ("image" in choice) addAsset(ctx.doc, choice.image.asset, choice.image.info);
   const body = readStyle(documentSettings(ctx), "body").fontSize;
@@ -172,6 +188,7 @@ function makePlace(ctx: CommandContext, place: NewPlace): ElementId {
     x: at.x - w / 2,
     y: at.y - h / 2,
     size: { w, h },
+    ...(place.ext === undefined ? {} : { ext: place.ext }),
     data: {
       ...look.data,
       ...("image" in choice

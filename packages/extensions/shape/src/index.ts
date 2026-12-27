@@ -24,6 +24,7 @@ import {
   insertElement,
   readData,
   updateElementData,
+  type AreaLook,
   type CommandContext,
   type EditExtension,
   type ElementTypeEditing,
@@ -35,7 +36,17 @@ import {
 } from "@galatsa/extension-api/editing";
 import { STROKE_DASHES } from "@galatsa/extension-api";
 import { TEXT_EXTENSION, isScale, linkedStops } from "@galatsa/extension-text";
-import { isArea, newArea, placeArea, type AreaRun } from "./areas.ts";
+import {
+  firstIndex,
+  isArea,
+  newArea,
+  newLine,
+  newName,
+  placeArea,
+  styleOfArea,
+  type AreaPlace,
+  type AreaRun,
+} from "./areas.ts";
 import {
   courseRewrite,
   nodesEditable,
@@ -155,7 +166,7 @@ export {
   toPathRewrite,
 } from "./convert.ts";
 export * from "./nodes.ts";
-export type { AreaRun } from "./areas.ts";
+export type { AreaPlace, AreaRun } from "./areas.ts";
 export { NODES_KEY } from "./kinds/path.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1067,13 +1078,38 @@ export const isAreaData = (data: ElementData): boolean => isArea(parts.table, da
 /**
  * A new area of closed runs in a container, given to `insertElement`
  * (docs/adr/0084): under what else lies there, with the look areas have on what is
- * under it. Null where it cannot be drawn.
+ * under it. Null where it cannot be drawn. For many at the same time, `given` says how
+ * each looks and where it lies (`areaPlace`): each of them would else be compared with
+ * all the others.
  */
 export const areaOf = (
   ctx: Pick<CommandContext, "doc" | "extensions">,
   container: ElementId | null,
   runs: readonly AreaRun[],
-): NewTypedElement | null => newArea(ctx, parts.table, SHAPE_TYPE, container, runs);
+  given?: AreaPlace,
+): NewTypedElement | null =>
+  newArea(ctx, parts.table, SHAPE_TYPE, container, runs, given);
+
+/** Where areas that come together to a container go among what lies there: the first of them. */
+export const areaIndex = (
+  ctx: Pick<CommandContext, "doc" | "extensions">,
+  container: ElementId | null,
+): number => firstIndex(ctx, parts.table, SHAPE_TYPE, container);
+
+/** One of them, at its place, with its look and the letters of its name (none: to be written). */
+export const areaPlace = (
+  ctx: Pick<CommandContext, "doc" | "extensions">,
+  index: number,
+  look: AreaLook,
+  letters = "",
+): AreaPlace => ({ index, style: styleOfArea(look), name: newName(ctx, look, letters) });
+
+/** A new line of open runs in a container, given to `insertElement`; null where it cannot be drawn. */
+export const lineOf = (
+  container: ElementId | null,
+  runs: readonly AreaRun[],
+  style: Partial<ShapeStyle>,
+): NewTypedElement | null => newLine(parts.table, SHAPE_TYPE, container, runs, style);
 
 /** The pen as a tool that draws areas: whatever ends the drawing closes it. */
 export const areaPen = (session: ToolSession): ToolHandler =>

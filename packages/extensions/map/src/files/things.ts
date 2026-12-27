@@ -72,7 +72,12 @@ export class Shapes {
 
   thing(properties: unknown): Thing {
     const { polygons, lines, points } = this;
-    return { properties: isRecord(properties) ? properties : {}, polygons, lines, points };
+    return {
+      properties: isRecord(properties) ? properties : {},
+      polygons,
+      lines,
+      points,
+    };
   }
 }
 

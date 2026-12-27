@@ -21,12 +21,11 @@ import {
   type Years,
 } from "./facts.ts";
 import { areaOnGlobe, isLineOnEarth, isOnEarth, linesOnGlobe, placeAt } from "./globe.ts";
+import { MOST } from "./file-limits.ts";
 import { FileError } from "./json.ts";
 import { readMapFile } from "./read.ts";
 import type { Contents, Line, Thing } from "./things.ts";
 
-/** The most elements one import makes: what the canvas has been measured with (docs/adr/0004). */
-export const MOST = 2000;
 /**
  * The most points one area is made with, as one made of the map data (docs/adr/0084);
  * and all of them together, so that the canvas can still be moved about on.
@@ -56,8 +55,8 @@ export interface FileChoice {
   readonly window: { readonly view: MapWindow; readonly aspect: number } | null;
   /** Things that are not to come, by their numbers. */
   readonly without: readonly number[];
-  /** Only the largest, no more than there can be. */
-  readonly isLargest: boolean;
+  /** The language they are listed in. */
+  readonly language: string;
 }
 
 /** One of the things a choice gives. */
@@ -245,15 +244,9 @@ export class MapFile {
   readonly #contents: Contents;
   readonly #things: readonly Known[];
   readonly #years: ReturnType<typeof yearsIn>;
-  readonly #language: string;
   #window: { readonly key: string; readonly window: Window } | null = null;
 
-  constructor(
-    bytes: Uint8Array,
-    language: string,
-    progress: (fraction: number) => void = () => {},
-  ) {
-    this.#language = language;
+  constructor(bytes: Uint8Array, progress: (fraction: number) => void = () => {}) {
     const contents = readMapFile(bytes, progress);
     this.#contents = contents;
     const system = otherSystem(contents.about);
@@ -269,13 +262,14 @@ export class MapFile {
     this.#years = yearsIn(there);
   }
 
-  get facts(): FileFacts {
+  /** What can be chosen; `language` is the one names are looked for in. */
+  facts(language: string): FileFacts {
     const { about, nowhere, isCut, layer = null } = this.#contents;
     return {
       years: this.#years?.years ?? null,
       names: nameFields(
         this.#things.map(({ thing }) => thing),
-        this.#language,
+        language,
       ),
       credit: creditOf(about),
       nowhere,
@@ -319,7 +313,7 @@ export class MapFile {
     // With what the user has taken out, so that it can be taken in again.
     const all =
       choice.without.length === 0 ? things : this.#chosen({ ...choice, without: [] });
-    const order = new Intl.Collator(this.#language);
+    const order = new Intl.Collator(choice.language);
     const list =
       all.length > MOST
         ? null

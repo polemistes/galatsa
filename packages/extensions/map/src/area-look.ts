@@ -31,6 +31,8 @@ const LETTERS = 36;
 /** How much is seen of the lines, and of the colour between them, in two hexadecimal digits. */
 const LINES = "b3";
 const GROUND = "2e";
+/** And of the colour where there are no lines. */
+const PLAIN = "59";
 
 export const PAPER = "#ffffff";
 export const NIGHT = "#101418";
@@ -60,35 +62,47 @@ const meet = (a: Rect, b: Rect): boolean =>
 const isIn = (fill: Fill | null, colour: string): boolean =>
   fill !== null && fillColor(fill).slice(0, 7).toLowerCase() === colour;
 
-export function areaLook(
-  model: MapModel,
+/** How an area looks in one of the colours, by its number; `isPlain`: without lines over it, for many beside each other. */
+export function lookIn(
+  model: Pick<MapModel, "theme" | "layers">,
   box: Rect,
-  area: Rect,
-  others: readonly AreaThere[],
+  at: number,
+  isPlain = false,
 ): AreaLook {
   const { colours, text, under } = coloursOn(model);
-  // The one fewest have of those beside it, and then of all there are.
-  const uses = colours.map((colour) => {
-    const same = others.filter(({ fill }) => isIn(fill, colour));
-    const beside = same.filter((other) => meet(other.box, area)).length;
-    return beside * (others.length + 1) + same.length;
-  });
-  const at = uses.indexOf(Math.min(...uses));
-  const colour = colours[at]!;
+  const colour = colours[at % colours.length]!;
   const unit = lineUnit(box);
   return {
-    fill: {
-      kind: "pattern",
-      pattern: "hatch",
-      color: `${colour}${LINES}`,
-      background: `${colour}${GROUND}`,
-      scale: short(APART * unit),
-      angle: ANGLES[at]!,
-    },
+    fill: isPlain
+      ? `${colour}${PLAIN}`
+      : {
+          kind: "pattern",
+          pattern: "hatch",
+          color: `${colour}${LINES}`,
+          background: `${colour}${GROUND}`,
+          scale: short(APART * unit),
+          angle: ANGLES[at % ANGLES.length]!,
+        },
     outline: colour,
     outlineWidth: short(OUTLINE * unit),
     textSize: LETTERS * unit,
     textColor: text,
     textOutline: under,
   };
+}
+
+export function areaLook(
+  model: MapModel,
+  box: Rect,
+  area: Rect,
+  others: readonly AreaThere[],
+): AreaLook {
+  const { colours } = coloursOn(model);
+  // The one fewest have of those beside it, and then of all there are.
+  const uses = colours.map((colour) => {
+    const same = others.filter(({ fill }) => isIn(fill, colour));
+    const beside = same.filter((other) => meet(other.box, area)).length;
+    return beside * (others.length + 1) + same.length;
+  });
+  return lookIn(model, box, uses.indexOf(Math.min(...uses)));
 }

@@ -2195,9 +2195,10 @@ export class Editor {
     this.#imports.dismissReport();
   }
 
-  /** The context importers get, for an import that runs. */
-  #importContext(store: AssetStore, run: ImportRun) {
+  /** The context importers get, for an import that runs; `at` is where the user dropped what is imported. */
+  #importContext(store: AssetStore, run: ImportRun, at?: Point) {
     return {
+      ...(at === undefined ? {} : { at }),
       assets: store,
       view: this.services.camera.viewport(),
       zoom: this.#state.camera.zoom,
@@ -2280,7 +2281,7 @@ export class Editor {
         this.host,
         files,
         this.#state.mode,
-        this.#importContext(store, run),
+        this.#importContext(store, run, at === undefined ? undefined : target),
         store.isStored?.bind(store),
       );
     } finally {

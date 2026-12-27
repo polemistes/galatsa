@@ -233,7 +233,11 @@ export function yearsIn(
 }
 
 /** Whether a thing was so in a year. */
-export function isInYear({ properties }: Thing, fields: YearFields, year: number): boolean {
+export function isInYear(
+  { properties }: Thing,
+  fields: YearFields,
+  year: number,
+): boolean {
   const at = (key: string | null): number | null =>
     key === null ? null : (yearOf(own(properties, key)) ?? null);
   if (fields.in !== null) return at(fields.in) === year;
@@ -243,9 +247,10 @@ export function isInYear({ properties }: Thing, fields: YearFields, year: number
 
 /** The year in a file's name: "world_1914", "world_bc500"; null for none. */
 export function yearInName(name: string): number | null {
-  const found = /(?:^|[^\p{Letter}\p{Number}])(bc)?(\d{1,6})(?![\p{Letter}\p{Number}])/iu.exec(
-    name.replace(/\.[^.]*$/, ""),
-  );
+  const found =
+    /(?:^|[^\p{Letter}\p{Number}])(bc)?(\d{1,6})(?![\p{Letter}\p{Number}])/iu.exec(
+      name.replace(/\.[^.]*$/, ""),
+    );
   if (found === null) return null;
   const year = Number(found[2]);
   if (found[1] !== undefined) return -year;
@@ -256,7 +261,15 @@ export function yearInName(name: string): number | null {
 // The source
 // ---------------------------------------------------------------------------
 
-const CREDITS = ["attribution", "copyright", "credit", "credits", "source", "license", "licence"];
+const CREDITS = [
+  "attribution",
+  "copyright",
+  "credit",
+  "credits",
+  "source",
+  "license",
+  "licence",
+];
 /** The longest credit that is written on a map. */
 const CREDIT = 200;
 
@@ -271,7 +284,12 @@ export function creditOf(about: ReadonlyMap<string, unknown>): string {
   );
   // Links and tags are taken away; what is between them is the text.
   const words = [...new Set(found)]
-    .map((text) => text.replace(/<[^<>]*>/g, "").replace(/\s+/g, " ").trim())
+    .map((text) =>
+      text
+        .replace(/<[^<>]*>/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
     .filter((text) => text !== "");
   return words.join(". ").slice(0, CREDIT);
 }
@@ -296,10 +314,12 @@ export function otherSystem(about: ReadonlyMap<string, unknown>): string | null 
   const properties = own(crs, "properties");
   if (!isRecord(properties)) return null;
   const code = own(properties, "code");
-  const name = own(properties, "name") ?? (code === undefined ? undefined : `EPSG:${String(code)}`);
+  const name =
+    own(properties, "name") ?? (code === undefined ? undefined : `EPSG:${String(code)}`);
   if (typeof name !== "string") return null;
   if (/CRS:?(84|83)h?$/i.test(name)) return null;
-  const found = /EPSG:(?:[\d.]*:)?(\d+)$/i.exec(name) ?? /EPSG\/[\d.]+\/(\d+)$/i.exec(name);
+  const found =
+    /EPSG:(?:[\d.]*:)?(\d+)$/i.exec(name) ?? /EPSG\/[\d.]+\/(\d+)$/i.exec(name);
   // A name of another kind: the places themselves show whether they are degrees.
   if (found === null) return null;
   return DEGREES.has(Number(found[1])) ? null : name.slice(0, 80);

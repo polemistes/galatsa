@@ -52,9 +52,7 @@ function along(ax: number, ay: number, dx: number, by: number): Position[] {
   const out: Position[] = [placeAt(ax, ay)];
   if (!(count > 1)) return out;
   const isBack = dx < 0 || (dx === 0 && by < ay);
-  const [x0, y0, w, h] = isBack
-    ? [ax + dx, by, -dx, ay - by]
-    : [ax, ay, dx, by - ay];
+  const [x0, y0, w, h] = isBack ? [ax + dx, by, -dx, ay - by] : [ax, ay, dx, by - ay];
   for (let i = 1; i < count; i++) {
     const t = (isBack ? count - i : i) / count;
     out.push(placeAt(x0 + t * w, y0 + t * h));
@@ -73,7 +71,10 @@ interface Way {
 /** A ring or a line as places on the globe, near enough each other. */
 function wayOf(line: Line, isRing: boolean): Way {
   const n = line.length / 2;
-  const [x, y] = [(i: number) => line[2 * (i % n)]!, (i: number) => line[2 * (i % n) + 1]!];
+  const [x, y] = [
+    (i: number) => line[2 * (i % n)]!,
+    (i: number) => line[2 * (i % n) + 1]!,
+  ];
   const sides = isRing ? n : n - 1;
   const steps = new Float64Array(sides);
   let round = 0;
@@ -121,7 +122,9 @@ function withSeamPlaces(rings: readonly Position[][]): Position[][] {
       if (!isAlong || (isPole(place) && isPole(next))) return [place];
       const [x] = isSeam(place) ? place : next;
       const [from, to] = [place[1], next[1]];
-      const between = seam.filter((y) => y > Math.min(from, to) && y < Math.max(from, to));
+      const between = seam.filter(
+        (y) => y > Math.min(from, to) && y < Math.max(from, to),
+      );
       if (from > to) between.reverse();
       return [place, ...between.map((y): Position => [x, y])];
     }),

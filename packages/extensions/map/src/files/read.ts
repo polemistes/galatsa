@@ -18,7 +18,11 @@ const isShapefile = (bytes: Uint8Array): boolean => beginsWith(bytes, 0, 0, 0x27
 /** The files a zip file may have in it that are read, the likeliest first. */
 const KINDS = [/\.(geo|topo)?json$/i, /\.geojsonl$/i, /\.kml$/i, /\.gpx$/i, /\.shp$/i];
 
-function unzipped(bytes: Uint8Array): { readonly bytes: Uint8Array; readonly name: string; readonly isOne: boolean } {
+function unzipped(bytes: Uint8Array): {
+  readonly bytes: Uint8Array;
+  readonly name: string;
+  readonly isOne: boolean;
+} {
   try {
     const zip = openForeignZip(bytes);
     // What a Mac puts beside each file is no map.
@@ -29,7 +33,11 @@ function unzipped(bytes: Uint8Array): { readonly bytes: Uint8Array; readonly nam
       if (name === undefined) continue;
       const inside = zip.read(name);
       if (inside === null) throw new FileError("damaged");
-      return { bytes: inside, name: name.split("/").at(-1)!, isOne: fitting.length === 1 };
+      return {
+        bytes: inside,
+        name: name.split("/").at(-1)!,
+        isOne: fitting.length === 1,
+      };
     }
   } catch (error) {
     if (error instanceof FileFormatError) throw new FileError("damaged");
@@ -50,8 +58,7 @@ export function readMapFile(file: Uint8Array, progress: Progress): Contents {
   bytes = inUtf8(bytes);
   const first = bytes.find((byte) => byte > 32);
   let contents: Contents;
-  if (first === 0x7b || first === 0x5b)
-    contents = readJsonMap(bytes, progress);
+  if (first === 0x7b || first === 0x5b) contents = readJsonMap(bytes, progress);
   else if (first === 0x3c) contents = readXmlMap(textOf(bytes), progress);
   else throw new FileError("not-map");
   if (contents.things.length === 0)

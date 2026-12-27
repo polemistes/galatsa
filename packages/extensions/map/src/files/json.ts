@@ -44,8 +44,7 @@ const QUOTE = 34;
 const COMMA = 44;
 const COLON = 58;
 const BACKSLASH = 92;
-const OPENS = new Set([91, 123]);
-const CLOSES = new Set([93, 125]);
+const isClose = (byte: number): boolean => byte === 93 || byte === 125;
 
 /** Spaces, line ends, and the mark between records of a text sequence (RFC 8142). */
 const isSpace = (byte: number): boolean =>
@@ -73,6 +72,40 @@ export function inUtf8(bytes: Uint8Array): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
+/** What a number or a word ends before. */
+const isEnd = (byte: number): boolean => byte === COMMA || isClose(byte) || isSpace(byte);
+
+/** Where the string ends that begins at a place. */
+function pastString(bytes: Uint8Array, from: number): number {
+  const { length } = bytes;
+  let at = from + 1;
+  while (at < length) {
+    const byte = bytes[at]!;
+    if (byte === QUOTE) return at + 1;
+    at += byte === BACKSLASH ? 2 : 1;
+  }
+  throw new CutShort();
+}
+
+/** Where the list or the object ends that begins at a place. */
+function pastList(bytes: Uint8Array, from: number): number {
+  const { length } = bytes;
+  let depth = 0;
+  let at = from;
+  while (at < length) {
+    const byte = bytes[at]!;
+    if (byte === QUOTE) {
+      at = pastString(bytes, at);
+      continue;
+    }
+    at++;
+    if (byte === 91 || byte === 123) {
+      if (++depth > DEEPEST) throw new FileError("damaged");
+    } else if (isClose(byte) && --depth === 0) return at;
+  }
+  throw new CutShort();
+}
+
 /** A walk over the bytes of a JSON text. */
 class Walk {
   readonly bytes: Uint8Array;
@@ -96,49 +129,19 @@ class Walk {
     return this.at >= bytes.length;
   }
 
-  /** Past a string; the walk stands at its first quote. */
-  #string(): void {
-    const { bytes } = this;
-    let at = this.at + 1;
-    for (;;) {
-      if (at >= bytes.length) throw new CutShort();
-      const byte = bytes[at]!;
-      if (byte === QUOTE) break;
-      at += byte === BACKSLASH ? 2 : 1;
-    }
-    this.at = at + 1;
-  }
-
   /** Past one value, and what it was. */
   value(): Uint8Array {
     const { bytes } = this;
     const first = this.next();
     const from = this.at;
-    if (first === QUOTE) this.#string();
-    else if (OPENS.has(first)) {
-      let depth = 0;
-      do {
-        if (this.at >= bytes.length) throw new CutShort();
-        const byte = bytes[this.at]!;
-        if (byte === QUOTE) {
-          this.#string();
-          continue;
-        }
-        if (byte === 91 || byte === 123) {
-          if (++depth > DEEPEST) throw new FileError("damaged");
-        } else if (byte === 93 || byte === 125) depth--;
-        this.at++;
-      } while (depth > 0);
-    } else {
-      while (
-        this.at < bytes.length &&
-        bytes[this.at] !== COMMA &&
-        !CLOSES.has(bytes[this.at]!) &&
-        !isSpace(bytes[this.at]!)
-      )
-        this.at++;
-      if (this.at >= bytes.length) throw new CutShort();
-      if (this.at === from) throw new FileError("damaged");
+    if (first === QUOTE) this.at = pastString(bytes, from);
+    else if (first === 91 || first === 123) this.at = pastList(bytes, from);
+    else {
+      let at = from;
+      while (at < bytes.length && !isEnd(bytes[at]!)) at++;
+      if (at >= bytes.length) throw new CutShort();
+      if (at === from) throw new FileError("damaged");
+      this.at = at;
     }
     return bytes.subarray(from, this.at);
   }
@@ -148,7 +151,7 @@ class Walk {
     const byte = this.next();
     this.at++;
     if (byte === COMMA) return true;
-    if (CLOSES.has(byte)) return false;
+    if (isClose(byte)) return false;
     throw new FileError("damaged");
   }
 }

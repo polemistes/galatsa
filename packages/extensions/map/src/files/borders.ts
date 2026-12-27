@@ -155,7 +155,10 @@ function meetingPlaces(rings: readonly Int32Array[], count: number): Uint8Array 
 }
 
 /** The arcs round a ring. */
-function parted(ring: Int32Array, isMeeting: Uint8Array): { lines: Int32Array[]; isRing: boolean } {
+function parted(
+  ring: Int32Array,
+  isMeeting: Uint8Array,
+): { lines: Int32Array[]; isRing: boolean } {
   const n = ring.length;
   const from = (start: number, length: number): Int32Array =>
     Int32Array.from({ length }, (_, i) => ring[(start + i) % n]!);
@@ -187,7 +190,11 @@ const LONG = 50_000;
 function shortened(line: Int32Array, at: Float64Array): Int32Array {
   let out = line;
   const apart = (a: number, b: number): number =>
-    Math.hypot(at[3 * a]! - at[3 * b]!, at[3 * a + 1]! - at[3 * b + 1]!, at[3 * a + 2]! - at[3 * b + 2]!);
+    Math.hypot(
+      at[3 * a]! - at[3 * b]!,
+      at[3 * a + 1]! - at[3 * b + 1]!,
+      at[3 * a + 2]! - at[3 * b + 2]!,
+    );
   // From a metre, twice as far each time.
   for (let least = 1.6e-7; out.length > LONG; least *= 2) {
     let last = line[0]!;
@@ -217,7 +224,11 @@ function weigh(arc: Arc, at: Float64Array): void {
     const a = 3 * line[0]!;
     for (let i = 1; i < n; i++) {
       const b = 3 * line[i]!;
-      const away = Math.hypot(at[b]! - at[a]!, at[b + 1]! - at[a + 1]!, at[b + 2]! - at[a + 2]!);
+      const away = Math.hypot(
+        at[b]! - at[a]!,
+        at[b + 1]! - at[a + 1]!,
+        at[b + 2]! - at[a + 2]!,
+      );
       if (away > reach) [far, reach] = [i, away];
     }
     offs[far] = Math.max(reach, offs[far]!);
@@ -350,10 +361,16 @@ export function together(
   for (const arc of known.arcs)
     for (const a of arc.areas) for (const b of arc.areas) if (a !== b) beside[a]!.add(b);
 
-  const sizes = numbered.map((rings) => rings.reduce((sum, { length }) => sum + length, 0));
+  const sizes = numbered.map((rings) =>
+    rings.reduce((sum, { length }) => sum + length, 0),
+  );
   const total = sizes.reduce((sum, size) => sum + size, 0);
   if (total <= all && sizes.every((size) => size <= each))
-    return { areas: areas.map((rings) => rings.map((ring) => [...ring])), beside, off: 0 };
+    return {
+      areas: areas.map((rings) => rings.map((ring) => [...ring])),
+      beside,
+      off: 0,
+    };
 
   const at = places.vectors();
   const { arcs } = known;
@@ -361,15 +378,27 @@ export function together(
     arc.line = shortened(arc.line, at);
     weigh(arc, at);
   }
-  const everywhere = limitOf(arcs.flatMap((arc) => arc.areas.map(() => arc)), all);
+  const everywhere = limitOf(
+    arcs.flatMap((arc) => arc.areas.map(() => arc)),
+    all,
+  );
   const limits = uses.map((rings) =>
-    Math.max(everywhere, limitOf(rings.flat().map(({ arc }) => arc), each)),
+    Math.max(
+      everywhere,
+      limitOf(
+        rings.flat().map(({ arc }) => arc),
+        each,
+      ),
+    ),
   );
   // Two that have an arc between them have it as the coarser of them does.
   const kept = new Map(
     arcs.map((arc) => [
       arc,
-      keptOf(arc, arc.areas.reduce((most, area) => Math.max(most, limits[area]!), -1)),
+      keptOf(
+        arc,
+        arc.areas.reduce((most, area) => Math.max(most, limits[area]!), -1),
+      ),
     ]),
   );
   const thinner = uses.map((rings) =>

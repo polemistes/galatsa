@@ -11,6 +11,7 @@ import type {
   ElementId,
   Fragment,
   Json,
+  Point,
   Rect,
   RouteEntryId,
   RouteId,
@@ -163,6 +164,13 @@ export interface ImportContext extends TransferContext {
    * without a view.
    */
   readonly zoom?: number;
+  /**
+   * Since 2.12. Where the user dropped or pasted the file, in root space, for an
+   * importer whose file belongs on what is there (a file of borders on a map,
+   * docs/adr/0086-importing-map-files.md). Absent where they did not point: a file
+   * picked from a menu.
+   */
+  readonly at?: Point;
 }
 
 /**

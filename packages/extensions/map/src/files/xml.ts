@@ -47,8 +47,7 @@ function readTags(
     const last = texts.length - 1;
     if (last >= 0) texts[last] += piece;
   };
-  const close = (): void =>
-    reader.close(names.pop()!, texts.pop()!.trim());
+  const close = (): void => reader.close(names.pop()!, texts.pop()!.trim());
   let told = 0;
   let at = 0;
   for (;;) {
@@ -107,10 +106,7 @@ function numberOf(text: string | undefined): number {
   return text === undefined || text.trim() === "" ? NaN : Number(text);
 }
 
-export function readXmlMap(
-  text: string,
-  progress: (fraction: number) => void,
-): Contents {
+export function readXmlMap(text: string, progress: (fraction: number) => void): Contents {
   const contents = newContents();
   let depth = 0;
   let root = "";
