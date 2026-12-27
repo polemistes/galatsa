@@ -15,7 +15,7 @@
 // is moved by being laid over something else.
 
 import { latitudeAt, tileAcross, tileDown, type Tile } from "../tiles/grid.ts";
-import { Faces, Lines2D, type Grid } from "./faces.ts";
+import { Faces, Lines2D, TooTangled, type Grid } from "./faces.ts";
 import { within, type Box, type Line } from "./plane.ts";
 import type { LandItem, NearbyLand, Position, SourceItem } from "./source.ts";
 
@@ -49,6 +49,17 @@ const WIDER = 3;
 const LONG = 40;
 /** More than this share for another country, and the borders contradict each other. */
 const DOUBT = 0.3;
+/**
+ * So many kilometres into the land of another country, and it is no longer the coarse data
+ * that is a little off; where more than this share of a piece of land is, a border is missing.
+ */
+const DEEP = 6;
+const MOST_DEEP = 0.05;
+/** Points of shores and borders, and ends of borders that lead nowhere: more is no map. */
+const MOST_POINTS = 1_500_000;
+const MOST_ENDS = 2_000;
+/** So many pairs of islands and borders are looked at; after that islands are told by the coarse data. */
+const MOST_SIDES = 50_000_000;
 const EARTH_KM = 40_030;
 
 /** What a border in the tiles says. */
@@ -222,6 +233,13 @@ export class CountryLines {
 
   /** Throws `TooTangled` where the lines are more than those of a map. */
   solve(source: CountrySource): Countries {
+    const all = [
+      ...this.#sea,
+      ...this.#provinces,
+      ...this.#borders.map(({ line }) => line),
+    ];
+    if (all.reduce((sum, line) => sum + line.length / 2, 0) > MOST_POINTS)
+      throw new TooTangled("There are too many points");
     const loose = LOOSE + OUTLINE_LOOSE * this.#perKilometre();
     const [x0, y0, x1, y1] = this.#box;
     const lines = new Lines2D();
@@ -311,7 +329,7 @@ export class CountryLines {
         .flatMap((ring) => this.#ringsAt(ring.slice(0, -1)));
       areas.push({ id: as, rings });
     }
-    return new Coarse(grid, areas, near);
+    return new Coarse(grid, areas, near, DEEP * this.#perKilometre());
   }
 }
 
@@ -531,6 +549,7 @@ function joinLoose(
   const { xs, ys, from, to } = lines;
   const loose = looseEnds(lines, owners);
   if (loose.size === 0) return false;
+  if (loose.size > MOST_ENDS) throw new TooTangled("Too many borders lead nowhere");
   let isJoined = false;
   const left: number[] = [];
   for (const [end, own] of loose) {
@@ -610,11 +629,15 @@ class Coarse {
   readonly far: Float32Array;
   /** The items there is something of. */
   readonly near: readonly LandItem[];
+  /** Whether a place is farther into a country than its border can be wrong. */
+  readonly isDeep: Uint8Array;
 
+  /** `deep` is how far that is, in the steps of the tiles. */
   constructor(
     grid: Grid,
     areas: readonly { readonly id: string; readonly rings: readonly Line[] }[],
     near: readonly LandItem[],
+    deep: number,
   ) {
     this.grid = grid;
     this.near = near;
@@ -648,29 +671,23 @@ class Coarse {
         }
       }
     }
-    // Down and then up again, each place from those beside it that are done.
     this.nearest = this.there.slice();
     this.far = Float32Array.from(this.there, (at) => (at < 0 ? Infinity : 0));
-    for (const way of [1, -1] as const)
-      for (let n = 0; n < this.there.length; n++) {
-        const at = way === 1 ? n : this.there.length - 1 - n;
-        const column = at % columns;
-        const row = (at - column) / columns;
-        for (const [dx, dy, more] of [
-          [-way, 0, 1],
-          [0, -way, 1],
-          [-way, -way, Math.SQRT2],
-          [way, -way, Math.SQRT2],
-        ] as const) {
-          const [ox, oy] = [column + dx, row + dy];
-          if (ox < 0 || oy < 0 || ox >= columns || oy >= rows) continue;
-          const other = oy * columns + ox;
-          if (this.far[other]! + more < this.far[at]!) {
-            this.far[at] = this.far[other]! + more;
-            this.nearest[at] = this.nearest[other]!;
-          }
-        }
-      }
+    spread(this.far, columns, this.nearest);
+    const inwards = new Float32Array(this.there.length).fill(Infinity);
+    this.there.forEach((one, at) => {
+      const besides = [at % columns === 0 ? -1 : at - 1, at - columns];
+      for (const other of besides)
+        if (
+          other >= 0 &&
+          one >= 0 &&
+          this.there[other]! >= 0 &&
+          this.there[other] !== one
+        )
+          inwards[at] = inwards[other] = 0.5;
+    });
+    spread(inwards, columns);
+    this.isDeep = Uint8Array.from(inwards, (far) => (far * step > deep ? 1 : 0));
   }
 
   /** The place on the grid nearest to a point. */
@@ -684,6 +701,7 @@ class Coarse {
   /** Whether no other country is as near a place as twice the way to the nearest. */
   isClear(at: number): boolean {
     const { columns, rows } = this.grid;
+    if (this.ids.length === 1) return true;
     const own = this.nearest[at]!;
     const reach = Math.ceil(2 * this.far[at]!) + 1;
     if (!Number.isFinite(reach)) return false;
@@ -701,6 +719,31 @@ class Coarse {
       }
     return true;
   }
+}
+
+/** How far each place of a grid is from the nearest that is 0, and with `nearest` what that has. */
+function spread(far: Float32Array, columns: number, nearest?: Int32Array): void {
+  const rows = far.length / columns;
+  // Down and then up again, each place from those beside it that are done.
+  for (const way of [1, -1] as const)
+    for (let n = 0; n < far.length; n++) {
+      const at = way === 1 ? n : far.length - 1 - n;
+      const column = at % columns;
+      const row = (at - column) / columns;
+      for (const [dx, dy, more] of [
+        [-way, 0, 1],
+        [0, -way, 1],
+        [-way, -way, Math.SQRT2],
+        [way, -way, Math.SQRT2],
+      ] as const) {
+        const [ox, oy] = [column + dx, row + dy];
+        if (ox < 0 || oy < 0 || ox >= columns || oy >= rows) continue;
+        const other = oy * columns + ox;
+        if (far[other]! + more >= far[at]!) continue;
+        far[at] = far[other]! + more;
+        if (nearest !== undefined) nearest[at] = nearest[other]!;
+      }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1034,12 +1077,13 @@ class Telling {
 
   /** What the coarse data has at all the places in each piece of land. */
   #look(): Map<number, Looked> {
-    const { grid, ids, there, nearest } = this.#coarse;
+    const { grid, ids, there, nearest, isDeep } = this.#coarse;
     const seen = new Map<number, Looked>();
     const note = (piece: number, at: number): void => {
       const known = seen.get(piece) ?? {
         votes: new Votes(),
         there: new Votes(),
+        deep: new Votes(),
         at,
         corner: 0,
       };
@@ -1047,6 +1091,7 @@ class Telling {
       if (there[at]! >= 0) {
         known.votes.add(ids[there[at]!]!, 1);
         known.there.add(ids[there[at]!]!, 1);
+        if (isDeep[at] === 1) known.deep.add(ids[there[at]!]!, 1);
       } else if (nearest[at]! >= 0) known.votes.add(ids[nearest[at]!]!, BESIDE);
     };
     for (const [at, face] of this.#faces.at(grid).entries())
@@ -1080,6 +1125,9 @@ class Telling {
     const isUnseen = looked.there.all === 0;
     if (share < (isOpen || isUnseen ? CLEAR_OPEN : CLEAR)) return NOBODY;
     if (isUnseen && !this.#coarse.isClear(looked.at)) return NOBODY;
+    // There should have been a border.
+    if (looked.deep.all - looked.deep.of(id) > MOST_DEEP * looked.votes.all)
+      return NOBODY;
     return { id, by: "coarse" };
   }
 
@@ -1217,6 +1265,8 @@ function nearestKind(
 interface Looked {
   readonly votes: Votes;
   readonly there: Votes;
+  /** The same of the places that are far into a country. */
+  readonly deep: Votes;
   /** One of the places. */
   readonly at: number;
   /** A point on its edge. */
@@ -1233,6 +1283,7 @@ class Sides {
   }[] = [];
   /** How many of them meet in each point. */
   readonly #meeting: Uint8Array;
+  #looks = 0;
 
   constructor(faces: Faces, owners: readonly Owner[]) {
     this.#faces = faces;
@@ -1258,6 +1309,8 @@ class Sides {
   at(point: number, known: ReadonlySet<string | undefined>): string | null {
     const { xs, ys, from, to } = this.#faces.lines;
     const [x, y] = [xs[point]!, ys[point]!];
+    this.#looks += this.#all.length;
+    if (this.#looks > MOST_SIDES) return null;
     let best = { far: Infinity, off: 0, code: null as string | null, isEnd: false };
     for (const { segment, right, left } of this.#all) {
       const [a, b] = [from[segment]!, to[segment]!];

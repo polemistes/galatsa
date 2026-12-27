@@ -386,6 +386,40 @@ describe("the countries of a map of details", () => {
     expect(landOf(cut)["?"]).toBeCloseTo(4, 0);
   });
 
+  it("have no country where the coarse data has two far into it, and no border is there", async () => {
+    // Fifteen kilometres of the other are more than a border that is a little off.
+    const upTo = (east: number) =>
+      source([
+        area("c:WST", box(-13, -40, east, 40)),
+        area("c:EST", box(east, -40, 60, 40)),
+      ]);
+    expect(Object.keys(landOf(await cutOf([sea()], upTo(5))))).toEqual(["?"]);
+    // A few by the edge are not.
+    expect(Object.keys(landOf(await cutOf([sea()], upTo(24))))).toEqual(["c:WST"]);
+  });
+
+  it("are left out where thousands of borders lead nowhere, and it does not take long", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stubs = Array.from({ length: 6000 }, (_, i): TestThing => {
+      const [x, y] = [((i * 37) % 360) / 10 - 11, ((i * 101) % 200) / 10 - 10];
+      return border(
+        [
+          [x, y],
+          [x + 0.03, y + 0.02],
+        ],
+        "WST",
+        "EST",
+      );
+    });
+    const start = performance.now();
+    const cut = await cutOf([sea(), ...stubs], source(TWO));
+    expect(warn).toHaveBeenCalled();
+    expect(cut.layers.get("land")!.map(({ id }) => id)).toEqual([undefined]);
+    // On a busy machine too.
+    expect(performance.now() - start).toBeLessThan(20_000);
+    warn.mockRestore();
+  });
+
   it("are left out where the lines are more than those of a map", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const tangle = border(
