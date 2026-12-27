@@ -151,7 +151,7 @@
       <p>
         {t(mapLabel("finer.sees"), { name: names })}
         {#each asked as { service } (service.id)}
-          {" "}<a href={service.privacy} target="_blank" rel="noopener noreferrer"
+          <a href={service.privacy} target="_blank" rel="noopener noreferrer"
             >{t(mapLabel("finer.privacy"), { name: service.name })}</a
           >
         {/each}
@@ -212,7 +212,7 @@
   {#if heights === "fetched"}
     <p>{t(mapLabel("heights.has"), { name: MAPTERHORN.name })}</p>
   {/if}
-  {#each [{ key: "detailsFrom", text: "details.own" }, { key: "heightsFrom", text: "heights.own" }] as const as { key, text } (key)}
+  {#each [["detailsFrom", "details.own"], ["heightsFrom", "heights.own"]] as const as [key, words] (key)}
     {#if map.model[key] !== null}
       <button
         type="button"
@@ -221,7 +221,7 @@
         onclick={() => {
           actions.useOwn(id, key);
           focusCanvas();
-        }}>{t(mapLabel(text))}</button
+        }}>{t(mapLabel(words))}</button
       >
     {/if}
   {/each}
@@ -287,6 +287,9 @@
   .row button:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+  a {
+    margin-right: 8px;
   }
   a,
   .link {

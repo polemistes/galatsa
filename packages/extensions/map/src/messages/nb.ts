@@ -42,6 +42,8 @@ export default {
   // Finer data for one map: details of a small area, and heights. What is fetched, from
   // whom, and what became of it.
   "details.fetch": "Hent detaljer for dette kartet …",
+  "panel.details":
+    "Kart over et så lite område kan få veier, stedsnavn og skarpe fjell. Du kan hente dem når utsnittet er valgt.",
   "details.open": "Detaljer på dette kartet",
   "details.step": "bytte av kartdata",
   "finer.offers": "Dette kan hentes til kartet:",
@@ -86,7 +88,7 @@ export default {
   "details.areas":
     "Kart med detaljer har ikke land og områder som kan få hver sin farge. Du kan tegne egne områder på kartet.",
   "finer.problem.offline":
-    "Ingenting ble hentet. Enten er du uten nett, eller så svarer ikke {name}. En reklameblokkerer kan også stoppe {host}. Kartet er som før. Det som kom, er tatt vare på til du prøver igjen.",
+    "Ingenting ble hentet. Enten er du uten nett, eller så svarer ikke {name}. En reklameblokkerer kan også sperre for {host}. Kartet er som før. Det som kom, er tatt vare på til du prøver igjen.",
   "finer.problem.busy":
     "Ingenting ble hentet, for {name} har for mye å gjøre nå. Kartet er som før. Prøv igjen om litt.",
   "finer.problem.refused":

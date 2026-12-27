@@ -46,6 +46,7 @@ export default {
   // Finer data for one map: details of a small area, and heights. What is fetched, from
   // whom, and what became of it.
   "details.fetch": "Get details for this map …",
+  "panel.details": `A map of so small a part of the world can have roads, place names and sharp mountains. You can get them once the ${AREA} is chosen.`,
   "details.open": "Details on this map",
   "details.step": "change of map data",
   "finer.offers": "This can be fetched for the map:",
@@ -57,8 +58,7 @@ export default {
     "Finer heights, so that the mountains are sharp. About {size} MB from {name} ({host}).",
   "heights.kept":
     "Finer heights, so that the mountains are sharp. They have been fetched before and are on this computer.",
-  "finer.sees":
-    "{name} will see which area the map shows, that it is Galatsa that asks, and your computer’s address on the network (the IP address). Nothing is fetched before you press “Get”.",
+  "finer.sees": `{name} will see which ${AREA} the map shows, that it is Galatsa that asks, and your computer’s address on the network (the IP address). Nothing is fetched before you press “Get”.`,
   "finer.privacy": "What {name} keeps",
   "finer.after":
     "It becomes part of the map, so those who watch the presentation need no network. The source is written in a corner.",
@@ -72,9 +72,9 @@ export default {
   "details.has.day":
     "The details on this map are from OpenStreetMap as it was on {date}.",
   "details.fewer":
-    "The details were fetched for a larger area than the map shows now. Get them again to have more roads, streets and places.",
+    "The details were fetched when the map showed more of the world. Get them again to have more roads, streets and places.",
   "details.fewer.notice":
-    "The details were fetched for a larger area than the map shows now. You can get them again in the map’s panel, to have more roads and places.",
+    "The details were fetched when the map showed more of the world. You can get them again in the map’s panel, to have more roads and places.",
   "details.gone":
     "Details have not been fetched for all the map shows now, so it is drawn with the coarser map data that comes with Galatsa.",
   "details.gone.notice":
@@ -90,17 +90,17 @@ export default {
   "details.areas":
     "Maps with details have no countries and areas that can have a colour each. You can draw areas of your own on the map.",
   "finer.problem.offline":
-    "Nothing was fetched. Either you are offline, or {name} does not answer. An ad blocker can stop {host} too. The map is as it was. What came is kept until you try again.",
+    "Nothing was fetched. Either you are offline, or {name} does not answer. An ad blocker can be in the way of {host} too. The map is as it was. What came is kept until you try again.",
   "finer.problem.busy":
     "Nothing was fetched, since {name} has too much to do now. The map is as it was. Try again in a little while.",
   "finer.problem.refused":
     "Nothing was fetched, since {name} said no to giving it out. The map is as it was.",
   "finer.problem.missing":
-    "Nothing was fetched, since {name} does not have all of this area. The map is as it was.",
+    "Nothing was fetched, since {name} does not have all that the map shows. The map is as it was.",
   "finer.problem.damaged":
     "Nothing was fetched, since some of what {name} sent could not be read. The map is as it was.",
   "finer.problem.too-much":
-    "Nothing was fetched, since it was much more than {name} gives out at a time. The map is as it was. Try with a smaller area.",
+    "Nothing was fetched, since it was much more than {name} gives out at a time. The map is as it was. Try with a map that shows less.",
   text: "Map",
   "text.named": "Map: {name}",
   "text.places": "{map}. Shows {places}.",

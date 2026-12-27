@@ -13,156 +13,33 @@
 
 import { join } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { EMPTY, frames, openEmpty } from "./text-support.ts";
+import {
+  CORS,
+  answerFor,
+  differing,
+  fileOf,
+  get,
+  insertMap as insertAt,
+  lights,
+  lookAtMap,
+  mapData,
+  notice,
+  openFile,
+  opener,
+  panel,
+  settled,
+  withEditor,
+  type MapData,
+  type PageWindow,
+} from "./finer-support.ts";
+import { EMPTY, openEmpty } from "./text-support.ts";
 
 const HOST = "tiles.mapterhorn.com";
-const CORS = { "Access-Control-Allow-Origin": "*" };
 
-interface Made {
-  readonly asset: string;
-  readonly for: string;
-  readonly cell?: number;
-  readonly sources?: { credit: string; required?: true }[];
-}
-interface MapData {
-  readonly view: { readonly id: string; readonly center: [number, number] };
-  readonly relief: Made | null;
-  readonly heightsFrom?: { readonly service: string; readonly id: string } | null;
-}
-interface Editor {
-  run(command: string, args?: unknown): { ok: boolean };
-  readonly live: {
-    ids(): Iterable<string>;
-    isGone(id: string): boolean;
-    get(id: string): { type: string } | undefined;
-  };
-  readonly scene: { stored(id: string): { data: unknown } };
-  readonly undo: { undo(): void; redo(): void; readonly undoStack: unknown[] };
-  readonly derived: { readonly running: number };
-  readonly services: {
-    readonly imports: { running(): boolean };
-    readonly camera: { set(view: object): void };
-  };
-  readonly renderer: {
-    readonly stats: { readonly imagesIncomplete: boolean };
-    screenBounds(id: string): { corners: { x: number; y: number }[] } | null;
-  };
-}
-interface App {
-  readonly state: {
-    readonly document: {
-      readonly session: { readonly slot: string; checkpoint(): Promise<unknown> };
-    } | null;
-  };
-  readonly storage: {
-    exportFile(slot: string): Promise<Uint8Array | null>;
-    importFile(
-      bytes: Uint8Array,
-      about: { name: string },
-    ): Promise<
-      | { ok: true; session: { readonly slot: string; close(): Promise<void> } }
-      | { ok: false }
-    >;
-  };
-  restore(slot: string): Promise<unknown>;
-}
-interface PageWindow {
-  readonly galatsaDev: { editor(): Editor; readonly ready: Promise<App> };
-}
-
-async function withEditor<A, T>(
-  page: Page,
-  act: (editor: Editor, arg: A) => T,
-  arg: A,
-): Promise<T> {
-  return page.evaluate(
-    ([source, a]) =>
-      (new Function(`return (${source as string})`)() as typeof act)(
-        (window as unknown as PageWindow).galatsaDev.editor(),
-        a as A,
-      ),
-    [act.toString(), arg] as const,
-  );
-}
-
-/** The one map in the presentation, as it is stored. */
-function mapData(page: Page): Promise<MapData & { id: string; undoSteps: number }> {
-  return withEditor(
-    page,
-    (editor) => {
-      const id = [...editor.live.ids()].find(
-        (one) =>
-          !editor.live.isGone(one) && editor.live.get(one)?.type === "galatsa.map/map",
-      )!;
-      const { view, relief, heightsFrom } = editor.scene.stored(id).data as MapData;
-      return {
-        id,
-        view,
-        relief: relief ?? null,
-        heightsFrom: heightsFrom ?? null,
-        undoSteps: editor.undo.undoStack.length,
-      };
-    },
-    null,
-  );
-}
-
-/** Waits until nothing is fetched, made or read any more, and gives the map. */
-async function settled(page: Page) {
-  await expect
-    .poll(
-      () =>
-        withEditor(
-          page,
-          (editor) =>
-            editor.services.imports.running() ||
-            editor.derived.running > 0 ||
-            editor.renderer.stats.imagesIncomplete,
-          null,
-        ),
-      { timeout: 90_000 },
-    )
-    .toBe(false);
-  await frames(page);
-  return mapData(page);
-}
-
-/** The map on the canvas: how light each point of a grid of 160 by 90 is. */
-async function lights(page: Page): Promise<number[]> {
-  await frames(page);
-  return withEditor(
-    page,
-    (editor) => {
-      const id = [...editor.live.ids()].find(
-        (one) =>
-          !editor.live.isGone(one) && editor.live.get(one)?.type === "galatsa.map/map",
-      )!;
-      const { corners } = editor.renderer.screenBounds(id)!;
-      const canvas = document.querySelector<HTMLCanvasElement>(".galatsa-canvas canvas")!;
-      const ratio = canvas.width / canvas.getBoundingClientRect().width;
-      const [from, to] = [corners[0]!, corners[2]!];
-      const [w, h] = [(to.x - from.x) * ratio, (to.y - from.y) * ratio];
-      const { data, width } = canvas
-        .getContext("2d")!
-        .getImageData(from.x * ratio, from.y * ratio, w, h);
-      return Array.from({ length: 160 * 90 }, (_, i) => {
-        const x = Math.floor((((i % 160) + 0.5) / 160) * w);
-        const y = Math.floor(((Math.floor(i / 160) + 0.5) / 90) * h);
-        const at = 4 * (y * width + x);
-        return Math.round((data[at]! + data[at + 1]! + data[at + 2]!) / 3);
-      });
-    },
-    null,
-  );
-}
 /** How many points are much lighter or darker than the one beside them: ridges that can be told apart. */
 const ridges = (points: readonly number[]): number =>
   points.filter((light, i) => i % 160 > 0 && Math.abs(light - points[i - 1]!) > 25)
     .length;
-
-/** How many points of the map are not as light as they were. */
-const differing = async (page: Page, before: readonly number[]): Promise<number> =>
-  (await lights(page)).filter((light, i) => light !== before[i]).length;
 
 /** The maker of tiles for tests, as the development server gives it to the page. */
 const TILES = `/@fs${join(import.meta.dirname, "../../packages/extensions/map/src/tiles/test-tiles.ts")}`;
@@ -188,70 +65,33 @@ const tile = (route: Route): Promise<void> =>
     body: ridgeTile,
   });
 
-/** Answers for the service, and notes what it is asked for. Anything else that leaves the page is an error. */
+/** Answers for the service, and notes what it is asked for. */
 async function serve(
   page: Page,
   answer: (route: Route, count: number) => Promise<void> = tile,
 ): Promise<{ readonly asked: string[]; readonly elsewhere: string[] }> {
-  const asked: string[] = [];
-  const elsewhere: string[] = [];
-  await page.route(
-    ({ hostname, protocol }) => protocol.startsWith("http") && hostname !== "localhost",
-    async (route) => {
-      const { hostname, pathname } = new URL(route.request().url());
-      if (hostname !== HOST) {
-        elsewhere.push(route.request().url());
-        await route.abort();
-        return;
-      }
-      asked.push(pathname);
-      expect(pathname).toMatch(/^\/\d+\/\d+\/\d+\.webp$/);
+  const { asked, elsewhere } = await answerFor(page, {
+    [HOST]: async (route, count) => {
+      expect(new URL(route.request().url()).pathname).toMatch(/^\/\d+\/\d+\/\d+\.webp$/);
       // It is not told which page asks.
       expect(route.request().headers()["referer"]).toBeUndefined();
-      await answer(route, asked.length);
+      await answer(route, count);
     },
-  );
-  return { asked, elsewhere };
+  });
+  return { asked: asked[HOST]!, elsewhere };
 }
 
 /** A map of a stretch of mountains, 40 km wide, with the relief of the program's own heights. */
 async function insertMap(page: Page, center: [number, number] = [9.7, 61.55]) {
   await makeTile(page);
-  const isIn = await withEditor(
-    page,
-    (editor, at) =>
-      editor.run("galatsa.map/new", {
-        view: {
-          id: "first",
-          projection: "equal-area",
-          auto: true,
-          center: at,
-          turn: 0,
-          parallels: null,
-          width: 40 / 6371,
-          offset: [0, 0],
-        },
-        rect: { x: -320, y: -180, w: 640, h: 360 },
-      }).ok,
-    center,
-  );
-  expect(isIn).toBe(true);
-  await lookAtMap(page);
-  return settled(page);
+  return insertAt(page, center);
 }
 
-/** The camera where the whole map is seen, the same in every window. */
-const lookAtMap = (page: Page): Promise<void> =>
-  withEditor(
-    page,
-    (editor) => editor.services.camera.set({ space: null, cx: 0, cy: 0, zoom: 1 }),
-    null,
-  );
-
-const panel = (page: Page) => page.locator('[data-part="fine-heights"]');
-const opener = (page: Page) => page.locator('[data-part="heights-open"]');
-const get = (page: Page) => panel(page).getByRole("button", { name: "Get", exact: true });
-const notice = (page: Page) => page.locator(".galatsa-editor-notice");
+/** Opens the box, and leaves the details a map this small can have too (map-details.spec.ts). */
+async function openBox(page: Page): Promise<void> {
+  await opener(page).click();
+  await panel(page).locator('input[name="details"]').uncheck();
+}
 
 test("finer heights come when the user says so, are one undo step, and are there for others without a network", async ({
   page,
@@ -268,15 +108,16 @@ test("finer heights come when the user says so, are one undo step, and are there
   await opener(page).focus();
   await page.keyboard.press("Enter");
   await expect(opener(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(panel(page)).toContainText(`Mapterhorn (${HOST}), about 2\u00a0MB`);
+  await expect(panel(page)).toContainText(`About 2\u00a0MB from Mapterhorn (${HOST})`);
   await expect(panel(page)).toContainText("IP address");
+  await panel(page).locator('input[name="details"]').uncheck();
   await expect(panel(page).getByRole("link")).toHaveAttribute(
     "href",
     "https://mapterhorn.com/privacy-policy/",
   );
   await panel(page).getByRole("button", { name: "Not now" }).click();
   await expect(panel(page)).toHaveCount(0);
-  await opener(page).click();
+  await openBox(page);
   await expect(get(page)).toBeVisible();
   expect(asked).toEqual([]);
 
@@ -312,30 +153,13 @@ test("finer heights come when the user says so, are one undo step, and are there
   const count = asked.length;
 
   // Somebody else: another browser profile, where nothing can be fetched.
-  const file = await page.evaluate(async () => {
-    const app = await (window as unknown as PageWindow).galatsaDev.ready;
-    const { session } = app.state.document!;
-    await session.checkpoint();
-    return [...(await app.storage.exportFile(session.slot))!];
-  });
+  const file = await fileOf(page);
   const context = await browser.newContext();
   try {
     const other = await context.newPage();
     const theirs = await serve(other, (route) => route.abort());
     const theirErrors = await openEmpty(other);
-    await other.evaluate(async (bytes) => {
-      const app = await (window as unknown as PageWindow).galatsaDev.ready;
-      const opened = await app.storage.importFile(new Uint8Array(bytes), {
-        name: "map.galatsa",
-      });
-      if (!opened.ok) throw new Error("not opened");
-      const { slot } = opened.session;
-      await opened.session.close();
-      await app.restore(slot);
-    }, file);
-    await other.waitForFunction(() =>
-      Boolean((window as unknown as PageWindow).galatsaDev.editor()),
-    );
+    await openFile(other, file);
     const got = await settled(other);
     expect(got.relief).toEqual(map.relief);
     await lookAtMap(other);
@@ -366,7 +190,7 @@ test("what goes wrong on the way leaves the map as it was, and is told in words"
     },
     {
       name: "too many ask",
-      says: "Mapterhorn is too busy right now",
+      says: "Mapterhorn has too much to do now",
       give: (route) =>
         route.fulfill({
           status: 429,
@@ -380,7 +204,7 @@ test("what goes wrong on the way leaves the map as it was, and is told in words"
     },
     {
       name: "it says no",
-      says: "Mapterhorn would not give them out",
+      says: "Mapterhorn said no to giving it out",
       give: (route) => route.fulfill({ status: 403, headers: CORS, body: "Forbidden" }),
     },
     {
@@ -400,7 +224,7 @@ test("what goes wrong on the way leaves the map as it was, and is told in words"
   await openEmpty(page);
   const before = await insertMap(page);
   const smooth = await lights(page);
-  await opener(page).click();
+  await openBox(page);
 
   for (const { name, says, give } of wrong)
     await test.step(name, async () => {
@@ -469,7 +293,7 @@ test("another view is not fetched by itself, and what is kept is in the settings
     { timeout: 90_000 },
   );
   await insertMap(page, [44.5, 42.7]);
-  await page.getByRole("button", { name: "Hent finere høyder …" }).click();
+  await openBox(page);
   await panel(page).getByRole("button", { name: "Hent", exact: true }).click();
   await expect(panel(page)).toContainText("Høydene på dette kartet er hentet fra", {
     timeout: 90_000,
@@ -497,12 +321,12 @@ test("another view is not fetched by itself, and what is kept is in the settings
   await move("second", [46.5, 42.2]);
   expect((await settled(page)).relief!.cell).toBeUndefined();
   await expect(notice(page)).toContainText("det er ikke hentet finere høyder for alt");
-  await expect(page.locator('[data-part="heights-gone"]')).toBeVisible();
+  await expect(page.locator('[data-part="finer-gone"]')).toBeVisible();
   expect(asked).toHaveLength(count);
   // Back where it was, also as a new view, they are here.
   await move("third", [44.5, 42.7]);
   expect((await settled(page)).relief!.cell).toBe(relief!.cell);
-  await expect(page.locator('[data-part="heights-gone"]')).toHaveCount(0);
+  await expect(page.locator('[data-part="finer-gone"]')).toHaveCount(0);
   expect(asked).toHaveLength(count);
 
   // The program's own, and then those that are kept: nobody is asked.
@@ -510,7 +334,8 @@ test("another view is not fetched by itself, and what is kept is in the settings
     .getByRole("button", { name: "Bruk høydene som følger med Galatsa" })
     .click();
   expect((await settled(page)).heightsFrom).toBeNull();
-  await expect(panel(page)).toContainText("Ingenting blir lastet ned");
+  await panel(page).locator('input[name="details"]').uncheck();
+  await expect(panel(page)).toContainText("De er hentet før og ligger på denne maskina");
   await panel(page).getByRole("button", { name: "Bruk dem" }).click();
   expect((await settled(page)).relief!.cell).toBe(relief!.cell);
   expect((await mapData(page)).undoSteps).toBe(undoSteps + 4);
@@ -536,11 +361,6 @@ test("the panel says why there is nothing to fetch", async ({ page }) => {
   const { asked } = await serve(page);
   await openEmpty(page);
   const { id } = await insertMap(page);
-  await opener(page).click();
-  await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).uncheck();
-  await expect(panel(page)).toContainText("neither shaded relief nor height colours");
-  await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).check();
-  await expect(get(page)).toBeVisible();
   const show = (projection: string, center: [number, number], km: number) =>
     withEditor(
       page,
@@ -554,6 +374,13 @@ test("the panel says why there is nothing to fetch", async ({ page }) => {
       },
       [id, projection, center, km] as const,
     );
+  // Too large for details, so there are only the heights.
+  await show("equal-area", [9.7, 61.55], 400);
+  await opener(page).click();
+  await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).uncheck();
+  await expect(panel(page)).toContainText("neither shaded relief nor height colours");
+  await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).check();
+  await expect(get(page)).toBeVisible();
   // The whole world, and a globe.
   await show("world", [11, 0], 35_000);
   await expect(panel(page)).toContainText("less than about 2,000\u00a0km");

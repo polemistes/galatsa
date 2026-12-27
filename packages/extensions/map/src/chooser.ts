@@ -32,7 +32,7 @@ import {
   type FoundMap,
   type NewMapArgs,
 } from "./commands.ts";
-import { readCut } from "./cut.ts";
+import { isSmallArea, readCut } from "./cut.ts";
 import { cutRequest } from "./derive.ts";
 import { keepDraft } from "./drafts.ts";
 import { newViewId, worldLook } from "./fit.ts";
@@ -245,6 +245,11 @@ export class Chooser {
     const model = this.#model;
     if (model === null || model.heightsFrom !== null) return false;
     return coarseTerrain(model, this.#look.width) !== null;
+  }
+
+  /** A map this small can have details that the program does not come with (finer.ts), and has not. */
+  get isWithoutDetails(): boolean {
+    return isSmallArea(this.#look) && (this.#model?.detailsFrom ?? null) === null;
   }
 
   /**
