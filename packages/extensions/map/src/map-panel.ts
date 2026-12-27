@@ -6,6 +6,8 @@
 // the areas that are picked.
 
 import type { ElementId, Json } from "@galatsa/core";
+import type { Label } from "@galatsa/extension-api";
+import type { MessageValues } from "@galatsa/i18n";
 import {
   DEFAULT_PALETTE,
   documentSettings,
@@ -31,6 +33,7 @@ import {
   type SetsOnMap,
 } from "./disputes.ts";
 import { isDisputed, layersOf, shownAs } from "./draw.ts";
+import { creditText, evenScale, isCreditOn, sourcesOf } from "./notes.ts";
 import { ownColours } from "./style.ts";
 import {
   ALL_MARKED,
@@ -42,6 +45,7 @@ import {
 } from "./model.ts";
 import { themeOf } from "./theme.ts";
 import { outdated } from "./update.ts";
+import { mapLabel } from "./view.ts";
 
 /** The maps that are selected, by themselves or as what their frames show; none where anything else is too. */
 export function selectedMaps(ctx: CommandContext): ElementId[] {
@@ -92,6 +96,8 @@ export interface MapPanelState {
   readonly model: MapModel;
   /** The first map's data; null until it is there, and for several maps. */
   readonly cut: MapCut | null;
+  /** Every map's data; null until it is there. */
+  readonly cuts: readonly (MapCut | null)[];
   /** That data is being read; when it has been, or cannot be, the panel is to look again. */
   readonly isReading: boolean;
   readonly names: NamesOn | null;
@@ -204,11 +210,11 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     readMap(services.scene.shown(id) ?? readData(ctx, id), () => {}),
   );
   const model = models[0]!;
-  const read =
-    ids.length > 1 || model.cut === null
-      ? null
-      : services.decoded.get(model.cut.asset, cutDecoder);
-  const cut = read?.state === "ready" ? read.value : null;
+  const reads = models.map(({ cut }) =>
+    cut === null ? null : services.decoded.get(cut.asset, cutDecoder),
+  );
+  const cuts = reads.map((read) => (read?.state === "ready" ? read.value : null));
+  const cut = ids.length > 1 ? null : cuts[0]!;
   const names = cut === null ? null : new NamesOn(cut, services.language.locale());
   const { sets, disputed } =
     cut === null ? { sets: NO_SETS, disputed: [] } : knownOf(cut);
@@ -219,8 +225,9 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     models,
     model,
     cut,
+    cuts,
     outdated: ids.length > 1 ? null : outdated(model, cut),
-    isReading: read?.state === "loading",
+    isReading: reads.some((read) => read?.state === "loading"),
     names,
     sets,
     disputed,
@@ -241,11 +248,14 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
 
 /** A property of a layer over the maps selected: the first's, and whether they differ. */
 export function layerValue(
-  { models }: Pick<MapPanelState, "models">,
+  { models, cuts }: Pick<MapPanelState, "models"> & Partial<Pick<MapPanelState, "cuts">>,
   layer: LayerName,
   property: string,
 ): { readonly value: Json; readonly isMixed: boolean } {
-  const values = models.map((model) => {
+  const values = models.map((model, i) => {
+    // The sources say whether they are named, and not the colour set.
+    if (layer === "credit" && property === "on")
+      return isCreditOn(model, cuts?.[i] ?? { sources: [] });
     const values = layersOf(model, themeOf(model.theme))[layer] as unknown as Record<
       string,
       Json
@@ -256,6 +266,29 @@ export function layerValue(
     value: values[0]!,
     isMixed: values.some((value) => JSON.stringify(value) !== JSON.stringify(values[0])),
   };
+}
+
+/**
+ * What is to be known of a note on the map (notes.ts): the credit a source asks for
+ * where it is turned off; and that no scale is drawn, since the map has none that is
+ * right all over. Null: nothing.
+ */
+export function noteAbout(
+  { model, cut }: Pick<MapPanelState, "model" | "cut">,
+  layer: LayerName,
+): { readonly message: Label; readonly values?: MessageValues } | null {
+  if (cut === null) return null;
+  if (layer === "credit" && !isCreditOn(model, cut)) {
+    const asking = sourcesOf(model, cut).filter(({ required }) => required);
+    if (asking.length === 0) return null;
+    return {
+      message: mapLabel("credit.elsewhere"),
+      values: { credit: creditText(asking) },
+    };
+  }
+  if (layer === "scale" && layersOf(model, themeOf(model.theme)).scale.on)
+    return evenScale(cut) === null ? { message: mapLabel("scale.uneven") } : null;
+  return null;
 }
 
 /** Whether the user has changed something of a layer. */

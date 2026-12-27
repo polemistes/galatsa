@@ -15,6 +15,7 @@
   import {
     layerFields,
     layerRows,
+    rowColour,
     type LayerField,
     type LayerRow,
   } from "./layer-list.ts";
@@ -23,6 +24,7 @@
     hasOwnColours,
     isOwnLayer,
     layerValue,
+    noteAbout,
     panelState,
     type PlacingRow,
   } from "./map-panel.ts";
@@ -578,6 +580,8 @@
             ? layerValue(state, layer, "by").value === "one"
             : !row.toggles || layerValue(state, layer, "on").value === true}
         {@const fields = layerFields(row, isAdvanced)}
+        {@const colour = rowColour(row, isAdvanced)}
+        {@const about = noteAbout(state, layer)}
         {@const quick = fields.filter((field) => field.quick)}
         {@const more = fields.filter((field) => !field.quick)}
         <div class="layer" data-layer={layer}>
@@ -626,8 +630,8 @@
                 ><span class="chevron" class:closed={open !== layer}></span></button
               >
             {/if}
-            {#if row.colour !== undefined && has(row, row.colour)}
-              {@const property = row.colour}
+            {#if colour !== undefined && has(row, colour)}
+              {@const property = colour}
               {@const value = layerValue(state, layer, property)}
               <span class="colour" class:faded={!isUsed}>
                 <Control
@@ -679,6 +683,9 @@
           {/if}
           {#if coarseTerrain(state.model, state.model.view.width) === layer}
             <p class="blurred">{t(mapLabel("terrain.blurred"))}</p>
+          {/if}
+          {#if about !== null}
+            <p class="blurred">{t(about.message, about.values)}</p>
           {/if}
           {#if more.length > 0 && open === layer}
             <div id="{id}-more">

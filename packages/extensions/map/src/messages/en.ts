@@ -83,6 +83,11 @@ export default {
   "layers.dash.dot": "Dotted",
   "layers.rank": "Fewer or more",
   "layers.strength": "Strength",
+  "layers.corner": "Corner",
+  "layers.corner.se": "Bottom right",
+  "layers.corner.sw": "Bottom left",
+  "layers.corner.ne": "Top right",
+  "layers.corner.nw": "Top left",
   "layers.by": "A colour for each country",
   "layer.sea": "Sea",
   "layer.land": "Land",
@@ -101,6 +106,12 @@ export default {
   "layer.disputed": "Disputed borders",
   "layer.coast": "Coast",
   "layer.grid": "Grid",
+  "layer.scale": "Scale",
+  "layer.credit": "Source",
+  "scale.uneven":
+    "The map shows so much of the Earth that its scale is not the same everywhere, so none is drawn.",
+  "credit.elsewhere":
+    "The source asks to be named wherever the map is shown. Put this somewhere else: {credit}",
 
   // Places, and what lies on a map.
   place: "Place",

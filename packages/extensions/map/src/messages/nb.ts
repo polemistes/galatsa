@@ -78,6 +78,11 @@ export default {
   "layers.dash.dot": "Prikket",
   "layers.rank": "Færre eller flere",
   "layers.strength": "Styrke",
+  "layers.corner": "Hjørne",
+  "layers.corner.se": "Nede til høyre",
+  "layers.corner.sw": "Nede til venstre",
+  "layers.corner.ne": "Oppe til høyre",
+  "layers.corner.nw": "Oppe til venstre",
   "layers.by": "Hvert land sin farge",
   "layer.sea": "Hav",
   "layer.land": "Land",
@@ -96,6 +101,12 @@ export default {
   "layer.disputed": "Omstridte grenser",
   "layer.coast": "Kyst",
   "layer.grid": "Gradnett",
+  "layer.scale": "Målestokk",
+  "layer.credit": "Kilde",
+  "scale.uneven":
+    "Kartet viser så mye av jorda at målestokken ikke er den samme overalt. Derfor tegnes den ikke.",
+  "credit.elsewhere":
+    "Kilden ber om å bli nevnt der kartet vises. Ta med dette et annet sted: {credit}",
 
   // Places, and what lies on a map.
   place: "Sted",
