@@ -115,13 +115,10 @@ export function roundStretch(most: number): { kilometres: number; text: string }
   const power = 10 ** Math.floor(Math.log10(most) + 1e-9);
   const times = [5, 2, 1].find((n) => n * power <= most * (1 + 1e-9)) ?? 1;
   const kilometres = times * power;
-  return {
-    kilometres,
-    text:
-      kilometres >= 1
-        ? `${Math.round(kilometres)} km`
-        : `${Number((1000 * kilometres).toPrecision(1))} m`,
-  };
+  // i18n-ignore: the symbols of the units are the same in every language
+  const unit = kilometres >= 1 ? "km" : "m";
+  const count = kilometres >= 1 ? kilometres : 1000 * kilometres;
+  return { kilometres, text: `${Number(count.toPrecision(1))} ${unit}` };
 }
 
 // ---------------------------------------------------------------------------

@@ -83,9 +83,10 @@ const SMALLEST_ROUGH_PX = 4;
 const ROUGH_LEVELS = 2;
 /**
  * How much of what is drawn as one path must be seen for all of it to be drawn, as a
- * path that is kept from frame to frame, and not only what is seen (`#pathOf`).
+ * path that is kept from frame to frame, and not only what is seen (`#pathOf`): a
+ * browser passes over what is outside the picture faster than it is told of the rest.
  */
-const MOST_SEEN = 0.6;
+const MUCH_SEEN = 0.25;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
 /**
@@ -725,11 +726,11 @@ export class CutPainter {
   }
 
   /** Whether so much of a rectangle is seen that all in it can as well be drawn. */
-  #seesMost([x0, y0, x1, y1]: GridBox): boolean {
+  #seesMuch([x0, y0, x1, y1]: GridBox): boolean {
     const [left, top, right, bottom] = this.#view;
     const wide = Math.min(x1, right) - Math.max(x0, left);
     const tall = Math.min(y1, bottom) - Math.max(y0, top);
-    return wide >= 0 && tall >= 0 && wide * tall >= MOST_SEEN * (x1 - x0) * (y1 - y0);
+    return wide >= 0 && tall >= 0 && wide * tall >= MUCH_SEEN * (x1 - x0) * (y1 - y0);
   }
 
   #small({ box }: CutPart, pixels = SMALLEST_PX): boolean {
@@ -738,8 +739,8 @@ export class CutPainter {
   }
 
   /**
-   * One path of some items, made of their parts by `add`; null for none. Where most
-   * of them are seen it is all of them, and the same in every frame until the camera
+   * One path of some items, made of their parts by `add`; null for none. Where much
+   * of them is seen it is all of them, and the same in every frame until the camera
    * is so much nearer that they are drawn with more points: then the renderer keeps it
    * (`DrawContext.keptPath`), and the points are gone through once. `version` says what
    * `add` does with them, beside where the map is and its detail.
@@ -753,7 +754,7 @@ export class CutPainter {
   ): Path | null {
     const all = boxOf(items);
     if (all === null || !this.#sees(all, 0, reach)) return null;
-    if (this.#seesMost(all)) {
+    if (this.#seesMuch(all)) {
       const { k, dx, dy } = this.#at;
       if (!items.some(({ parts }) => parts.some((part) => !this.#small(part, pixels))))
         return null;
