@@ -3,7 +3,7 @@
 - Status: proposed
 - Date: 2026-12-27
 - Code: `packages/extensions/map/src/tiles`: `service.ts` (who is asked, and their address), `grid.ts` (which tiles a view needs), `fetch.ts` (fetching, whatever is in the tiles), `kept.ts` (keeping them), `webp.ts` (the reader of lossless WebP), `heights.ts` (heights from tiles), `credits.ts` (whom a map names); `make/fetched-heights.ts` in the worker, reached through `make/worker.ts` and `make/client.ts`; `areasAt` in `make/world.ts`; in the editing part `fine-heights.ts` (the commands) and `FineHeights.svelte` (the panel), and `heightsFrom` in `derive.ts`; in the viewing part `heightsFrom`, `fetch` and `cell` (`model.ts`), `cellsOf` (`topography.ts`). `packages/map-data`: `src/height-makers.ts` and the notice in `src/editions.ts`. `packages/editor`: `FetchedData` (`kept-data.ts`), `ui/FetchedDataSetting.svelte`. `apps/web/src/about.ts`. `connect-src` in `apps/desktop/src-tauri/tauri.conf.json`.
-- Tests: beside each file in `tiles`; `make/fetched-heights.test.ts`; `apps/web/src/fine-heights-in-editor.test.ts`; "those who have measured heights" in `packages/map-data/src/data.test.ts`; `tests/e2e/map-heights.spec.ts`. No test asks the service for anything: they make tiles of their own (`tiles/test-tiles.ts`).
+- Tests: beside each file in `tiles`; `make/fetched-heights.test.ts`; `apps/web/src/fine-heights-in-editor.test.ts`; "those who have measured heights" in `packages/map-data/src/data.test.ts`; `scripts/lib/desktop-policy.test.ts`; `tests/e2e/map-heights.spec.ts`. No test asks the service for anything: they make tiles of their own (`tiles/test-tiles.ts`).
 
 ## Context
 

@@ -8,11 +8,11 @@
 // itself; and what is kept on the machine is shown in the settings and can be removed.
 //
 // No test asks the real service for anything: each answers itself, with tiles of ridges
-// made up here (packages/extensions/map/src/tiles/test-tiles.ts), and stops the test if a
+// made up here (tiles/test-tiles.ts in the map extension), and stops the test if a
 // request goes anywhere else.
 
+import { join } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { heightTile } from "../../packages/extensions/map/src/tiles/test-tiles.ts";
 import { EMPTY, frames, openEmpty } from "./text-support.ts";
 
 const HOST = "tiles.mapterhorn.com";
@@ -164,12 +164,29 @@ const ridges = (points: readonly number[]): number =>
 const differing = async (page: Page, before: readonly number[]): Promise<number> =>
   (await lights(page)).filter((light, i) => light !== before[i]).length;
 
-/** Ridges some forty pixels of a tile apart, the same in every tile. */
-const RIDGES = Buffer.from(
-  heightTile((x, y) => 900 + 260 * Math.sin((x + y / 2) * ((2 * Math.PI * 12) / 512))),
-);
+/** The maker of tiles for tests, as the development server gives it to the page. */
+const TILES = `/@fs${join(import.meta.dirname, "../../packages/extensions/map/src/tiles/test-tiles.ts")}`;
+
+/** Ridges some forty pixels of a tile apart, the same in every tile. Made in the first page there is. */
+let ridgeTile = Buffer.alloc(0);
+async function makeTile(page: Page): Promise<void> {
+  if (ridgeTile.length > 0) return;
+  const bytes = await page.evaluate(async (path) => {
+    const { heightTile } = (await import(/* @vite-ignore */ path)) as {
+      heightTile(height: (x: number, y: number) => number): Uint8Array;
+    };
+    const wave = (2 * Math.PI * 12) / 512;
+    return [...heightTile((x, y) => 900 + 260 * Math.sin((x + y / 2) * wave))];
+  }, TILES);
+  ridgeTile = Buffer.from(bytes);
+}
 const tile = (route: Route): Promise<void> =>
-  route.fulfill({ status: 200, contentType: "image/webp", headers: CORS, body: RIDGES });
+  route.fulfill({
+    status: 200,
+    contentType: "image/webp",
+    headers: CORS,
+    body: ridgeTile,
+  });
 
 /** Answers for the service, and notes what it is asked for. Anything else that leaves the page is an error. */
 async function serve(
@@ -199,6 +216,7 @@ async function serve(
 
 /** A map of a stretch of mountains, 40 km wide, with the relief of the program's own heights. */
 async function insertMap(page: Page, center: [number, number] = [9.7, 61.55]) {
+  await makeTile(page);
   const isIn = await withEditor(
     page,
     (editor, at) =>
@@ -373,7 +391,7 @@ test("what goes wrong on the way leaves the map as it was, and is told in words"
           status: 200,
           contentType: "image/webp",
           headers: CORS,
-          body: RIDGES.subarray(0, 9_000),
+          body: ridgeTile.subarray(0, 9_000),
         }),
     },
   ];

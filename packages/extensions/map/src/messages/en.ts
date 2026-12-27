@@ -34,7 +34,7 @@ export default {
   "heights.offer":
     "The mountains on this map can be sharper. Galatsa downloads the heights from {name} ({host}), about {size} MB.",
   "heights.sees":
-    "{name} gets to see which area the map shows, and the network address of this machine (IP address). Nothing is fetched before you press “Get”.",
+    "{name} gets to see what part of the world the map shows, and the network address of this machine (IP address). Nothing is fetched before you press “Get”.",
   "heights.privacy": "What {name} keeps",
   "heights.after":
     "The heights become part of the map. Those who see the presentation need neither a network nor {name}. The source is written in a corner of the map.",
