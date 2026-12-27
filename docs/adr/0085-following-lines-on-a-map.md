@@ -59,7 +59,7 @@ The worker reads the lines and puts them together once (`make/lines.ts`): parted
 4. **Ctrl** (Cmd) held puts a point where the pointer is, on nothing, as it does with guides.
 5. Where no line leads from the one to the other (from an island to the mainland), it is a straight line, dashed in brown before the click instead of blue, and the panel says so.
 6. A small panel over the canvas has "Follow the lines on the map", and says what the next click does. It is there for the tools that follow, where a map is seen. Turned off, points go to towns and places only. The choice is remembered for the next time.
-7. **Following is in "Draw a territory" in both modes.** The plan had it in advanced mode only. A territory drawn on a map is mostly beside a border or a coast, and the quick mode would otherwise be where it is hardest. The pen and the front line are in advanced mode as before, the curved arrow in both.
+7. **Following is in "Draw a territory" in both modes.** A territory drawn on a map is mostly beside a border or a coast, and the quick mode would otherwise be where it is hardest. The pen and the front line are in advanced mode as before, the curved arrow in both.
 8. The side that closes a shape does not go back over what is drawn. When a fifth of an island or more has been gone round, it goes on round the rest; elsewhere it is straight, and Tab has the other ways.
 9. Backspace takes back a point with the way to it. A drawing is one undo step.
 
