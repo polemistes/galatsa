@@ -166,6 +166,17 @@ describe("fontsUsed", () => {
     expect(await of("gone")).toEqual([]);
   });
 
+  it("has the letters of a place's name that is too small to be drawn at the size it has", async () => {
+    const data = {
+      text: { $y: "text", delta: [{ insert: "Ås\n" }] },
+      scale: 0.001,
+    };
+    const place = { ...textElement([], "body"), type: "galatsa.map/place", data };
+    expect(await fontsUsed(doc({ a: place as Element }))).toEqual([
+      { family: "Noto Sans", weight: "400", style: "normal", text: "sÅ" },
+    ]);
+  });
+
   it("finds nothing where there is no text, and the samples' text where there is", async () => {
     expect(await fontsUsed(samples()["empty"]!)).toEqual([]);
     const hostile = await fontsUsed(samples()["hostile"]!);

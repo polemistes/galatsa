@@ -273,31 +273,38 @@ export function sideNear(
 const RIM = 0.24;
 const HALO = 0.24;
 
+/** In device pixels: a name smaller than this is not read, and a symbol is a speck; and what is in one is not seen. */
+const SMALLEST = { name: 5, symbol: 1.5, inside: 5 } as const;
+
+/**
+ * The renderer's own word for how much is seen (`DrawContext.detail`) follows the
+ * box, which is the symbol: the name may be many times as large.
+ */
 export function drawPlace(model: PlaceModel, ctx: DrawContext, box: ElementBox): void {
   const symbol = symbolOf(model.symbol);
   const { w, h } = box;
+  const across = Math.min(w, h) * ctx.scale;
   const at = (x: number, y: number): readonly [number, number] => [
     (w / 2) * (1 + x),
     (h / 2) * (1 + y),
   ];
-  const shape = ctx.createPath();
-  symbol.shape(shape, at);
-  if (ctx.detail === "full")
-    ctx.stroke(shape, {
-      color: model.outline,
-      width: RIM * Math.min(w, h),
-      join: "round",
-    });
-  ctx.fill(shape, model.color);
-  if (symbol.inside !== undefined && ctx.detail === "full") {
-    const inside = ctx.createPath();
-    symbol.inside(inside, at);
-    ctx.fill(inside, model.outline);
+  if (across >= SMALLEST.symbol) {
+    const shape = ctx.createPath();
+    symbol.shape(shape, at);
+    const { outline: color } = model;
+    ctx.stroke(shape, { color, width: RIM * Math.min(w, h), join: "round" });
+    ctx.fill(shape, model.color);
+    if (symbol.inside !== undefined && across >= SMALLEST.inside) {
+      const inside = ctx.createPath();
+      symbol.inside(inside, at);
+      ctx.fill(inside, color);
+    }
   }
-  if (model.side === "none" || nameText(model) === "" || ctx.detail === "box") return;
+  const size = model.look.fontSize;
+  if (!isShown(model) || size * ctx.scale < SMALLEST.name) return;
   const { style, box: name } = namePlace(model, box);
   ctx.drawText(ctx.layoutText(model.text, style, name.w), name.x, name.y, {
-    outline: { color: model.outline, width: HALO * style.fontSize },
+    outline: { color: model.outline, width: HALO * size },
   });
 }
 
@@ -345,4 +352,7 @@ export const placeView = defineElementView<PlaceModel>({
     isIn({ x: 0, y: 0, w: box.w, h: box.h }, point, tolerance) ||
     (isShown(model) && isIn(namePlace(model, box).letters, point, tolerance)),
   text: nameText,
+  // Also one too small to be read where it is drawn: an exported page has its letters.
+  texts: (model, box) =>
+    isShown(model) ? [{ content: model.text, style: namePlace(model, box).style }] : [],
 });

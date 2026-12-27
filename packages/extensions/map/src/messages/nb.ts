@@ -126,7 +126,7 @@ export default {
   "symbol.dot": "Prikk",
   "symbol.ring": "Ring",
   "symbol.star": "Stjerne",
-  "place.tool": "Sted på kart",
+  "place.tool": "Sted",
   "place.tool.description": "Klikk på kartet og skriv navnet, eller søk etter en by",
   "place.panel": "Nytt sted",
   "place.search": "Finn en by",

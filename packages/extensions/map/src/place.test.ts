@@ -105,3 +105,44 @@ describe("a place's name", () => {
     expect(nameText(hidden)).toBe("Bergen");
   });
 });
+
+describe("a place's drawing", () => {
+  /** What is drawn at so many pixels to a unit. */
+  const drawn = (data: ElementData, scale: number): string[] => {
+    const calls: string[] = [];
+    const path = new Proxy({}, { get: () => () => {} });
+    const ctx = {
+      scale,
+      // The symbol is small: that says nothing of the name.
+      detail: "box",
+      createPath: () => path,
+      fill: (_: unknown, color: string) => calls.push(`fill ${color}`),
+      stroke: (_: unknown, { color }: { color: string }) => calls.push(`stroke ${color}`),
+      layoutText: () => ({}),
+      drawText: (_: unknown, x: number, _y: number, { outline }: { outline: object }) =>
+        calls.push(`text ${x > 0 ? "right" : "left"} ${JSON.stringify(outline)}`),
+    };
+    placeView.draw(read(data), ctx as never, BOX);
+    return calls;
+  };
+  const data = named("Bergen", { symbol: "ring", color: "#111111", outline: "#eeeeee" });
+
+  it("has the symbol with a line round it, and the name with one", () => {
+    const text = `text right ${JSON.stringify({ color: "#eeeeee", width: 0.24 * 24 })}`;
+    expect(drawn(data, 1)).toEqual([
+      "stroke #eeeeee",
+      "fill #111111",
+      "fill #eeeeee",
+      text,
+    ]);
+    // The name is read when the ring is a dot, and no longer than that.
+    expect(drawn(data, 0.3)).toEqual(["stroke #eeeeee", "fill #111111", text]);
+    expect(drawn(data, 0.2)).toEqual(["stroke #eeeeee", "fill #111111"]);
+    expect(drawn(data, 0.1)).toEqual([]);
+  });
+
+  it("has no name where it is empty or hidden", () => {
+    for (const change of [{ text: { $y: "text", delta: [] } }, { side: "none" }])
+      expect(drawn({ ...data, ...change } as never, 1)).toHaveLength(3);
+  });
+});

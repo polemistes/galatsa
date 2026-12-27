@@ -170,6 +170,8 @@ const WORDS = {
     outside: "Paris ligger utenfor det kartet viser. Endre utsnittet først.",
     done: "Ferdig",
     change: "Endre utsnitt",
+    names: "Velg et navn på kartet",
+    own: "Gjør om til eget sted",
     loosen: "Løsne fra kartet",
     fasten: "Fest til kartet",
     symbol: "Symbol",
@@ -186,6 +188,8 @@ const WORDS = {
     outside: "Paris is outside what the map shows. Change the area first.",
     done: "Done",
     change: "Change the area",
+    names: "Choose a name on the map",
+    own: "Make it a place of its own",
     loosen: "Loosen from the map",
     fasten: "Fasten to the map",
     symbol: "Symbol",
@@ -297,6 +301,28 @@ for (const [language, words] of Object.entries(WORDS))
     await expect.poll(() => steps(page)).toBe(++made);
     expect((await places(page))["Trondheim"]!.pin).toEqual({ off: true });
 
+    // A town of the map, picked in its list of names, becomes a place of its own.
+    await withEditor(
+      page,
+      ({ live, services }, id) => services.selection.set([live.parentOf(id)!]),
+      slag.id,
+    );
+    const names = map.getByRole("combobox", { name: words.names });
+    await names.selectOption({ label: "Oslo" });
+    await map.getByRole("button", { name: words.own }).click();
+    await expect.poll(() => steps(page)).toBe(++made);
+    const oslo = (await places(page))["Oslo"]!;
+    expect(at(oslo)[0]).toBeCloseTo(10.75, 0);
+    expect(at(oslo)[1]).toBeCloseTo(59.9, 0);
+    // There is one Oslo on the map.
+    await withEditor(
+      page,
+      ({ live, services }, id) => services.selection.set([live.parentOf(id)!]),
+      slag.id,
+    );
+    await expect(names.locator("option", { hasText: "Trondheim" })).toHaveCount(0);
+    await expect(names.locator("option", { hasText: "Oslo" })).toHaveCount(0);
+
     // Another area: what is pinned follows, as it is chosen and when it is done.
     const before = await places(page);
     await withEditor(
@@ -313,7 +339,7 @@ for (const [language, words] of Object.entries(WORDS))
     await page.keyboard.press("Enter");
     await expect.poll(() => steps(page)).toBe(++made);
     const after = await places(page);
-    for (const name of ["Bergen", "Slaget"]) {
+    for (const name of ["Bergen", "Slaget", "Oslo"]) {
       expect(after[name]!.pin).toEqual(before[name]!.pin);
       const [was, is] = [before[name]!, after[name]!];
       expect(Math.hypot(is.x - was.x, is.y - was.y)).toBeGreaterThan(20);

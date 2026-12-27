@@ -412,7 +412,8 @@ function putByPin(
       run.length === points.runs[k]!.length &&
       run.every((point, i) => sameDrawn(point, points.runs[k]![i]!, slack)),
   );
-  return isThere ? { place } : item.moved(runs);
+  // One that cannot be drawn so stays where it is, and keeps its pin.
+  return isThere ? { place } : (item.moved(runs) ?? { place });
 }
 
 /** A change of an element that lies on a map, in the space it is in. */
@@ -428,7 +429,8 @@ export interface Followed {
 /**
  * Where all that lies on a map goes when it is put where the pins say it belongs
  * on `plane`: only what is not there. `pinOf` gives the pins; what has none
- * stays where it is in its container. `fitting` gets what the pins fit.
+ * stays where it is in its container. `fitting` gets what the pins fit, but for
+ * lines that are fastened to something, which they may follow further.
  */
 export function followPins(
   state: ElementsThen,
@@ -484,7 +486,8 @@ export function followPins(
     const found = putByPin(item, pin, plane, box, held, shifts);
     if (found === null) return;
     puts.set(item.id, found);
-    fitting?.add(item.id);
+    if (item.points?.fastenedTo?.some((id) => id !== null) !== true)
+      fitting?.add(item.id);
   };
   // Lines last: they follow what they are fastened to.
   const lines: [OnMap, Fastened][] = [];

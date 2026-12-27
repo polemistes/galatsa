@@ -445,12 +445,11 @@ export const writePins: AfterCommand = {
       const looked = new Looked(ctx, now, before, touched, map);
       const isMoved = (id: ElementId): boolean => looked.isMoved(id, byCommand);
       for (const id of toLookAt(ctx, now, looked, touched)) {
+        if (done?.has(id) === true) continue;
         const old = pinOn(now, id);
         if (old?.form === "off") continue;
         const item = onMap(ctx, now, id, frame);
         if (item === null) continue;
-        // A line may have followed what it is fastened to since.
-        if (done?.has(id) === true && item.points?.fastenedTo === undefined) continue;
         // One off the Earth stays there, whatever the map comes to show under it.
         if (old?.form === "away" && looked.isStill(item)) continue;
         const known = old?.form === "away" ? null : old;

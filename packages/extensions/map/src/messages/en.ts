@@ -131,7 +131,7 @@ export default {
   "symbol.dot": "Dot",
   "symbol.ring": "Ring",
   "symbol.star": "Star",
-  "place.tool": "Place on a map",
+  "place.tool": "Place",
   "place.tool.description": "Click the map and type the name, or look up a town",
   "place.panel": "New place",
   "place.search": "Find a town",

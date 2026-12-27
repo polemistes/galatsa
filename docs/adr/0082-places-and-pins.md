@@ -95,7 +95,7 @@ A map in a projection of a later version is left alone, with all on it.
 - `layout`, the stored line breaking, is gone. Each line is held at its start, middle or end, as a map's names are ([0080](0080-names-on-a-map.md)), and laid out wider than it can be, so no line is broken but where the user breaks it, and nothing depends on what a browser measures.
 - `image` and `hold` are for the symbols to come. They are keys like others this version does not know: kept, and not reported.
 
-The name is found with the pointer by the program's own letter widths. The drawing and all exports go through what every text goes through; nothing was added to them.
+The name is found with the pointer by the program's own letter widths. The drawing and all exports go through what every text goes through; nothing was added to them. How much of a place is drawn follows its own sizes and not the renderer's `detail`, which knows only the box: a name can be read long after its symbol has become a dot.
 
 ### Adding places
 
@@ -111,9 +111,16 @@ What lies on the map is drawn where it goes, by the same code as the command use
 
 ## Measured
 
-On one laptop that others used at the same time (load 14 to 24 on 16 processors), 2026-12-27.
+On one laptop that others used at the same time (a load of 14 to 24 on 16 processors), 2026-12-27, the development build, no window; milliseconds, the least / the median / the most.
 
-SEE_BELOW
+| What                                                                     | Chromium        | Firefox      |
+| ------------------------------------------------------------------------ | --------------- | ------------ |
+| The command that changes the view of a map with nothing on it            | 1.2 / 1.7 / 2.7 | 2 / 3 / 5    |
+| … with 300 places on it, all moved, in one undo step                     | 29 / 35 / 42    | 48 / 57 / 98 |
+| One of the 300 moved                                                     | 3.1 / 4.2 / 6.5 | 7 / 8 / 14   |
+| A step of the arrow keys while the view is chosen, with the 300 drawn on | 16 / 20 / 31    | 11 / 13 / 23 |
+
+The goal was less than 100 ms for the 300, beside making the map's data. Most of it is Yjs and the record of who has worked on what, for 300 elements.
 
 ## User behaviour (Claude's choices)
 
