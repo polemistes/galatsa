@@ -18,8 +18,22 @@ import { MAP_EXTENSION, mapLabel } from "./view.ts";
 
 export const FOLLOW_SETTING = `${MAP_EXTENSION}.follow`;
 
-export const isFollowing = (settings: Pick<EditorServices["settings"], "get">): boolean =>
-  settings.get(FOLLOW_SETTING) !== false;
+/**
+ * The choice, as it was last read. The tools that ask for it are another extension's,
+ * which cannot read the settings of this one; it is read when the editor asks whether
+ * the panel is to be shown, which it does as soon as a tool is picked.
+ */
+let isOn = true;
+
+export const isFollowing = (): boolean => isOn;
+
+function choose(settings: EditorServices["settings"], on?: boolean): void {
+  if (on !== undefined) settings.set(FOLLOW_SETTING, on);
+  const is = settings.get(FOLLOW_SETTING) !== false;
+  if (is === isOn) return;
+  isOn = is;
+  tell();
+}
 
 /** The tools that draw point by point, and so can go along a line. */
 const TOOLS: readonly string[] = [
@@ -34,7 +48,8 @@ export function canFollow({
   extensions,
   services,
 }: Pick<CommandContext, "doc" | "extensions" | "services">): boolean {
-  const { tools, scene, selection } = services;
+  const { tools, scene, selection, settings } = services;
+  choose(settings);
   const tool = tools.current();
   if (tool === null || !TOOLS.includes(tool)) return false;
   return (
@@ -52,11 +67,9 @@ export const followLines = defineCommand<unknown, boolean>({
   search: true,
   undoable: false,
   visible: canFollow,
-  active: ({ services }) => isFollowing(services.settings),
+  active: isFollowing,
   execute({ services: { settings } }) {
-    const isOn = !isFollowing(settings);
-    settings.set(FOLLOW_SETTING, isOn);
-    for (const listener of listeners) listener();
+    choose(settings, !isOn);
     return isOn;
   },
 });
@@ -69,13 +82,16 @@ export type Following = "ready" | "reading" | "failed" | "along" | "straight";
 
 let now: Following = "ready";
 const listeners = new Set<() => void>();
+const tell = (): void => {
+  for (const listener of listeners) listener();
+};
 
 export const following = (): Following => now;
 
 export function noteFollowing(is: Following): void {
   if (is === now) return;
   now = is;
-  for (const listener of listeners) listener();
+  tell();
 }
 
 export function onFollowing(listener: () => void): () => void {

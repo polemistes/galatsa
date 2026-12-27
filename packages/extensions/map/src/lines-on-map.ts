@@ -209,8 +209,7 @@ export class LinesOfMap implements LinesOn {
     const { net } = this.#read;
     const place = this.#plane.toGeo(at);
     const lens = place === null ? null : this.#lensAt(place, at, reach);
-    const isWanted = isFollowing(this.#use.ctx.services.settings);
-    if (isWanted && net !== null && place !== null && lens !== null) {
+    if (isFollowing() && net !== null && place !== null && lens !== null) {
       const { width } = this.#model.view;
       const off = width > FINEST_WIDTH ? (COARSER / width) * this.#box.w : 0;
       for (const spot of net.near(place, lens, Math.max(reach, off)).slice(0, MOST)) {

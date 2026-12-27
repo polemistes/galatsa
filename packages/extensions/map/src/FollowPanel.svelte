@@ -14,10 +14,7 @@
   let { context, i18n, focusCanvas }: ViewPanelProps = $props();
 
   const t = $derived(translator(i18n));
-  const read = () => ({
-    is: following(),
-    isOn: isFollowing(context.services.settings),
-  });
+  const read = () => ({ is: following(), isOn: isFollowing() });
   let now = $state.raw(read());
   onMount(() => onFollowing(() => (now = read())));
 

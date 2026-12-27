@@ -12,8 +12,8 @@ import type { LineSpot, LinesUse } from "@galatsa/extension-api/editing";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { GRID, readCut } from "./cut.ts";
-import { FOLLOW_SETTING, following } from "./following.ts";
-import { forgetLines, LinesOfMap } from "./lines-on-map.ts";
+import { following } from "./following.ts";
+import { LinesOfMap } from "./lines-on-map.ts";
 import { makeCut } from "./make/cut.ts";
 import { makeLines } from "./make/lines.ts";
 import { nearest, type Side } from "./make/test-sides.ts";
@@ -24,7 +24,8 @@ import { equip, type Maker } from "./workshop.ts";
 
 vi.setConfig({ testTimeout: 120_000 });
 const source = new WorldSource(async (file) => new Uint8Array(await readFile(file)));
-equip({ maker: { lines: (request) => makeLines(request, source) } as unknown as Maker });
+const maker: Pick<Maker, "lines"> = { lines: (request) => makeLines(request, source) };
+equip({ maker: maker as Maker });
 afterAll(() => equip({ maker: null }));
 
 const [W, H] = [1920, 1080];
@@ -43,10 +44,8 @@ const viewOf = (part: Partial<MapView>): MapView => ({
   ...part,
 });
 
-const settings = new Map<string, unknown>();
 const notices: string[] = [];
 beforeEach(() => {
-  settings.clear();
   notices.length = 0;
 });
 
@@ -63,7 +62,6 @@ async function linesOf(view: MapView, data: Record<string, unknown> = {}) {
       doc,
       extensions: { elementType: () => undefined },
       services: {
-        settings: { get: (key: string) => settings.get(key) },
         decoded: { get: () => ({ state: "loading" }) },
         language: { t: (key: string) => key },
         notices: { show: (message: string) => notices.push(message) },
