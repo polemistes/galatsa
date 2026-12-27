@@ -372,9 +372,10 @@ function withReferences(doc: Y.Doc): ElementId[] {
  * command moved `moved` (`AfterCommand`):
  * - an end whose element (or a container it is in) moved goes to its
  *   fastening point again;
- * - a line that moved (or a container it is in) while what an end is
- *   fastened to did not, lets go of it where the end no longer stands on it
- *   (the user moved the line, or that end);
+ * - a line the command itself moved (`byCommand`; or a container it is in) while
+ *   what an end is fastened to did not, lets go of it where the end no longer
+ *   stands on it (the user moved the line, or that end); one that only what
+ *   comes after commands moved, with the map it is on, is put back on it;
  * - an end fastened to something gone stays where it is, still fastened, so
  *   that undo of the delete fastens it again;
  * - a line the user may not change (locked, hidden) is left as it is.
@@ -383,6 +384,7 @@ export function settleEnds(
   ctx: CommandContext,
   table: KindTable,
   moved: ReadonlySet<ElementId>,
+  byCommand: ReadonlySet<ElementId> = moved,
 ): void {
   const r = new Resolver(yLookup(ctx.doc));
   for (const id of withReferences(ctx.doc)) {
@@ -401,7 +403,7 @@ export function settleEnds(
     if (!capabilitiesOf(ctx, id).editContent) continue;
     const now = endsNow(line.kind, line.model, line.box);
     let resolved = resolveEnds(now, fast, boxes);
-    if (lineMoved) {
+    if (lineMoved && touched(r, id, byCommand)) {
       // An end the user moved off what it is fastened to lets go of it.
       const letGo = ([0, 1] as const).map((e) => {
         const f = fast[e];

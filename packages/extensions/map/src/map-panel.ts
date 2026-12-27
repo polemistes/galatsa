@@ -17,7 +17,7 @@ import {
   readData,
   type CommandContext,
 } from "@galatsa/extension-api/editing";
-import { MAP_COMMANDS, mapOf } from "./commands.ts";
+import { MAP_COMMANDS, PLACE_TOOL, mapOf } from "./commands.ts";
 import { cutDecoder, type CutItem, type MapCut } from "./cut.ts";
 import {
   NO_SETS,
@@ -309,6 +309,16 @@ export class MapPanelActions {
   /** The map gets the data there is now. */
   updateData(ids: readonly ElementId[]): void {
     this.#run(MAP_COMMANDS.updateData, { ids });
+  }
+
+  /** The tool that puts places on the map. */
+  addPlaces(): void {
+    this.#context().services.tools.pick(PLACE_TOOL);
+  }
+
+  /** Towns of the map as places of their own. */
+  ownPlaces(id: ElementId, parts: readonly string[]): boolean {
+    return this.#run(MAP_COMMANDS.ownPlaces, { id, parts });
   }
 
   pickAreas(ids: readonly ElementId[]): void {

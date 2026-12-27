@@ -3,7 +3,7 @@
 // The command registry: undo steps, nesting, failures, history, gestures,
 // modes and shortcuts.
 
-import { FRAME_TYPE, purgeSnapshot, type ElementId } from "@galatsa/core";
+import { FRAME_TYPE, purgeSnapshot, type ElementId, type Resolver } from "@galatsa/core";
 import {
   addElement,
   createUndoManager,
@@ -706,6 +706,84 @@ describe("work that ends every command (afterCommands)", () => {
     host.commands.execute("a/move", t.env(), 5);
     expect(seen).toEqual([[], [], [t.frames[0]]]);
     expect(content).toEqual([[t.frames[0]], [t.frames[1]], []]);
+  });
+
+  it("runs in stages, each told what those before it did, and what was before the command", () => {
+    const t = makeDoc("advanced", 2);
+    const [first, second] = t.frames as [ElementId, ElementId];
+    const told: Record<string, unknown> = {};
+    const x = (r: Resolver, id: ElementId) => r.localPosition(id).x;
+    const host = new EditorHost();
+    host.load([
+      {
+        view: { id: "a", version: "1.0.0", api: EXTENSION_API_VERSION },
+        contributes: {
+          commands: [
+            defineCommand<undefined, ElementId>({
+              name: "do",
+              label: "common:a",
+              execute(ctx) {
+                moveElement(ctx.doc, first, 5, 0);
+                moveElement(ctx.doc, first, 7, 0);
+                setData(ctx.doc, second, "fill", "#ffffff");
+                setData(ctx.doc, second, "made", 1);
+                setExt(ctx.doc, second, "a.mark", "new");
+                return addElement(ctx.doc, {
+                  id: "made",
+                  type: FRAME_TYPE,
+                  x: 1,
+                  y: 1,
+                  size: { w: 1, h: 1 },
+                });
+              },
+            }),
+          ],
+          afterCommands: [
+            {
+              name: "notes",
+              stage: "last",
+              run(_ctx, moved, edited) {
+                told["last"] = [[...moved].sort(), [...edited].sort()];
+              },
+            },
+            {
+              name: "follows",
+              run(_ctx, moved, _edited, command) {
+                told["between"] = [[...moved].sort(), [...command.moved].sort()];
+              },
+            },
+            {
+              name: "decides",
+              stage: "first",
+              run(ctx, moved, _edited, { before }) {
+                told["first"] = [...moved].sort();
+                moveElement(ctx.doc, second, 50, 0);
+                const { resolver } = before;
+                told["before"] = [x(resolver, first), x(resolver, second)];
+                told["made"] = [resolver.get("made"), [...resolver.ids()].sort()];
+                told["data"] = before.data(second);
+                told["ext"] = [before.ext(second, "a.mark"), before.ext(second, "b")];
+              },
+            },
+          ],
+        },
+      },
+    ]);
+    setData(t.doc, second, "fill", "#000000");
+    setExt(t.doc, second, "a.mark", "old");
+    expect(host.commands.execute("a/do", t.env()).ok).toBe(true);
+    expect(told).toEqual({
+      first: [first, "made"].sort(),
+      between: [[first, second, "made"].sort(), [first, "made"].sort()],
+      last: [[first, second, "made"].sort(), [second]],
+      before: [0, 1],
+      made: [undefined, [first, second].sort()],
+      data: { fill: "#000000" },
+      ext: ["old", null],
+    });
+    // All of it is one step.
+    t.undo.undo();
+    expect([t.x(0), t.x(1)]).toEqual([0, 1]);
   });
 
   it("when it throws, the command is done without it, with a message", () => {

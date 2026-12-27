@@ -34,6 +34,7 @@ import {
   toolOptions,
   type DrawingTool,
 } from "./options.ts";
+import { strokePoints } from "./points.ts";
 import { drawingTool, eraserTool, type InsertStrokeArgs } from "./tools.ts";
 import {
   FREEHAND_EXTENSION,
@@ -275,6 +276,7 @@ const FIELDS: readonly FieldDefinition<StrokeModel>[] = [
 ];
 
 export const strokeEditing = defineElementEditing(strokeView, {
+  points: strokePoints,
   properties: FIELDS,
 });
 

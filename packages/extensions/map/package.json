@@ -45,6 +45,7 @@
     "@galatsa/extension-api": "workspace:*",
     "@galatsa/extension-basics": "workspace:*",
     "@galatsa/extension-select": "workspace:*",
+    "@galatsa/extension-text": "workspace:*",
     "@galatsa/i18n": "workspace:*",
     "@galatsa/map-data": "workspace:*",
     "d3-geo": "3.1.2",

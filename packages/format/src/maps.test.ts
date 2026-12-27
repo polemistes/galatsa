@@ -8,7 +8,15 @@
 
 import type { AssetId } from "@galatsa/core";
 import { buildSampleDocument } from "@galatsa/core/testing";
-import { addAsset, addElement, dataMap, edit, toSnapshot } from "@galatsa/core/ydoc";
+import {
+  addAsset,
+  addElement,
+  dataMap,
+  deleteElements,
+  edit,
+  setExt,
+  toSnapshot,
+} from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { readGalatsaFile, writeGalatsaFile as writeFile } from "./file.ts";
@@ -120,5 +128,73 @@ describe("maps", () => {
         for (const part of readZip(later).values())
           expect(fromUtf8(part)).not.toContain("Hemmelig");
     }
+  });
+
+  it("have places, and what lies on them has its place on Earth, and none of what was taken away", async () => {
+    const doc = buildSampleDocument(new Y.Doc(), 4);
+    const text = (name: string) => ({ $y: "text", delta: [{ insert: `${name}\n` }] });
+    const PIN = "galatsa.map.pin";
+    const place = (id: string, name: string, at: [number, number]) =>
+      addElement(doc, {
+        id,
+        type: "galatsa.map/place",
+        x: 10,
+        y: 20,
+        size: { w: 18, h: 18 },
+        ext: { [PIN]: { at } },
+        data: {
+          symbol: "star",
+          color: "#b91c1c",
+          textColor: "#112233",
+          outline: "#ffffff",
+          side: "nw",
+          move: [0.5, -1],
+          text: text(name),
+          style: "body",
+          scale: 0.75,
+        } as never,
+      });
+    place("hill", "Slaget ved elva", [44.123456789, 41.5]);
+    place("camp", "Hemmelig leir", [12.3456789, 9.87654321]);
+    const shape = (id: string, pin: object) =>
+      addElement(doc, {
+        id,
+        type: "galatsa.shape/shape",
+        x: 0,
+        y: 0,
+        size: { w: 10, h: 10 },
+        ext: { [PIN]: pin as never },
+        data: { kind: "rect" },
+      });
+    const runs = [
+      [
+        [1, 2],
+        [3, 4, null, null, 5, 6],
+      ],
+    ];
+    const ends = [
+      [77.7, 7],
+      [8, 9],
+    ];
+    shape("area", { runs });
+    shape("line", { ends });
+    shape("title", { off: true });
+    const saved = writeFile(doc, () => undefined).bytes;
+    const read = await readGalatsaFile(saved);
+    expect(read.snapshot).toEqual(toSnapshot(doc));
+    expect(read.snapshot.elements["area"]!.ext).toEqual({ [PIN]: { runs } });
+    const again = readZip(writeFile(read.doc, () => undefined).bytes);
+    expect(again.get("ydoc.bin")).toEqual(readZip(saved).get("ydoc.bin"));
+
+    deleteElements(doc, ["camp"]);
+    setExt(doc, "line", PIN, { off: true });
+    const shared = writeFile(doc, () => undefined, { forSharing: true }).bytes;
+    const { elements } = (await readGalatsaFile(shared)).snapshot;
+    expect(elements["hill"]!.ext).toEqual({ [PIN]: { at: [44.123456789, 41.5] } });
+    expect(elements["line"]!.ext).toEqual({ [PIN]: { off: true } });
+    // Neither its name nor where it was, nor where the line was before.
+    for (const part of readZip(shared).values())
+      for (const gone of ["Hemmelig", "12.3456789", "77.7"])
+        expect(fromUtf8(part)).not.toContain(gone);
   });
 });

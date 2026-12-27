@@ -5,7 +5,7 @@
 // docs/adr/0001-document-model-and-file-format.md.
 
 import { compareOrdered } from "./order.ts";
-import { Resolver, isBackgroundEnvelope, type Point } from "./resolve.ts";
+import { Resolver, clipsContent, isBackgroundEnvelope, type Point } from "./resolve.ts";
 import { rotatedBounds, unionRect } from "./geometry.ts";
 import { revisionDigest } from "./digest.ts";
 import {
@@ -168,7 +168,8 @@ function goneMembersBox(
 /**
  * The upright box around all the content the user sees on the canvas, in
  * root space: every element with a size that is not gone (a frame with what
- * is inside it). Null for an empty canvas.
+ * is inside it, as far as the frame does not cut it off). Null for an empty
+ * canvas.
  */
 export function contentBounds(resolver: Resolver): Rect | null {
   // A Resolver resolves one state of the document, so what it gives is kept
@@ -183,11 +184,28 @@ export function contentBounds(resolver: Resolver): Rect | null {
 
 const contentCache = new WeakMap<Resolver, Rect | null>();
 
+/** What is left of a rectangle inside another; null for nothing. */
+function cutOff(rect: Rect, clip: Rect | null): Rect | null {
+  if (clip === null) return rect;
+  const x = Math.max(rect.x, clip.x);
+  const y = Math.max(rect.y, clip.y);
+  const w = Math.min(rect.x + rect.w, clip.x + clip.w) - x;
+  const h = Math.min(rect.y + rect.h, clip.y + clip.h) - y;
+  return w >= 0 && h >= 0 ? { x, y, w, h } : null;
+}
+
 function workOutContentBounds(resolver: Resolver): Rect | null {
   let out: Rect | null = null;
   // Down the effective tree from the root, each container's origin added up
   // once on the way, rather than every element's position worked out alone.
-  const visit = (parent: ElementId | null, ox: number, oy: number): void => {
+  // `clip`: what the frames on the way leave to be seen (docs/adr/0082: what lies
+  // on a map may be far outside what the map shows).
+  const visit = (
+    parent: ElementId | null,
+    ox: number,
+    oy: number,
+    clip: Rect | null,
+  ): void => {
     for (const id of resolver.children(parent)) {
       const element = resolver.get(id);
       if (!element) continue;
@@ -207,16 +225,22 @@ function workOutContentBounds(resolver: Resolver): Rect | null {
         element.size &&
         !isBackgroundEnvelope(element)
       ) {
-        const box = rotatedBounds(
-          { x, y, w: element.size.w, h: element.size.h },
-          element.rot ?? 0,
+        const box = cutOff(
+          rotatedBounds({ x, y, w: element.size.w, h: element.size.h }, element.rot ?? 0),
+          clip,
         );
-        out = out === null ? box : unionRect(out, box);
+        if (box !== null) out = out === null ? box : unionRect(out, box);
       }
-      if (container) visit(id, x, y);
+      if (!container) continue;
+      const own =
+        !gone && element.size !== undefined && clipsContent(element)
+          ? cutOff({ x, y, w: element.size.w, h: element.size.h }, clip)
+          : clip;
+      // Nothing in a frame that is itself cut off is seen.
+      if (own !== null || clip === null) visit(id, x, y, own);
     }
   };
-  visit(null, 0, 0);
+  visit(null, 0, 0, null);
   return out;
 }
 

@@ -46,6 +46,7 @@ import { SHAPE_KINDS } from "./kinds/index.ts";
 import { NODES_KEY } from "./kinds/path.ts";
 import { nodesToLocal, type NodeBox, type PathNodes } from "./nodes.ts";
 import { penTool, PEN_TOOL_NAME, pointByPointTool } from "./pen-tool.ts";
+import { shapePoints } from "./points.ts";
 import { pointTool, POINT_TOOL_NAME } from "./point-tool.ts";
 import {
   allowsParam,
@@ -531,6 +532,7 @@ export function createShapeExtension(
   const editing = defineElementEditing(parts.view, {
     properties: shapeFields(table),
     references: fastenedIds,
+    points: shapePoints(table),
     handles: endHandles(table, { moveEnd: SHAPE_MOVE_END, bend: SHAPE_BEND }),
     ...(free
       ? {
@@ -972,7 +974,8 @@ export function createShapeExtension(
       afterCommands: [
         {
           name: "fastened-ends",
-          run: (ctx, moved) => settleEnds(ctx, table, moved),
+          run: (ctx, moved, _edited, command) =>
+            settleEnds(ctx, table, moved, command.moved),
         },
       ],
       tools: [

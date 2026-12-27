@@ -19,7 +19,8 @@
 //   editing.
 // - A text box left empty is removed: taken back as if never made when it
 //   was made by the press that started editing and nothing was typed, else
-//   deleted. Text reached through a path (a table's cell) is never removed.
+//   deleted. Text reached through a path (a table's cell) is never removed, nor
+//   an element that is something without its text (`optional`).
 // - Since 1.26, an element may have more than one text (`part`): Tab and the
 //   arrow keys at the edge of the text go to another, as the type says
 //   (`textMove`), after a command where it asks for one (a new row).
@@ -872,8 +873,10 @@ export class TextEditController {
     this.#stop(active);
     if (this.#host.scene.element(active.id) === undefined) return;
     if (this.#host.live.isGone(active.id)) return;
-    // Text in a part (a table's cell) is never removed: the element is more than it.
-    if (active.target.path !== undefined || !isEmptyText(active.ytext)) {
+    // Text in a part (a table's cell) is never removed: the element is more than
+    // it, as one is that says so (a place on a map).
+    const { path, optional } = active.target;
+    if (path !== undefined || optional === true || !isEmptyText(active.ytext)) {
       this.#host.ended?.(active.id);
       return;
     }

@@ -10,6 +10,7 @@
   import { onMount } from "svelte";
   import { chooserOf, onChooser } from "./chooser.ts";
   import { coarserText } from "./coarser.ts";
+  import SearchField from "./SearchField.svelte";
   import { onTyped } from "./tools.ts";
   import {
     PROJECTION_CHOICES,
@@ -17,6 +18,7 @@
     QUICK_KEYS,
     placeText,
     translator,
+    type Found,
     type ViewPanelProps,
   } from "./view-panel.ts";
   import { mapLabel } from "./view.ts";
@@ -35,7 +37,7 @@
     (key) => i18n.t(key),
     () => version++,
   );
-  let field: HTMLInputElement | undefined = $state();
+  let field: SearchField<Found> | undefined = $state();
   /** What was chosen here made the map, or moved it: the keys are then the canvas's. */
   let choseHere = false;
 
@@ -54,13 +56,6 @@
     };
   });
   const advanced = $derived(context.mode === "advanced");
-  const isListed = $derived(now.search.isOpen && now.search.places.length > 0);
-
-  /** Whether the list of places has more room over the field than under it. */
-  function isLow(): boolean {
-    const box = field?.getBoundingClientRect();
-    return box !== undefined && box.top > window.innerHeight - box.bottom;
-  }
 
   /** A finger would get the keyboard of the screen over the map. */
   function hasKeyboard(): boolean {
@@ -94,7 +89,7 @@
     };
   });
 
-  function choose(place: Parameters<PlaceSearch["choose"]>[0]): void {
+  function choose(place: Found): void {
     choseHere = true;
     void search.choose(place).then(focusCanvas);
   }
@@ -109,7 +104,7 @@
     if (event.key === "Escape") {
       event.preventDefault();
       cancel();
-    } else if (event.target !== field) return;
+    } else if (!field?.has(event.target)) return;
     else if (event.key === "Enter") {
       event.preventDefault();
       void search.enter().then((isDone) => {
@@ -153,51 +148,17 @@
   {onmousedown}
 >
   <div class="row">
-    <div class="search">
-      <input
-        bind:this={field}
-        type="text"
-        role="combobox"
-        aria-label={t(mapLabel("panel.search"))}
-        aria-expanded={isListed}
-        aria-controls="{id}-list"
-        aria-autocomplete="list"
-        aria-activedescendant={isListed ? `${id}-${now.search.active}` : undefined}
-        autocomplete="off"
-        spellcheck="false"
-        placeholder={t(mapLabel("panel.placeholder"))}
-        value={now.search.text}
-        oninput={(event) => search.write(event.currentTarget.value)}
-      />
-      {#if now.search.isOpen}
-        <ul
-          id="{id}-list"
-          class:up={isLow()}
-          role="listbox"
-          aria-label={t(mapLabel("panel.search"))}
-        >
-          {#each now.search.places as place, i (place.id)}
-            <!-- The keys are the field's: it has the focus all the time. -->
-            <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <li
-              id="{id}-{i}"
-              role="option"
-              aria-selected={i === now.search.active}
-              onpointerdown={(event) => event.preventDefault()}
-              onclick={() => choose(place)}
-            >
-              <span class="name">{place.name}</span>
-              <span class="kind">{placeText(t, place)}</span>
-            </li>
-          {/each}
-          {#if now.search.isMissing}
-            <li class="none" role="option" aria-selected="false" aria-disabled="true">
-              {t(mapLabel("panel.none"), { text: now.search.text.trim() })}
-            </li>
-          {/if}
-        </ul>
-      {/if}
-    </div>
+    <SearchField
+      bind:this={field}
+      state={now.search}
+      label={t(mapLabel("panel.search"))}
+      placeholder={t(mapLabel("panel.placeholder"))}
+      about={(place) => placeText(t, place)}
+      none={(text) => t(mapLabel("panel.none"), { text })}
+      found={(count) => t(mapLabel("panel.found"), { count })}
+      onwrite={(text) => search.write(text)}
+      onchoose={choose}
+    />
     {#if !now.isNew}
       <button
         type="button"
@@ -297,11 +258,6 @@
   {#if now.isTerrainCoarse}
     <p class="hint">{t(mapLabel("terrain.blurred"))}</p>
   {/if}
-  <div class="told" aria-live="polite">
-    {#if isListed}
-      {t(mapLabel("panel.found"), { count: now.search.places.length })}
-    {/if}
-  </div>
 </section>
 
 <style>
@@ -330,73 +286,6 @@
     gap: 6px;
     align-items: center;
     justify-content: flex-end;
-  }
-  /* On a narrow canvas the field has a line of its own. */
-  .search {
-    position: relative;
-    flex: 1 1 13rem;
-    min-width: 0;
-  }
-  input[type="text"] {
-    box-sizing: border-box;
-    width: 100%;
-    font: inherit;
-    font-size: 15px;
-    padding: 6px 10px;
-    border: 1px solid #94a3b8;
-    border-radius: 6px;
-    color: #1e293b;
-    background: #fff;
-  }
-  ul {
-    position: absolute;
-    z-index: 1;
-    top: calc(100% + 4px);
-    left: 0;
-    right: 0;
-    min-width: 15rem;
-    margin: 0;
-    padding: 4px;
-    list-style: none;
-    background: #fff;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
-    max-height: 60vh;
-    overflow: auto;
-  }
-  /* Too far down for the list to go under the field. */
-  ul.up {
-    top: auto;
-    bottom: calc(100% + 4px);
-  }
-  ul:empty {
-    display: none;
-  }
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 8px;
-    align-items: baseline;
-    justify-content: space-between;
-    padding: 6px 8px;
-    border-radius: 4px;
-    cursor: pointer;
-  }
-  li[aria-selected="true"] {
-    background: #dbeafe;
-  }
-  li:hover {
-    background: #eff6ff;
-  }
-  li.none {
-    background: none;
-    cursor: default;
-    color: #475569;
-  }
-  .kind {
-    color: #475569;
-    font-size: 12px;
   }
   button,
   select {
@@ -480,13 +369,5 @@
   }
   .hint.failed {
     color: #b91c1c;
-  }
-  .told {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 </style>

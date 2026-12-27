@@ -71,6 +71,12 @@ export interface TextEditTarget {
    * anywhere in the box is a press in the text, and does not end the editing.
    */
   readonly fill?: boolean;
+  /**
+   * Since 2.8. The element is something without this text too (a place on a map
+   * is a symbol, docs/adr/0082): it stays when the text is left empty, where a
+   * text box is removed.
+   */
+  readonly optional?: boolean;
 }
 
 /**
@@ -208,6 +214,14 @@ export interface ElementTypeEditing<M> {
    * the countries of a map. For what fills a frame, when the frame is.
    */
   readonly picking?: PartPicking<M>;
+
+  /**
+   * Since 2.8. For a type whose elements are drawn through points that each have
+   * a place of their own: the two ends of a line, the points of a free shape
+   * (docs/adr/0082). What lies on a map follows the world point by point where
+   * its type says so, and as one thing where it does not.
+   */
+  readonly points?: ElementPoints<M>;
 
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
@@ -376,6 +390,51 @@ export interface PartMoving<M> {
     by: readonly [dx: number, dy: number],
     decoded: DecodedService,
   ): ElementData | null;
+}
+
+/** Since 2.8. An element's box in some space: top-left corner of the unturned box, size, rotation. */
+export interface PlacedElement extends Rect {
+  readonly rot: number;
+}
+
+/** Since 2.8. A point an element is drawn through, with the handles of the curves into and out of it. */
+export interface DrawnPoint extends Point {
+  readonly in?: Point;
+  readonly out?: Point;
+}
+
+/** Since 2.8. The points an element is drawn through (`ElementTypeEditing.points`). */
+export interface DrawnPoints {
+  /**
+   * "ends": two points, one run, and what is between them is the type's own.
+   * "runs": every point the element has.
+   */
+  readonly form: "ends" | "runs";
+  readonly runs: readonly (readonly DrawnPoint[])[];
+  /**
+   * What the first point of the first run and the last of the last are fastened
+   * to, and so follow (docs/adr/0063); null where they are free.
+   */
+  readonly fastenedTo?: readonly [first: ElementId | null, last: ElementId | null];
+}
+
+/** Since 2.8. How the points of an element are read and moved. */
+export interface ElementPoints<M> {
+  /**
+   * The points, in the space `place` is in. Null: this element is moved as one
+   * thing, as one is whose `data` has points a later version wrote that would be
+   * lost if they were written again.
+   */
+  at(model: M, place: PlacedElement, data: ElementData): DrawnPoints | null;
+  /**
+   * The element with its points elsewhere, in the same space: as many as `at`
+   * gave, in the same order. Null where it cannot be drawn so.
+   */
+  moveTo(
+    model: M,
+    place: PlacedElement,
+    runs: DrawnPoints["runs"],
+  ): { readonly place: PlacedElement; readonly data: ElementData } | null;
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;

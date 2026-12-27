@@ -26,15 +26,27 @@ import {
   type EditExtension,
   type PanelContent,
 } from "@galatsa/extension-api/editing";
+import { TEXT_EXTENSION } from "@galatsa/extension-text/view";
 import { areasTool } from "./areas-tool.ts";
-import { MAP_COMMANDS, NEW_MAP_TOOL, VIEW_TOOL, mapCommands } from "./commands.ts";
+import {
+  MAP_COMMANDS,
+  NEW_MAP_TOOL,
+  PLACE_TOOL,
+  VIEW_TOOL,
+  mapCommands,
+} from "./commands.ts";
 import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
 import { viewFilling } from "./fit.ts";
+import { keepPinned, writePins } from "./follow.ts";
 import MapPanel from "./MapPanel.svelte";
 import { selectedMaps } from "./map-panel.ts";
 import { nameCommands } from "./name-commands.ts";
 import { mapPicking } from "./name-parts.ts";
 import { MAP_TYPE } from "./model.ts";
+import { pinCommands } from "./pin-commands.ts";
+import { placeCommands, placeEditing } from "./place-commands.ts";
+import { placeTool } from "./place-tool.ts";
+import PlacePanel from "./PlacePanel.svelte";
 import { styleCommands } from "./style.ts";
 import { updateCommands } from "./update.ts";
 import { dropHiddenTerrain } from "./terrain.ts";
@@ -48,6 +60,7 @@ export {
   AREAS_TOOL,
   MAP_COMMANDS,
   NEW_MAP_TOOL,
+  PLACE_TOOL,
   VIEW_TOOL,
   mapOf,
   type InsertMapArgs,
@@ -66,6 +79,8 @@ export { cutLanguages } from "./derive.ts";
 export { mapDataIsInstalled } from "./coarser.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
+export { PIN_SLOT } from "./pin.ts";
+export type { AddPlaceArgs, InsertPlaceArgs, PutNameArgs } from "./place-commands.ts";
 
 export const mapEditing = defineElementEditing(mapView, {
   assetLabel: (model, asset) =>
@@ -96,6 +111,8 @@ export const mapEditing = defineElementEditing(mapView, {
  */
 const keepFilled: AfterCommand = {
   name: "keep-filled",
+  // What lies on the map follows it (follow.ts), and lines what they are fastened to.
+  stage: "first",
   run(ctx, moved, edited) {
     const r = new Resolver(yLookup(ctx.doc));
     const maps = new Set<ElementId>();
@@ -127,11 +144,20 @@ const svelte = (view: unknown): PanelContent =>
 
 export const mapExtension: EditExtension = defineEditExtension({
   view: mapViewExtension,
+  // Bold and italic are the text extension's words.
+  dependencies: [{ id: TEXT_EXTENSION }],
   contributes: {
-    elementTypes: [mapEditing],
-    commands: [...mapCommands, ...styleCommands, ...nameCommands, ...updateCommands],
-    afterCommands: [keepFilled, dropHiddenTerrain],
-    tools: [newMapTool, viewTool, areasTool],
+    elementTypes: [mapEditing, placeEditing],
+    commands: [
+      ...mapCommands,
+      ...styleCommands,
+      ...nameCommands,
+      ...updateCommands,
+      ...placeCommands,
+      ...pinCommands,
+    ],
+    afterCommands: [keepFilled, keepPinned, dropHiddenTerrain, writePins],
+    tools: [newMapTool, placeTool, viewTool, areasTool],
     panels: [
       {
         name: "map",
@@ -163,7 +189,17 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.resetNames,
           MAP_COMMANDS.setLanguage,
           MAP_COMMANDS.updateData,
+          MAP_COMMANDS.ownPlaces,
         ],
+      },
+      {
+        name: "place",
+        label: mapLabel("place.panel"),
+        quick: true,
+        location: "floating",
+        visible: (ctx) => ctx.services.tools.current() === PLACE_TOOL,
+        content: svelte(PlacePanel),
+        commands: [MAP_COMMANDS.addPlace],
       },
       {
         name: "view",
