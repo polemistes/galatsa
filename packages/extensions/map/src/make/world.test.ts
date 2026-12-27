@@ -8,21 +8,21 @@
 
 import { readFile } from "node:fs/promises";
 import { standings, openLayer } from "@galatsa/map-data";
-import { layerFiles } from "@galatsa/map-data/files";
+import { layerFiles, type LayerName } from "@galatsa/map-data/files";
 import { describe, expect, it, vi } from "vitest";
 import { readCut, type CutItem, type MapCut } from "../cut.ts";
 import { mapScene } from "../draw.ts";
 import { WORLD_VIEW, readMap, type MapView } from "../model.ts";
 import { TEST_VIEW } from "../test-world.ts";
 import { makeCut } from "./cut.ts";
-import { WorldSource } from "./world.ts";
+import { MissingFile, WorldSource, readFile as readFileOf } from "./world.ts";
 
 // Reading the world takes seconds on a busy machine.
 vi.setConfig({ testTimeout: 60_000 });
 
 const asked: string[] = [];
 const source = new WorldSource(async (file) => {
-  asked.push(file.href.slice(file.href.lastIndexOf("/") + 1));
+  asked.push(file.href.slice(file.href.indexOf("/data/") + "/data/".length));
   return new Uint8Array(await readFile(file));
 });
 
@@ -210,6 +210,70 @@ describe("cuts of the real map data", () => {
     expect(items(cut, "sea")).toHaveLength(1);
   });
 
+  it("asks for the parts of the world that are near the map, and not the rest", async () => {
+    const files: string[] = [];
+    const fresh = new WorldSource(async (file) => {
+      files.push(file.pathname.slice(file.pathname.indexOf("/data/") + 6));
+      return new Uint8Array(await readFile(file));
+    });
+    const request = {
+      view: near(44, 41.8, 1000),
+      aspect: 0.5625,
+      languages: ["nb"],
+    };
+    await makeCut(request, fresh);
+    for (const layer of ["forest", "provinces", "rail", "roads", "rivers", "urban"]) {
+      const all = layerFiles(layer as LayerName, "10m");
+      const mine = files.filter((file) => file.startsWith(`${layer}-10m/`));
+      expect(mine.length, layer).toBeGreaterThan(0);
+      expect(mine.length, layer).toBeLessThanOrEqual(all.length / 3);
+    }
+  });
+
+  it("is made of the coarser data where the fine is not to be had, and tells why", async () => {
+    const request = {
+      box: [40, 40, 46, 44] as const,
+      width: 0.1,
+      rank: 5,
+      languages: ["nb"],
+    };
+    const page = new TextEncoder().encode("<!doctype html><title>Galatsa</title>");
+    const isFine = (file: URL): boolean => /-10m|heights-60s/.test(file.href);
+    for (const [why, instead] of [
+      ["offline", () => Promise.reject(new MissingFile("no network"))],
+      ["absent", () => Promise.reject(new MissingFile("404", "absent"))],
+      // The desktop app gives its page in place of a file that is not installed.
+      ["absent", () => Promise.resolve(page)],
+      // And a file can be cut short.
+      ["absent", async () => (await landBytes()).subarray(0, 5000)],
+    ] as const) {
+      const some = new WorldSource(async (file) =>
+        isFine(file) ? instead() : new Uint8Array(await readFile(file)),
+      );
+      const { layers, coarser } = await some.found(request);
+      expect(coarser).toBe(why);
+      expect(layers.get("land")!.length).toBeGreaterThan(3);
+      expect((await some.heights(request)).coarser).toBe(why);
+      expect(await some.names()).toMatchObject({ coarser: why, files: [{}] });
+      // A map of a continent needs nothing of it.
+      expect((await some.found({ ...request, width: 1.5 })).coarser).toBe(false);
+    }
+  });
+
+  it("tells a server that has no such file from one that does not answer", async () => {
+    const file = new URL("https://example.test/maps/land-10m.0a1b.gmd");
+    const answers = vi.spyOn(globalThis, "fetch");
+    for (const [answer, why] of [
+      [() => Promise.reject(new TypeError("Failed to fetch")), "offline"],
+      [() => Promise.resolve(new Response("", { status: 503 })), "offline"],
+      [() => Promise.resolve(new Response("", { status: 404 })), "absent"],
+    ] as const) {
+      answers.mockImplementation(answer);
+      await expect(readFileOf(file)).rejects.toMatchObject({ why });
+    }
+    answers.mockRestore();
+  });
+
   it("reads each file once", async () => {
     asked.length = 0;
     await make(near(44, 41.8, 1000));
@@ -232,10 +296,12 @@ describe("cuts of the real map data", () => {
   });
 });
 
+async function landBytes(): Promise<Uint8Array> {
+  return new Uint8Array(await readFile(layerFiles("land", "10m")[0]!));
+}
+
 async function landLayer() {
-  const opened = await openLayer(
-    new Uint8Array(await readFile(layerFiles("land", "10m")[0]!)),
-  );
+  const opened = await openLayer(await landBytes());
   if (!opened.ok) throw new Error(opened.problem);
   return opened.value;
 }
