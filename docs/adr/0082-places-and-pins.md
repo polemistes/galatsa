@@ -143,7 +143,7 @@ The goal was less than 100 ms for the 300, beside making the map's data. Most of
 ## Known limitations
 
 - After a merge, or an undo of a view that another user has worked in meanwhile, something can stand at the wrong place until the next command of any of them. A presentation started at once shows it so.
-- Between its points, a line is as straight as before: a long arrow does not bend with the globe, and the side of a large drawn area may leave a border it followed. An area made of the map data has points enough ([0084](0084-areas-on-a-map.md)).
+- Between its points, a line is as straight as before: a long arrow does not bend with the globe, and the side of a large drawn area may leave a border it was drawn along by hand. An area made of the map data has points enough ([0084](0084-areas-on-a-map.md)), and so has a side that follows a line ([0085](0085-following-lines-on-a-map.md)).
 - A box drawn round a region keeps its size when the map shows more; a free shape follows.
 - A line that goes off the edge of the world is pinned as one thing, and so is an area that is drawn or dragged off it. An area that the edge of the world goes through on another map is cut there, and whole again where it is not ([0084](0084-areas-on-a-map.md)).
 - Near the poles, on maps a few kilometres wide, a place is moved by up to a ten-thousandth of the map's width when it is pinned.

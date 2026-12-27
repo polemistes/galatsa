@@ -133,7 +133,9 @@ const TORN = 50;
 /** So many of the nearest lines are looked among: between islands there are very many. */
 const MOST = 8;
 
-const hypot = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+/** `Math.hypot` takes many times as long, and a coast has tens of thousands of points. */
+const hypot = (a: Point, b: Point): number =>
+  Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
 
 /** A line of the world as the map has it. */
 interface DrawnLine {
@@ -294,16 +296,15 @@ export class LinesOfMap implements LinesOn {
       const isRound = a.kind === b.kind && isShore(a.kind);
       // Most of the time there is nothing to choose between: it is asked for with each move.
       if (turn === 0 && !isBack) return { ...found, points };
-      if (turn === 0 && !isRound) return null;
-      const ways = net.ways(a, b).flatMap((way) => {
+      const all = net.ways(a, b);
+      const isLeft = (way: NetWay): boolean => way.length <= REST * all[0]!.length;
+      if (turn === 0 && !(isRound && all.slice(1).some(isLeft))) return null;
+      const rest = all.flatMap((way) => {
         const one = shown(way);
-        return one === null ? [] : [{ points: one, length: way.length }];
+        return one === null || overDrawn(one, used) ? [] : [{ way, points: one }];
       });
-      const rest = ways.filter((way) => !overDrawn(way.points, used));
-      const others = rest.map((way) => way.points);
-      const goesOn =
-        !isBack ||
-        (isRound && rest.length > 0 && rest[0]!.length <= REST * ways[0]!.length);
+      const others = rest.map((one) => one.points);
+      const goesOn = !isBack || (isRound && rest.length > 0 && isLeft(rest[0]!.way));
       // After the last of them the straight line, and then the first again.
       const choices = goesOn ? [...others, null] : [null, ...others];
       const wanted = choices[turn % choices.length]!;

@@ -590,7 +590,7 @@ function drawDrawing(
   const all = isOn ? (next?.laid ?? laid) : now;
   const shown = course ? coarse(all, style.strokeWidth!) : all;
   const seen = (way: readonly Point[] | null): readonly Point[] | null =>
-    way === null ? null : sparse(way, px / 2);
+    way === null ? null : sparse(way, px);
   const drawn = pointsOf(
     shown.map((one) => ({ ...one, way: seen(one.way) })),
     isClosed ? seen(next?.way ?? null) : null,

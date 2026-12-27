@@ -19,12 +19,12 @@ The lines a map shows: coasts, borders, the shores of lakes, rivers, and the bor
 
 **From the world's data, in full, and not from the map's own piece of it.** The coast and the borders are those of all the world, so a way is found that goes outside what the map shows, and what follows a border lies on it when the map comes to show less of the world. Measured on a map 1 920 pixels wide, drawn along 300 km of the border between Norway and Sweden (`lines-on-map.test.ts`), the farthest that a point of the map's border is from the drawn edge:
 
-| Drawn on a map           | Seen on a map    | Pixels |
-| ------------------------ | ---------------- | ------ |
-| 760 km across            | 570 km across    | 0.001  |
-| 3 800 km across          | 190 km across    | 0.001  |
-| 760 km across            | of all of Europe | 0.001  |
-| of all the world         | 760 km across    | 0.001  |
+| Drawn on a map   | Seen on a map    | Pixels |
+| ---------------- | ---------------- | ------ |
+| 760 km across    | 570 km across    | 0.001  |
+| 3 800 km across  | 190 km across    | 0.001  |
+| 760 km across    | of all of Europe | 0.001  |
+| of all the world | 760 km across    | 0.001  |
 
 It is as good as nothing since every point of the border is kept. A shape has at most 10 000 points ([0053](0053-free-shapes.md)); a drawing with more is thinned to 9 500, all its ways together, as the outline of a country is.
 
@@ -49,7 +49,7 @@ The worker reads the lines and puts them together once (`make/lines.ts`): parted
 - **A front line follows in steps** of three widths of its line, smoothly, past inlets that are narrower than that. With every point of a coast, its teeth lay in a heap. An area has every point.
 - **The ends of a front drawn with clicks are fastened** to the elements they are put on, as those of a dragged line are ([0063](0063-lines-fastened-to-elements.md)).
 - **Lines and arrows that are dragged** (also the curved arrow) go to a town or a line with their ends, with the guides' distance and setting ([0025](0025-guides-and-snapping.md)), and to a town before a line. They follow nothing.
-- **An end is no longer fastened to the frame the line is drawn in.** On a map, whose frame is under everything, every arrow was fastened to the frame's side.
+- **What an end is fastened to.** Not the frame the line is drawn in: on a map, whose frame is under everything, every arrow was fastened to the frame's side. Nor an area on a map. And another line is looked under, so that an arrow can start at the town where the last one ended.
 
 ## User behaviour (Claude's choices)
 
@@ -60,12 +60,23 @@ The worker reads the lines and puts them together once (`make/lines.ts`): parted
 5. Where no line leads from the one to the other (from an island to the mainland), it is a straight line, dashed in brown before the click instead of blue, and the panel says so.
 6. A small panel over the canvas has "Follow the lines on the map", and says what the next click does. It is there for the tools that follow, where a map is seen. Turned off, points go to towns and places only. The choice is remembered for the next time.
 7. **Following is in "Draw a territory" in both modes.** The plan had it in advanced mode only. A territory drawn on a map is mostly beside a border or a coast, and the quick mode would otherwise be where it is hardest. The pen and the front line are in advanced mode as before, the curved arrow in both.
-8. The side that closes a shape does not go back over what is drawn. When most of an island has been gone round (a fifth), it goes on round the rest; elsewhere it is straight, and Tab has the other ways.
+8. The side that closes a shape does not go back over what is drawn. When a fifth of an island or more has been gone round, it goes on round the rest; elsewhere it is straight, and Tab has the other ways.
 9. Backspace takes back a point with the way to it. A drawing is one undo step.
 
 ## Measured
 
-TO BE WRITTEN
+On one laptop that others used at the same time (a load of 18 to 30 on 16 processors), 2026-12-27, the development build in Chromium, no window and no graphics processor, a map 1 100 by 620 pixels; milliseconds. The territory is drawn from a click on one point of the line to the pointer near the other.
+
+| What                                                                       | 300 km of a border     | The coast of Norway, map of the Nordic countries | The same, map of the world |
+| -------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------ | -------------------------- |
+| From the tool is picked until the lines are there; again on the same map   | 800 to 2 200; 50 to 70 | 600 to 1 000                                     | 650 to 1 000               |
+| The first way to the other end, with its points put on the map             | 1 to 70                | 80 to 100                                        | 40                         |
+| A move of the pointer after that, median / most                            | 1 / 7                  | 7 / 12                                           | 5 / 8                      |
+| From one picture to the next while it moves, without the drawing / with it | 17 to 50 / 17          | 33 / 50 to 67                                    | 33 / 33                    |
+| Making the shape                                                           | 15 to 24               | 75                                               | 53                         |
+| Points in the shape                                                        | 42                     | 7 900 (of some 25 000 in the way)                | 7 900                      |
+
+The lines of all the world, with the rivers and lakes of it, are 860 000 points in 12 000 lines, some 20 MB in the page while they are kept, and take the worker 1.1 seconds the first time (Node).
 
 ## Known limitations
 
