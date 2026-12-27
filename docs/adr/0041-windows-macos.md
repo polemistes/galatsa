@@ -12,6 +12,8 @@ F2-12b: installation on Windows and macOS, and the portable edition there: a fol
 
 ### Windows
 
+Since [0081](0081-map-data-in-the-editions.md) the fine map data lies beside the program: the installer puts it in `maps` in the program's folder, the portable edition has the same folder, and on macOS it is in `Galatsa.app/Contents/Resources/maps`.
+
 - **The installer** is Tauri's NSIS installer (`galatsa-windows-x86_64-setup.exe`), for the current user (`installMode: currentUser`): no administrator, the program in `%LOCALAPPDATA%\Galatsa`, an entry in the Start menu, the `.galatsa` file type in the user's part of the registry, and an uninstaller in Windows' list of programs. In English or Norwegian after the system's language (Tauri carries the installer's Norwegian texts).
 - **WebView2.** The app shows its page in Microsoft Edge WebView2. Microsoft: it is part of Windows 11, and "the vast majority of Windows 10 devices have the WebView2 Runtime installed already"; "a small number of Windows 10 devices don't" ([Distribute your app and the WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)). Where it is missing, the installer fetches and installs it (Tauri's default, `downloadBootstrapper`), which needs a network at that moment.
 - **The portable edition** (`galatsa-portable-windows-x86_64.zip`): a folder `Galatsa` with `galatsa.exe`, `galatsa-data`, a README and the licences. It cannot install WebView2. So before anything else the program asks for it (`GetAvailableCoreWebView2BrowserVersionString`, through Tauri), and if it is missing it says so in a message box, in Norwegian or English after the system's language, with Microsoft's page for getting it, and ends.

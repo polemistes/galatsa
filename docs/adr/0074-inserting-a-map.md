@@ -69,7 +69,7 @@ While the view is chosen, **nothing is in the document**: a gesture shows it, an
 
 ### Without a network
 
-The web edition keeps the 1:50m and 1:110m levels and their names from the first visit, some 3.5 MB (8.5 with the coarse heights and forest, [0079](0079-map-topography.md)), and the rest of the map data (`whenUsed`) from the first time a map needs it, through updates. Where the finest level is not to be had, a map is made of 1:50m, and a message says so. The app has all of it.
+The web edition keeps the 1:50m and 1:110m levels and their names from the first visit, some 3.5 MB (8.5 with the coarse heights and forest, [0079](0079-map-topography.md)), and the rest of the map data (`whenUsed`) from the first time a map needs it, through updates. Where the finest level is not to be had, a map is made of 1:50m, and a message says so. The app has all of it. [0081](0081-map-data-in-the-editions.md) has what became of this: the user is told before the view is taken as well, on Linux the finest level is a package of its own, and a map can get finer data later.
 
 ### In words
 
@@ -106,7 +106,7 @@ The drafts are slower than the 4 to 5 ms 0071 measured with throwaway code that 
 8. The wheel does over the map what it does on the canvas by the user's setting: with a mouse it zooms, with a trackpad two fingers move the world. Outside the map the canvas moves.
 9. The projection and the turn are in the panel in advanced mode only, with a sentence on what each projection is good for.
 10. A frame filled by a map has no dashed outline in the editor: it looked like a border on the map.
-11. A map made without a network keeps its coarser lines until its view is changed again.
+11. A map made without a network keeps its coarser lines until its view is changed again, or until the user asks for finer data in its panel ([0081](0081-map-data-in-the-editions.md)).
 
 ## Known limitations
 

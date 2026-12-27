@@ -162,7 +162,7 @@ export default {
     "All map data is on this machine ({all} MB). You can make maps of any place without a network.",
   "settings.maps.keep": "Keep all map data on this machine",
   "settings.maps.progress": "How much of the map data has come",
-  "settings.maps.stop": "Stop",
+  "settings.maps.cancel": "Cancel",
   "settings.maps.remove": "Remove",
   "settings.maps.remove.detail":
     "The maps in your presentations stay as they are. The data is fetched again when a map needs it.",

@@ -43,8 +43,8 @@
           max={state.all}
           value={state.here}
         ></progress>
-        <button type="button" data-action="stop" onclick={() => data.stop()}>
-          {t("editor:settings.maps.stop")}
+        <button type="button" data-action="cancel" onclick={() => data.stop()}>
+          {t("editor:settings.maps.cancel")}
         </button>
       </div>
     {:else}

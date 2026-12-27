@@ -159,7 +159,7 @@ export default {
     "Alle kartdata er på denne maskina ({all} MB). Du kan lage kart over hvilket som helst sted uten nett.",
   "settings.maps.keep": "Ta vare på alle kartdata på denne maskina",
   "settings.maps.progress": "Hvor mye av kartdataene som er hentet",
-  "settings.maps.stop": "Stopp",
+  "settings.maps.cancel": "Avbryt",
   "settings.maps.remove": "Fjern",
   "settings.maps.remove.detail":
     "Kartene i presentasjonene dine blir som de er. Dataene hentes på nytt når et kart trenger dem.",

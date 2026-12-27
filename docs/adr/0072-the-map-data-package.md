@@ -9,7 +9,7 @@
 
 [0071](0071-map-data-and-the-map-element.md) decides that maps are made of Natural Earth and names from Wikidata, that each map carries its own piece of the data, and which ids and layers a map's settings name. This package makes the data and reads it. Only the part of the editor that makes maps uses it; the player never does, and nothing in the program imports it yet.
 
-What is hard to change later is small: **the ids**, the ids of the sets of borders, and the name of the data set, since they are saved in presentations. The form of the files is not: they are read only by the version of the program they come with.
+What is hard to change later is small: **the ids**, the ids of the sets of borders, and the name of the data set, since they are saved in presentations. (The name a map gets is no longer in the files, which say what they were built from: `DATA_SETS` in `src/format.ts`, [0081](0081-map-data-in-the-editions.md).) The form of the files is not: they are read only by the version of the program they come with.
 
 ## Decision
 
@@ -27,7 +27,7 @@ What is hard to change later is small: **the ids**, the ids of the sets of borde
 | `seas`, `regions`    | Areas that only say where a name goes                                                 | 491   | 394   | 69     |
 | `names`, `languages` | Names in Norwegian and English; in 25 other languages                                 | 1 120 | 1 168 | –      |
 
-Sizes in kB, 21 MB in all. `names-50m` has the names of everything in the two coarser levels, `names-10m` those of the rest. What only the finest level needs has `-10m` in its file name, so that the web edition can keep the others for use without a network. Forest and heights come later as more files of the same kind.
+Sizes in kB, 21 MB in all. `names-50m` has the names of everything in the two coarser levels, `names-10m` those of the rest. What only the finest level needs has `-10m` in its file name, so that the web edition can keep the others for use without a network. Since [0081](0081-map-data-in-the-editions.md) seven of its layers are divided into files by region, in folders of their own. Forest and heights come later as more files of the same kind.
 
 ### The coarser levels are made from the finest
 

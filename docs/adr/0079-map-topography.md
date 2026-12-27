@@ -87,7 +87,7 @@ Far off it is also drawn with fewer points than other areas, and woods under fou
 
 ### Without a network
 
-The web edition keeps the coarse heights of the whole globe and the 1:50m forest from the first visit, 8.5 MB of map data in all where it was 3.5. The rest is kept from the first time a map needs it, a rectangle of heights at a time. Where the fine heights are not to be had, the coarse are used and a message says so, unless the map has just said the same of its lines.
+The web edition keeps the coarse heights of the whole globe and the 1:50m forest from the first visit, 8.5 MB of map data in all where it was 3.5. The rest is kept from the first time a map needs it, a rectangle of heights at a time. Where the fine heights are not to be had, the coarse are used and a message says so, unless the map has just said the same of its lines. [0081](0081-map-data-in-the-editions.md) has more of this.
 
 ### Small areas
 
@@ -138,7 +138,7 @@ What a map adds to the file, told and not limited: the relief 52 kB for the Neth
 - Under 400 km the mountains are blurred until finer heights can be fetched.
 - After two users' changes are merged, a map can have a relief although one of them turned the layer off (the other changed the area meanwhile). It is not shown, and goes with the next change of the map.
 - A change of the map's area leaves it without relief until the new one is made.
-- The coarse heights used without a network stay until the map's area is changed.
+- The coarse heights used without a network stay until the map's area is changed, or the user asks for finer data ([0081](0081-map-data-in-the-editions.md)).
 - The forest has a straight edge near 60° north in southern Norway, from its source ([0075](0075-forest-and-heights.md)). On a map of Norway or of all of southern Norway it reads as the edge of the mountain plateau; close up it can be seen. Nothing simple would hide it without moving forest that is right.
 - The map's data does not name the source of the relief, only that of the bands: what writes the sources on a map is to add NOAA's where the relief is on.
 - The border along the crest of the Himalayas is hard to follow in `dark` with height colours.
