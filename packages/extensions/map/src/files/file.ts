@@ -31,7 +31,7 @@ import type { Contents, Line, Thing } from "./things.ts";
  * The most points one area is made with, as one made of the map data (docs/adr/0084);
  * and all of them together, so that the canvas can still be moved about on.
  */
-const LIMITS: Limits = { each: 9_500, all: 150_000 };
+const LIMITS: Limits = { each: 9_500, all: 100_000 };
 
 export interface FileFacts {
   readonly years: Years | null;

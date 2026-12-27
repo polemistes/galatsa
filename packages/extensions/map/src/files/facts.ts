@@ -100,15 +100,18 @@ export function nameFields(things: readonly Thing[], language: string): NameFiel
       if (field.words.size < 200) field.words.add(words.slice(0, LONG));
     }
   const wanted = [...(IN_LANGUAGE[language] ?? []), ...NAMES];
+  const most = Math.max(1, ...[...found.values()].map(({ count }) => count));
   const place = (key: string): number => {
     const at = wanted.indexOf(plain(key));
-    return at < 0 ? wanted.length : at;
+    // One that most of the things do not have, as a language some are translated to, is not it.
+    return at < 0 || found.get(key)!.count < most / 2 ? wanted.length : at;
   };
-  /** How like a name what is in a field is: letters, and seldom the same again. */
+  /** How like a name what is in a field is: letters, seldom the same again, and there for most. */
   const likeness = (key: string): number => {
     const { words, count } = found.get(key)!;
     const lettered = [...words].filter((one) => /\p{Letter}{2}/u.test(one)).length;
-    return (lettered / words.size) * Math.min(1, words.size / Math.min(count, 200));
+    const apart = Math.min(1, words.size / Math.min(count, 200));
+    return (lettered / words.size) * apart * (count / most);
   };
   return [...found.keys()]
     .map((key) => ({ key, at: place(key), like: likeness(key) }))

@@ -125,6 +125,9 @@ describe("the names of a file", () => {
     const land = { id: 7, NAME: "Norway", "name:nb": "Norge", ISO: "NOR" };
     expect(first([land])).toBe("NAME");
     expect(first([land], "nb")).toBe("name:nb");
+    // Not a language that only a few are translated to.
+    const few = [land, { NAME: "Sweden" }, { NAME: "Fiji" }, { NAME: "Chad" }];
+    expect(first(few, "nb")).toBe("NAME");
     expect(first([{ kode: "0301", kommunenavn: "Oslo" }], "nb")).toBe("kommunenavn");
   });
 
