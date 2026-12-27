@@ -87,8 +87,8 @@
   {#if now.search.hasFailed}
     <p class="failed" role="alert">{t(mapLabel("panel.failed"))}</p>
   {:else if now.news !== null}
-    <p class:failed={now.news.message !== "place.added"} role="status">
-      {t(mapLabel(now.news.message), { name: now.news.name })}
+    <p class:failed={now.news.what !== "added"} role="status">
+      {t(mapLabel(`place.${now.news.what}`), { name: now.news.name })}
     </p>
   {:else}
     <p>{t(mapLabel(now.hasMap ? "place.hint.search" : "place.hint"))}</p>

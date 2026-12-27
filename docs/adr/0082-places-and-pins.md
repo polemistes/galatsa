@@ -131,9 +131,10 @@ The goal was less than 100 ms for the 300, beside making the map's data. Most of
 5. A frame on the map that can be seen is one thing. One that cannot is as a group.
 6. A town that is looked up and lies outside what the map shows is not added; the panel says so. The map is not moved by itself.
 7. A place whose name is left empty stays, as a symbol.
-8. With the place tool, a click outside a map makes a place there too: on an image of an old map, say.
-9. A place has two handles, one at the end of its name and one under its symbol. It grows about its middle. Its name goes to the nearest of eight sides, and stands there exactly when it is let go within eight pixels of it; Ctrl (Cmd) lets it stand anywhere.
-10. Choosing a side in the properties puts the name on that side, not as far from it as it was moved from the other.
+8. Enter in a name begins a new line, as in every text; Escape or a click beside it is the end. Empty lines at the end do not move the name.
+9. With the place tool, a click outside a map makes a place there too: on an image of an old map, say.
+10. A place has two handles, one at the end of its name and one under its symbol. It grows about its middle. Its name goes to the nearest of eight sides, and stands there exactly when it is let go within eight pixels of it; Ctrl (Cmd) lets it stand anywhere.
+11. Choosing a side in the properties puts the name on that side, not as far from it as it was moved from the other.
 
 ## Known limitations
 

@@ -991,7 +991,7 @@ describe("a place", () => {
     // Enter before the answer: it is waited for.
     await finder.enter();
     // Only towns are found.
-    expect(finder.news).toEqual({ message: "place.added", name: "Aby" });
+    expect(finder.news).toEqual({ what: "added", name: "Aby" });
     const [aby] = editor.selection;
     close(geoOf(editor, aby!), [43, 42]);
     expect(nameOf(editor, aby!)).toBe("Aby\n");
@@ -1001,7 +1001,7 @@ describe("a place", () => {
     await vi.waitFor(() => expect(finder.state.places).toHaveLength(2));
     finder.step(1);
     await finder.enter();
-    expect(finder.news).toEqual({ message: "place.outside", name: "Afar" });
+    expect(finder.news).toEqual({ what: "outside", name: "Afar" });
     expect(editor.selection).toEqual([aby]);
     finder.write("42,5 N 44,25 Ø");
     expect(finder.state.places).toHaveLength(1);

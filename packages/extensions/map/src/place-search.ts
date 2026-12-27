@@ -58,7 +58,7 @@ export function placeTarget(ctx: CommandContext): ElementId | null {
 
 /** What happened to the place that was chosen last. */
 export interface PlaceNews {
-  readonly message: "place.added" | "place.outside" | "place.failed";
+  readonly what: "added" | "outside" | "failed";
   readonly name: string;
 }
 
@@ -165,7 +165,7 @@ export class PlaceFinder {
     const isPoint = "at" in place;
     const at: Geo = isPoint ? place.at : [place.box[0], place.box[1]];
     if (pointOnMap(ctx, frame, at) === null) {
-      this.#news = { message: "place.outside", name: place.name };
+      this.#news = { what: "outside", name: place.name };
       this.#set({ isOpen: false });
       return;
     }
@@ -176,9 +176,9 @@ export class PlaceFinder {
     };
     try {
       ctx.run(MAP_COMMANDS.addPlace, args);
-      this.#news = { message: "place.added", name: place.name };
+      this.#news = { what: "added", name: place.name };
     } catch {
-      this.#news = { message: "place.failed", name: place.name };
+      this.#news = { what: "failed", name: place.name };
     }
     this.#set(EMPTY_SEARCH);
   }

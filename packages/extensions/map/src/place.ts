@@ -232,7 +232,8 @@ export function namePlace(
   move: readonly [number, number] = model.move,
 ): NamePlace {
   const size = model.look.fontSize;
-  const lines = nameText(model).split("\n").length;
+  // Lines begun and left empty at the end do not move it.
+  const lines = nameText(model).trimEnd().split("\n").length;
   const height = lines * LINE_HEIGHT * size;
   const { align, x, y } = heldAt(side, box, size, height);
   const letters = widest(model) * size;

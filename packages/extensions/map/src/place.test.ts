@@ -75,6 +75,12 @@ describe("a place's name", () => {
     }
   });
 
+  it("stands where it did when a line is begun after it", () => {
+    const where = (name: string) => namePlace(read(named(name)), BOX).letters;
+    expect(where("Oslo\n\n")).toEqual(where("Oslo"));
+    expect(where("Oslo\nby").y).toBeLessThan(where("Oslo").y);
+  });
+
   it("is found from where its letters are, side by side", () => {
     const model = read(named("Slaget ved Stiklestad\n1030"));
     for (const side of SIDES) {
