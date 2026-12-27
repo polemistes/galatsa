@@ -71,7 +71,8 @@ export function fasteningUnder(
   const zoom = env.services.camera.get().zoom;
   const k = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
   const hit = env.services.scene.elementAt(event.world, PICK / k, { except: [line.id] });
-  if (hit === null) return null;
+  // The frame it is drawn in, as a map, is under all of it: that is no thing it goes to.
+  if (hit === null || (line.parent !== null && r.isWithin(line.parent, hit))) return null;
   const box = targetBox(r, hit, line.parent, line.id, (id) =>
     isLineShape(env, r, table, id),
   );

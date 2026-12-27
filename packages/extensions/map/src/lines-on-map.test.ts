@@ -84,10 +84,10 @@ async function linesOf(view: MapView, data: Record<string, unknown> = {}) {
 const SOUTH: Geo = [12.15, 63.0];
 const NORTH: Geo = [14.1, 65.3];
 
-/** The nearest place on a line, on a map that shows a part of the world close to. */
+/** The nearest place on a border, on a map that shows a part of the world close to. */
 async function onLine(place: Geo): Promise<Geo> {
   const { lines, plane } = await linesOf(viewOf({ center: place, width: 0.02 }));
-  const spot = lines.near({ x: W / 2, y: H / 2 }, H).find(({ kind }) => kind === "line")!;
+  const spot = lines.near({ x: W / 2, y: H / 2 }, W).find(({ net }) => net?.kind === "border")!;
   return plane.toGeo(spot.at)!;
 }
 
@@ -137,4 +137,17 @@ it.each([
   }
   expect(count).toBeGreaterThan(5);
   expect(worst).toBeLessThan(0.6);
+});
+
+it("gives the ways one after another, then none, and then the first again", async () => {
+  const { lines, at } = await linesOf(viewOf({ center: [13, 64.2], width: 0.16 }));
+  const [from, to] = [at(await onLine(SOUTH)), at(await onLine(NORTH))];
+  const ways: (number | undefined)[] = [];
+  for (let turn = 0; turn < 4; turn++)
+    ways.push(lines.way(from, to, turn)?.points?.length);
+  expect(ways[0]).toBeGreaterThan(30);
+  // By the far north and the coast, back to the other end of the border.
+  expect(ways[1]).toBeGreaterThan(2000);
+  expect(ways[2]).toBeUndefined();
+  expect(ways[3]).toBe(ways[0]);
 });

@@ -89,35 +89,29 @@ export function closed(
   return { laid: ends, way: way.points };
 }
 
-/** The points of a drawing for its shape. `corners` says which of them a curve does not go through. */
+/** The points of a drawing for its shape. */
 export function pointsOf(
   laid: readonly Laid[],
   closing: readonly Point[] | null = null,
-): { readonly points: readonly NodePoint[]; readonly corners: ReadonlySet<NodePoint> } {
-  const points: NodePoint[] = [];
-  const corners = new Set<NodePoint>();
-  laid.forEach(({ put, at, way }, i) => {
-    if (way !== null)
-      for (const point of way) {
-        corners.add(point);
-        points.push(point);
-      }
-    const next = laid[i + 1];
-    const isInStraight = i === 0 ? closing === null : way === null;
-    const isOutStraight = next === undefined ? closing === null : next.way === null;
-    const moved = (handle: Point): Point => ({
-      x: handle.x + at.x - put.at.x,
-      y: handle.y + at.y - put.at.y,
-    });
-    const node: NodePoint = {
-      x: at.x,
-      y: at.y,
-      ...(put.in !== undefined && isInStraight ? { in: moved(put.in) } : {}),
-      ...(put.out !== undefined && isOutStraight ? { out: moved(put.out) } : {}),
-    };
-    if (!isInStraight || !isOutStraight) corners.add(node);
-    points.push(node);
-  });
-  if (closing !== null) points.push(...closing);
-  return { points, corners };
+): readonly NodePoint[] {
+  return [
+    ...laid.flatMap(({ put, at, way }, i): readonly NodePoint[] => {
+      const next = laid[i + 1];
+      // A curve would lead away from the line that is followed.
+      const isInStraight = i === 0 ? closing === null : way === null;
+      const isOutStraight = next === undefined ? closing === null : next.way === null;
+      const moved = (handle: Point): Point => ({
+        x: handle.x + at.x - put.at.x,
+        y: handle.y + at.y - put.at.y,
+      });
+      const point: NodePoint = {
+        x: at.x,
+        y: at.y,
+        ...(put.in !== undefined && isInStraight ? { in: moved(put.in) } : {}),
+        ...(put.out !== undefined && isOutStraight ? { out: moved(put.out) } : {}),
+      };
+      return way === null ? [point] : [...way, point];
+    }),
+    ...(closing ?? []),
+  ];
 }

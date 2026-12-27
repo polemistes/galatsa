@@ -271,7 +271,7 @@ export class LinesOfMap implements LinesOn {
   ): LineWay | null {
     const { net } = this.#read;
     const found = net === null ? null : this.#wayOver(net, from, to, turn, drawn);
-    this.#note(found === null ? "ready" : found.points === null ? "straight" : "along");
+    if (found !== null) this.#note(found.points === null ? "straight" : "along");
     return found;
   }
 

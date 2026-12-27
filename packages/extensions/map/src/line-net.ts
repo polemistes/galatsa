@@ -50,8 +50,6 @@ export interface Lens {
 const RADIANS = Math.PI / 180;
 /** How many degrees off lines are looked for at the most, on however small a map. */
 const FARTHEST = 12;
-/** What it costs to go again where another way went: so much that it is done only where there is no other. */
-const AGAIN = 1000;
 
 /** How many trees are kept: for each line near the last spot, and each choice of kinds. */
 const TREES = 32;
@@ -178,7 +176,7 @@ export class LineNet {
       .sort((a, b) => a.far - b.far);
   }
 
-  /** The way of the least length, over lines of some kinds; null where there is none. */
+  /** The way of the least length, over lines of some kinds and nowhere where `not` goes; null where there is none. */
   #shortest(from: NetSpot, to: NetSpot, kinds: number, not?: NetWay): NetWay | null {
     const [start, goal] = [
       this.#alongTo(from.line, from.at),
@@ -192,8 +190,8 @@ export class LineNet {
     /** To the goal from the one end of its line, or the other. */
     const by = ([0, 1] as const).map((end) => {
       const rest = end === 0 ? goal : this.#length(to.line) - goal;
-      const isAgain = last !== undefined && (end === 0) === last.from < last.to;
-      return tree.far[ends[2 * to.line + end]!]! + rest * (isAgain ? AGAIN : 1);
+      const isTaken = last !== undefined && (end === 0) === last.from < last.to;
+      return isTaken ? Infinity : tree.far[ends[2 * to.line + end]!]! + rest;
     }) as [number, number];
     const least = Math.min(straight, ...by);
     if (!Number.isFinite(least)) return null;
@@ -254,7 +252,7 @@ export class LineNet {
     const { ends, meetings, kinds: codes } = this.#lines;
     const far = new Float64Array(meetings).fill(Infinity);
     const by = new Int32Array(meetings);
-    const again = new Set(not?.stretches.map(({ line }) => line));
+    const taken = new Set(not?.stretches.map(({ line }) => line));
     const heap = new Heap();
     const reach = (place: number, length: number, came: number): void => {
       if (length >= far[place]!) return;
@@ -264,23 +262,18 @@ export class LineNet {
     };
     const start = this.#alongTo(from.line, from.at);
     const first = not?.stretches[0];
-    const isAgain = (end: 0 | 1): number =>
-      first !== undefined && (end === 1) === first.to > first.from ? AGAIN : 1;
-    reach(ends[2 * from.line]!, start * isAgain(0), -1);
-    reach(
-      ends[2 * from.line + 1]!,
-      (this.#length(from.line) - start) * isAgain(1),
-      -2,
-    );
+    const isFree = (end: 0 | 1): boolean =>
+      first === undefined || (end === 1) !== first.to > first.from;
+    if (isFree(0)) reach(ends[2 * from.line]!, start, -1);
+    if (isFree(1)) reach(ends[2 * from.line + 1]!, this.#length(from.line) - start, -2);
     for (let next = heap.pop(); next !== null; next = heap.pop()) {
       const { item: place, cost } = next;
       if (cost > far[place]!) continue;
       for (let k = this.#atStart[place]!; k < this.#atStart[place + 1]!; k++) {
         const end = this.#at[k]!;
         const line = end >> 1;
-        if ((bitOf(codes[line]!) & kinds) === 0) continue;
-        const length = this.#length(line) * (again.has(line) ? AGAIN : 1);
-        reach(ends[end ^ 1]!, cost + length, end);
+        if ((bitOf(codes[line]!) & kinds) === 0 || taken.has(line)) continue;
+        reach(ends[end ^ 1]!, cost + this.#length(line), end);
       }
     }
     return { far, by };
@@ -289,37 +282,57 @@ export class LineNet {
   /**
    * The way from one spot to another: along lines of the kind both are on, where
    * there is one, so that a coast is followed as a coast and not by the border
-   * across the country; else over lines of any kind.
+   * across the country; else over lines of any kind, where that is not a long way
+   * about.
    */
   way(from: NetSpot, to: NetSpot): NetWay | null {
-    for (const kinds of kindsFor(from, to)) {
-      const way = this.#shortest(from, to, kinds);
-      if (way !== null) return way;
-    }
-    return null;
+    const [own, all] = kindsFor(from, to);
+    const best = this.#shortest(from, to, own);
+    const isAlong = (way: NetWay): boolean =>
+      way.length <= ABOUT * apart(from.place, to.place);
+    if (best !== null && (from.kind === to.kind || isAlong(best))) return best;
+    const other = this.#shortest(from, to, all);
+    return other !== null && isAlong(other) ? other : null;
   }
 
   /** All the ways there are to choose from: the one that is best, and then the others, the shortest first. */
   ways(from: NetSpot, to: NetSpot): NetWay[] {
+    const first = this.way(from, to);
+    if (first === null) return [];
     const found = new Map<string, NetWay>();
     const add = (way: NetWay | null): void => {
       if (way === null) return;
       const name = way.stretches.map((s) => `${s.line} ${s.from} ${s.to}`).join(",");
       if (!found.has(name)) found.set(name, way);
     };
+    add(first);
     for (const kinds of kindsFor(from, to)) {
       const way = this.#shortest(from, to, kinds);
       add(way);
       if (way !== null) add(this.#shortest(from, to, kinds, way));
     }
-    const [best, ...others] = [...found.values()];
-    if (best === undefined) return [];
-    return [best, ...others.sort((a, b) => a.length - b.length)];
+    const [, ...others] = found.values();
+    return [first, ...others.sort((a, b) => a.length - b.length)];
   }
 }
 
-/** Over which kinds of lines a way is looked for, the first first. */
-function kindsFor(from: NetSpot, to: NetSpot): readonly number[] {
+/**
+ * From one kind of line to another a way is no longer than this many times the straight
+ * one: a point beside a border that is on a river is not to be come to by the sea.
+ */
+const ABOUT = 4;
+
+/** How far apart two places are, in radians. */
+function apart(a: Geo, b: Geo): number {
+  const [p, q] = [a[1] * RADIANS, b[1] * RADIANS];
+  const turn = (nearLongitude(b[0], a[0]) - a[0]) * RADIANS;
+  const half =
+    Math.sin((q - p) / 2) ** 2 + Math.cos(p) * Math.cos(q) * Math.sin(turn / 2) ** 2;
+  return 2 * Math.asin(Math.min(1, Math.sqrt(half)));
+}
+
+/** Over which kinds of lines a way is looked for: those the two spots are on, and all. */
+function kindsFor(from: NetSpot, to: NetSpot): readonly [own: number, all: number] {
   const own = (1 << LINE_KINDS.indexOf(from.kind)) | (1 << LINE_KINDS.indexOf(to.kind));
   return [own, ALL];
 }

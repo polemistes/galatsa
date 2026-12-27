@@ -31,7 +31,7 @@ import { lookOfArea, styleOfArea } from "./areas.ts";
 import { resolveEnds } from "./connect.ts";
 import { drawShape } from "./draw.ts";
 import { drawFastening, fasteningUnder } from "./end-handles.ts";
-import { drawSpot, GroundLines, sparse, thinnedWays } from "./ground-lines.ts";
+import { drawSpot, GroundLines, inSteps, sparse, thinnedWays } from "./ground-lines.ts";
 import { shapeLabel, type ShapeKind } from "./kind.ts";
 import { isCourse } from "./kinds/course.ts";
 import { fastenWrites, type Fastening } from "./kinds/ends.ts";
@@ -105,15 +105,27 @@ export function penShape(
   };
 }
 
-/** Points with a smooth line through them: handles at those that have none and are no corners. */
-function through({
-  points,
-  corners,
-}: ReturnType<typeof pointsOf>): readonly NodePoint[] {
+/** Points with a smooth line through them: handles at the points that have none. */
+function through(points: readonly NodePoint[]): readonly NodePoint[] {
   if (points.length < 3) return points;
   const run: SubPath = { closed: false, points };
   return points.map((p, i) =>
-    p.in === undefined && p.out === undefined && !corners.has(p) ? smoothPoint(run, i) : p,
+    p.in === undefined && p.out === undefined ? smoothPoint(run, i) : p,
+  );
+}
+
+/** How long the steps are that a front line follows a border in, in widths of its line. */
+const STEP = 3;
+
+/**
+ * A front line is as wide as a small fjord: it goes along a coast and not into every
+ * cove, where its teeth would lie over each other. An area has every point.
+ */
+function coarse(laid: readonly Laid[], width: number): readonly Laid[] {
+  return laid.map((one, i) =>
+    one.way === null
+      ? one
+      : { ...one, way: inSteps([laid[i - 1]!.at, ...one.way, one.at], STEP * width) },
   );
 }
 
@@ -298,11 +310,14 @@ export function penHandler(
     next = null;
     if (hover !== null && press === null) {
       const point = at(hover);
-      const closes_ = !course && laid.length >= 2 && isOn(point, laid[0]);
-      const more = closes_ ? laid : layNext(laid, putAt(hover), lines);
+      const isClosing = !course && laid.length >= 2 && isOn(point, laid[0]);
+      const put = putAt(hover);
+      // Asked for also where nothing more is put: what is said of the lines is of here and now.
+      if (isClosing) lines.near(put.at, put.reach);
+      const more = isClosing ? laid : layNext(laid, put, lines);
       const { laid: ends, way } =
-        closes_ || closes ? closed(more, closingTurn, lines) : { laid: more, way: null };
-      next = { laid: ends, way, isClosing: closes_ };
+        isClosing || closes ? closed(more, closingTurn, lines) : { laid: more, way: null };
+      next = { laid: ends, way, isClosing };
     }
     session.requestOverlay();
   };
@@ -329,25 +344,27 @@ export function penHandler(
 
   const finish = (ends: boolean): void => {
     const isClosed = ends || closes;
-    const whole = isClosed ? closed(laid, closingTurn, lines) : { laid, way: null };
+    const style = newStyleAt(kind, zoom());
+    const whole = isClosed
+      ? closed(laid, closingTurn, lines)
+      : { laid: course ? coarse(laid, style.strokeWidth!) : laid, way: null };
     const { laid: all, way } = withFewerPoints(whole);
     const drawn = pointsOf(all, way);
     // Two points are no area.
     const isNothing =
-      closes && drawn.points.length < 3 && !drawn.points.some((p) => p.in !== undefined);
+      closes && drawn.length < 3 && !drawn.some((p) => p.in !== undefined);
     const { points, fast = {} } = course
       ? fastened(all, through(drawn))
-      : { points: drawn.points };
+      : { points: drawn };
     const shape = isNothing ? undefined : penShape(points, isClosed, parent, kind.kind);
     const isArea = isClosed && look !== null;
-    const style = isArea ? look! : newStyleAt(kind, zoom());
     reset();
     lines.close();
     if (shape !== undefined)
       session.run(insertCommand, {
         ...shape,
         params: { ...shape.params, ...fast },
-        style,
+        style: isArea ? look! : style,
         ...(isArea ? { area: true } : {}),
       } satisfies InsertShapeArgs);
     session.done();
@@ -557,7 +574,9 @@ function drawDrawing(
   const now = next === null ? laid : next.isClosing ? next.laid : next.laid.slice(0, -1);
   // A course and an area are drawn on to the pointer, as a click there would make them.
   const isOn = course || area !== null;
-  const shown = isOn ? (next?.laid ?? laid) : now;
+  const style = area ?? newStyleAt(kind, zoom);
+  const all = isOn ? (next?.laid ?? laid) : now;
+  const shown = course ? coarse(all, style.strokeWidth!) : all;
   const seen = (way: readonly Point[] | null): readonly Point[] | null =>
     way === null ? null : sparse(way, px / 2);
   const drawn = pointsOf(
@@ -565,13 +584,12 @@ function drawDrawing(
     isClosed ? seen(next?.way ?? null) : null,
   );
   const shape = penShape(
-    course ? fastened(shown, through(drawn)).points : drawn.points,
-    isClosed && drawn.points.length > 2,
+    course ? fastened(shown, through(drawn)).points : drawn,
+    isClosed && drawn.length > 2,
     null,
     kind.kind,
   );
   if (shape !== undefined) {
-    const style = area ?? newStyleAt(kind, zoom);
     const model = readShape(
       table,
       { ...newShapeData(table, kind.kind, style), ...shape.params },
@@ -583,7 +601,7 @@ function drawDrawing(
   if (next !== null && !next.isClosing && more !== undefined && (!isOn || more.isApart)) {
     const line = ctx.createPath();
     const { x, y } = more.at;
-    const { out } = pointsOf(now).points.at(-1)!;
+    const { out } = pointsOf(now).at(-1)!;
     line.moveTo(last.at.x, last.at.y);
     if (more.way !== null) for (const p of seen(more.way)!) line.lineTo(p.x, p.y);
     if (more.way === null && out !== undefined)
@@ -596,7 +614,7 @@ function drawDrawing(
       ...(more.way === null ? { dash: [4 * px, 3 * px] } : {}),
     });
   }
-  const { in: into, out } = pointsOf(now).points.at(-1)!;
+  const { in: into, out } = pointsOf(now).at(-1)!;
   if (into !== undefined && out !== undefined) {
     const handles = ctx.createPath();
     handles.moveTo(into.x, into.y);

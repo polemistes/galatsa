@@ -221,10 +221,13 @@ export function shapeTool(
       const lines = new GroundLines(session, () => session.requestOverlay());
       /** Before the press: where on one of them the pointer is, and in which container. */
       let hover: { readonly at: Point; readonly parent: ElementId | null } | null = null;
-      const spotAt = (event: ToolPointerEvent, at: Point): Point | null =>
-        line && snapping(services(), event.modifiers) && !event.modifiers.shift
-          ? (lines.near(at, snapDistances(zoomOf(session)).tolerance)[0]?.at ?? null)
-          : null;
+      const spotAt = (event: ToolPointerEvent, at: Point): Point | null => {
+        if (!line || event.modifiers.shift || !snapping(services(), event.modifiers))
+          return null;
+        const near = lines.near(at, snapDistances(zoomOf(session)).tolerance);
+        // It goes from town to town: before the river the town lies by.
+        return (near.find(({ kind }) => kind === "place") ?? near[0])?.at ?? null;
+      };
 
       const ends = endsOf(kind);
       /** The box, and for a line the parameters of its fastened ends and of its kind. */

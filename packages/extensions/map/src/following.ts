@@ -5,6 +5,7 @@
 // of the program and not of the presentation, and what the tool finds as it is used,
 // which the panel over the canvas says (FollowPanel.svelte).
 
+import { FRAME_TYPE, type ElementId } from "@galatsa/core";
 import { roots } from "@galatsa/core/ydoc";
 import {
   defineCommand,
@@ -13,7 +14,6 @@ import {
 } from "@galatsa/extension-api/editing";
 import { SHAPE_EXTENSION, SHAPE_PEN_TOOL } from "@galatsa/extension-shape";
 import { DRAW_AREA_TOOL, mapOf } from "./commands.ts";
-import { MAP_TYPE } from "./model.ts";
 import { MAP_EXTENSION, mapLabel } from "./view.ts";
 
 export const FOLLOW_SETTING = `${MAP_EXTENSION}.follow`;
@@ -52,9 +52,12 @@ export function canFollow({
   choose(settings);
   const tool = tools.current();
   if (tool === null || !TOOLS.includes(tool)) return false;
+  const env = { doc, extensions };
+  const isFrame = (id: ElementId): boolean =>
+    roots(doc).elements.get(id)?.get("type") === FRAME_TYPE;
   return (
-    mapOf({ doc, extensions }, selection.get()) !== null ||
-    scene.visible().some((id) => roots(doc).elements.get(id)?.get("type") === MAP_TYPE)
+    mapOf(env, selection.get())?.frame != null ||
+    scene.visible().some((id) => isFrame(id) && mapOf(env, [id]) !== null)
   );
 }
 

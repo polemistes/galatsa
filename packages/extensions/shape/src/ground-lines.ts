@@ -175,6 +175,36 @@ export function thinnedWays(
   return thinned(high);
 }
 
+/**
+ * How much longer the line is than the straight way between two steps at the most, for
+ * what lies between them to be left out: the mouth of a fjord, and not of a sea.
+ */
+const DETOUR = 12;
+
+/**
+ * A line in steps of about `step`, as a thick line goes along a thin one: over the
+ * mouths of the inlets that are narrower than a step, and not into them. Without its
+ * ends, which are where they are.
+ */
+export function inSteps(line: readonly Point[], step: number): readonly Point[] {
+  const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+  const end = line.at(-1)!;
+  const out: Point[] = [];
+  for (let i = 0; i < line.length - 1; ) {
+    const from = line[i]!;
+    // The last point within a step, however the line has been about before it.
+    let last = i;
+    let gone = 0;
+    for (let k = i + 1; k < line.length && gone <= DETOUR * step; k++) {
+      gone += far(line[k - 1]!, line[k]!);
+      if (far(from, line[k]!) <= step) last = k;
+    }
+    i = Math.max(last, i + 1);
+    if (i < line.length - 1 && far(line[i]!, end) > step / 2) out.push(line[i]!);
+  }
+  return out;
+}
+
 /** Without the points that cannot be told from the one before them on the screen. */
 export function sparse(points: readonly Point[], pixel: number): readonly Point[] {
   if (points.length < 200) return points;
