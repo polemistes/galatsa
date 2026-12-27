@@ -22,7 +22,7 @@ import { TEST_AREAS, TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
-export { heightsState } from "./fine-heights.ts";
+export { heightsState, type HeightsState } from "./fine-heights.ts";
 export { MapPanelActions, layerValue, noteAbout, panelState } from "./map-panel.ts";
 export { namesPanelState } from "./names-panel.ts";
 export { PlaceFinder } from "./place-search.ts";

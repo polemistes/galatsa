@@ -32,6 +32,7 @@ import {
 } from "./layer.ts";
 import { LAYER_PARTS } from "./layer-parts.ts";
 import { type MapNames, nameIn, openLanguages, openNames, searchNames } from "./names.ts";
+import { COPERNICUS, HEIGHT_MAKERS } from "./height-makers.ts";
 import { MAP_DATA_SOURCES } from "./sources.ts";
 import {
   DEFAULT_RECOGNITION,
@@ -993,6 +994,32 @@ describe("the packages of fine map data", () => {
       for (const part of [name, address, licenseAddress])
         expect(MAP_DATA_NOTICE).toContain(part);
   });
+
+  it("name those who have measured the heights that can be fetched, in their own words", () => {
+    expect(MAP_DATA_NOTICE).toContain(COPERNICUS.credit);
+    expect(MAP_DATA_NOTICE).toContain(COPERNICUS.liability);
+    for (const { credits } of HEIGHT_MAKERS)
+      for (const [credit, license] of credits)
+        expect(MAP_DATA_NOTICE).toContain(`${credit} (${license})`);
+  });
+});
+
+it("those who have measured heights are on areas that there are, and each place has one", () => {
+  const land = layer("land-10m");
+  for (const { areas: ids, within } of HEIGHT_MAKERS)
+    for (const id of ids) {
+      const item = land.find(id);
+      expect(item, id).toBeDefined();
+      if (within === undefined) continue;
+      // The part of the country that is meant is on the map.
+      const { coordinates } = land.geometry(item!, within);
+      expect(coordinates.length, id).toBeGreaterThan(0);
+    }
+  // After the whole of a country nothing more is said of it.
+  const whole = HEIGHT_MAKERS.flatMap(({ areas: ids, within }) =>
+    within === undefined ? ids : [],
+  );
+  expect(new Set(whole).size).toBe(whole.length);
 });
 
 it("the sources are named with their terms", () => {
