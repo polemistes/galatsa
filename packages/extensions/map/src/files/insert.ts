@@ -148,8 +148,12 @@ function spotOf(plane: MapPlane, { box }: MapInFrame, at: Geo): Point {
 
 /** How thick a line from a file is, in line units: as a main road. */
 const LINE_WIDTH = 3;
-/** The source: its letters, and how far from the corner it stands, in line units; and its share of the map's width. */
-const CREDIT = { size: 14, margin: 12, width: 0.5 } as const;
+/**
+ * The source: its letters, and how far from the corner it stands, in line units; and
+ * its share of the map's width. At the left: the map's own source and its scale are at
+ * the right (../notes.ts).
+ */
+export const CREDIT = { size: 14, margin: 12, width: 0.5 } as const;
 
 /** The frame of a map something can be put on. */
 function isMapFrame(ctx: CommandContext, frame: ElementId): boolean {

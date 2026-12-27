@@ -12,7 +12,8 @@ import {
 } from "@galatsa/extension-api/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readCut, type MapCut } from "./cut.ts";
-import { drawMap, placeCut } from "./draw.ts";
+import { drawMap, lineUnit, placeCut } from "./draw.ts";
+import { CREDIT } from "./files/insert.ts";
 import { nameTexts } from "./draw-names.ts";
 import { makeCut } from "./make/cut.ts";
 import { kilometresAcross, projectionOf } from "./make/project.ts";
@@ -175,20 +176,39 @@ describe("the scale", () => {
 });
 
 describe("where the notes stand", () => {
-  it("is in their own corners, one over the other where it is the same", () => {
-    const apart = notes(model({ "scale/on": true }), asking);
-    expect(apart.map(({ kind, align }) => [kind, align])).toEqual([
-      ["credit", "right"],
-      ["scale", "center"],
-    ]);
-    const [credit, scale] = apart.map(({ box }) => box);
-    expect(credit![2]).toBeCloseTo(1920 - 14, 3);
-    expect(credit![3]).toBeCloseTo(1080 - 14, 3);
-    expect(scale![0]).toBeCloseTo(14, 3);
-    const same = notes(model({ "scale/on": true, "scale/corner": "se" }), asking);
-    expect(same[1]!.box[3]).toBeLessThan(same[0]!.box[1]);
-    const above = notes(model({ "credit/corner": "nw" }), asking);
-    expect(above[0]!.box.slice(0, 2)).toEqual([14, 14]);
+  it("is at the bottom right, the scale over the credit, or in the corners the user says", () => {
+    const [credit, scale] = notes(model({ "scale/on": true }), asking);
+    expect([credit!.kind, credit!.align]).toEqual(["credit", "right"]);
+    expect([scale!.kind, scale!.align]).toEqual(["scale", "center"]);
+    for (const { box } of [credit!, scale!]) expect(box[2]).toBeCloseTo(1920 - 14, 3);
+    expect(credit!.box[3]).toBeCloseTo(1080 - 14, 3);
+    expect(scale!.box[3]).toBeLessThan(credit!.box[1]);
+    // The scale alone is where the credit would be.
+    expect(notes(model({ "scale/on": true }), free)[0]!.box[3]).toBeCloseTo(1080 - 14, 3);
+    const corners = { "scale/on": true, "scale/corner": "sw", "credit/corner": "nw" };
+    const [above, left] = notes(model(corners), asking);
+    expect(above!.box.slice(0, 2)).toEqual([14, 14]);
+    expect(left!.box[0]).toBeCloseTo(14, 3);
+    expect(left!.box[3]).toBeCloseTo(1080 - 14, 3);
+  });
+
+  it("is clear of the source of a map file, which is written at the bottom left", () => {
+    const long = Array.from({ length: 12 }, (_, i) => ({
+      ...ASKS[0]!,
+      credit: `© The survey of maps number ${i}`,
+    }));
+    for (const box of [
+      BOX,
+      { id: "m", w: 1000, h: 2000 },
+      { id: "m", w: 3000, h: 500 },
+    ]) {
+      const unit = lineUnit(box);
+      const [w, h] = [box.w / unit, box.h / unit];
+      const map = model({ "scale/on": true });
+      const k = placeCut(map.view, asking, { w, h }).k;
+      for (const note of notesOn(map, { ...asking, sources: long }, k, { w, h }))
+        expect(note.box[0]).toBeGreaterThan(CREDIT.margin + CREDIT.width * w);
+    }
   });
 
   it("is nowhere on a map without a size", () => {

@@ -18,9 +18,14 @@ import { contrast, themeOf } from "./theme.ts";
 const SIZE = 15;
 /** How far they are from the edges of the map, and from each other in the same corner. */
 const INSET = 14;
-/** The credit is broken over more lines where it would take more than this share of the map's width. */
-const WIDEST = 0.55;
-const MOST_LINES = 6;
+const APART = 9;
+/**
+ * The credit is broken over more lines where it would take more than this share of the
+ * map's width: the other half of it, at the left, is where the source of a map file is
+ * written (files/insert.ts).
+ */
+const WIDEST = 0.45;
+const MOST_LINES = 12;
 
 /** The scale is as long as the longest round number that is no longer than this. */
 const LONGEST = 230;
@@ -231,7 +236,7 @@ export function notesOn(
   const used = new Map<Corner, number>();
   return blocks.map(({ kind, corner, w: wide, h: tall, note }): MapNote => {
     const from = used.get(corner) ?? INSET * times;
-    used.set(corner, from + tall + INSET * times);
+    used.set(corner, from + tall + APART * times);
     const isEast = corner.endsWith("e");
     const x = isEast ? w - INSET * times - wide : INSET * times;
     const y = corner.startsWith("s") ? h - from - tall : from;
