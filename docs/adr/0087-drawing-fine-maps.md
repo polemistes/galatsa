@@ -138,7 +138,18 @@ The map uses it for all that a quarter or more is seen of (of its rectangle); of
 | Europe, now                     | 38.0           | 23               |
 | 1 000 km, before / now          | 13.3 / 13.8    | 8 / 8            |
 
-All of the fine maps should then keep 33 ms for 95 % of the frames, where 0077 measured 29 to 66 ms in the median for five of them. **It has not been seen in a quiet moment.** All of Europe takes 28 % less time than before in both browsers.
+By this estimate all of the fine maps would keep 33 ms for 95 % of the frames, where 0077 measured 29 to 66 ms in the median for five of them.
+
+**The estimate was too low.** Measured later the same day, when the machine had little else to do (a load of 5 to 10, much of it the browser's own), with land by country as in [0090](0090-fine-borders.md), median / 95 %:
+
+| All of the map in view     | Chromium  | Firefox |
+| -------------------------- | --------- | ------- |
+| Europe as a new map has it | 5.5 / 7.4 | 46 / 55 |
+| Trondheim, 40 km           | –         | 23 / 34 |
+| Trondheim, 150 km          | 2.5 / 3.8 | 33 / 40 |
+| The Golan, 150 km          | 3.0 / 4.9 | 34 / 40 |
+
+So **Firefox without a graphics card does not keep the target when all of a heavy map is seen**; it does from four times nearer (Europe 38, the others 15 to 20 for 95 %). How it is with a graphics card is not measured. All of Europe takes 28 % less time than before in both browsers.
 
 **A flight in, from 1 to 30 times,** the least time of each frame over four flights, in Firefox, median / 95 %, with a load of 9 to 18:
 
