@@ -40,7 +40,10 @@ import {
 } from "./commands.ts";
 import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
 import { viewFilling } from "./fit.ts";
+import { canFollow, followLines } from "./following.ts";
+import FollowPanel from "./FollowPanel.svelte";
 import { keepPinned, writePins } from "./follow.ts";
+import { linesOnMap } from "./lines-on-map.ts";
 import MapPanel from "./MapPanel.svelte";
 import { selectedMaps } from "./map-panel.ts";
 import { nameCommands } from "./name-commands.ts";
@@ -113,6 +116,7 @@ export const mapEditing = defineElementEditing(mapView, {
   },
   picking: mapPicking,
   areaLook,
+  linesOn: linesOnMap,
 });
 
 /**
@@ -168,6 +172,7 @@ export const mapExtension: EditExtension = defineEditExtension({
       ...placeCommands,
       ...pinCommands,
       ...areaCommands,
+      followLines,
     ],
     afterCommands: [keepFilled, keepPinned, dropHiddenTerrain, writePins],
     tools: [newMapTool, placeTool, viewTool, areasTool, drawAreaTool],
@@ -226,6 +231,15 @@ export const mapExtension: EditExtension = defineEditExtension({
         visible: (ctx) => ctx.services.tools.current() === PLACE_TOOL,
         content: svelte(PlacePanel),
         commands: [MAP_COMMANDS.addPlace],
+      },
+      {
+        name: "follow",
+        label: mapLabel("follow"),
+        quick: true,
+        location: "floating",
+        visible: canFollow,
+        content: svelte(FollowPanel),
+        commands: [MAP_COMMANDS.followLines],
       },
       {
         name: "view",

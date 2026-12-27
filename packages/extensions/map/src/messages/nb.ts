@@ -212,6 +212,21 @@ export default {
     "Området ble laget av de grove kartdataene, for du er uten nett. Lag det på nytt når du er på nett igjen.",
   "territory.coarser": "Området ble laget av de grove kartdataene. {why}",
 
+  // Following the map's lines.
+  follow: "Følg linjene i kartet",
+  "follow.description":
+    "Det du tegner, følger grenser, kyster og elver mellom punkter på samme linje",
+  "follow.ready":
+    "Sett to punkter på samme grense, kyst eller elv for å følge den. Hold Ctrl (Cmd på Mac) for å sette et punkt fritt.",
+  "follow.reading": "Henter linjene i kartet …",
+  "follow.failed": "Linjene kunne ikke hentes. Du kan tegne uten å følge dem.",
+  "follow.along": "Følger linja. Trykk Tab for en annen vei eller en rett strek.",
+  "follow.straight": "Ingen linje går hit. Det blir en rett strek.",
+  "follow.off": "Det blir rette streker mellom punktene.",
+  "follow.offline":
+    "Det du tegner, følger grovere linjer enn ellers, for du er uten nett.",
+  "follow.coarser": "Det du tegner, følger grovere linjer enn ellers. {why}",
+
   // The names on the map.
   names: "Navn",
   "names.hint":

@@ -10,9 +10,12 @@ import type {
   AreaShape,
   AreaSource,
   HeightSource,
+  LineKind,
+  LineSource,
   MapSource,
   Position,
   SourceItem,
+  SourceLine,
 } from "./make/source.ts";
 import { WORLD_VIEW, type MapView } from "./model.ts";
 
@@ -306,6 +309,28 @@ export const TEST_AREAS: AreaSource = {
       lakes: all("lakes").filter(({ id }) => id !== undefined && ids.includes(id)),
       coarser: false,
     });
+  },
+};
+
+/** The lines of the small world, all of them whatever the map shows. */
+export const TEST_LINES: LineSource = {
+  lines() {
+    const kinds: readonly (readonly [layer: string, kind: LineKind])[] = [
+      ["coast", "coast"],
+      ["borders", "border"],
+      ["lakes", "lake"],
+      ["rivers", "river"],
+    ];
+    const lines = kinds.flatMap(([layer, kind]) =>
+      TEST_LAYERS.get(layer)!.flatMap(({ geometry }): SourceLine[] =>
+        geometry === null || geometry.type === "Point"
+          ? []
+          : (geometry.coordinates as Position[][] | Position[][][])
+              .flat(geometry.type === "MultiPolygon" ? 1 : 0)
+              .map((places) => ({ kind, places: places as Position[] })),
+      ),
+    );
+    return Promise.resolve({ lines, coarser: false });
   },
 };
 

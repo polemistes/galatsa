@@ -7,7 +7,7 @@
 
 ## Context
 
-The map track ([0071](0071-map-data-and-the-map-element.md)) needs two kinds of line that ordinary shapes lack: an arrow for a movement, bent, narrow behind and wide in front, and a front line with triangles or half circles along one side. They are useful in any presentation, so they are ordinary shape kinds ([0010](0010-shapes.md)) that know nothing of maps. Following a border, and fastening to borders and places on a map, come later.
+The map track ([0071](0071-map-data-and-the-map-element.md)) needs two kinds of line that ordinary shapes lack: an arrow for a movement, bent, narrow behind and wide in front, and a front line with triangles or half circles along one side. They are useful in any presentation, so they are ordinary shape kinds ([0010](0010-shapes.md)) that know nothing of maps. Following a border, and going to borders and places on a map, is in [0085](0085-following-lines-on-a-map.md).
 
 ## Decision
 
@@ -45,7 +45,7 @@ Both kinds are drawn along a **course**: one open run of points with handles, un
 
 - **The handles.** A course of two points has three: its ends, and one in its middle that bends it (the command `bend`, one undo step). They work in quick mode, where the point tool is not offered. A course of more points has the ends' handles and the box's.
 - **Moving an end** turns and scales a course of two points whole, so an arrow keeps its bend. With more points, only that end moves, with its handle; the others stay where the user put them. When both ends move alike, everything moves.
-- **The ends can be fastened** to elements as a line's are, while drawing and afterwards, and follow as in [0063](0063-lines-fastened-to-elements.md): it came with the ends at no cost.
+- **The ends can be fastened** to elements as a line's are, while drawing (since [0085](0085-following-lines-on-a-map.md) also with clicks) and afterwards, and follow as in [0063](0063-lines-fastened-to-elements.md): it came with the ends at no cost.
 - **The point tool** edits a course as it is, without making it a free shape, and a double click opens it. Closing a course is not offered.
 - **"Convert to free shape"** makes the outline as drawn points, filled with the outline's colour. It looks the same; the arrow is then an outline, no longer a line with a width.
 
@@ -67,7 +67,6 @@ A line keeps its ends when it becomes one of the two, and the other way round. B
 - One colour each: no outline in another colour, no gradient and no dashes. A new key can add an outline later without changing what is stored now.
 - On the inside of a sharp corner, teeth near it may lie over the other part of the line, or over each other.
 - The teeth do not follow from one line to the next: two front lines that meet each have their own even spacing.
-- The ends of a front line drawn point by point are not fastened while drawing; drag the end's handle to an element afterwards.
 - The two known limitations of points and of fastened ends apply: two users who change the same line's points at the same time keep one version ([0053](0053-free-shapes.md)), and a line does not follow a text while it is typed in ([0063](0063-lines-fastened-to-elements.md)).
 - A free shape made from a front line has one run per tooth and a filled line, not a line with a width.
 - Not tried in WebKit on this machine; the tests run there in GitHub.
