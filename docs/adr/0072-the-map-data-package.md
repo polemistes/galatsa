@@ -3,7 +3,7 @@
 - Status: proposed
 - Date: 2026-12-26
 - Code: `packages/map-data`. The reader in `src/`: files and their form (`unpack.ts`, `format.ts`), layers (`layer.ts`), names and search (`names.ts`), sets of borders (`standings.ts`), addresses (`files.ts`), terms (`sources.ts`). The script that builds the files: `scripts/build-data.ts`, with what is ours to change in `sources/`. The files: `data/`.
-- Tests: `src/data.test.ts` (what the files in the repository must be: closed and the right way round, shared borders, the date line, every member of the UN one country, every set of borders a whole division of the land with a source for each placing, ids, names, sources); `scripts/lib/write.test.ts` (read as written, damaged bytes never throw, sets of borders); `overlay.test.ts` (dividing the land, areas cut out by our own lines, coarser lines); `sources.test.ts` (the check of downloads, the list of ids, names, rivers).
+- Tests: `src/data.test.ts` (what the files in the repository must be: closed and the right way round, shared borders, the date line, every member of the UN one country, every set of borders a whole division of the land with a source for each placing, ids, names, sources); `scripts/lib/write.test.ts` (read as written, damaged bytes never throw, sets of borders); `overlay.test.ts` (dividing the land, areas cut out by our own lines, coarser lines); `sources.test.ts` (the check of downloads, the list of ids, names, rivers); `own-names.test.ts`, `doubts.test.ts` and `moves.test.ts` (our own names, what to look at among names, what is in the wrong place).
 
 ## Context
 
@@ -123,11 +123,19 @@ These rules place an area. They are Claude's choices:
 
 ### Names
 
-Bokmål is Wikidata's `nb`, else `mul` (the same in all languages), `no` and `nn`; Nynorsk is `nn`, else `mul`, and the reader then falls back to Bokmål and English. English is Wikidata's too, since Natural Earth's names of regions and seas are partly in the local language and in capitals. What stands after a name to tell places apart ("Sinop, Tyrkia") is cut off, and an item for the district round a town is not used for the town.
+Bokmål is Wikidata's `nb`, else `mul` (the same in all languages), `no` and `nn`; Nynorsk is `nn`, else `mul`, and the reader then falls back to Bokmål and English. English is Wikidata's too, since Natural Earth's names of regions and seas are partly in the local language and in capitals. What stands beside a name to tell places apart ("Sinop, Tyrkia", "Elva Lot") is cut off, and an item for the district round a town is not used for the town. A province is named without the word for what kind it is ("Lima" for "Lima provins" and "Provinsen Lima"), since the labels have it or not as it happened. Where Nynorsk lacks a name, one in Bokmål gets its endings: Batuøyane, Mitumbafjella.
 
-`sources/names.json` has 133 names of our own: the great rivers, which have no Wikidata id in Natural Earth, and seas, lakes, regions and towns that Wikidata lacks. Each has the page it is taken from, nearly all in Store norske leksikon. Twelve things point to something else in Wikidata and get only their plain name. The answers from Wikidata are kept in `sources/wikidata.tsv` with the date, since they change every day; `--refresh-names` asks again, at the ten requests a minute that Wikidata allows a program that does not say who runs it.
+`sources/own-names.tsv` has the names that are ours: a line for each name in one language, with what a map would have said without it, and where the name is taken from. When that is no longer what the line stands instead of, the build stops and says which lines to look at again. A line that changes nothing says that the name was looked up and is as it should be. 39 things point to something else in Wikidata and get only their plain name (`sources/names.json`). The answers from Wikidata are kept in `sources/wikidata.tsv` with the date, since they change every day; `--refresh-names` asks again, at the ten requests a minute that Wikidata allows a program that does not say who runs it.
 
 `sources/fixes.json` corrects the source: Norway has the 15 counties of 2024, and capitals that have moved are moved. In a country the UN does not count as one, the capital has its own class (`capital-alt`), and so has Jerusalem ([S/RES/478](<https://docs.un.org/en/S/RES/478(1980)>)).
+
+**The names were gone through** on 2026-12-27, all of them by a script (`scripts/check-names.ts`), since there were English and French names on Norwegian maps, and names without all their letters. It lists names with a foreign word for a kind of place, with a sign or an accent lost, with something added ("Colima by"), and bays that end in -bukten; with `--places`, the towns that are more than 15 km from where Wikidata has them. What the right name is was looked up: in Store norske leksikon first, then the titles of the two Norwegian Wikipedias, then how often a form is used in the books of the National Library since 1950 ([n-gram service](https://www.nb.no/ngram/)). Russian and Macedonian names are written after the Norwegian rules for those languages. 2 565 of the 18 941 names in Norwegian are others than before, 1 710 of them provinces, most of which have only lost the word for their kind. It found more than names:
+
+- 27 things with the Wikidata item of something else. Lago Maggiore was named as Lake Como, the Tana as the Karasjohka, which runs into it, and Baise in China as Baicheng, 2 800 km from it.
+- 44 towns 15 to 136 km from where they are, among them Bærum, which was east of Oslo. They are moved (`placePositions` in `fixes.json`) to where Wikidata has them, where OpenStreetMap has them within a few kilometres of the same place. Nothing of OpenStreetMap's is in the data. Cities with more than one centre were left alone.
+- The Skagerrak went into the Oslofjord. The points of its outline there are left out (`seaPoints`).
+
+Where no Norwegian name was found, the English one is still shown. The script goes on naming those.
 
 ### The files and the reader
 
@@ -159,7 +167,8 @@ Claude's choices, to be changed when the users have seen the list:
 5. The buffer zone on Cyprus is drawn with the Republic of Cyprus.
 6. Jerusalem, Taipei, Pristina and Hargeisa do not have the class of a capital.
 7. A search for a country shows its main part, with what the UN counts to it: Ukraine with Crimea, Antarctica with all the claims.
-8. Norwegian spellings where Store norske leksikon has them, else the name as it is written there or in English.
+8. Norwegian spellings where Store norske leksikon has them, else the name as it is written there or in English. Finnish towns, lakes and rivers therefore have their Swedish names (Åbo, Saimen, Ule älv).
+9. Bays end in -bukta (Rigabukta, Persiabukta), as the users want -a in the program's own Norwegian; both forms are correct.
 
 ## Known limitations
 
@@ -168,7 +177,8 @@ Claude's choices, to be changed when the users have seen the list:
 - Land that Natural Earth has in no country (2 795 islets, most under 2 km²) is left out.
 - Some disputes are not in the data at all, such as Dramana between Bhutan and China, and some areas are smaller than what is claimed (Ilemi, Kalapani). Sabah is the north and east of the state, with a straight line for a border: the Philippines speaks of "certain parts" of it.
 - French Guiana, Svalbard and other parts far away have their country's id, and a name only as provinces.
-- 1 145 of the 7 342 places and most small lakes and rivers have no Norwegian name and are shown with the English one.
+- 1 096 of the 7 342 places and most small lakes and rivers have no Norwegian name and are shown with the English one. For 248 names that is a name with an English word in it, most of them lakes in Asia; `check-names.ts` lists them.
+- Some sixty rivers and lakes in North America have the Wikidata item of a namesake. The name is right all the same; those in other languages may not be.
 - Rivers of the same name that do not touch in the data are several rivers, each with its id.
 
 ## Alternatives considered

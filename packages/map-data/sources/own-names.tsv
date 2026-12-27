@@ -250,7 +250,6 @@ g:1730074427	nn	George V Land	George V Coast	https://nn.wikipedia.org/wiki/Georg
 g:1730074433	nn	Berknerøya	Berkner Island	https://nn.wikipedia.org/wiki/Berkner_Island
 g:1730074691	nb	Dronning Maud-fjellene	Dronning Mauds Fjell	https://www.nb.no/search?q=%22Dronning%20Maud-fjellene%22
 g:1730074889	nb	Talaudøyene	Talaud Islands	https://www.nb.no/search?q=%22Talaudøyene%22
-l:1159106237	nb	Saddajaure	Sáddájávrre	https://www.nb.no/search?q=%22Saddajaure%22
 l:1159106353	nb	Uljua	Uljua Reservoir	https://www.nb.no/search?q=%22Uljua%22
 l:1159106537	en	Landösjön	Landsjn	https://www.wikidata.org/wiki/Q180839; Natural Earth had lost a letter
 l:1159106603	en	Längelmäenjärvi	Lngelmenjärvi	Wikidata's lake at the place; Natural Earth had lost letters
@@ -261,7 +260,7 @@ l:1159106917	nb	Lake Winnebago	Lake Winnebago	https://snl.no/ho-chunk
 l:1159106925	nb	Nettilling Lake	Nettilling Lake	https://snl.no/Baffinøya
 l:1159107195	nb	Yellowstone Lake	Yellowstone Lake	https://snl.no/Yellowstone_National_Park
 l:1159109463	en	Balta Bistreț	Balta Bistre?	the place in Romania; Natural Earth had lost the last letter
-l:1159109535	nb	Iseosjøen	Lago d'Iseo	https://snl.no/Mesternes_mester
+l:1159109535	nb	Lago d'Iseo	Lago d'Iseo	https://snl.no/Lago_d'Iseo
 l:1159109761	nb	Vistonida	Lake Vistonida	https://www.nb.no/search?q=%22Vistonida%22
 l:1159109799	nb	Yojoa-sjøen	Lake Yojoa	https://www.nb.no/search?q=%22Yojoa-sjøen%22
 l:1159109805	nb	Izniksjøen	İznik Gölü	https://nn.wikipedia.org/wiki/Izniksjøen
@@ -279,10 +278,10 @@ l:1159112555	nb	Seletskoje	Seletskoye Ozero	Селецкое озеро, by the 
 l:1159112931	nb	Sjotozero	Shotozero	Шотозеро, by the Norwegian rules for Russian
 l:1159112967	en	Lac Tête d'Ours	Lac Tte d'Ours	French; Natural Earth had lost a letter
 l:1159112991	nb	Øvresjøen	Lake Superior	https://snl.no/Øvresjøen
-l:1159113251	nb	Onegasjøen	Onega	https://snl.no/Kvitsjø–Østersjø-kanalen
-l:1159113295	nb	Saimaa	Saimen	https://snl.no/Saimen
-l:1159113295	nn	Saimaa	Saimen	the same as in Bokmål
+l:1159113251	nb	Onega	Onega	https://snl.no/Onega_-_innsjø
+l:1159113295	nb	Saimen	Saimen	https://snl.no/Saimen
 l:1159113451	nb	Pskovsjøen	Lake Pihkva	https://snl.no/Peipussjøen
+l:1159113481	nb	Sredneje Kujto	Ozero Srednye Kuyto	https://www.wikidata.org/wiki/Q1894057 (Среднее Куйто), by the Norwegian rules for Russian
 l:1159113513	nb	Hulun Nur	Hulun Lake	https://www.nb.no/search?q=%22Hulun%20Nur%22
 l:1159113545	nb	Enaresjøen	Enare	https://snl.no/enaresamisk
 l:1159113545	nn	Enaresjøen	Enare	https://snl.no/enaresamisk
@@ -346,12 +345,10 @@ l:1159123047	nb	Bhadra-reservoaret	Bhadra Reservoir	https://www.nb.no/search?q=%
 l:1159123057	nb	Tungabhadra-dammen	Tungabhadra Reservoir	https://www.nb.no/search?q=%22Tungabhadra-dammen%22
 l:1159123069	en	André Lake	Andr Lake	French; Natural Earth had lost a letter
 l:1159123101	en	Lac Hervé	Lac Herv	French; Natural Earth had lost a letter
-l:1159123301	nb	Oulujärvi	Ule träsk	https://snl.no/Kajana
-l:1159123301	nn	Oulujärvi	Ulesjøen	https://snl.no/Kajana
-l:1159123319	nb	Kemijärvi	Kemi träsk	https://snl.no/Anna-Riitta_Lindgren
 l:1159123363	nb	Porttipahta	Porttipahta Reservoir	https://snl.no/Kitinen
 l:1159123381	nb	Lokka	Lokka Reservoir	https://www.nb.no/search?q=%22Lokka%22
 l:1159123883	nb	Saratovreservoaret	Satatovreservoaret	https://www.wikidata.org/wiki/Q1431535; the label had a letter wrong
+l:1159123929	nb	Atatürk-dammen	Atatürk Dam	https://www.nb.no/search?q=%22Ataturk-dammen%22
 l:1159123999	nb	Smallwood Reservoir	Smallwood Reservoir	https://snl.no/Newfoundland_and_Labrador
 l:1159124975	nb	Kainjidammen	Kainji-demningen	https://snl.no/Niger_-_delstat
 l:1159124975	nn	Kainjidammen	Kainji	the same as in Bokmål
@@ -406,7 +403,7 @@ m:1159116625	nn	Floridasundet	Floridastredet	https://www.nb.no/search?q=%22Flori
 m:1159116787	nb	Tonkinbukta	Tonkinbukten	https://snl.no/Vietnamkrigen
 m:1159116927	nn	Innlandshavet	Setō Naikai	https://snl.no/Innlandshavet
 m:1159116967	nb	Cook Inlet	Cook Inlet	https://snl.no/Anchorage
-m:1159116999	nb	Melvillebukta	Melville Bugt	https://snl.no/Lauge_Koch
+m:1159116999	nb	Melville Bugt	Melville Bugt	https://snl.no/Melville_Bugt
 m:1159117021	nb	Mainebukta	Gulf of Maine	https://www.nb.no/search?q=%22Mainebukta%22
 m:1159117077	nb	Golfo San Jorge	San Jorge Gulf	https://snl.no/Comodoro_Rivadavia
 m:1159117105	nb	Det baleariske hav	Baleariske hav	https://no.wikipedia.org/wiki/Det_baleariske_hav
@@ -421,10 +418,9 @@ m:1159117937	nn	Tatarsundet	Tartarsundet	https://snl.no/Tatarstredet
 m:1159117973	nb	Gabèsbukta	Gabèsbukten	https://snl.no/Økonomi_og_næringsliv_i_Tunisia
 m:1159117989	nb	Mackenziebukta	Mackenzie Bay	https://www.nb.no/search?q=%22Mackenziebukta%22
 m:1159118029	nb	Kotzebue Sound	Kotzebue Sound	https://snl.no/Brooks_Range
-m:1159118085	nb	Boothiabukta	Boothiagulfen	https://www.nb.no/search?q=%22Boothiabukta%22
+m:1159118085	nb	Boothiagulfen	Boothiagulfen	https://snl.no/Nordvestpassasjen
 m:1159118099	nb	Kane Basin	Kane Basin	https://snl.no/Charles_Francis_Hall
-m:1159118111	nb	Foxebassenget	Foxesjøen	https://www.nb.no/search?q=%22Foxebassenget%22
-m:1159118111	nn	Foxebassenget	Foxesjøen	the same as in Bokmål
+m:1159118111	nb	Foxesjøen	Foxesjøen	https://snl.no/Foxesjøen
 m:1159118133	nb	Tehuantepecbukta	Tehuantepec-gulfen	https://www.nb.no/search?q=%22Tehuantepecbukta%22
 m:1159118175	nb	Masirabukta	Gulf of Masirah	https://www.nb.no/search?q=%22Masirabukta%22
 m:1159118329	nb	Papuabukta	Papuagulfen	https://snl.no/Ny-Guinea
@@ -507,7 +503,7 @@ p:1159127165	nb	Santa Rosa de Copán	Santa Rosa de Copan	Natural Earth; the labe
 p:1159127429	nb	Muğla	Mugla	https://nn.wikipedia.org/wiki/Muğla
 p:1159127687	nb	Nusaybin	Nisibis	https://no.wikipedia.org/wiki/Nusaybin
 p:1159127719	nb	Kecskemét	Kecskemet	https://no.wikipedia.org/wiki/Kecskemét
-p:1159127777	nb	Drobeta-Turnu Severin	Drobeta Turnu Severin	https://nn.wikipedia.org/wiki/Drobeta-Turnu_Severin
+p:1159127777	nb	Drobeta Turnu Severin	Drobeta Turnu Severin	https://snl.no/Drobeta_Turnu_Severin
 p:1159128077	nb	Ypacaraí	Ypacarai	Natural Earth; the label had lost the accent
 p:1159128091	nb	Paraguarí	Paraguari	Natural Earth; the label had lost the accent
 p:1159128511	nb	Zvjozdnyj	Zvyozdny	Звёздный, by the Norwegian rules for Russian
@@ -695,6 +691,7 @@ p:1159149683	nb	Colima	Colima by	https://nn.wikipedia.org/wiki/Byen_Colima
 p:1159149685	nb	Campeche	San Francisco de Campeche	the city's short name; the label had the long one
 p:1159149687	nb	Oaxaca	Oaxaca by	https://nn.wikipedia.org/wiki/Byen_Oaxaca
 p:1159149749	nb	Jayapura	Jaya Pura	https://snl.no/Jayapura
+p:1159149765	nb	George Town	George Town	https://snl.no/George_Town_-_by_i_Malaysia
 p:1159149783	nb	Baise	Bose	https://en.wikipedia.org/wiki/Baise
 p:1159149783	en	Baise	Bose	https://en.wikipedia.org/wiki/Baise
 p:1159149827	nb	Parepare	Pare Pare	https://www.wikidata.org/wiki/Q14636, the name in English
@@ -859,6 +856,7 @@ r:611	nb	Ussuri	Wusuli	https://snl.no/Ussuri
 r:611	en	Ussuri	Wusuli	https://snl.no/Ussuri
 r:612	nb	Njemen	Nemunas	https://snl.no/Eliza_Orzeszkowa
 r:613	nb	Isjim	Ishim	https://snl.no/Isjim
+r:618	nb	Luleälven	Lule lv	https://snl.no/Luleälven
 r:618	en	Lule älv	Lule lv	https://no.wikipedia.org/wiki/Luleälven
 r:625	nb	Podkamennaja Tunguska	Podkamennaya Tunguska	https://no.wikipedia.org/wiki/Steinete_Tunguska
 r:632	nb	Jana	Yana	https://snl.no/Jana_-_kvinnenamn
@@ -868,7 +866,7 @@ r:678	en	Motala ström	Motala strm	https://snl.no/Motala_ström
 r:703	nb	Tsjusovaja	Chusovaya	https://no.wikipedia.org/wiki/Tsjusovaja
 r:707	nb	Bolsjoj Jenisej	Bol’shoy Yenisey	https://snl.no/Kyzyl
 r:725	nb	Þjórsá	Thjórsá	https://snl.no/Þjórsá
-r:742	nb	Muonioelva	Muonio	https://www.nb.no/search?q=%22Muonioelva%22
+r:742	nb	Muonioälven	Muonio	https://snl.no/Muonioälven
 r:743	nb	Tajmura	Taymura	https://www.nb.no/search?q=%22Tajmura%22
 r:744	nb	Alazeja	Alazeya	https://nn.wikipedia.org/wiki/Alazeja
 r:749	nb	Popigaj	Popigay	https://nn.wikipedia.org/wiki/Popigaj
@@ -896,7 +894,7 @@ r:900	nb	Oloj	Oloy	https://www.nb.no/search?q=%22Oloj%22
 r:910	nb	Udzja	Udzha	https://www.nb.no/search?q=%22Udzja%22
 r:949	nb	Kurejka	Kureyka	https://nn.wikipedia.org/wiki/Kurejka
 r:953	nb	Kaledoniakanalen	Caledonian Canal	https://nn.wikipedia.org/wiki/Den_kaledonske_kanalen
-r:960	nb	Oulujoki	Oulu	https://snl.no/Finlands_geografi
+r:960	nb	Ule älv	Oulu	https://snl.no/Ule_älv
 r:968	en	Saône	Sane	https://snl.no/Saône
 r:985	nb	Kalixälven	Kalix	https://snl.no/Kalixälven
 r:997	nb	Jänisjoki	Yanisyoki	https://www.wikidata.org/wiki/Q1714941
@@ -926,6 +924,7 @@ r:1159109153	nb	Aguanaval	Aguanaval River	Natural Earth's own name, without the 
 r:1159109191	nb	Acaponeta	Acaponeta River	Natural Earth's own name, without the English word for a river
 r:1159109201	nb	Presidio	Presidio River	Natural Earth's own name, without the English word for a river
 r:1159109225	nb	Santiago	Santiago River	Natural Earth's own name, without the English word for a river
+r:1159109495	nb	Kumo älv	Kokemaen	https://snl.no/Kumo_älv
 r:1159109495	en	Kokemäenjoki	Kokemaen	https://snl.no/Egentliga_Tavastland
 r:1159109681	nb	Verde	Verde River	Natural Earth's own name, without the English word for a river
 r:1159109809	nb	Tanaelva	Tana River	https://snl.no/Tanaelva
@@ -964,6 +963,7 @@ r:1159113023	nb	Tohma	Tohma Brook	https://www.nb.no/search?q=%22Tohma%22
 r:1159113523	nb	Femundselva	Göta	https://snl.no/Engerdal
 r:1159113523	en	Femundselva	Göta	https://snl.no/Engerdal
 r:1159114813	nb	Zújar	Zújar River	Natural Earth's own name, without the English word for a river
+r:1159114847	nb	Luleälven	Lule älv	https://snl.no/Luleälven
 r:1159115567	nb	Zarrineh	Zarrineh River	https://www.nb.no/search?q=%22Zarrineh%22
 r:1159117239	nb	Qotur	Qotur River	https://www.nb.no/search?q=%22Qotur%22
 r:1159117341	nb	Nidelva	Verkselv	https://snl.no/Nidelva_-_Agder

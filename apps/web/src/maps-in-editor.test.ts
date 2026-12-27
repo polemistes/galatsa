@@ -50,6 +50,7 @@ import {
   type TestMaker,
 } from "@galatsa/extension-map/testing";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
+import { DATA_SET } from "@galatsa/map-data";
 import type { Canvas2D } from "@galatsa/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
@@ -1312,7 +1313,7 @@ describe("a map made of other data than there is now", () => {
       values: { on: false },
     });
     await editor.settled();
-    maker.data = "ne5.1.2-2";
+    maker.data = DATA_SET;
     const before = [stored(editor, one.map), stored(editor, other.map)] as const;
     expect(await dataOf(editor, one.map)).toBe("ne5.1.2-1");
     expect(outdated(editor, one)).toBe("older");
@@ -1327,7 +1328,7 @@ describe("a map made of other data than there is now", () => {
     expect(editor.undo.undoStack).toHaveLength(steps + 1);
     check(editor, stored, "updated");
     const now = stored(editor, one.map);
-    expect(await dataOf(editor, one.map)).toBe("ne5.1.2-2");
+    expect(await dataOf(editor, one.map)).toBe(DATA_SET);
     expect(outdated(editor, one)).toBeNull();
     // The same view, and all else as it was.
     const { cut: _c, relief: _r, heights: _h, view, ...rest } = now;
@@ -1350,7 +1351,7 @@ describe("a map made of other data than there is now", () => {
   });
 
   it("is not offered what is no newer: the same data, or a later version's", async () => {
-    for (const data of ["ne5.1.2-2", "ne6.0.0-1", undefined]) {
+    for (const data of [DATA_SET, "ne6.0.0-1", undefined]) {
       maker.data = data;
       const editor = open();
       const map = insert(editor);
