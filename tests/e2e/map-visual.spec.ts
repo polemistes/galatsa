@@ -26,14 +26,19 @@ const SIZE = { width: 1280, height: 720 };
 /** With mountains and forest a picture is 1.5 MB as PNG, and 0.2 as this, which looks the same. */
 const STORED_QUALITY = 0.92;
 /**
- * The share of pixels that may look different (threshold 0.1): each engine
- * smooths edges its own way. Measured: 0.0 % in Firefox for the shapes, and with
- * the names on (docs/adr/0080-names-on-a-map.md) at most 1.0 %, all of it in the
- * edges of letters. A tripwire for something drawn wrong or not at all, not a
- * limit of what is good enough; where each name is, is compared by
- * map-names.spec.ts.
+ * The mean colours of squares of three pixels are compared: each engine smooths the
+ * edges of letters its own way (docs/adr/0080-names-on-a-map.md), 3 % of all pixels
+ * on the map of Europe, and nobody sees it.
  */
-const MOST_DIFFERING = 0.03;
+const SQUARE = 3;
+/**
+ * The share of squares that may look different (threshold 0.1). Measured: at most
+ * 0.24 % in Firefox and 0.60 in WebKitGTK; towns written 15 % too large are
+ * 2.3 %, and a picture 7 % too dark is 1.4. A tripwire for something drawn wrong
+ * or not at all, not a limit of what is good enough; where each name is, is
+ * compared by map-names.spec.ts.
+ */
+const MOST_DIFFERING = 0.01;
 
 const set = (layers: object): string => encodeURIComponent(JSON.stringify(layers));
 const MAPS = {
@@ -108,6 +113,7 @@ for (const [map, query] of Object.entries(MAPS))
       ],
       SIZE,
       0.1,
+      SQUARE,
     );
     testInfo.annotations.push({
       type: "differing share",
