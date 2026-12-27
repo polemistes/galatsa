@@ -26,7 +26,11 @@ import { LANGUAGES, TEST_SOURCE, TEST_VIEW } from "./test-world.ts";
 const HEADER: CutHeader = {
   v: 1,
   data: "d-1",
-  sources: [{ name: "S", license: "L", credit: "C" }],
+  sources: [
+    { name: "S", license: "L", credit: "C" },
+    { name: "O", license: "L", credit: "© O", required: true },
+  ],
+  kilometres: [990, 1010.5],
   projection: {
     projection: "equal-area",
     center: [10, 60],
@@ -159,6 +163,7 @@ describe("readCut", () => {
           later: { any: "thing" },
           languages: 3,
           sources: [{ name: 1 }, null],
+          kilometres: [3, 2],
           recognitions: "un",
           layers: {
             land: [
@@ -200,6 +205,11 @@ describe("readCut", () => {
     expect(cut.layers.get("later")).toHaveLength(1);
     expect(cut.layers.has("wrong")).toBe(false);
     expect(cut).toMatchObject({ languages: [], sources: [], recognitions: [] });
+    expect(cut.kilometres).toBeUndefined();
+    for (const kilometres of [[0, 1], [1, 1e300], [1e-300, 1], ["1", "2"], [1], 5]) {
+      const wrong = { ...HEADER, kilometres } as unknown as CutHeader;
+      expect((await readCut(await writeCut(wrong, ARCS)))!.kilometres).toBeUndefined();
+    }
     expect(draws(cut)).toBeGreaterThan(0);
   });
 

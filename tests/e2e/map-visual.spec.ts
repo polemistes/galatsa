@@ -8,6 +8,7 @@
 // with every disputed area marked. They have relief and forest where a new map
 // has (docs/adr/0079-map-topography.md); one also has the colours of heights, at
 // full strength and half, and one is close up, with the shore drawn sharp over both.
+// One is so small that its roads have edges, and has its scale and its sources written on it.
 // Every engine is compared with the same stored pictures (fixtures/maps, drawn
 // by Chromium): a map must look the same wherever it is opened. Runs in the
 // "chromium", "editor-firefox" and "editor-webkit" projects.
@@ -56,6 +57,8 @@ const MAPS = {
   "europe-political": "map=europe&theme=political",
   "nordic-plain": "map=nordic&theme=plain",
   "caucasus-dark": "map=caucasus&theme=dark&recognition=marked",
+  // Roads with edges, by their class, and the two notes in the corners (docs/adr/0087).
+  "oslo-notes": `map=oslo&set=${set({ "scale/on": true, "credit/on": true })}`,
 };
 /** What a map has to be looked at close up: the point in the middle, and the zoom. */
 const LOOKS: { readonly [map: string]: readonly [number, number, number] } = {

@@ -79,6 +79,7 @@ No new dependency: the two readers of source files are of our own, for the one k
 - The source has a straight edge at 60° north in southern Norway, where two of its pictures meet: more is forest south of it than north of it. The years 2016, 2018, 2020 and 2023 all have it.
 - The open mountain birch of Finnmark and Finnish Lapland, with trees on 10 to 30 % of the ground, is not forest here.
 - Forest is that of 2020 and the coast that of Natural Earth, which can be a kilometre apart: a wooded headland that Natural Earth lacks is not there.
+- For maps under 400 km wide these heights are too coarse. The user can have finer ones fetched for one map ([0088](0088-finer-heights.md)); they are not in this package.
 - A peak is the mean of a cell of 1.85 km: Mount Everest is 8 157 m, Galdhøpiggen 2 179 m. Heights are for shading and colours, not for writing on the map.
 - The source has stripes across some slopes, from the satellites, which show when the heights are much exaggerated.
 

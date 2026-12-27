@@ -41,6 +41,7 @@ function recordingScreen(scale = 2) {
     detail: "full",
     view: { x: 0, y: 0, w: 800, h: 600 },
     createPath: path,
+    keptPath: path,
     fill: (_p, color, box) =>
       calls.push(box === undefined ? ["fill", color] : ["fill", color, box]),
     stroke: (_p, style) => calls.push(["stroke", style.width, style.dash ?? null]),

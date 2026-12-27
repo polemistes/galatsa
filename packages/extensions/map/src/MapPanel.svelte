@@ -15,6 +15,7 @@
   import {
     layerFields,
     layerRows,
+    rowColour,
     type LayerField,
     type LayerRow,
   } from "./layer-list.ts";
@@ -23,10 +24,13 @@
     hasOwnColours,
     isOwnLayer,
     layerValue,
+    noteAbout,
     panelState,
     type PlacingRow,
   } from "./map-panel.ts";
   import { ALL_MARKED, LAYERS, type Placing } from "./model.ts";
+  import FineHeights from "./FineHeights.svelte";
+  import { heightsState } from "./fine-heights.ts";
   import NamesSection from "./NamesSection.svelte";
   import { smallMap } from "./small-map.ts";
   import { coarseTerrain } from "./terrain.ts";
@@ -69,6 +73,10 @@
   });
 
   const isAdvanced = $derived(context.mode === "advanced");
+  /** What the panel says of finer heights is shown, for the map it was opened for. */
+  let heightsOf = $state<string | null>(null);
+  const showsHeights = $derived(now !== null && heightsOf === now.ids[0]);
+  const heights = $derived(now === null ? "off" : heightsState(now.model));
   const isPicking = $derived(context.services.tools.current() === AREAS_TOOL);
   const isDrawing = $derived(context.services.tools.current() === DRAW_AREA_TOOL);
 
@@ -257,9 +265,38 @@
             focusCanvas();
           }}>{t(mapLabel("territory.draw"))}</button
         >
+        <button
+          type="button"
+          data-part="heights-open"
+          aria-expanded={showsHeights}
+          onclick={() => (heightsOf = showsHeights ? null : state.ids[0]!)}
+          >{t(
+            mapLabel(
+              heights === "fetched" || heights === "making"
+                ? "heights.open"
+                : "heights.fetch",
+            ),
+          )}</button
+        >
       </div>
       {#if isDrawing}
         <p class="hint" role="status">{t(mapLabel("territory.draw.description"))}</p>
+      {/if}
+    {/if}
+
+    {#if state.ids.length === 1 && (showsHeights || heights === "gone")}
+      {#if heights === "gone"}
+        <p class="hint" data-part="heights-gone">{t(mapLabel("heights.gone"))}</p>
+      {/if}
+      {#if showsHeights}
+        <FineHeights
+          {context}
+          {state}
+          {actions}
+          {t}
+          {focusCanvas}
+          onclose={() => (heightsOf = null)}
+        />
       {/if}
     {/if}
 
@@ -578,6 +615,8 @@
             ? layerValue(state, layer, "by").value === "one"
             : !row.toggles || layerValue(state, layer, "on").value === true}
         {@const fields = layerFields(row, isAdvanced)}
+        {@const colour = rowColour(row, isAdvanced)}
+        {@const about = noteAbout(state, layer)}
         {@const quick = fields.filter((field) => field.quick)}
         {@const more = fields.filter((field) => !field.quick)}
         <div class="layer" data-layer={layer}>
@@ -626,8 +665,8 @@
                 ><span class="chevron" class:closed={open !== layer}></span></button
               >
             {/if}
-            {#if row.colour !== undefined && has(row, row.colour)}
-              {@const property = row.colour}
+            {#if colour !== undefined && has(row, colour)}
+              {@const property = colour}
               {@const value = layerValue(state, layer, property)}
               <span class="colour" class:faded={!isUsed}>
                 <Control
@@ -679,6 +718,9 @@
           {/if}
           {#if coarseTerrain(state.model, state.model.view.width) === layer}
             <p class="blurred">{t(mapLabel("terrain.blurred"))}</p>
+          {/if}
+          {#if about !== null}
+            <p class="blurred">{t(about.message, about.values)}</p>
           {/if}
           {#if more.length > 0 && open === layer}
             <div id="{id}-more">

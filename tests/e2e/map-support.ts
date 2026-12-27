@@ -30,7 +30,17 @@ export interface TestMap {
   readonly recognition?: string;
   /** With shaded relief and height colours (docs/adr/0079-map-topography.md). */
   readonly terrain?: boolean;
+  /**
+   * What a source of the map asks to have written on it wherever it is shown
+   * (docs/adr/0087-drawing-fine-maps.md), in `CREDIT_COLOUR`; with it the map has a scale,
+   * in `SCALE_COLOUR`.
+   */
+  readonly credit?: string;
 }
+
+/** Colours nothing else has, to find the notes on a map by. */
+export const CREDIT_COLOUR = "#d4007f";
+export const SCALE_COLOUR = "#5a00d6";
 
 /**
  * Where the mountain of a map with `terrain` is lit and where it is in the shade,
@@ -59,7 +69,7 @@ interface Program {
 /** Puts the test map in the open presentation; its element's id. */
 export async function insertMap(page: Page, map: TestMap): Promise<string> {
   return page.evaluate(
-    async ([source, { recognition, terrain, ...place }]) => {
+    async ([source, { recognition, terrain, credit, ...place }, colours]) => {
       const [maker, world] = [`${source}make/index.ts`, `${source}test-world.ts`];
       const { makeCut } = (await import(/* @vite-ignore */ maker)) as {
         makeCut(request: object, world: unknown): Promise<Uint8Array<ArrayBuffer>>;
@@ -68,12 +78,16 @@ export async function insertMap(page: Page, map: TestMap): Promise<string> {
         /* @vite-ignore */ world
       )) as {
         testHeights(cell: number): unknown;
-        TEST_SOURCE: unknown;
+        TEST_SOURCE: object;
         TEST_VIEW: object;
         LANGUAGES: string[];
       };
       const request = { view: TEST_VIEW, aspect: place.h / place.w };
-      const bytes = await makeCut({ ...request, languages: LANGUAGES }, TEST_SOURCE);
+      const sources = [{ name: "Test", license: "Test", credit, required: true }];
+      const bytes = await makeCut(
+        { ...request, languages: LANGUAGES },
+        { ...TEST_SOURCE, ...(credit === undefined ? {} : { sources }) },
+      );
       const { galatsaDev } = window as unknown as Program;
       const document_ = galatsaDev.app().state.document;
       if (document_ === null) throw new Error("No open presentation");
@@ -96,24 +110,40 @@ export async function insertMap(page: Page, map: TestMap): Promise<string> {
           ): Promise<{ bytes: Uint8Array<ArrayBuffer>; width: number; height: number }>;
         };
         const { makeBands } = (await load(`${source}make/bands.ts`)) as {
-          makeBands(request: object, heights: unknown): Promise<Uint8Array<ArrayBuffer>>;
+          makeBands(
+            request: object,
+            heights: unknown,
+          ): Promise<{ bytes: Uint8Array<ArrayBuffer> }>;
         };
         const heights = testHeights(1 / 60);
-        const { bytes: png, ...size } = await makeRelief(request, heights);
+        const { bytes: png, width, height } = await makeRelief(request, heights);
+        const size = { width, height };
         made["relief"] = await put(png, "application/vnd.galatsa.map-relief+png", size);
-        made["heights"] = await put(await makeBands(request, heights), CUT);
+        made["heights"] = await put((await makeBands(request, heights)).bytes, CUT);
       }
       const placed = galatsaDev.editor().run("galatsa.map/insert", {
         ...place,
         view: TEST_VIEW,
         cut: await put(bytes, CUT),
         ...made,
-        layers: { "relief/on": terrain === true, "heights/on": terrain === true },
+        layers: {
+          "relief/on": terrain === true,
+          "heights/on": terrain === true,
+          ...(credit === undefined ? {} : colours),
+        },
         ...(recognition === undefined ? {} : { recognition }),
       });
       if (!placed.ok) throw new Error("No map inserted");
       return placed.value as string;
     },
-    [SOURCE, map] as const,
+    [
+      SOURCE,
+      map,
+      {
+        "credit/color": CREDIT_COLOUR,
+        "scale/color": SCALE_COLOUR,
+        "scale/on": true,
+      },
+    ] as const,
   );
 }

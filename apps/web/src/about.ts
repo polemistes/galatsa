@@ -4,7 +4,7 @@
 // have made (docs/adr/0081-map-data-in-the-editions.md).
 
 import type { About, Credit } from "@galatsa/editor";
-import { MAP_DATA_SOURCES } from "@galatsa/map-data";
+import { COPERNICUS, HEIGHT_MAKERS_PAGE, MAP_DATA_SOURCES } from "@galatsa/map-data";
 
 /** The root package.json's version, put here by the build (vite.config.ts). */
 declare const __GALATSA_VERSION__: string;
@@ -25,19 +25,38 @@ const FONTS: readonly Credit[] = ["Noto Sans", "Noto Serif", "Noto Sans Mono"].m
   }),
 );
 
+/** Heights that are only here when the user has fetched them (docs/adr/0088-finer-heights.md). */
+const FETCHED: readonly Credit[] = [
+  {
+    name: "Mapterhorn",
+    by: "Mapterhorn",
+    terms: "web:about.mapterhorn",
+    address: `https://${HEIGHT_MAKERS_PAGE}`,
+  },
+  {
+    name: COPERNICUS.name,
+    by: COPERNICUS.credit,
+    terms: "web:about.copernicus",
+    address: COPERNICUS.licenseAddress,
+  },
+];
+
 export function aboutGalatsa(): About {
   return {
     version: __GALATSA_VERSION__,
     address: "https://github.com/polemistes/galatsa",
     fonts: FONTS,
-    mapData: MAP_DATA_SOURCES.map(({ name, credit, license, address }): Credit => {
-      const terms = TERMS[license];
-      return {
-        name,
-        by: credit,
-        address,
-        ...(terms === undefined ? { license } : { terms }),
-      };
-    }),
+    mapData: [
+      ...MAP_DATA_SOURCES.map(({ name, credit, license, address }): Credit => {
+        const terms = TERMS[license];
+        return {
+          name,
+          by: credit,
+          address,
+          ...(terms === undefined ? { license } : { terms }),
+        };
+      }),
+      ...FETCHED,
+    ],
   };
 }

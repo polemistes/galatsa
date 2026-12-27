@@ -2,8 +2,9 @@
 <!--
   The user's settings (user-settings.ts): the language, quick or advanced
   mode (docs/adr/0047), how the wheel navigates, and whether the camera may
-  move; and in the web edition the map data kept on the machine
-  (docs/adr/0081), and "About Galatsa". They belong to the user, not to
+  move; in the web edition the map data kept on the machine (docs/adr/0081);
+  what has been fetched for maps from services of others (docs/adr/0088);
+  and "About Galatsa". They belong to the user, not to
   the presentation, and are kept in the browser. A modal dialog: the keyboard
   stays in it, Escape or "Close" closes it, and focus goes back to where it
   was.
@@ -15,6 +16,7 @@
   import type { Navigation } from "@galatsa/player";
   import type { EditorApp } from "../app.ts";
   import AboutDialog from "./AboutDialog.svelte";
+  import FetchedDataSetting from "./FetchedDataSetting.svelte";
   import MapDataSetting from "./MapDataSetting.svelte";
   import { MODE_SETTING, MOTION_SETTING, NAVIGATION_SETTING } from "../user-settings.ts";
   import { translator, Watched } from "./reactive.ts";
@@ -124,6 +126,9 @@
   {#if app.mapData !== null}
     <MapDataSetting {i18n} data={app.mapData} />
   {/if}
+  {#each app.fetchedData as data (data.name)}
+    <FetchedDataSetting {i18n} {data} />
+  {/each}
 
   <div class="buttons">
     {#if app.about !== null}

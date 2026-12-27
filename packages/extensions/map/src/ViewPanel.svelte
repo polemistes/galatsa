@@ -256,7 +256,7 @@
     <p class="hint" role="status" data-part="coarser">{t(message, values)}</p>
   {/if}
   {#if now.isTerrainCoarse}
-    <p class="hint">{t(mapLabel("terrain.blurred"))}</p>
+    <p class="hint">{t(mapLabel("panel.blurred"))}</p>
   {/if}
 </section>
 

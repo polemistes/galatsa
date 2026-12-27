@@ -297,3 +297,53 @@ test("the choice of borders is not there where nothing is disputed", async ({ pa
   await expect.poll(async () => (await look(page))?.layers.entries).toEqual({});
   expect(errors).toEqual([]);
 });
+
+for (const [language, words] of Object.entries({
+  en: {
+    ...{ map: "Map", layers: "Layers", advanced: "Advanced", scale: "Scale" },
+    ...{
+      source: "Source",
+      more: "More about Scale",
+      corner: "Corner",
+      place: "Top left",
+    },
+    ...{ colour: "Colour of Scale", uneven: /its scale is not the same everywhere/ },
+  },
+  nb: {
+    ...{ map: "Kart", layers: "Lag", advanced: "Avansert", scale: "Målestokk" },
+    ...{ source: "Kilde", more: "Mer om Målestokk", corner: "Hjørne" },
+    ...{ place: "Oppe til venstre", colour: "Farge på Målestokk" },
+    uneven: /målestokken ikke er den samme overalt/,
+  },
+}))
+  test(`the scale and the source of a map are put on it, in ${language}`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = await openIn(page, language);
+    const first = await mapOf(page, "Oslo");
+    const panel = page.getByRole("region", { name: words.map, exact: true });
+    const layers = panel.getByRole("group", { name: words.layers });
+    const box = (name: string) => layers.getByRole("checkbox", { name, exact: true });
+    const entries = async () => (await look(page))?.layers.entries;
+    const made = await steps(page);
+    // Nobody asks to be named on a map of Natural Earth, and none is.
+    await expect(box(words.source)).not.toBeChecked();
+    await box(words.source).check();
+    await expect.poll(entries).toEqual({ "credit/on": true });
+    await box(words.scale).check();
+    await expect.poll(entries).toEqual({ "credit/on": true, "scale/on": true });
+    // Its colour and its corner are in advanced mode.
+    await expect(layers.getByRole("button", { name: words.colour })).toHaveCount(0);
+    await page.getByRole("button", { name: words.advanced }).click();
+    await expect(layers.getByRole("button", { name: words.colour })).toHaveCount(1);
+    await layers.getByRole("button", { name: words.more }).click();
+    await layers.getByLabel(words.corner).selectOption({ label: words.place });
+    await expect
+      .poll(entries)
+      .toEqual({ "credit/on": true, "scale/on": true, "scale/corner": "nw" });
+    expect(await steps(page)).toBe(made + 3);
+    expect((await look(page))!.cut).toEqual(first.cut);
+    await expect(layers.getByText(words.uneven)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });

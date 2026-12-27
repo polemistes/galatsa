@@ -10,13 +10,14 @@ import type { ColorValue, DrawContext, Path } from "@galatsa/extension-api";
 import type { CutItem, MapCut } from "./cut.ts";
 import {
   HEIGHT_BANDS,
+  type MadeFor,
   type MapModel,
   type MapProjection,
   type MapView,
   type MapWindow,
 } from "./model.ts";
 import type { CutPainter, FillStep } from "./draw.ts";
-import type { AssetId, Rect } from "@galatsa/core";
+import type { Rect } from "@galatsa/core";
 
 export interface HeightsStep {
   readonly kind: "heights";
@@ -99,8 +100,12 @@ export function pixelsAcross(cells: number, aspect: number, most: number): numbe
   return Math.min(wanted, MOST_ACROSS, MOST_ACROSS / aspect);
 }
 
-/** The finest heights there are, in cells to a radius of the globe. */
+/** The program's own finest heights, in cells to a radius of the globe. */
 const FINE_CELLS = 60 * (180 / Math.PI);
+
+/** How many cells of its heights there are to a radius of the globe, for a relief or height bands. */
+export const cellsOf = (made: Pick<MadeFor, "cell"> | null): number =>
+  made?.cell === undefined ? FINE_CELLS : 180 / Math.PI / made.cell;
 
 /**
  * Both have nothing at sea, to the pixel. So the shore has to be drawn sharp
@@ -113,10 +118,11 @@ const SEEN_PIXEL = 1.5;
 function needsShore(
   ctx: DrawContext,
   { projection, aspect }: Pick<MapCut, "projection" | "aspect">,
+  cells: number,
   place: Rect,
   most: number,
 ): boolean {
-  const pixels = pixelsAcross(projection.width * FINE_CELLS, aspect, most);
+  const pixels = pixelsAcross(projection.width * cells, aspect, most);
   return (place.w * ctx.scale) / pixels > SEEN_PIXEL;
 }
 
@@ -143,16 +149,16 @@ function onLand(
 /** Draws the relief, a picture of the window `made`, at `place`. */
 export function drawRelief(
   ctx: DrawContext,
-  asset: AssetId,
+  relief: MadeFor,
   made: Pick<MapCut, "projection" | "aspect">,
   place: Rect,
   { strength, land }: ReliefStep,
   painter: CutPainter,
 ): void {
-  const shore = needsShore(ctx, made, place, RELIEF_PIXELS);
+  const shore = needsShore(ctx, made, cellsOf(relief), place, RELIEF_PIXELS);
   onLand(ctx, painter, land, shore, () =>
     ctx.withOpacity(strength, () => {
-      ctx.drawImage(asset, place);
+      ctx.drawImage(relief.asset, place);
     }),
   );
 }
@@ -184,12 +190,15 @@ export function drawHeights(
   {
     painter,
     over,
+    cells,
     whole,
     place,
     plain,
   }: {
     readonly painter: CutPainter;
     readonly over: CutPainter;
+    /** Of the bands' heights, to a radius of the globe (`cellsOf`). */
+    readonly cells: number;
     /** The map's box, which a gradient spans. */
     readonly whole: Rect;
     /** Where the bands' own window is. */
@@ -202,7 +211,7 @@ export function drawHeights(
     (level: number) =>
     (path: Path): void =>
       ctx.fill(path, colours[Math.min(level, colours.length - 1)]!, whole);
-  const shore = needsShore(ctx, cut, place, BAND_PLACES);
+  const shore = needsShore(ctx, cut, cells, place, BAND_PLACES);
   if (strength >= 1) {
     // Each over the one below, so that no line shows where two meet.
     painter.areas(land.mainland, fill(0), false);

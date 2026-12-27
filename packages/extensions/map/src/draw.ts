@@ -31,11 +31,13 @@ import {
   type Arcs,
   type CutItem,
   type CutPart,
+  type GridBox,
   type MapCut,
 } from "./cut.ts";
 import { draftOf } from "./drafts.ts";
 import { drawNames, hasNames } from "./draw-names.ts";
 import { mapMessages } from "./messages/index.ts";
+import { drawNotes } from "./notes.ts";
 import {
   ALL_MARKED,
   DEFAULT_RECOGNITION,
@@ -46,8 +48,16 @@ import {
   type MapWindow,
   type Placing,
 } from "./model.ts";
-import { themeOf, type LineLayer, type MapTheme } from "./theme.ts";
 import {
+  NEAR_LAYERS,
+  ROAD_CLASSES,
+  themeOf,
+  type LineLayer,
+  type MapTheme,
+  type RoadClass,
+} from "./theme.ts";
+import {
+  cellsOf,
   drawHeights,
   drawRelief,
   reliefWindow,
@@ -71,6 +81,12 @@ const ROUND_PX = 3;
  */
 const SMALLEST_ROUGH_PX = 4;
 const ROUGH_LEVELS = 2;
+/**
+ * How much of what is drawn as one path must be seen for all of it to be drawn, as a
+ * path that is kept from frame to frame, and not only what is seen (`#pathOf`): a
+ * browser passes over what is outside the picture faster than it is told of the rest.
+ */
+const MUCH_SEEN = 0.25;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
 /**
@@ -85,8 +101,21 @@ const HATCH_PX = [7, 56] as const;
 const HATCH_ANGLE = 45;
 /** The hatching lets the map under it through: names and roads are to be read there too. */
 const HATCH_OPACITY = 0.6;
-/** How wide a river that runs dry a part of the year is, beside one that does not. */
-const DRY_WIDTH = 0.6;
+/** How wide rivers are beside a river (null): a stream, and one that runs dry a part of the year. */
+const RIVERS = [
+  [1, null],
+  [0.75, "stream"],
+  [0.6, "intermittent-river"],
+] as const;
+const NARROW: readonly string[] = ["stream", "intermittent-river"];
+/**
+ * From this scale on (`zoomOf`, a map about 290 km wide) a map shows a small area: a
+ * region, a valley, a town. Its roads have room for an edge along each side, and are
+ * shown in every colour set.
+ */
+const NEAR = 10;
+/** How much wider all of a road is than what is between its edges, in line units. */
+const EDGES = 1.3;
 
 // ---------------------------------------------------------------------------
 // What is drawn
@@ -118,6 +147,8 @@ type Step =
       /** In line units (`lineUnit`). */
       readonly width: number;
       readonly dash: StrokeDash;
+      /** Not drawn where it is thinner than this many device pixels: a haze. */
+      readonly least?: number;
     }
   | HeightsStep
   | ReliefStep;
@@ -129,11 +160,22 @@ export interface MapScene {
   readonly steps: readonly Step[];
 }
 
-/** The layers' properties, the user's over the theme's. */
-export function layersOf(model: Pick<MapModel, "layers">, theme: MapTheme): LayerSet {
+/**
+ * The layers' properties, the user's over the theme's. On a map of a small area
+ * (`NEAR`) every theme shows the layers that such a map is made of (`NEAR_LAYERS`).
+ */
+export function layersOf(
+  { layers: own, view }: Pick<MapModel, "layers"> & Partial<Pick<MapModel, "view">>,
+  theme: MapTheme,
+): LayerSet {
+  const isNear = view !== undefined && zoomOf(view.width) >= NEAR;
   const layers: Record<string, unknown> = {};
   for (const [name, values] of Object.entries(theme.layers))
-    layers[name] = { ...values, ...model.layers[name as LayerName] };
+    layers[name] = {
+      ...values,
+      ...(isNear && NEAR_LAYERS.includes(name as LayerName) ? { on: true } : {}),
+      ...own[name as LayerName],
+    };
   return layers as LayerSet;
 }
 
@@ -182,7 +224,7 @@ export function shownAs(
 
 /** What an area of the land is filled with, shown as part of `as`, and whether the user chose it. */
 export function landFill(
-  model: Pick<MapModel, "areas" | "layers" | "theme">,
+  model: Pick<MapModel, "areas" | "layers" | "theme"> & Partial<Pick<MapModel, "view">>,
   item: Pick<CutItem, "id" | "tint">,
   as: string,
   country: Pick<CutItem, "tint"> | undefined,
@@ -198,22 +240,45 @@ export function landFill(
   return { fill, own: false };
 }
 
+/** What is worked out of a list of items, or of a cut, kept for as long as that is. */
+const remembered = new WeakMap<object, Map<string, unknown>>();
+
+/**
+ * What `make` makes of `of`, made once. A list that is the same is the same object
+ * then: the paths of what is drawn are kept by it (`CutPainter.#pathOf`), also when
+ * the user drags a colour and the scene is worked out for each step of it.
+ */
+function once<T>(of: object, what: string, make: () => T): T {
+  let known = remembered.get(of);
+  if (known === undefined) remembered.set(of, (known = new Map()));
+  if (!known.has(what)) known.set(what, make());
+  return known.get(what) as T;
+}
+
+/** Those of some items that a test lets through: the list itself where that is all of them. */
+const only = (
+  items: readonly CutItem[],
+  what: string,
+  fits: (item: CutItem) => boolean,
+): readonly CutItem[] =>
+  once(items, what, () => (items.every(fits) ? items : items.filter(fits)));
+
 /** The items of a layer there is room for at the map's scale. */
 export function itemsShown(
-  model: Pick<MapModel, "theme" | "layers">,
+  model: Pick<MapModel, "theme" | "layers" | "view">,
   cut: MapCut,
   layer: LayerName,
 ): readonly CutItem[] {
   const theme = themeOf(model.theme);
   const { rank = 0 } = layersOf(model, theme)[layer] as { readonly rank?: number };
   const limit = zoomOf(cut.projection.width) + (theme.ranks[layer] ?? 0) + rank;
-  return (cut.layers.get(layer) ?? []).filter((item) => item.rank <= limit);
+  return only(cut.layers.get(layer) ?? [], `to ${limit}`, (item) => item.rank <= limit);
 }
 
 /**
  * Everything a map draws, bottom first: sea, land, height bands, forest, towns,
- * coast, ice, the relief, the hatching of disputed areas, lakes, rivers,
- * ferries, roads, railways, provinces, borders, the grid.
+ * coast, ice, the relief, the hatching of disputed areas, rivers, the sea where
+ * it is areas, lakes, ferries, roads, railways, provinces, borders, the grid.
  */
 export function mapScene(model: MapModel, cut: MapCut): MapScene {
   const theme = themeOf(model.theme);
@@ -228,21 +293,21 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     apart: boolean,
     rough = false,
   ): void => {
-    const rest: CutItem[] = [];
-    const own: Step[] = [];
-    for (const item of items) {
-      const chosen = item.id === undefined ? undefined : model.areas.get(item.id);
-      if (item.kind !== "area" || item.box === null) continue;
-      if (chosen === undefined) rest.push(item);
-      else
-        own.push({
-          kind: "fill",
-          items: [item],
-          fill: chosen.fill,
-          over: "items",
-          apart: false,
-        });
-    }
+    const drawn = only(
+      items,
+      "areas",
+      ({ kind, box }) => kind === "area" && box !== null,
+    );
+    const chosen = drawn.filter(({ id }) => id !== undefined && model.areas.has(id));
+    const own = chosen.map((item): Step => ({
+      kind: "fill",
+      items: [item],
+      fill: model.areas.get(item.id!)!.fill,
+      over: "items",
+      apart: false,
+    }));
+    const rest =
+      own.length === 0 ? drawn : drawn.filter((item) => !chosen.includes(item));
     if (fill !== null && rest.length > 0)
       steps.push({ kind: "fill", items: rest, fill, over: "map", apart, rough });
     steps.push(...own);
@@ -254,9 +319,10 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
       readonly color: string;
       readonly width?: number;
       readonly dash?: StrokeDash;
+      readonly least?: number;
     },
   ): void => {
-    const kept = items.filter((item) => item.kind === "line" && item.box !== null);
+    const kept = only(items, "lines", ({ kind, box }) => kind === "line" && box !== null);
     const width = theme.widths[layer] * (style.width ?? 1);
     if (kept.length > 0 && width > 0)
       steps.push({
@@ -265,11 +331,12 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
         color: style.color,
         width,
         dash: style.dash ?? "solid",
+        ...(style.least === undefined ? {} : { least: style.least }),
       });
   };
 
   // The land: areas of one colour together, so that no line shows between them.
-  const land = all("land").filter((item) => item.kind === "area");
+  const land = only(all("land"), "land", (item) => item.kind === "area");
   const byId = new Map(
     land.flatMap((item) => (item.id === undefined ? [] : [[item.id, item]])),
   );
@@ -288,7 +355,7 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
     if (group === undefined) colours.set(key, { fill, own, items: [item] });
     else group.items.push(item);
   }
-  const islands = islandsOf(land, cut.arcs);
+  const islands = once(land, "islands", () => islandsOf(land, cut.arcs));
   const parted = (items: readonly CutItem[]): LandShapes => ({
     mainland: items.map((item) => islands.get(item)?.rest ?? item),
     islands: items.flatMap((item) => islands.get(item)?.islands ?? []),
@@ -317,32 +384,41 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
   steps.push(...chosen);
 
   areas(all("provinces"), null, false);
-  // Its pieces lie a little over each other: one by one only where nothing shows through.
+  // Its pieces lie a little over each other: some at a time only where nothing shows through.
   if (look.forest.on)
     areas(shown("forest"), look.forest.fill, isOpaque(look.forest.fill), true);
-  if (look.urban.on) areas(shown("urban"), look.urban.fill, true);
+  if (look.urban.on) areas(shown("urban"), look.urban.fill, isOpaque(look.urban.fill));
   // Under the ice, which goes on over the sea in Antarctica: over it, the line
   // where the land ends there was one across the white.
   if (look.coast.on) lines("coast", all("coast"), look.coast);
-  if (look.ice.on) areas(shown("ice"), look.ice.fill, true);
+  if (look.ice.on) areas(shown("ice"), look.ice.fill, isOpaque(look.ice.fill));
   if (look.relief.on && look.relief.strength > 0 && land.length > 0)
     steps.push({ kind: "relief", strength: look.relief.strength, land: shapes });
   if (marked.length > 0)
     steps.push({ kind: "hatch", items: marked, color: look.disputed.color });
+  // Under all water: of a river that is an area, the line in the middle is not seen.
   if (look.rivers.on)
-    // Through a lake a river is only the lake, where the lake is shown.
-    lines("rivers", ofClass(shown("rivers"), "lake-centerline"), look.rivers);
-  if (look.lakes.on) areas(shown("lakes"), look.lakes.fill, true);
-  if (look.rivers.on) {
-    const dry = ofClass(shown("rivers"), "intermittent-river");
-    const rivers = shown("rivers").filter(
-      (item) => item.class !== "lake-centerline" && item.class !== "intermittent-river",
-    );
-    lines("rivers", rivers, look.rivers);
-    lines("rivers", dry, { ...look.rivers, width: look.rivers.width * DRY_WIDTH });
-  }
-  for (const layer of ["ferries", "roads", "rail"] as const)
-    if (look[layer].on) lines(layer, shown(layer), look[layer]);
+    for (const [share, kinds] of RIVERS)
+      lines(
+        "rivers",
+        only(shown("rivers"), `rivers ${share}`, ({ class: kind = "river" }) =>
+          kinds === null ? !NARROW.includes(kind) : kinds === kind,
+        ),
+        { ...look.rivers, width: look.rivers.width * share },
+      );
+  areas(all("ocean"), look.sea.fill, isOpaque(look.sea.fill));
+  if (look.lakes.on) areas(shown("lakes"), look.lakes.fill, isOpaque(look.lakes.fill));
+  if (look.ferries.on) lines("ferries", shown("ferries"), look.ferries);
+  if (look.roads.on)
+    for (const { items, ...style } of roadLines(
+      shown("roads"),
+      theme,
+      look.roads,
+      model.layers.roads?.color,
+      zoomOf(cut.projection.width),
+    ))
+      lines("roads", items, style);
+  if (look.rail.on) lines("rail", shown("rail"), look.rail);
   if (look.provinces.on) lines("provinces", all("provinces"), look.provinces);
   if (look.borders.on) {
     const { plain, broken, disputed } = bordersOf(all("borders"), byId, standing);
@@ -362,8 +438,64 @@ function isOpaque(fill: Fill): boolean {
   return typeof fill === "string" && /^(?:#[0-9a-f]{6}|palette:\d+)$/i.test(fill);
 }
 
-function ofClass(items: readonly CutItem[], name: string): CutItem[] {
-  return items.filter((item) => item.class === name);
+/** Streets thinner than this many device pixels are left out: a town full of them is a grey haze. */
+const LEAST_STREET_PX = 0.4;
+
+/** The class a road is drawn as. */
+function roadClass({ class: name }: CutItem): RoadClass {
+  if (name === "track") return "street";
+  return ROAD_CLASSES.find((one) => one === name) ?? "road";
+}
+
+/**
+ * How wide roads are on a map of a scale (`zoomOf`), beside those of one 40 km
+ * wide: wider on a map of a town, where there is room, down to half on a map of a
+ * country.
+ */
+export function roadScale(zoom: number): number {
+  return Math.min(1.6, Math.max(0.55, 2 ** ((zoom - 12.9) / 3)));
+}
+
+/**
+ * The lines the roads are drawn as, bottom first (docs/adr/0087-drawing-fine-maps.md).
+ * On a map with room for it, first the edges of all classes, then what is between
+ * them, so that roads are open to each other where they meet; streets have no edge.
+ * Else each is one line. So they are too in a colour or dashes of the user's own.
+ */
+function* roadLines(
+  roads: readonly CutItem[],
+  { roads: looks }: MapTheme,
+  { width, dash }: LayerSet["roads"],
+  own: string | undefined,
+  zoom: number,
+): Generator<{
+  readonly items: readonly CutItem[];
+  readonly color: string;
+  readonly width: number;
+  readonly dash: StrokeDash;
+  readonly least?: number;
+}> {
+  const classes = ROAD_CLASSES.map(
+    (name) => [name, only(roads, name, (road) => roadClass(road) === name)] as const,
+  );
+  const scale = roadScale(zoom);
+  const hasEdges = zoom >= NEAR && own === undefined && dash === "solid";
+  if (hasEdges)
+    for (const [name, items] of classes) {
+      const { edge, width: share } = looks[name];
+      if (edge !== null)
+        yield { items, color: edge, width: width * share * scale + EDGES, dash };
+    }
+  for (const [name, items] of classes) {
+    const { color, thin, width: share } = looks[name];
+    yield {
+      items,
+      color: own ?? (hasEdges ? color : thin),
+      width: width * share * scale,
+      dash,
+      ...(name === "street" ? { least: LEAST_STREET_PX } : {}),
+    };
+  }
 }
 
 /** An item with some of its parts only, and their bounds. */
@@ -501,6 +633,54 @@ export function closeness(view: Rect, box: Pick<ElementBox, "w" | "h">): number 
 // Drawing
 // ---------------------------------------------------------------------------
 
+/** Rings of any size a batch may have: the small ones are drawn when the camera is near. */
+const BATCH_ALL = 400;
+
+/** The larger side of a rectangle. */
+const sizeOf = ([x0, y0, x1, y1]: GridBox): number => Math.max(x1 - x0, y1 - y0);
+
+/**
+ * Areas in batches, each filled as one path, with some `BATCH` rings that are about as
+ * large. The largest areas come first, so that a map seen from far off, without the
+ * small ones, has few batches, and those of nothing but specks are not gone through.
+ */
+const batchesOf = (items: readonly CutItem[]): readonly (readonly CutItem[])[] =>
+  once(items, "batches", () => {
+    const sorted = items
+      .filter(({ box }) => box !== null)
+      .sort((a, b) => sizeOf(b.box!) - sizeOf(a.box!));
+    const all: CutItem[][] = [];
+    let batch: CutItem[] = [];
+    let [large, rings] = [BATCH, 0];
+    for (const item of sorted) {
+      const sizes = item.parts.map((part) => sizeOf(part.box));
+      const largest = sizes.reduce((a, b) => Math.max(a, b), 0);
+      const own = sizes.filter((size) => size >= largest / 4).length;
+      if (large + own > BATCH || rings + sizes.length > BATCH_ALL) {
+        all.push((batch = []));
+        [large, rings] = [0, 0];
+      }
+      batch.push(item);
+      large += own;
+      rings += sizes.length;
+    }
+    return all;
+  });
+
+/** The bounds of some items together; null for none in view. */
+const boxOf = (items: readonly CutItem[]): GridBox | null =>
+  once(items, "box", () => {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { box } of items)
+      if (box !== null) {
+        x0 = Math.min(x0, box[0]);
+        y0 = Math.min(y0, box[1]);
+        x1 = Math.max(x1, box[2]);
+        y1 = Math.max(y1, box[3]);
+      }
+    return x0 <= x1 ? [x0, y0, x1, y1] : null;
+  });
+
 /** Draws the part of a cut that is seen, at the detail of the screen. */
 export class CutPainter {
   readonly #ctx: DrawContext;
@@ -512,6 +692,10 @@ export class CutPainter {
   readonly #pixel: number;
   /** The detail of the arcs (`Arcs.at`): what is smaller than a pixel is left out. */
   readonly #level: number;
+  /** A pixel at that level, in the grid's steps: what is left out for its size changes only when it does. */
+  readonly #step: number;
+  /** While a path is made that is kept: all is taken to be seen (`#pathOf`). */
+  #isAll = false;
 
   constructor(ctx: DrawContext, arcs: Arcs, at: Placed) {
     this.#ctx = ctx;
@@ -526,22 +710,70 @@ export class CutPainter {
     ];
     this.#pixel = 1 / (at.k * ctx.scale);
     this.#level = Math.min(40, Math.max(-1, Math.floor(2 * Math.log2(this.#pixel))));
+    this.#step = Math.min(this.#pixel, 2 ** (this.#level / 2));
   }
 
   /** Whether a rectangle is seen, with `reach` steps to spare. */
   #sees(box: ArrayLike<number>, at: number, reach: number): boolean {
     const [x0, y0, x1, y1] = this.#view;
     return (
-      box[at]! <= x1 + reach &&
-      box[at + 2]! >= x0 - reach &&
-      box[at + 1]! <= y1 + reach &&
-      box[at + 3]! >= y0 - reach
+      this.#isAll ||
+      (box[at]! <= x1 + reach &&
+        box[at + 2]! >= x0 - reach &&
+        box[at + 1]! <= y1 + reach &&
+        box[at + 3]! >= y0 - reach)
     );
   }
 
+  /** Whether so much of a rectangle is seen that all in it can as well be drawn. */
+  #seesMuch([x0, y0, x1, y1]: GridBox): boolean {
+    const [left, top, right, bottom] = this.#view;
+    const wide = Math.min(x1, right) - Math.max(x0, left);
+    const tall = Math.min(y1, bottom) - Math.max(y0, top);
+    return wide >= 0 && tall >= 0 && wide * tall >= MUCH_SEEN * (x1 - x0) * (y1 - y0);
+  }
+
   #small({ box }: CutPart, pixels = SMALLEST_PX): boolean {
-    const least = pixels * this.#pixel;
+    const least = pixels * this.#step;
     return box[2] - box[0] < least && box[3] - box[1] < least;
+  }
+
+  /**
+   * One path of some items, made of their parts by `add`; null for none. Where much
+   * of them is seen it is all of them, and the same in every frame until the camera
+   * is so much nearer that they are drawn with more points: then the renderer keeps it
+   * (`DrawContext.keptPath`), and the points are gone through once. `version` says what
+   * `add` does with them, beside where the map is and its detail.
+   */
+  #pathOf(
+    items: readonly CutItem[],
+    reach: number,
+    pixels: number,
+    version: string,
+    add: (path: Path, part: CutPart) => void,
+  ): Path | null {
+    const all = boxOf(items);
+    if (all === null || !this.#sees(all, 0, reach)) return null;
+    if (this.#seesMuch(all)) {
+      const { k, dx, dy } = this.#at;
+      if (!items.some(({ parts }) => parts.some((part) => !this.#small(part, pixels))))
+        return null;
+      const now = [version, this.#level, this.#step, k, dx, dy].join(" ");
+      return this.#ctx.keptPath(items, now, (path) => {
+        this.#isAll = true;
+        for (const { parts } of items)
+          for (const part of parts) if (!this.#small(part, pixels)) add(path, part);
+        this.#isAll = false;
+      });
+    }
+    let path: Path | null = null;
+    for (const { box, parts } of items) {
+      if (box === null || !this.#sees(box, 0, reach)) continue;
+      for (const part of parts)
+        if (this.#sees(part.box, 0, reach) && !this.#small(part, pixels))
+          add((path ??= this.#ctx.createPath()), part);
+    }
+    return path;
   }
 
   /**
@@ -592,7 +824,7 @@ export class CutPainter {
     }
   }
 
-  /** Fills areas; `apart` in batches, `rough` with fewer points and specks. */
+  /** Fills areas; `apart` in batches (`batchesOf`), `rough` with fewer points and specks. */
   areas(
     items: readonly CutItem[],
     paint: (path: Path) => void,
@@ -601,22 +833,12 @@ export class CutPainter {
   ): void {
     const least = rough ? SMALLEST_ROUGH_PX : SMALLEST_PX;
     const level = rough ? Math.min(40, this.#level + ROUGH_LEVELS) : this.#level;
-    let path: Path | null = null;
-    let rings = 0;
-    for (const item of items) {
-      if (item.box === null || !this.#sees(item.box, 0, 0)) continue;
-      if (apart && rings >= BATCH && path !== null) {
-        paint(path);
-        path = null;
-        rings = 0;
-      }
-      for (const part of item.parts) {
-        if (!this.#sees(part.box, 0, 0) || this.#small(part, least)) continue;
-        this.#ring((path ??= this.#ctx.createPath()), part, level);
-        rings++;
-      }
+    for (const batch of apart ? batchesOf(items) : [items]) {
+      const path = this.#pathOf(batch, 0, least, `area ${level}`, (to, part) =>
+        this.#ring(to, part, level),
+      );
+      if (path !== null) paint(path);
     }
-    if (path !== null) paint(path);
   }
 
   /** The outline of all that is seen of some areas, as one path; null for none. */
@@ -667,14 +889,9 @@ export class CutPainter {
     // whole and always through the same points: they would creep along it as
     // the camera moves otherwise.
     const whole = dash !== "solid";
-    let path: Path | null = null;
-    for (const item of items) {
-      if (item.box === null || !this.#sees(item.box, 0, reach)) continue;
-      for (const part of item.parts) {
-        if (!this.#sees(part.box, 0, reach) || this.#small(part)) continue;
-        this.#line((path ??= this.#ctx.createPath()), part, reach, whole);
-      }
-    }
+    const path = this.#pathOf(items, reach, SMALLEST_PX, `line ${whole}`, (to, part) =>
+      this.#line(to, part, reach, whole),
+    );
     const round = width * this.#ctx.scale >= ROUND_PX;
     if (path !== null)
       this.#ctx.stroke(path, {
@@ -688,14 +905,7 @@ export class CutPainter {
 
   /** The bounds of items in the box's units. */
   bounds(items: readonly CutItem[]): Rect {
-    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const { box } of items)
-      if (box !== null) {
-        x0 = Math.min(x0, box[0]);
-        y0 = Math.min(y0, box[1]);
-        x1 = Math.max(x1, box[2]);
-        y1 = Math.max(y1, box[3]);
-      }
+    const [x0, y0, x1, y1] = boxOf(items) ?? [0, 0, 0, 0];
     const { k, dx, dy } = this.#at;
     return { x: x0 * k + dx, y: y0 * k + dy, w: (x1 - x0) * k, h: (y1 - y0) * k };
   }
@@ -785,6 +995,8 @@ export function drawMap(model: MapModel, ctx: DrawContext, box: ElementBox): voi
     // The names of the best of them: a draft has none.
     const named = cuts.findLast(hasNames);
     if (named !== undefined) drawNames(model, ctx, box, named);
+    const best = cuts[cuts.length - 1]!;
+    drawNotes(model, ctx, box, best, placeCut(model.view, best, box).k);
   });
 }
 
@@ -855,23 +1067,25 @@ function drawCut(model: MapModel, ctx: DrawContext, box: ElementBox, cut: MapCut
         const over = new CutPainter(ctx, bands.arcs, at);
         const place = windowOf(at, bands);
         const { heights } = themeOf(model.theme);
-        drawHeights(ctx, bands, heights, step, { painter, over, whole, place, plain });
+        const cells = cellsOf(model.heights);
+        const parts = { painter, over, cells, whole, place, plain };
+        drawHeights(ctx, bands, heights, step, parts);
         break;
       }
       case "relief": {
         const projection = reliefWindow(model);
         if (model.relief === null || projection === null) break;
         if (!sameProjection(projection, cut.projection)) break;
-        const { asset, aspect } = model.relief;
-        const made = { projection, aspect };
+        const made = { projection, aspect: model.relief.aspect };
         const place = windowOf(placeCut(model.view, made, box), made);
-        drawRelief(ctx, asset, made, place, step, painter);
+        drawRelief(ctx, model.relief, made, place, step, painter);
         break;
       }
       case "line":
         // Too small for more than land and water.
         if (ctx.detail === "full") {
           const width = step.width * unit;
+          if (width * thinner * ctx.scale < (step.least ?? 0)) break;
           // The dashes keep their place on the map while the line gets thinner.
           painter.lines(step.items, step.color, width * thinner, step.dash, width);
         }

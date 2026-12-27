@@ -19,7 +19,15 @@ import type { MapView } from "./model.ts";
 export type PageKit = typeof import("./make/page.ts") & { readonly drafter: Drafter };
 export type Maker = Pick<
   CutMaker,
-  "make" | "relief" | "bands" | "search" | "area" | "lines"
+  | "make"
+  | "relief"
+  | "bands"
+  | "search"
+  | "area"
+  | "planHeights"
+  | "fetchHeights"
+  | "forgetHeights"
+  | "lines"
 >;
 
 let maker: Maker | null = null;

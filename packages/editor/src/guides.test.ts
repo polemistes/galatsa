@@ -48,6 +48,9 @@ function recorder() {
       });
       return path;
     },
+    keptPath() {
+      return this.createPath();
+    },
     fill: () => {},
     stroke: (path, style) =>
       strokes.push({

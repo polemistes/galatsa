@@ -4,8 +4,11 @@
 // Nothing of the maker is loaded with the page: the projections and the map data
 // come with the worker, when the first map is made.
 
+import type { CutSource } from "../cut.ts";
 import type { AreaRequest, MadeArea } from "./area.ts";
 import type { CutRequest } from "./cut.ts";
+import type { HeightPlan } from "./fetched-heights.ts";
+import type { FetchProblem } from "../tiles/fetch.ts";
 import type { MadeLines } from "./lines.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
@@ -17,6 +20,16 @@ export interface MadeCut {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** The finest data was not to be had, and why. */
   readonly coarser: MissingData | false;
+  /** Of height bands: where the heights come from. */
+  readonly sources?: readonly CutSource[];
+  /** Of height bands made of fetched heights: how long a cell of them is, in degrees. */
+  readonly cell?: number;
+}
+
+/** A relief, as MadeCut has a cut. */
+export interface FoundRelief extends MadeRelief {
+  readonly coarser: MissingData | false;
+  readonly cell?: number;
 }
 
 /** The places a search found. */
@@ -26,14 +39,18 @@ export interface Places {
   readonly coarser: MissingData | false;
 }
 
-type Answer = Exclude<WorkerAnswer, { readonly error: string }>;
+type Answer = Exclude<
+  WorkerAnswer,
+  { readonly error: string } | { readonly step: unknown }
+>;
+type Steps = (done: number, all: number) => void;
 
 export class CutMaker {
   #worker: Worker | null = null;
   #next = 0;
   readonly #waiting = new Map<
     number,
-    { resolve(answer: Answer): void; reject(error: Error): void }
+    { resolve(answer: Answer): void; reject(error: Error): void; step?: Steps }
   >();
 
   /**
@@ -47,20 +64,42 @@ export class CutMaker {
   }
 
   /** Makes the relief of a view, as `make` does its cut. */
-  async relief(
-    relief: TerrainRequest,
-    signal?: AbortSignal,
-  ): Promise<MadeRelief & { readonly coarser: MissingData | false }> {
+  async relief(relief: TerrainRequest, signal?: AbortSignal): Promise<FoundRelief> {
     const answer = await this.#ask((id) => ({ id, relief }), signal);
     if (!("relief" in answer)) throw new Error("Not a relief");
-    return { ...answer.relief, coarser: answer.coarser };
+    const { coarser, cell } = answer;
+    return { ...answer.relief, coarser, ...(cell === undefined ? {} : { cell }) };
   }
 
   /** Makes the bytes of a view's height bands, a cut with one layer. */
   async bands(bands: TerrainRequest, signal?: AbortSignal): Promise<MadeCut> {
     const answer = await this.#ask((id) => ({ id, bands }), signal);
     if (!("bytes" in answer)) throw new Error("Not height bands");
-    return { bytes: answer.bytes, coarser: answer.coarser };
+    const { bytes, coarser, sources = [], cell } = answer;
+    return { bytes, coarser, sources, ...(cell === undefined ? {} : { cell }) };
+  }
+
+  /** What finer heights for a view would be. Nobody is asked for anything. */
+  async planHeights(plan: TerrainRequest): Promise<HeightPlan> {
+    const answer = await this.#ask((id) => ({ id, plan }));
+    if (!("plan" in answer)) throw new Error("Not a plan");
+    return answer.plan;
+  }
+
+  /** Fetches them, when the user has said yes. Null when all is here, else why it is not. */
+  async fetchHeights(
+    fetch: TerrainRequest,
+    signal: AbortSignal,
+    step: Steps,
+  ): Promise<FetchProblem | null> {
+    const answer = await this.#ask((id) => ({ id, fetch }), signal, step);
+    if (!("fetched" in answer)) throw new Error("Not fetched");
+    return answer.fetched;
+  }
+
+  /** Lets go of all heights that have been fetched. */
+  async forgetHeights(): Promise<void> {
+    await this.#ask((id) => ({ id, forget: true }));
   }
 
   /** Finds places by what is written. */
@@ -87,7 +126,11 @@ export class CutMaker {
     return answer.lines;
   }
 
-  #ask(message: (id: number) => WorkerRequest, signal?: AbortSignal): Promise<Answer> {
+  #ask(
+    message: (id: number) => WorkerRequest,
+    signal?: AbortSignal,
+    step?: Steps,
+  ): Promise<Answer> {
     return new Promise((resolve, reject) => {
       if (signal?.aborted === true) {
         reject(new DOMException("Stopped", "AbortError"));
@@ -110,6 +153,7 @@ export class CutMaker {
           done();
           reject(error);
         },
+        ...(step === undefined ? {} : { step }),
       });
       this.#send(message(id));
     });
@@ -130,6 +174,10 @@ export class CutMaker {
     });
     worker.onmessage = ({ data }: MessageEvent<WorkerAnswer>) => {
       const waiting = this.#waiting.get(data.id);
+      if ("step" in data) {
+        waiting?.step?.(data.step.done, data.step.all);
+        return;
+      }
       this.#waiting.delete(data.id);
       if ("error" in data) waiting?.reject(new Error(data.error));
       else waiting?.resolve(data);

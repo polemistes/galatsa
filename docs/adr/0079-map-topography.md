@@ -25,13 +25,15 @@ A new map in `atlas` and `dark` has relief and forest, and no height colours; th
 
 `relief` and `heights` are two more entries of `ElementTypeEditing.derived`: made in the worker after a command that asks for them, written outside undo, taken from memory after an undo, shown and not written in a map that was opened without them. They are wanted only while their layer is on, so **the heights of the land are not fetched for a map that does not show them**. They wait until the map's own lines are made.
 
+Beside its asset each has the sources of the heights (`sources`), to be named on the map ([0087](0087-drawing-fine-maps.md)).
+
 **What is turned off is taken out.** A command that leaves a map with a layer off sets its key to null in the same undo step (`dropHiddenTerrain`, an `AfterCommand`, so it holds whatever turned it off, a colour set too). The file saved next is without it (the users' requirement that files are not needlessly large). How strong a layer is, is a property of the drawing and makes nothing new.
 
 ### The relief
 
 **Heights in the map's own projection.** For each pixel of the picture, d3-geo tells which place on the globe it is (for every eighth both ways, with straight lines between, except about the poles, at the date line and at the edge of the world), and the height there is the mean over as much of the land as the pixel covers, or as a cell of the data covers where that is more. A picture coarser than the data would otherwise pick one height here and another there; one finer than the data would show the corners of its cells.
 
-**Two pixels to each cell of the data**, 0.93 km, and 2 560 by 1 440 at the most. Three and four pixels to a cell were looked at and showed nothing more. A map of 1 000 km thus gets 1 079 pixels across, and one of 2 400 km or more the most there is. The heights are the fine ones (1.85 km) for maps up to one radius of the globe wide, as the lines are, and the coarse for wider ones.
+**Two pixels to each cell of the data**, 0.93 km, and 2 560 by 1 440 at the most. (Fetched heights are chosen the other way round, as fine as the picture has use for: [0088](0088-finer-heights.md).) Three and four pixels to a cell were looked at and showed nothing more. A map of 1 000 km thus gets 1 079 pixels across, and one of 2 400 km or more the most there is. The heights are the fine ones (1.85 km) for maps up to one radius of the globe wide, as the lines are, and the coarse for wider ones.
 
 **Light** from the upper left, 45 degrees up, on slopes measured over the eight neighbours (Horn). Flat land is nothing at all, slopes in the shade are black and those in the light white, more opaque the steeper they are. Black and white with transparency can be laid over any colours, with any strength, in a picture, a PDF, an SVG file and a web page, without a way of blending that one of them lacks.
 
@@ -91,7 +93,7 @@ The web edition keeps the coarse heights of the whole globe and the 1:50m forest
 
 ### Small areas
 
-On a map under 400 km wide the mountains look blurred (0071). The panel for choosing the area says so, and the layer's row in the list of layers.
+On a map under 400 km wide the mountains look blurred (0071). The panel for choosing the area says so, and the layer's row in the list of layers. Since [0088](0088-finer-heights.md) the user can have finer heights fetched for the map, and neither is said of a map that has them.
 
 ## Measured
 
@@ -135,12 +137,11 @@ What a map adds to the file, told and not limited: the relief 52 kB for the Neth
 
 ## Known limitations
 
-- Under 400 km the mountains are blurred until finer heights can be fetched.
+- Under 400 km the mountains are blurred until the user has finer heights fetched ([0088](0088-finer-heights.md)).
 - After two users' changes are merged, a map can have a relief although one of them turned the layer off (the other changed the area meanwhile). It is not shown, and goes with the next change of the map.
 - A change of the map's area leaves it without relief until the new one is made.
 - The coarse heights used without a network stay until the map's area is changed, or the user asks for finer data ([0081](0081-map-data-in-the-editions.md)).
 - The forest has a straight edge near 60° north in southern Norway, from its source ([0075](0075-forest-and-heights.md)). On a map of Norway or of all of southern Norway it reads as the edge of the mountain plateau; close up it can be seen. Nothing simple would hide it without moving forest that is right.
-- The map's data does not name the source of the relief, only that of the bands: what writes the sources on a map is to add NOAA's where the relief is on.
 - The border along the crest of the Himalayas is hard to follow in `dark` with height colours.
 - A relief of an area that is nearly all sea measures its slopes on little land, and islands of one shape can look a little different on another map.
 

@@ -126,6 +126,70 @@ export function lineOf(starts: Uint32Array, point: number): number {
 }
 
 // ---------------------------------------------------------------------------
+// Rivers in lakes
+// ---------------------------------------------------------------------------
+
+/**
+ * The lakes a map shows, which it draws over its rivers
+ * (docs/adr/0087-drawing-fine-maps.md): what is in one is not seen.
+ */
+export class Lakes {
+  /** The rings of each lake, holes too: a place is in it that an odd number of them go round. */
+  readonly #lakes: (readonly (readonly Position[])[])[] = [];
+  /** The lakes in each square of the globe. */
+  readonly #cells = new Map<number, number[]>();
+
+  add(rings: readonly (readonly Position[])[]): void {
+    const lake = this.#lakes.push(rings) - 1;
+    let [west, south, east, north] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const ring of rings)
+      for (const [longitude, latitude] of ring) {
+        west = Math.min(west, longitude);
+        east = Math.max(east, longitude);
+        south = Math.min(south, latitude);
+        north = Math.max(north, latitude);
+      }
+    if (!(west <= east)) return;
+    eachCell(west, south, east, north, (cell) => {
+      const there = this.#cells.get(cell);
+      if (there === undefined) this.#cells.set(cell, [lake]);
+      else there.push(lake);
+    });
+  }
+
+  #has([x, y]: Position): boolean {
+    let isIn = false;
+    eachCell(x, y, x, y, (cell) => {
+      for (const lake of this.#cells.get(cell) ?? []) {
+        let isOdd = false;
+        for (const ring of this.#lakes[lake]!)
+          for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i++) {
+            const [ax, ay] = ring[j]!;
+            const [bx, by] = ring[i]!;
+            if (ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay))
+              isOdd = !isOdd;
+          }
+        isIn ||= isOdd;
+      }
+    });
+    return isIn;
+  }
+
+  /** A line in the stretches that lie in a lake and those that do not, from point to point of it. */
+  parts(places: readonly Position[]): { places: Position[]; isHidden: boolean }[] {
+    const out: { places: Position[]; isHidden: boolean }[] = [];
+    for (let i = 1; i < places.length; i++) {
+      const [a, b] = [places[i - 1]!, places[i]!];
+      const isHidden = this.#has([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+      const last = out.at(-1);
+      if (last?.isHidden === isHidden) last.places.push(b);
+      else out.push({ places: [a, b], isHidden });
+    }
+    return out;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Lines that meet
 // ---------------------------------------------------------------------------
 

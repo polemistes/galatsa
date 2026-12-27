@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { apart, linear } from "./colours-seen.ts";
 import { LAYERS, isLayerValue } from "./model.ts";
 import { HEIGHT_BANDS } from "./model.ts";
-import { THEMES, THEME_NAMES, themeOf } from "./theme.ts";
+import { ROAD_CLASSES, THEMES, THEME_NAMES, themeOf } from "./theme.ts";
 
 const luminance = (hex: string): number => {
   const [r, g, b] = linear(hex);
@@ -44,7 +44,12 @@ describe.each(THEME_NAMES)("the colour set %s", (name) => {
         expect(isLayerValue(layer, property, value), `${layer}/${property}`).toBe(true);
     }
     expect(theme.heights).toHaveLength(HEIGHT_BANDS.length);
-    for (const colour of [...theme.tints, ...theme.heights])
+    const roads = Object.values(theme.roads).flatMap(({ color, edge, thin }) => [
+      color,
+      edge ?? color,
+      thin,
+    ]);
+    for (const colour of [...theme.tints, ...theme.heights, ...roads])
       expect(isColorValue(colour)).toBe(true);
   });
 
@@ -72,6 +77,27 @@ describe.each(THEME_NAMES)("the colour set %s", (name) => {
       [layers.riverNames, layers.forest],
     ] as const)
       expect(contrast(color, plain(ground.fill)), color).toBeGreaterThan(4.5);
+  });
+
+  it("has roads that are seen on open land, in woods and in towns, by the colour blind too", () => {
+    const grounds = [layers.land, layers.forest, layers.urban].map(({ fill }) =>
+      plain(fill),
+    );
+    for (const name of ROAD_CLASSES) {
+      const { color, edge, thin } = theme.roads[name];
+      for (const ground of grounds) {
+        const own = apart(color, ground);
+        const seen = edge === null ? own : Math.max(own, apart(edge, ground));
+        expect(seen, `${name} on ${ground}`).toBeGreaterThan(5.5);
+        expect(apart(thin, ground), `${name}, thin, on ${ground}`).toBeGreaterThan(7);
+      }
+    }
+    // A road is told from a lesser one by its width, and not by its colour alone.
+    const widths = ROAD_CLASSES.map((name) => theme.roads[name].width);
+    for (const [i, width] of widths.slice(1).entries())
+      expect(width / widths[i]!).toBeGreaterThan(1.2);
+    // The colour of the layer, which the panel shows, is one of theirs.
+    expect(layers.roads.color).toBe(theme.roads["major-road"].color);
   });
 
   it("has colours for neighbours that can be told apart, by the colour blind too", () => {

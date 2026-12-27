@@ -39,7 +39,7 @@ import {
   type WorkerLike,
 } from "@galatsa/storage";
 import type { About } from "./about.ts";
-import type { KeptData } from "./kept-data.ts";
+import type { FetchedData, KeptData } from "./kept-data.ts";
 import { mountEditor } from "./dom.ts";
 import { acceptsInput, EditorDocument } from "./document.ts";
 import { Editor } from "./editor.ts";
@@ -125,6 +125,8 @@ export interface EditorAppOptions {
   readonly settings?: UserSettings;
   /** The fine map data the user can keep on the machine; left out where all of it is there. */
   readonly mapData?: KeptData;
+  /** What the user has had fetched from services of others, and can take away. */
+  readonly fetchedData?: readonly FetchedData[];
   /** What "About Galatsa" tells; without it the settings do not offer it. */
   readonly about?: About;
 }
@@ -189,6 +191,7 @@ export class EditorApp {
   readonly settings: UserSettings;
   /** What the settings show beside the user's choices. */
   readonly mapData: KeptData | null;
+  readonly fetchedData: readonly FetchedData[];
   readonly about: About | null;
   /** Reads of original image files by the renderer, for the open document (tests, diagnosis). */
   readonly imageStats = { originalReads: 0 };
@@ -226,6 +229,7 @@ export class EditorApp {
     this.#ownSettings = options.settings === undefined;
     this.settings = options.settings ?? new UserSettings(browserSettingsStorage());
     this.mapData = options.mapData ?? null;
+    this.fetchedData = options.fetchedData ?? [];
     this.about = options.about ?? null;
     this.#loaded = loadExtensions(options.i18n, options.extensions);
     const root = options.root;

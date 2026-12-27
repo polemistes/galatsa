@@ -352,6 +352,12 @@ export function placedContext(ctx: DrawContext, placement: Placement): DrawConte
       };
     },
     createPath: () => new PlacedPath(ctx.createPath(), current),
+    // It is turned with the rest, so it is another in each frame.
+    keptPath: (_owner, _version, build) => {
+      const path = new PlacedPath(ctx.createPath(), current);
+      build(path);
+      return path;
+    },
     // A gradient's box is not turned with the path: previews are of new,
     // unturned shapes, or show the colours only roughly while turning.
     fill: (path, fill, box) =>

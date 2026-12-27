@@ -1,6 +1,6 @@
 # 0077 Finer map data for small areas: a study
 
-- Status: **a study, not a decision.** Nothing here is built. The users decide on the terms first.
+- Status: **a study.** The users said yes to its terms on 2026-12-27. The drawing of such maps is built ([0087](0087-drawing-fine-maps.md)); finer heights can be fetched for them ([0088](0088-finer-heights.md)); fetching the rest is not built.
 - Date: 2026-12-26
 - Code: a prototype, not kept here, that made maps of a town, a valley, a place with poor data and a disputed border, at 10, 40 and 150 km, with the program's own maker of cuts and renderer.
 
@@ -52,7 +52,7 @@ The full texts read: the licence, and the Foundation's [FAQ](https://osmfoundati
 
 **So take the strict reading, which costs little:** treat the cut as a derived database that stays under the ODbL inside a presentation that does not. Its duties are a notice of the licence with the data (4.2), which `sources` in the cut's header holds already, and the right of whoever receives it to take the map data out and use it on the same terms, which an open format gives. The program can meet all of it; the user has the credit to leave in place. 0071 says that "each presentation would carry the duty": it is the map's piece, not the presentation.
 
-Two things to keep in mind. A shape made to follow OpenStreetMap's lines (K-08b) is made of them, and has the same terms. And OpenMapTiles, whose layers the tiles have, also asks to be named ([licence](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md)): the credit is "© OpenMapTiles © OpenStreetMap contributors".
+Two things to keep in mind. A shape made to follow OpenStreetMap's lines is made of them, and has the same terms. And OpenMapTiles, whose layers the tiles have, also asks to be named ([licence](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md)): the credit is "© OpenMapTiles © OpenStreetMap contributors".
 
 ## 3. How the data is fetched
 
@@ -84,10 +84,10 @@ Pictures were made of all twelve maps and looked at.
 | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | d3-geo is not exact enough: at 10 km one wood of 0.17 % of the map came out as 61 % of it (measured) | Project fine data point by point and cut it in the plane                                                       |
 | One wood with thousands of clearings takes some 100 ms in Chromium                                   | Cut large areas into pieces of 1/6 of the map; leave out those under 2.5 pixels, woods and clearings under 7.5 |
-| Faint lines show at the edges of tiles, on the whole map only (not solved in the prototype)          | Join areas across the edge, or cut them so that no edge runs back over itself                                  |
+| Faint lines show at the edges of tiles, on the whole map only (not solved in the prototype)          | Cut areas so that no edge runs back over itself; that was the cause ([0087](0087-drawing-fine-maps.md))        |
 | Roads end at every crossing and at every tile                                                        | Join those that run straight on                                                                                |
 | Tiles one zoom finer than a web map uses give twice the data; only a camera that flies in sees it    | Use the web map's zoom; offer the finer one as a choice                                                        |
-| A river's middle line lies on its surface                                                            | Draw rivers under lakes                                                                                        |
+| A river's middle line lies on its surface                                                            | Draw rivers under lakes (done)                                                                                 |
 
 ### Borders
 
@@ -105,7 +105,7 @@ Milliseconds in `render()`, median / 95 %, 1 280 by 720, with roads by class and
 | Gudbrandsdalen, 150 km | 9.4 / 12.0          | 2.3 / 9.1         | 40 / 48            | 12 / 35           | 13 / 18           |
 | The Golan, 150 km      | 7.8 / 10.2          | 1.5 / 6.4         | 40 / 45            | 4 / 29            | 7 / 16            |
 
-**Chromium holds its target** for all but the heaviest, which is at its edge; it stands some 5 000 roads and 250 000 points. **Firefox does not when the whole map is seen**, by up to two and a half times, and does when the camera is closer. Its time is in the edges of the woods (three quarters of Trondheim at 150 km) and in small streets drawn twice, edge and middle (three quarters of Trondheim at 10 km). With woods thinned to about three pixels Trondheim at 150 km took 35 to 42 instead of 62, but looked torn: the woods must be smoothed when the cut is made, as those of [0075](0075-forest-and-heights.md) are, and small streets drawn once. That this is enough is expected, not shown.
+**Chromium holds its target** for all but the heaviest, which is at its edge; it stands some 5 000 roads and 250 000 points. **Firefox does not when the whole map is seen**, by up to two and a half times, and does when the camera is closer. Its time is in the edges of the woods (three quarters of Trondheim at 150 km) and in small streets drawn twice, edge and middle (three quarters of Trondheim at 10 km). With woods thinned to about three pixels Trondheim at 150 km took 35 to 42 instead of 62, but looked torn: the woods must be smoothed when the cut is made, as those of [0075](0075-forest-and-heights.md) are, and small streets drawn once. That this is enough was then expected; [0087](0087-drawing-fine-maps.md) has what it gave.
 
 ## 5. What it takes
 
@@ -113,7 +113,7 @@ In order; each about the size of the packages of the map track, the second the l
 
 1. **Drawing:** roads by class, rivers under lakes, large areas in pieces, and the credit on the map. Good for Natural Earth's maps as well.
 2. **"Fetch details for this map":** the tiles, a reader that never throws, the plane projection, joining and leaving out; size first, progress, cancelling; what happens offline; the address in one place, with another to fall back on. The cut's format needs nothing new but the layer for the sea as areas.
-3. **Heights for small views** from Mapterhorn. It could also take the place of the files of our own in K-09b, some hundreds of megabytes.
+3. **Heights for small views** from Mapterhorn. Built since ([0088](0088-finer-heights.md)); the way tiles are fetched and kept there can be used for the details too.
 4. **Borders:** the fine outlines of the 66 areas, and land by country.
 
 **Afterwards:** no server and no data of ours to keep. What can happen is that OpenFreeMap changes its terms or stops. Maps already made are not touched; new ones need another address with the same layers, at worst a server of our own with a file of the world (67 GB at VersaTiles, 134.5 at Protomaps). Someone must look at the terms once a year, and before each release.

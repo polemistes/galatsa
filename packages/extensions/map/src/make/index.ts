@@ -7,7 +7,7 @@
 export { CutMaker, type MadeCut } from "./client.ts";
 export { makeCut, type CutRequest } from "./cut.ts";
 export { newMapData } from "../new-map.ts";
-export { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
+export { boundsOf, kilometresAcross, projectionOf, type DegreeBox } from "./project.ts";
 export type {
   LayerRequest,
   MapSource,

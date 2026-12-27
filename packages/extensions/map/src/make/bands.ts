@@ -6,7 +6,7 @@
 // other colours without being made again.
 
 import { breather } from "../breather.ts";
-import { CUT_VERSION, GRID, type CutItemData } from "../cut.ts";
+import { CUT_VERSION, GRID, type CutItemData, type CutSource } from "../cut.ts";
 import { HEIGHT_BANDS } from "../model.ts";
 import { BAND_PLACES } from "../topography.ts";
 import { Lines, shareArcs } from "./arcs.ts";
@@ -20,12 +20,18 @@ import { writeCut } from "./write.ts";
 /** Hills and hollows smaller than this many of them are left out: they would be specks. */
 const LEAST = 12;
 
+export interface MadeBands {
+  readonly bytes: Uint8Array<ArrayBuffer>;
+  /** Where the heights come from. */
+  readonly sources: readonly CutSource[];
+}
+
 /** Makes the bytes of a view's height bands. */
 export async function makeBands(
   { view, aspect }: TerrainRequest,
   source: HeightSource,
   signal?: AbortSignal,
-): Promise<Uint8Array<ArrayBuffer>> {
+): Promise<MadeBands> {
   const area = { box: boundsOf(view, aspect), width: view.width };
   const [field, land] = await Promise.all([source.heights(area), source.land(area)]);
   signal?.throwIfAborted();
@@ -64,11 +70,12 @@ export async function makeBands(
     signal?.throwIfAborted();
   }
   const { arcs, refs } = shareArcs(lines);
-  return writeCut(
+  const sources = field.sources ?? source.heightSources;
+  const bytes = await writeCut(
     {
       v: CUT_VERSION,
       data: source.data,
-      sources: source.heightSources,
+      sources,
       projection: {
         projection: view.projection,
         center: view.center,
@@ -90,4 +97,5 @@ export async function makeBands(
     },
     arcs,
   );
+  return { bytes, sources };
 }

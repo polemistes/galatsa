@@ -12,7 +12,7 @@ import {
   type DrawCall,
 } from "@galatsa/extension-api/testing";
 import { beforeAll, describe, expect, it } from "vitest";
-import { GRID, readCut, type MapCut } from "./cut.ts";
+import { GRID, readCut, zoomOf, type MapCut } from "./cut.ts";
 import {
   closeness,
   drawMap,
@@ -20,6 +20,7 @@ import {
   lineUnit,
   mapScene,
   placeCut,
+  roadScale,
   shownAs,
 } from "./draw.ts";
 import { makeCut } from "./make/cut.ts";
@@ -162,9 +163,9 @@ describe("the picture", () => {
       },
       expect.objectContaining({ op: "fill", color: land.fill }),
       coast.color,
-      expect.objectContaining({ op: "fill", color: atlas.layers.lakes.fill }),
       atlas.layers.rivers.color,
-      atlas.layers.roads.color,
+      expect.objectContaining({ op: "fill", color: atlas.layers.lakes.fill }),
+      atlas.roads.road.thin,
       borders.color,
     ]);
     // A border is two pixels wide on a map of full HD; with round joins only
@@ -344,8 +345,170 @@ describe("disputed areas and sets of borders", () => {
   });
 });
 
+/** A cut of the view with these layers alone. */
+async function cutWith(
+  layers: Record<string, readonly SourceItem[]>,
+  view = TEST_VIEW,
+): Promise<MapCut> {
+  const source: MapSource = {
+    ...TEST_SOURCE,
+    layers: () => Promise.resolve(new Map(Object.entries(layers))),
+  };
+  const request = { view, aspect: 0.5625, languages: [] };
+  return (await readCut(await makeCut(request, source)))!;
+}
+const lineAt = (y: number, more: Partial<SourceItem> = {}): SourceItem => ({
+  ...more,
+  geometry: {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [43.9, y],
+        [44.1, y],
+      ],
+    ],
+  },
+});
+
+describe("roads", () => {
+  const classes = ["street", "road", "secondary-road", "major-road", "motorway"] as const;
+  const all = classes.map((name, i) => lineAt(42.45 + i / 100, { class: name, rank: 1 }));
+  const { roads } = atlas;
+  const linesOf = (map: MapModel, from: MapCut): unknown[][] =>
+    mapScene(map, from).steps.flatMap((step) =>
+      step.kind === "line"
+        ? [[step.items.map((one) => one.class).join(" "), step.color, step.width]]
+        : [],
+    );
+  /** 40 km across, where roads are as wide as the colour sets say. */
+  const NEAR: MapView = { ...TEST_VIEW, id: "near", width: 40 / 6371 };
+
+  it("have edges under all that is between them, and streets have none", async () => {
+    const made = await cutWith({ roads: all }, NEAR);
+    const scale = roadScale(zoomOf(NEAR.width));
+    expect(scale).toBeCloseTo(1, 1);
+    const wide = classes.map((name) => roads[name].width * scale);
+    const edged = classes.slice(1);
+    expect(linesOf(model({ view: NEAR }), made)).toEqual([
+      ...edged.map((name, i) => [
+        name,
+        roads[name].edge,
+        expect.closeTo(wide[i + 1]! + 1.3, 6),
+      ]),
+      ...classes.map((name, i) => [name, roads[name].color, expect.closeTo(wide[i]!, 6)]),
+    ]);
+    expect(roads.street.edge).toBeNull();
+    expect([...wide].sort((a, b) => a - b)).toEqual(wide);
+  });
+
+  it("are one thin line each on a map of a country, and in a colour or dashes of the user's own", async () => {
+    const made = await cutWith({ roads: all });
+    const wide = 0.55;
+    expect(linesOf(model(), made)).toEqual(
+      classes.map((name) => [
+        name,
+        roads[name].thin,
+        expect.closeTo(wide * roads[name].width, 6),
+      ]),
+    );
+    const near = await cutWith({ roads: all }, NEAR);
+    const own = { "roads/color": "#aa0000", "roads/width": 2 };
+    const coloured = linesOf(model({ view: NEAR, layers: entries(own) }), near);
+    expect(coloured).toHaveLength(classes.length);
+    expect(new Set(coloured.map(([, color]) => color))).toEqual(new Set(["#aa0000"]));
+    const dashed = mapScene(
+      model({ view: NEAR, layers: entries({ "roads/dash": "dash" }) }),
+      near,
+    ).steps;
+    expect(dashed).toHaveLength(classes.length);
+    for (const step of dashed) expect(step).toMatchObject({ dash: "dash" });
+  });
+
+  it("that are tracks are drawn as streets, and those of a class that is not known as roads", async () => {
+    const made = await cutWith({
+      roads: ["track", "ox-road"].map((name) => lineAt(42.5, { class: name })),
+    });
+    expect(linesOf(model(), made).map(([name, color]) => [name, color])).toEqual([
+      ["track", roads.street.thin],
+      ["ox-road", roads.road.thin],
+    ]);
+  });
+
+  it("leaves out streets that are a haze, and only them", async () => {
+    const made = await cutWith({ roads: all }, NEAR);
+    const drawn = (scale: number): unknown[] =>
+      strokes(draw(model({ view: NEAR }), { scale }, made)).map((c) => c.style.color);
+    expect(drawn(1)).toContain(roads.street.color);
+    expect(drawn(0.2)).not.toContain(roads.street.color);
+    expect(drawn(0.2)).toContain(roads.road.color);
+  });
+});
+
+describe("the sea as areas", () => {
+  it("lies over the land and the rivers, in the colour of the sea", async () => {
+    const made = await cutWith({
+      land: TEST_LAYERS.get("land")!,
+      rivers: [lineAt(42.5)],
+      ocean: TEST_LAYERS.get("lakes")!,
+      roads: [lineAt(42.6)],
+    });
+    const map = model({
+      layers: entries({ "sea/fill": "#112233", "lakes/on": false, "coast/on": false }),
+    });
+    const steps = mapScene(map, made).steps.map((step) =>
+      step.kind === "fill" ? step.fill : step.kind === "line" ? step.color : step.kind,
+    );
+    expect(steps.slice(-3)).toEqual([
+      atlas.layers.rivers.color,
+      "#112233",
+      atlas.roads.road.thin,
+    ]);
+  });
+});
+
+describe("areas in pieces", () => {
+  const square = (x: number, y: number, side: number): SourceItem => ({
+    geometry: {
+      type: "MultiPolygon",
+      coordinates: [
+        [
+          [
+            [x, y],
+            [x, y + side],
+            [x + side, y + side],
+            [x + side, y],
+            [x, y],
+          ],
+        ],
+      ],
+    },
+  });
+  const rings = (calls: readonly DrawCall[], color: string): number[] =>
+    fills(calls)
+      .filter((c) => c.color === color)
+      .map(({ path }) => path.filter((p) => p.startsWith("moveTo")).length)
+      .filter((count) => count > 0);
+
+  it("are filled some at a time, the largest first; as one where something shows through", async () => {
+    const lakes = Array.from({ length: 70 }, (_, i) =>
+      square(42 + 0.4 * (i % 10), 40.5 + 0.4 * Math.floor(i / 10), 0.1 + i / 700),
+    );
+    const made = await cutWith({ lakes });
+    const { fill } = atlas.layers.lakes;
+    expect(rings(draw(model(), {}, made), fill as string)).toEqual([50, 20]);
+    const first = mapScene(model(), made).steps[0]!;
+    expect(first).toMatchObject({ kind: "fill", apart: true });
+    // So small that only the largest are left: one path of them.
+    const far = rings(draw(model(), { scale: 0.05 }, made), fill as string);
+    expect(far).toHaveLength(1);
+    expect(far[0]).toBeLessThan(50);
+    const see = model({ layers: entries({ "lakes/fill": "#d3bfae80" }) });
+    expect(rings(draw(see, {}, made), "#d3bfae80")).toEqual([70]);
+  });
+});
+
 describe("rivers", () => {
-  it("run under the lakes they go through, and thinner where they run dry", async () => {
+  it("run under all water, and thinner where they run dry and where they are streams", async () => {
     const river = (kind: string | undefined, y: number): SourceItem => ({
       ...(kind === undefined ? {} : { class: kind }),
       geometry: {
@@ -369,6 +532,7 @@ describe("rivers", () => {
               [
                 river("lake-centerline", 42.5),
                 river("intermittent-river", 42),
+                river("stream", 42.2),
                 river(undefined, 43),
               ],
             ],
@@ -378,14 +542,16 @@ describe("rivers", () => {
     const request = { view: TEST_VIEW, aspect: 0.5625, languages: [] };
     const made = (await readCut(await makeCut(request, source)))!;
     const steps = mapScene(model(), made).steps.map((step) =>
-      step.kind === "line" ? [step.items[0]!.class, step.width] : "lakes",
+      step.kind === "line"
+        ? [...step.items.map((one) => one.class), step.width]
+        : "lakes",
     );
     const width = atlas.widths.rivers;
     expect(steps).toEqual([
-      ["lake-centerline", width],
-      "lakes",
-      [undefined, width],
+      ["lake-centerline", undefined, width],
+      ["stream", 0.75 * width],
       ["intermittent-river", 0.6 * width],
+      "lakes",
     ]);
   });
 });

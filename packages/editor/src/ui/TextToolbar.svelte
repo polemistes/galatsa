@@ -13,6 +13,7 @@
   import type { Editor } from "../editor.ts";
   import ColorPicker from "./ColorPicker.svelte";
   import Icon from "./Icon.svelte";
+  import { inPageLanguage } from "./number-field.ts";
   import { overCanvas } from "./over-canvas.ts";
   import { changeField, type PropertyField } from "./properties.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
@@ -190,6 +191,7 @@
               event.preventDefault();
               setNumber(field, event);
             }}
+            {@attach inPageLanguage}
           />
         {:else if field.control.kind === "color" || field.control.kind === "fill"}
           <span class="color">

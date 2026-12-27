@@ -33,7 +33,7 @@ import type { DecodedCache } from "./decoded.ts";
 import type { ImageCache } from "./images.ts";
 import type { MediaFrames } from "./media.ts";
 import type { OutlinePictures } from "./outlines.ts";
-import { paintPath, RecordedPath } from "./path.ts";
+import { KeptPath, paintPath, RecordedPath } from "./path.ts";
 import type { StoredLayouts } from "./stored-layout.ts";
 import type { DomTextEngine } from "./text-dom.ts";
 import {
@@ -63,6 +63,11 @@ const fits = new WeakMap<
  * map took Firefox 30 ms in each frame of a flight, and 6 without.
  */
 const SAME_WIDTH = 0.01;
+
+/** The paths of `DrawContext.keptPath`, the last drawn first, for as long as their owners are there. */
+const keptPaths = new WeakMap<object, { version: string; path: KeptPath }[]>();
+/** The canvas and the thumbnails draw the same at sizes of their own, and the camera comes and goes. */
+const PATHS_KEPT = 3;
 
 /** Elements smaller than this many device pixels get detail "box". */
 export const BOX_BELOW_PX = 4;
@@ -197,6 +202,22 @@ export class CanvasDrawContext implements DrawContext {
 
   createPath(): Path {
     return new RecordedPath();
+  }
+
+  keptPath(owner: object, version: string, build: (path: Path) => void): Path {
+    let paths = keptPaths.get(owner);
+    if (paths === undefined) keptPaths.set(owner, (paths = []));
+    const at = paths.findIndex((one) => one.version === version);
+    const [kept] = at < 0 ? [] : paths.splice(at, 1);
+    if (kept !== undefined) {
+      paths.unshift(kept);
+      return kept.path;
+    }
+    const path = new KeptPath();
+    build(path);
+    paths.unshift({ version, path });
+    paths.length = Math.min(paths.length, PATHS_KEPT);
+    return path;
   }
 
   fill(path: Path, fill: Fill, box?: Rect): void {

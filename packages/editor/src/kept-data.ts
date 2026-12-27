@@ -6,6 +6,20 @@
 // edition. The program gives it to the editor (`EditorAppOptions.mapData`),
 // which shows it in the settings.
 
+/**
+ * Data the user has asked the program to fetch from a service of others, and that is kept
+ * for the next time (docs/adr/0088-finer-heights.md). The settings show how much there is
+ * (`EditorAppOptions.fetchedData`).
+ */
+export interface FetchedData {
+  /** What the service it is from is called. */
+  readonly name: string;
+  /** How many bytes there are. */
+  size(): Promise<number>;
+  /** Takes it away. Nothing in any presentation is changed. */
+  remove(): Promise<void>;
+}
+
 export interface KeptDataState {
   /** How many bytes there are in all, and how many of them are here. */
   readonly all: number;

@@ -7,15 +7,21 @@
 // | ------------- | ---------------------------------------------------------------------- | ---------------- |
 // | `view`        | The part of the world shown (`MapView`), one value                     | The whole world  |
 // | `cut`         | `{asset, for, aspect}`: the map's own piece of the data, the `view.id` it was made for and the shape of the box then (height by width); `language`: the one its names are in beside Bokmål, Nynorsk and English | null: no data yet |
-// | `relief`      | `{asset, for, aspect}`: shaded relief as a picture over the box        | null             |
-// | `heights`     | `{asset, for, aspect}`: height bands, a cut with one layer             | null             |
+// | `relief`      | `{asset, for, aspect, sources}`: shaded relief as a picture over the box, and where the heights come from (`DataSource`) | null |
+// | `heights`     | `{asset, for, aspect, sources}`: height bands, a cut with one layer    | null             |
 // | `theme`       | The name of a colour set                                               | `"atlas"`        |
 // | `layers`      | Shared map of flat keys `"<layer>/<property>"`                         | The theme's      |
 // | `areas`       | Shared map: area id -> `{fill}`                                        | The theme's      |
 // | `recognition` | Which set of borders is followed: `"un"`, `"eu"` or a country's id; `"marked"`: none, every disputed area is marked | `"un"` |
 // | `disputed`    | Shared map: area id -> `"marked"`, `"own"` or `"of:<country id>"`      | As the set has it |
+// | `heightsFrom` | `{service, id}`: finer heights were fetched for the relief and the height bands, from which service (tiles/service.ts), and a random `id`, new each time | The program's own heights |
 // | `names`       | Shared map of flat keys `"<id>/hide"`, `"<id>/move"`, `"<id>/text"` (`NameChoice`) | Shown, placed by the program |
 // | `language`    | The language of the names                                              | `"en"`           |
+//
+// `relief` and `heights` made for a map with `heightsFrom` have its `id` as `fetch`, and
+// as `cell` how long a cell of the heights is, in degrees; without `cell` the fetched
+// heights were not to be had, and they are of the program's own
+// (docs/adr/0088-finer-heights.md).
 //
 // `cut`, `relief` and `heights` also have `coarse: true` where they were made of
 // coarser data than the view asks for, for want of the fine
@@ -147,12 +153,17 @@ interface LayerValues {
   readonly strength: number;
   readonly by: "one" | "country";
   readonly capitals: boolean;
+  readonly corner: Corner;
 }
+
+/** The corners of a map: top or bottom ("n", "s"), left or right ("w", "e"). */
+export const CORNERS = ["se", "sw", "ne", "nw"] as const;
+export type Corner = (typeof CORNERS)[number];
 
 const LINE = ["on", "color", "width", "dash"] as const;
 const AREA = ["on", "fill"] as const;
 const NAMES = ["on", "size", "color"] as const;
-const NOTE = ["on", "color"] as const;
+const NOTE = ["on", "color", "corner"] as const;
 
 /** Every layer, and the properties it has. */
 export const LAYERS = {
@@ -180,7 +191,7 @@ export const LAYERS = {
   riverNames: NAMES,
   lakeNames: NAMES,
   placeNames: NAMES,
-  grid: NOTE,
+  grid: ["on", "color"],
   scale: NOTE,
   credit: NOTE,
 } as const satisfies { readonly [layer: string]: readonly (keyof LayerValues)[] };
@@ -216,6 +227,7 @@ const FITS: { readonly [P in keyof LayerValues]: (value: unknown) => boolean } =
   strength: (v) => between(v, 0, 1),
   by: (v) => v === "one" || v === "country",
   capitals: (v) => typeof v === "boolean",
+  corner: (v) => (CORNERS as readonly unknown[]).includes(v),
 };
 
 /** Whether `value` can be stored under a layer's property. */
@@ -232,6 +244,32 @@ export function isLayerValue(layer: string, property: string, value: unknown): b
 // The model
 // ---------------------------------------------------------------------------
 
+/** Where some of a map's data comes from: who is named on a map, and why. */
+export interface DataSource {
+  readonly name: string;
+  readonly license: string;
+  /** What to write on a map that names its sources. */
+  readonly credit: string;
+  /**
+   * The source asks to be named wherever the map is shown, so it is, unless the user
+   * says otherwise (docs/adr/0087-drawing-fine-maps.md).
+   */
+  readonly required?: true;
+}
+
+/** Reads a list of sources; what is none is left out. */
+export function readSources(value: unknown): DataSource[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((source: unknown) => {
+    if (!isRecord(source)) return [];
+    const { name, license, credit, required } = source;
+    if (![name, license, credit].every((one) => typeof one === "string")) return [];
+    return [
+      { name, license, credit, ...(required === true ? { required } : {}) } as DataSource,
+    ];
+  });
+}
+
 /** An asset made from the map's view, and which view that was. */
 export interface MadeFor {
   readonly asset: AssetId;
@@ -247,6 +285,20 @@ export interface MadeFor {
   readonly language?: string;
   /** Made of coarser data than the view asks for, since the fine was not to be had. */
   readonly coarse?: true;
+  /** Of a relief and of height bands: where the heights come from. A cut says it itself. */
+  readonly sources?: readonly DataSource[];
+  /** Of the same: the `id` of the `HeightsFrom` it was made for; the program's own heights without. */
+  readonly fetch?: string;
+  /** Of the same, where it was made of fetched heights: how long a cell of them is, in degrees. */
+  readonly cell?: number;
+}
+
+/** Finer heights than the program's own, fetched for a map when the user asked for them. */
+export interface HeightsFrom {
+  /** The word for who they were fetched from. */
+  readonly service: string;
+  /** Random, and new each time: says for which of them a relief was made. */
+  readonly id: string;
 }
 
 /**
@@ -279,6 +331,8 @@ export interface MapModel {
   /** As stored: a set the map's data does not have is drawn as `"un"`. */
   readonly recognition: string;
   readonly disputed: ReadonlyMap<string, Placing>;
+  /** Null: the program's own heights. */
+  readonly heightsFrom: HeightsFrom | null;
   readonly names: ReadonlyMap<string, NameChoice>;
   readonly language: string;
 }
@@ -373,6 +427,17 @@ export function isRecognition(value: unknown): value is string {
   );
 }
 
+/** Whether a value says where heights were fetched from, as stored. */
+export function isHeightsFrom(value: unknown): value is HeightsFrom {
+  return (
+    isRecord(value) &&
+    typeof value["service"] === "string" &&
+    NAME_PATTERN.test(value["service"]) &&
+    typeof value["id"] === "string" &&
+    ID_PATTERN.test(value["id"])
+  );
+}
+
 function readMade(value: unknown, key: string, report: DataReport): MadeFor | null {
   if (value === undefined || value === null) return null;
   if (
@@ -381,7 +446,8 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
     ASSET_ID_PATTERN.test(value["asset"]) &&
     typeof value["for"] === "string"
   ) {
-    const { aspect, language } = value;
+    const { aspect, language, fetch, cell } = value;
+    const sources = readSources(value["sources"]);
     const known = typeof aspect === "number" && Number.isFinite(aspect) && aspect > 0;
     if (!known && aspect !== undefined)
       report(`${key}.aspect`, "must be a number above 0, read as not known");
@@ -393,6 +459,9 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
       aspect: known ? aspect : 0,
       ...(isLanguage(language) ? { language } : {}),
       ...(value["coarse"] === true ? { coarse: true as const } : {}),
+      ...(sources.length > 0 ? { sources } : {}),
+      ...(typeof fetch === "string" && ID_PATTERN.test(fetch) ? { fetch } : {}),
+      ...(between(cell, 1e-9, 180) ? { cell } : {}),
     };
   }
   report(key, "must be an asset and the view it is for, or null; read as null");
@@ -494,6 +563,9 @@ export function readMap(input: ElementData, report: DataReport): MapModel {
     if (isPlacing(value)) disputed.set(id, value);
     else report(`disputed.${id}`, "is no way to show an area, read as not there");
   }
+  const heightsFrom = own(data, "heightsFrom") ?? null;
+  if (heightsFrom !== null && !isHeightsFrom(heightsFrom))
+    report("heightsFrom", "does not say where from, read as the program's own heights");
   return {
     view: isView(view) ? view : WORLD_VIEW,
     cut: readMade(own(data, "cut"), "cut", report),
@@ -504,6 +576,7 @@ export function readMap(input: ElementData, report: DataReport): MapModel {
     areas,
     recognition: text("recognition", DEFAULT_RECOGNITION, isRecognition),
     disputed,
+    heightsFrom: isHeightsFrom(heightsFrom) ? heightsFrom : null,
     names: readNames(data, report),
     language: text("language", DEFAULT_LANGUAGE, isLanguage),
   };

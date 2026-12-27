@@ -117,6 +117,12 @@ export function projectedContext(
       };
     },
     createPath: () => new RecordedPath(),
+    // Overlays are small: made anew for each picture, as everything in them.
+    keptPath: (_owner, _version, build) => {
+      const path = new RecordedPath();
+      build(path);
+      return path;
+    },
     // A gradient's box goes through the projection with the path.
     fill: (path, fill, box) => {
       if (box === undefined) {

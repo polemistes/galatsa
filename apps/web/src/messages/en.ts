@@ -45,4 +45,8 @@ export default {
     "Done. The most memory used was {peak}. The figures are saved in {path}.",
   "about.publicDomain": "Free for everyone (public domain)",
   "about.noRestrictions": "No restrictions on use",
+  "about.mapterhorn":
+    "Finer heights, fetched only when you ask for them. All who have measured them are there, with their terms",
+  "about.copernicus":
+    "The heights from Mapterhorn where countries have none of their own. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30",
 };

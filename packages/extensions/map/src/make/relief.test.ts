@@ -177,7 +177,7 @@ describe("the relief of the real world", () => {
 
 describe("height bands", () => {
   const read = async (view: MapView, from: HeightSource): Promise<MapCut> => {
-    const cut = await readCut(await makeBands({ view, aspect: ASPECT }, from));
+    const cut = await readCut((await makeBands({ view, aspect: ASPECT }, from)).bytes);
     expect(cut).not.toBeNull();
     return cut!;
   };

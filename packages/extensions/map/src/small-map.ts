@@ -79,6 +79,7 @@ export function smallMap(
       heights: LEFT_OUT,
     },
     areas: new Map(),
+    heightsFrom: null,
     names: new Map(),
     language: "en",
   };

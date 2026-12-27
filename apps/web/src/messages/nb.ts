@@ -45,4 +45,8 @@ export default {
     "Ferdig. Mest minne brukt var {peak}. Tallene er lagret i {path}.",
   "about.publicDomain": "Fritt for alle (public domain)",
   "about.noRestrictions": "Ingen begrensninger på bruken",
+  "about.mapterhorn":
+    "Finere høyder, som bare hentes når du ber om det. Der står alle som har målt dem, og vilkårene deres",
+  "about.copernicus":
+    "Høydene fra Mapterhorn der landene ikke har egne. De som driver Copernicus-programmet, har ikke noe ansvar for bruken av dem",
 };

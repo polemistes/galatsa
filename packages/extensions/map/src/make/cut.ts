@@ -23,7 +23,7 @@ import {
 import type { MapWindow } from "../model.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { piecesOf } from "./pieces.ts";
-import { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
+import { boundsOf, kilometresAcross, projectionOf, type DegreeBox } from "./project.ts";
 import type {
   MapSource,
   Position,
@@ -258,6 +258,7 @@ function* projected(
 ): Generator<undefined, Projected> {
   const rank = zoomOf(view.width) + SPARE_RANKS;
   const projector = new Projector(view, aspect, bend);
+  const kilometres = kilometresAcross(view, aspect);
   const layers = new Map<string, Drawn[]>();
 
   // The sea is the whole box, but for a view that goes past the edge of the world.
@@ -306,6 +307,7 @@ function* projected(
         offset: view.offset,
       },
       aspect,
+      ...(kilometres === null ? {} : { kilometres }),
       languages,
       recognitions: found.recognitions,
       layers: Object.fromEntries(

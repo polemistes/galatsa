@@ -14,6 +14,7 @@
   import { readFill, type Fill, type FillColor } from "@galatsa/extension-api";
   import type { Control } from "@galatsa/extension-api/editing";
   import ColorPicker from "./ColorPicker.svelte";
+  import { inPageLanguage } from "./number-field.ts";
 
   let {
     id,
@@ -113,6 +114,7 @@
     placeholder={mixed ? t("editor:properties.mixed") : ""}
     {disabled}
     onchange={setNumber}
+    {@attach inPageLanguage}
   />
   {#if control.unit !== undefined}
     <span class="unit">{t(control.unit)}</span>

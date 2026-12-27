@@ -33,6 +33,8 @@ import {
   type MapLevel,
 } from "@galatsa/map-data/files";
 import type { CutRecognition, CutSource } from "../cut.ts";
+import type { PlaceIn } from "../tiles/credits.ts";
+import { Lakes } from "./lines.ts";
 import { shownAs } from "../draw.ts";
 import type {
   AreaShape,
@@ -115,6 +117,9 @@ const PLAIN = [
 ] as const satisfies readonly DataLayer[];
 /** Those the data has shapes for only to tell where a name goes. */
 const NAMES_ONLY: readonly string[] = ["seas", "regions"];
+
+/** Roads shown from this zoom of a web map on are the main ones of their country. */
+const MAIN_ROADS = 5;
 
 /** Areas that can reach far outside a map, with points there that it can do without. */
 const WIDE: readonly string[] = ["forest", "lakes", "ice"];
@@ -212,18 +217,36 @@ export class WorldSource implements MapSource, HeightSource, AreaSource, LineSou
   }
 
   async land({ box, width }: TerrainArea): Promise<readonly SourceGeometry[]> {
-    const shapes = async (level: MapLevel): Promise<readonly SourceGeometry[]> => {
-      const land = await this.#layer("land", level);
-      const areas = land.inside(box).filter(({ kind }) => kind === "area");
-      return areas.map((item) => land.geometry(item, box));
-    };
-    if (width > FINEST_WIDTH) return shapes("50m");
+    const land = await this.#finestLand(width);
+    const areas = land.inside(box).filter(({ kind }) => kind === "area");
+    return areas.map((item) => land.geometry(item, box));
+  }
+
+  /** The land as fine as a cut of a view `width` wide has it. */
+  async #finestLand(width: number): Promise<MapLayer> {
+    if (width > FINEST_WIDTH) return this.#layer("land", "50m");
     try {
-      return await shapes("10m");
+      return await this.#layer("land", "10m");
     } catch (error) {
       if (!(error instanceof MissingFile)) throw error;
-      return shapes("50m");
+      return this.#layer("land", "50m");
     }
+  }
+
+  /** Those of some places that are on land, with the country or disputed area each is in. */
+  async areasAt(
+    places: readonly (readonly [longitude: number, latitude: number])[],
+    { box, width }: TerrainArea,
+  ): Promise<readonly PlaceIn[]> {
+    const land = await this.#finestLand(width);
+    const areas = land.inside(box).flatMap((item) => {
+      if (item.kind !== "area" || item.id === undefined) return [];
+      return [{ area: item.id, rings: ringsOf(land.geometry(item, box)).map(ringOf) }];
+    });
+    return places.flatMap(([longitude, latitude]) => {
+      const found = areas.find(({ rings }) => isWithin(rings, longitude, latitude));
+      return found === undefined ? [] : [{ longitude, latitude, area: found.area }];
+    });
   }
 
   async shapes(ids: readonly string[]): Promise<AreaShapes> {
@@ -319,21 +342,26 @@ export class WorldSource implements MapSource, HeightSource, AreaSource, LineSou
       else if (isDrawn(item)) add(land, item, { kind: "border" });
     for (const layer of provinces)
       for (const item of layer.items) add(layer, item, { kind: "province" });
+    const water = new Lakes();
     for (const layer of lakes)
       for (const item of layer.items)
-        if (item.rank <= request.lakes!)
-          for (const places of (
-            layer.geometry(item).coordinates as Position[][][]
-          ).flat())
-            out.push({ kind: "lake", places });
+        if (item.rank <= request.lakes!) {
+          const rings = (layer.geometry(item).coordinates as Position[][][]).flat();
+          water.add(rings);
+          for (const places of rings) out.push({ kind: "lake", places });
+        }
     for (const layer of rivers)
-      for (const item of layer.items)
-        if (item.rank <= request.rivers!)
-          add(layer, item, {
-            kind: "river",
-            // Under the lake it runs through, where lakes are shown.
-            isHidden: item.class === "lake-centerline" && request.lakes !== null,
-          });
+      for (const item of layer.items) {
+        if (item.rank > request.rivers!) continue;
+        // Under the lake it runs through, where lakes are shown: also what is not
+        // marked as such, since a map draws lakes over all rivers.
+        if (item.class === "lake-centerline" && request.lakes !== null)
+          add(layer, item, { kind: "river", isHidden: true });
+        else
+          for (const ref of layer.lines(item))
+            for (const part of water.parts(layer.arc(ref)))
+              out.push({ kind: "river", ...part });
+      }
     return out;
   }
 
@@ -415,7 +443,7 @@ export class WorldSource implements MapSource, HeightSource, AreaSource, LineSou
           : { id, names: namesOf(id, names, languages) };
     const itemOf = (layer: MapLayer, item: MapItem): SourceItem => ({
       ...named(item.id),
-      ...(item.class === layer.layer ? {} : { class: item.class }),
+      ...(item.class === layer.layer ? {} : { class: classOf(layer, item) }),
       rank: item.rank,
       ...(item.between === undefined
         ? {}
@@ -509,10 +537,67 @@ export class WorldSource implements MapSource, HeightSource, AreaSource, LineSou
   }
 }
 
+/**
+ * What sort of thing an item is. Where Natural Earth calls the highways of a country
+ * nothing but roads (all of the Caucasus), those it has on a map of a continent
+ * are main roads all the same (docs/adr/0087-drawing-fine-maps.md).
+ */
+function classOf({ layer }: MapLayer, { class: kind, rank }: MapItem): string {
+  return layer === "roads" && kind === "road" && rank <= MAIN_ROADS
+    ? "secondary-road"
+    : kind;
+}
+
 /** The rings of an area as they are, but for the place that is there twice. */
 function ringsOf(geometry: SourceGeometry): Position[][] {
   if (geometry.type !== "MultiPolygon") return [];
   return geometry.coordinates.flat().map((ring) => ring.slice(0, -1));
+}
+
+/** A ring, and how far west and east of its first point it goes, in degrees. */
+interface Ring {
+  readonly line: readonly Position[];
+  readonly from: number;
+  readonly west: number;
+  readonly east: number;
+}
+
+/** The shortest way round the globe, in degrees: the date line is no edge. */
+const shortest = (degrees: number): number => degrees - 360 * Math.round(degrees / 360);
+
+function ringOf(line: readonly Position[]): Ring {
+  const from = line[0]?.[0] ?? 0;
+  let [west, east] = [0, 0];
+  for (const [x] of line) {
+    const away = shortest(x - from);
+    west = Math.min(west, away);
+    east = Math.max(east, away);
+  }
+  // One that goes far round the globe can be anywhere.
+  if (east - west > 170) [west, east] = [-Infinity, Infinity];
+  return { line, from, west, east };
+}
+
+/** Whether a place is inside some rings: an odd number of their lines are north of it. */
+function isWithin(rings: readonly Ring[], longitude: number, latitude: number): boolean {
+  let isInside = false;
+  for (const { line, from, west, east } of rings) {
+    const away = shortest(longitude - from);
+    let before = line[line.length - 1];
+    if (before === undefined || away < west || away > east) continue;
+    // From the place's own meridian.
+    let x0 = shortest(before[0] - longitude);
+    for (const here of line) {
+      const x1 = shortest(here[0] - longitude);
+      if (x0 < 0 !== x1 < 0 && Math.abs(x1 - x0) < 180) {
+        const at = before[1] + ((here[1] - before[1]) * -x0) / (x1 - x0);
+        if (at > latitude) isInside = !isInside;
+      }
+      before = here;
+      x0 = x1;
+    }
+  }
+  return isInside;
 }
 
 /**

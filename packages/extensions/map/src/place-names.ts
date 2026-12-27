@@ -15,9 +15,10 @@
 // 2. The names are put there in the map's language. Another language may need more
 //    room, and is given another place where there is none, or smaller letters. The
 //    towns are the same in every language.
-// 3. What the user has moved or rewritten has its place, whatever is there, and
-//    what is in the way of it finds another. The rest stay where they were, and so
-//    they do when a name is hidden: no other takes its place.
+// 3. What the user has moved or rewritten, and the map's notes (notes.ts), have
+//    their places, whatever is there, and what is in the way of them finds
+//    another. The rest stay where they were, and so they do when a name is hidden:
+//    no other takes its place.
 
 import { CELL, Counts, OUTSIDE, WATER, type Ground, type Spot } from "./ground.ts";
 import {
@@ -289,6 +290,8 @@ class Planner {
   readonly #coming: Counts;
   readonly #overs = new Map<Wish, readonly (Over | null)[]>();
   given: Given[] = [];
+  /** What else is written on the map (`plan`): no name is over it. */
+  #notes: readonly NameBox[] = [];
 
   constructor(w: number, h: number, ground: Ground, wishes: readonly Wish[]) {
     this.#w = w;
@@ -313,6 +316,7 @@ class Planner {
   #isFree(box: NameBox, but?: Given): boolean {
     if (box[0] < EDGE || box[1] < EDGE) return false;
     if (box[2] > this.#w - EDGE || box[3] > this.#h - EDGE) return false;
+    if (this.#notes.some((note) => collide(box, note))) return false;
     for (const other of this.given) {
       if (other === but) continue;
       const there = other.name?.box ?? other.stand?.box;
@@ -637,7 +641,7 @@ class Planner {
     };
   }
 
-  /** The third round: what the user has moved and rewritten, and what is in the way of it. */
+  /** The third round: what the user has moved and rewritten, the map's notes, and what is in the way of them. */
   #choose(choices: ReadonlyMap<string, NameChoice>, wishes: readonly Wish[]): void {
     const held = new Set<Given>();
     for (const wish of wishes) {
@@ -668,8 +672,8 @@ class Planner {
       one.name = this.#named(one, one.stand, text);
       held.add(one);
     }
-    if (held.size === 0) return;
-    const names = [...held].map((one) => one.name!.box);
+    if (held.size === 0 && this.#notes.length === 0) return;
+    const names = [...[...held].map((one) => one.name!.box), ...this.#notes];
     const symbols = [...held].flatMap(({ wish: { room } }) =>
       room.kind === "town" ? [symbolBox(room)] : [],
     );
@@ -691,9 +695,14 @@ class Planner {
   }
 
   /** The third round, and what comes of all; the first two stay as they are. */
-  plan(choices: ReadonlyMap<string, NameChoice>, wishes: readonly Wish[]): NamePlan {
+  plan(
+    choices: ReadonlyMap<string, NameChoice>,
+    wishes: readonly Wish[],
+    notes: readonly NameBox[],
+  ): NamePlan {
     const before = this.given;
     this.given = before.map((one) => ({ ...one }));
+    this.#notes = notes;
     try {
       this.#choose(choices, wishes);
       const shown = this.given.filter(({ wish }) => choices.get(wish.id)?.hide !== true);
@@ -707,6 +716,7 @@ class Planner {
       };
     } finally {
       this.given = before;
+      this.#notes = [];
     }
   }
 }
@@ -825,8 +835,11 @@ export class NameRoom {
     this.#planner.write();
   }
 
-  /** What is written, with what the user has hidden, moved and rewritten. */
-  plan(choices: ReadonlyMap<string, NameChoice>): NamePlan {
-    return this.#planner.plan(choices, this.#wishes);
+  /** What is written, with what the user has hidden, moved and rewritten, and clear of the map's notes. */
+  plan(
+    choices: ReadonlyMap<string, NameChoice>,
+    notes: readonly NameBox[] = [],
+  ): NamePlan {
+    return this.#planner.plan(choices, this.#wishes, notes);
   }
 }

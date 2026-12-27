@@ -11,6 +11,7 @@ import { layersOf, lineUnit, placeCut, shownAs, type Placed } from "./draw.ts";
 import { CELL, WATER, fillCells, groundOf, type Ground, type Spot } from "./ground.ts";
 import type { NameFace } from "./letters.ts";
 import { OWN_LANGUAGES, type LayerName, type LayerSet, type MapModel } from "./model.ts";
+import { notesOn } from "./notes.ts";
 import {
   NameRoom,
   acrossOf,
@@ -482,7 +483,10 @@ export function namesOn(
   rooms.set(cut, [kept, ...list.filter((one) => one !== kept)].slice(0, KEPT));
   const shows = { ice: look.ice.on, lakes: look.lakes.on };
   const plan: NamesOnMap = {
-    ...kept.room.plan(model.names),
+    ...kept.room.plan(
+      model.names,
+      notesOn(model, cut, at.k, { w, h }).map((note) => note.box),
+    ),
     under: (part) => underOf(part, ground, surface, shows),
   };
   plans.set(model, { cut, aspect, plan });

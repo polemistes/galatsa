@@ -13,7 +13,8 @@
 // ({"coast/on": false}), to find out what a layer costs; `theme`, the colour set;
 // `recognition`, the set of borders; `language`, that of the names ("nb"). The
 // relief and the height bands are made where their layers are on
-// (docs/adr/0079-map-topography.md).
+// (docs/adr/0079-map-topography.md). `cut`, the address of a map's data made
+// elsewhere, is drawn in place of a test map (docs/adr/0087-drawing-fine-maps.md).
 
 import type { DocumentSnapshot, ElementData, ElementId } from "@galatsa/core";
 import { ViewHost } from "@galatsa/extension-api";
@@ -56,7 +57,8 @@ const near = (longitude: number, latitude: number, kilometres: number): MapView 
  * several countries; islands across the date line; the world; an area whose
  * borders the United Nations leave open; the ice round the South Pole, where
  * some states have claims; a coast with thousands of islands, with ice and large
- * lakes; a country of islands; and mountains that rise from the sea.
+ * lakes; a country of islands; mountains that rise from the sea; and the roads of one
+ * region.
  */
 const MAPS: { readonly [name: string]: MapView } = {
   europe: near(15, 54, 4600),
@@ -68,6 +70,7 @@ const MAPS: { readonly [name: string]: MapView } = {
   nordic: near(17, 64, 2900),
   philippines: near(122, 11.5, 2300),
   norway: near(9, 61, 900),
+  oslo: near(10.6, 59.7, 200),
 };
 
 export interface MapMeasurement {
@@ -110,7 +113,19 @@ canvas.height = Math.round((canvas.width * 9) / 16);
 const screen_ = { width: canvas.width, height: canvas.height, devicePixelRatio: 1 };
 const size = { w: 1920, h: 1080 };
 
-const named = MAPS[query.get("map") ?? "europe"];
+/** The data that was made elsewhere, and the view it is of. */
+async function given(address: string) {
+  const answer = await fetch(address);
+  const bytes = new Uint8Array(await answer.arrayBuffer());
+  const cut = answer.ok ? await readCut(bytes) : null;
+  if (cut === null) throw new Error("No such data");
+  return {
+    bytes,
+    view: { ...cut.projection, id: "bench", auto: false } satisfies MapView,
+  };
+}
+const elsewhere = query.has("cut") ? await given(query.get("cut")!) : null;
+const named = elsewhere?.view ?? MAPS[query.get("map") ?? "europe"];
 if (named === undefined) throw new Error("No such test map");
 const view: MapView = {
   ...named,
@@ -129,7 +144,11 @@ async function timed<T extends { readonly bytes: Uint8Array<ArrayBuffer> }>(
   return { ...(await work()), time: performance.now() - start };
 }
 const make = (): Promise<Made> =>
-  timed(() => maker.make({ view, aspect, languages: ["nb", "nn", "en"] }));
+  timed((): Promise<Pick<Made, "bytes">> =>
+    elsewhere === null
+      ? maker.make({ view, aspect, languages: ["nb", "nn", "en"] })
+      : Promise.resolve(elsewhere),
+  );
 
 const layers = {
   ...(query.get("layers") === "all"

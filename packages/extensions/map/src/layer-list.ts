@@ -31,6 +31,8 @@ export interface LayerRow {
   readonly toggles: boolean;
   /** The property its colour is in, and whether it may be more than a colour. */
   readonly colour?: "fill" | "color";
+  /** Its colour is offered in advanced mode only. */
+  readonly hasQuietColour?: boolean;
   readonly fields?: readonly LayerField[];
 }
 
@@ -64,8 +66,29 @@ const strength: LayerField = {
   control: { kind: "range", min: 0, max: 1, step: 0.05, percent: true },
 };
 
+/** Where a note stands (notes.ts): away from what the user has put in one of the corners. */
+const corner: LayerField = {
+  property: "corner",
+  label: mapLabel("layers.corner"),
+  control: {
+    kind: "select",
+    options: [
+      { value: "se", label: mapLabel("layers.corner.se") },
+      { value: "sw", label: mapLabel("layers.corner.sw") },
+      { value: "ne", label: mapLabel("layers.corner.ne") },
+      { value: "nw", label: mapLabel("layers.corner.nw") },
+    ],
+  },
+};
+
 const area = { toggles: true, colour: "fill" } as const;
 const line = { toggles: true, colour: "color", fields: [width, dash] } as const;
+const note = {
+  toggles: true,
+  colour: "color",
+  hasQuietColour: true,
+  fields: [corner],
+} as const;
 const ranked = { toggles: true, colour: "color", fields: [width, dash, rank] } as const;
 
 export const LAYER_ROWS: readonly LayerRow[] = [
@@ -125,6 +148,8 @@ export const LAYER_ROWS: readonly LayerRow[] = [
   },
   { layer: "coast", label: mapLabel("layer.coast"), ...line },
   { layer: "grid", label: mapLabel("layer.grid"), toggles: true, colour: "color" },
+  { layer: "scale", label: mapLabel("layer.scale"), quick: true, ...note },
+  { layer: "credit", label: mapLabel("layer.credit"), quick: true, ...note },
 ];
 
 /** A layer of names: its box and colour, and how large it is written, as the others. */
@@ -165,6 +190,12 @@ export const TOWN_RANK = {
 export function layerRows(isAdvanced: boolean): readonly LayerRow[] {
   return LAYER_ROWS.filter(({ quick }) => isAdvanced || quick);
 }
+
+/** The property of a row's colour, where the mode offers it. */
+export const rowColour = (
+  { colour, hasQuietColour }: LayerRow,
+  isAdvanced: boolean,
+): LayerRow["colour"] => (isAdvanced || !hasQuietColour ? colour : undefined);
 
 /** The properties a row has beside its box and its colour, in a mode. */
 export function layerFields(row: LayerRow, isAdvanced: boolean): readonly LayerField[] {

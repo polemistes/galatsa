@@ -32,7 +32,7 @@ A map says only which set it has and what the user has changed. **The colours of
 | `plain`     | Light land and sea, thin borders: something else is the news | Forest, built-up land, rivers, roads, relief |
 | `dark`      | Light lines and names on dark land                           |                                              |
 
-Off in all: ferries, railways, provinces, the grid. All of Europe with provinces is drawn too slowly ([0073](0073-the-map-element.md)).
+On a map of a small area, under some 290 km wide, every set has built-up land, rivers and roads ([0087](0087-drawing-fine-maps.md)). Off in all: ferries, railways, provinces, the grid, the scale. All of Europe with provinces is drawn too slowly ([0073](0073-the-map-element.md)).
 
 Each set also has the colour of the forest, and eight colours for the bands of height ([0079](0079-map-topography.md)), and the names' colours, which come with the names. What was held to (`theme.test.ts`):
 
