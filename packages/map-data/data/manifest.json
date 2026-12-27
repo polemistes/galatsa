@@ -2063,6 +2063,10 @@
     "bytes": 221388,
     "sha256": "882d121d55364ed0207231a22c3d8e61aff40b45bc5075df5c0885f0a797ab79"
   },
+  "outlines-10m.gmd": {
+    "bytes": 278761,
+    "sha256": "921db189c4092d62a626d5bc16edcc52983545b7f22baa40af6a6456ce5d5070"
+  },
   "places-10m.gmd": {
     "bytes": 100310,
     "sha256": "931348abcf31230e65bfbb211c206dc4afce818a725cfd9ac928536c7b289837"

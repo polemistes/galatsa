@@ -51,6 +51,12 @@ const NAMES = {
   "10m": new URL("../data/names-10m.gmd", import.meta.url),
 } as const;
 
+/**
+ * The fine outlines of the disputed areas with a border on land, for maps of small areas
+ * (docs/adr/0090-fine-borders.md). They are OpenStreetMap's, and under its licence.
+ */
+export const OUTLINES_FILE = new URL("../data/outlines-10m.gmd", import.meta.url);
+
 /** The names in other languages than Norwegian and English, divided the same way. */
 const LANGUAGES = {
   "50m": new URL("../data/languages-50m.gmd", import.meta.url),

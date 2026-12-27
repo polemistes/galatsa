@@ -77,9 +77,20 @@ export const POINT_TOLERANCE = 3;
  */
 const LINE_TOLERANCE = 2;
 
-export function overlay(layers: readonly (readonly SourceArea[])[]): Overlay {
+/** `lines` divide the faces as well, and go round nothing. Points in steps, not rounded. */
+export function overlay(
+  layers: readonly (readonly SourceArea[])[],
+  lines: readonly (readonly (readonly [number, number])[])[] = [],
+): Overlay {
   const points = new Points(POINT_TOLERANCE);
   let segments = emptySegments(layers.length);
+  for (const line of lines) {
+    const numbers = line.map(([x, y]) => points.add(x, y));
+    for (let i = 1; i < numbers.length; i++) {
+      const [a, b] = [numbers[i - 1]!, numbers[i]!];
+      if (a !== b) addSegment(segments, a, b, 0, UNKNOWN, UNKNOWN);
+    }
+  }
   for (const [layer, areas] of layers.entries()) {
     for (const [label, area] of areas.entries()) {
       for (const polygon of area.polygons) {
@@ -196,6 +207,8 @@ function divide(start: Segments, points: Points, layers: number): Segments {
         const a = chain[i - 1]!;
         const b = chain[i]!;
         if (a === b) continue;
+        // Also when no layer has it.
+        addSegment(divided, a, b, 0, UNKNOWN, UNKNOWN);
         for (let layer = 0; layer < layers; layer++) {
           const left = segments.left[layer]![s]!;
           const right = segments.right[layer]![s]!;

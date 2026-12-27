@@ -1,0 +1,139 @@
+{
+  "queries": [
+    {
+      "name": "osm-2026-11-01.json",
+      "date": "2026-11-01T00:00:00Z",
+      "relations": [
+        65335, 71022, 71971, 71973, 71980, 72639, 357995, 449220, 1152717, 1152720,
+        1154756, 1154757, 1381350, 1473938, 1574364, 1943188, 2088990, 2514541, 2559126,
+        2713465, 2713466, 2713483, 2713484, 2713676, 3202329, 3335661, 3586169, 3780130,
+        4081614, 5515045, 5921806, 7935380, 9520181, 9520183, 9520186, 12331025, 12934144,
+        13428763, 13559363, 13559521, 13573737, 13573738, 13573969, 13573970, 13574167,
+        13950791, 16104167, 16782944, 20388793, 287827
+      ]
+    },
+    {
+      "name": "osm-2026-12-27.json",
+      "date": "2026-12-27T00:00:00Z",
+      "relations": [13562307]
+    }
+  ],
+  "areas": [
+    { "id": "d:crimea", "inside": [72639, 1574364] },
+    { "id": "d:donetsk", "inside": [71973] },
+    { "id": "d:luhansk", "inside": [71971] },
+    { "id": "d:zaporizhzhia", "inside": [71980] },
+    { "id": "d:kherson", "inside": [71022] },
+    { "id": "d:transnistria", "inside": [65335] },
+    { "id": "d:abkhazia", "inside": [1152720] },
+    { "id": "d:south-ossetia", "inside": [1152717] },
+    { "id": "d:kosovo", "inside": [2088990] },
+    { "id": "d:northern-cyprus", "inside": [2514541] },
+    { "id": "d:golan-heights", "inside": [13574167] },
+    {
+      "id": "d:east-jerusalem",
+      "inside": [1381350],
+      "within": [12331025, 13950791],
+      "note": "What the municipality of Jerusalem has of the West Bank."
+    },
+    {
+      "id": "d:west-bank",
+      "inside": [12331025, 13950791],
+      "note": "With the no man's land at Latrun, as in Natural Earth."
+    },
+    { "id": "d:gaza-strip", "inside": [1473938] },
+    {
+      "id": "d:western-sahara-east",
+      "inside": [2559126],
+      "lines": [13562307],
+      "own": [
+        [
+          [-16.9470086, 21.334112],
+          [-16.9477613, 21.3334907]
+        ],
+        [
+          [-17.0291673, 21.341587],
+          [-17.45, 21.341587]
+        ]
+      ],
+      "at": [
+        [-9.5, 26.5],
+        [-13.6, 23],
+        [-17.05, 21.1]
+      ],
+      "note": "East of the wall, and the strip south of where it ends at the sea."
+    },
+    { "id": "d:western-sahara-west", "inside": [2559126] },
+    { "id": "d:somaliland", "inside": [3586169] },
+    { "id": "d:abyei", "inside": [13428763] },
+    {
+      "id": "d:ilemi-triangle",
+      "lines": [9520181, 9520183],
+      "own": [
+        [
+          [34.8996276, 4.6129246],
+          [34.9551464, 4.612981]
+        ]
+      ],
+      "at": [
+        [35.1, 4.75],
+        [35.66, 4.65]
+      ]
+    },
+    { "id": "d:halaib-triangle", "inside": [4081614] },
+    { "id": "d:bir-tawil", "inside": [3335661] },
+    { "id": "d:siachen-glacier", "inside": [13559521] },
+    { "id": "d:demchok", "inside": [2713466] },
+    { "id": "d:aksai-chin", "inside": [2713465] },
+    { "id": "d:shaksgam-valley", "inside": [7935380] },
+    { "id": "d:azad-kashmir", "inside": [3780130] },
+    { "id": "d:gilgit-baltistan", "inside": [357995] },
+    { "id": "d:jammu-and-kashmir", "inside": [1943188, 5515045] },
+    { "id": "d:arunachal-pradesh", "inside": [3202329] },
+    { "id": "d:himalaya-middle-sector", "inside": [2713483, 2713484, 2713676] },
+    {
+      "id": "d:kalapani",
+      "inside": [13559363],
+      "note": "All that Nepal claims there; Natural Earth has only the innermost part."
+    },
+    {
+      "id": "d:southern-kurils",
+      "inside": [20388793],
+      "own": [
+        [
+          [145.9, 45.3],
+          [147.55, 43.6]
+        ]
+      ],
+      "at": [[145.8, 44.0]]
+    },
+    { "id": "d:iturup", "inside": [20388793] },
+    {
+      "id": "d:taiwan",
+      "inside": [449220],
+      "box": [115, 20, 123, 27],
+      "note": "Without the island in the Spratly Islands that it holds."
+    },
+    { "id": "d:essequibo", "inside": [16782944] },
+    { "id": "d:new-river-triangle", "inside": [12934144] },
+    { "id": "d:lawa-headwaters", "inside": [16104167] },
+    {
+      "id": "d:southern-belize",
+      "lines": [287827, 13573970],
+      "own": [
+        [
+          [-88.2623902, 17.4262239],
+          [-87, 17.4262239]
+        ]
+      ],
+      "at": [[-88.8, 16.6]]
+    },
+    {
+      "id": "d:southern-patagonian-ice-field",
+      "lines": [13573737, 13573738],
+      "at": [[-73.3, -49.5]]
+    },
+    { "id": "d:ceuta-and-melilla", "inside": [1154756, 1154757, 5921806] },
+    { "id": "d:kafia-kingi", "inside": [9520186] }
+  ]
+}
