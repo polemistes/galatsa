@@ -19,8 +19,12 @@ const CELL = 256;
 const NEAR = 0.71;
 /** How many times lines are cut again, since a cut moves them a little. */
 const ROUNDS = 24;
-/** Pairs of lines and points that are looked at, at the most: some ten times those of a coast full of islands. */
-const MOST_LOOKS = 60_000_000;
+/**
+ * Pairs of lines and points that are looked at, and crossings that are found, at the most:
+ * some ten times those of a coast full of islands.
+ */
+const MOST_LOOKS = 30_000_000;
+const MOST_CROSSINGS = 200_000;
 /** No place is farther than this from the middle, so that a place is one number. */
 const FARTHEST = 2 ** 25;
 
@@ -137,6 +141,12 @@ export class Lines2D {
     return [...via].sort((p, q) => along(p) - along(q) || p - q);
   }
 
+  #cellsOf(segment: number): Iterable<readonly [number, number]> {
+    const { xs, ys } = this;
+    const [a, b] = [this.from[segment]!, this.to[segment]!];
+    return cellsAlong(xs[a]!, ys[a]!, xs[b]! - xs[a]!, ys[b]! - ys[a]!);
+  }
+
   /** The points each segment has to go through. How many pairs were looked at. */
   #findCuts(
     cuts: Map<number, Set<number>>,
@@ -145,7 +155,7 @@ export class Lines2D {
     most: number,
   ): number {
     const { xs, ys, from, to } = this;
-    let looks = 0;
+    let [looks, crossings] = [0, 0];
     const cellOf = (cx: number, cy: number): number => cx * 2 ** 20 + cy;
     const pointCells = new Map<number, number[]>();
     const segmentCells = new Map<number, number[]>();
@@ -159,6 +169,14 @@ export class Lines2D {
     for (let p = 0; p < xs.length; p++)
       if (used[p] === 1)
         put(pointCells, cellOf(Math.floor(xs[p]! / CELL), Math.floor(ys[p]! / CELL)), p);
+    /** The cells with something new in them: nothing else can be cut again. */
+    const open = new Set<number>();
+    if (firstNew > 0) {
+      for (let p = firstNew; p < xs.length; p++)
+        open.add(cellOf(Math.floor(xs[p]! / CELL), Math.floor(ys[p]! / CELL)));
+      for (let s = 0; s < from.length; s++)
+        if (fresh[s] === 1) for (const cell of this.#cellsOf(s)) open.add(cellOf(...cell));
+    }
     const want = (segment: number, point: number): void => {
       if (from[segment] === point || to[segment] === point) return;
       const set = cuts.get(segment);
@@ -171,8 +189,9 @@ export class Lines2D {
       const [dx, dy] = [xs[b]! - ax, ys[b]! - ay];
       const squared = dx * dx + dy * dy;
       const isFresh = fresh[s] === 1;
-      for (const [cx, cy] of cellsAlong(ax, ay, dx, dy)) {
+      for (const [cx, cy] of this.#cellsOf(s)) {
         const cell = cellOf(cx, cy);
+        if (firstNew > 0 && !open.has(cell)) continue;
         for (const p of pointCells.get(cell) ?? []) {
           if (++looks > most) throw new TooTangled("There are too many lines");
           if (p === a || p === b || !(isFresh || p >= firstNew)) continue;
@@ -201,6 +220,8 @@ export class Lines2D {
           const side4 = ex * (dy - cys) - ey * (dx - cxs);
           if (side3 === 0 || side4 === 0 || side3 > 0 === side4 > 0) continue;
           const t = side3 / (side3 - side4);
+          if (++crossings > MOST_CROSSINGS)
+            throw new TooTangled("Too many lines cross each other");
           const crossing = this.point(ax + dx * t, ay + dy * t);
           want(s, crossing);
           want(other, crossing);
