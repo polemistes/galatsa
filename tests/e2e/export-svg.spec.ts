@@ -15,7 +15,13 @@
 
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { MAP_COLOURS, TERRAIN_COLOURS, insertMap } from "./map-support.ts";
+import {
+  CREDIT_COLOUR,
+  MAP_COLOURS,
+  SCALE_COLOUR,
+  TERRAIN_COLOURS,
+  insertMap,
+} from "./map-support.ts";
 import { differingShare } from "./picture-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
@@ -403,6 +409,7 @@ async function scene(page: Page): Promise<void> {
     h: 203,
     recognition: "eu",
     terrain: true,
+    credit: "© The makers of the map",
   });
   // Its names large enough to be read here (docs/adr/0080-names-on-a-map.md), one of
   // them on a colour it could not be read on without a line round its letters.
@@ -561,6 +568,16 @@ test("an SVG of a slide is the PNG of it, drawn as vectors", async ({
   expect(under).toMatch(/aria-hidden="true" fill="none" stroke="#[0-9a-f]{6}"/);
   expect(over).not.toContain("stroke");
   expect(more).toEqual([]);
+  // Where its data comes from, and its scale, are written on it, as text too
+  // (docs/adr/0087-drawing-fine-maps.md).
+  for (const [words, colour] of [
+    [/^© The makers of the map$/, CREDIT_COLOUR],
+    [/^\d+ km$/, SCALE_COLOUR],
+  ] as const) {
+    const [, letters, ...none] = tagsOf(words);
+    expect(letters).toContain(`fill="${colour}"`);
+    expect(none).toEqual([]);
+  }
   // The map is paths in its own colours, thinned to the size of the picture.
   for (const { colour } of [MAP_COLOURS.sea, TERRAIN_COLOURS.plain])
     expect(text).toContain(colour);

@@ -233,13 +233,13 @@ describe("where the notes stand", () => {
       );
       if (credit?.op !== "text") throw new Error("No credit");
       // The edge, what is under the letters, and from the baseline to the line's top.
-      return (box.h - credit.y) / ((14 + (0.2 + 0.988) * 13) / 4);
+      return (box.h - credit.y) / ((14 + (0.2 + 0.988) * 15) / 4);
     };
     expect(times({ x: 0, y: 0, w: 480, h: 270 })).toBeCloseTo(1, 3);
-    // A quarter of a slide each way: 12 pixels of 1 080 would be 3.7 times as large.
+    // A quarter of a slide each way: 14 pixels of 1 080 would be 3.7 times as large.
     expect(times({ x: -700, y: -400, w: 1920, h: 1080 })).toBeCloseTo(3, 3);
     // Half of one: as large as can be read.
-    expect(times({ x: 0, y: 0, w: 960, h: 540 })).toBeCloseTo((0.0112 * 540) / 3.25, 3);
+    expect(times({ x: 0, y: 0, w: 960, h: 540 })).toBeCloseTo((0.013 * 540) / 3.75, 3);
     // Close up it is as large on the map as it is on all of it.
     expect(times({ x: 400, y: 200, w: 80, h: 45 })).toBeCloseTo(1, 3);
     for (const larger of [1, 2, 3])

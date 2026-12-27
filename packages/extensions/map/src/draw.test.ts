@@ -499,7 +499,7 @@ describe("areas in pieces", () => {
     const first = mapScene(model(), made).steps[0]!;
     expect(first).toMatchObject({ kind: "fill", apart: true });
     // So small that only the largest are left: one path of them.
-    const far = rings(draw(model(), { scale: 0.09 }, made), fill as string);
+    const far = rings(draw(model(), { scale: 0.05 }, made), fill as string);
     expect(far).toHaveLength(1);
     expect(far[0]).toBeLessThan(50);
     const see = model({ layers: entries({ "lakes/fill": "#d3bfae80" }) });

@@ -165,6 +165,7 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
     w: 1600,
     h: 900,
     terrain: true,
+    credit: "© The makers of the map",
   });
   // Over the map, a curved arrow and a front line (docs/adr/0076).
   for (const [kind, y, stroke, strokeWidth] of [
@@ -243,6 +244,12 @@ test("the path as PDF: overview, slides, a page between, notes, text to search, 
       .length;
   expect(near(0xfa, 0xcc, 0x15)).toBeGreaterThan(200);
   expect(near(0x11, 0x18, 0x27)).toBeGreaterThan(50);
+  // Where the map's data comes from, and its scale (docs/adr/0087): in colours of
+  // their own, mixed with the line round the letters at this size.
+  const tinted = (is: (r: number, g: number, b: number) => boolean) =>
+    drawn.filter(([r, g, b]) => is(r!, g!, b!)).length;
+  expect(tinted((r, g, b) => r > g + 60 && b > g + 20)).toBeGreaterThan(10);
+  expect(tinted((r, g, b) => b > g + 60 && b > r + 40)).toBeGreaterThan(5);
   // The overview's three numbers link to the slides' pages (2, 4 and 5).
   const raw = readFileSync(path).toString("latin1");
   const dests = [...raw.matchAll(/\/Dest \[(\d+) 0 R/g)]

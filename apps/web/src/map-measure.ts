@@ -57,7 +57,8 @@ const near = (longitude: number, latitude: number, kilometres: number): MapView 
  * several countries; islands across the date line; the world; an area whose
  * borders the United Nations leave open; the ice round the South Pole, where
  * some states have claims; a coast with thousands of islands, with ice and large
- * lakes; a country of islands; and mountains that rise from the sea.
+ * lakes; a country of islands; mountains that rise from the sea; and the roads of one
+ * region.
  */
 const MAPS: { readonly [name: string]: MapView } = {
   europe: near(15, 54, 4600),
@@ -69,6 +70,7 @@ const MAPS: { readonly [name: string]: MapView } = {
   nordic: near(17, 64, 2900),
   philippines: near(122, 11.5, 2300),
   norway: near(9, 61, 900),
+  oslo: near(10.6, 59.7, 200),
 };
 
 export interface MapMeasurement {
@@ -142,7 +144,7 @@ async function timed<T extends { readonly bytes: Uint8Array<ArrayBuffer> }>(
   return { ...(await work()), time: performance.now() - start };
 }
 const make = (): Promise<Made> =>
-  timed(() =>
+  timed((): Promise<Pick<Made, "bytes">> =>
     elsewhere === null
       ? maker.make({ view, aspect, languages: ["nb", "nn", "en"] })
       : Promise.resolve(elsewhere),

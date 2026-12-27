@@ -15,7 +15,7 @@ import type { NameBox } from "./place-names.ts";
 import { contrast, themeOf } from "./theme.ts";
 
 /** How large the notes are written, in line units. */
-const SIZE = 13;
+const SIZE = 15;
 /** How far they are from the edges of the map, and from each other in the same corner. */
 const INSET = 14;
 /** The credit is broken over more lines where it would take more than this share of the map's width. */
@@ -37,11 +37,11 @@ export const SCALE_ERROR = 0.05;
 
 /**
  * On a map that is a small part of what is seen, the notes are larger beside it: no
- * smaller than this share of the picture's height (12 pixels of 1 080), or a credit
+ * smaller than this share of the picture's height (14 pixels of 1 080), or a credit
  * could not be read on a slide with several maps. But no more than so many times
  * as large, nor larger than there is room for.
  */
-const LEGIBLE = 0.0112;
+const LEGIBLE = 0.013;
 const MOST_TIMES = 3;
 /** Notes that would be smaller than this many device pixels are not drawn: nobody could read them. */
 const SMALLEST_PX = 5;

@@ -20,7 +20,13 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { MAP_COLOURS, TERRAIN_COLOURS, insertMap } from "./map-support.ts";
+import {
+  CREDIT_COLOUR,
+  MAP_COLOURS,
+  SCALE_COLOUR,
+  TERRAIN_COLOURS,
+  insertMap,
+} from "./map-support.ts";
 import { WEB_PORT } from "./playwright.config.ts";
 import { sizeCharacters } from "./text-support.ts";
 
@@ -176,7 +182,12 @@ async function presentation(page: Page): Promise<void> {
   // height bands too (docs/adr/0079), with a name in letters nothing else is
   // written in: which fonts go along cannot be told without that data
   // (docs/adr/0080).
-  const map = await insertMap(page, { ...MAP, parent: frames[1]!, terrain: true });
+  const map = await insertMap(page, {
+    ...MAP,
+    parent: frames[1]!,
+    terrain: true,
+    credit: "© The makers of the map",
+  });
   await run(page, "galatsa.map/rename", { id: map, part: "name/c:AAA", text: MAP_NAME });
   await run(page, "galatsa.map/set-layers", {
     ids: [map],
@@ -542,8 +553,8 @@ async function colours(page: Page): Promise<string[]> {
 /** Where the map is in its slide of 1 600 by 900. */
 const MAP = { x: 40, y: 450, w: 440, h: 248 };
 
-/** How many different browns, the colours of mountains, the player shows in the map. */
-function browns(page: Page): Promise<number> {
+/** The colours the player shows in the map, each once. */
+function mapColours(page: Page): Promise<number[][]> {
   return page.evaluate(({ x, y, w, h }) => {
     const canvas = document.querySelector<HTMLCanvasElement>(
       ".galatsa-player .gp-stage canvas",
@@ -557,11 +568,13 @@ function browns(page: Page): Promise<number> {
       .getContext("2d")!
       .getImageData(left + x * scale, top + y * scale, w * scale, h * scale);
     const found = new Set<string>();
-    for (let i = 0; i < data.length; i += 4)
-      if (data[i]! > data[i + 2]! + 20) found.add(data.slice(i, i + 3).join());
-    return found.size;
+    for (let i = 0; i < data.length; i += 4) found.add(data.slice(i, i + 3).join());
+    return [...found].map((colour) => colour.split(",").map(Number));
   }, MAP);
 }
+/** How many different browns there are, the colours of mountains. */
+const browns = async (page: Page): Promise<number> =>
+  (await mapColours(page)).filter(([r, g, b]) => r! > b! + 20 && g! > b!).length;
 
 test("a presentation exported as one HTML file plays from disk without a network", async ({
   page,
@@ -637,6 +650,19 @@ test("a presentation exported as one HTML file plays from disk without a network
     .toEqual(["loaded"]);
   // The relief: its light and shade give the mountain's five bands many colours.
   await expect.poll(() => browns(shown)).toBeGreaterThan(50);
+  // Where the map's data comes from, and its scale (docs/adr/0087): in their colours.
+  for (const colour of [CREDIT_COLOUR, SCALE_COLOUR]) {
+    const [r, g, b] = numbers(colour);
+    await expect
+      .poll(async () =>
+        Math.min(
+          ...(await mapColours(shown)).map((one) =>
+            Math.max(...[r!, g!, b!].map((value, i) => Math.abs(value - one[i]!))),
+          ),
+        ),
+      )
+      .toBeLessThan(40);
+  }
   // The video, a test picture of many colours (not the film strip that
   // stands for a video without a picture), plays from the file itself.
   expect(new Set(await videoColours(shown)).size).toBeGreaterThanOrEqual(6);

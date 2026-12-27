@@ -187,8 +187,8 @@ export const NEAR_LAYERS: readonly LayerName[] = ["urban", "rivers", "roads"];
 /** Muted colours of nature: what a new map has. */
 const ATLAS: MapTheme = {
   roads: roadsWith([
-    ["#fffaf0", null, "#d8b69c"],
-    ["#fdf3dc", "#cbb292", "#d8af93"],
+    ["#ffffff", null, "#cfa88c"],
+    ["#fdf3dc", "#c9ad8a", "#d3a688"],
     ["#f6d9a8", "#c9a176", "#d3a585"],
     ["#f0c08a", "#c08a5c", "#cb916c"],
     ["#e8a06f", "#b9714a", "#bf7a55"],
@@ -241,8 +241,8 @@ const ATLAS: MapTheme = {
 /** Each country its own colour, and little else: who borders on whom. */
 const POLITICAL: MapTheme = {
   roads: roadsWith([
-    ["#fffdf8", null, "#a99c92"],
-    ["#fffaf0", "#a08f84", "#a5958b"],
+    ["#ffffff", null, "#a2938a"],
+    ["#fffaf0", "#9d8b7f", "#9c897d"],
     ["#fbe9cf", "#9a8374", "#98836f"],
     ["#f6d3a8", "#8f7059", "#8a6f5e"],
     ["#eeb088", "#84573f", "#7d5a48"],
@@ -298,10 +298,10 @@ const POLITICAL: MapTheme = {
 /** Light and quiet: for a map that something else is to be seen on. */
 const PLAIN: MapTheme = {
   roads: roadsWith([
-    ["#ffffff", null, "#e0d8d0"],
-    ["#ffffff", "#d6cdc5", "#ddd3ca"],
-    ["#f7efe8", "#cbbfb5", "#d3c6bb"],
-    ["#ecd9cb", "#b7a496", "#c6b6a9"],
+    ["#cbc1b8", null, "#cdc4bb"],
+    ["#ffffff", "#c8bcb2", "#cabfb5"],
+    ["#f5ebe2", "#beb0a4", "#c4b6aa"],
+    ["#ecd9cb", "#b19d8e", "#bdab9d"],
     ["#dcbca7", "#a68c7b", "#b8a393"],
   ]),
   layers: layersWith({
@@ -354,8 +354,8 @@ const PLAIN: MapTheme = {
 /** Light lines and names on dark land and darker sea. */
 const DARK: MapTheme = {
   roads: roadsWith([
-    ["#757069", null, "#5f625f"],
-    ["#837a6d", "#26313b", "#6a655c"],
+    ["#757069", null, "#6b6961"],
+    ["#837a6d", "#26313b", "#776f63"],
     ["#9b8462", "#26313b", "#7f6e55"],
     ["#b58f5e", "#26313b", "#967a54"],
     ["#d39a5c", "#26313b", "#b48753"],
