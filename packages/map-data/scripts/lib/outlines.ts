@@ -364,5 +364,10 @@ export function outlinesLayer(
     items: out.items.toSorted((a, b) => (a.id! < b.id! ? -1 : 1)),
     arcs: out.arcs,
     points,
+    // So that nobody can have the file without it.
+    extra: {
+      source: "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
+      license: "ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/",
+    },
   };
 }

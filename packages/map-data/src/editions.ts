@@ -43,7 +43,10 @@ which also says what was changed: https://github.com/polemistes/galatsa
 
 Thanks to those who have made this data and given it freely to everyone. The borders of
 disputed areas, and some of the names, are put together by the Galatsa authors, and are
-under the program's own licence, GPL-3.0-or-later.
+under the program's own licence, GPL-3.0-or-later. But the fine outlines of those areas, for
+maps of small areas, are OpenStreetMap's: they lie in a file by themselves (outlines-10m),
+which is under the Open Database License (ODbL-1.0), and may be taken out and used on the
+same terms. The rest of the map data is not made of them.
 
 ${MAP_DATA_SOURCES.map(
   ({ name, version, credit, license, address, licenseAddress }) =>

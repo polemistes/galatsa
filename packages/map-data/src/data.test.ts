@@ -151,7 +151,7 @@ describe("the data files", () => {
         ),
       ),
       ...["names-50m", "names-10m", "languages-50m", "languages-10m"],
-      "heights-240s",
+      ...["heights-240s", "outlines-10m"],
       ...Object.keys(HEIGHT_TILES).map((name) => `heights-60s/${name}`),
     ].map((name) => `${name}.gmd`);
     expect(known.sort()).toEqual(there.sort());
@@ -1028,14 +1028,15 @@ it("the sources are named with their terms", () => {
     license: string;
     licenseAddress: string;
   }
-  const { naturalEarth, landCover, heights } = own<
-    Record<"naturalEarth" | "landCover" | "heights", Source>
+  const { naturalEarth, landCover, heights, outlines } = own<
+    Record<"naturalEarth" | "landCover" | "heights" | "outlines", Source>
   >("../sources/sources.json");
-  const [natural, wikidata, cover, etopo] = MAP_DATA_SOURCES;
+  const [natural, wikidata, cover, etopo, map] = MAP_DATA_SOURCES;
   for (const [named, { version, license, licenseAddress }] of [
     [natural, naturalEarth],
     [cover, landCover],
     [etopo, heights],
+    [map, outlines],
   ] as const) {
     expect(named).toMatchObject({ version, license, licenseAddress });
   }

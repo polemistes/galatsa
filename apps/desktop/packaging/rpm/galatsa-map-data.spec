@@ -10,7 +10,7 @@ Name:           galatsa-map-data
 Version:        %{map_data_version}
 Release:        1%{?dist}
 Summary:        Fine map data for Galatsa
-License:        GPL-3.0-or-later AND CC0-1.0 AND LicenseRef-Fedora-Public-Domain
+License:        GPL-3.0-or-later AND CC0-1.0 AND ODbL-1.0 AND LicenseRef-Fedora-Public-Domain
 URL:            https://github.com/polemistes/galatsa
 Source0:        galatsa-map-data-%{version}-files.tar.gz
 BuildArch:      noarch
@@ -38,5 +38,5 @@ cp -a usr %{buildroot}/
 %{_datadir}/galatsa/
 
 %changelog
-* Sun Dec 27 2026 Robert Emil Berge <post@robertemilberge.no> - 5.1.2.2-1
+* Sun Dec 27 2026 Robert Emil Berge <post@robertemilberge.no> - 5.1.2.3-1
 - The fine map data, in a package of its own.

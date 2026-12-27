@@ -1,0 +1,9 @@
+SPDX-FileCopyrightText: OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+SPDX-License-Identifier: ODbL-1.0
+
+The fine outlines of the disputed areas are made of data from OpenStreetMap as it was on
+2026-11-01, and are made available under the Open Database License:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Which lines they are is in ../sources/outlines.json, and the script that makes the file
+from them is ../scripts/build-data.ts ("outlines"). No other file here is made of them.

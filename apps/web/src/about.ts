@@ -36,7 +36,10 @@ const FONTS: readonly Credit[] = ["Noto Sans", "Noto Serif", "Noto Sans Mono"].m
  * (docs/adr/0089-details-for-a-map.md) and heights (docs/adr/0088-finer-heights.md).
  */
 const FETCHED: readonly Credit[] = [
-  ...DETAIL_SOURCES.map(({ name, by, license, address }) => ({
+  // OpenStreetMap is among the program's own sources too.
+  ...DETAIL_SOURCES.filter(
+    ({ name }) => !MAP_DATA_SOURCES.some((source) => source.name === name),
+  ).map(({ name, by, license, address }) => ({
     name,
     by,
     address,
