@@ -1,5 +1,7 @@
 # Our own names, over those of Wikidata and Natural Earth. One line for a name in one language:
 # what it is, what a map would have said without the line, and where the name is taken from.
+# For a name in English that may be an article in Norwegian: about the thing, not its name. A name
+# in Nynorsk may be the one of the source, inflected as in Nynorsk.
 # Where the two names are the same, it was looked up and is as it should be. How the list is
 # used: scripts/lib/own-names.ts. How a name is chosen: docs/adr/0072-the-map-data-package.md.
 # id	language	name	instead of	source
@@ -16,22 +18,22 @@ c:IRL	nb	Irland	Irland	https://snl.no/Irland
 c:IRL	en	Ireland	Republic of Ireland	https://snl.no/Irland
 c:SPM	nn	Saint-Pierre og Miquelon	Saint-Pierre-et-Miquelon	https://snl.no/Saint-Pierre_og_Miquelon
 c:VAT	nb	Vatikanstaten	Vatikanstaten	https://snl.no/Vatikanstaten
-g:1159102327	nb	Pentecost	Pentecost Island	https://snl.no/Alessandro_Manzoni
-g:1159102337	nb	Adak	Adak Island	https://no.wikipedia.org/wiki/Adak
+g:1159102327	nb	Pentecost	Pentecost Island	Natural Earth's own name, without the English word for an island
+g:1159102337	nb	Adak	Adak Island	Natural Earth's own name, without the English word for an island
 g:1159102339	nb	Unimak	Unimak Island	https://www.nb.no/search?q=%22Unimak%22
 g:1159102389	nb	Atka	Atka Island	https://snl.no/eskimoisk-aleutisk
 g:1159102403	nb	King William Island	Qikiqtaq	https://snl.no/King_William_Island
 g:1159102403	nn	King William Island	Qikiqtaq	the same as in Bokmål
 g:1159102411	nb	Akimiski	Akimiski Island	https://snl.no/Jamesbukta
 g:1159102429	nb	Clarion	Clarion Island	https://www.nb.no/search?q=%22Clarion%22
-g:1159102473	nb	San Félix	San Félix Island	https://snl.no/Caroni
+g:1159102473	nb	San Félix	San Félix Island	Natural Earth's own name, without the English word for an island
 g:1159102493	nb	Oroluk	Oroluk Island	https://www.nb.no/search?q=%22Oroluk%22
 g:1159102499	nb	Mussau	Mussau Island	https://www.nb.no/search?q=%22Mussau%22
 g:1159102583	nb	Chuuk	Chuuk Lagoon	https://snl.no/Chuuk
 g:1159102589	nb	Louisiadearkipelet	Louisiade Archipelago	https://snl.no/Milne_Bay_-_provins_i_Papua_Ny-Guinea
 g:1159102615	nb	Mellom-Atlas	Moyen Atlas	https://snl.no/Beni_Mellal
 g:1159102625	nb	Makgadikgadi	Makgadikgadi Pans	https://snl.no/Makgadikgadi
-g:1159102651	nb	Manus	Manus Island	https://snl.no/manuskript
+g:1159102651	nb	Manus	Manus Island	Natural Earth's own name, without the English word for an island
 g:1159102705	nb	Jeju	Cheju I.	https://snl.no/Jeju
 g:1159102705	en	Jeju Island	Cheju I.	https://snl.no/Jeju
 g:1159102775	nb	Natuna Besar	Bunguran	https://www.nb.no/search?q=%22Natuna%20Besar%22
@@ -496,7 +498,7 @@ p:1159122629	nb	Shahr-e Kord	Shar-e Kord	Natural Earth and Wikidata in English; 
 p:1159122745	nb	San Andrés	San Andres	https://no.wikipedia.org/wiki/San_Andrés
 p:1159122791	nb	Taibao	Taibao City	Natural Earth; the label had the word for town
 p:1159122837	nb	Yilan	Yilan City	Natural Earth; the label had the word for town
-p:1159125369	nb	Johnson City	Johnson By	https://no.wikipedia.org/wiki/Johnson_City
+p:1159125369	nb	Johnson City	Johnson By	Natural Earth's own name; the label was wrong
 p:1159125869	nb	Carúpano	Carupano	https://no.wikipedia.org/wiki/Carúpano
 p:1159126247	nb	Dhamar	Dharmar	https://no.wikipedia.org/wiki/Dhamar
 p:1159127165	nb	Santa Rosa de Copán	Santa Rosa de Copan	Natural Earth; the label had lost the accent
@@ -531,7 +533,7 @@ p:1159132397	nb	Nantou	Nantou by	Natural Earth; the label had the word for town
 p:1159132397	nn	Nantou	Nantou by	the same as in Bokmål
 p:1159132403	nb	Puzi	Puzi City	Natural Earth; the label had the word for town
 p:1159132467	nb	St. Cloud	St.Cloud	the name in the land itself
-p:1159132983	nb	North Platte	Nord Platte	https://no.wikipedia.org/wiki/North_Platte
+p:1159132983	nb	North Platte	Nord Platte	Natural Earth's own name; the label was wrong
 p:1159133817	nb	Kpalimé	Kpalime	Natural Earth; the label had lost the accent
 p:1159133853	nb	Béja	Beja	Natural Earth; the label had lost the accent
 p:1159134205	nn	Kropyvnytskyj	Kirovohrad	the same as in Bokmål; it was Kirovohrad until 2016
@@ -810,8 +812,8 @@ r:316	nb	Anadyr	Anadyr’	https://snl.no/Beringhavet
 r:316	en	Anadyr	Anadyr’	https://snl.no/Beringhavet
 r:317	nb	Olenjok	Olenëk	https://snl.no/Olenjok
 r:317	en	Olenyok	Olenëk	https://snl.no/Olenjok
-r:318	nb	Tom	Tom’	https://snl.no/Tom_-_mannsnamn
-r:319	nb	Kamtsjatka	Kamchatka	https://snl.no/Kamtsjatka-distriktet
+r:318	nb	Tom	Tom’	Томь, by the Norwegian rules for Russian
+r:319	nb	Kamtsjatka	Kamchatka	Камчатка, by the Norwegian rules for Russian
 r:337	nb	Glomma	Glma	https://snl.no/Glomma
 r:337	en	Glomma	Glma	https://snl.no/Glomma
 r:347	en	Pánuco	Pnuco	Spanish; Natural Earth had lost a letter
@@ -845,7 +847,7 @@ r:553	nb	Ussuri	Ussuri	https://snl.no/Ussuri
 r:556	nb	Bolsjaja Kuonamka	Bol’shaya Kuonamka	https://www.nb.no/search?q=%22Bolsjaja%20Kuonamka%22
 r:562	en	Záncara	Zncara	https://nn.wikipedia.org/wiki/Záncara
 r:567	en	Skellefteälven	Skelleftelven	https://snl.no/Skellefteälven
-r:575	nb	Sjilka	Shilka	https://snl.no/ZSU-23-4
+r:575	nb	Sjilka	Shilka	Шилка, by the Norwegian rules for Russian
 r:576	nb	Torneelva	Tornelven	https://snl.no/meänkieli
 r:576	en	Torne	Tornelven	https://snl.no/meänkieli
 r:577	en	Mélèzes	Mlzes	French; Natural Earth had lost its letters
@@ -859,7 +861,7 @@ r:613	nb	Isjim	Ishim	https://snl.no/Isjim
 r:618	nb	Luleälven	Lule lv	https://snl.no/Luleälven
 r:618	en	Lule älv	Lule lv	https://no.wikipedia.org/wiki/Luleälven
 r:625	nb	Podkamennaja Tunguska	Podkamennaya Tunguska	https://no.wikipedia.org/wiki/Steinete_Tunguska
-r:632	nb	Jana	Yana	https://snl.no/Jana_-_kvinnenamn
+r:632	nb	Jana	Yana	Яна, by the Norwegian rules for Russian
 r:670	nb	Buh	Southern Bug	https://snl.no/Buh
 r:677	en	Klarälven	Klarlven	https://snl.no/Klarälven
 r:678	en	Motala ström	Motala strm	https://snl.no/Motala_ström
@@ -880,7 +882,7 @@ r:841	nb	Tsjuna	Chuna	https://no.wikipedia.org/wiki/Tsjuna
 r:842	nb	Severnaja Sosva	Severnaya Sos’va	https://www.nb.no/search?q=%22Severnaja%20Sosva%22
 r:843	nb	Amgun	Amgun’	https://snl.no/Amur_-_elv_i_Sibir
 r:845	nb	Adytsja	Adycha	https://www.nb.no/search?q=%22Adytsja%22
-r:848	nb	Maja	Maya	https://snl.no/Maja_-_kvinnenamn
+r:848	nb	Maja	Maya	Мая, by the Norwegian rules for Russian
 r:849	nb	Kukhtuj	Kukhtuy	https://www.nb.no/search?q=%22Kukhtuj%22
 r:866	nb	Visjera	Vishera	https://no.wikipedia.org/wiki/Visjera
 r:867	nb	Büyük Menderes	Byk Menderes	https://snl.no/Denizli
@@ -902,16 +904,16 @@ r:1002	nb	Sjeksna	Sheksna	https://snl.no/Vologda_-_fylke
 r:1007	nb	Unzja	Unzha	https://snl.no/Volga
 r:1015	en	Purificación	Purificacin	Spanish; Natural Earth had lost a letter
 r:1066	en	Ialomița	Ialomita	https://no.wikipedia.org/wiki/Ialomița
-r:1068	nb	Sejm	Seym	https://snl.no/Sejm
+r:1068	nb	Sejm	Seym	Сейм, by the Norwegian rules for Russian
 r:1076	nb	Bolsjoj Jugan	Bol’shoy Yugan	https://nn.wikipedia.org/wiki/Bolsjoj_Jugan
-r:1077	nb	Vasjugan	Vasyugan	https://no.wikipedia.org/wiki/Vasiuganje
+r:1077	nb	Vasjugan	Vasyugan	Васюган, by the Norwegian rules for Russian
 r:1110	nb	Selemdzja	Selemdzha	https://no.wikipedia.org/wiki/Selemdzja
 r:1111	nb	Selennjakh	Selennyakh	https://www.nb.no/search?q=%22Selennjakh%22
 r:1112	nb	Bytantaj	Bytantay	https://www.nb.no/search?q=%22Bytantaj%22
 r:1113	nb	Utsjur	Uchur	https://www.nb.no/search?q=%22Utsjur%22
 r:1114	nb	Tsjara	Chara	https://nn.wikipedia.org/wiki/Tsjara
 r:1117	nb	Penzjina	Penzhina	https://no.wikipedia.org/wiki/Penzjina
-r:1132	nb	Voronja	Voronya	https://snl.no/grotte
+r:1132	nb	Voronja	Voronya	Воронья, by the Norwegian rules for Russian
 r:1159107657	nb	Volga	Oka	https://snl.no/Volga; an arm of it at Astrakhan had the name of the Oka
 r:1159107657	en	Volga	Oka	https://snl.no/Volga; an arm of it at Astrakhan had the name of the Oka
 r:1159107941	nb	Ähtävänjoki	Esse river	https://www.wikidata.org/wiki/Q254701
@@ -945,17 +947,17 @@ r:1159110671	nb	Mixteco	Mixteco River	Natural Earth's own name, without the Engl
 r:1159110791	nb	Santo Domingo	Santo Domingo River	Natural Earth's own name, without the English word for a river
 r:1159110821	nb	Jataté	Jataté River	Natural Earth's own name, without the English word for a river
 r:1159110849	nb	Pasión	Pasión River	Natural Earth's own name, without the English word for a river
-r:1159110867	nn	Sil	Rio Sil	https://snl.no/sil
+r:1159110867	nn	Sil	Rio Sil	Natural Earth's own name, without the Spanish word for a river
 r:1159110875	nb	San Pedro	San Pedro River	Natural Earth's own name, without the English word for a river
 r:1159110939	nb	Sarstún	Sarstoon River	Natural Earth's own name, without the English word for a river
 r:1159110951	nb	Polochic	Polochic River	Natural Earth's own name, without the English word for a river
 r:1159110989	nb	Higuito	Higuito River	Natural Earth's own name, without the English word for a river
 r:1159111019	nb	Humuya	Humuya River	Natural Earth's own name, without the English word for a river
-r:1159111057	nb	Sal	Sal River	https://snl.no/sal
+r:1159111057	nb	Sal	Sal River	Natural Earth's own name, without the English word for a river
 r:1159111433	en	Çarşamba	Carsamba	https://no.wikipedia.org/wiki/Çarşamba
 r:1159111453	en	Göksu	Goksu	https://snl.no/Fredrik_1._Barbarossa
 r:1159112035	nb	Pronja	Pronia	https://no.wikipedia.org/wiki/Pronja
-r:1159112163	nb	Assa	Assa River	https://snl.no/Assar_-_mannsnamn
+r:1159112163	nb	Assa	Assa River	Natural Earth's own name, without the English word for a river
 r:1159112299	nb	Filyos	Filyos Brook	https://www.nb.no/search?q=%22Filyos%22
 r:1159112327	nb	Loudias	Loudias river	https://www.nb.no/search?q=%22Loudias%22
 r:1159112487	nb	Luna	Luna River	Natural Earth's own name, without the English word for a river
@@ -972,11 +974,11 @@ r:1159117499	nb	Sjtsjara	Ščara	https://www.nb.no/search?q=%22Sjtsjara%22
 r:1159117997	nb	Lilla Luleälven	Lilla Lule	https://www.wikidata.org/wiki/Q1615410
 r:1159117997	en	Lilla Luleälven	Lilla Lule	https://www.wikidata.org/wiki/Q1615410
 r:1159118167	nb	Srednij Jegorlyk	Sredny Ergolyk	Средний Егорлык, by the Norwegian rules for Russian
-r:1159118483	nb	Bitjug	Bityog	https://snl.no/Bitjuga
+r:1159118483	nb	Bitjug	Bityog	Битюг, by the Norwegian rules for Russian
 r:1159119017	nb	Ptsitsj	Pcič	https://www.nb.no/search?q=%22Ptsitsj%22
 r:1159119087	nb	Jaselda	Jasieĺda River	https://www.nb.no/search?q=%22Jaselda%22
 r:1159119695	nn	Dnipro	Dnepr	https://snl.no/Dnipro_-_elv
-r:1159119959	nb	Bug	Zakhidnyy Buh	https://snl.no/programfeil
+r:1159119959	nb	Bug	Zakhidnyy Buh	https://snl.no/Bug_-_elv_i_Polen
 r:1159120767	nb	Jökulsá á Fjöllum	Jökulsá í Fljótsdal	https://snl.no/Jökulsá_á_Fjöllum
 r:1159120767	en	Jökulsá á Fjöllum	Jökulsá í Fljótsdal	https://snl.no/Jökulsá_á_Fjöllum
 r:1159121923	nb	Ähtävänjoki	Ahtavan	https://www.wikidata.org/wiki/Q254701; Natural Earth had cut the name off
@@ -1236,7 +1238,7 @@ s:1159313003	nn	Minsk	Minskaja voblasć	the same as in Bokmål
 s:1159313605	nb	Den jødiske autonome oblast	Den jødiske autonome oblast	https://no.wikipedia.org/wiki/Den_jødiske_autonome_oblast
 s:1159314087	nb	Mexico by	Mexico by	https://snl.no/Mexico_by
 s:1159314143	nb	Ajdabiya	Ajdabuya	Natural Earth's own name; the label was wrong
-s:1159314199	nn	Nord-Libanon	Nord guvernement	https://snl.no/Libanon
+s:1159314199	nn	Nord-Libanon	Nord guvernement	https://no.wikipedia.org/wiki/Nord-Libanon
 s:1159314209	nb	Sør-Libanon	Sør guvernement	the name in the land itself; the label was wrong
 s:1159314209	nn	Sør-Libanon	Sør guvernement	the name in the land itself; the label was wrong
 s:1159314401	nb	Bitola	Bitcola	Natural Earth's own name; the label was wrong
