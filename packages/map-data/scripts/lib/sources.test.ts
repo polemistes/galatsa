@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Downloads, type SourceCollection } from "./download.ts";
 import { checkIds, type KnownId, parseIds } from "./ids.ts";
-import { asName, fromCapitals, namesOf } from "./names.ts";
+import { asName, fromCapitals, namesOf, ofProvince } from "./names.ts";
 import type { Feature } from "./natural-earth.ts";
 import { riverIds } from "./rivers.ts";
 
@@ -111,6 +111,31 @@ describe("names", () => {
     expect(asName("Mo i Rana", true)).toBe("Mo i Rana");
     expect(asName("altiplano")).toBe("Altiplano");
     expect(asName("八德區")).toBeUndefined();
+    expect(asName("Byen Puebla")).toBe("Puebla");
+    expect(asName("Elva Lot")).toBe("Lot");
+    expect(asName("Karasu ved Eufrat")).toBe("Karasu");
+    expect(asName("Kategori:Regionen Korçë")).toBeUndefined();
+  });
+
+  it("of provinces are without the word for what kind they are", () => {
+    for (const [label, name] of [
+      ["Lima provins", "Lima"],
+      ["Provinsen Lima", "Lima"],
+      ["Lima-regionen", "Lima"],
+      ["Rogatec Kommune", "Rogatec"],
+      ["London Borough of Bexley", "Bexley"],
+      // A name that is nothing without it.
+      ["Sør provins", "Sør provins"],
+      ["Schlesiske voivodskap", "Schlesiske voivodskap"],
+      ["Den jødiske autonome oblast", "Den jødiske autonome oblast"],
+      ["Østprovinsen", "Østprovinsen"],
+    ])
+      expect(ofProvince(label!, "Lima")).toBe(name);
+    expect(ofProvince("Hallands län", "Halland")).toBe("Halland");
+    const province = feature({ name: "Halland", adm1_code: "SWE-1" });
+    expect(namesOf(province, { nb: "Hallands län", en: "Halland County" }, undefined))
+      // English keeps the word: there the names are made with it.
+      .toMatchObject({ nb: "Halland", en: "Halland County" });
   });
 
   it("come from our own list, then Wikidata, then Natural Earth", () => {

@@ -2048,20 +2048,20 @@
     "sha256": "a9058fd80162f7c9c7643e5541a89d1b808735fa0aa558d0ed17d436e1da1476"
   },
   "languages-10m.gmd": {
-    "bytes": 866697,
-    "sha256": "2dfa01ae3edba81cc37d3416803db26bfc64bf12c1c4547252d91f661304256b"
+    "bytes": 866534,
+    "sha256": "4572c25a958848061c32dc6d23dc7d0d7eb5ac2867a2b75d8fbfa1942440c3a1"
   },
   "languages-50m.gmd": {
     "bytes": 963569,
     "sha256": "e6e8f0ce8b5e14812a24643626ea6325b3aca968fd74e8948fddab991fe8c736"
   },
   "names-10m.gmd": {
-    "bytes": 280443,
-    "sha256": "9e04ff729a304fad8f68f8a2988e8b945283dba98ebc658a3cb563cb19e65f30"
+    "bytes": 281267,
+    "sha256": "2f77a729ac1de88424130feaa549b02e57e981df3139b26fb4c68608deaf5a09"
   },
   "names-50m.gmd": {
-    "bytes": 232877,
-    "sha256": "33ea7236081ffd75673ffc81f9d53f947853c0a6716fc50abcdcbf2f8091df06"
+    "bytes": 221819,
+    "sha256": "dff09bd8ca55903fd9670d0728d04648be6a3096fff46e6f2a79c4cc7e113f33"
   },
   "places-10m.gmd": {
     "bytes": 100304,

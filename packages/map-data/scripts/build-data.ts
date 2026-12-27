@@ -149,6 +149,7 @@ if (isAsked("base")) {
       return labels;
     },
     read,
+    ownNames: () => readFile(join(sources, "own-names.tsv"), "utf8"),
   });
   console.log(notes.map((note) => `  note: ${note}`).join("\n"));
   console.log(`${ids.length} ids`);

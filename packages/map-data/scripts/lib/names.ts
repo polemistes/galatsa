@@ -2,8 +2,8 @@
 
 // The names of everything that has an id: Bokmål, Nynorsk and English, and the other
 // languages Natural Earth has. Bokmål and Nynorsk come from Wikidata, which has them
-// for nearly all countries and large towns, and from our own list (sources/names.json)
-// where Wikidata has none or a wrong one.
+// for nearly all countries and large towns, and from our own list (own-names.ts) where
+// Wikidata has none or a wrong one.
 
 import type { Feature } from "./natural-earth.ts";
 import { text } from "./natural-earth.ts";
@@ -20,12 +20,12 @@ export interface Names {
   readonly others: Readonly<Record<string, string>>;
 }
 
+/** The names we give something ourselves, in the languages where we do. */
 export interface OwnName {
   readonly id: string;
   readonly nb?: string;
   readonly nn?: string;
   readonly en?: string;
-  readonly source: string;
 }
 
 /** The languages Natural Earth has names in, beside English. */
@@ -61,26 +61,49 @@ export const OTHER_LANGUAGES = [
 const LATIN = /^[\p{Script=Latin}\p{Lm}\p{Mark}\p{Number}\p{Punctuation}\p{Symbol}\s]*$/u;
 
 /**
- * A Wikidata label as a name on a map. Some have something after the name to tell two
- * places apart ("Sinop, Tyrkia", "Rusken (innsjø)"); that is not part of the name.
+ * A Wikidata label as a name on a map. Some have something beside the name to tell two
+ * places apart ("Sinop, Tyrkia", "Rusken (innsjø)", "Elva Lot"); that is not part of
+ * the name.
  */
 export function asName(label: string | undefined, whole = false): string | undefined {
-  if (!label || !LATIN.test(label)) return undefined;
+  if (!label || !LATIN.test(label) || label.startsWith("Kategori:")) return undefined;
   let name = label.trim();
   if (!whole) {
     name = name
       .replace(/\s*\([^)]*\)$/u, "")
       .replace(/, [^,]*$/u, "")
-      // In Nynorsk it is often written out: "Brest i Frankrike".
-      .replace(/(?<=\p{Letter}{2}) (?:i|på) \p{Lu}.*$/u, "");
+      // In Nynorsk it is often written out: "Brest i Frankrike", "Byen Puebla".
+      .replace(/(?<=\p{Letter}{2}) (?:i|på|ved) \p{Lu}.*$/u, "")
+      .replace(/^(?:Byen|Elva|Innsjøen|Øya|Øygruppa) (?=\p{Lu})/u, "");
   }
   if (name === "") return undefined;
   return name[0]!.toLocaleUpperCase("nb") + name.slice(1);
 }
 
+/** What kind of province something is, before and after its name. */
+const KIND_BEFORE =
+  /^(?:Delstaten|Departementet|Distriktet|Emiratet|Forbundslandet|Fylket|Guvernementet|Provinsen|Prefekturet|Regionen|Den autonome republikken|Republikken|Periferien|City of|Municipality of|(?:London|Metropolitan|Royal) Borough of) (?=\p{L})/u;
+const KIND_AFTER =
+  /(?:[ -](?:departementet|distriktet|fylket|guvernementet|prefekturet|provinsen|regionen|staten|voivodskapet)| (?:\p{Ll}*kommune|departement|department|distrikt|district|fylke?|comarca|county|grevskapsdistrikt|guvernement|kanton|kraj|len|län|maakond|municipality|novads|oblast|okres|okrug|parish|prefektur|province|provins|region|sone|state|voblast(?:s|ć)|voblasć|voivodskap))$/iu;
+/** What is no name without the word for the kind: "Sør", "Schlesiske", "Den jødiske autonome". */
+const NOT_ALONE =
+  /^(?:(?:Nord|Sør|Øst|Aust|Vest|Sentral)(?:re|lige?|lege)?|(?:De[nti]|De) .*)$|(?:ske|skij|skaja)$/u;
+
+/**
+ * The name of a province without the word for what kind it is: "Lima" of "Lima provins"
+ * and "Provinsen Lima". Labels have it or not as it happened, and on a map all of them
+ * are provinces. `natural` is what Natural Earth calls it.
+ */
+export function ofProvince(name: string, natural: string): string {
+  const alone = name.replace(KIND_BEFORE, "").replace(KIND_AFTER, "");
+  if (alone === "" || NOT_ALONE.test(alone)) return name;
+  // Swedish counties: "Hallands län".
+  return alone === `${natural}s` ? natural : alone;
+}
+
 /** What the label of a district or a municipality has that the town's name has not. */
 const NOT_A_TOWN =
-  /\b(?:district|county|town|subdistrict|sub-district|banner|municipality|township|first nation|prefecture|kommune|distrikt|fylke|kreis|barangay|and the islands)\b/iu;
+  /\b(?:district|county|town|village|borough|campament|subdistrict|sub-district|banner|encampment|governorate|municipality|territory|township|first nation|prefecture|kommune|distrikt|fylke|kreis|barangay|and the islands)\b/iu;
 
 /** Names in capitals ("SOMALI PENINSULA") as names are written. */
 export function fromCapitals(name: string): string {
@@ -104,7 +127,7 @@ export function fromCapitals(name: string): string {
 export function namesOf(
   feature: Feature,
   labels: Labels | undefined,
-  own: Omit<OwnName, "source"> | undefined,
+  own: OwnName | undefined,
   isOther = false,
 ): Names {
   const whole = fromCapitals(text(feature, "name")).replace(/\s+/gu, " ");
@@ -116,9 +139,14 @@ export function namesOf(
     /populated place|capital/i.test(text(feature, "featurecla")) &&
     NOT_A_TOWN.test(label) &&
     !NOT_A_TOWN.test(natural);
+  const isProvince = text(feature, "adm1_code") !== "";
   const label = (language: keyof Labels): string | undefined => {
     const found = labels?.[language];
-    return isDistrict(found) ? undefined : asName(found, natural.includes(","));
+    if (isDistrict(found)) return undefined;
+    const name = asName(found, natural.includes(","));
+    return name !== undefined && isProvince && language !== "en"
+      ? ofProvince(name, natural)
+      : name;
   };
   const given = isOther
     ? ""

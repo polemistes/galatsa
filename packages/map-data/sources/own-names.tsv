@@ -1,0 +1,195 @@
+# Our own names, over those of Wikidata and Natural Earth. One line for a name in one language:
+# what it is, what a map would have said without the line, and where the name is taken from.
+# Where the two names are the same, it was looked up and is as it should be. How the list is
+# used: scripts/lib/own-names.ts. How a name is chosen: docs/adr/0072-the-map-data-package.md.
+# id	language	name	instead of	source
+c:CHN	nb	Kina	Kina	https://snl.no/Kina
+c:CHN	nn	Kina	Folkerepublikken Kina	https://snl.no/Kina
+c:CHN	en	China	People's Republic of China	https://snl.no/Kina
+c:COD	nb	Den demokratiske republikken Kongo	Kongo	https://snl.no/Kongo_-_DR_Kongo,_Kinshasa
+c:COG	nb	Kongo-Brazzaville	Republikken Kongo	https://snl.no/Mynt,_mål_og_vekt_i_Kongo-Brazzaville
+c:CZE	nb	Tsjekkia	Tsjekkia	https://snl.no/Tsjekkia
+c:CZE	en	Czechia	Czech Republic	https://snl.no/Tsjekkia
+c:IMN	nb	Man	Man	https://snl.no/Man
+c:IMN	nn	Man	Man	https://snl.no/Man
+c:IRL	nb	Irland	Irland	https://snl.no/Irland
+c:IRL	en	Ireland	Republic of Ireland	https://snl.no/Irland
+c:VAT	nb	Vatikanstaten	Vatikanstaten	https://snl.no/Vatikanstaten
+g:1159103085	nb	Tatrafjellene	Tatra Mountains	https://snl.no/Tatrafjellene
+g:1159103085	nn	Tatrafjella	Tatrafjellene	https://snl.no/Tatrafjellene
+g:1159103555	nb	Tsjerskijfjellene	Tsjerskijfjella	https://snl.no/Tsjerskijfjellene
+g:1159103631	nb	Grand Erg Oriental	Grand Erg Oriental	https://snl.no/Grand_Erg
+g:1159103869	nb	Bahamas	Bahama Islands	https://snl.no/Bahamas
+g:1159103887	nb	Ahaggar	Ahag	https://snl.no/Ahaggar
+g:1159103887	en	Ahaggar Mountains	Ahag	https://snl.no/Ahaggar
+g:1159103939	nb	Appenninene	Appennini	https://snl.no/Appenninene
+g:1159103939	nn	Appenninane	Appenninene	https://snl.no/Appenninene
+g:1159103939	en	Apennine Mountains	Appennini	https://snl.no/Appenninene
+g:1159104013	nb	Valdéshalvøya	Valdes-halvøya	https://snl.no/Chubut
+g:1159104013	nn	Valdéshalvøya	Valdes-halvøya	https://snl.no/Chubut
+g:1159104031	nb	Shanplatået	Shan Plateau	https://snl.no/Myanmars_geografi
+g:1159104037	nb	Columbiaplatået	Columbia Plateau	https://snl.no/Oregon_-_delstat
+g:1159104049	nb	Det brasilianske høylandet	Brazilian Highlands	https://snl.no/Klima_i_Brasil
+g:1159104049	nn	Det brasilianske høglandet	Det brasilianske høylandet	https://snl.no/Klima_i_Brasil
+g:1159104061	nb	Vestørkenen	Western Desert	https://snl.no/Vestørkenen
+g:1159104119	nb	Tasmania	Tasmania	https://snl.no/Tasmania
+g:1159104179	nb	Siwalik Hills	Siwalik Hills	https://snl.no/Himalaya
+g:1159104203	nb	Den mandsjuriske slette	Northeast China Plain	https://snl.no/Kinas_geografi
+g:1159104203	nn	Den mandsjuriske sletta	Den mandsjuriske slette	https://snl.no/Kinas_geografi
+g:1159104207	nb	Sahel	Sahel	https://snl.no/Sahel
+g:1159104225	nb	Det brasilianske høylandet	Brazilian Highlands	https://snl.no/Klima_i_Brasil
+g:1159104225	nn	Det brasilianske høglandet	Det brasilianske høylandet	https://snl.no/Klima_i_Brasil
+g:1159104243	nb	Betpak-Dala	Betpak-Dala	https://snl.no/Kasakhstans_geografi
+g:1159104371	nb	Vest-Antarktis	Vest-Antarktis	https://snl.no/Antarktis
+g:1730073315	nb	Sahara-Atlas	Saharan Atlas	https://snl.no/Aurès
+g:1730073543	nb	Arnhem Land	Arnhem Land	https://snl.no/Arnhem_Land
+l:1159106873	nb	Lac Mistassini	Lake Mistassini	https://snl.no/Quebec_-_provins
+l:1159106917	nb	Lake Winnebago	Lake Winnebago	https://snl.no/ho-chunk
+l:1159106925	nb	Nettilling Lake	Nettilling Lake	https://snl.no/Baffinøya
+l:1159107195	nb	Yellowstone Lake	Yellowstone Lake	https://snl.no/Yellowstone_National_Park
+l:1159112991	nb	Øvresjøen	Lake Superior	https://snl.no/Øvresjøen
+l:1159113451	nb	Pskovsjøen	Lake Pihkva	https://snl.no/Peipussjøen
+l:1159113545	nb	Enaresjøen	Enare	https://snl.no/enaresamisk
+l:1159113545	nn	Enaresjøen	Enare	https://snl.no/enaresamisk
+l:1159123999	nb	Smallwood Reservoir	Smallwood Reservoir	https://snl.no/Newfoundland_and_Labrador
+l:1159126091	nb	Eyresjøen	Lake Eyre North	https://snl.no/Australias_geografi
+l:1159126147	nb	Lake Torrens	Lake Torrens	https://snl.no/Edward_John_Eyre
+l:1159126465	nb	Lago Enriquillo	Lake Enriquillo	https://snl.no/spisskrokodille
+l:1159126643	nb	Syvasj	Syvash	https://snl.no/Krim
+l:1159126805	nb	Laguna Mar Chiquita	Mar Chiquita	https://snl.no/Córdoba_-_provins_i_Argentina
+m:1159115057	nb	Nord-Atlanteren	Atlanterhavet	https://snl.no/Nord-Atlanteren
+m:1159115057	nn	Nord-Atlanteren	Atlanterhavet	https://snl.no/Nord-Atlanteren
+m:1159115057	en	North Atlantic Ocean	Atlantic Ocean	https://snl.no/Nord-Atlanteren
+m:1159115079	nb	Det nordlige Stillehavet	Stillehavet	https://snl.no/Stillehavet
+m:1159115079	nn	Det nordlege Stillehavet	Stillehavet	https://snl.no/Stillehavet
+m:1159115079	en	North Pacific Ocean	Pacific Ocean	https://snl.no/Stillehavet
+m:1159115099	nb	Det sørlige Stillehavet	Stillehavet	https://snl.no/Tokelau
+m:1159115099	nn	Det sørlege Stillehavet	Stillehavet	https://snl.no/Tokelau
+m:1159115099	en	South Pacific Ocean	Pacific Ocean	https://snl.no/Tokelau
+m:1159115149	nb	Sør-Atlanteren	Atlanterhavet	https://snl.no/Sør-Atlanteren
+m:1159115149	nn	Sør-Atlanteren	Atlanterhavet	https://snl.no/Sør-Atlanteren
+m:1159115149	en	South Atlantic Ocean	Atlantic Ocean	https://snl.no/Sør-Atlanteren
+m:1159115921	nb	Hebridesjøen	Sea of the Hebrides	https://snl.no/Hebridene
+m:1159116967	nb	Cook Inlet	Cook Inlet	https://snl.no/Anchorage
+m:1159117021	nb	Gulf of Maine	Gulf of Maine	https://snl.no/Haaken_H._Gran
+m:1159117077	nb	Golfo San Jorge	San Jorge Gulf	https://snl.no/Comodoro_Rivadavia
+m:1159117615	nb	Cumberlandsundet	Cumberland Sound	https://snl.no/John_Davis
+m:1159117755	nb	Karaporten	Kara Strait	https://snl.no/Edvard_Holm_Johannessen
+m:1159117771	nb	Vilkitskijstredet	Vilkitsky Strait	https://snl.no/Boris_Vilkitskij
+m:1159117771	nn	Vilkitskijsundet	Vilkitskijstredet	https://snl.no/Boris_Vilkitskij
+m:1159118029	nb	Kotzebue Sound	Kotzebue Sound	https://snl.no/Brooks_Range
+m:1159118099	nb	Kane Basin	Kane Basin	https://snl.no/Charles_Francis_Hall
+m:1159118959	nb	Joseph Bonaparte-bukta	Joseph Bonaparte Gulf	https://snl.no/Australias_geografi
+m:1159118975	nb	Martabanbukta	Gulf of Martaban	https://snl.no/Ayeyarwady
+m:1159119293	nb	Long Island Sound	Long Island Sound	https://snl.no/East_River
+m:1159119313	nb	Albemarle Sound	Albemarle Sound	https://snl.no/Nord-Carolina
+m:1159119327	nb	Pamlico Sound	Pamlico Sound	https://snl.no/Hatteras
+m:1159119367	nb	Smithsundet	Smith Sound	https://snl.no/ekspedisjoner_i_Arktis
+m:1159119491	nb	Stettiner Haff	Szczecin Lagoon	https://snl.no/haff
+m:1159119831	nb	Hall Basin	Hall Basin	https://snl.no/Charles_Francis_Hall
+m:1159120253	nb	Mindanaosjøen	Bohol Sea	https://snl.no/Mindanao
+m:1159120289	nb	Surigaostredet	Surigao Strait	https://snl.no/slaglinje
+m:1159120289	nn	Surigaosundet	Surigaostredet	https://snl.no/slaglinje
+p:1159119287	nb	Mikkeli	S:t Michel	https://snl.no/Mikkeli
+p:1159119287	nn	Mikkeli	S:t Michel	https://snl.no/Mikkeli
+p:1159134277	nb	Ras al-Khaimah	Shah	https://snl.no/Ras_al-Khaimah
+p:1159134277	nn	Ras al-Khaimah	Shah	https://snl.no/Ras_al-Khaimah
+p:1159142885	nb	Bilaspur	Chhattisgarh	Natural Earth; Wikidata had the name of the state
+p:1159150741	nb	Nizjnejansk	Nizhneyansk	Nizhneyansk written after the Norwegian rules for Russian: https://snl.no/kyrillisk_-_alfabet
+p:1159150787	nb	Grootfontein	Grootfontein	https://snl.no/Hoba-meteoritten
+p:1159151051	nb	Fort Good Hope	Fort Good Hope	No Norwegian source found; the name is English
+p:1159151087	nb	Puerto Deseado	Puerto Deseado	No Norwegian source found; the name is Spanish
+r:1	nb	Yangtze	Yangtze	https://snl.no/Chang_Jiang
+r:105	nb	Rhinen	Rhein	https://snl.no/Rhinen
+r:105	en	Rhine	Rhein	https://snl.no/Rhinen
+r:113	nb	Jenisej	Yenisey	https://snl.no/Jenisej_-_elv_i_Sibir
+r:113	en	Yenisei	Yenisey	https://snl.no/Jenisej_-_elv_i_Sibir
+r:116	nb	Dnepr	Dnieper	https://snl.no/Dnepr
+r:120	nb	Tigris	Dicle	https://snl.no/Tigris
+r:120	en	Tigris	Dicle	https://snl.no/Tigris
+r:121	nb	Dnepr	Dnepre	https://snl.no/Dnepr
+r:121	en	Dnieper	Dnepre	https://snl.no/Dnepr
+r:122	nb	Petsjora	Pechora	https://snl.no/Petsjora
+r:129	nb	Seinen	Seine	https://snl.no/Seinen_-_elv
+r:132	nb	Senegal	Sénégal	https://snl.no/Senegal_-_elv
+r:132	en	Senegal	Sénégal	https://snl.no/Senegal_-_elv
+r:134	nb	Salween	Salween	https://snl.no/Salween
+r:136	nb	Nord-Dvina	Severnaya Dvina	https://snl.no/Dvina_-_Nord-Dvina
+r:136	en	Northern Dvina	Severnaya Dvina	https://snl.no/Dvina_-_Nord-Dvina
+r:140	nb	Rhinen	Rhein	https://snl.no/Rhinen
+r:140	en	Rhine	Rhein	https://snl.no/Rhinen
+r:15	nb	Jinsha	Yangtze	https://snl.no/Chang_Jiang
+r:15	en	Jinsha	Yangtze	https://snl.no/Chang_Jiang
+r:150	nb	Rhinen	Rhine	https://snl.no/Rhinen
+r:165	nb	Tajo	Tajo	https://snl.no/Tajo
+r:165	en	Tagus	Tajo	https://snl.no/Tajo
+r:166	nb	Wisła	Vistula	https://snl.no/Wisła
+r:17	nb	Den hvite Nilen	White Nile	https://snl.no/Den_hvite_Nilen
+r:17	nn	Den kvite Nilen	Den hvite Nilen	https://snl.no/Den_hvite_Nilen
+r:170	nb	Syr-Darja	Syr Darya	https://snl.no/Syr-Darja
+r:18	nb	Yangtze	Yangtze	https://snl.no/Chang_Jiang
+r:181	nb	Nedre Tunguska	Nizhnyaya Tunguska	https://snl.no/Tunguska
+r:182	nb	Daugava	Zapadnaya Dvina	https://snl.no/Daugava
+r:182	en	Daugava	Zapadnaya Dvina	https://snl.no/Daugava
+r:198	nb	Tajo	Tagus	https://snl.no/Tajo
+r:199	nb	Amu-Darja	Amu Darya	https://snl.no/Amu-Darja
+r:209	nb	Suezkanalen	Suez Canal	https://snl.no/Suezkanalen
+r:227	nb	Panamakanalen	Panama Canal	https://snl.no/Panamakanalen
+r:231	nb	Dnestr	Dniester	https://snl.no/Dnestr
+r:25	nb	Donau	Danube	https://snl.no/Donau
+r:255	nb	Rhône	Rhne	https://snl.no/Rhône_-_elv
+r:255	en	Rhône	Rhne	https://snl.no/Rhône_-_elv
+r:256	nb	Vuoksa	Vuoksi	https://snl.no/Vuoksa
+r:256	en	Vuoksa	Vuoksi	https://snl.no/Vuoksa
+r:269	nb	Viljuj	Vilyuy	https://snl.no/Viljuj
+r:29	nb	Irtysj	Ertis	https://snl.no/Irtysj
+r:29	en	Irtysh	Ertis	https://snl.no/Irtysj
+r:30	nb	Irtysj	Irtysh	https://snl.no/Irtysj
+r:302	nb	Themsen	Thames	https://snl.no/Themsen
+r:304	nb	Duero	Duero	https://snl.no/Duero
+r:304	en	Douro	Duero	https://snl.no/Duero
+r:306	nb	Den røde elv	Red	https://snl.no/Vietnams_historie
+r:306	nn	Den raude elva	Den røde elv	https://snl.no/Vietnams_historie
+r:306	en	Red River	Red	https://snl.no/Vietnams_historie
+r:316	nb	Anadyr	Anadyr’	https://snl.no/Beringhavet
+r:316	en	Anadyr	Anadyr’	https://snl.no/Beringhavet
+r:317	nb	Olenjok	Olenëk	https://snl.no/Olenjok
+r:317	en	Olenyok	Olenëk	https://snl.no/Olenjok
+r:319	nb	Kamtsjatka	Kamchatka	https://snl.no/Kamtsjatka
+r:337	nb	Glomma	Glma	https://snl.no/Glomma
+r:337	en	Glomma	Glma	https://snl.no/Glomma
+r:359	nb	Göta älv	Gta lv	https://snl.no/Göta_älv
+r:359	en	Göta älv	Gta lv	https://snl.no/Göta_älv
+r:361	nb	Kumo älv	Kokemenjoki	https://snl.no/Kumo_älv
+r:361	en	Kokemäenjoki	Kokemenjoki	https://snl.no/Kumo_älv
+r:363	nb	Tisza	Tisa	https://snl.no/Tisza
+r:363	en	Tisza	Tisa	https://snl.no/Tisza
+r:38	nb	Donau	Danube	https://snl.no/Donau
+r:4	nb	Nilen	Nile	https://snl.no/Nilen
+r:41	nb	Kongo	Congo	https://snl.no/Kongo
+r:43	nb	Kongo	Congo	https://snl.no/Kongo
+r:44	nb	Irtysj	Irtysh	https://snl.no/Irtysj
+r:443	nb	Tiberen	Tiber	https://snl.no/Romas_arkitekturhistorie
+r:45	nb	Kongo	Congo	https://snl.no/Kongo
+r:534	nb	Mosel	Mosel	https://snl.no/Mosel
+r:534	en	Moselle	Mosel	https://snl.no/Mosel
+r:553	nb	Ussuri	Ussuri	https://snl.no/Ussuri
+r:576	nb	Torneelva	Tornelven	https://snl.no/meänkieli
+r:576	en	Torne	Tornelven	https://snl.no/meänkieli
+r:611	nb	Ussuri	Wusuli	https://snl.no/Ussuri
+r:611	en	Ussuri	Wusuli	https://snl.no/Ussuri
+r:612	nb	Njemen	Nemunas	https://snl.no/Eliza_Orzeszkowa
+r:62	nb	Eufrat	Euphrates	https://snl.no/Eufrat
+r:65	nb	Eufrat	Firat	https://snl.no/Eufrat
+r:65	en	Euphrates	Firat	https://snl.no/Eufrat
+r:66	nb	Huang He	Huang	https://snl.no/Huang_He
+r:66	en	Yellow River	Huang	https://snl.no/Huang_He
+r:69	nb	Eufrat	Al Furat	https://snl.no/Eufrat
+r:69	en	Euphrates	Al Furat	https://snl.no/Eufrat
+r:73	nb	Den blå Nilen	Blue Nile	https://snl.no/Den_blå_Nilen
+r:94	nb	Shatt al-Arab	Shatt al Arab	https://snl.no/Shatt_al-Arab
+r:98	nb	Oranje	Orange	https://snl.no/Oranje_-_elv
+s:1159309615	nb	Kyiv oblast	Kiev	The city as in https://snl.no/Kyiv, with the word for a region as in Wikidata for the others in Ukraine
+s:1159309615	en	Kyiv Oblast	Kiev	The city as in https://snl.no/Kyiv, with the word for a region as in Wikidata for the others in Ukraine
+s:1159315871	nb	Kyiv	Kiev City	https://snl.no/Kyiv
+s:1159315871	en	Kyiv	Kiev City	https://snl.no/Kyiv
