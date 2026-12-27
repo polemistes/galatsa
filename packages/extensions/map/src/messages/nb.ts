@@ -25,7 +25,7 @@ export default {
   "heights.open": "Finere høyder",
   "heights.step": "bytte av høyder",
   "heights.offer":
-    "Fjellene på dette kartet kan bli skarpere. Galatsa laster ned høydene fra {name} ({host}), omtrent {size} MB.",
+    "Fjellene på dette kartet kan bli skarpere. Galatsa laster ned høydene fra {name} ({host}), omtrent {size} MB.",
   "heights.sees":
     "{name} får se hvilket område kartet viser, og nettadressen til maskina (IP-adressen). Ingenting blir hentet før du trykker på «Hent».",
   "heights.privacy": "Hva {name} tar vare på",
@@ -41,7 +41,7 @@ export default {
   "heights.off":
     "Kartet viser verken skyggerelieff eller høydefarger. Slå på ett av dem i lista over lag, så kan du hente finere høyder.",
   "heights.wide":
-    "Dette kartet viser så mye av jorda at finere høyder ikke ville synes. De gjør fjellene skarpere på kart som viser mindre enn omtrent {kilometres, number} km.",
+    "Dette kartet viser så mye av jorda at finere høyder ikke ville synes. De gjør fjellene skarpere på kart som viser mindre enn omtrent {kilometres, number} km.",
   "heights.none": "{name} har ikke høyder så nær polene.",
   "heights.gone":
     "Det er ikke hentet finere høyder for alt kartet viser nå, så fjellene er tegnet grovere.",

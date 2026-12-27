@@ -30,7 +30,7 @@ export default {
   "heights.open": "Finer heights",
   "heights.step": "change of heights",
   "heights.offer":
-    "The mountains on this map can be sharper. Galatsa downloads the heights from {name} ({host}), about {size} MB.",
+    "The mountains on this map can be sharper. Galatsa downloads the heights from {name} ({host}), about {size} MB.",
   "heights.sees":
     "{name} gets to see which area the map shows, and the network address of this machine (IP address). Nothing is fetched before you press “Get”.",
   "heights.privacy": "What {name} keeps",
@@ -46,7 +46,7 @@ export default {
   "heights.off":
     "The map shows neither shaded relief nor height colours. Turn one of them on in the list of layers to get finer heights.",
   "heights.wide":
-    "This map shows so much of the globe that finer heights would not be seen. They make the mountains sharper on maps that show less than about {kilometres, number} km.",
+    "This map shows so much of the globe that finer heights would not be seen. They make the mountains sharper on maps that show less than about {kilometres, number} km.",
   "heights.none": "{name} has no heights this close to the poles.",
   "heights.gone":
     "Finer heights have not been fetched for all that the map shows now, so the mountains are drawn from coarser ones.",
