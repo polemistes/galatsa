@@ -33,6 +33,7 @@ import {
   showsTerrain,
   equipForTests,
   layerValue,
+  noteAbout,
   namesPanelState,
   pageKit,
   panelState,
@@ -40,6 +41,7 @@ import {
   type FoundPlace,
   type TestMaker,
 } from "@galatsa/extension-map/testing";
+import type { MapCut } from "@galatsa/extension-map/view";
 import { DATA_SET } from "@galatsa/map-data";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
@@ -841,6 +843,36 @@ describe("how a map looks", () => {
     expect(state().model.theme).toBe("dark");
   });
 
+  it("says of the notes on the map what is to be known: a source that asks for more, and no even scale", async () => {
+    const { editor, frame } = await ready();
+    editor.services.selection.set([frame]);
+    const state = panelState(editor.host.commands.context(editor.environment()))!;
+    const source = { name: "S", license: "L", credit: "© S" };
+    const asking: MapCut = {
+      ...state.cut!,
+      sources: [{ ...source, required: true as const }],
+    };
+    const withCredit = (on: boolean | undefined) => ({
+      ...state.model,
+      layers: { credit: on === undefined ? {} : { on } },
+    });
+    const about = (on: boolean | undefined, cut: MapCut) =>
+      noteAbout({ model: withCredit(on), cut }, "credit");
+    const isOn = (on: boolean | undefined, cut: MapCut) =>
+      layerValue({ models: [withCredit(on)], cuts: [cut] }, "credit", "on").value;
+    expect([isOn(undefined, state.cut!), isOn(undefined, asking)]).toEqual([false, true]);
+    expect([isOn(false, asking), isOn(true, state.cut!)]).toEqual([false, true]);
+    expect(about(undefined, asking)).toBeNull();
+    expect(about(false, state.cut!)).toBeNull();
+    expect(about(false, asking)).toMatchObject({ values: { credit: "© S" } });
+    const scaled = { ...state.model, layers: { scale: { on: true } } };
+    const uneven = { ...state.cut!, kilometres: [1000, 2000] as const };
+    expect(noteAbout({ model: scaled, cut: state.cut }, "scale")).toBeNull();
+    expect(noteAbout({ model: scaled, cut: uneven }, "scale")).not.toBeNull();
+    expect(noteAbout({ model: state.model, cut: uneven }, "scale")).toBeNull();
+    expect(noteAbout({ model: scaled, cut: null }, "scale")).toBeNull();
+  });
+
   it("is changed for all the maps that are selected", async () => {
     const { editor, frame, map } = await ready();
     const other = insert(editor);
@@ -1343,6 +1375,8 @@ describe("the terrain of a map", () => {
     check(editor, stored, "inserted");
     const { relief, view } = stored(editor, map);
     expect(relief).not.toBeNull();
+    // It says where the heights come from, to be written on the map (docs/adr/0087).
+    expect(relief!.sources).toMatchObject([{ name: "Hills", credit: "Made up" }]);
     expect(stored(editor, map).heights).toBeNull();
     const steps = editor.undo.undoStack.length;
 

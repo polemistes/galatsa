@@ -83,8 +83,10 @@ describe("CutMaker", () => {
     const relief = await maker.relief(request);
     // Two pixels to each height: 319 km.
     expect(relief).toMatchObject({ width: 344, height: 172, coarser: false });
+    expect(relief.sources).toHaveLength(1);
     expect(relief.bytes.length).toBeGreaterThan(1000);
-    const { bytes, coarser } = await maker.bands(request);
+    const { bytes, coarser, sources } = await maker.bands(request);
+    expect(sources).toEqual(relief.sources);
     expect((await readCut(bytes))!.layers.get("heights")!.length).toBeGreaterThan(0);
     expect(coarser).toBe(false);
 

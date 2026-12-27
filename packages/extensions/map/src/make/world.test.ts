@@ -97,6 +97,14 @@ describe("cuts of the real map data", () => {
       "places",
     ])
       expect(items(cut, layer).length, layer).toBeGreaterThan(0);
+    // The highways here are roads like others in the source, but shown on maps of a continent.
+    const roads = items(cut, "roads");
+    const kinds = new Set(roads.map((item) => item.class));
+    expect([...kinds].sort()).toEqual(["major-road", "road", "secondary-road"]);
+    for (const road of roads) if (road.rank <= 5) expect(road.class).not.toBe("road");
+    expect(
+      roads.filter((item) => item.class === "secondary-road").length,
+    ).toBeGreaterThan(30);
     expect(items(cut, "provinces").length).toBeGreaterThan(20);
     expect(nameOf(cut, "c:GEO", "en")).toBe("Georgia");
     // Seas are places for a name, not shapes.
