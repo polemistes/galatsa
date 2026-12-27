@@ -22,14 +22,25 @@ interface TagReader {
   close(name: string, text: string): void;
 }
 
-/** What comes after "<" in a tag; no "<" can stand in one, so no unclosed quote is read far. */
-const TAG = /(\/?)([^\s<>/"'=]+)((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>/y;
+/**
+ * What comes after "<" in a tag. No "<" can stand in one, so nothing that is not closed
+ * is read far; and a name ends where it ends, so a long one is not tried in every length.
+ */
+const TAG = /(\/?)([^\s<>/"'=]+)(?=[\s/>])((?:[^<>"']|"[^"<]*"|'[^'<]*')*)>/y;
+/** A name, a sign between it and its value, or a value. */
+const WORD = /([^\s<>/"'=]+)|=|"([^"]*)"|'([^']*)'/g;
 
 function attributeOf(attributes: string, wanted: string): string | undefined {
-  for (const [, key, double, single] of attributes.matchAll(
-    /([^\s<>/"'=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g,
-  ))
-    if (key === wanted) return decodeEntities(double ?? single ?? "");
+  let name: string | undefined;
+  let hasSign = false;
+  for (const [word, plain, double, single] of attributes.matchAll(WORD)) {
+    if (word === "=") hasSign = true;
+    else if (plain !== undefined) [name, hasSign] = [plain, false];
+    else {
+      if (hasSign && name === wanted) return decodeEntities(double ?? single ?? "");
+      name = undefined;
+    }
+  }
   return undefined;
 }
 
@@ -66,9 +77,8 @@ function readTags(
     } else if (text.startsWith("<?", start)) at = past("?>");
     // A document type, with what it declares.
     else if (text.startsWith("<!", start)) {
-      const inside = text.indexOf("[", start);
-      const end = text.indexOf(">", start);
-      at = past(inside >= 0 && inside < end ? "]>" : ">");
+      const end = past(">");
+      at = text.slice(start, end).includes("[") ? past("]>") : end;
     } else {
       TAG.lastIndex = start + 1;
       const tag = TAG.exec(text);
@@ -136,12 +146,19 @@ export function readXmlMap(text: string, progress: (fraction: number) => void): 
   /** The places of a text: "longitude,latitude,height" with spaces between them. */
   const places = (written: string): number[] => {
     const out: number[] = [];
-    for (const [, x, y] of written.matchAll(
-      /([-+.\deE]+)\s*,\s*([-+.\deE]+)(?:\s*,\s*[-+.\deE]+)?/g,
-    )) {
-      const at = [numberOf(x), numberOf(y)];
-      if (at.every(Number.isFinite)) out.push(...at);
+    let place: number[] = [];
+    let isMore = false;
+    const end = (): void => {
+      const [x = NaN, y = NaN] = place;
+      if (Number.isFinite(x) && Number.isFinite(y)) out.push(x, y);
+      place = [];
+    };
+    for (const [word] of written.matchAll(/,|[^\s,]+/g)) {
+      if (word !== "," && !isMore) end();
+      if (word !== ",") place.push(numberOf(word));
+      isMore = word === ",";
     }
+    end();
     return out;
   };
   const isWhole = readTags(

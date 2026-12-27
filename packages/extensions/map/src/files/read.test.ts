@@ -209,7 +209,7 @@ describe("a map file", () => {
         <innerBoundaryIs><LinearRing><coordinates>${at(HOLE)}</coordinates></LinearRing></innerBoundaryIs>
         <outerBoundaryIs><LinearRing><coordinates> ${at(SQUARE)} </coordinates></LinearRing></outerBoundaryIs>
       </Polygon><Point><coordinates>5.32,60.39</coordinates></Point></MultiGeometry></Placemark>
-    <Placemark><name>Road</name><LineString><coordinates>1,2 3,4</coordinates></LineString></Placemark>
+    <Placemark><name>Road</name><LineString><coordinates>1, 2 ,9 3 ,4</coordinates></LineString></Placemark>
     <NetworkLink><Link><href>https://example.com/more.kml</href></Link></NetworkLink>
     </Folder></Document></kml>`;
 
@@ -522,6 +522,14 @@ describe("a file that is no good", () => {
       `<!--${"<!--".repeat(long / 4)}`,
       `<a>${"<![CDATA[".repeat(long / 9)}`,
       `<gpx>${"</b>".repeat(long / 4)}`,
+      `<${"a".repeat(long)}<`,
+      `<${"a".repeat(long)}`,
+      `<gpx><wpt ${"a".repeat(long)}></wpt></gpx>`,
+      `<gpx><wpt ${"a ".repeat(long / 2)}></wpt></gpx>`,
+      `<gpx>${"<!>".repeat(long / 3)}</gpx>`,
+      `<gpx>${"<?>".repeat(long / 3)}</gpx>`,
+      `<kml><Placemark><coordinates>${"1".repeat(long)}</coordinates></Placemark></kml>`,
+      `<kml><Placemark><coordinates>1${" ".repeat(long)}</coordinates></Placemark></kml>`,
       `<gpx>${"<".repeat(long)}`,
       `<gpx>&${"&a".repeat(long / 2)};</gpx>`,
       `<kml><Placemark><coordinates>${"1,".repeat(long / 2)}</coordinates></Placemark></kml>`,

@@ -1079,8 +1079,8 @@ export const isAreaData = (data: ElementData): boolean => isArea(parts.table, da
  * A new area of closed runs in a container, given to `insertElement`
  * (docs/adr/0084): under what else lies there, with the look areas have on what is
  * under it. Null where it cannot be drawn. For many at the same time, `given` says how
- * each looks (`areaPlace`), and they are put in together at `areaIndex`: each of them would else be compared with
- * all the others.
+ * each looks (`areaPlace`), and they are put in together at `areaIndex`: each of them
+ * would else be compared with all the others.
  */
 export const areaOf = (
   ctx: Pick<CommandContext, "doc" | "extensions">,
