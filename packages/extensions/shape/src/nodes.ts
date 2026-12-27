@@ -100,27 +100,31 @@ export function readNodes(value: unknown): PathNodes | undefined {
     if (role !== undefined && !(typeof role === "string" && ROLE_PATTERN.test(role)))
       return undefined;
     const read: NodePoint[] = [];
-    for (const point of points) {
-      if (!isRecord(point)) return undefined;
-      const at = readXY(point);
-      if (at === undefined) return undefined;
-      const rawIn = own(point, "in");
-      const rawOut = own(point, "out");
-      const handleIn = rawIn === undefined ? undefined : readXY(rawIn);
-      const handleOut = rawOut === undefined ? undefined : readXY(rawOut);
-      if (
-        (rawIn !== undefined && handleIn === undefined) ||
-        (rawOut !== undefined && handleOut === undefined)
-      )
-        return undefined;
-      if (count < MAX_POINTS)
-        read.push({
-          ...at,
-          ...(handleIn !== undefined ? { in: handleIn } : {}),
-          ...(handleOut !== undefined ? { out: handleOut } : {}),
-        });
-      count += 1;
-    }
+    if (isFlat(points)) {
+      for (let i = 0; i < points.length; i += 2, count += 1)
+        if (count < MAX_POINTS) read.push({ x: points[i]!, y: points[i + 1]! });
+    } else
+      for (const point of points) {
+        if (!isRecord(point)) return undefined;
+        const at = readXY(point);
+        if (at === undefined) return undefined;
+        const rawIn = own(point, "in");
+        const rawOut = own(point, "out");
+        const handleIn = rawIn === undefined ? undefined : readXY(rawIn);
+        const handleOut = rawOut === undefined ? undefined : readXY(rawOut);
+        if (
+          (rawIn !== undefined && handleIn === undefined) ||
+          (rawOut !== undefined && handleOut === undefined)
+        )
+          return undefined;
+        if (count < MAX_POINTS)
+          read.push({
+            ...at,
+            ...(handleIn !== undefined ? { in: handleIn } : {}),
+            ...(handleOut !== undefined ? { out: handleOut } : {}),
+          });
+        count += 1;
+      }
     runs.push({
       closed,
       points: read,
@@ -129,6 +133,13 @@ export function readNodes(value: unknown): PathNodes | undefined {
   }
   return runs;
 }
+
+/**
+ * True for points without handles as one list of numbers, x and y in turn: how a long
+ * run is stored (docs/adr/0084).
+ */
+const isFlat = (points: readonly unknown[]): points is number[] =>
+  points.length > 0 && points.length % 2 === 0 && points.every(finite);
 
 const fits = (v: number): boolean => Math.abs(v) <= MAX_FRACTION;
 const xyFits = (p: NodeXY | undefined): boolean =>
@@ -151,6 +162,10 @@ export function allowsNodes(value: unknown): boolean {
     if (typeof own(run, "closed") !== "boolean") return false;
     const points = own(run, "points");
     if (!Array.isArray(points)) return false;
+    if (isFlat(points)) {
+      count += points.length / 2;
+      continue;
+    }
     for (const point of points) {
       if (!isRecord(point)) return false;
       for (const key of Object.keys(point))
@@ -174,17 +189,24 @@ export function allowsNodes(value: unknown): boolean {
   );
 }
 
+/** A run with more points than this, none with a handle, is written as a list of numbers. */
+export const LONG_RUN = 64;
+
 /** Nodes as they are written: only the keys there are, in a fixed order. */
 export function nodesJson(nodes: PathNodes) {
   const xy = (p: NodeXY) => ({ x: p.x, y: p.y });
+  const isLong = (run: SubPath): boolean =>
+    run.points.length > LONG_RUN && !hasHandles(run);
   return nodes.map((run) => ({
     closed: run.closed,
-    points: run.points.map((p) => ({
-      x: p.x,
-      y: p.y,
-      ...(p.in !== undefined ? { in: xy(p.in) } : {}),
-      ...(p.out !== undefined ? { out: xy(p.out) } : {}),
-    })),
+    points: isLong(run)
+      ? run.points.flatMap(({ x, y }) => [x, y])
+      : run.points.map((p) => ({
+          x: p.x,
+          y: p.y,
+          ...(p.in !== undefined ? { in: xy(p.in) } : {}),
+          ...(p.out !== undefined ? { out: xy(p.out) } : {}),
+        })),
     ...(run.role === "mark" ? { role: "mark" } : {}),
   }));
 }
@@ -217,10 +239,15 @@ export function traceRun(
   path: Pick<Path, "moveTo" | "lineTo" | "bezierCurveTo" | "closePath">,
   run: SubPath,
   map: (p: NodeXY) => NodeXY = (p) => p,
+  least = 0,
 ): void {
   const points = run.points;
   const n = points.length;
   if (n === 0) return;
+  if (least > 0 && n > LONG_RUN && !hasHandles(run)) {
+    traceLong(path, run, map, least);
+    return;
+  }
   const first = map(points[0]!);
   path.moveTo(first.x, first.y);
   const segment = (a: NodePoint, b: NodePoint): void => {
@@ -240,18 +267,44 @@ export function traceRun(
   }
 }
 
-/** Draws nodes (fractions of the box) in a box of `w` by `h`. */
+const hasHandles = ({ points }: SubPath): boolean =>
+  points.some((p) => p.in !== undefined || p.out !== undefined);
+
+/** Draws a long run without the points that lie within `least` of the one drawn before. */
+function traceLong(
+  path: Pick<Path, "moveTo" | "lineTo" | "closePath">,
+  { points, closed }: SubPath,
+  map: (p: NodeXY) => NodeXY,
+  least: number,
+): void {
+  let last = map(points[0]!);
+  path.moveTo(last.x, last.y);
+  for (let i = 1; i < points.length; i += 1) {
+    const at = map(points[i]!);
+    const isEnd = !closed && i === points.length - 1;
+    if (!isEnd && Math.hypot(at.x - last.x, at.y - last.y) < least) continue;
+    path.lineTo(at.x, at.y);
+    last = at;
+  }
+  if (closed) path.closePath();
+}
+
+/**
+ * Draws nodes (fractions of the box) in a box of `w` by `h`; long runs without the
+ * points that lie nearer each other than `least`.
+ */
 export function traceNodes(
   out: NodeTargets,
   nodes: PathNodes,
   w: number,
   h: number,
+  least = 0,
 ): void {
   const map = (p: NodeXY): NodeXY => ({ x: p.x * w, y: p.y * h });
   for (const run of nodes) {
     if (run.points.length === 0) continue;
     const path = run.role === "mark" ? out.marks : run.closed ? out.body : out.lines;
-    traceRun(path, run, map);
+    traceRun(path, run, map, least);
   }
 }
 

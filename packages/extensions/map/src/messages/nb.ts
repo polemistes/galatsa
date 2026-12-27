@@ -48,6 +48,7 @@ export default {
   "areas.countries": "Land",
   "areas.disputed": "Omstridte områder",
   "areas.provinces": "Provinser",
+  "areas.lakes": "Innsjøer",
   "areas.hint": "Eller klikk på det i kartet. Hold Shift for å velge flere.",
   "areas.hint.tool":
     "Klikk på land og områder i kartet, eller dra over dem. Escape når du er ferdig.",
@@ -193,6 +194,23 @@ export default {
   fasten: "Fest til kartet",
   "fasten.description": "Følger stedet på jorda når kartet viser noe annet",
   "fasten.step": "festing til kartet",
+
+  // Areas of the user's own.
+  "territory.make": "Lag område av det valgte",
+  "territory.make.of": "Lag område av {names}",
+  "territory.make.description":
+    "Det du har valgt på kartet, blir ett område som du kan fargelegge, flytte og vise for seg",
+  "territory.step": "nytt område",
+  "territory.draw": "Tegn område",
+  "territory.draw.description":
+    "Klikk for hvert hjørne. Klikk på det første punktet eller trykk Enter når du er ferdig.",
+  "territory.none": "Kartdataene har ikke omrisset av det du valgte.",
+  "territory.failed": "Området kunne ikke lages, for kartdataene kunne ikke leses.",
+  "territory.simpler":
+    "Omrisset har litt færre detaljer enn kartet, for en form kan ha høyst 10 000 punkter.",
+  "territory.offline":
+    "Området ble laget av de grove kartdataene, for du er uten nett. Lag det på nytt når du er på nett igjen.",
+  "territory.coarser": "Området ble laget av de grove kartdataene. {why}",
 
   // The names on the map.
   names: "Navn",

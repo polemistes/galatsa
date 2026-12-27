@@ -26,7 +26,10 @@ import {
   type EditExtension,
   type PanelContent,
 } from "@galatsa/extension-api/editing";
+import { SHAPE_EXTENSION } from "@galatsa/extension-shape/view";
 import { TEXT_EXTENSION } from "@galatsa/extension-text/view";
+import { areaLook } from "./area-look.ts";
+import { areaCommands, drawAreaTool } from "./areas-make.ts";
 import { areasTool } from "./areas-tool.ts";
 import {
   MAP_COMMANDS,
@@ -59,6 +62,7 @@ import { ensureDraft } from "./workshop.ts";
 export * from "./view.ts";
 export {
   AREAS_TOOL,
+  DRAW_AREA_TOOL,
   MAP_COMMANDS,
   NEW_MAP_TOOL,
   PLACE_TOOL,
@@ -76,6 +80,7 @@ export type {
   SetRecognitionArgs,
   SetThemeArgs,
 } from "./style.ts";
+export type { InsertAreaArgs } from "./areas-make.ts";
 export { cutLanguages } from "./derive.ts";
 export { mapDataIsInstalled } from "./coarser.ts";
 export { viewFilling } from "./fit.ts";
@@ -107,6 +112,7 @@ export const mapEditing = defineElementEditing(mapView, {
     },
   },
   picking: mapPicking,
+  areaLook,
 });
 
 /**
@@ -150,8 +156,8 @@ const svelte = (view: unknown): PanelContent =>
 
 export const mapExtension: EditExtension = defineEditExtension({
   view: mapViewExtension,
-  // Bold and italic are the text extension's words.
-  dependencies: [{ id: TEXT_EXTENSION }],
+  // Bold and italic are the text extension's words, and an area on a map is a shape.
+  dependencies: [{ id: TEXT_EXTENSION }, { id: SHAPE_EXTENSION }],
   contributes: {
     elementTypes: [mapEditing, placeEditing],
     commands: [
@@ -161,9 +167,10 @@ export const mapExtension: EditExtension = defineEditExtension({
       ...updateCommands,
       ...placeCommands,
       ...pinCommands,
+      ...areaCommands,
     ],
     afterCommands: [keepFilled, keepPinned, dropHiddenTerrain, writePins],
-    tools: [newMapTool, placeTool, viewTool, areasTool],
+    tools: [newMapTool, placeTool, viewTool, areasTool, drawAreaTool],
     panels: [
       {
         name: "map",
@@ -196,6 +203,8 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.setLanguage,
           MAP_COMMANDS.updateData,
           MAP_COMMANDS.ownPlaces,
+          MAP_COMMANDS.makeArea,
+          MAP_COMMANDS.drawArea,
         ],
       },
       {

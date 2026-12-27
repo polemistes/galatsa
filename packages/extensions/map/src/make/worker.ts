@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The worker that makes cuts, reliefs and height bands and finds places, so that
-// the page goes on while the world is projected and its names are searched. client.ts starts it with
-// the first map. It keeps the data files it has read, so the next map is made
+// The worker that makes cuts, reliefs, height bands and areas and finds places, so
+// that the page goes on while the world is projected and its names are searched.
+// client.ts starts it with the first map. It keeps the data files it has read, so the next map is made
 // from memory; that is why it is told to stop what nobody waits for, and not
 // ended.
 
+import { makeArea, type AreaRequest, type MadeArea } from "./area.ts";
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
 import { makeRelief, type MadeRelief, type TerrainRequest } from "./relief.ts";
@@ -19,6 +20,7 @@ export type WorkerRequest =
   | { readonly id: number; readonly relief: TerrainRequest }
   | { readonly id: number; readonly bands: TerrainRequest }
   | { readonly id: number; readonly search: SearchRequest }
+  | { readonly id: number; readonly area: AreaRequest }
   | { readonly id: number; readonly stop: true };
 export type WorkerAnswer =
   | {
@@ -37,6 +39,12 @@ export type WorkerAnswer =
       readonly id: number;
       readonly found: readonly FoundPlace[];
       /** Only the larger places were looked among: the names of the rest were not to be had. */
+      readonly coarser: MissingData | false;
+    }
+  | {
+      readonly id: number;
+      /** Null: the map data has none of what was asked for. */
+      readonly area: MadeArea | null;
       readonly coarser: MissingData | false;
     }
   | { readonly id: number; readonly error: string };
@@ -121,6 +129,11 @@ async function search(id: number, request: SearchRequest): Promise<void> {
   scope.postMessage({ id, found: findPlaces(files, request), coarser }, []);
 }
 
+async function area(id: number, request: AreaRequest): Promise<void> {
+  const made = await makeArea(request, source);
+  scope.postMessage({ id, area: made, coarser: made?.coarser ?? false }, []);
+}
+
 scope.onmessage = ({ data }) => {
   if ("stop" in data) {
     running.get(data.id)?.abort();
@@ -134,6 +147,8 @@ scope.onmessage = ({ data }) => {
         ? relief(id, data.relief)
         : "bands" in data
           ? bands(id, data.bands)
-          : search(id, data.search);
+          : "area" in data
+            ? area(id, data.area)
+            : search(id, data.search);
   work.catch((error: unknown) => scope.postMessage({ id, error: String(error) }, []));
 };

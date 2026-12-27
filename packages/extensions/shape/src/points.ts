@@ -19,6 +19,10 @@ import { NODES_KEY } from "./kinds/path.ts";
 import type { KindTable, ShapeModel } from "./model.ts";
 import { nodesToLocal, type PathNodes } from "./nodes.ts";
 
+/** Whether points are an area and nothing else: every run is closed, and none is a mark. */
+const isArea = (nodes: PathNodes): boolean =>
+  nodes.length > 0 && nodes.every(({ closed, role }) => closed && role === undefined);
+
 export function shapePoints(table: KindTable): ElementPoints<ShapeModel> {
   return {
     at({ kind: name, params }, place, data) {
@@ -35,7 +39,12 @@ export function shapePoints(table: KindTable): ElementPoints<ShapeModel> {
         const runs = nodes.map((run) =>
           run.points.map((point) => mapDrawnPoint(point, (p) => outOfBox(place, p))),
         );
-        return { form: "runs", runs, ...fastenedTo };
+        return {
+          form: "runs",
+          runs,
+          ...fastenedTo,
+          ...(isArea(nodes) ? { isArea: true } : {}),
+        };
       }
       if (ends === undefined) return null;
       const points = ends.at(place.w, place.h, params).map((p) => boxToParent(place, p));
@@ -45,9 +54,11 @@ export function shapePoints(table: KindTable): ElementPoints<ShapeModel> {
       const kind = table.kinds.get(name);
       if (kind === undefined) return null;
       if (nodesParam(kind) !== undefined) {
-        const nodes = (params[NODES_KEY] as PathNodes).map((run, i) => ({
-          ...run,
-          points: runs[i]!.map((point) => mapDrawnPoint(point, (p) => intoBox(place, p))),
+        const now = params[NODES_KEY] as PathNodes;
+        const isAll = isArea(now);
+        const nodes = runs.map((run, i) => ({
+          ...(isAll ? { closed: true } : now[i]!),
+          points: run.map((point) => mapDrawnPoint(point, (p) => intoBox(place, p))),
         }));
         const next = nodesRewrite(nodes, place, kind);
         return next === undefined ? null : { place: next.box, data: next.writes };

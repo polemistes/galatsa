@@ -11,6 +11,7 @@ import { defineShapeKind, shapeLabel, type DataParam, type ShapeParam } from "..
 import {
   allowsNodes,
   BOX_NODES,
+  LONG_RUN,
   nodesJson,
   readNodes,
   traceNodes,
@@ -88,7 +89,9 @@ export const path = defineShapeKind({
   }),
   fills: (params) =>
     (params[NODES_KEY] as PathNodes).some((run) => run.closed && run.role !== "mark"),
-  outline(out, { w, h, params }) {
-    traceNodes(out, params[NODES_KEY] as PathNodes, w, h);
+  isDetailed: (params) =>
+    (params[NODES_KEY] as PathNodes).some((run) => run.points.length > LONG_RUN),
+  outline(out, { w, h, params, least }) {
+    traceNodes(out, params[NODES_KEY] as PathNodes, w, h, least);
   },
 });

@@ -9,7 +9,9 @@
 -->
 <script lang="ts">
   import type { Json } from "@galatsa/core";
-  import { AREAS_TOOL, MAP_COMMANDS, PLACE_TOOL } from "./commands.ts";
+  import { lakesOn } from "./areas.ts";
+  import { AREAS_TOOL, DRAW_AREA_TOOL, MAP_COMMANDS, PLACE_TOOL } from "./commands.ts";
+  import { GRID } from "./cut.ts";
   import {
     layerFields,
     layerRows,
@@ -68,6 +70,7 @@
 
   const isAdvanced = $derived(context.mode === "advanced");
   const isPicking = $derived(context.services.tools.current() === AREAS_TOOL);
+  const isDrawing = $derived(context.services.tools.current() === DRAW_AREA_TOOL);
 
   // ---- Colour sets ----------------------------------------------------------
   const PICTURE = { w: 96, h: 54 };
@@ -172,6 +175,12 @@
       countries: seen("land", "country"),
       disputed: seen("land", "disputed"),
       provinces: [...new Set(provinces)],
+      // Those that can be found on the map: a fiftieth of its width.
+      lakes: names.sorted(
+        lakesOn(model, cut, GRID / 50)
+          .filter(({ id }) => names.area(id!) !== id)
+          .map(({ id }) => id!),
+      ),
     };
   });
 
@@ -238,7 +247,20 @@
           title={t(mapLabel("place.tool.description"))}
           onclick={() => actions.addPlaces()}>{t(mapLabel("place.add"))}</button
         >
+        <button
+          type="button"
+          data-command={MAP_COMMANDS.drawArea}
+          aria-pressed={isDrawing}
+          title={t(mapLabel("territory.draw.description"))}
+          onclick={() => {
+            actions.drawArea(state.ids);
+            focusCanvas();
+          }}>{t(mapLabel("territory.draw"))}</button
+        >
       </div>
+      {#if isDrawing}
+        <p class="hint" role="status">{t(mapLabel("territory.draw.description"))}</p>
+      {/if}
     {/if}
 
     {#if state.outdated === "coarse" || (state.outdated === "older" && isAdvanced)}
@@ -268,7 +290,7 @@
               ? t(mapLabel("areas.several"), { count: state.picked.parts.length })
               : t(mapLabel("areas.find.none"))}</option
           >
-          {#each [["areas.countries", listed.countries], ["areas.disputed", listed.disputed], ["areas.provinces", listed.provinces]] as const as [label, ids] (label)}
+          {#each [["areas.countries", listed.countries], ["areas.disputed", listed.disputed], ["areas.provinces", listed.provinces], ["areas.lakes", listed.lakes]] as const as [label, ids] (label)}
             {#if ids.length > 0}
               <optgroup label={t(mapLabel(label))}>
                 {#each ids as id (id)}
@@ -327,6 +349,17 @@
                 >
               {/if}
             </div>
+            <button
+              type="button"
+              class="make"
+              data-command={MAP_COMMANDS.makeArea}
+              title={t(mapLabel("territory.make.description"))}
+              onclick={() => {
+                actions.makeArea(state.ids);
+                focusCanvas();
+              }}
+              >{t(mapLabel("territory.make.of"), { names: few(picked.names, 3) })}</button
+            >
             {#if picked.placings.length > 0}
               {#if picked.dispute !== null}
                 {@const { controlledBy, claimedBy } = picked.dispute}
@@ -688,13 +721,17 @@
   }
   .buttons button {
     flex: 1 1 auto;
+  }
+  .buttons button,
+  .make {
     padding: 4px 8px;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     background: #fff;
     cursor: pointer;
   }
-  .buttons button:hover {
+  .buttons button:hover,
+  .make:hover {
     background: #f1f5f9;
   }
   .buttons button[aria-pressed="true"] {
@@ -778,6 +815,10 @@
   }
   .picked .row {
     margin-top: 4px;
+  }
+  .make {
+    width: 100%;
+    margin-top: 8px;
   }
   .link {
     padding: 2px 0;

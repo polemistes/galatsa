@@ -9,6 +9,7 @@ export * from "./order.ts";
 export * from "./digest.ts";
 export * from "./ids.ts";
 export * from "./geometry.ts";
+export * from "./middle.ts";
 export * from "./resolve.ts";
 export * from "./live.ts";
 export * from "./route.ts";

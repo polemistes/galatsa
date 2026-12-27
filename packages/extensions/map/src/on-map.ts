@@ -208,9 +208,10 @@ export function onMap(
   const place = { ...r.positionIn(id, frame), ...element.size, rot: element.rot ?? 0 };
   const type = env.extensions.elementType(element.type);
   const isPlace = element.type === PLACE_TYPE;
-  const isTop = type?.editing?.fitSize !== undefined && !isPlace;
-  const none: OnMap = { id, place, points: null, isTop, isPlace, moved: () => null };
   const drawn = type?.editing?.points;
+  // A shape's name grows with it, and does not make it taller.
+  const isTop = type?.editing?.fitSize !== undefined && drawn === undefined && !isPlace;
+  const none: OnMap = { id, place, points: null, isTop, isPlace, moved: () => null };
   if (type === undefined || drawn === undefined) return none;
   const facts = { type: element.type, typeVersion: versionOf(env, id) };
   if (!env.extensions.capabilities(facts).editContent) return none;
@@ -299,16 +300,6 @@ export function endAt(
 /** How far from where its pin says an element may be and count as there, in widths of the map. */
 export const SAME = 1e-7;
 
-/** A pinned point drawn where it can be: at the edge of the globe where it is behind it. */
-function drawnAt(plane: MapPlane, { at, in: into, out }: PinnedPoint): DrawnPoint {
-  const to = (place: Geo): Point => plane.toMap(place) ?? plane.toEdge(place);
-  return {
-    ...to(at),
-    ...(into === undefined ? {} : { in: to(into) }),
-    ...(out === undefined ? {} : { out: to(out) }),
-  };
-}
-
 export function sameDrawn(a: DrawnPoint, b: DrawnPoint, slack: number): boolean {
   const same = (p: Point | undefined, q: Point | undefined): boolean =>
     p === undefined || q === undefined ? p === q : apart(p, q) <= slack;
@@ -391,14 +382,16 @@ function putByPin(
   if (!("runs" in pin)) return null;
   const { points } = item;
   if (points === null || points.form !== pin.form) return null;
-  if (points.runs.length !== pin.runs.length) return null;
+  const isArea = isAreaPin(pin);
+  if ((points.isArea ?? false) !== isArea) return null;
+  if (!isArea && points.runs.length !== pin.runs.length) return null;
   const isFree = held[0] === null && held[1] === null;
   if (isFree && isHidden(pin, plane))
     return { place: parked(item, box, plane.toEdge(pin.runs[0]![0]!.at)) };
-  const runs = pin.runs.map((run, k) =>
+  const drawn = (run: readonly PinnedPoint[], k: number): DrawnPoint[] =>
     run.map((pinned, i): DrawnPoint => {
       const end = endAt(pin.runs, k, i);
-      if (end === null || held[end] === null) return drawnAt(plane, pinned);
+      if (end === null || held[end] === null) return plane.toDrawn(pinned);
       // Its own place, with its handles; what it is fastened to moves it.
       const now = points.runs[k]![end === 0 ? 0 : points.runs[k]!.length - 1]!;
       const { x: dx, y: dy } = shifts[end];
@@ -408,16 +401,31 @@ function putByPin(
         ...(now.in === undefined ? {} : { in: by(now.in) }),
         ...(now.out === undefined ? {} : { out: by(now.out) }),
       };
-    }),
-  );
-  const isThere = runs.every(
-    (run, k) =>
-      run.length === points.runs[k]!.length &&
-      run.every((point, i) => sameDrawn(point, points.runs[k]![i]!, slack)),
-  );
+    });
+  const runs = isArea ? areaOn(plane, pin.runs) : pin.runs.map(drawn);
   // One that cannot be drawn so stays where it is, and keeps its pin.
-  return isThere ? { place } : (item.moved(runs) ?? { place });
+  return sameRuns(runs, points.runs, slack) ? { place } : (item.moved(runs) ?? { place });
 }
+
+const isAreaPin = (pin: Pin): boolean => pin.form === "runs" && pin.isArea === true;
+
+/** An area as the map has it, wherever it cuts the world open. */
+const areaOn = (
+  plane: MapPlane,
+  rings: readonly (readonly PinnedPoint[])[],
+): (readonly DrawnPoint[])[] => rings.flatMap((ring) => plane.toRings(ring));
+
+const sameRuns = (
+  a: readonly (readonly DrawnPoint[])[],
+  b: readonly (readonly DrawnPoint[])[],
+  slack: number,
+): boolean =>
+  a.length === b.length &&
+  a.every(
+    (run, k) =>
+      run.length === b[k]!.length &&
+      run.every((point, i) => sameDrawn(point, b[k]![i]!, slack)),
+  );
 
 /** A change of an element that lies on a map, in the space it is in. */
 export interface Followed {
@@ -527,6 +535,27 @@ export function followPins(
 // Where elements are pinned
 // ---------------------------------------------------------------------------
 
+const farthest = (run: readonly Point[]): number =>
+  run.reduce((most, { x, y }) => Math.max(most, Math.abs(x), Math.abs(y)), 0);
+
+/** A place on the map in a word, a ten-millionth of its width across. */
+const spotOf = ({ x, y }: Point, { w }: Pick<Rect, "w">): string =>
+  `${Math.round(x / (SAME * w))} ${Math.round(y / (SAME * w))}`;
+
+/** The points of pinned rings by where the map has them, to know those again that were not moved. */
+function placesOf(
+  plane: MapPlane,
+  rings: readonly (readonly PinnedPoint[])[],
+  box: Pick<Rect, "w">,
+): Map<string, Geo> {
+  return new Map(
+    rings.flat().flatMap(({ at }) => {
+      const point = plane.toMap(at);
+      return point === null ? [] : [[spotOf(point, box), at] as const];
+    }),
+  );
+}
+
 /**
  * The pin of an element where it is now. What `old` says of a point that has not
  * been moved stays, to the last decimal, and so does what it says of one behind
@@ -545,15 +574,29 @@ export function pinAt(
   const slack = 1e-9 * box.w;
   if (old !== null && isHidden(old, plane) && isOutside(item, box)) return old;
   if (points !== null) {
-    const known =
-      old !== null && old.form === points.form && "runs" in old ? old.runs : [];
+    const isArea = points.isArea === true;
+    let known = old !== null && old.form === points.form && "runs" in old ? old.runs : [];
+    /** Where the points of an area that the map cuts in pieces are on Earth, by where they are drawn. */
+    let pieces: ReadonlyMap<string, Geo> | null = null;
+    if (isArea && old !== null && isAreaPin(old)) {
+      const drawn = areaOn(plane, known);
+      const reach = Math.max(1, ...points.runs.map(farthest));
+      if (sameRuns(drawn, points.runs, slack + 1e-12 * reach)) return old;
+      const isWhole =
+        drawn.length === known.length &&
+        drawn.every((run, k) => run.length === known[k]!.length);
+      if (!isWhole) {
+        pieces = placesOf(plane, known, box);
+        known = [];
+      }
+    }
     const place = (point: Point, was: Geo | undefined): Geo | null => {
       if (was !== undefined) {
         const at = plane.toMap(was) ?? plane.toEdge(was);
         const far = slack + 1e-12 * Math.max(Math.abs(point.x), Math.abs(point.y));
         if (apart(at, point) <= far) return was;
       }
-      return plane.toGeo(point);
+      return pieces?.get(spotOf(point, box)) ?? plane.toGeo(point);
     };
     const runs = points.runs.map((run, k) =>
       run.map((point, i): PinnedPoint | null => {
@@ -576,7 +619,13 @@ export function pinAt(
       }),
     );
     if (!runs.some((run) => run.includes(null)))
-      return { form: points.form, runs: runs as PinnedPoint[][] };
+      return points.form === "ends"
+        ? { form: "ends", runs: runs as PinnedPoint[][] }
+        : {
+            form: "runs",
+            runs: runs as PinnedPoint[][],
+            ...(isArea ? { isArea } : {}),
+          };
   }
   const edge = isTop && points === null ? "top" : "middle";
   const anchor = anchorOf(item, edge);

@@ -53,6 +53,7 @@ export default {
   "areas.countries": "Countries",
   "areas.disputed": "Disputed territories",
   "areas.provinces": "Provinces",
+  "areas.lakes": "Lakes",
   "areas.hint": "Or click it on the map. Hold Shift to choose more.",
   "areas.hint.tool":
     "Click countries and territories on the map, or drag over them. Escape when you are done.",
@@ -198,6 +199,23 @@ export default {
   fasten: "Fasten to the map",
   "fasten.description": "Follows its place on Earth when the map shows something else",
   "fasten.step": "fastening to the map",
+
+  // Areas of the user's own.
+  "territory.make": "Make a shape of what is chosen",
+  "territory.make.of": "Make a shape of {names}",
+  "territory.make.description":
+    "What you have chosen on the map becomes one shape that you can colour, move and show by itself",
+  "territory.step": "shape on the map",
+  "territory.draw": "Draw a territory",
+  "territory.draw.description":
+    "Click for each corner. Click the first point or press Enter when you are done.",
+  "territory.none": "The map data does not have the outline of what you chose.",
+  "territory.failed": "The shape could not be made: the map data could not be read.",
+  "territory.simpler":
+    "The outline has a little less detail than the map: a shape can have 10,000 points at the most.",
+  "territory.offline":
+    "The shape was made of the coarse map data, since you are offline. Make it again when you are online.",
+  "territory.coarser": "The shape was made of the coarse map data. {why}",
 
   // The names on the map.
   names: "Names",

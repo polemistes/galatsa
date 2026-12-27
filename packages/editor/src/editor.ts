@@ -710,6 +710,7 @@ export class Editor {
           current: () => this.textEdit.current(),
           select: (index, length) => this.textEdit.select(index, length),
           pend: (attributes) => this.textEdit.pend(attributes),
+          edit: (id) => this.editText(id),
         },
         rulers: {
           lines: (space) => this.rulers.lines(space),
@@ -1501,6 +1502,17 @@ export class Editor {
     // A press the tool takes as its own (a handle over a text, anything
     // while the path is edited on the canvas) does not edit the text.
     if (last.owned || owned) return false;
+    // A type with a tool of its own for this (a free shape's points) has its text
+    // edited on the letters only, where the mode has the tool (since 2.10).
+    if (
+      last.hit === hit &&
+      this.#partAt(hit, point) === undefined &&
+      this.#openTool(hit)
+    ) {
+      this.#lastPress = null;
+      this.#swallow = true;
+      return true;
+    }
     this.#lastPress = null;
     if (!this.editText(hit, point)) return false;
     this.#swallow = true;
@@ -1534,14 +1546,34 @@ export class Editor {
     return this.tools.select(tool);
   }
 
-  /** Picks the part of an element, or of what fills it, that is at a point on screen. */
-  #pickPartAt(id: ElementId, e: PointerInput): boolean {
+  /**
+   * A right click at a point on screen of the one element that is selected: the part
+   * there is picked, unless it is among those that are, so that the menu is for it
+   * (a country of a map, since 2.10).
+   */
+  pickForMenu({ x, y }: Point): void {
+    const [id, ...more] = this.selection;
+    if (id === undefined || more.length > 0) return;
+    const press: PointerInput = {
+      ...{ x, y, pointerType: "mouse", button: 2, pressure: 0 },
+      ...{ shiftKey: false, altKey: false, ctrlKey: false, metaKey: false },
+    };
+    this.#pickPartAt(id, press, true);
+  }
+
+  /**
+   * Picks the part of an element, or of what fills it, that is at a point on screen.
+   * With `keep`, what is picked stays where the point is on one of those.
+   */
+  #pickPartAt(id: ElementId, e: PointerInput, keep = false): boolean {
     const env = { ...this.environment(), extensions: this.host };
     const element = pickableIn(env, id);
     if (element === null) return false;
     const session = { environment: () => env, extensions: this.host };
     const part = partUnder(session, element, this.#toolEvent(e));
     if (part === null) return false;
+    const now = this.services.parts.get();
+    if (keep && now?.id === element.id && now.parts?.includes(part)) return true;
     pickPart(env, element, part);
     return true;
   }

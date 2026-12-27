@@ -8,6 +8,7 @@ import { PlaceSearch } from "./view-panel.ts";
 import { chooserOf } from "./chooser.ts";
 import { showsTerrain } from "./derive.ts";
 import type { MadeCut } from "./make/client.ts";
+import { makeArea } from "./make/area.ts";
 import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
@@ -15,7 +16,7 @@ import { makeRelief } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { MissingData } from "./make/source.ts";
 import type { MapView } from "./model.ts";
-import { TEST_SOURCE, testHeights } from "./test-world.ts";
+import { TEST_AREAS, TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
@@ -85,6 +86,11 @@ export function equipForTests(): TestMaker {
     async bands(request, signal) {
       if (maker.isHung) await never(signal);
       return { bytes: await makeBands(request, HEIGHTS, signal), coarser: maker.missing };
+    },
+    async area(request, signal) {
+      if (maker.isHung) await never(signal);
+      const made = await makeArea(request, TEST_AREAS);
+      return made === null ? null : { ...made, coarser: maker.missing };
     },
     async search() {
       const { places } = maker;

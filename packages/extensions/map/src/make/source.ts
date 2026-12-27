@@ -92,3 +92,28 @@ export interface HeightSource {
   /** All the land in or near the rectangle, as fine as a cut of the view has it. */
   land(area: TerrainArea): Promise<readonly SourceGeometry[]>;
 }
+
+/** An area of the map data as an area is made of it (area.ts): what it is, and its rings in degrees. */
+export interface AreaShape extends Pick<
+  SourceItem,
+  "id" | "class" | "in" | "placements" | "country"
+> {
+  /** The outer ones with the area on their right, holes the other way; the last place is not the first again. */
+  rings(): Position[][];
+}
+
+/** What areas are made of, all from one level of the data. */
+export interface AreaShapes {
+  /** All the land there is: what is shown as part of a country can lie anywhere. */
+  readonly land: readonly AreaShape[];
+  /** Those that were asked for. */
+  readonly provinces: readonly AreaShape[];
+  readonly lakes: readonly AreaShape[];
+  /** The finest data was not to be had, and why. */
+  readonly coarser: MissingData | false;
+}
+
+export interface AreaSource {
+  /** The land, and the provinces and lakes with these ids. */
+  shapes(ids: readonly string[]): Promise<AreaShapes>;
+}

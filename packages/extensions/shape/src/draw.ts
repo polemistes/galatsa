@@ -2,7 +2,7 @@
 
 // Drawing, hit testing and bounds of shapes, from the kind's outline alone.
 
-import type { ElementId, Rect } from "@galatsa/core";
+import type { ElementId, Point, Rect } from "@galatsa/core";
 import {
   dashStyle,
   drawPlaceholder,
@@ -30,6 +30,7 @@ import {
   type ShapeOutline,
 } from "./kind.ts";
 import { paramDefault, type KindTable, type ShapeModel } from "./model.ts";
+import { drawName, lettersOf, middleOfOutline, namePlace } from "./name.ts";
 
 interface Box {
   readonly w: number;
@@ -49,6 +50,11 @@ export function geometryOf(kind: ShapeKind, model: ShapeModel, box: Box): ShapeG
     params: model.params,
   };
 }
+
+/** Points nearer each other than this many device pixels are drawn as one, in runs of very many. */
+const LEAST = 0.3;
+/** An outline of very many points that is thinner than this, in device pixels, has no round corners. */
+const ROUND_PX = 3;
 
 /** Draws a shape in its local box. A kind this version does not know is drawn as a placeholder. */
 export function drawShape(
@@ -77,10 +83,18 @@ export function drawShape(
       return (marks ??= ctx.createPath());
     },
   };
-  kind.outline(out, geometryOf(kind, model, box));
+  const geometry = geometryOf(kind, model, box);
+  kind.outline(out, {
+    ...geometry,
+    least: LEAST / Math.max(ctx.scale, Number.MIN_VALUE),
+  });
   const filled = fillsOf(kind, model.params) && model.fill !== null;
   const stroked = model.stroke !== null && model.strokeWidth > 0 && kind.solid !== true;
-  const ends = strokeEndsOf(kind, model.params);
+  const isThin =
+    model.strokeWidth * ctx.scale < ROUND_PX && kind.isDetailed?.(model.params) === true;
+  const ends = isThin
+    ? ({ join: "bevel", cap: "butt" } as const)
+    : strokeEndsOf(kind, model.params);
   ctx.withOpacity(model.opacity, () => {
     if (filled) ctx.fill(body, model.fill!, { x: 0, y: 0, w: box.w, h: box.h });
     const style = {
@@ -93,7 +107,39 @@ export function drawShape(
     if (stroked && !(filled && ctx.detail === "box")) ctx.stroke(body, style);
     if (stroked && lines !== null) ctx.stroke(lines, style);
     if (marks !== null && model.stroke !== null) ctx.fill(marks, model.stroke);
+    if (model.name === null || lettersOf(model.name) === "") return;
+    const middle = nameMiddle(table, model, box);
+    if (middle !== null) drawName(ctx, model.name, middle);
   });
+}
+
+type Middle = ReturnType<typeof middleOfOutline>;
+const middles = new WeakMap<ShapeModel, { w: number; h: number; middle: Middle }>();
+
+/**
+ * Where a shape's name stands: in the middle of the widest place in it. Null for one
+ * that has no text of its own, or nothing to have it in.
+ */
+export function nameMiddle(
+  table: KindTable,
+  model: ShapeModel,
+  { w, h }: Pick<Box, "w" | "h">,
+): Middle {
+  const kind = table.kinds.get(model.kind);
+  if (model.name === null || kind === undefined || !fillsOf(kind, model.params))
+    return null;
+  const known = middles.get(model);
+  if (known?.w === w && known.h === h) return known.middle;
+  const middle = middleOfOutline(recorded(kind, model, { w, h }).body.ops, { w, h });
+  middles.set(model, { w, h, middle });
+  return middle;
+}
+
+/** About where the letters of a shape's name are, in its local box; null where there are none. */
+export function nameLetters(table: KindTable, model: ShapeModel, box: Box): Rect | null {
+  if (model.name === null || lettersOf(model.name) === "") return null;
+  const middle = nameMiddle(table, model, box);
+  return middle === null ? null : namePlace(model.name, middle).letters;
 }
 
 /** A box less high than this, in device pixels, is a line, drawn as one when its kind is unknown. */
@@ -207,6 +253,10 @@ export function shapeBounds(table: KindTable, model: ShapeModel, box: Box): Rect
     const markExtent = extent(markLines.lines);
     if (markExtent !== null) area = union(area, grow(markExtent, markLines.error));
   }
+  const letters = nameLetters(table, model, box);
+  // The user's own font may be wider than the program's.
+  if (letters !== null)
+    area = union(area, grow(letters, model.name!.look.fontSize + letters.w / 4));
   return area;
 }
 
@@ -261,8 +311,13 @@ export function hitShape(
     if (outlineDistance(markLines.lines, point.x, point.y) <= tolerance + markLines.error)
       return true;
   }
-  return false;
+  const letters = nameLetters(table, model, box);
+  return letters !== null && isIn(letters, point);
 }
+
+/** Whether a point is in a rectangle. */
+export const isIn = ({ x, y, w, h }: Rect, point: Point): boolean =>
+  point.x >= x && point.y >= y && point.x <= x + w && point.y <= y + h;
 
 /**
  * A drawing context that places what is drawn into it: paths are turned by

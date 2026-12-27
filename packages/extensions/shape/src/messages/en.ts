@@ -116,4 +116,15 @@ export default {
   points: "Edit points",
   "points.description":
     "Move points and their handles, click an edge to add a point, double-click a point to make it a corner or smooth, Delete to remove",
+
+  // The name in the middle of an area.
+  "name.write": "Write a name in it",
+  "name.write.description":
+    "The name stands in the middle of the shape and goes where it goes",
+  "name.change": "Change the name in the shape",
+  "name.change.step": "name in the shape",
+  "name.size": "Size of the name",
+  "name.color": "Colour of the name",
+  "name.style": "Text style of the name",
+  "name.outline": "Line round the name",
 };

@@ -49,7 +49,10 @@ export interface MenuEntry {
    * shows it pressed. Absent for the others.
    */
   readonly checked?: boolean;
-  /** Text the user wrote (a text style's name), shown as it is in place of `label`. */
+  /**
+   * Text that is shown as it is in place of `label`: what the user wrote (a text
+   * style's name), or what names something in the document.
+   */
   readonly text?: string;
   run(): void;
 }
@@ -237,9 +240,11 @@ export function menuEntries(editor: Editor, clipboard: MenuClipboard): MenuEntry
     const menu = entry.definition.selectionMenu!;
     if (args === undefined || !editor.host.commands.isVisible(entry.id, env)) continue;
     if (!editor.isEnabled(entry.id, args)) continue;
+    const text = menu.text?.(editor.host.commands.context(env, entry.extension));
     out.push({
       key: entry.id,
       label: menu.label ?? entry.definition.label,
+      ...(text === undefined ? {} : { text }),
       enabled: true,
       group: 6 + groups.indexOf(menu.group ?? entry.id),
       ...(entry.definition.active !== undefined
@@ -437,6 +442,7 @@ export function openContextMenu(
   // the selection's.
   if (hit !== null && !(empty && inside) && !editor.selection.includes(hit))
     editor.services.selection.set([hit]);
+  editor.pickForMenu(point);
   editor.contextMenu.open(point.x, point.y, menuEntries(editor, clipboard));
 }
 

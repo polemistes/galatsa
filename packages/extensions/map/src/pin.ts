@@ -12,6 +12,8 @@
 // | `{top: [longitude, latitude]}`        | The same for one whose height follows what is in it, as a text: the middle of the upper edge of its box |
 // | `{ends: [[lon, lat], [lon, lat]]}`    | A line: its two ends                             |
 // | `{runs: [[point, …], …]}`             | A free shape, a stroke, a curved arrow: every point, `[lon, lat]`, or with handles `[lon, lat, inLon, inLat, outLon, outLat]`, null for one that is not there |
+// |                                       | One of more than 64 points without handles is one list, `[lon, lat, lon, lat, …]` |
+// | `{runs: [[point, …], …], closed: true}` | An area: rings on the globe, with the area on either side: it is the smaller one (docs/adr/0084) |
 // | `{off: true}`                         | The user has loosened it from the map            |
 // | `{away: true}`                        | It was put where the map shows nothing of the Earth, and stays there as a loosened one until it is moved |
 //
@@ -20,7 +22,9 @@
 // and so is the element.
 
 import type { DataValue, Point } from "@galatsa/core";
+import type { DrawnPoint } from "@galatsa/extension-api/editing";
 import { geoDistance } from "d3-geo";
+import { REACH, areaRings } from "./areas-cut.ts";
 import { projectionOf } from "./make/project.ts";
 import { PROJECTIONS, type MapWindow } from "./model.ts";
 
@@ -40,7 +44,12 @@ export type Pin =
   /** `edge`: which point of the box, its middle or the middle of its upper edge. */
   | { readonly form: "whole"; readonly at: Geo; readonly edge: "middle" | "top" }
   | { readonly form: "ends"; readonly runs: readonly (readonly PinnedPoint[])[] }
-  | { readonly form: "runs"; readonly runs: readonly (readonly PinnedPoint[])[] }
+  | {
+      readonly form: "runs";
+      readonly runs: readonly (readonly PinnedPoint[])[];
+      /** Each run is a ring round an area. */
+      readonly isArea?: boolean;
+    }
   /** By the user, or by a later version in a way of its own. */
   | { readonly form: "off" }
   /** Off the Earth. */
@@ -72,11 +81,29 @@ function readPoint(value: unknown): PinnedPoint | null {
   };
 }
 
+/** The points of a long run, longitude and latitude in turn; null for one that is not so. */
+function readLong(run: readonly unknown[]): PinnedPoint[] | null {
+  if (run.length % 2 !== 0) return null;
+  const points: PinnedPoint[] = [];
+  for (let i = 0; i < run.length; i += 2) {
+    const at = [run[i], run[i + 1]];
+    if (!isGeo(at)) return null;
+    points.push({ at });
+  }
+  return points;
+}
+
 function readRuns(value: unknown): readonly (readonly PinnedPoint[])[] | null {
   if (!Array.isArray(value) || value.length === 0) return null;
   const runs: PinnedPoint[][] = [];
   for (const run of value as unknown[]) {
     if (!Array.isArray(run) || run.length === 0) return null;
+    if (typeof run[0] === "number") {
+      const long = readLong(run);
+      if (long === null) return null;
+      runs.push(long);
+      continue;
+    }
     const points = run.map(readPoint);
     if (points.includes(null)) return null;
     runs.push(points as PinnedPoint[]);
@@ -87,15 +114,22 @@ function readRuns(value: unknown): readonly (readonly PinnedPoint[])[] | null {
 /** An element's pin as stored: null for none. Total. */
 export function readPin(value: unknown): Pin | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { at, top, ends, runs, away } = value as Record<string, unknown>;
+  const { at, top, ends, runs, closed, away } = value as Record<string, unknown>;
   if (isGeo(at)) return { form: "whole", at, edge: "middle" };
   if (isGeo(top)) return { form: "whole", at: top, edge: "top" };
   if (Array.isArray(ends) && ends.length === 2 && ends.every(isGeo))
     return { form: "ends", runs: [ends.map((end) => ({ at: end }))] };
   const read = readRuns(runs);
-  if (read !== null) return { form: "runs", runs: read };
+  if (read !== null)
+    return { form: "runs", runs: read, ...(closed === true ? { isArea: true } : {}) };
   return { form: away === true ? "away" : "off" };
 }
+
+/** A run of more points than this, none with a handle, is stored as one list of numbers. */
+const LONG_RUN = 64;
+const isLong = (run: readonly PinnedPoint[]): boolean =>
+  run.length > LONG_RUN &&
+  run.every(({ in: into, out }) => into === undefined && out === undefined);
 
 /** A pin as it is stored. */
 export function writePin(pin: Pin): DataValue {
@@ -109,12 +143,15 @@ export function writePin(pin: Pin): DataValue {
     case "runs":
       return {
         runs: pin.runs.map((run) =>
-          run.map(({ at, in: into, out }) =>
-            into === undefined && out === undefined
-              ? [...at]
-              : [...at, ...(into ?? [null, null]), ...(out ?? [null, null])],
-          ),
+          isLong(run)
+            ? run.flatMap(({ at }) => at)
+            : run.map(({ at, in: into, out }) =>
+                into === undefined && out === undefined
+                  ? [...at]
+                  : [...at, ...(into ?? [null, null]), ...(out ?? [null, null])],
+              ),
         ),
+        ...(pin.isArea === true ? { closed: true } : {}),
       } as DataValue;
     default:
       return { [pin.form]: true } as DataValue;
@@ -144,10 +181,16 @@ export interface MapPlane {
   toEdge(place: Geo): Point;
   /** Null off the Earth. */
   toGeo(point: Point): Geo | null;
+  /** A point with its handles, where it is or is nearest to being shown. */
+  toDrawn(point: PinnedPoint): DrawnPoint;
+  /**
+   * An area as the map has it. One ring with the same points; or, where the map cuts
+   * the world open through it, the pieces that makes, with points along the edge of
+   * the world.
+   */
+  toRings(ring: readonly PinnedPoint[]): readonly (readonly DrawnPoint[])[];
 }
 
-/** Further out than this many widths of the map, nothing is shown: a pole of a conic projection. */
-const REACH = 1e6;
 /** How far from where a point is its place may be drawn, in widths of the map, to be its place. */
 const OFF_EARTH = 1e-6;
 const RADIANS = Math.PI / 180;
@@ -197,7 +240,7 @@ export function planeOf({ view, box }: MapPlace): MapPlane | null {
     y: box.y + y * box.w,
   });
   const isFar = ([x, y]: readonly [number, number]): boolean => Math.hypot(x, y) > REACH;
-  return {
+  const plane: MapPlane = {
     toMap(place) {
       if (isGlobe && geoDistance([...view.center], [...place]) > Math.PI / 2 + 1e-9)
         return null;
@@ -228,5 +271,18 @@ export function planeOf({ view, box }: MapPlace): MapPlane | null {
         Math.max(-90, Math.min(90, short(found[1]))),
       ];
     },
+    toDrawn({ at: place, in: into, out }) {
+      const to = (one: Geo): Point => plane.toMap(one) ?? plane.toEdge(one);
+      return {
+        ...to(place),
+        ...(into === undefined ? {} : { in: to(into) }),
+        ...(out === undefined ? {} : { out: to(out) }),
+      };
+    },
+    toRings(ring) {
+      const pieces = areaRings(view, box.h / box.w, ring);
+      return pieces?.map((piece) => piece.map(inFrame)) ?? [ring.map(plane.toDrawn)];
+    },
   };
+  return plane;
 }

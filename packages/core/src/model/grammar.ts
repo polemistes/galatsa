@@ -226,7 +226,11 @@ export function readJson(raw: unknown, p: Problems, level: number): Json {
     }
     const out: Json[] = [];
     for (let i = 0; i < raw.length; i++) {
-      out.push(p.at(String(i), () => readJson(raw[i], p, level + 1)));
+      const item: unknown = raw[i];
+      // A number has nothing to report: the points of a shape are thousands.
+      if (typeof item === "number" && Number.isFinite(item))
+        out.push(item === 0 ? 0 : item);
+      else out.push(p.at(String(i), () => readJson(item, p, level + 1)));
     }
     return out;
   }

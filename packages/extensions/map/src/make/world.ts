@@ -34,11 +34,15 @@ import {
 } from "@galatsa/map-data/files";
 import type { CutRecognition, CutSource } from "../cut.ts";
 import type {
+  AreaShape,
+  AreaShapes,
+  AreaSource,
   HeightField,
   HeightSource,
   LayerRequest,
   MapSource,
   MissingData,
+  Position,
   SourceGeometry,
   SourceItem,
   TerrainArea,
@@ -137,7 +141,7 @@ interface Names {
   readonly languages: readonly MapLanguages[];
 }
 
-export class WorldSource implements MapSource, HeightSource {
+export class WorldSource implements MapSource, HeightSource, AreaSource {
   readonly data = DATA_SET;
   readonly sources = sourcesNamed([...SOURCES, FOREST_SOURCE]);
   readonly heightSources = sourcesNamed([HEIGHT_SOURCE]);
@@ -216,6 +220,64 @@ export class WorldSource implements MapSource, HeightSource {
       if (!(error instanceof MissingFile)) throw error;
       return shapes("50m");
     }
+  }
+
+  async shapes(ids: readonly string[]): Promise<AreaShapes> {
+    try {
+      return { ...(await this.#shapes(ids, "10m")), coarser: false };
+    } catch (error) {
+      // As for a map: of the next level, which is always there.
+      if (!(error instanceof MissingFile)) throw error;
+      return { ...(await this.#shapes(ids, "50m")), coarser: error.why };
+    }
+  }
+
+  async #shapes(
+    ids: readonly string[],
+    level: MapLevel,
+  ): Promise<Omit<AreaShapes, "coarser">> {
+    const asked = (before: string): string[] => ids.filter((id) => id.startsWith(before));
+    const [land, provinces, lakes] = await Promise.all([
+      this.#layer("land", level),
+      this.#having("provinces", level, asked("s:")),
+      this.#having("lakes", level, asked("l:")),
+    ]);
+    const { areas } = standings(land);
+    const shape = (layer: MapLayer, item: MapItem): AreaShape => ({
+      ...(item.id === undefined ? {} : { id: item.id }),
+      ...(item.class === layer.layer ? {} : { class: item.class }),
+      ...(item.in === undefined ? {} : { in: item.in }),
+      ...(item.id !== undefined && Object.hasOwn(areas, item.id)
+        ? standingOf(areas[item.id])
+        : {}),
+      rings: () => ringsOf(layer.geometry(item)),
+    });
+    return {
+      land: land.items.filter(({ kind }) => kind === "area").map((i) => shape(land, i)),
+      provinces: provinces.map(([layer, item]) => shape(layer, item)),
+      lakes: lakes.map(([layer, item]) => shape(layer, item)),
+    };
+  }
+
+  /** The items of a layer with some ids, where the level has them. Only the files they are in are read. */
+  async #having(
+    layer: DataLayer,
+    level: MapLevel,
+    ids: readonly string[],
+  ): Promise<(readonly [MapLayer, MapItem])[]> {
+    if (ids.length === 0) return [];
+    const { names } = await this.#names(level, ["en"]);
+    const found = new Map<string, readonly [MapLayer, MapItem]>();
+    for (const id of ids) {
+      if (found.has(id)) continue;
+      const box = names.map((file) => file.get(id)?.box).find((one) => one !== undefined);
+      const files = layerFiles(layer, level, box);
+      for (const file of await Promise.all(files.map((f) => this.#open(f, openLayer)))) {
+        const item = file.find(id);
+        if (item !== undefined) found.set(id, [file, item]);
+      }
+    }
+    return [...found.values()];
   }
 
   async heights({ box, width }: TerrainArea): Promise<HeightField> {
@@ -367,6 +429,12 @@ export class WorldSource implements MapSource, HeightSource {
     ]);
     return { names, languages: more };
   }
+}
+
+/** The rings of an area as they are, but for the place that is there twice. */
+function ringsOf(geometry: SourceGeometry): Position[][] {
+  if (geometry.type !== "MultiPolygon") return [];
+  return geometry.coordinates.flat().map((ring) => ring.slice(0, -1));
 }
 
 /**

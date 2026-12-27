@@ -29,8 +29,13 @@ import {
   type ElementTypeEditing,
   type FieldChange,
   type FieldDefinition,
+  type NewTypedElement,
+  type ToolHandler,
+  type ToolSession,
 } from "@galatsa/extension-api/editing";
 import { STROKE_DASHES } from "@galatsa/extension-api";
+import { TEXT_EXTENSION, isScale, linkedStops } from "@galatsa/extension-text";
+import { isArea, newArea, placeArea, type AreaRun } from "./areas.ts";
 import {
   courseRewrite,
   nodesEditable,
@@ -39,13 +44,16 @@ import {
   PATH_KIND,
   toPathRewrite,
 } from "./convert.ts";
+import { isIn, nameLetters, nameMiddle } from "./draw.ts";
 import { fillsOf, shapeLabel, type ShapeKind, type ShapeParam } from "./kind.ts";
 import { isCourse } from "./kinds/course.ts";
 import { TOOTH_SIDE_KEY } from "./kinds/front.ts";
 import { SHAPE_KINDS } from "./kinds/index.ts";
 import { NODES_KEY } from "./kinds/path.ts";
+import { nameCommands, nameFields } from "./name-commands.ts";
+import { namePlace } from "./name.ts";
 import { nodesToLocal, type NodeBox, type PathNodes } from "./nodes.ts";
-import { penTool, PEN_TOOL_NAME, pointByPointTool } from "./pen-tool.ts";
+import { penHandler, penTool, PEN_TOOL_NAME, pointByPointTool } from "./pen-tool.ts";
 import { shapePoints } from "./points.ts";
 import { pointTool, POINT_TOOL_NAME } from "./point-tool.ts";
 import {
@@ -128,6 +136,12 @@ export const SHAPE_OPEN_PATH = `${SHAPE_EXTENSION}/open-path`;
  * ends.
  */
 export const SHAPE_MOVE_END = `${SHAPE_EXTENSION}/move-end`;
+/** Changes how the name in an area is written: a FieldChange. */
+export const SHAPE_SET_NAME = `${SHAPE_EXTENSION}/set-name`;
+/** Begins the writing of a name in the middle of an area (`{ ids }`, docs/adr/0084). */
+export const SHAPE_WRITE_NAME = `${SHAPE_EXTENSION}/write-name`;
+/** Gives an area a text to write its name in. */
+export const SHAPE_ADD_NAME = `${SHAPE_EXTENSION}/add-name`;
 /** The pen tool, which draws free shapes. */
 export const SHAPE_PEN_TOOL = `${SHAPE_EXTENSION}/${PEN_TOOL_NAME}`;
 /** The point tool, which edits a free shape's points. */
@@ -141,6 +155,7 @@ export {
   toPathRewrite,
 } from "./convert.ts";
 export * from "./nodes.ts";
+export type { AreaRun } from "./areas.ts";
 export { NODES_KEY } from "./kinds/path.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -163,7 +178,7 @@ function readInsertArgs(
     })
   | undefined {
   if (!isRecord(args)) return undefined;
-  const { kind, x, y, w, h, rot, parent, style, params } = args;
+  const { kind, x, y, w, h, rot, parent, style, params, area } = args;
   if (typeof kind !== "string" || !table.kinds.has(kind)) return undefined;
   if (!finite(x) || !finite(y) || !finite(w) || !finite(h) || w < 0 || h < 0)
     return undefined;
@@ -180,6 +195,8 @@ function readInsertArgs(
       return undefined;
     checked[key] = value;
   }
+  if (area !== undefined && (typeof area !== "boolean" || (area && kind !== PATH_KIND)))
+    return undefined;
   if (params !== undefined && !isRecord(params)) return undefined;
   const own = table.kinds.get(kind)!.params ?? [];
   for (const [key, value] of Object.entries(params ?? {})) {
@@ -196,6 +213,7 @@ function readInsertArgs(
     parent: parent ?? null,
     style: checked as Partial<ShapeStyle>,
     params: (params ?? {}) as Readonly<Record<string, Json>>,
+    area: area === true,
   };
 }
 
@@ -530,13 +548,36 @@ export function createShapeExtension(
   const { table } = parts;
   const free = table.kinds.has(PATH_KIND);
   const editing = defineElementEditing(parts.view, {
-    properties: shapeFields(table),
-    references: fastenedIds,
+    properties: [...shapeFields(table), ...nameFields(SHAPE_SET_NAME)],
+    references: (m) => [...fastenedIds(m), ...(m.name ? linkedStops(m.name.text) : [])],
+    // The name in the middle of an area; other shapes have none.
+    textEditing(m, box) {
+      const middle = nameMiddle(table, m, box);
+      if (m.name === null || middle === null) return null;
+      const { box: at } = namePlace(m.name, middle);
+      return { key: "text", style: m.name.look, box: at, optional: true };
+    },
+    textPartAt(m, box, point) {
+      const letters = nameLetters(table, m, box);
+      return letters !== null && isIn(letters, point) ? "name" : null;
+    },
+    // Scaled with the map, or with what else is selected, the name is too.
+    fitSize({ name }, { w, h }, _services, cause) {
+      if (cause?.kind !== "scale" || name === null) return undefined;
+      const textScale = name.scale * cause.factor;
+      return isScale(textScale) ? { w, h, data: { textScale } } : undefined;
+    },
     points: shapePoints(table),
     handles: endHandles(table, { moveEnd: SHAPE_MOVE_END, bend: SHAPE_BEND }),
     ...(free
       ? {
-          actions: [SHAPE_SWITCH_SIDE, SHAPE_TO_PATH, SHAPE_CLOSE_PATH, SHAPE_OPEN_PATH],
+          actions: [
+            SHAPE_WRITE_NAME,
+            SHAPE_SWITCH_SIDE,
+            SHAPE_TO_PATH,
+            SHAPE_CLOSE_PATH,
+            SHAPE_OPEN_PATH,
+          ],
           openTool: (m: ShapeModel) =>
             nodesParam(table.kinds.get(m.kind)) !== undefined ? SHAPE_POINT_TOOL : null,
         }
@@ -565,6 +606,11 @@ export function createShapeExtension(
         !fastensWell(ctx, r, a)
       )
         throw new Error("Invalid shape insert arguments");
+      const box = { x: a.x, y: a.y, w: a.w, h: a.h };
+      const on =
+        a.area === true
+          ? placeArea(ctx, table, SHAPE_TYPE, a.parent ?? null, box)
+          : { style: {}, name: {} };
       const id = insertElement(ctx, {
         type: SHAPE_TYPE,
         parent: a.parent ?? null,
@@ -572,7 +618,12 @@ export function createShapeExtension(
         y: a.y,
         size: { w: a.w, h: a.h },
         rot: a.rot ?? 0,
-        data: { ...newShapeData(table, a.kind, a.style), ...a.params },
+        ...("index" in on ? { index: on.index } : {}),
+        data: {
+          ...newShapeData(table, a.kind, { ...on.style, ...a.style }),
+          ...a.params,
+          ...on.name,
+        },
       });
       // A line drawn with fastened ends stands on what they are fastened to.
       const fastened = new Resolver(yLookup(ctx.doc));
@@ -956,6 +1007,8 @@ export function createShapeExtension(
 
   const editExtension = defineEditExtension({
     view: parts.extension,
+    // A name in an area has the text extension's styles.
+    dependencies: [{ id: TEXT_EXTENSION }],
     contributes: {
       elementTypes: [editing],
       commands: free
@@ -969,6 +1022,7 @@ export function createShapeExtension(
             setNodes,
             closing(true),
             closing(false),
+            ...nameCommands(table, SHAPE_TYPE, SHAPE_ADD_NAME),
           ]
         : [insert, set, moveEnd],
       afterCommands: [
@@ -1006,6 +1060,33 @@ export function createShapeExtension(
 }
 
 const parts = createShapeExtension(SHAPE_KINDS, shapeViewParts);
+
+/** The areas a container has: free shapes with something to fill. */
+export const isAreaData = (data: ElementData): boolean => isArea(parts.table, data);
+
+/**
+ * A new area of closed runs in a container, given to `insertElement`
+ * (docs/adr/0084): under what else lies there, with the look areas have on what is
+ * under it. Null where it cannot be drawn.
+ */
+export const areaOf = (
+  ctx: Pick<CommandContext, "doc" | "extensions">,
+  container: ElementId | null,
+  runs: readonly AreaRun[],
+): NewTypedElement | null => newArea(ctx, parts.table, SHAPE_TYPE, container, runs);
+
+/** The pen as a tool that draws areas: whatever ends the drawing closes it. */
+export const areaPen = (session: ToolSession): ToolHandler =>
+  penHandler(
+    session,
+    parts.table,
+    SHAPE_TYPE,
+    SHAPE_INSERT,
+    parts.table.kinds.get(PATH_KIND)!,
+    {
+      closes: true,
+    },
+  );
 
 /** The editing part of the shape type, with the program's kinds. */
 export const shapeEditing: ElementTypeEditing<ShapeModel> = parts.editing;

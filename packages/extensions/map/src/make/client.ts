@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Asks the worker (worker.ts) for cuts, reliefs, height bands and places. Nothing of the maker is
-// loaded with the page: the projections and the map data come with the worker,
-// when the first map is made.
+// Asks the worker (worker.ts) for cuts, reliefs, height bands, areas and places.
+// Nothing of the maker is loaded with the page: the projections and the map data
+// come with the worker, when the first map is made.
 
+import type { AreaRequest, MadeArea } from "./area.ts";
 import type { CutRequest } from "./cut.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
@@ -66,6 +67,16 @@ export class CutMaker {
     const answer = await this.#ask((id) => ({ id, search }));
     if (!("found" in answer)) throw new Error("Not places");
     return { found: answer.found, coarser: answer.coarser };
+  }
+
+  /** Makes one area of several; null where the map data has none of them. */
+  async area(
+    area: AreaRequest,
+    signal?: AbortSignal,
+  ): Promise<(MadeArea & { readonly coarser: MissingData | false }) | null> {
+    const answer = await this.#ask((id) => ({ id, area }), signal);
+    if (!("area" in answer)) throw new Error("Not an area");
+    return answer.area === null ? null : { ...answer.area, coarser: answer.coarser };
   }
 
   #ask(message: (id: number) => WorkerRequest, signal?: AbortSignal): Promise<Answer> {

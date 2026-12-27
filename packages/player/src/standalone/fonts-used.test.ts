@@ -177,6 +177,18 @@ describe("fontsUsed", () => {
     ]);
   });
 
+  it("has the letters of the name in the middle of an area", async () => {
+    const data = {
+      kind: "path",
+      text: { $y: "text", delta: [{ insert: "Ås\n" }] },
+      textScale: 0.001,
+    };
+    const area = { ...textElement([], "body"), type: "galatsa.shape/shape", data };
+    expect(await fontsUsed(doc({ a: area as Element }))).toEqual([
+      { family: "Noto Sans", weight: "400", style: "normal", text: "sÅ" },
+    ]);
+  });
+
   it("finds nothing where there is no text, and the samples' text where there is", async () => {
     expect(await fontsUsed(samples()["empty"]!)).toEqual([]);
     const hostile = await fontsUsed(samples()["hostile"]!);

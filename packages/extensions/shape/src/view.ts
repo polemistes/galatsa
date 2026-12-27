@@ -11,14 +11,17 @@ import {
   type ElementTypeView,
   type ViewExtension,
 } from "@galatsa/extension-api";
-import { drawShape, hitShape, shapeBounds } from "./draw.ts";
+import { STYLE_SETTING_PREFIX, styleSettingsOf } from "@galatsa/extension-text/view";
+import { drawShape, hitShape, nameMiddle, shapeBounds } from "./draw.ts";
 import { shapeLabel, type ShapeKind } from "./kind.ts";
 import { SHAPE_KINDS } from "./kinds/index.ts";
 import { shapeMessages } from "./messages/index.ts";
 import { kindTable, readShape, type KindTable, type ShapeModel } from "./model.ts";
+import { lettersOf } from "./name.ts";
 
 export * from "./kind.ts";
 export * from "./model.ts";
+export { lettersOf, namePlace, type AreaName } from "./name.ts";
 export * from "./outline.ts";
 export { SHAPE_KINDS } from "./kinds/index.ts";
 export { shapeMessages } from "./messages/index.ts";
@@ -28,6 +31,7 @@ export {
   insideMask,
   isMaskKind,
   maskKinds,
+  nameMiddle,
   placedContext,
   shapeBounds,
   traceMask,
@@ -62,11 +66,21 @@ export function createShapeView(kinds: readonly ShapeKind[]): ShapeViewParts {
     name: "shape",
     label: shapeLabel("name"),
     typeVersion: 1,
-    read: (data, _typeVersion, report) => readShape(table, data, report),
+    // The text styles, for one that has a name (name.ts).
+    settings: [STYLE_SETTING_PREFIX],
+    settingsOf: ({ name }) => (name === null ? [] : styleSettingsOf(name.style)),
+    read: (data, _typeVersion, report, settings) =>
+      readShape(table, data, report, settings),
     draw: (model, ctx, box) => drawShape(table, SHAPE_TYPE, model, ctx, box),
     bounds: (model, box) => shapeBounds(table, model, box),
     hitTest: (model, point, box, tolerance) =>
       hitShape(table, model, point, box, tolerance),
+    text: ({ name }) => (name === null ? "" : lettersOf(name)),
+    // Also one too small to be read where it is drawn: an exported page has its letters.
+    texts: (model, box) =>
+      model.name === null || nameMiddle(table, model, box) === null
+        ? []
+        : [{ content: model.name.text, style: model.name.look }],
   });
   const extension = defineViewExtension({
     id: SHAPE_EXTENSION,
