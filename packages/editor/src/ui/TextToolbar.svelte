@@ -13,6 +13,7 @@
   import type { Editor } from "../editor.ts";
   import ColorPicker from "./ColorPicker.svelte";
   import Icon from "./Icon.svelte";
+  import { overCanvas } from "./over-canvas.ts";
   import { changeField, type PropertyField } from "./properties.ts";
   import { editorChanges, translator, Watched } from "./reactive.ts";
   import { selectionContentChanges, type SelectionButton } from "./selection-toolbar.ts";
@@ -136,6 +137,7 @@
   <!-- Clipped to the layer: a toolbar not yet moved after the window shrank never makes the page scroll. -->
   <div class="clip">
     <div
+      {@attach overCanvas}
       bind:offsetWidth={width}
       bind:offsetHeight={height}
       class="galatsa-text-toolbar"

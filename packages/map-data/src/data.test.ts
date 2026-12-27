@@ -9,6 +9,7 @@ import { geoArea, geoContains } from "d3-geo";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type AreasFile as FullAreasFile, standingsOf } from "../scripts/lib/build.ts";
 import { parseIds } from "../scripts/lib/ids.ts";
+import { parseOwnNames } from "../scripts/lib/own-names.ts";
 import { cellsInside } from "../scripts/lib/raster.ts";
 import { isFine, MAP_DATA_NOTICE } from "./editions.ts";
 import {
@@ -30,7 +31,7 @@ import {
   openLayer,
 } from "./layer.ts";
 import { LAYER_PARTS } from "./layer-parts.ts";
-import { type MapNames, openLanguages, openNames, searchNames } from "./names.ts";
+import { type MapNames, nameIn, openLanguages, openNames, searchNames } from "./names.ts";
 import { MAP_DATA_SOURCES } from "./sources.ts";
 import {
   DEFAULT_RECOGNITION,
@@ -582,15 +583,13 @@ describe("the disputed areas", () => {
     }
   });
 
-  it("each have pages to read more on, and so have our own names and fixes", () => {
+  it("each have pages to read more on, and so have our own fixes", () => {
     const link = expect.stringMatching(/^https:\/\//);
     for (const { sources } of areas.disputed) {
       expect(sources.length).toBeGreaterThan(0);
       for (const { url } of sources) expect(url).toEqual(link);
     }
     for (const { source } of areas.land) expect(source).toEqual(link);
-    const { names } = own<{ names: { source: string }[] }>("../sources/names.json");
-    for (const { source } of names) expect(source).not.toBe("");
     const fixes = own<Record<string, { source: string }[]>>("../sources/fixes.json");
     for (const { source } of Object.values(fixes).flat()) expect(source).toEqual(link);
   });
@@ -723,6 +722,15 @@ describe("the names", () => {
     }
   });
 
+  it("are ours where our own list has one", () => {
+    const list = new URL("../sources/own-names.tsv", import.meta.url);
+    const byId = new Map(entries().map((entry) => [entry.id, entry]));
+    for (const { id, language, name } of parseOwnNames(readFileSync(list, "utf8"))) {
+      const entry = byId.get(id);
+      expect(entry && nameIn(entry, language), `${id} ${language}`).toBe(name);
+    }
+  });
+
   it("of the coarser levels are all in one file", () => {
     for (const name of layers.keys()) {
       if (name.endsWith("-10m")) continue;
@@ -743,6 +751,8 @@ describe("the names", () => {
     expect(first("Tromso")).toBe("Tromsø");
     expect(first("Kiev")).toBe("Kyiv");
     expect(first("Middelhavet")).toBe("Mediterranean Sea");
+    // Also by the name that our own list has another for.
+    expect(first("Biscayabukten")).toBe("Bay of Biscay");
     expect(first("elfenben")).toBe("Ivory Coast");
     expect(first("sao paulo")).toBe("São Paulo");
     expect(first("Europa")).toBe("Europe");
