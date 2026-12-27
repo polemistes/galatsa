@@ -43,7 +43,7 @@ import FilePanel from "./FilePanel.svelte";
 import { chooseFile, fileTool, mapFileImporter } from "./files/importer.ts";
 import { insertFile } from "./files/insert.ts";
 import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
-import { heightCommands } from "./fine-heights.ts";
+import { finerCommands } from "./finer.ts";
 import { viewFilling } from "./fit.ts";
 import { canFollow, followLines } from "./following.ts";
 import FollowPanel from "./FollowPanel.svelte";
@@ -93,7 +93,7 @@ export type { InsertAreaArgs } from "./areas-make.ts";
 export type { InsertFileArgs } from "./files/insert.ts";
 export { cutLanguages } from "./derive.ts";
 export { mapDataIsInstalled } from "./coarser.ts";
-export { fetchedHeights } from "./fine-heights.ts";
+export { fetchedMapData } from "./finer.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
 export { PIN_SLOT } from "./pin.ts";
@@ -177,7 +177,7 @@ export const mapExtension: EditExtension = defineEditExtension({
       ...styleCommands,
       ...nameCommands,
       ...updateCommands,
-      ...heightCommands,
+      ...finerCommands,
       ...placeCommands,
       ...pinCommands,
       ...areaCommands,
@@ -219,8 +219,8 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.resetNames,
           MAP_COMMANDS.setLanguage,
           MAP_COMMANDS.updateData,
-          MAP_COMMANDS.fetchHeights,
-          MAP_COMMANDS.useHeights,
+          MAP_COMMANDS.fetchFiner,
+          MAP_COMMANDS.useFiner,
           MAP_COMMANDS.ownPlaces,
           MAP_COMMANDS.makeArea,
           MAP_COMMANDS.drawArea,

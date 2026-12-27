@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Tile } from "./grid.ts";
 import { KeptTiles } from "./kept.ts";
-import { MAPTERHORN } from "./service.ts";
+import { MAPTERHORN, OPENFREEMAP } from "./service.ts";
 
 const TILE: Tile = { z: 9, x: 267, y: 142 };
 const SEA: Tile = { z: 9, x: 200, y: 200 };
@@ -89,5 +89,23 @@ describe("tiles that are kept", () => {
     for (let x = 0; x < 5; x++) await kept.put({ z: 9, x, y: 1 }, large);
     expect(await kept.get({ z: 9, x: 0, y: 1 })).toBeUndefined();
     expect(await kept.get({ z: 9, x: 4, y: 1 })).toBe(large);
+  });
+
+  it("are told apart by their edition, and the editions by what there is of them", async () => {
+    const browser = caches();
+    const kept = new KeptTiles(OPENFREEMAP, browser);
+    expect(await kept.editions()).toEqual([]);
+    await kept.edition("20261220_a").put(TILE, FILE);
+    await kept.edition("20261227_b").put(SEA, null);
+    const later = new KeptTiles(OPENFREEMAP, browser);
+    // The newest first.
+    expect(await later.editions()).toEqual(["20261227_b", "20261220_a"]);
+    expect(await later.edition("20261220_a").has(TILE)).toBe(true);
+    expect(await later.edition("20261227_b").has(TILE)).toBe(false);
+    expect(await later.edition("20261227_b").has(SEA)).toBe(true);
+    expect(await later.edition("20261227_b").get(SEA)).toBeNull();
+    expect(await later.size()).toBe(3);
+    // A service without editions has one.
+    expect(await new KeptTiles(MAPTERHORN, browser).editions()).toEqual([""]);
   });
 });

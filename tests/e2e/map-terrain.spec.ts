@@ -212,14 +212,19 @@ test("the panel says that mountains get blurred on a map of a small place", asyn
   const errors = await openEmpty(page);
   await insertMap(page, "Liechtenstein");
   await settled(page);
-  const blurred = page.locator('[data-layer="relief"]').getByText("less than 400 km");
+  // A map this small can have details too, and the button for those gets the heights.
+  const blurred = page
+    .locator('[data-layer="relief"]')
+    .getByText("shows so little of the globe");
   await expect(blurred).toBeVisible();
   await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).uncheck();
   await expect(blurred).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Shaded relief", exact: true }).check();
   await page.getByRole("button", { name: "Change the area" }).first().click();
-  await expect(panel(page)).toContainText("less than 400 km");
+  await expect(panel(page)).toContainText(
+    "can have roads, place names and sharp mountains",
+  );
   await panel(page).getByRole("button", { name: "Europe" }).click();
-  await expect(panel(page)).not.toContainText("less than 400 km");
+  await expect(panel(page)).not.toContainText("sharp mountains");
   expect(errors).toEqual([]);
 });

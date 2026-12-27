@@ -43,10 +43,18 @@ describe("reading a map", () => {
   it("reads every key without reports", () => {
     const { model, reports } = read({
       view: VIEW,
-      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625, language: "de" },
+      cut: {
+        asset: ASSET,
+        for: "aB3_-",
+        aspect: 0.5625,
+        language: "de",
+        fetch: "zW1",
+        level: 11,
+      },
       relief: { asset: ASSET, for: "old", sources: [SOURCE, { name: "no credit" }, 4] },
       heights: { asset: ASSET, for: "aB3_-", aspect: 0.5, fetch: "xY9", cell: 0.0002 },
       heightsFrom: { service: "mapterhorn", id: "xY9" },
+      detailsFrom: { service: "openfreemap", id: "zW1" },
       theme: "atlas",
       layers: map({
         "sea/fill": "#112233",
@@ -78,11 +86,19 @@ describe("reading a map", () => {
     expect(reports).toEqual([]);
     expect(model).toEqual({
       view: VIEW,
-      cut: { asset: ASSET, for: "aB3_-", aspect: 0.5625, language: "de" },
+      cut: {
+        asset: ASSET,
+        for: "aB3_-",
+        aspect: 0.5625,
+        language: "de",
+        fetch: "zW1",
+        level: 11,
+      },
       // Without the shape it was made for: not known.
       relief: { asset: ASSET, for: "old", aspect: 0, sources: [SOURCE] },
       heights: { asset: ASSET, for: "aB3_-", aspect: 0.5, fetch: "xY9", cell: 0.0002 },
       heightsFrom: { service: "mapterhorn", id: "xY9" },
+      detailsFrom: { service: "openfreemap", id: "zW1" },
       theme: "atlas",
       layers: {
         sea: { fill: "#112233" },
@@ -125,21 +141,25 @@ describe("reading a map", () => {
       recognition: "un",
       disputed: new Map(),
       heightsFrom: null,
+      detailsFrom: null,
       names: new Map(),
       language: "en",
     });
     expect(isView(WORLD_VIEW)).toBe(true);
   });
 
-  it("has the program's own heights where it cannot tell whose they are", () => {
-    for (const heightsFrom of ["mapterhorn", { service: "mapterhorn" }, { id: "a" }, 4]) {
+  it("has the program's own data where it cannot tell whose it is", () => {
+    for (const from of ["mapterhorn", { service: "mapterhorn" }, { id: "a" }, 4]) {
+      const made = { asset: ASSET, for: "a", aspect: 1 };
       const { model, reports } = read({
-        heightsFrom,
-        relief: { asset: ASSET, for: "a", aspect: 1, fetch: "no id!", cell: -1 },
+        heightsFrom: from,
+        detailsFrom: from,
+        relief: { ...made, fetch: "no id!", cell: -1 },
+        cut: { ...made, fetch: 7, level: "11" },
       });
-      expect(model.heightsFrom).toBeNull();
-      expect(model.relief).toEqual({ asset: ASSET, for: "a", aspect: 1 });
-      expect(reports).toEqual(["heightsFrom"]);
+      expect([model.heightsFrom, model.detailsFrom]).toEqual([null, null]);
+      expect([model.relief, model.cut]).toEqual([made, made]);
+      expect(reports).toEqual(["heightsFrom", "detailsFrom"]);
     }
   });
 

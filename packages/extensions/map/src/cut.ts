@@ -74,6 +74,16 @@ export function zoomOf(width: number): number {
   return Math.log2(((USUAL_WIDTH / 256) * 2 * Math.PI) / width);
 }
 
+/**
+ * From this scale on (a map about 290 km wide) a map shows a small area: a region, a
+ * valley, a town.
+ */
+export const NEAR = 10;
+
+/** Whether a view shows one: with room for more than the program's own data has (docs/adr/0089-details-for-a-map.md). */
+export const isSmallArea = ({ width }: { readonly width: number }): boolean =>
+  zoomOf(width) >= NEAR;
+
 /** An arc as a ring or a line uses it: `n` as it runs, `~n` backwards. */
 export type ArcRef = number;
 

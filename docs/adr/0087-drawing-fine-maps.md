@@ -153,7 +153,7 @@ The slow frames are those just after the camera has begun to move, where all of 
 
 ## What the data must be
 
-For whatever fetches fine data (0077, part 5). The formats are those of 0073; new are the layer `ocean`, the classes of roads, `required` and `kilometres`.
+For whatever fetches fine data (0077, part 5): [0089](0089-details-for-a-map.md) does. The formats are those of 0073; new are the layer `ocean`, the classes of roads, `required` and `kilometres`.
 
 | Layer                                               | `class`                                                         | `rank`                                                                                                    | How it is made                                                                          |
 | --------------------------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -172,9 +172,9 @@ For whatever fetches fine data (0077, part 5). The formats are those of 0073; ne
 - **Leave out what is small:** areas and holes under 2.5 pixels across; pieces under five pixels long of streets, tracks and streams. **Never of larger roads,** which come in many short pieces: each left out is a gap.
 - **Join lines whose ends meet,** those that run most nearly straight on, over the edges of tiles too. Compare places by distance (a thousandth of a tile), not by rounding them. **Never join a line back the way it came,** more than a right angle: the two sides of a motorway that end at the same place would be one line with a spike, and spikes are the first that go when points are left out (`weigh`), so the road got gaps.
 - **The tiles' zoom** is one less than `zoomOf` of the view, rounded down, and no more than 14.
-- **`sources`** with `required: true` and the words each asks for. OpenFreeMap's [own page](https://openfreemap.org/) requires OpenMapTiles and OpenStreetMap to be named, and itself not. OpenStreetMap's guideline asks that the text also says where the licence is, by a link or, "for a printed map and similar media (that is ebooks, PDFs and so on)", with "the URL to openstreetmap.org/copyright … printed out". A map here can end as any of these, and its credit is no link, so the address belongs in the text: `© OpenStreetMap, openstreetmap.org/copyright` and `© OpenMapTiles`.
+- **`sources`** with `required: true` and the words each asks for. OpenFreeMap's [own page](https://openfreemap.org/) requires OpenMapTiles and OpenStreetMap to be named, and itself not. OpenStreetMap's guideline asks that the text also says where the licence is, by a link or, "for a printed map and similar media (that is ebooks, PDFs and so on)", with "the URL to openstreetmap.org/copyright … printed out". A map here can end as any of these, and its credit is no link, so the address belongs in the text: `© OpenStreetMap, openstreetmap.org/copyright` and `© OpenMapTiles.org`, as OpenMapTiles' licence has it where there is no link.
 - **`kilometres`** from `kilometresAcross(view, aspect)`.
-- **Following lines** ([0085](0085-following-lines-on-a-map.md)) reads the world's data, not the map's. On a fine map it would go along the coarse coast and rivers beside those that are drawn, so it must read the map's own lines there, or be off.
+- **Following lines** ([0085](0085-following-lines-on-a-map.md)) reads the world's data, not the map's. On a fine map it would go along the coarse coast and rivers beside those that are drawn, so it reads the map's own lines there (0089).
 - **The relief must come from fine heights, or be off.** On a map of 10 km a cell of the present heights is a fifth of the map, and the relief a white haze over half of it.
 
 The twelve maps made so are 24 to 570 kB and take 0.05 to 1.2 s to make in Node.
@@ -197,6 +197,7 @@ The twelve maps made so are 24 to 570 kB and take 0.05 to 1.2 s to make in Node.
 - The credit is not a link, not even in the HTML file.
 - Where a map is seen in less than its own size (an overview of many slides) the credit can be too small to be read.
 - A `political` map of a town has one colour of land: the data has no countries yet.
+- Names give way to the notes in their usual size, not when they are drawn larger beside a small map.
 - Streets are white in `atlas` and `political`, and faint on open land without houses.
 - A tunnel is drawn as any road.
 - On a screen wider than 1 280 pixels streets are more than a pixel wide, and Firefox without a graphics card takes the longer time for them.

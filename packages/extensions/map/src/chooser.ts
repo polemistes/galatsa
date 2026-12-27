@@ -32,8 +32,8 @@ import {
   type FoundMap,
   type NewMapArgs,
 } from "./commands.ts";
-import { readCut } from "./cut.ts";
-import { cutLanguages } from "./derive.ts";
+import { isSmallArea, readCut } from "./cut.ts";
+import { cutRequest } from "./derive.ts";
 import { keepDraft } from "./drafts.ts";
 import { newViewId, worldLook } from "./fit.ts";
 import { Riders } from "./follow.ts";
@@ -247,6 +247,11 @@ export class Chooser {
     return coarseTerrain(model, this.#look.width) !== null;
   }
 
+  /** A map this small can have details that the program does not come with (finer.ts), and has not. */
+  get isWithoutDetails(): boolean {
+    return isSmallArea(this.#look) && (this.#model?.detailsFrom ?? null) === null;
+  }
+
   /**
    * Why the map will be coarser than it should be, if the user is done now:
    * known when its data is made, and mostly before, from the names. Before
@@ -411,8 +416,9 @@ export class Chooser {
     if (this.map === null) return;
     const still = new AbortController();
     this.#still = still;
-    const { language } = modelOf(this.#session.environment(), this.map.id);
-    const request = { view, aspect, languages: cutLanguages(language) };
+    const model = modelOf(this.#session.environment(), this.map.id);
+    // With what was fetched for the map, where that has all of the view.
+    const request = cutRequest(model, view, aspect);
     const isMeant = (): boolean => !still.signal.aborted && this.#shown === view;
     try {
       if ((await betterDraft(request, still.signal)) && isMeant()) this.#preview();

@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-27
-- Code: `packages/extensions/map/src/tiles`: `service.ts` (who is asked, and their address), `grid.ts` (which tiles a view needs), `fetch.ts` (fetching, whatever is in the tiles), `kept.ts` (keeping them), `webp.ts` (the reader of lossless WebP), `heights.ts` (heights from tiles), `credits.ts` (whom a map names); `make/fetched-heights.ts` in the worker, reached through `make/worker.ts` and `make/client.ts`; `areasAt` in `make/world.ts`; in the editing part `fine-heights.ts` (the commands) and `FineHeights.svelte` (the panel), and `heightsFrom` in `derive.ts`; in the viewing part `heightsFrom`, `fetch` and `cell` (`model.ts`), `cellsOf` (`topography.ts`). `packages/map-data`: `src/height-makers.ts` and the notice in `src/editions.ts`. `packages/editor`: `FetchedData` (`kept-data.ts`), `ui/FetchedDataSetting.svelte`. `apps/web/src/about.ts`. `connect-src` in `apps/desktop/src-tauri/tauri.conf.json`.
+- Code: `packages/extensions/map/src/tiles`: `service.ts` (who is asked, and their address), `grid.ts` (which tiles a view needs), `fetch.ts` (fetching, whatever is in the tiles), `kept.ts` (keeping them), `webp.ts` (the reader of lossless WebP), `heights.ts` (heights from tiles), `credits.ts` (whom a map names); `make/fetched-heights.ts` in the worker, reached through `make/worker.ts` and `make/client.ts`; `areasAt` in `make/world.ts`; in the editing part `finer.ts` (the commands) and `FinerData.svelte` (the panel), which are also for the details of [0089](0089-details-for-a-map.md), and `terrainAsset` in `derive.ts`; in the viewing part `heightsFrom`, `fetch` and `cell` (`model.ts`), `cellsOf` (`topography.ts`). `packages/map-data`: `src/height-makers.ts` and the notice in `src/editions.ts`. `packages/editor`: `FetchedData` (`kept-data.ts`), `ui/FetchedDataSetting.svelte`. `apps/web/src/about.ts`. `connect-src` in `apps/desktop/src-tauri/tauri.conf.json`.
 - Tests: beside each file in `tiles`; `make/fetched-heights.test.ts`; `apps/web/src/fine-heights-in-editor.test.ts`; "those who have measured heights" in `packages/map-data/src/data.test.ts`; `scripts/lib/desktop-policy.test.ts`; `tests/e2e/map-heights.spec.ts`. No test asks the service for anything: they make tiles of their own (`tiles/test-tiles.ts`).
 
 ## Context
@@ -25,7 +25,7 @@ Its own pages, opened again on 2026-12-27:
 
 ### One press, one map
 
-The map's panel has "Get finer heights …". It opens a few lines in the panel: how much is fetched and from which address, what the service gets to see with a link to its own page about that, and that the heights become part of the map. "Get" fetches them. **Nothing is asked for before that press**, and nothing afterwards but the tiles.
+The map's panel has "Get finer heights …"; on a map of a small area the button gets its details too ([0089](0089-details-for-a-map.md)). It opens a few lines in the panel: how much is fetched and from which address, what the service gets to see with a link to its own page about that, and that the heights become part of the map. "Get" fetches them. **Nothing is asked for before that press**, and nothing afterwards but the tiles.
 
 The size is an estimate, 120 kB a tile (30 for flat land, 75 to 160 for mountains, measured): to know it, the program would have to ask.
 
@@ -59,7 +59,7 @@ From about 2 000 km and up the program's own heights fill the picture nearly as 
 
 `fetchTiles` knows nothing of what is in the tiles: it is given a service, tiles, a place to keep them, and a function that says whether a file can be read. Details fetched for a map ([0077](0077-finer-map-data.md), part 5) can use it with another `TileService`, which has the address, how many at once, and the most of tiles and bytes in one press.
 
-- Four at a time. Neither the page nor any cookies are sent (`no-referrer`, `credentials: "omit"`); the browser itself says which site or app the request is from (`Origin`). A redirect to somewhere else is an error.
+- Four at a time. Neither the page nor any cookies are sent (`no-referrer`, `credentials: "omit"`; a service can ask to be told which site it is, as that of 0089 does); the browser itself says which site or app the request is from (`Origin`). A redirect to somewhere else is an error.
 - "Not there" is an answer, and is kept too.
 - When the service is busy (429, 5xx) everybody waits, 1, 3 and 8 seconds or as long as it asks for, up to 20; when the network fails, one and two seconds. Then the user is told which of the two it was. "No" (403 and the like) is taken for no, at once.
 - At most 2 MB a tile and 50 MB a press, counted as they come.
@@ -93,7 +93,7 @@ The source is written on the map by itself, by the credit of [0087](0087-drawing
 
 ### What may leave the program
 
-The desktop app's `connect-src` has one address more, `https://tiles.mapterhorn.com`. A test holds it to be the only one, and the same as in `service.ts`. The player in an exported HTML file still has `connect-src 'none'`.
+The desktop app's `connect-src` has one address more, `https://tiles.mapterhorn.com`, and another since 0089. A test holds these to be the only ones, and the same as in `service.ts`. The player in an exported HTML file still has `connect-src 'none'`.
 
 ## User behaviour (Claude's choices)
 
@@ -108,7 +108,7 @@ The desktop app's `connect-src` has one address more, `https://tiles.mapterhorn.
 
 ## Known limitations
 
-- The coast, the rivers and the roads are still the map's own, which are coarse on a map of 40 km: the light and shade end at that coast, not at the real shore, and a road can run beside its valley.
+- Without details (0089) the coast, the rivers and the roads are still the program's own, which are coarse on a map of 40 km: the light and shade end at that coast, not at the real shore, and a road can run beside its valley.
 - German states, Austrian states, Italian regions and the four parts of the United Kingdom are named together on the map, and one by one only on the page.
 - `height-makers.ts` is as of its date. When Mapterhorn gets a new source, the map names the page but not the source until the table is changed. Its terms and list should be read once a year, with those of [0077](0077-finer-map-data.md).
 - Outside the countries with data of their own the heights are of what the satellites saw: trees and houses too.

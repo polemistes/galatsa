@@ -27,7 +27,7 @@ import {
   renderEditorUi,
   type Editor,
 } from "@galatsa/editor";
-import { fetchedHeights, mapDataIsInstalled } from "@galatsa/extension-map";
+import { fetchedMapData, mapDataIsInstalled } from "@galatsa/extension-map";
 import "@galatsa/renderer/fonts.css";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
 import { aboutGalatsa } from "./about.ts";
@@ -90,7 +90,7 @@ const ready = EditorApp.start({
   about: aboutGalatsa(),
   examples: EXAMPLES,
   ...(mapData === null ? {} : { mapData }),
-  fetchedData: [fetchedHeights],
+  fetchedData: fetchedMapData,
   ...(desktopStart !== null
     ? {
         backend: desktopStart.backend,

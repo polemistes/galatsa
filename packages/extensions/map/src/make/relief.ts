@@ -28,6 +28,8 @@ export interface TerrainRequest {
   readonly aspect: number;
   /** Of heights fetched from this service, where they are here (fetched-heights.ts). */
   readonly service?: string;
+  /** For a map of details fetched from this service (fetched-details.ts): on its land. */
+  readonly details?: string;
 }
 
 /**
@@ -79,17 +81,12 @@ export async function makeRelief(
   source: HeightSource,
   signal?: AbortSignal,
 ): Promise<MadeRelief> {
-  const box = boundsOf(view, aspect);
-  const width = view.width;
-  const [field, land] = await Promise.all([
-    source.heights({ box, width }),
-    source.land({ box, width }),
-  ]);
+  const field = await source.heights({ box: boundsOf(view, aspect), width: view.width });
   signal?.throwIfAborted();
   const raster = rasterOf(view, aspect, field.cell, RELIEF_PIXELS);
   const pause = breather();
   const heights = await heightsUnder(view, aspect, raster, field, pause, signal);
-  const cover = coverOf(land, view, aspect, raster);
+  const cover = await landUnder(view, aspect, raster, source);
   await pause();
   signal?.throwIfAborted();
   const metres = pixelOf(view, raster) * DEGREE_METRES;
@@ -97,6 +94,19 @@ export async function makeRelief(
   signal?.throwIfAborted();
   const bytes = await writePng(pixels, raster.width, raster.height, RELIEF_COLOURS);
   return { bytes, ...raster, sources: field.sources ?? source.heightSources };
+}
+
+/** How much of each pixel of a map's picture is land, as the map has it. */
+export async function landUnder(
+  view: MapWindow,
+  aspect: number,
+  raster: Raster,
+  source: HeightSource,
+): Promise<Float32Array> {
+  const own = await source.landCover?.(raster);
+  if (own != null) return own;
+  const land = await source.land({ box: boundsOf(view, aspect), width: view.width });
+  return coverOf(land, view, aspect, raster);
 }
 
 /** How much of each pixel is land. */

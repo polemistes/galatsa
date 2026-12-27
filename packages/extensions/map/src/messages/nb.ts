@@ -21,25 +21,13 @@ export default {
     "Nettstedet har fått en nyere versjon av Galatsa. Last sida på nytt for å få de fine kartdataene.",
   "terrain.blurred":
     "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Velg «Hent finere høyder» øverst for å gjøre dem skarpe.",
+  "terrain.blurred.small":
+    "Fjellene blir uskarpe når kartet viser så lite av jorda. Knappen for detaljer øverst henter finere høyder også.",
   "panel.blurred":
     "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Du kan hente finere høyder når utsnittet er valgt.",
   "terrain.coarser": "Fjellene er tegnet grovere. {why}",
   "heights.fetch": "Hent finere høyder …",
   "heights.open": "Finere høyder",
-  "heights.step": "bytte av høyder",
-  "heights.offer":
-    "Fjellene på dette kartet kan bli skarpere. Galatsa laster ned høydene fra {name} ({host}), omtrent {size} MB.",
-  "heights.sees":
-    "{name} får se hvilket område kartet viser, og nettadressen til maskina (IP-adressen). Ingenting blir hentet før du trykker på «Hent».",
-  "heights.privacy": "Hva {name} tar vare på",
-  "heights.after":
-    "Høydene blir en del av kartet. De som ser presentasjonen, trenger verken nett eller {name}. Kilden skrives i et hjørne av kartet.",
-  "heights.start": "Hent",
-  "heights.later": "Ikke nå",
-  "heights.kept":
-    "Høydene for dette kartet er hentet før og ligger på denne maskina. Ingenting blir lastet ned.",
-  "heights.use": "Bruk dem",
-  "heights.making": "Fjellene blir tegnet på nytt …",
   "heights.has": "Høydene på dette kartet er hentet fra {name}.",
   "heights.own": "Bruk høydene som følger med Galatsa",
   "heights.off":
@@ -51,16 +39,66 @@ export default {
     "Det er ikke hentet finere høyder for alt kartet viser nå, så fjellene er tegnet grovere.",
   "heights.gone.notice":
     "Fjellene er tegnet grovere, for det er ikke hentet finere høyder for alt kartet viser nå. Du kan hente dem i panelet til kartet.",
-  "heights.problem.offline":
-    "Høydene ble ikke hentet. Enten er du uten nett, eller så svarer ikke {name}. Kartet er som før. Det som kom, er tatt vare på til du prøver igjen.",
-  "heights.problem.busy":
-    "Høydene ble ikke hentet, for {name} har for mye å gjøre nå. Kartet er som før. Prøv igjen om litt.",
-  "heights.problem.refused":
-    "Høydene ble ikke hentet, for {name} sa nei til å gi dem ut. Kartet er som før.",
-  "heights.problem.damaged":
-    "Høydene ble ikke hentet, for noe av det {name} sendte, kunne ikke leses. Kartet er som før.",
-  "heights.problem.too-much":
-    "Høydene ble ikke hentet, for {name} sendte mye mer enn ventet. Kartet er som før.",
+  // Finer data for one map: details of a small area, and heights. What is fetched, from
+  // whom, and what became of it.
+  "details.fetch": "Hent detaljer for dette kartet …",
+  "panel.details":
+    "Kart over et så lite område kan få veier, stedsnavn og skarpe fjell. Du kan hente dem når utsnittet er valgt.",
+  "details.open": "Detaljer på dette kartet",
+  "details.step": "bytte av kartdata",
+  "finer.offers": "Dette kan hentes til kartet:",
+  "details.offer":
+    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Omtrent {size} MB fra {name} ({host}).",
+  "details.kept":
+    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Det er hentet før og ligger på denne maskina.",
+  "heights.offer":
+    "Finere høyder, så fjellene blir skarpe. Omtrent {size} MB fra {name} ({host}).",
+  "heights.kept":
+    "Finere høyder, så fjellene blir skarpe. De er hentet før og ligger på denne maskina.",
+  "finer.sees":
+    "{name} får se hvilket område kartet viser, at det er Galatsa som spør, og nettadressen til maskina (IP-adressen). Ingenting blir hentet før du trykker på «Hent».",
+  "finer.privacy": "Hva {name} tar vare på",
+  "finer.after":
+    "Det blir en del av kartet, så de som ser presentasjonen, trenger ikke nett. Kilden skrives i et hjørne.",
+  "details.licence":
+    "Lisensen til OpenStreetMap (ODbL) krever at kilden står på kartet når andre ser det. Resten av presentasjonen er din egen.",
+  "finer.start": "Hent",
+  "finer.use": "Bruk dem",
+  "finer.later": "Ikke nå",
+  "details.making": "Kartet blir tegnet på nytt …",
+  "details.has": "Detaljene på dette kartet er fra OpenStreetMap.",
+  "details.has.day":
+    "Detaljene på dette kartet er fra OpenStreetMap, slik det var {date}.",
+  "details.fewer":
+    "Detaljene ble hentet for et større område enn kartet viser nå. Hent på nytt, så kommer flere veier, gater og steder med.",
+  "details.fewer.notice":
+    "Detaljene ble hentet for et større område enn kartet viser nå. Du kan hente dem på nytt i panelet til kartet, så kommer flere veier og steder med.",
+  "details.gone":
+    "Det er ikke hentet detaljer for alt kartet viser nå, så det er tegnet med de grovere kartdataene som følger med Galatsa.",
+  "details.gone.notice":
+    "Kartet er tegnet grovere, for det er ikke hentet detaljer for alt det viser nå. Du kan hente dem i panelet til kartet.",
+  "details.own": "Bruk kartdataene som følger med Galatsa",
+  "details.wide":
+    "Kart som viser mindre enn omtrent {kilometres, number} km, kan også få veier, gater og stedsnavn fra OpenStreetMap.",
+  "details.none": "Det finnes ikke detaljer så nær polene.",
+  "details.disputed":
+    "Det er omstridt hvem {areas} hører til. På et kart med detaljer er grensene slik OpenStreetMap har dem. Der kan du ikke velge hvem sine grenser kartet skal følge.",
+  "details.disputed.notice":
+    "Det er omstridt hvem {areas} hører til. På et kart med detaljer er grensene slik OpenStreetMap har dem.",
+  "details.areas":
+    "Kart med detaljer har ikke land og områder som kan få hver sin farge. Du kan tegne egne områder på kartet.",
+  "finer.problem.offline":
+    "Ingenting ble hentet. Enten er du uten nett, eller så svarer ikke {name}. En reklameblokkerer kan også sperre for {host}. Kartet er som før. Det som kom, er tatt vare på til du prøver igjen.",
+  "finer.problem.busy":
+    "Ingenting ble hentet, for {name} har for mye å gjøre nå. Kartet er som før. Prøv igjen om litt.",
+  "finer.problem.refused":
+    "Ingenting ble hentet, for {name} sa nei til å gi det ut. Kartet er som før.",
+  "finer.problem.missing":
+    "Ingenting ble hentet, for {name} mangler noe av dette området. Kartet er som før.",
+  "finer.problem.damaged":
+    "Ingenting ble hentet, for noe av det {name} sendte, kunne ikke leses. Kartet er som før.",
+  "finer.problem.too-much":
+    "Ingenting ble hentet, for det var mye mer enn det {name} gir ut på en gang. Kartet er som før. Prøv med et mindre utsnitt.",
   text: "Kart",
   "text.named": "Kart: {name}",
   "text.places": "{map}. Viser {places}.",
@@ -266,7 +304,7 @@ export default {
   // Following the map's lines.
   follow: "Følg linjene i kartet",
   "follow.description":
-    "Det du tegner, følger grenser, kyster og elver mellom punkter på samme linje",
+    "Det du tegner, følger grenser, kyster og elver mellom punkter på samme linje, og veier på et kart med detaljer",
   "follow.ready":
     "Sett to punkter på samme grense, kyst eller elv for å følge den. Hold Ctrl (Cmd på Mac) for å sette et punkt fritt.",
   "follow.reading": "Henter linjene i kartet …",

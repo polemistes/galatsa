@@ -48,6 +48,8 @@ export default {
     "Tre kart som forteller hvem som kjempet om England i 1066, steg for steg.",
   "about.publicDomain": "Fritt for alle (public domain)",
   "about.noRestrictions": "Ingen begrensninger på bruken",
+  "about.openfreemap":
+    "Gir ut detaljene fra OpenStreetMap til kart over små områder. De hentes bare når du ber om det",
   "about.mapterhorn":
     "Finere høyder, som bare hentes når du ber om det. Siden viser hvem som har målt dem, og vilkårene deres",
   "about.copernicus":

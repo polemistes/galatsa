@@ -51,6 +51,7 @@
       turn: Math.round(chooser?.look.turn ?? 0),
       isMoving: chooser?.isMoving ?? false,
       isTerrainCoarse: chooser?.isTerrainCoarse ?? false,
+      isWithoutDetails: chooser?.isWithoutDetails ?? false,
       coarser: chooser?.coarser ?? false,
       isUntouched: chooser?.isUntouched ?? true,
     };
@@ -255,7 +256,9 @@
     )}
     <p class="hint" role="status" data-part="coarser">{t(message, values)}</p>
   {/if}
-  {#if now.isTerrainCoarse}
+  {#if now.isWithoutDetails}
+    <p class="hint" data-part="details-hint">{t(mapLabel("panel.details"))}</p>
+  {:else if now.isTerrainCoarse}
     <p class="hint">{t(mapLabel("panel.blurred"))}</p>
   {/if}
 </section>

@@ -24,6 +24,7 @@ export const LINE_KINDS = [
   "lake",
   "river",
   "province",
+  "road",
 ] as const satisfies readonly LineKind[];
 /** Added to the number of a kind: not seen, and only gone along. */
 export const HIDDEN = 128;
@@ -196,7 +197,8 @@ export class Lakes {
 /**
  * A river may stop this many degrees (a kilometre) from the line it runs out in, or
  * from the river it is a part of, where a dam or a small lake is between them: the
- * way goes on over the gap.
+ * way goes on over the gap. On a map of fetched details it is under a pixel: a road
+ * ends on another, but not in a point of it.
  */
 const GAP = 1 / 111;
 
@@ -279,7 +281,7 @@ function parted(lines: readonly SourceLine[]): SourceLine[] {
   const joints = new Map<number, Joint[]>();
   const bridges: SourceLine[] = [];
   const loose = lines.flatMap(({ kind, places }, line) =>
-    kind !== "river"
+    kind !== "river" && kind !== "road"
       ? []
       : [places[0]!, places.at(-1)!].flatMap((end) => {
           const key = placeOf(end);
@@ -291,7 +293,8 @@ function parted(lines: readonly SourceLine[]): SourceLine[] {
     for (const { line, end } of loose) {
       const joint = across(raw, end, line);
       if (joint === null) continue;
-      bridges.push({ kind: "river", isHidden: true, places: [end, joint.place] });
+      const { kind } = lines[line]!;
+      bridges.push({ kind, isHidden: true, places: [end, joint.place] });
       const known = joints.get(joint.line);
       if (known === undefined) joints.set(joint.line, [joint]);
       else known.push(joint);
@@ -333,12 +336,12 @@ const withPoints = (places: readonly Position[]): Position[] =>
     return next === undefined ? [place] : [place, ...pointsBetween(place, next)];
   });
 
-/** Puts lines together to a net. */
-export function netOf(lines: readonly SourceLine[]): WorldLines {
+/** Puts lines together to a net. `isFlat`: a side is straight on the map, and not as the globe has it. */
+export function netOf(lines: readonly SourceLine[], isFlat = false): WorldLines {
   const all = parted(
     lines
       .filter(({ places }) => places.length > 1)
-      .map((line) => ({ ...line, places: withPoints(line.places) })),
+      .map((line) => (isFlat ? line : { ...line, places: withPoints(line.places) })),
   );
   const { points, starts, cells, sides } = laidOut(all);
   const numbers = new Map<number, number>();
@@ -356,6 +359,70 @@ export function netOf(lines: readonly SourceLine[]): WorldLines {
     ends[2 * i + 1] = numberOf(places.at(-1)!);
   });
   return { points, starts, kinds, ends, meetings: numbers.size, cells, sides };
+}
+
+/**
+ * Lines that are on a flat map already, one after another as numbers: a map of fetched
+ * details has its lines itself (docs/adr/0089-details-for-a-map.md). The places are in
+ * degrees of a globe of their own, so small a part of it that it is as good as flat.
+ */
+export interface FlatLines {
+  /** x and y of every point, line after line. */
+  readonly points: Float64Array;
+  /** Where each line begins among the points; at the end, how many points there are. */
+  readonly starts: Uint32Array;
+  /** What each line is: its place in LINE_KINDS, or WATER for a ring of water. */
+  readonly kinds: Uint8Array;
+  /** Which water each ring is of; 0 for the lines. */
+  readonly waters: Uint32Array;
+}
+/** A ring of an area of water: what is in it is not seen. */
+export const WATER = 255;
+
+/** How long the sides of a river are at the most, to tell where it goes into a lake: ten pixels or so. */
+const RIVER_SIDE = 0.1;
+
+const inShortSides = (places: readonly Position[]): Position[] =>
+  places.flatMap(([x, y], i): Position[] => {
+    const [dx, dy] = [(places[i + 1]?.[0] ?? x) - x, (places[i + 1]?.[1] ?? y) - y];
+    const count = Math.max(1, Math.ceil(Math.hypot(dx, dy) / RIVER_SIDE));
+    return Array.from({ length: count }, (_, k) => [
+      x + (dx * k) / count,
+      y + (dy * k) / count,
+    ]);
+  });
+
+/** Those lines put together. */
+export function netOnMap({ points, starts, kinds, waters }: FlatLines): WorldLines {
+  const placesOf = (line: number): Position[] => {
+    const places: Position[] = [];
+    for (let i = starts[line]!; i < starts[line + 1]!; i++)
+      places.push([points[2 * i]!, points[2 * i + 1]!]);
+    return places;
+  };
+  const rings = new Map<number, Position[][]>();
+  const lines: SourceLine[] = [];
+  for (let line = 0; line < kinds.length; line++) {
+    const kind = LINE_KINDS[kinds[line]!];
+    if (kind !== undefined) lines.push({ kind, places: placesOf(line) });
+    else if (kinds[line] === WATER) {
+      const own = rings.get(waters[line]!);
+      if (own === undefined) rings.set(waters[line]!, [placesOf(line)]);
+      else own.push(placesOf(line));
+    }
+  }
+  const lakes = new Lakes();
+  for (const own of rings.values()) lakes.add(own);
+  return netOf(
+    lines.flatMap((line): SourceLine[] =>
+      line.kind === "river"
+        ? lakes
+            .parts(inShortSides(line.places))
+            .map((part) => ({ kind: "river", ...part }))
+        : [line],
+    ),
+    true,
+  );
 }
 
 /** The lines a map shows, put together. */

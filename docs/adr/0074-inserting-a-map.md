@@ -106,7 +106,8 @@ The drafts are slower than the 4 to 5 ms 0071 measured with throwaway code that 
 8. The wheel does over the map what it does on the canvas by the user's setting: with a mouse it zooms, with a trackpad two fingers move the world. Outside the map the canvas moves.
 9. The projection and the turn are in the panel in advanced mode only, with a sentence on what each projection is good for.
 10. A frame filled by a map has no dashed outline in the editor: it looked like a border on the map.
-11. A map made without a network keeps its coarser lines until its view is changed again, or until the user asks for finer data in its panel ([0081](0081-map-data-in-the-editions.md)).
+11. While a view of less than about 290 km is chosen, the panel says that such a map can have details, once it is chosen ([0089](0089-details-for-a-map.md)).
+12. A map made without a network keeps its coarser lines until its view is changed again, or until the user asks for finer data in its panel ([0081](0081-map-data-in-the-editions.md)).
 
 ## Known limitations
 

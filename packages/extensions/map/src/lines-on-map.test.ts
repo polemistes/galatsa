@@ -15,7 +15,7 @@ import { GRID, readCut } from "./cut.ts";
 import { following } from "./following.ts";
 import { LinesOfMap } from "./lines-on-map.ts";
 import { makeCut } from "./make/cut.ts";
-import { makeLines } from "./make/lines.ts";
+import { makeLines, netOnMap } from "./make/lines.ts";
 import { nearest, type Side } from "./make/test-sides.ts";
 import { WorldSource } from "./make/world.ts";
 import { readMap, type MapView } from "./model.ts";
@@ -24,7 +24,12 @@ import { equip, type Maker } from "./workshop.ts";
 
 vi.setConfig({ testTimeout: 120_000 });
 const source = new WorldSource(async (file) => new Uint8Array(await readFile(file)));
-const maker: Pick<Maker, "lines"> = { lines: (request) => makeLines(request, source) };
+const maker: Pick<Maker, "lines"> = {
+  lines: async (request) =>
+    "points" in request
+      ? { ...netOnMap(request), coarser: false }
+      : makeLines(request, source),
+};
 equip({ maker: maker as Maker });
 afterAll(() => equip({ maker: null }));
 

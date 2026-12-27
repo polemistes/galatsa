@@ -325,13 +325,21 @@ function wishesOf(
   return wishes;
 }
 
-/** Where a lake is on the map: its largest piece. */
+/**
+ * Where a lake is on the map: its largest piece. A map of fetched details has the names
+ * of its lakes as points, with the room there is about them (make/details.ts).
+ */
 function spotOn(
-  { parts }: CutItem,
+  { parts, at: point, room = 0 }: CutItem,
   { k, dx, dy }: Placed,
   w: number,
   h: number,
 ): Spot | null {
+  if (point !== undefined) {
+    const [x, y] = [point[0] * k + dx, point[1] * k + dy];
+    if (x < 0 || y < 0 || x > w || y > h) return null;
+    return { x, y, w: 2 * room * k, h: 2 * room * k };
+  }
   let best: Spot | null = null;
   for (const { box } of parts) {
     const spot = {

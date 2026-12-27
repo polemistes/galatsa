@@ -36,6 +36,9 @@ export function outdated(
   { cut, relief, heights }: Pick<MapModel, "cut" | "relief" | "heights">,
   data: Pick<MapCut, "data"> | null,
 ): "coarse" | "older" | null {
+  // The details the user has fetched are not to be lost for this: they may not be here
+  // (docs/adr/0089-details-for-a-map.md).
+  if (cut?.level !== undefined) return null;
   if ([cut, relief, heights].some((made) => made?.coarse === true)) return "coarse";
   return data !== null && isOlderData(data.data) ? "older" : null;
 }

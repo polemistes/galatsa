@@ -126,6 +126,10 @@ export function groundOf(
   areas.forEach((item, i) =>
     fillCells(item, cut, at, cols, rows, (from, to) => owner.fill(i, from, to + 1)),
   );
+  // On a map whose land does not end at the coast, the sea lies over it
+  // (docs/adr/0087-drawing-fine-maps.md).
+  for (const item of cut.layers.get("ocean") ?? [])
+    fillCells(item, cut, at, cols, rows, (from, to) => owner.fill(WATER, from, to + 1));
   const sizes = new Int32Array(areas.length);
   const boxes = new Int32Array(4 * areas.length);
   for (let row = 0, i = 0; row < rows; row++)

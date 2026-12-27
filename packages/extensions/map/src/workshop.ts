@@ -24,9 +24,9 @@ export type Maker = Pick<
   | "bands"
   | "search"
   | "area"
-  | "planHeights"
-  | "fetchHeights"
-  | "forgetHeights"
+  | "planFiner"
+  | "fetchFiner"
+  | "forgetFetched"
   | "lines"
 >;
 
@@ -133,8 +133,15 @@ interface Shelved {
 const SHELVED = 4;
 const shelf = new Map<string, Shelved>();
 
-function nameOf({ view, aspect, languages, level }: CutRequest & { view: MapView }) {
-  return [view.id, aspect.toPrecision(6), level ?? "", ...languages].join(" ");
+function nameOf({
+  view,
+  aspect,
+  languages,
+  level,
+  fetching,
+}: CutRequest & { view: MapView }) {
+  const how = [level ?? "", fetching ?? ""];
+  return [view.id, aspect.toPrecision(6), ...how, ...languages].join(" ");
 }
 
 /** Whether a view's cut is made, or being made. */
