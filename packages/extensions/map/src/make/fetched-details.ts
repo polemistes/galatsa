@@ -15,10 +15,16 @@ import { detailLevel, widestDetails } from "../tiles/level.ts";
 import { readVectorTile, unpacked } from "../tiles/mvt.ts";
 import { OPENFREEMAP, dayOf, type TileService } from "../tiles/service.ts";
 import { Coverage } from "./coverage.ts";
-import { DETAIL_LAYERS, areasOn, makeDetails, type DetailsRequest } from "./details.ts";
+import {
+  DETAIL_LAYERS,
+  areasOn,
+  makeDetails,
+  type DetailsRequest,
+  type NamedArea,
+} from "./details.ts";
 import { within, type Line } from "./plane.ts";
 import { boundsOf, projectionOf } from "./project.ts";
-import type { DisputeSource, SourceGeometry } from "./source.ts";
+import type { BesideDetails, SourceGeometry } from "./source.ts";
 
 /**
  * How large a tile is on its way here, more or less: those of a wide area have more of
@@ -85,9 +91,9 @@ interface Found {
 export class FetchedDetails {
   readonly #service: TileService;
   readonly #kept: KeptTiles;
-  readonly #own: DisputeSource;
+  readonly #own: BesideDetails;
 
-  constructor(own: DisputeSource, service = OPENFREEMAP, kept = new KeptTiles(service)) {
+  constructor(own: BesideDetails, service = OPENFREEMAP, kept = new KeptTiles(service)) {
     this.#own = own;
     this.#service = service;
     this.#kept = kept;
@@ -214,10 +220,13 @@ export class FetchedDetails {
     if (found === null) return null;
     const { tiles, level, edition } = found;
     // Without the program's own data there is only less to say.
-    const disputed = await this.#disputed(request).catch(() => []);
+    const [disputed, seas] = await Promise.all([
+      this.#disputed(request).catch(() => []),
+      this.#seas(request).catch(() => []),
+    ]);
     signal?.throwIfAborted();
     const data = `osm-${dayOf(edition)}`;
-    const from = { tiles, data, sources: SOURCES, disputed };
+    const from = { tiles, data, sources: SOURCES, disputed, seas };
     return {
       bytes: await makeDetails(request, from, signal),
       level,
@@ -260,6 +269,15 @@ export class FetchedDetails {
           ]
         : [],
     );
+  }
+
+  async #seas({ view, aspect, languages }: DetailsRequest): Promise<NamedArea[]> {
+    const area = { box: boundsOf(view, aspect), width: view.width };
+    const project = projectionOf(view, aspect, Infinity);
+    return (await this.#own.seasIn(area, languages)).map(({ geometry, ...item }) => ({
+      item,
+      rings: ringsOn(geometry, project).flat(),
+    }));
   }
 
   /** Lets go of all that is kept. */

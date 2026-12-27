@@ -46,20 +46,20 @@ export default {
   "details.step": "bytte av kartdata",
   "finer.offers": "Dette kan hentes til kartet:",
   "details.offer":
-    "Veier, gater, elver, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap, lastet ned fra {name} ({host}). Omtrent {size} MB.",
+    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Omtrent {size} MB fra {name} ({host}).",
   "details.kept":
-    "Veier, gater, elver, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. De er hentet før og ligger på denne maskina.",
+    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Det er hentet før og ligger på denne maskina.",
   "heights.offer":
-    "Finere høyder, så fjellene blir skarpe, lastet ned fra {name} ({host}). Omtrent {size} MB.",
+    "Finere høyder, så fjellene blir skarpe. Omtrent {size} MB fra {name} ({host}).",
   "heights.kept":
     "Finere høyder, så fjellene blir skarpe. De er hentet før og ligger på denne maskina.",
   "finer.sees":
     "{name} får se hvilket område kartet viser, at det er Galatsa som spør, og nettadressen til maskina (IP-adressen). Ingenting blir hentet før du trykker på «Hent».",
   "finer.privacy": "Hva {name} tar vare på",
   "finer.after":
-    "Det som hentes, blir en del av kartet. De som ser presentasjonen, trenger ikke nett. Kilden skrives i et hjørne av kartet.",
+    "Det blir en del av kartet, så de som ser presentasjonen, trenger ikke nett. Kilden skrives i et hjørne.",
   "details.licence":
-    "Kartdataene fra OpenStreetMap har en åpen lisens (ODbL). Den krever at kilden står på kartet når andre får se det. Resten av presentasjonen er din, og den gjelder ikke lisensen for.",
+    "Lisensen til OpenStreetMap (ODbL) krever at kilden står på kartet når andre ser det. Resten av presentasjonen er din egen.",
   "finer.start": "Hent",
   "finer.use": "Bruk dem",
   "finer.later": "Ikke nå",
@@ -80,9 +80,9 @@ export default {
     "Kart som viser mindre enn omtrent {kilometres, number} km, kan også få veier, gater og stedsnavn fra OpenStreetMap.",
   "details.none": "Det finnes ikke detaljer så nær polene.",
   "details.disputed":
-    "Det er omstridt hvem {areas} hører til. På dette kartet er grensene slik OpenStreetMap har dem, og følger ikke valget ditt under «Grenser».",
+    "Det er omstridt hvem {areas} hører til. På et kart med detaljer er grensene slik OpenStreetMap har dem. Der kan du ikke velge hvem sine grenser kartet skal følge.",
   "details.disputed.notice":
-    "Det er omstridt hvem {areas} hører til. På kart med detaljer er grensene slik OpenStreetMap har dem.",
+    "Det er omstridt hvem {areas} hører til. På et kart med detaljer er grensene slik OpenStreetMap har dem.",
   "details.areas":
     "Kart med detaljer har ikke land og områder som kan få hver sin farge. Du kan tegne egne områder på kartet.",
   "finer.problem.offline":

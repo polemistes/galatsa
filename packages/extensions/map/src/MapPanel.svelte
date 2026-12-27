@@ -178,6 +178,8 @@
   const listed = $derived.by(() => {
     if (now === null || now.cut === null || now.names === null) return null;
     const { cut, names, model } = now;
+    // A map with details has no countries to pick among.
+    if (model.cut?.level !== undefined) return null;
     const seen = (layer: string, kind?: string): string[] =>
       names.sorted(
         (cut.layers.get(layer) ?? [])
@@ -254,7 +256,6 @@
           onclick={() => actions.changeView(state.ids)}
           >{t(mapLabel("change-view"))}</button
         >
-        <!-- A map with details has no countries to pick among. -->
         {#if state.model.cut?.level === undefined}
           <button
             type="button"

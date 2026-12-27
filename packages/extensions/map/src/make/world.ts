@@ -40,7 +40,7 @@ import type {
   AreaShape,
   AreaShapes,
   AreaSource,
-  DisputeSource,
+  BesideDetails,
   HeightField,
   HeightSource,
   LayerRequest,
@@ -152,7 +152,7 @@ interface Names {
 }
 
 export class WorldSource
-  implements MapSource, HeightSource, AreaSource, LineSource, DisputeSource
+  implements MapSource, HeightSource, AreaSource, LineSource, BesideDetails
 {
   readonly data = DATA_SET;
   readonly sources = sourcesNamed([...SOURCES, FOREST_SOURCE]);
@@ -270,6 +270,34 @@ export class WorldSource
         : { id: item.id, names: namesOf(item.id, names, languages) }),
       geometry: land.geometry(item, box),
     }));
+  }
+
+  async seasIn(
+    { box }: TerrainArea,
+    languages: readonly string[],
+  ): Promise<readonly SourceItem[]> {
+    const read = async (level: MapLevel): Promise<SourceItem[]> => {
+      const [files, names] = await Promise.all([
+        this.#parts("seas", level, box),
+        this.#names(level, languages),
+      ]);
+      return files.flatMap((layer) =>
+        layer.inside(box).flatMap((item) => {
+          const { id, rank, class: kind } = item;
+          if (id === undefined) return [];
+          const geometry = layer.geometry(item, box);
+          return [
+            { id, class: kind, rank, names: namesOf(id, names, languages), geometry },
+          ];
+        }),
+      );
+    };
+    try {
+      return await read("10m");
+    } catch (error) {
+      if (!(error instanceof MissingFile)) throw error;
+      return read("50m");
+    }
   }
 
   async shapes(ids: readonly string[]): Promise<AreaShapes> {

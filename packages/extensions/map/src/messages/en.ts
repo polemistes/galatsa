@@ -50,20 +50,20 @@ export default {
   "details.step": "change of map data",
   "finer.offers": "This can be fetched for the map:",
   "details.offer":
-    "Roads, streets, rivers, water, forest, built-up land and place names from OpenStreetMap, downloaded from {name} ({host}). About {size} MB.",
+    "Roads, water, forest, built-up land and place names from OpenStreetMap. About {size} MB from {name} ({host}).",
   "details.kept":
-    "Roads, streets, rivers, water, forest, built-up land and place names from OpenStreetMap. They have been fetched before and are on this computer.",
+    "Roads, water, forest, built-up land and place names from OpenStreetMap. They have been fetched before and are on this computer.",
   "heights.offer":
-    "Finer heights, so that the mountains are sharp, downloaded from {name} ({host}). About {size} MB.",
+    "Finer heights, so that the mountains are sharp. About {size} MB from {name} ({host}).",
   "heights.kept":
     "Finer heights, so that the mountains are sharp. They have been fetched before and are on this computer.",
   "finer.sees":
     "{name} will see which area the map shows, that it is Galatsa that asks, and your computer’s address on the network (the IP address). Nothing is fetched before you press “Get”.",
   "finer.privacy": "What {name} keeps",
   "finer.after":
-    "What is fetched becomes part of the map. Those who watch the presentation need no network. The source is written in a corner of the map.",
+    "It becomes part of the map, so those who watch the presentation need no network. The source is written in a corner.",
   "details.licence":
-    "The map data from OpenStreetMap has an open licence (ODbL). It asks for the source to be on the map when others get to see it. The rest of the presentation is yours, and the licence does not apply to it.",
+    "The licence of OpenStreetMap (ODbL) asks for the source to be on the map when others see it. The rest of the presentation is your own.",
   "finer.start": "Get",
   "finer.use": "Use them",
   "finer.later": "Not now",
@@ -84,9 +84,9 @@ export default {
     "Maps that show less than about {kilometres, number} km can have roads, streets and place names from OpenStreetMap too.",
   "details.none": "There are no details this close to the poles.",
   "details.disputed":
-    "It is disputed who {areas} belongs to. On this map the borders are as OpenStreetMap has them, and do not follow your choice under “Borders”.",
+    "It is disputed who {areas} belongs to. On a map with details the borders are as OpenStreetMap has them. There you cannot choose whose borders the map follows.",
   "details.disputed.notice":
-    "It is disputed who {areas} belongs to. On maps with details the borders are as OpenStreetMap has them.",
+    "It is disputed who {areas} belongs to. On a map with details the borders are as OpenStreetMap has them.",
   "details.areas":
     "Maps with details have no countries and areas that can have a colour each. You can draw areas of your own on the map.",
   "finer.problem.offline":

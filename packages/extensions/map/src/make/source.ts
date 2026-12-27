@@ -104,12 +104,15 @@ export interface HeightSource {
   }): Promise<Float32Array | null>;
 }
 
-export interface DisputeSource {
+/** What a map of fetched details has from the world's data all the same (fetched-details.ts). */
+export interface BesideDetails {
   /** The disputed areas in or near a rectangle, with their shapes and their names in `languages`. */
   disputedIn(
     area: TerrainArea,
     languages: readonly string[],
   ): Promise<readonly SourceItem[]>;
+  /** The seas and fjords there, the same way. */
+  seasIn(area: TerrainArea, languages: readonly string[]): Promise<readonly SourceItem[]>;
 }
 
 /** An area of the map data as an area is made of it (area.ts): what it is, and its rings in degrees. */

@@ -50,6 +50,14 @@ export interface DetailTiles {
   readonly sources: readonly CutSource[];
   /** The disputed areas in view (`disputed` in the cut's layers): the tiles do not have the borders the user chose. */
   readonly disputed: readonly CutItemData[];
+  /** The seas and fjords of the program's own data, on the flat map: the tiles do not name them all. */
+  readonly seas: readonly NamedArea[];
+}
+
+/** Something with a name, and the rings it lies in. */
+export interface NamedArea {
+  readonly item: Omit<CutItemData, "kind" | "arcs">;
+  readonly rings: readonly Line[];
 }
 
 // ---------------------------------------------------------------------------
@@ -74,6 +82,8 @@ const LEAST_WOOD = 9;
 const MOST_SQUARES = 1_500_000;
 /** A tile's areas go on this share of its side outside it, and its own maker cut them no nearer. */
 const SPARE = 1 / 128;
+/** Water with less room than this to each side of its name has none. */
+const LEAST_ROOM = 12 * PIXEL;
 /** Ends this share of a tile's side from each other meet. */
 const MEETS = 1 / 1024;
 
@@ -140,6 +150,8 @@ const PLACES: Readonly<Record<string, number>> = {
 const APART: ReadonlySet<string> = new Set(["town", "village", "hamlet", "island"]);
 /** The kinds of water whose names stand on it: lakes have theirs in a layer of their own. */
 const OPEN_WATER: ReadonlySet<string> = new Set(["ocean", "sea", "bay", "strait"]);
+/** Bays, sounds and lakes are named after the seas and fjords every map knows. */
+const WATER_RANK = 9;
 /** What is short is left out of these; a gap in a larger road would be seen. */
 const SMALL: ReadonlySet<string | undefined> = new Set([
   "street",
@@ -455,40 +467,83 @@ export function fillGaps(
 /** How many squares across the room for the names of waters is measured in. */
 const ROOM_SQUARES = 320;
 
-/** The distance from a place on the map to what is not covered, in widths of the map. */
-export function roomIn(
-  areas: readonly (readonly Line[])[],
-  aspect: number,
-): (x: number, y: number) => number {
-  const wide = ROOM_SQUARES;
-  const tall = Math.max(1, Math.min(4 * wide, Math.ceil(aspect * wide)));
-  const cover = new Coverage(wide, tall);
-  for (const rings of areas)
-    for (const ring of rings) if (ring.length >= 6) cover.add(ring, wide);
-  const far = cover.done().map((share) => (share >= 0.5 ? Infinity : 0));
+/** How far each square of a grid of `wide` columns is from the nearest that is not wet, in squares. */
+function farIn(wet: Float32Array, wide: number): Float32Array {
+  const tall = wet.length / wide;
+  const far = wet.map((share) => (share >= 0.5 ? Infinity : 0));
   // Down and then up again, each square from those beside it that are done.
-  const look = (x: number, y: number, step: 1 | -1): void => {
-    const at = y * wide + x;
-    let least = far[at]!;
-    const from = (dx: number, dy: number, more: number): void => {
-      const [ox, oy] = [x + dx, y + dy];
-      if (ox >= 0 && oy >= 0 && ox < wide && oy < tall)
-        least = Math.min(least, far[oy * wide + ox]! + more);
-    };
-    from(-step, 0, 1);
-    from(0, -step, 1);
-    from(-step, -step, Math.SQRT2);
-    from(step, -step, Math.SQRT2);
-    far[at] = least;
-  };
-  for (let y = 0; y < tall; y++) for (let x = 0; x < wide; x++) look(x, y, 1);
-  for (let y = tall - 1; y >= 0; y--) for (let x = wide - 1; x >= 0; x--) look(x, y, -1);
-  return (x, y) => {
-    const at = Math.floor(y * wide) * wide + Math.floor(x * wide);
-    const found = far[at] ?? 0;
-    // All of the map is water.
-    return Math.min(found, Math.max(wide, tall)) / wide;
-  };
+  for (const step of [1, -1] as const)
+    for (let n = 0; n < far.length; n++) {
+      const at = step === 1 ? n : far.length - 1 - n;
+      const x = at % wide;
+      const y = (at - x) / wide;
+      let least = far[at]!;
+      for (const [dx, dy, more] of [
+        [-step, 0, 1],
+        [0, -step, 1],
+        [-step, -step, Math.SQRT2],
+        [step, -step, Math.SQRT2],
+      ] as const) {
+        const [ox, oy] = [x + dx, y + dy];
+        if (ox >= 0 && oy >= 0 && ox < wide && oy < tall)
+          least = Math.min(least, far[oy * wide + ox]! + more);
+      }
+      far[at] = least;
+    }
+  return far;
+}
+
+/** Where there is room for a name on water, in widths of the map. */
+export class Room {
+  readonly #tall: number;
+  readonly #water: Float32Array;
+  readonly #far: Float32Array;
+
+  constructor(areas: readonly (readonly Line[])[], aspect: number) {
+    this.#tall = Math.max(
+      1,
+      Math.min(4 * ROOM_SQUARES, Math.ceil(aspect * ROOM_SQUARES)),
+    );
+    this.#water = this.#covered(areas.flat());
+    this.#far = farIn(this.#water, ROOM_SQUARES);
+  }
+
+  #covered(rings: readonly Line[]): Float32Array {
+    const cover = new Coverage(ROOM_SQUARES, this.#tall);
+    for (const ring of rings) if (ring.length >= 6) cover.add(ring, ROOM_SQUARES);
+    return cover.done();
+  }
+
+  /** How far it is to the shore, or to the edge of the map. */
+  #to(far: Float32Array, square: number, x: number, y: number): number {
+    const edge = Math.min(x, 1 - x, y, this.#tall / ROOM_SQUARES - y);
+    return Math.max(0, Math.min((far[square] ?? 0) / ROOM_SQUARES, edge));
+  }
+
+  at(x: number, y: number): number {
+    const [column, row] = [Math.floor(x * ROOM_SQUARES), Math.floor(y * ROOM_SQUARES)];
+    return this.#to(this.#far, row * ROOM_SQUARES + column, x, y);
+  }
+
+  /** The place on the water of an area that is farthest from the end of either; null where there is none. */
+  most(
+    rings: readonly Line[],
+  ): { readonly at: readonly [x: number, y: number]; readonly room: number } | null {
+    const inside = this.#covered(rings);
+    const far = farIn(
+      inside.map((share, i) => Math.min(share, this.#water[i]!)),
+      ROOM_SQUARES,
+    );
+    let best: { at: readonly [number, number]; room: number } | null = null;
+    for (let i = 0; i < far.length; i++) {
+      if (far[i] === 0) continue;
+      const x = ((i % ROOM_SQUARES) + 0.5) / ROOM_SQUARES;
+      const y = (Math.floor(i / ROOM_SQUARES) + 0.5) / ROOM_SQUARES;
+      const room = this.#to(far, i, x, y);
+      if (room > (best?.room ?? 0)) best = { at: [x, y], room };
+    }
+    return best;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -646,19 +701,37 @@ export async function makeDetails(
         names,
       })),
   );
-  const roomAt = {
-    seas: roomIn(found.areas.get("ocean") ?? [], aspect),
-    lakes: roomIn(found.areas.get("lakes") ?? [], aspect),
+  const rooms = {
+    seas: new Room(found.areas.get("ocean") ?? [], aspect),
+    lakes: new Room(found.areas.get("lakes") ?? [], aspect),
   };
+  const waters = { seas: [] as CutItemData[], lakes: [] as CutItemData[] };
   for (const { id, kind, at: place, names } of found.waters.values()) {
     const layer = OPEN_WATER.has(kind) ? "seas" : kind === "lake" ? "lakes" : null;
     if (layer === null) continue;
-    const room = roomAt[layer](...place);
-    if (room <= 0) continue;
-    const list = layers.get(layer) ?? [];
-    layers.set(layer, list);
-    list.push({ id, kind: "point", at: at(place), room: Math.round(room * GRID), names });
+    const room = rooms[layer].at(...place);
+    // The name of a sound between two rocks would be all over them.
+    if (room < LEAST_ROOM) continue;
+    waters[layer].push({
+      id,
+      kind: "point",
+      rank: WATER_RANK,
+      at: at(place),
+      room: Math.round(room * GRID),
+      names,
+    });
   }
+  await breathe();
+  const named = new Set(waters.seas.map(({ names }) => names?.[0]));
+  for (const { item, rings } of from.seas) {
+    if (named.has(item.names?.[0])) continue;
+    const spot = rooms.seas.most(rings);
+    if (spot === null || spot.room < LEAST_ROOM) continue;
+    const room = Math.round(spot.room * GRID);
+    waters.seas.push({ ...item, kind: "point", at: at(spot.at), room });
+  }
+  for (const [layer, items] of Object.entries(waters))
+    if (items.length > 0) layers.set(layer, items);
   if (from.disputed.length > 0) layers.set("disputed", [...from.disputed]);
   await breathe();
 
