@@ -478,7 +478,7 @@ export function followPins(
  * The pin of an element where it is now. What `old` says of a point that has not
  * been moved stays, to the last decimal, and so does what it says of one behind
  * the globe that is still out of sight. `middle` gives the middle of what an end
- * is fastened to.
+ * is fastened to; null: what `old` says of the end stays, where it says something.
  */
 export function pinAt(
   item: OnMap,
@@ -505,7 +505,9 @@ export function pinAt(
       run.map((point, i): PinnedPoint | null => {
         const was = known.length === points.runs.length ? known[k]?.[i] : undefined;
         const end = endAt(points.runs, k, i);
-        const to = end === null || held[end] === null ? null : middle(held[end]);
+        const on = end === null ? null : held[end];
+        const to = on === null ? null : middle(on);
+        if (on !== null && to === null && was !== undefined) return was;
         const at = (to === null ? null : place(to, was?.at)) ?? place(point, was?.at);
         const handles = ([
           ["in", point.in, was?.in],

@@ -338,8 +338,9 @@ export interface AfterCommand {
 
 /** Since 2.8. What `AfterCommand` may ask about the command it ends. */
 export interface CommandDone {
-  /** The elements the command itself moved: `moved` without what was moved after it. */
+  /** What the command itself moved and changed, without what was done after it. */
   readonly moved: ReadonlySet<ElementId>;
+  readonly edited: ReadonlySet<ElementId>;
   /** The document's elements as they were before the command. */
   readonly before: ElementsThen;
 }
@@ -855,7 +856,7 @@ export class CommandRegistry {
       const own = noted.take();
       let { moved, edited } = own;
       if (moved.size === 0 && edited.size === 0) return result;
-      const command: CommandDone = { moved: own.moved, before: noted.before };
+      const command: CommandDone = { ...own, before: noted.before };
       for (const stage of STAGES)
         for (const [id, { extension, definition }] of this.#after) {
           if (definition.stage !== stage) continue;

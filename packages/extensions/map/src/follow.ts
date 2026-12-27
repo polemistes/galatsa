@@ -139,12 +139,16 @@ function sameSpots(a: readonly Point[], b: readonly Point[], size: number): bool
 }
 
 /**
- * Whether an element is where it was on a map: at the same place in its frame, or
+ * Whether points are where they were on a map: at the same place in its frame, or
  * at the same place on the globe's plane, as when a side of the frame was dragged
  * or all of it scaled.
  */
-function isStill(was: MapInFrame, now: MapInFrame, before: OnMap, after: OnMap): boolean {
-  const [from, to] = [spotsOf(before), spotsOf(after)];
+function areStill(
+  was: MapInFrame,
+  now: MapInFrame,
+  from: readonly Point[],
+  to: readonly Point[],
+): boolean {
   if (sameSpots(from, to, now.box.w)) return true;
   return (
     samePlane(was.view, now.view) &&
@@ -213,17 +217,41 @@ class Looked {
     if (was === null) return true;
     if (!this.#isTouched(item.id)) return true;
     const before = this.before(item.id);
-    return before !== null && isStill(was, map, before, item);
+    return before !== null && areStill(was, map, spotsOf(before), spotsOf(item));
+  }
+
+  /**
+   * Whether the command moved an element on the map, or fastened a line in it
+   * otherwise: `byCommand` is what it did something to.
+   */
+  isMoved(id: ElementId, byCommand: ReadonlySet<ElementId>): boolean {
+    const { was, map } = this;
+    if (was === null || !isWithinAny(this.#now, id, byCommand, map.frame)) return false;
+    const [from, to] = [this.#before, this.#now].map((state) =>
+      middleIn(state, id, map.frame),
+    );
+    if (!from || !to || !areStill(was, map, [from], [to])) return true;
+    const [before, now] = [this.before(id), onMap(this.#ctx, this.#now, id, map.frame)];
+    if (before === null || now === null) return false;
+    const ends = ({ points }: OnMap): string => JSON.stringify(points?.fastenedTo);
+    return ends(before) !== ends(now) || !areStill(was, map, spotsOf(before), spotsOf(now));
   }
 
   #isTouched(id: ElementId): boolean {
-    const { resolver: r } = this.#now;
-    for (let at: ElementId | null = id; at !== null; at = r.parentOf(at)) {
-      if (this.#touched.has(at)) return true;
-      if (at === this.map.frame) return false;
-    }
-    return false;
+    return isWithinAny(this.#now, id, this.#touched, this.map.frame);
   }
+}
+
+/** Whether an element, or something it is in below `frame`, is one of `ids`. */
+function isWithinAny(
+  { resolver: r }: ElementsThen,
+  id: ElementId,
+  ids: ReadonlySet<ElementId>,
+  frame: ElementId,
+): boolean {
+  for (let at: ElementId | null = id; at !== null && at !== frame; at = r.parentOf(at))
+    if (ids.has(at)) return true;
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -249,16 +277,20 @@ function write(ctx: CommandContext, id: ElementId, to: Followed): void {
 const writePinOf = (ctx: CommandContext, id: ElementId, pin: Pin): void =>
   setExt(ctx.doc, id, PIN_SLOT, writePin(pin));
 
-/** The pin of an element where it is, for `pinAt`. */
+/**
+ * The pin of an element where it is, for `pinAt`. An end that is fastened to
+ * something `isMoved` says no to keeps the pin it has.
+ */
 function pinned(
   state: ElementsThen,
   item: OnMap,
   { box, frame }: MapInFrame,
   plane: MapPlane,
   old: Pin | null,
+  isMoved: (id: ElementId) => boolean = () => true,
 ): Pin {
   return pinAt(item, plane, box, old, heldBy(state, item), (id) =>
-    middleIn(state, id, frame),
+    old === null || isMoved(id) ? middleIn(state, id, frame) : null,
   );
 }
 
@@ -324,15 +356,18 @@ export const keepPinned: AfterCommand = {
 export const writePins: AfterCommand = {
   name: "write-pins",
   stage: "last",
-  run(ctx, moved, edited, { before }) {
+  run(ctx, moved, edited, command) {
     const now = elementsNow(ctx);
+    const { before } = command;
     const touched = new Set([...moved, ...edited]);
+    const byCommand = new Set([...command.moved, ...command.edited]);
     const pins = new Map<ElementId, Pin | null>();
     for (const frame of framesTouched(ctx, now, touched)) {
       const map = mapIn(now, frame)!;
       const plane = planeOf(map);
       if (plane === null) continue;
       const looked = new Looked(ctx, now, before, touched, map);
+      const isMoved = (id: ElementId): boolean => looked.isMoved(id, byCommand);
       for (const id of liesOn(now, frame)) {
         const old = pinOn(now, id);
         if (old?.form === "off") continue;
@@ -340,7 +375,8 @@ export const writePins: AfterCommand = {
         if (item === null) continue;
         // One off the Earth stays there, whatever the map comes to show under it.
         if (old?.form === "away" && looked.isStill(item)) continue;
-        const pin = pinned(now, item, map, plane, old?.form === "away" ? null : old);
+        const known = old?.form === "away" ? null : old;
+        const pin = pinned(now, item, map, plane, known, isMoved(id) ? undefined : isMoved);
         if (old === null || JSON.stringify(pin) !== JSON.stringify(old)) pins.set(id, pin);
       }
     }
