@@ -42,7 +42,7 @@ What is to have a name comes in order: countries, the largest first; seas; capit
 
 **Room is kept for the name in Bokmål, Nynorsk and English at once**, the widest of the three. A change between them moves nothing, and shows the same towns; and it makes no new data, since every map has all three. The cost is a town or two less than one language alone would have room for.
 
-Another language is fetched: the editor makes the map's data again with the names in that language too ([0074](0074-inserting-a-map.md)), and the map is seen as it was meanwhile, with English names. `cut.language` says which language that is, so that a map that came without it is seen to lack it. Nothing waits for it, and nothing else of the map changes. Where the finest map data is not to be had without a network, the lines are not made coarser for the sake of the names: the program says so and tries again. A name longer than there is room for gets another place, or smaller letters, down to seven tenths; a town that is still too long is written in English, **so the towns are the same in every language**.
+Another language is fetched: the editor makes the map's data again with the names in that language too ([0074](0074-inserting-a-map.md)), and the map is seen as it was meanwhile, with English names. `cut.language` says which language that is, so that a map that came without it is seen to lack it. Nothing waits for it, and nothing else of the map changes. Where the finest map data is not to be had, the lines are not made coarser for the sake of the names: the program says why ([0081](0081-map-data-in-the-editions.md)) and tries again. A map that was made of the coarse data already gets the names from it too. A name longer than there is room for gets another place, or smaller letters, down to seven tenths; a town that is still too long is written in English, **so the towns are the same in every language**.
 
 Offered are the fifteen other languages of the map data whose letters are in the program's fonts and are read from left to right. Arabic, Bengali, Chinese, Hebrew, Hindi, Japanese, Korean, Persian and Urdu are in the data and not offered: they would be drawn in whatever font each machine has, or none.
 
@@ -76,7 +76,18 @@ A part of its own over the layers, folded out: the language; countries, seas, to
 
 On one laptop that others used at the same time, 2026-12-27, no window and no graphics card, 1 280 by 720 (`apps/web/map.html`).
 
-MEASURED
+Milliseconds a frame took, the median and what 95 % of the frames were within, for the map of Europe in `atlas` with relief and forest, drawn with and without names in turn, the best of five to eight rounds. The machine was never quiet (a load of 5 to 13), and alone it does better; the difference between the rows is what the names cost.
+
+| | whole map | in, 1 to 30 times |
+| --- | --- | --- |
+| Chromium, with names | 9.3 / 9.9 | 4.8 / 9.2 |
+| Chromium, without | 6.3 / 7.2 | 2.5 / 6.4 |
+| Firefox, with names | 37 / 40 | 18 / 40 |
+| Firefox, without | 32 / 35 | 12 / 32 |
+
+The goal is 95 % within 16.7 ms in Chromium and 33 in Firefox. **Europe in Firefox does not keep it on this machine as busy as it was, and hardly without names**; the same map in `political`, which has no relief, does (28 and 30 with names). The names cost 3 ms in Chromium and 5 to 8 in Firefox, most of it the letters, which have a new size in each frame while the camera zooms. With the lines round them drawn anew in each frame they cost 28 ms in the part of the flight where the most names are seen (1 to 2 times), and 8 to 10 with pictures of the lines. The first frame at a zoom the camera jumps to takes 15 to 35 ms more, once.
+
+Finding room for the names of Europe takes about 45 ms the first time and 8 to 15 when something is changed (Node), and is done once for each map, not in a frame.
 
 ## User behaviour (Claude's choices)
 
