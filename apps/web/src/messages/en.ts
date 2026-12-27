@@ -48,5 +48,5 @@ export default {
   "about.mapterhorn":
     "Finer heights, fetched only when you ask for them. All who have measured them are there, with their terms",
   "about.copernicus":
-    "The heights from Mapterhorn where nobody else is named on the map. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30",
+    "The heights from Mapterhorn where countries have none of their own. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30",
 };

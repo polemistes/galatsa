@@ -108,7 +108,7 @@ The desktop app's `connect-src` has one address more, `https://tiles.mapterhorn.
 
 ## Known limitations
 
-- The coast is still the map's own, which is coarse on a map of 40 km: the light and shade end at it, not at the real shore.
+- The coast, the rivers and the roads are still the map's own, which are coarse on a map of 40 km: the light and shade end at that coast, not at the real shore, and a road can run beside its valley.
 - German states, Austrian states, Italian regions and the four parts of the United Kingdom are named together on the map, and one by one only on the page.
 - `height-makers.ts` is as of its date. When Mapterhorn gets a new source, the map names the page but not the source until the table is changed. Its terms and list should be read once a year, with those of [0077](0077-finer-map-data.md).
 - Outside the countries with data of their own the heights are of what the satellites saw: trees and houses too.

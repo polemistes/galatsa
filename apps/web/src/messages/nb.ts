@@ -48,5 +48,5 @@ export default {
   "about.mapterhorn":
     "Finere høyder, som bare hentes når du ber om det. Der står alle som har målt dem, og vilkårene deres",
   "about.copernicus":
-    "Høydene fra Mapterhorn der ingen andre er nevnt på kartet. De som driver Copernicus-programmet, har ikke noe ansvar for bruken av dem",
+    "Høydene fra Mapterhorn der landene ikke har egne. De som driver Copernicus-programmet, har ikke noe ansvar for bruken av dem",
 };
