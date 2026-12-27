@@ -20,6 +20,7 @@ import {
   typeSettings,
   type AnyElementView,
   type DocumentSettings,
+  type ElementBox,
 } from "./element-type.ts";
 import type {
   ActivationContext,
@@ -506,7 +507,9 @@ export class ViewHost {
   /**
    * Draws an extension element in its local box: with its type, or as a
    * placeholder when the type is missing, older than the element, or throws
-   * while drawing. `settings` are the document's, for types that read them.
+   * while drawing. `settings` are the document's, for types that read them;
+   * `viewHeight` is how high what the camera shows is (`ElementBox.viewHeight`,
+   * since 2.9).
    */
   drawElement(
     ctx: DrawContext,
@@ -516,8 +519,14 @@ export class ViewHost {
     },
     id: ElementId,
     settings: DocumentSettings = NO_SETTINGS,
+    viewHeight?: number,
   ): void {
-    const box = { id, w: element.size?.w ?? 0, h: element.size?.h ?? 0 };
+    const box: ElementBox = {
+      id,
+      w: element.size?.w ?? 0,
+      h: element.size?.h ?? 0,
+      ...(viewHeight === undefined ? {} : { viewHeight }),
+    };
     const resolved = this.resolve(element);
     if (resolved.status === "core") return;
     if (resolved.status === "placeholder") {

@@ -7,7 +7,7 @@ import { FRAME_TYPE, GROUP_TYPE, type Element, type ElementId } from "@galatsa/c
 import { afterEach, describe, expect, it } from "vitest";
 import { CanvasRenderer } from "./renderer.ts";
 import { sceneFromSnapshot } from "./scene.ts";
-import { box, RECT, RecordingContext, record, testHost } from "./test-support.ts";
+import { box, HELD, RECT, RecordingContext, record, testHost } from "./test-support.ts";
 
 const VIEW = { width: 800, height: 600, devicePixelRatio: 1 };
 
@@ -145,6 +145,34 @@ describe("renderRegion", () => {
     expect(drawn).toEqual(["b"]);
     expect(made.length).toBeGreaterThan(0);
     expect(renderer.stats).toEqual(before);
+  });
+
+  it("shows what keeps its size on the screen as the camera would, in pieces as in one; and as large as it gets among elements picked out", async () => {
+    const made = fakeOffscreen();
+    const { renderer } = setup(record([["held", box(HELD, 50, 50, 100, 100)]]));
+    /** How high it was drawn, in pixels. */
+    const drawnHigh = (): number => {
+      // Whoever reads a canvas's pixels asks it for its context once more.
+      const ctx = made.findLast((one) => one.named("lineTo").length > 0)!;
+      const down = [...ctx.named("moveTo"), ...ctx.named("lineTo")].map(
+        ({ args }) => args[1] as number,
+      );
+      return Math.max(...down) - Math.min(...down);
+    };
+    const image = { width: 400, height: 200, mediaType: "image/png" } as const;
+    const rect = { x: 0, y: 0, w: 400, h: 200 };
+    await renderer.renderRegion({ space: null, rect }, image);
+    expect(drawnHigh()).toBeCloseTo(20, 9);
+    // Ten times as many pixels: ten times as large.
+    const large = { ...image, width: 4000, height: 2000 };
+    await renderer.renderRegion({ space: null, rect }, large);
+    expect(drawnHigh()).toBeCloseTo(200, 9);
+    // A part of that picture.
+    const tile = { x: 500, y: 500, width: 1000, height: 1000 };
+    await renderer.renderTile({ space: null, rect }, large, tile).catch(() => {});
+    expect(drawnHigh()).toBeCloseTo(200, 9);
+    await renderer.renderRegion({ space: null, rect, pickedOut: true }, image);
+    expect(drawnHigh()).toBeCloseTo(100, 9);
   });
 
   it("draws again once the fonts that text asked for have loaded", async () => {

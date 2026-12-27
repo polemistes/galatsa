@@ -11,6 +11,7 @@ import type { ToolDefinition } from "@galatsa/extension-api/editing";
 import { drawingParent, pointIn } from "@galatsa/extension-select";
 import { MAP_COMMANDS } from "./commands.ts";
 import type { InsertPlaceArgs } from "./place-commands.ts";
+import { nextSymbol } from "./symbol-choice.ts";
 import { isTyped } from "./tools.ts";
 import { mapLabel } from "./view.ts";
 
@@ -49,7 +50,7 @@ export const placeTool: ToolDefinition = {
         const { doc, services } = session.environment();
         const parent = drawingParent(doc, services, event);
         const { x, y } = pointIn(services.scene, event, parent);
-        const args: InsertPlaceArgs = { x, y, parent };
+        const args: InsertPlaceArgs = { x, y, parent, ...nextSymbol(doc) };
         const made = session.run<ElementId>(MAP_COMMANDS.insertPlace, args);
         if (made.ok) session.editText(made.value);
         session.done();

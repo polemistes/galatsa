@@ -246,7 +246,7 @@ After each command, in the same undo step (`AfterCommand`):
 | `textColor`        | The name's colour, or null                                                                                                                               | The style's             |
 | `hold`             | null, or the symbol's height as a part of the height of the picture shown: the symbol then never grows past that on the screen, however far one zooms in | null                    |
 
-`hold` is measured against the height of the view, not in pixels, so that a 4K export looks as the screen does; and the element's box is the largest it gets, so culling and hits need not know the zoom.
+`hold` is measured against the height of the view, not in pixels, so that a 4K export looks as the screen does; and the element's box is the largest it gets, so culling need not know the zoom ([0083](0083-symbols.md)).
 
 **Areas and lines** are ordinary shapes with pins; there is no element type for them. An area made from the data ("an area of Georgia") is a free shape with the points of the editor's own data, so that it is whole also where the view cuts the country off. Two shape kinds are added later, each with `nodes` of one open run: `sweep`, a curved arrow for movements (`head`, `taper`), and `front`, a line with teeth on one side (`tooth`, `toothSize`, `toothGap`, `toothSide`).
 
@@ -283,7 +283,7 @@ While the view is being chosen, the editor projects the 1:110m data every frame 
 
 **The interface grows by** (all additive):
 
-- `DrawContext.view`: the visible rectangle in the element's own units, not cut to its box. For culling, and for `hold`.
+- `DrawContext.view`: the visible rectangle in the element's own units, not cut to its box. For culling; `hold` has `ElementBox.viewHeight` ([0083](0083-symbols.md)).
 - `DrawContext.decoded(asset, decoder)`: an asset's bytes, decoded once and kept within the renderer's budget, or "loading" or "missing". Pictures, PDF, SVG and thumbnails wait for it as they wait for images.
 - `AfterCommand` gets the elements whose data or `ext` changed, beside those that moved.
 - Derived assets: work an extension does after a command, outside undo (part 4).

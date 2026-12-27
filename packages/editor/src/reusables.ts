@@ -60,11 +60,17 @@ export async function selectionPicture(editor: Editor): Promise<Uint8Array | nul
   }
   if (box === null) return null;
   const air = Math.max(box.w, box.h, 1) * 0.06;
+  const [first] = editor.selection;
+  const isOneFrame =
+    editor.selection.length === 1 && editor.live.get(first!)?.type === FRAME_TYPE;
   try {
     const bytes = await editor.renderer.renderRegion(
       {
         space: null,
         rect: { x: box.x - air, y: box.y - air, w: box.w + 2 * air, h: box.h + 2 * air },
+        // The elements by themselves: what keeps its size on the screen is as large as
+        // it gets, but for what is in the one frame that is kept.
+        pickedOut: !isOneFrame,
       },
       { ...REUSABLE_PICTURE, mediaType: "image/jpeg" },
     );

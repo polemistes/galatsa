@@ -75,6 +75,15 @@ export interface ElementBox {
   /** Size of the unrotated box, in world units. */
   readonly w: number;
   readonly h: number;
+  /**
+   * Since 2.9. How high what the camera shows is, in world units, for what keeps
+   * its size on the screen (a symbol on a map, docs/adr/0083): the whole
+   * picture's height where it is drawn in pieces. Given where the element is
+   * drawn, found with the pointer, edited in place or has its handles shown.
+   * Absent where no camera shows it, as in a picture of elements that were
+   * picked out, and where it is only read: it is then as large as it can be.
+   */
+  readonly viewHeight?: number;
 }
 
 /**
@@ -145,10 +154,19 @@ export interface ElementTypeView<M> {
 
   /**
    * True if `point` (in the local box) hits the element, within `tolerance`
-   * world units. The renderer has already found the point near the bounds.
+   * world units. The renderer has already found the point near the bounds:
+   * since 2.9 within twice the tolerance of them, so that a type may take what is
+   * very small on the screen from a little farther away.
    * Default: inside the box, grown by the tolerance.
    */
   hitTest?(model: M, point: Point, box: ElementBox, tolerance: number): boolean;
+
+  /**
+   * Since 2.9. What the element takes of its box as the camera shows it, for a type
+   * whose elements may keep their size on the screen (`ElementBox.viewHeight`): what
+   * is outlined where it is selected. Default: the box.
+   */
+  seen?(model: M, box: ElementBox): Rect;
 
   /**
    * The assets the element shows, so a viewer can load them ahead and say which

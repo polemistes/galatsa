@@ -123,6 +123,8 @@ export interface Region {
   /** Container whose local space `rect` is in; null for the root. */
   readonly space: ElementId | null;
   readonly rect: Rect;
+  /** Of elements that were picked out, not what a camera shows (`RegionRequest.pickedOut`). */
+  readonly pickedOut?: boolean;
 }
 
 export interface RegionImage {
@@ -236,6 +238,8 @@ interface Target {
   };
   /** Draw no background (renderRegion and renderTile only). */
   readonly transparent?: boolean;
+  /** A picture that is not what a camera shows (`Region.pickedOut`). */
+  readonly pickedOut?: boolean;
   /**
    * A colour painted first, under the background: what a format without
    * transparency (JPEG) shows where the picture is not opaque.
@@ -615,6 +619,8 @@ export class CanvasRenderer {
       return map;
     };
     const host = this.#host;
+    /** In device pixels: a tile is a part of what the camera shows. */
+    const shownPx = target.backdrop?.h ?? viewport.height * viewport.devicePixelRatio;
     const edit = this.#edit !== null && !this.#edit.ended ? this.#edit : null;
     const editing = target.screen === true && edit !== null ? edit.id : null;
     // The part of the element being edited (a table's cell), or all its text.
@@ -635,7 +641,13 @@ export class CanvasRenderer {
             node.id === editing ? editPart : false,
             node.id,
           );
-          host.drawElement(dc, node.record, node.id as ElementId, settings);
+          host.drawElement(
+            dc,
+            node.record,
+            node.id as ElementId,
+            settings,
+            target.pickedOut === true ? undefined : shownPx / s,
+          );
           stats.elementsDrawn++;
           continue;
         }
@@ -792,7 +804,8 @@ export class CanvasRenderer {
       const lx = (px - map.ox) / s;
       const ly = (py - map.oy) / s;
       const tol = tolPx / s;
-      const near = { x: lx - tol, y: ly - tol, w: 2 * tol, h: 2 * tol };
+      // Twice as far away: a type may take what is very small on the screen from there.
+      const near = { x: lx - 2 * tol, y: ly - 2 * tol, w: 4 * tol, h: 4 * tol };
       // Elements under half a device pixel are not drawn, so they are not hit.
       const candidates = tree.visibleChildren(container, grow(near), 0.5 / s);
       for (let i = candidates.length - 1; i >= 0; i--) {
@@ -838,7 +851,7 @@ export class CanvasRenderer {
   ): boolean {
     const m = elementMatrix(map, node.x, node.y, node.w, node.h, node.rot);
     const p = invert(m, px, py);
-    const box: ElementBox = { id: node.id, w: node.w, h: node.h };
+    const box = this.#boxOf(node, map);
     try {
       const resolved = this.#host.resolve(node.record);
       if (resolved.status === "known" && resolved.type.definition.hitTest) {
@@ -851,7 +864,31 @@ export class CanvasRenderer {
     return p.x >= -tol && p.x <= node.w + tol && p.y >= -tol && p.y <= node.h + tol;
   }
 
-  /** The screen rectangle of an element, or null if it is not in the scene or draws nothing. */
+  /** An element's box, with how high what the camera shows is. */
+  #boxOf({ id, w, h }: SceneNode, map: SpaceMap): ElementBox {
+    const { height, devicePixelRatio } = this.#viewport;
+    return { id, w, h, viewHeight: (height * devicePixelRatio) / map.scale };
+  }
+
+  /** What an element takes of its box now (`ElementTypeView.seen`). */
+  #seen(node: SceneNode, map: SpaceMap): Rect {
+    const whole = { x: 0, y: 0, w: node.w, h: node.h };
+    if (node.kind !== "element") return whole;
+    try {
+      const resolved = this.#host.resolve(node.record);
+      if (resolved.status !== "known" || !resolved.type.definition.seen) return whole;
+      const read = this.#host.read(node.record, this.#settings);
+      if (read === undefined) return whole;
+      return resolved.type.definition.seen(read.model, this.#boxOf(node, map));
+    } catch {
+      return whole;
+    }
+  }
+
+  /**
+   * The screen rectangle of an element as it is seen, or null if it is not in the
+   * scene or draws nothing.
+   */
   screenBounds(id: ElementId): ScreenRect | null {
     const node = this.#tree?.nodes.get(id);
     if (!node?.bounds) return null;
@@ -866,7 +903,8 @@ export class CanvasRenderer {
         const p = apply(m, x, y);
         return { x: p.x / dpr, y: p.y / dpr };
       };
-      corners = [at(0, 0), at(node.w, 0), at(node.w, node.h), at(0, node.h)];
+      const { x, y, w, h } = this.#seen(node, map);
+      corners = [at(x, y), at(x + w, y), at(x + w, y + h), at(x, y + h)];
       rotation = node.rot;
     } else {
       const b = node.bounds;
@@ -1411,6 +1449,7 @@ export class CanvasRenderer {
       camera,
       transparent,
       ...(matte !== undefined ? { matte } : {}),
+      ...(region.pickedOut === true ? { pickedOut: true } : {}),
       ...(whole
         ? {}
         : { backdrop: { x: -tile.x, y: -tile.y, w: picture.width, h: picture.height } }),

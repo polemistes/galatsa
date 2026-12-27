@@ -12,8 +12,16 @@ import {
   type ElementId,
   type Json,
   type Point,
+  type Size,
 } from "@galatsa/core";
-import { dataMap, edit, yLookup } from "@galatsa/core/ydoc";
+import {
+  addAsset,
+  dataMap,
+  edit,
+  moveElement,
+  resizeElement,
+  yLookup,
+} from "@galatsa/core/ydoc";
 import {
   defineCommand,
   defineElementEditing,
@@ -25,6 +33,9 @@ import {
   type CommandContext,
   type FieldChange,
   type FieldDefinition,
+  type FitCause,
+  type FittedSize,
+  type TextStyle,
 } from "@galatsa/extension-api/editing";
 import { canTarget, isOpenContainer } from "@galatsa/extension-basics";
 import {
@@ -54,14 +65,23 @@ import {
   PLACE_OUTLINE,
   PLACE_TYPE,
   SIDES,
+  isHold,
   namePlace,
   placeView,
   readPlace,
+  seenPlace,
   sideNear,
   type PlaceModel,
   type Side,
 } from "./place.ts";
-import { DEFAULT_SYMBOL, SYMBOLS } from "./symbols.ts";
+import {
+  boxFor,
+  isOwnSymbol,
+  ownSymbol,
+  type OwnSymbol,
+  type SymbolChoice,
+} from "./symbol-choice.ts";
+import { DEFAULT_SYMBOL, isSymbolName, type SymbolName } from "./symbols.ts";
 import { contrast, themeOf } from "./theme.ts";
 import { mapLabel } from "./view.ts";
 
@@ -133,25 +153,30 @@ interface NewPlace {
   readonly at: Point;
   readonly parent: ElementId | null;
   readonly name: string;
-  readonly symbol?: string;
+  /** A dot, where it is not said. */
+  readonly choice?: SymbolChoice;
   readonly side?: Side;
   /** Instead of what suits the map under it. */
   readonly look?: Partial<NewLook>;
 }
 
 function makePlace(ctx: CommandContext, place: NewPlace): ElementId {
-  const { at, parent, name, symbol = DEFAULT_SYMBOL, side = "e" } = place;
+  const { at, parent, name, choice = { symbol: DEFAULT_SYMBOL }, side = "e" } = place;
   const look = { ...lookOn(ctx, mapUnder(ctx, parent)), ...place.look };
+  const { w, h } = boxFor(look.symbol ** 2, choice);
+  if ("image" in choice) addAsset(ctx.doc, choice.image.asset, choice.image.info);
   const body = readStyle(documentSettings(ctx), "body").fontSize;
   return insertElement(ctx, {
     type: PLACE_TYPE,
     parent,
-    x: at.x - look.symbol / 2,
-    y: at.y - look.symbol / 2,
-    size: { w: look.symbol, h: look.symbol },
+    x: at.x - w / 2,
+    y: at.y - h / 2,
+    size: { w, h },
     data: {
       ...look.data,
-      symbol,
+      ...("image" in choice
+        ? { symbol: DEFAULT_SYMBOL, image: choice.image.asset }
+        : { symbol: choice.symbol }),
       side,
       move: [0, 0],
       text: { $y: "text", delta: [{ insert: `${name.slice(0, LONGEST)}\n` }] },
@@ -161,7 +186,22 @@ function makePlace(ctx: CommandContext, place: NewPlace): ElementId {
   });
 }
 
-export interface InsertPlaceArgs {
+/** What a command is told of the symbol a place is to have. */
+export interface SymbolArgs {
+  readonly symbol?: SymbolName;
+  /** An image instead: its description is written with it. */
+  readonly image?: OwnSymbol;
+}
+
+/** The choice in a command's arguments: null for none, undefined for one that cannot be. */
+function choiceIn(args: unknown): SymbolChoice | null | undefined {
+  const { symbol, image } = record(args);
+  if (symbol === undefined && image === undefined) return null;
+  if (image === undefined) return isSymbolName(symbol) ? { symbol } : undefined;
+  return symbol === undefined && isOwnSymbol(image) ? { image } : undefined;
+}
+
+export interface InsertPlaceArgs extends SymbolArgs {
   /** The middle of its symbol, in the space of `parent`. */
   readonly x: number;
   readonly y: number;
@@ -179,17 +219,24 @@ const insertPlace = defineCommand<unknown, ElementId>({
     const { x, y, parent = null, name = "" } = record(args);
     if (!isNumber(x) || !isNumber(y) || typeof name !== "string") return false;
     if (parent !== null && typeof parent !== "string") return false;
+    if (choiceIn(args) === undefined) return false;
     return isOpenContainer(new Resolver(yLookup(ctx.doc)), parent);
   },
   execute(ctx, args) {
     const { x, y, parent = null, name = "" } = args as InsertPlaceArgs;
-    const id = makePlace(ctx, { at: { x, y }, parent, name });
+    const choice = choiceIn(args) ?? undefined;
+    const id = makePlace(ctx, {
+      at: { x, y },
+      parent,
+      name,
+      ...(choice === undefined ? {} : { choice }),
+    });
     ctx.services.selection.set([id]);
     return id;
   },
 });
 
-export interface AddPlaceArgs {
+export interface AddPlaceArgs extends SymbolArgs {
   /** The frame of the map. */
   readonly frame: ElementId;
   /** Where on Earth. */
@@ -226,6 +273,7 @@ const addPlace = defineCommand<unknown, ElementId>({
     if (typeof frame !== "string" || typeof name !== "string") return false;
     if (!Array.isArray(at) || at.length !== 2 || !at.every(isNumber)) return false;
     if (town !== undefined && !isTown(town)) return false;
+    if (choiceIn(args) === undefined) return false;
     return (
       isOpenContainer(new Resolver(yLookup(ctx.doc)), frame) &&
       pointOnMap(ctx, frame, at as unknown as Geo) !== null
@@ -234,7 +282,13 @@ const addPlace = defineCommand<unknown, ElementId>({
   execute(ctx, args) {
     const { frame, at, name = "", town } = args as AddPlaceArgs;
     const { map, point } = pointOnMap(ctx, frame, at)!;
-    const id = makePlace(ctx, { at: point, parent: frame, name });
+    const choice = choiceIn(args) ?? undefined;
+    const id = makePlace(ctx, {
+      at: point,
+      parent: frame,
+      name,
+      ...(choice === undefined ? {} : { choice }),
+    });
     if (town !== undefined) hideTowns(ctx, map.id, [town]);
     ctx.services.selection.set([id]);
     return id;
@@ -302,7 +356,8 @@ function townOn(
     at: { x: box.x + town.x * unit, y: box.y + town.y * unit },
     parent: frame,
     name: written?.text ?? "",
-    symbol: town.symbol === "capital" ? "ring" : DEFAULT_SYMBOL,
+    // As the map draws it.
+    choice: { symbol: town.symbol === "capital" ? "ring" : DEFAULT_SYMBOL },
     look: { symbol, name: (written?.size ?? NAME_SIZE) * unit },
   };
   if (written === undefined) return { id, place };
@@ -354,14 +409,60 @@ const ownPlaces = defineCommand<unknown, ElementId[]>({
 
 /** What a key of a place's data may be set to by the user; the size of the name is its style's times `scale`. */
 const FITS: { readonly [key: string]: (value: Json) => boolean } = {
-  symbol: (value) => SYMBOLS.some(({ name }) => name === value),
   color: isColorValue,
   outline: isColorValue,
   textColor: isColorValue,
   side: (value) => value === "none" || (SIDES as readonly Json[]).includes(value),
   size: (value) => isNumber(value) && value > 0,
   style: isStyleName,
+  holds: (value) => typeof value === "boolean",
+  // In hundredths of the height the camera shows.
+  held: isHold,
 };
+
+/** What a number of the panel is written as, for the document not to be filled with decimals. */
+const rounded = (value: number): number => Number(value.toPrecision(4));
+
+/**
+ * The share of the screen's height a place takes where all of its map is seen, on a
+ * screen of the usual shape: where the camera comes nearer, it stays that. Not on a
+ * map, what it takes now.
+ */
+function heldNow(ctx: CommandContext, id: ElementId): number {
+  const now = elementsNow(ctx);
+  const h = now.resolver.get(id)?.size?.h ?? 0;
+  const frame = mapFrameAround(now, id);
+  const map = frame === null ? null : mapIn(now, frame);
+  const seen =
+    map === null
+      ? ctx.services.camera.viewport().h
+      : Math.max(map.box.h, (map.box.w * 9) / 16);
+  const held = rounded(h / seen);
+  return isHold(held) ? held : 1;
+}
+
+/** The writes a change of one value of a place makes. */
+function writesOf(
+  ctx: CommandContext,
+  id: ElementId,
+  key: string,
+  value: Json,
+): ElementData {
+  const { look, scale, hold } = placeOf(ctx, id);
+  switch (key) {
+    case "size":
+      return { scale: (scale * (value as number)) / look.fontSize };
+    case "side":
+      // The name stands where the side has it, not as far from it as from the one before.
+      return { side: value, move: [0, 0] };
+    case "holds":
+      return { hold: value === true ? (hold ?? heldNow(ctx, id)) : null };
+    case "held":
+      return { hold: rounded((value as number) / 100) };
+    default:
+      return { [key]: value };
+  }
+}
 
 const setPlace = defineCommand<unknown, void>({
   name: "set-place",
@@ -376,14 +477,72 @@ const setPlace = defineCommand<unknown, void>({
   execute(ctx, args) {
     const { ids, key, value } = args as FieldChange;
     edit(ctx.doc, () => {
+      for (const id of ids) updateElementData(ctx, id, writesOf(ctx, id, key, value));
+    });
+  },
+});
+
+/** Whether places are selected that the user may change, and nothing else. */
+export const hasPlaces = (ctx: CommandContext): boolean =>
+  placesIn(ctx, ctx.services.selection.get()) !== undefined;
+
+/** What the places that are selected have as their symbol; null where they differ, or are not all places. */
+export function symbolOfPlaces(ctx: CommandContext): SymbolChoice | null {
+  const ids = placesIn(ctx, ctx.services.selection.get()) ?? [];
+  const choices = ids.map((id): SymbolChoice => {
+    const { image, symbol } = placeOf(ctx, id);
+    const own = image === null ? null : ownSymbol(ctx.doc, image);
+    // One that is not known is drawn as a dot.
+    return own === null
+      ? { symbol: isSymbolName(symbol) ? symbol : DEFAULT_SYMBOL }
+      : { image: own };
+  });
+  const [first] = choices;
+  const nameOf = (choice: SymbolChoice): string =>
+    "image" in choice ? choice.image.asset : choice.symbol;
+  if (first === undefined) return null;
+  return choices.every((one) => nameOf(one) === nameOf(first)) ? first : null;
+}
+
+export interface SetSymbolArgs extends SymbolArgs {
+  readonly ids: readonly ElementId[];
+}
+
+/**
+ * Gives places another symbol. Each keeps its middle and the area it takes, in the
+ * shape of the new symbol: an image is not drawn out of its proportions, and the
+ * program's own are square.
+ */
+const setSymbol = defineCommand<unknown, void>({
+  name: "set-symbol",
+  label: mapLabel("place.symbol.set"),
+  undoLabel: mapLabel("place.symbol.set.step"),
+  quick: true,
+  enabled: (ctx, args) =>
+    choiceIn(args) != null && placesIn(ctx, record(args)["ids"]) !== undefined,
+  execute(ctx, args) {
+    const { ids } = args as SetSymbolArgs;
+    const choice = choiceIn(args)!;
+    if ("image" in choice) addAsset(ctx.doc, choice.image.asset, choice.image.info);
+    edit(ctx.doc, () => {
+      const r = new Resolver(yLookup(ctx.doc));
       for (const id of ids) {
-        const { look, scale } = placeOf(ctx, id);
-        const writes: ElementData =
-          key === "size"
-            ? { scale: (scale * (value as number)) / look.fontSize }
-            : // The name stands where the side has it, not as far from it as from the one before.
-              { [key]: value, ...(key === "side" ? { move: [0, 0] } : {}) };
-        updateElementData(ctx, id, writes);
+        const { hold } = placeOf(ctx, id);
+        const was = r.get(id)!.size!;
+        const { x, y } = r.localPosition(id);
+        const box = boxFor(was.w * was.h, choice);
+        const isSame = Math.abs(box.w - was.w) + Math.abs(box.h - was.h) < 1e-6 * was.h;
+        updateElementData(ctx, id, {
+          // What it was stays under an image, for where the image is not there.
+          ...("image" in choice
+            ? { image: choice.image.asset }
+            : { symbol: choice.symbol, image: null }),
+          // As large on the screen as before.
+          ...(hold === null || isSame ? {} : { hold: rounded((hold * box.h) / was.h) }),
+        });
+        if (isSame) continue;
+        resizeElement(ctx.doc, id, box.w, box.h);
+        moveElement(ctx.doc, id, x + (was.w - box.w) / 2, y + (was.h - box.h) / 2);
       }
     });
   },
@@ -462,6 +621,7 @@ export const placeCommands = [
   addPlace,
   ownPlaces,
   setPlace,
+  setSymbol,
   putName,
   charToggle("bold"),
   charToggle("italic"),
@@ -478,18 +638,13 @@ const field = (
 });
 
 const FIELDS: readonly FieldDefinition<PlaceModel>[] = [
-  field("symbol", {
-    quick: true,
-    control: {
-      kind: "select",
-      options: SYMBOLS.map(({ name, label }) => ({ value: name, label })),
-    },
-    get: ({ symbol }) => symbol,
-  }),
+  // The symbol itself is chosen in a panel of its own (SymbolPanel.svelte).
   field("color", {
     quick: true,
     control: { kind: "color" },
     get: ({ color }) => color,
+    // An image has the colours it has.
+    applies: ({ image }) => image === null,
   }),
   field("side", {
     quick: true,
@@ -524,22 +679,87 @@ const FIELDS: readonly FieldDefinition<PlaceModel>[] = [
     control: { kind: "color" },
     get: ({ outline }) => outline,
   }),
+  field("holds", {
+    control: { kind: "toggle" },
+    get: ({ hold }) => hold !== null,
+  }),
+  field("held", {
+    control: {
+      kind: "number",
+      min: 0.01,
+      max: 100,
+      step: 0.1,
+      unit: mapLabel("place.held.unit"),
+    },
+    get: ({ hold }) => Number((100 * (hold ?? 0)).toPrecision(3)),
+    applies: ({ hold }) => hold !== null,
+  }),
 ];
+
+/**
+ * The size of a place after the user changed it. Its shape is the symbol's, also
+ * where one side of it was given by a number. Where it keeps its size on the screen,
+ * that size is what was changed; but not where the place was scaled with its map,
+ * which is seen from as much farther away.
+ */
+function fittedPlace(
+  { scale, hold }: PlaceModel,
+  { w, h }: Size,
+  isSelected: boolean,
+  cause: FitCause | undefined,
+): FittedSize | undefined {
+  if (cause === undefined) return undefined;
+  const held = (factor: number): ElementData =>
+    hold === null || !isHold(hold * factor) ? {} : { hold: rounded(hold * factor) };
+  if (cause.kind === "scale") {
+    const scaled = scale * cause.factor;
+    return isScale(scaled)
+      ? { w, h, data: { scale: scaled, ...(isSelected ? held(cause.factor) : {}) } }
+      : undefined;
+  }
+  const { from } = cause;
+  if (!(from.w > 0) || !(from.h > 0) || !(w > 0) || !(h > 0)) return undefined;
+  const [wide, high] = [w / from.w, h / from.h];
+  const factor = Math.abs(Math.log(wide)) > Math.abs(Math.log(high)) ? wide : high;
+  return { w: from.w * factor, h: from.h * factor, data: held(factor) };
+}
+
+/** A text style so many times as large. */
+function styleTimes(style: TextStyle, times: number): TextStyle {
+  const { fontSize, paragraphs } = style;
+  return {
+    ...style,
+    fontSize: fontSize * times,
+    ...(paragraphs === undefined
+      ? {}
+      : {
+          paragraphs: Object.fromEntries(
+            Object.entries(paragraphs).map(([name, one]) => [
+              name,
+              { ...one, fontSize: one.fontSize * times },
+            ]),
+          ),
+        }),
+  };
+}
 
 export const placeEditing = defineElementEditing(placeView, {
   references: ({ text }) => linkedStops(text),
   textEditing(model, box) {
     if (model.side === "none") return null;
     const { style, box: at } = namePlace(model, box);
-    return { key: "text", style, box: at, optional: true };
+    const { times, rect } = seenPlace(model, box);
+    return {
+      key: "text",
+      style: styleTimes(style, times),
+      box: rect(at),
+      optional: true,
+    };
   },
   handles: placeHandles,
   // Scaled with the map, or with what else is selected, the name is too.
-  fitSize({ scale }, { w, h }, _services, cause) {
-    if (cause?.kind !== "scale") return undefined;
-    const scaled = scale * cause.factor;
-    return isScale(scaled) ? { w, h, data: { scale: scaled } } : undefined;
-  },
+  fitSize: (model, box, { selection }, cause) =>
+    fittedPlace(model, box, selection.get().includes(box.id), cause),
   // The name is level, and a symbol of a place is upright.
   capabilities: { rotate: false },
   properties: FIELDS,

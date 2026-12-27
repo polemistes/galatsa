@@ -14,6 +14,7 @@ import type { FoundPlace } from "./make/search.ts";
 import { elementsNow, mapFrameAround, mapIn } from "./on-map.ts";
 import { type Geo } from "./pin.ts";
 import { pointOnMap, type AddPlaceArgs } from "./place-commands.ts";
+import { nextSymbol } from "./symbol-choice.ts";
 import { mapLabel } from "./view.ts";
 import { mapMaker } from "./workshop.ts";
 import { EMPTY_SEARCH, type SearchState } from "./view-panel.ts";
@@ -172,6 +173,7 @@ export class PlaceFinder {
     const args: AddPlaceArgs = {
       frame,
       at,
+      ...nextSymbol(ctx.doc),
       ...(isPoint ? {} : { name: place.name, town: place.id }),
     };
     try {

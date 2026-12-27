@@ -458,6 +458,12 @@ export interface RegionRequest {
   readonly rect: Rect;
   /** Elements left out, with everything inside them: what a slide hides (`hiddenAt`). */
   readonly hidden?: ReadonlySet<ElementId>;
+  /**
+   * Since 2.9. The region is not what a camera shows, but what is round some
+   * elements that were picked out: what keeps its size on the screen is then
+   * drawn as large as it gets (`ElementBox.viewHeight`). Default false.
+   */
+  readonly pickedOut?: boolean;
 }
 
 /** The picture a region is drawn into. */

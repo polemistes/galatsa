@@ -17,14 +17,24 @@ import type {
 import { BASICS } from "@galatsa/extension-basics";
 import { pointIn } from "@galatsa/extension-select";
 import { MAP_COMMANDS } from "./commands.ts";
-import { MAX_MOVE, nameText, namePlace, sideNear, type PlaceModel } from "./place.ts";
+import {
+  MAX_MOVE,
+  nameText,
+  namePlace,
+  seenPlace,
+  sideNear,
+  type PlaceModel,
+} from "./place.ts";
 
 /** A name let go this near a side of the symbol, in screen pixels, stands there. */
 const SNAP = 8;
 /** The smallest a symbol is dragged to, in screen pixels. */
 const SMALLEST = 3;
 
-/** Where the handle of the name is: at the end of the letters that is away from the symbol. */
+/**
+ * Where the handle of the name is, with the place in its own size: at the end of the
+ * letters that is away from the symbol.
+ */
 function nameHandle(model: PlaceModel, box: ElementBox): Point {
   const { letters } = namePlace(model, box);
   const from = { x: box.w / 2, y: box.h / 2 };
@@ -46,11 +56,12 @@ export function placeHandles(model: PlaceModel, box: ElementBox): ElementHandles
     x: box.w / 2,
     y: box.h / 2 + (model.side.startsWith("s") ? -away : away),
   };
+  const { point } = seenPlace(model, box);
   return {
-    points: hasName ? [under, nameHandle(model, box)] : [under],
+    points: (hasName ? [under, nameHandle(model, box)] : [under]).map(point),
     drag: (session, id, index, event) =>
       index === 0
-        ? dragSize(session, id, event)
+        ? dragSize(session, id, model, box, event)
         : dragName(session, id, model, box, event),
   };
 }
@@ -71,16 +82,17 @@ function dragName(
   const space = scene.placement(id)?.parent ?? null;
   const from = pointIn(scene, start, space);
   const { letters } = namePlace(model, box);
+  const { times } = seenPlace(model, box);
   const size = model.look.fontSize;
   const gesture = session.gesture();
   let to = { side: model.side, move: model.move };
   const follow = (event: ToolPointerEvent): void => {
     const now = pointIn(scene, event, space);
     const found = sideNear(model, box, {
-      x: letters.x + letters.w / 2 + now.x - from.x,
-      y: letters.y + letters.h / 2 + now.y - from.y,
+      x: letters.x + letters.w / 2 + (now.x - from.x) / times,
+      y: letters.y + letters.h / 2 + (now.y - from.y) / times,
     });
-    const far = Math.hypot(...found.move) * size;
+    const far = Math.hypot(...found.move) * size * times;
     const isFree = event.modifiers.mod || far > SNAP * pixelOf(session);
     const held = (n: number): number =>
       Math.round(Math.max(-MAX_MOVE, Math.min(MAX_MOVE, n)) * 1e4) / 1e4 + 0;
@@ -103,9 +115,13 @@ function dragName(
 function dragSize(
   session: ToolSession,
   id: ElementId,
+  model: PlaceModel,
+  box: ElementBox,
   start: ToolPointerEvent,
 ): HandleDrag {
   const { doc, services } = session.environment();
+  const { hold } = model;
+  const { times } = seenPlace(model, box);
   const { scene } = services;
   const at = scene.placement(id);
   const gesture = session.gesture();
@@ -119,11 +135,20 @@ function dragSize(
   const from = Math.max(reach(start), Number.MIN_VALUE);
   let size = { w: at.w, h: at.h };
   const follow = (event: ToolPointerEvent): void => {
-    const least = (SMALLEST * pixelOf(session)) / Math.max(at.w, at.h);
+    const least = (SMALLEST * pixelOf(session)) / (Math.max(at.w, at.h) * times);
     const factor = Math.max(least, reach(event) / from);
     size = { w: at.w * factor, h: at.h * factor };
     const { w, h } = size;
-    gesture.preview({ [id]: { x: middle.x - w / 2, y: middle.y - h / 2, w, h } });
+    gesture.preview({
+      [id]: {
+        x: middle.x - w / 2,
+        y: middle.y - h / 2,
+        w,
+        h,
+        // One that keeps its size on the screen gets another there.
+        ...(hold === null ? {} : { data: { hold: hold * factor } }),
+      },
+    });
   };
   return {
     move: follow,

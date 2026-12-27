@@ -144,6 +144,8 @@ describe("maps", () => {
         ext: { [PIN]: { at } },
         data: {
           symbol: "star",
+          image: null,
+          hold: 0.025,
           color: "#b91c1c",
           textColor: "#112233",
           outline: "#ffffff",

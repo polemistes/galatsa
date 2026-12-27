@@ -464,11 +464,12 @@ export class TextEditController {
     const size = record.size ?? { w: 0, h: 0 };
     let target: TextEditTarget | null;
     try {
+      const services = this.#host.services();
       target = editing.textEditing(
         read.model,
-        { id, w: size.w, h: size.h },
+        { id, w: size.w, h: size.h, viewHeight: services.camera.viewport().h },
         part,
-        this.#host.services(),
+        services,
       );
     } catch {
       return null;
@@ -843,6 +844,23 @@ export class TextEditController {
     if (active === null) return;
     active.session.element.focus({ preventScroll: true });
     if (active.selection !== null) active.session.select(active.selection);
+  }
+
+  /** How much the camera showed when the text's style and place were last asked for. */
+  #viewHeight = 0;
+
+  /**
+   * Before a frame is drawn: where the camera shows more or less than it did, a
+   * text that keeps its size on the screen (`ElementBox.viewHeight`) has another
+   * size on the canvas.
+   */
+  follow(): void {
+    const active = this.#active;
+    if (active === null) return;
+    const { h } = this.#host.services().camera.viewport();
+    if (h === this.#viewHeight) return;
+    this.#viewHeight = h;
+    this.documentChanged([active.id]);
   }
 
   /** The document changed: follow the element's style and box; end if it went away. */

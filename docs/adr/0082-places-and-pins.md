@@ -84,7 +84,9 @@ A map in a projection of a later version is left alone, with all on it.
 
 | Key              | Value                                                                                             | Missing or null |
 | ---------------- | ------------------------------------------------------------------------------------------------- | --------------- |
-| `symbol`         | The name of a symbol: `dot`, `ring`, `star`. One not known is drawn as a dot                      | `"dot"`         |
+| `symbol`         | The name of a symbol ([0083](0083-symbols.md)). One not known is drawn as a dot                   | `"dot"`         |
+| `image`          | An asset: an image of the user's own as the symbol ([0083](0083-symbols.md))                      | None            |
+| `hold`           | How much of the screen's height the symbol takes at the most ([0083](0083-symbols.md))            | No limit        |
 | `color`          | The symbol's colour                                                                               | Dark            |
 | `outline`        | The line round the symbol and the letters, which parts them from the map                          | White           |
 | `text`           | Shared rich text: the name, with a text box's attributes                                          | Empty           |
@@ -95,7 +97,6 @@ A map in a projection of a later version is left alone, with all on it.
 
 - `textColor` is new since 0071: on the dark colour set a name must be light, and a style is the whole presentation's.
 - `layout`, the stored line breaking, is gone. Each line is held at its start, middle or end, as a map's names are ([0080](0080-names-on-a-map.md)), and laid out wider than it can be, so no line is broken but where the user breaks it, and nothing depends on what a browser measures.
-- `image` and `hold` are for the symbols to come. They are keys like others this version does not know: kept, and not reported.
 
 The name is found with the pointer by the program's own letter widths. The drawing and all exports go through what every text goes through; nothing was added to them. How much of a place is drawn follows its own sizes and not the renderer's `detail`, which knows only the box: a name can be read long after its symbol has become a dot.
 

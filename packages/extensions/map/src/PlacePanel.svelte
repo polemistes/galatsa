@@ -2,11 +2,13 @@
 <!--
   The panel over the canvas while places are put on a map
   (docs/adr/0082-places-and-pins.md): a field to find a town in, which is put where it
-  is, one after another; coordinates too in advanced mode. A click on the map is the
-  tool's (place-tool.ts).
+  is, one after another; coordinates too in advanced mode; and which symbol the next
+  one gets (docs/adr/0083-symbols.md). A click on the map is the tool's (place-tool.ts).
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import SymbolPicker from "./SymbolPicker.svelte";
+  import { nextSymbol, setNextSymbol } from "./symbol-choice.ts";
   import { PlaceFinder, placeTarget, type FoundTown } from "./place-search.ts";
   import { onPlaceTyped } from "./place-tool.ts";
   import SearchField from "./SearchField.svelte";
@@ -31,6 +33,7 @@
       search: finder.state,
       news: finder.news,
       hasMap: placeTarget(context) !== null,
+      symbol: nextSymbol(context.doc),
     };
   });
   const advanced = $derived(context.mode === "advanced");
@@ -82,7 +85,19 @@
         onchoose={(place) => finder.choose(place)}
       />
     {/if}
-    <button type="button" onclick={done}>{t(mapLabel("panel.done"))}</button>
+    <div class="symbol">
+      <SymbolPicker
+        {context}
+        {i18n}
+        chosen={now.symbol}
+        floats
+        onchoose={(choice) => {
+          setNextSymbol(context.doc, choice);
+          version++;
+        }}
+      />
+    </div>
+    <button type="button" class="done" onclick={done}>{t(mapLabel("panel.done"))}</button>
   </div>
   {#if now.search.hasFailed}
     <p class="failed" role="alert">{t(mapLabel("panel.failed"))}</p>
@@ -112,7 +127,11 @@
     align-items: center;
     justify-content: flex-end;
   }
-  button {
+  .symbol {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+  .done {
     font: inherit;
     padding: 5px 10px;
     border: 1px solid #cbd5e1;
@@ -122,10 +141,10 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  button:hover {
+  .done:hover {
     background: #f1f5f9;
   }
-  button:focus-visible {
+  .done:focus-visible {
     outline: 2px solid #2563eb;
     outline-offset: 1px;
   }

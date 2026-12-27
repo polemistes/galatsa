@@ -378,6 +378,7 @@ export function exportRender(options: ExportRenderOptions): ExportRender {
   const region = (request: RegionRequest) => ({
     space: request.space,
     rect: request.rect,
+    ...(request.pickedOut === true ? { pickedOut: true } : {}),
   });
 
   const render: RegionRenderer = async (request, image) => {

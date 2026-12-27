@@ -708,6 +708,9 @@ importers:
       '@galatsa/extension-basics':
         specifier: workspace:*
         version: link:../basics
+      '@galatsa/extension-image':
+        specifier: workspace:*
+        version: link:../image
       '@galatsa/extension-select':
         specifier: workspace:*
         version: link:../select
@@ -720,6 +723,9 @@ importers:
       '@galatsa/map-data':
         specifier: workspace:*
         version: link:../../map-data
+      '@galatsa/renderer':
+        specifier: workspace:*
+        version: link:../../renderer
       d3-geo:
         specifier: 3.1.2
         version: 3.1.2

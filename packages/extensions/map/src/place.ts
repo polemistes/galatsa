@@ -8,8 +8,10 @@
 // | Key         | Value                                                              | Missing or null |
 // | ----------- | ------------------------------------------------------------------ | --------------- |
 // | `symbol`    | The name of a symbol (symbols.ts); one not known is drawn as a dot | `"dot"`         |
+// | `image`     | An asset: the user's own image as the symbol, in place of `symbol` | None            |
 // | `color`     | The symbol's colour                                                | Dark            |
-// | `outline`   | The line round the symbol and the letters, which parts them from the map | White     |
+// | `outline`   | Its other colour: what is drawn inside it, and the line round it and the letters, which parts them from the map | White |
+// | `hold`      | The most of the height the camera shows that the symbol is high (docs/adr/0083): it is then not larger on the screen however near the camera comes, and its name goes with it | It grows as all else |
 // | `text`      | Shared rich text (Y.Text): the name, with a text box's attributes  | Empty           |
 // | `side`      | Where the name stands: `e`, `ne`, `n`, `nw`, `w`, `sw`, `s`, `se`, or `none`: it is not shown | `"e"` |
 // | `move`      | `[dx, dy]` from there, in the size of the name                     | `[0, 0]`        |
@@ -19,8 +21,20 @@
 // Each line of a name is held at its start, its middle or its end, on the side the
 // symbol is, and is broken only where the user breaks it: so nothing of where it
 // stands follows from what a browser measures, and no line breaking is stored.
+//
+// Where a place is drawn smaller than it is, for `hold`, all of it is: its symbol,
+// the line round it, the name and how far away it stands, about the middle of the
+// box. The box is the largest it can be, so nothing of it is ever outside its bounds.
 
-import type { DataValue, ElementData, Point, Rect, YTextValue } from "@galatsa/core";
+import {
+  ASSET_ID_PATTERN,
+  type AssetId,
+  type DataValue,
+  type ElementData,
+  type Point,
+  type Rect,
+  type YTextValue,
+} from "@galatsa/core";
 import {
   defineElementView,
   isColorValue,
@@ -59,8 +73,12 @@ export const MAX_MOVE = 1000;
 export interface PlaceModel {
   /** As stored: may be a symbol of a later version. */
   readonly symbol: string;
+  /** The user's own image, which is drawn in place of the symbol; null for none. */
+  readonly image: AssetId | null;
   readonly color: ColorValue;
   readonly outline: ColorValue;
+  /** Of the height of what the camera shows; null: it grows as all else on the canvas. */
+  readonly hold: number | null;
   /** Null: the text style's. */
   readonly textColor: ColorValue | null;
   readonly text: YTextValue;
@@ -78,6 +96,9 @@ export interface PlaceModel {
 // ---------------------------------------------------------------------------
 
 const NAME = /^[a-z][a-z0-9-]{0,31}$/;
+
+export const isHold = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value > 0;
 
 function own(data: ElementData, key: string): DataValue | undefined {
   return Object.hasOwn(data, key) ? data[key] : undefined;
@@ -121,6 +142,18 @@ export function readPlace(
       "must be the name of a symbol, read as a dot",
       DEFAULT_SYMBOL,
     ),
+    image: read<AssetId | null>(
+      "image",
+      (value) => typeof value === "string" && ASSET_ID_PATTERN.test(value),
+      "must be an asset id, read as none",
+      null,
+    ),
+    hold: read<number | null>(
+      "hold",
+      isHold,
+      "must be a number above 0, read as none",
+      null,
+    ),
     color: color("color", PLACE_COLOR)!,
     outline: color("outline", PLACE_OUTLINE)!,
     textColor,
@@ -143,6 +176,39 @@ export function readPlace(
     style: text.style,
     scale: text.scale,
     look: { ...styleOf(text), ...(textColor === null ? {} : { color: textColor }) },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// How large it is seen
+// ---------------------------------------------------------------------------
+
+/** A place as the camera shows it: about the middle of its box, `times` its own size. */
+export interface SeenPlace {
+  /** 1, or less where it keeps its size on the screen. */
+  readonly times: number;
+  /** Where a point of the place in its own size is seen, in the box. */
+  point(at: Point): Point;
+  rect(of: Rect): Rect;
+  /** The point of the place in its own size that is seen there. */
+  own(at: Point): Point;
+}
+
+export function seenPlace(
+  { hold }: Pick<PlaceModel, "hold">,
+  { w, h, viewHeight }: Omit<ElementBox, "id">,
+): SeenPlace {
+  const isHeld = hold !== null && viewHeight !== undefined && viewHeight > 0 && h > 0;
+  const times = isHeld ? Math.min(1, (hold * viewHeight) / h) : 1;
+  const about = ({ x, y }: Point, k: number): Point => ({
+    x: w / 2 + (x - w / 2) * k,
+    y: h / 2 + (y - h / 2) * k,
+  });
+  return {
+    times,
+    point: (at) => about(at, times),
+    rect: (of) => ({ ...about(of, times), w: of.w * times, h: of.h * times }),
+    own: (at) => about(at, 1 / times),
   };
 }
 
@@ -187,7 +253,7 @@ const GAP = 0.32;
 /** The letters' middle is this far under the middle of their line, in the size of the name. */
 const LOW = 0.07;
 
-/** Where a name is laid out, and about where its letters are, in the element's box. */
+/** Where a name is laid out, and about where its letters are, with the place in its own size. */
 export interface NamePlace {
   readonly style: TextStyle;
   /** What it is laid out in: wide enough that no browser breaks a line. */
@@ -277,35 +343,53 @@ const HALO = 0.24;
 /** In device pixels: a name smaller than this is not read, and a symbol is a speck; and what is in one is not seen. */
 const SMALLEST = { name: 5, symbol: 1.5, inside: 5 } as const;
 
+/** The built-in symbol, in the largest square in the middle of the box. */
+function drawSymbol(
+  model: PlaceModel,
+  ctx: DrawContext,
+  { w, h }: ElementBox,
+  times: number,
+): void {
+  const symbol = symbolOf(model.symbol);
+  const side = Math.min(w, h) * times;
+  const at = (x: number, y: number): readonly [number, number] => [
+    w / 2 + (side / 2) * x,
+    h / 2 + (side / 2) * y,
+  ];
+  const shape = ctx.createPath();
+  symbol.shape(shape, at);
+  const { outline: color } = model;
+  ctx.stroke(shape, { color, width: RIM * side, join: "round" });
+  ctx.fill(shape, model.color);
+  if (symbol.inside !== undefined && side * ctx.scale >= SMALLEST.inside) {
+    const inside = ctx.createPath();
+    symbol.inside(inside, at);
+    ctx.fill(inside, color);
+  }
+}
+
 /**
  * The renderer's own word for how much is seen (`DrawContext.detail`) follows the
  * box, which is the symbol: the name may be many times as large.
  */
 export function drawPlace(model: PlaceModel, ctx: DrawContext, box: ElementBox): void {
-  const symbol = symbolOf(model.symbol);
   const { w, h } = box;
-  const across = Math.min(w, h) * ctx.scale;
-  const at = (x: number, y: number): readonly [number, number] => [
-    (w / 2) * (1 + x),
-    (h / 2) * (1 + y),
-  ];
-  if (across >= SMALLEST.symbol) {
-    const shape = ctx.createPath();
-    symbol.shape(shape, at);
-    const { outline: color } = model;
-    ctx.stroke(shape, { color, width: RIM * Math.min(w, h), join: "round" });
-    ctx.fill(shape, model.color);
-    if (symbol.inside !== undefined && across >= SMALLEST.inside) {
-      const inside = ctx.createPath();
-      symbol.inside(inside, at);
-      ctx.fill(inside, color);
-    }
+  const { times, rect, point } = seenPlace(model, box);
+  if (Math.min(w, h) * times * ctx.scale >= SMALLEST.symbol) {
+    const { image } = model;
+    const state =
+      image === null ? "missing" : ctx.drawImage(image, rect({ x: 0, y: 0, w, h }));
+    // What the place was before it had an image, where the image is not there.
+    if (state === "missing") drawSymbol(model, ctx, box, times);
   }
   const size = model.look.fontSize;
-  if (!isShown(model) || size * ctx.scale < SMALLEST.name) return;
+  if (!isShown(model) || size * times * ctx.scale < SMALLEST.name) return;
+  // Laid out in its own size, and only drawn smaller: its lines are the same.
   const { style, box: name } = namePlace(model, box);
-  ctx.drawText(ctx.layoutText(model.text, style, name.w), name.x, name.y, {
-    outline: { color: model.outline, width: HALO * size },
+  const { x, y } = point(name);
+  ctx.drawText(ctx.layoutText(model.text, style, name.w), x, y, {
+    scale: times,
+    outline: { color: model.outline, width: HALO * size * times },
   });
 }
 
@@ -349,9 +433,20 @@ export const placeView = defineElementView<PlaceModel>({
   read: (data, _typeVersion, report, settings) => readPlace(data, report, settings),
   draw: drawPlace,
   bounds: boundsOfPlace,
-  hitTest: (model, point, box, tolerance) =>
-    isIn({ x: 0, y: 0, w: box.w, h: box.h }, point, tolerance) ||
-    (isShown(model) && isIn(namePlace(model, box).letters, point, tolerance)),
+  // The program's tools ask within four pixels: a symbol that is very small on the
+  // screen is taken from eight, whatever its size.
+  hitTest(model, point, box, tolerance) {
+    const { times, own } = seenPlace(model, box);
+    const at = own(point);
+    const reach = tolerance / times;
+    const { w, h } = box;
+    const [dx, dy] = [Math.abs(at.x - w / 2), Math.abs(at.y - h / 2)];
+    if (dx <= Math.max(w / 2, reach) + reach && dy <= Math.max(h / 2, reach) + reach)
+      return true;
+    return isShown(model) && isIn(namePlace(model, box).letters, at, reach);
+  },
+  seen: (model, box) => seenPlace(model, box).rect({ x: 0, y: 0, w: box.w, h: box.h }),
+  assets: ({ image }) => (image === null ? [] : [image]),
   text: nameText,
   // Also one too small to be read where it is drawn: an exported page has its letters.
   texts: (model, box) =>

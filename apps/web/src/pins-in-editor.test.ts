@@ -833,7 +833,7 @@ describe("several users", () => {
     const ids = [id];
     run(first, MAP_COMMANDS.setPlace, { ids, key: "color", value: "#b91c1c" });
     run(first, MAP_COMMANDS.putName, { id, side: "s", move: [0, 0] });
-    run(second, MAP_COMMANDS.setPlace, { ids, key: "symbol", value: "star" });
+    run(second, MAP_COMMANDS.setSymbol, { ids, symbol: "star" });
     run(second, "galatsa.basics/move", { ids, dx: 40, dy: 0 });
     // Letters at each end of the name.
     const write = (editor: Editor, at: number, letters: string): void =>
@@ -1078,10 +1078,10 @@ describe("a place", () => {
     const { scale } = placeOf(editor, id) as { scale: number };
     run(editor, MAP_COMMANDS.setPlace, { ids, key: "size", value: 24 * 2 * scale });
     expect(placeOf(editor, id)["scale"]).toBeCloseTo(2 * scale, 9);
-    run(editor, MAP_COMMANDS.setPlace, { ids, key: "symbol", value: "star" });
+    run(editor, MAP_COMMANDS.setSymbol, { ids, symbol: "star" });
     run(editor, MAP_COMMANDS.setPlace, { ids, key: "color", value: "#b91c1c" });
     for (const [key, value] of [
-      ["symbol", "castle"],
+      ["symbol", "star"],
       ["color", "red"],
       ["side", "up"],
       ["size", 0],

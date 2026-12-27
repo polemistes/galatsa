@@ -81,6 +81,7 @@ export const MAP_COMMANDS = {
   addPlace: `${MAP_EXTENSION}/add-place`,
   ownPlaces: `${MAP_EXTENSION}/own-places`,
   setPlace: `${MAP_EXTENSION}/set-place`,
+  setSymbol: `${MAP_EXTENSION}/set-symbol`,
   putName: `${MAP_EXTENSION}/put-name`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,

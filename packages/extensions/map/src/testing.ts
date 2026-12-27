@@ -22,6 +22,7 @@ export { chooserOf, pageKit, PlaceSearch, showsTerrain };
 export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
 export { namesPanelState } from "./names-panel.ts";
 export { PlaceFinder } from "./place-search.ts";
+export { nextSymbol, ownSymbols, setNextSymbol } from "./symbol-choice.ts";
 export type { FoundPlace };
 
 /** A maker the tests hold back, and look into. */
