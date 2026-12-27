@@ -25,10 +25,11 @@ The `ext` slot `galatsa.map.pin`, one JSON value (`pin.ts`):
 | `{top: [lon, lat]}`                | The same for one whose height follows what is in it (a text, a table): the middle of the upper edge of its unturned box                                                                        |
 | `{ends: [[lon, lat], [lon, lat]]}` | A line or an arrow drawn between two ends                                                                                                                                                      |
 | `{runs: [[point, …], …]}`          | A free shape, a curved arrow, a front line, a stroke drawn by hand: every point. `[lon, lat]`, or with handles `[lon, lat, inLon, inLat, outLon, outLat]`, null for a handle that is not there |
+| `{runs: […], closed: true}`        | An area: every run is a ring on the globe ([0084](0084-areas-on-a-map.md))                                                                                                                     |
 | `{off: true}`                      | The user has loosened it from the map                                                                                                                                                          |
 | `{away: true}`                     | It was put where the map shows nothing of the Earth (a corner beside the world), and stays there as a loosened one does, until it is moved                                                     |
 
-A value of a form this version does not know is left alone, and so is the element. Degrees have ten decimals, a hundredth of a millimetre on the ground.
+A value of a form this version does not know is left alone, and so is the element. Degrees have ten decimals, a hundredth of a millimetre on the ground. A run of more than 64 points, none with a handle, is one list, `[lon, lat, lon, lat, …]` ([0084](0084-areas-on-a-map.md)).
 
 **What 0071 had otherwise:**
 
@@ -65,7 +66,7 @@ All that is in the map's frame, but for what is used as a background.
 
 ### What a map cannot show
 
-Only the globe has places it cannot show. An element there is put just outside the frame, on the side it lies, and the frame cuts it off; it keeps its pin, also when it is moved about out there with all else, and comes back with its side of the globe. A line or a shape of which something is seen has its other points on the edge of the globe.
+Only the globe has places it cannot show. An element there is put just outside the frame, on the side it lies, and the frame cuts it off; it keeps its pin, also when it is moved about out there with all else, and comes back with its side of the globe. A line or a shape of which something is seen has its other points on the edge of the globe. (An area on a map that cuts the world open through it: [0084](0084-areas-on-a-map.md).)
 
 Everything else on Earth has a place in every other projection, often far outside the frame. What a frame cuts off no longer counts in the overview of a presentation (`contentBounds`): it would show an almost empty canvas.
 
@@ -142,9 +143,9 @@ The goal was less than 100 ms for the 300, beside making the map's data. Most of
 ## Known limitations
 
 - After a merge, or an undo of a view that another user has worked in meanwhile, something can stand at the wrong place until the next command of any of them. A presentation started at once shows it so.
-- Between its points, a line is as straight as before: a long arrow does not bend with the globe, and the side of a large drawn area may leave a border it followed.
+- Between its points, a line is as straight as before: a long arrow does not bend with the globe, and the side of a large drawn area may leave a border it followed. An area made of the map data has points enough ([0084](0084-areas-on-a-map.md)).
 - A box drawn round a region keeps its size when the map shows more; a free shape follows.
-- A line or an area that goes off the edge of the world is pinned as one thing.
+- A line that goes off the edge of the world is pinned as one thing, and so is an area that is drawn or dragged off it. An area that the edge of the world goes through on another map is cut there, and whole again where it is not ([0084](0084-areas-on-a-map.md)).
 - Near the poles, on maps a few kilometres wide, a place is moved by up to a ten-thousandth of the map's width when it is pinned.
 - The name of a place is not in a PDF's hidden text, which has only the text boxes ([0038](0038-pdf-export.md)).
 - While a corner of the map is dragged, the names of places keep their size, and get the new one when it is let go; places scaled together are seen to move apart until then.
