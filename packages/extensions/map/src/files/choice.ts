@@ -107,6 +107,8 @@ export interface FileState {
   readonly isSeenOnly: boolean;
   readonly isLargestOnly: boolean;
   readonly without: ReadonlySet<number>;
+  /** Also areas that are others of the file put together. */
+  readonly takesWholes: boolean;
   readonly writesNames: boolean;
   readonly hidesCountries: boolean;
   readonly credit: string;
@@ -171,6 +173,7 @@ export class FileChooser {
       isSeenOnly: false,
       isLargestOnly: false,
       without: new Set(),
+      takesWholes: false,
       writesNames: true,
       hidesCountries: false,
       credit: "",
@@ -300,7 +303,7 @@ export class FileChooser {
 
   /** What the file is asked for now, all of it or only what the map shows. */
   #choice(isSeenOnly: boolean): FileChoice {
-    const { year, field, without, target } = this.#state;
+    const { year, field, without, target, takesWholes } = this.#state;
     const map = target === null ? null : mapOf(this.#env, [target]);
     let window: FileChoice["window"] = null;
     if (isSeenOnly && map !== null) {
@@ -311,6 +314,7 @@ export class FileChooser {
       year,
       name: field,
       window,
+      wholes: takesWholes,
       without: [...without],
       language: this.#language,
     };
@@ -364,6 +368,11 @@ export class FileChooser {
   setSeenOnly(isSeenOnly: boolean): void {
     this.#wantsSeen = isSeenOnly;
     this.#set({ isSeenOnly });
+  }
+
+  setWholes(takesWholes: boolean): void {
+    this.#set({ takesWholes });
+    void this.#count();
   }
 
   /** Takes a thing out, or in again; or all that are listed. */

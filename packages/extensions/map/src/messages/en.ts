@@ -247,6 +247,8 @@ export default {
   "file.names.about":
     "Where there is room. All of them keep their names in the list of elements.",
   "file.countries": "Hide today’s borders and names of countries on the map",
+  "file.wholes":
+    "{count, plural, one {Also # territory that is others in the file put together} other {Also # territories that are others in the file put together}}",
   "file.many":
     "It is more than the {most} elements that can be inserted at a time. Choose a year, only what the map shows, or the largest.",
   "file.largest": "Only the {most} largest",

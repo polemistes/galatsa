@@ -272,6 +272,17 @@
             {t(mapLabel("file.countries"))}
           </label>
         {/if}
+        {#if counted !== null && counted.wholes > 0}
+          <label>
+            <input
+              type="checkbox"
+              data-tick="wholes"
+              checked={now.takesWholes}
+              onchange={(event) => chooser.setWholes(event.currentTarget.checked)}
+            />
+            {t(mapLabel("file.wholes"), { count: counted.wholes })}
+          </label>
+        {/if}
         {#if isMany}
           <p class="hint failed" role="alert">
             {t(mapLabel("file.many"), { most: MOST })}

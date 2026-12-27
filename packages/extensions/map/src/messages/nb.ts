@@ -243,6 +243,8 @@ export default {
   "file.names.about":
     "Der det er plass. Alle beholder navnet sitt i lista over elementer.",
   "file.countries": "Skjul dagens landegrenser og landnavn på kartet",
+  "file.wholes":
+    "{count, plural, one {Ta med # område som er satt sammen av andre i fila} other {Ta med # områder som er satt sammen av andre i fila}}",
   "file.many":
     "Det er mer enn de {most} elementene som kan settes inn på én gang. Velg et år, bare det kartet viser, eller de største.",
   "file.largest": "Bare de {most} største",

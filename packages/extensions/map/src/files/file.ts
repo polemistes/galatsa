@@ -8,6 +8,7 @@ import { lookAt, type Look } from "../make/look.ts";
 import { boundsOf, type DegreeBox } from "../make/project.ts";
 import type { Position } from "../make/source.ts";
 import type { MapWindow } from "../model.ts";
+import { wholesIn } from "./wholes.ts";
 import { planeOf, type MapPlane } from "../pin.ts";
 import { thinnedLines, tinted, together, type Limits } from "./borders.ts";
 import {
@@ -53,6 +54,8 @@ export interface FileChoice {
   readonly name: string | null;
   /** Only what a map shows. */
   readonly window: { readonly view: MapWindow; readonly aspect: number } | null;
+  /** Also areas that are others of the file put together. */
+  readonly wholes: boolean;
   /** Things that are not to come, by their numbers. */
   readonly without: readonly number[];
   /** The language they are listed in. */
@@ -67,6 +70,8 @@ export interface Listed {
 }
 
 export interface Counted {
+  /** Areas that are others put together, whether they are to come or not. */
+  readonly wholes: number;
   readonly areas: number;
   readonly lines: number;
   readonly places: number;
@@ -244,6 +249,8 @@ export class MapFile {
   readonly #contents: Contents;
   readonly #things: readonly Known[];
   readonly #years: ReturnType<typeof yearsIn>;
+  /** The numbers of those that are others put together, by the year. */
+  readonly #wholes = new Map<number | null, ReadonlySet<number>>();
   #window: { readonly key: string; readonly window: Window } | null = null;
 
   constructor(bytes: Uint8Array, progress: (fraction: number) => void = () => {}) {
@@ -278,9 +285,41 @@ export class MapFile {
     };
   }
 
-  /** The things of a choice, but for whether there are too many. */
-  #chosen({ year, window, without }: FileChoice): Known[] {
+  /** The things there were in a year. */
+  #inYear(year: number | null): readonly Known[] {
     const fields = this.#years?.fields;
+    return fields === undefined || year === null
+      ? this.#things
+      : this.#things.filter(({ thing }) => isInYear(thing, fields, year));
+  }
+
+  /** The numbers of the areas of a year that are others put together. */
+  #wholesOf(year: number | null): ReadonlySet<number> {
+    let wholes = this.#wholes.get(year);
+    if (wholes === undefined) {
+      const there = this.#inYear(year).filter(({ thing }) => thing.polygons.length > 0);
+      // Of two that are the same, the first is the whole: the one in parentheses.
+      const [field] = nameFields(
+        there.map(({ thing }) => thing),
+        "",
+      );
+      const isAside = ({ thing }: Known): number =>
+        Number(
+          field !== undefined && /^\(/.test(wordsOf(thing.properties, field.key) ?? ""),
+        );
+      there.sort((a, b) => isAside(b) - isAside(a));
+      // Of more than can come, the user has to choose first: it would take long.
+      const found =
+        there.length > MOST ? [] : [...wholesIn(there.map(({ thing }) => thing))];
+      wholes = new Set(found.map((i) => there[i]!.id));
+      this.#wholes.set(year, wholes);
+    }
+    return wholes;
+  }
+
+  /** The things of a choice, but for whether there are too many. */
+  #chosen({ year, window, without, wholes }: FileChoice): Known[] {
+    const parted = wholes ? null : this.#wholesOf(year);
     const taken = new Set(without);
     let seen: Window | null = null;
     if (window !== null) {
@@ -289,10 +328,10 @@ export class MapFile {
         this.#window = { key, window: new Window(window.view, window.aspect) };
       seen = this.#window.window;
     }
-    return this.#things.filter(
+    return this.#inYear(year).filter(
       (known) =>
         !taken.has(known.id) &&
-        (fields === undefined || year === null || isInYear(known.thing, fields, year)) &&
+        parted?.has(known.id) !== true &&
         (seen === null || seen.shows(known)),
     );
   }
@@ -327,7 +366,7 @@ export class MapFile {
               };
             })
             .sort((a, b) => order.compare(a.name, b.name));
-    return { areas, lines, places, list };
+    return { areas, lines, places, list, wholes: this.#wholesOf(choice.year).size };
   }
 
   make(choice: FileChoice): MadeOfFile {
