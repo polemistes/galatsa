@@ -142,7 +142,7 @@ Europe is larger than the 2.3 MB 0071 measured with throwaway code; why was not 
 ## Known limitations
 
 - The commands `galatsa.map/insert` and `galatsa.map/make` are for tests; the user's way is in [0074](0074-inserting-a-map.md).
-- Names, towns' symbols, the scale and the credit are read and kept but not drawn yet.
+- The scale and the credit are read and kept but not drawn yet (names and towns are, [0080](0080-names-on-a-map.md)).
 - A map flown to for the first time is sea until its data is read (some 0.1 s for a continent).
 - Lines in the picture of a slide a few hundred pixels wide are thinner than a pixel, and faint.
 - Dashed lines are drawn at full detail also far away, so a map with very many of them is slower.

@@ -30,7 +30,7 @@ What is to have a name comes in order: countries, the largest first; seas; capit
 - **A country** has its name on the largest piece of all that is shown as it: the land is made into squares of six line units, a disputed area counted where the borders the map follows have it. The place that has most of the name on the country itself, near its middle, is the best; water beside it is better than a neighbour. The name is broken over up to three lines, and written smaller where it then fits better. A state too small for that has its name beside it, as a town has.
 - **A disputed area** that is shown as part of a country has no name. One that stands alone has the name the list of disputed areas gives it, as a country; a hatched one has it in lighter letters. Two areas that are one country when they stand alone have its name once.
 - **A sea** has its name on water only, no further from its middle than its own room; the wider the sea, the larger.
-- **A town** has its name at one of eight places beside its symbol, best to the right. All on land or all on water is better than over the coast, and its own country better than the next. A town whose name has no place is not shown at all.
+- **A town** is no nearer another than 70 line units, but for the capitals, so that towns are spread over the land as in an atlas and not in heaps where many live; a map with more towns has them nearer each other. It has its name at one of eight places beside its symbol, best to the right. All on land or all on water is better than over the coast, and its own country better than the next. A town whose name has no place is not shown at all.
 - **Mountains and landscapes** go across what is there. One that all of the map lies in is left out, and one with the name of a country or a town that is there already. Continents are named only where countries are not.
 - **Rivers and lakes** have theirs beside them, level: the renderer writes no text along a line.
 
@@ -100,6 +100,8 @@ MEASURED
 - Two states that are islets a few pixels wide side by side may leave one of them without a name.
 - A long name over a small country covers a part of its neighbours.
 - While a map's area is moved about in, it has no names; they come when it stands still, first those of the coarser data.
+
+- The layers `scale` and `credit` are in the data and still not drawn. A credit has to name the source of the heights when the relief is on: the map's own data names its other sources, the relief's picture none.
 
 ## Alternatives considered
 
