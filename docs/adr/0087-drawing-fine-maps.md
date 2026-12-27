@@ -97,13 +97,59 @@ What costs time was measured call by call:
 
 **`DrawContext.keptPath(owner, version, build)`** (interface 2.13) gives a path that is kept for as long as `owner` is. The renderer has it as the browser's own (`Path2D`), in the element's coordinates, and the canvas puts it in its place. The last three versions of each are kept, since a thumbnail and the canvas draw the same map at two sizes. An SVG, a gradient or pattern, and a view so deep that the coordinates are too large get the points one by one as before.
 
-The map uses it for what is **mostly seen** (60 % of its rectangle); of the rest it draws what is seen, as before. A path is the same until the camera is so much nearer that more points belong in it, twice for each doubling. The lists of what is drawn are therefore the same objects as long as they are the same things (`once`, `only` in `draw.ts`), also while a colour is dragged.
+The map uses it for all that a quarter or more is seen of (of its rectangle); of the rest it draws what is seen, as before. With 60 % as the limit a flight in over Europe took longer (51 ms against 44 for 95 % of the frames in Firefox). A path is the same until the camera is so much nearer that more points belong in it, twice for each doubling. The lists of what is drawn are therefore the same objects as long as they are the same things (`once`, `only` in `draw.ts`), also while a colour is dragged.
 
 **Small areas are filled in batches of the same size,** the largest first, so a map seen from far off has few paths and does not go through thousands of specks.
 
 ## Measured
 
-MEASURED
+2026-12-27, no window and no graphics card, 1 280 by 720, `atlas` without relief for the fine maps. **The machine was never quiet** (a load of 7 to 30 on 16 processors), so the times are too high, and are compared with a map that was measured in a quiet moment: Europe without relief, forest and names, 5.5 ms in Chromium and 16.5 in Firefox, and 6.4 and 18.4 for 95 % of the frames ([0073](0073-the-map-element.md)). The targets of [0004](0004-rendering-engine.md) are 16.7 and 33 for 95 %.
+
+**Milliseconds in `render()`,** all of the map in view, median / 95 %, the best of two rounds:
+
+| Map                                                          | Chromium    | Firefox |
+| ------------------------------------------------------------ | ----------- | ------- |
+| The known map beside them (quiet: 5.5 / 6.4 and 16.5 / 18.4) | 5.3 / 7.3   | 31 / 40 |
+| Trondheim, 10 km                                             | 2.0 / 2.9   | 42 / 50 |
+| Trondheim, 40 km                                             | 1.1 / 1.6   | 27 / 32 |
+| Trondheim, 150 km                                            | 1.4 / 2.2   | 39 / 55 |
+| Gudbrandsdalen, 40 km                                        | 1.4 / 2.5   | 18 / 23 |
+| Gudbrandsdalen, 150 km                                       | 1.2 / 2.0   | 22 / 33 |
+| Timbuktu, 40 km                                              | 1.1 / 1.6   | 5 / 7   |
+| The Golan, 150 km                                            | 3.1 / 4.7   | 37 / 54 |
+| Europe as a new map has it, before this                      | 15.4 / 18.4 | 67 / 88 |
+| … and now                                                    | 9.4 / 12.8  | 51 / 65 |
+
+**Chromium keeps its target** for all of them, on the busy machine too. (It draws in another process, which `render()` does not wait for.) **In Firefox the numbers say nothing by themselves:** the known map took twice its quiet time.
+
+**So the processor time of a frame was measured as well,** which other work on the machine changes less: milliseconds of the busiest process, the least of three rounds, with a load of 10 to 20. The last column is what it would be in a quiet moment if the known map's 16.5 holds for its 27.5; an estimate.
+
+| Firefox, all of the map in view | Processor time | Quiet, estimated |
+| ------------------------------- | -------------- | ---------------- |
+| The known map                   | 27.5           | 16.5             |
+| Trondheim, 10 km                | 25.7           | 15               |
+| Trondheim, 40 km                | 24.5           | 15               |
+| Trondheim, 150 km               | 32.0           | 19               |
+| Gudbrandsdalen, 40 km           | 18.2           | 11               |
+| Gudbrandsdalen, 150 km          | 19.7           | 12               |
+| Timbuktu, 40 km                 | 6.3            | 4                |
+| The Golan, 150 km               | 36.7           | 22               |
+| Europe, before                  | 53.0           | 32               |
+| Europe, now                     | 38.0           | 23               |
+| 1 000 km, before / now          | 13.3 / 13.8    | 8 / 8            |
+
+All of the fine maps should then keep 33 ms for 95 % of the frames, where 0077 measured 29 to 66 ms in the median for five of them. **It has not been seen in a quiet moment.** All of Europe takes 28 % less time than before in both browsers.
+
+**A flight in, from 1 to 30 times,** the least time of each frame over four flights, in Firefox, median / 95 %, with a load of 9 to 18:
+
+| Map                                | Time    |
+| ---------------------------------- | ------- |
+| Europe as a new map has it, before | 26 / 53 |
+| … and now                          | 24 / 44 |
+| Trondheim, 150 km                  | 11 / 27 |
+| Trondheim, 10 km                   | 10 / 38 |
+
+The slow frames are those just after the camera has begun to move, where all of the map is nearly in view and its streets are more than a pixel wide.
 
 ## What the data must be
 
