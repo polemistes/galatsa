@@ -41,6 +41,12 @@ const CLEAR = 0.6;
 const CLEAR_OPEN = 0.9;
 /** What lies beside a country counts for less than what lies in it. */
 const BESIDE = 0.5;
+/**
+ * Beside an outline a gap can be this many times as wide, if it is as many times as long as
+ * it is wide as the second says: two maps of one border.
+ */
+const WIDER = 3;
+const LONG = 40;
 /** More than this share for another country, and the borders contradict each other. */
 const DOUBT = 0.3;
 const EARTH_KM = 40_030;
@@ -175,6 +181,29 @@ export class CountryLines {
     return [(x - this.#count * Math.round(x / this.#count)) * SIDE, y * SIDE];
   }
 
+  /** A ring in degrees, not closed, wherever it lies about the tiles: far round the globe, that can be twice. */
+  #ringsAt(ring: readonly Position[]): number[][] {
+    const whole = this.#count * SIDE;
+    let before: number | null = null;
+    let [west, east] = [Infinity, -Infinity];
+    const line = ring.flatMap((place) => {
+      const [x, y] = this.#at(place);
+      // Next to the point before, and not on the other side of the globe.
+      const at: number =
+        before === null ? x : x - whole * Math.round((x - before) / whole);
+      before = at;
+      west = Math.min(west, at);
+      east = Math.max(east, at);
+      return [at, y];
+    });
+    const [x0, , x1] = this.#box;
+    return [-whole, 0, whole].flatMap((turn) =>
+      west + turn > x1 + SIDE || east + turn < x0 - SIDE
+        ? []
+        : [turn === 0 ? line : line.map((v, i) => (i % 2 === 0 ? v + turn : v))],
+    );
+  }
+
   /** The place in degrees that a point is at: as its own tile has it. */
   #degrees(x: number, y: number): Position {
     const square = Math.floor(x / SIDE);
@@ -212,7 +241,7 @@ export class CountryLines {
     const outlines = new Along(loose);
     for (const [area, { rings }] of source.outlines.entries()) {
       const near = within(
-        rings.map((ring) => ring.slice(0, -1).flatMap((place) => this.#at(place))),
+        rings.flatMap((ring) => this.#ringsAt(ring.slice(0, -1))),
         wide,
       ).map((ring) => inShort([...ring, ring[0]!, ring[1]!]));
       add({ kind: "outline", area }, near);
@@ -224,7 +253,12 @@ export class CountryLines {
     );
     for (const { facts, line } of kept) add({ kind: "border", facts }, [line]);
     if (coarse.near.some(({ id }) => id !== undefined && BY_PROVINCES.has(id)))
-      add({ kind: "province" }, this.#provinces.map(inShort));
+      add(
+        { kind: "province" },
+        withSameEnds(this.#provinces.map((line) => ({ line: inShort(line) }))).map(
+          ({ line }) => line,
+        ),
+      );
     lines.cut();
     owners.push({ kind: "link" });
     if (joinLoose(lines, owners, JOINS * loose, JOINS_END * (x1 - x0))) lines.cut();
@@ -276,18 +310,9 @@ export class CountryLines {
       const as = standsFor(item, outlined);
       if (as === null) continue;
       near.push(as === id ? item : { ...item, id: as });
-      const rings = geometry.coordinates.flat().map((ring) => {
-        let before: number | null = null;
-        // Next to the point before, and not on the other side of the globe.
-        return ring.flatMap((place) => {
-          const [x, y] = this.#at(place);
-          const whole = this.#count * SIDE;
-          const at: number =
-            before === null ? x : x - whole * Math.round((x - before) / whole);
-          before = at;
-          return [at, y];
-        });
-      });
+      const rings = geometry.coordinates
+        .flat()
+        .flatMap((ring) => this.#ringsAt(ring.slice(0, -1)));
       areas.push({ id: as, rings });
     }
     return new Coarse(grid, areas, near);
@@ -554,7 +579,7 @@ function joinLoose(
   return isJoined;
 }
 
-/** The points where a border on land ends and nothing else begins, with the segment that ends there. */
+/** The points where a line that parts land ends and nothing else begins, with the segment that ends there. */
 function looseEnds(lines: Lines2D, owners: readonly Owner[]): Map<number, number> {
   const { from, to } = lines;
   const degree = new Uint8Array(lines.xs.length);
@@ -566,7 +591,8 @@ function looseEnds(lines: Lines2D, owners: readonly Owner[]): Map<number, number
     if (ends.length === 0) continue;
     for (const [owner] of lines.ownersOf(s)) {
       const one = owners[owner]!;
-      if (one.kind !== "border" || one.facts.isAtSea) continue;
+      if (one.kind !== "province" && (one.kind !== "border" || one.facts.isAtSea))
+        continue;
       for (const end of ends) out.set(end, s);
     }
   }
@@ -830,6 +856,12 @@ class Telling {
     }
   }
 
+  #hasOwner(segment: number, kind: Owner["kind"]): boolean {
+    for (const [number] of this.#faces.lines.ownersOf(segment))
+      if (this.#owners[number]!.kind === kind) return true;
+    return false;
+  }
+
   /** Whether a segment is more than a shore or the edge of the tiles: something that parts land. */
   #parts(segment: number): boolean {
     for (const [number] of this.#faces.lines.ownersOf(segment)) {
@@ -845,8 +877,15 @@ class Telling {
     const piece = new Same(count);
     const isLand = (face: number): boolean =>
       this.#isOn[face] === 1 && this.#isWater[face] === 0;
-    const isGap = (face: number): boolean =>
-      isLand(face) && 2 * size[face]! < loose * round[face]!;
+    const isRound = new Uint8Array(count);
+    for (let half = 0; half < faceOf.length; half++)
+      if (this.#hasOwner(half >> 1, "outline")) isRound[faceOf[half]!] = 1;
+    const isGap = (face: number): boolean => {
+      if (!isLand(face)) return false;
+      const wide = (2 * size[face]!) / round[face]!;
+      if (wide < loose) return true;
+      return isRound[face] === 1 && wide < WIDER * loose && round[face]! > LONG * wide;
+    };
     /** How long each gap lies beside each other face. */
     const beside = new Map<number, Map<number, number>>();
     for (let s = 0; s < lines.from.length; s++) {
@@ -931,6 +970,7 @@ class Telling {
     for (const s of looseEnds(lines, this.#owners).values())
       open.add(this.#sides(s)[0]);
     const seen = this.#look();
+    const sides = new Sides(this.#faces, this.#owners);
 
     const bySea = (piece: number): string | null => {
       const votes = said.get(piece)?.best;
@@ -950,8 +990,9 @@ class Telling {
         open.has(piece),
         // The waters an island lies in say more than what lies nearest to it.
         [...(beside.get(piece) ?? [])].every((other) => this.#isWater[other] === 1)
-          ? [...beside.get(piece)!].map(bySea).find((id) => id !== null)
-          : undefined,
+          ? ([...beside.get(piece)!].map(bySea).find((id) => id !== null) ??
+              sides.at(seen.get(piece)?.corner ?? 0, known))
+          : null,
       );
     };
     const told = Array.from({ length: count }, (_, face): Told => {
@@ -966,9 +1007,8 @@ class Telling {
     // is only another word for that.
     const isRound = new Set<number>();
     for (let s = 0; s < lines.from.length; s++)
-      for (const [number] of lines.ownersOf(s))
-        if (this.#owners[number]!.kind === "outline")
-          for (const piece of this.#sides(s)) isRound.add(piece);
+      if (this.#hasOwner(s, "outline"))
+        for (const piece of this.#sides(s)) isRound.add(piece);
     const isOther = (s: number): boolean =>
       [...lines.ownersOf(s)].some(([number]) => {
         const owner = this.#owners[number]!;
@@ -995,7 +1035,12 @@ class Telling {
     const { grid, ids, there, nearest } = this.#coarse;
     const seen = new Map<number, Looked>();
     const note = (piece: number, at: number): void => {
-      const known = seen.get(piece) ?? { votes: new Votes(), there: new Votes(), at };
+      const known = seen.get(piece) ?? {
+        votes: new Votes(),
+        there: new Votes(),
+        at,
+        corner: 0,
+      };
       seen.set(piece, known);
       if (there[at]! >= 0) {
         known.votes.add(ids[there[at]!]!, 1);
@@ -1004,15 +1049,16 @@ class Telling {
     };
     for (const [at, face] of this.#faces.at(grid).entries())
       if (this.#isOn[face] === 1 && this.#isWater[face] === 0) note(this.#piece.of(face), at);
-    // What lies between the places: one of its corners.
     const { lines, faceOf } = this.#faces;
     for (let half = 0; half < faceOf.length; half++) {
       const face = faceOf[half]!;
       if (this.#isOn[face] === 0 || this.#isWater[face] === 1) continue;
       const piece = this.#piece.of(face);
-      if (seen.has(piece)) continue;
       const point = this.#faces.startOf(half);
-      note(piece, this.#coarse.lookAt(lines.xs[point]!, lines.ys[point]!));
+      // What lies between the places: one of its corners.
+      if (!seen.has(piece))
+        note(piece, this.#coarse.lookAt(lines.xs[point]!, lines.ys[point]!));
+      seen.get(piece)!.corner = point;
     }
     return seen;
   }
@@ -1020,14 +1066,14 @@ class Telling {
   #byCoarse(
     looked: Looked | undefined,
     isOpen: boolean,
-    waters: string | null | undefined,
+    waters: string | null,
   ): Told {
     const best = looked?.votes.best;
     if (looked === undefined || best == null) return NOBODY;
     const { word: id, count } = best;
     const share = count / looked.votes.all;
     const isThere = looked.there.of(id) >= looked.votes.all / 2;
-    if (waters != null)
+    if (waters !== null)
       return waters !== id && isThere && looked.there.all >= 4
         ? NOBODY
         : { id: waters, by: "border" };
@@ -1120,6 +1166,70 @@ interface Looked {
   readonly there: Votes;
   /** One of the places. */
   readonly at: number;
+  /** A point on its edge. */
+  corner: number;
+}
+
+/** The borders that say whose their sides are, to see on which side of the nearest a place is. */
+class Sides {
+  readonly #faces: Faces;
+  readonly #all: {
+    readonly segment: number;
+    readonly right: string | null;
+    readonly left: string | null;
+  }[] = [];
+  /** How many of them meet in each point. */
+  readonly #meeting: Uint8Array;
+
+  constructor(faces: Faces, owners: readonly Owner[]) {
+    this.#faces = faces;
+    const { lines } = faces;
+    this.#meeting = new Uint8Array(lines.xs.length);
+    for (let segment = 0; segment < lines.from.length; segment++)
+      for (const [number, back] of lines.ownersOf(segment)) {
+        const owner = owners[number]!;
+        if (owner.kind !== "border") continue;
+        const { left, right } = owner.facts;
+        this.#all.push({
+          segment,
+          right: back ? left : right,
+          left: back ? right : left,
+        });
+        for (const point of [lines.from[segment]!, lines.to[segment]!])
+          if (this.#meeting[point]! < 2) this.#meeting[point]!++;
+        break;
+      }
+  }
+
+  /** The country a point is on the side of; null where the nearest border does not say, or ends there. */
+  at(point: number, known: ReadonlySet<string | undefined>): string | null {
+    const { xs, ys, from, to } = this.#faces.lines;
+    const [x, y] = [xs[point]!, ys[point]!];
+    let best = { far: Infinity, off: 0, code: null as string | null, isEnd: false };
+    for (const { segment, right, left } of this.#all) {
+      const [a, b] = [from[segment]!, to[segment]!];
+      const [ax, ay] = [xs[a]!, ys[a]!];
+      const [dx, dy] = [xs[b]! - ax, ys[b]! - ay];
+      const long = Math.hypot(dx, dy);
+      const along = ((x - ax) * dx + (y - ay) * dy) / (long * long);
+      const t = Math.max(0, Math.min(1, along));
+      const far = Math.hypot(ax + t * dx - x, ay + t * dy - y);
+      // How far it is off the line the stretch lies on, right of it more than 0. Of two that
+      // meet where the line bends, the one it is farther off tells the side.
+      const off = ((y - ay) * dx - (x - ax) * dy) / long;
+      if (far > best.far + 1e-6) continue;
+      if (far > best.far - 1e-6 && Math.abs(off) <= Math.abs(best.off)) continue;
+      const end = t === 0 ? a : t === 1 ? b : -1;
+      best = {
+        far,
+        off,
+        code: off > 0 ? right : left,
+        isEnd: end >= 0 && this.#meeting[end]! < 2,
+      };
+    }
+    const id = `c:${best.code}`;
+    return best.isEnd || best.code === null || !known.has(id) ? null : id;
+  }
 }
 
 function votesOf(all: Map<number, Votes>, one: number): Votes {

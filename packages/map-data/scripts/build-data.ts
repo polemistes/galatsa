@@ -26,7 +26,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { type MapLayer, openLayer } from "../src/layer.ts";
-import { buildFiles } from "./lib/build.ts";
+import { type AreasFile, buildFiles } from "./lib/build.ts";
 import type { Box } from "./lib/boxes.ts";
 import { boxAround, partAddresses } from "./lib/divide.ts";
 import { digest, Downloads, type SourceCollection } from "./lib/download.ts";
@@ -232,7 +232,11 @@ if (isAsked("outlines")) {
     collections.outlines,
     osmGetter(queries, collections.outlines),
   );
-  const layer = outlinesLayer(outlines, await readOsm(queries, kept));
+  const { disputed } = await read<AreasFile>("areas.json");
+  const boxed = disputed.flatMap(({ id, from: { cut } }) =>
+    cut?.boxes === undefined ? [] : [{ id, boxes: cut.boxes }],
+  );
+  const layer = outlinesLayer(outlines, await readOsm(queries, kept), boxed);
   const data = `osm-${collections.outlines.version}`;
   await putPart(
     "outlines",

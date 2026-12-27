@@ -52,6 +52,8 @@ interface OutlineSource {
  */
 const LEAST = 0.0001;
 
+const LAST_LATITUDE = 89.999;
+
 type Step = readonly [x: number, y: number];
 
 const inSteps = ([longitude, latitude]: OsmPoint): Step => [
@@ -189,6 +191,23 @@ function divide(
       return x >= west! && x <= east! && y >= south! && y <= north!;
     }),
   );
+  gather(
+    faces,
+    labels,
+    sources.map(({ id }) => id),
+    points,
+    out,
+  );
+}
+
+/** Adds the areas that the faces are of, by their places in `ids`; -1 is none. */
+function gather(
+  faces: Overlay,
+  labels: readonly number[],
+  ids: readonly string[],
+  points: Points,
+  out: Outlined,
+): void {
   const count = faces.from.length;
   const side = (half: 0 | 1): Int32Array =>
     Int32Array.from({ length: count }, (_, s) => labels[faces.loopOf[2 * s + half]!]!);
@@ -203,7 +222,7 @@ function divide(
   for (const { points: line } of kept)
     out.arcs.push(line.map((p) => points.add(faces.points.xs[p]!, faces.points.ys[p]!)));
   const polygons = polygonsOf(faces.points, kept, (label) => label);
-  for (const [index, { id }] of sources.entries()) {
+  for (const [index, id] of ids.entries()) {
     const own = polygons.get(index);
     if (!own) throw new Error(`Nothing is inside the lines of ${id}.`);
     const box: Box = joinBoxes(
@@ -300,14 +319,44 @@ function straightOnTiles(line: readonly OsmPoint[]): OsmPoint[] {
   return out;
 }
 
-/** The layer of all of them. */
+/** A box as a ring, that stays off the pole, where all longitudes are one place. */
+function ringOf([west, south, east, north]: BoxedArea["boxes"][number]): Step[] {
+  const from = Math.max(-LAST_LATITUDE, south);
+  return [
+    [west, from],
+    [west, north],
+    [east, north],
+    [east, from],
+    [west, from],
+  ].map(([x, y]) => inSteps([x!, y!]));
+}
+
+/** An area that lies between meridians and parallels: west, south, east and north. */
+export interface BoxedArea {
+  readonly id: string;
+  readonly boxes: readonly (readonly [number, number, number, number])[];
+}
+
+/**
+ * The layer of all of them. The claims in Antarctica have no lines in any map: `boxed` are
+ * the numbers they are, our own (areas.json).
+ */
 export function outlinesLayer(
   { areas }: OutlinesFile,
   osm: OsmLines,
+  boxed: readonly BoxedArea[],
 ): Omit<LayerFile, "data"> {
   const points = new Points(0);
   const out: Outlined = { arcs: [], items: [] };
   for (const group of groups(areas, osm)) divide(group, osm, points, out);
+  if (boxed.length > 0) {
+    const sides = overlay([
+      boxed.map(({ boxes }) => ({ polygons: boxes.map((box) => [ringOf(box)]) })),
+    ]);
+    const labels = sides.loops.map(({ labels: [area = -1] }) => area);
+    const ids = boxed.map(({ id }) => id);
+    gather(sides, labels, ids, points, out);
+  }
   return {
     layer: "outlines",
     level: "10m",
