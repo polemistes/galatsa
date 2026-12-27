@@ -40,13 +40,14 @@ function nameHandle(model: PlaceModel, box: ElementBox): Point {
 
 export function placeHandles(model: PlaceModel, box: ElementBox): ElementHandles {
   const hasName = model.side !== "none" && nameText(model) !== "";
-  // On the edge of a round symbol, away from the name.
-  const corner = {
-    x: box.w * (model.side.includes("w") ? 0.854 : 0.146),
-    y: box.h * (model.side.startsWith("s") ? 0.146 : 0.854),
+  // Clear of the symbol, which is dragged to move the place, and away from the name.
+  const away = box.h / 2 + model.look.fontSize;
+  const under = {
+    x: box.w / 2,
+    y: box.h / 2 + (model.side.startsWith("s") ? -away : away),
   };
   return {
-    points: hasName ? [corner, nameHandle(model, box)] : [corner],
+    points: hasName ? [under, nameHandle(model, box)] : [under],
     drag: (session, id, index, event) =>
       index === 0
         ? dragSize(session, id, event)

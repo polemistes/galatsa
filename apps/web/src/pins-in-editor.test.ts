@@ -8,24 +8,40 @@
 import { FRAME_TYPE, GROUP_TYPE, type ElementId, type Point } from "@galatsa/core";
 import { forkDoc, setExt, syncDocs } from "@galatsa/core/ydoc";
 import type { Editor } from "@galatsa/editor";
-import { MAP_COMMANDS, PIN_SLOT, type MapView } from "@galatsa/extension-map";
 import {
+  GRID,
+  MAP_COMMANDS,
+  PIN_SLOT,
+  PLACE_TOOL,
+  cutDecoder,
+  namesOn,
+  readPlace,
+  type MapCut,
+  type MapView,
+} from "@galatsa/extension-map";
+import {
+  PlaceFinder,
+  chooserOf,
   elementsNow,
   equipForTests,
   liesOn,
   mapFrameOf,
   mapIn,
   onMap,
+  pageKit,
   pinOn,
   planeOf,
   type OnMap,
+  type TestMaker,
 } from "@galatsa/extension-map/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import {
   closeEditors,
   insert,
+  microtasks,
   open,
+  press,
   random,
   run,
   stored,
@@ -34,7 +50,10 @@ import {
 } from "./test-editor.ts";
 
 vi.setConfig({ testTimeout: 120_000 });
-beforeEach(() => void equipForTests());
+let maker: TestMaker;
+beforeEach(() => {
+  maker = equipForTests();
+});
 afterEach(closeEditors);
 
 type Geo = readonly [number, number];
@@ -842,5 +861,281 @@ describe("several users", () => {
         for (const editor of editors) check(editor, `seed ${seed}, round ${round}, all`);
       }
     }
+  });
+});
+
+describe("a place", () => {
+  const placeOf = (editor: Editor, id: ElementId): Record<string, unknown> =>
+    elementsNow(editor).data(id) as Record<string, unknown>;
+  const nameOf = (editor: Editor, id: ElementId): string =>
+    (placeOf(editor, id)["text"] as { delta: { insert: string }[] }).delta
+      .map(({ insert: text }) => text)
+      .join("");
+  /** Where the map draws the town with an id: from its own data, not by a pin. */
+  const townOf = async (editor: Editor, map: ElementId, id: string): Promise<Point> => {
+    await editor.settled();
+    const model = stored(editor, map);
+    editor.services.decoded.get(model.cut!.asset, cutDecoder);
+    await editor.services.decoded.settled();
+    const read = editor.services.decoded.get(model.cut!.asset, cutDecoder);
+    if (read.state !== "ready") throw new Error(read.state);
+    const { at } = read.value.layers.get("places")!.find((town) => town.id === id)!;
+    const { w } = editor.live.get(map)!.size!;
+    return { x: (at![0] / GRID) * w, y: (at![1] / GRID) * w };
+  };
+  const middle = (editor: Editor, id: ElementId): Point => {
+    const { x, y } = editor.live.localPosition(id);
+    const { w, h } = editor.live.get(id)!.size!;
+    return { x: x + w / 2, y: y + h / 2 };
+  };
+
+  it("is made of a town of the map, which it takes the place of, and follows it", async () => {
+    const editor = open();
+    const { frame, map } = insert(editor);
+    await townOf(editor, map, "p:1");
+    const { towns } = namesOn(
+      stored(editor, map),
+      (
+        editor.services.decoded.get(stored(editor, map).cut!.asset, cutDecoder) as {
+          value: MapCut;
+        }
+      ).value,
+      editor.live.get(map)!.size!,
+    );
+    const id = towns[0]!.id;
+    const steps = editor.undo.undoStack.length;
+    const made = editor.run<ElementId[]>(MAP_COMMANDS.ownPlaces, {
+      id: map,
+      parts: [`name/${id}`],
+    });
+    if (!made.ok) throw new Error(made.reason);
+    const [place] = made.value as [ElementId];
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    expect(editor.selection).toEqual([place]);
+    expect(editor.live.parentOf(place)).toBe(frame);
+    // The map no longer shows the town itself.
+    expect(stored(editor, map).names.get(id)).toEqual({ hide: true });
+    expect(nameOf(editor, place)).toMatch(/^.+\n$/);
+    for (const view of [viewOf([44.3, 42.3], 0.1), viewOf([44, 41.5], 0.2)]) {
+      const now = middle(editor, place);
+      const town = await townOf(editor, map, id);
+      // The map's data has its own grid, a millionth of its width.
+      expect(Math.hypot(now.x - town.x, now.y - town.y)).toBeLessThan(640 * 3e-6);
+      setView(editor, map, view);
+    }
+    while (editor.undo.undoStack.length > steps) editor.undo.undo();
+    expect(stored(editor, map).names.size).toBe(0);
+    expect(editor.live.isGone(place)).toBe(true);
+  });
+
+  it("is put where a town that was looked for is, or at coordinates, and nowhere outside the map", async () => {
+    const editor = open();
+    const { frame, map } = insert(editor);
+    editor.services.selection.set([frame]);
+    maker.places = [
+      { id: "c:AAA", name: "Aland", kind: "country", box: [41, 40, 44, 43] },
+      { id: "p:77", name: "Aby", kind: "town", in: "Aland", box: [43, 42, 43, 42] },
+      { id: "p:78", name: "Afar", kind: "town", box: [-70, 10, -70, 10] },
+    ];
+    maker.searchTakes = 3;
+    const finder = new PlaceFinder(
+      () => editor.host.commands.context(editor.environment()),
+      (key) => key,
+      () => {},
+    );
+    finder.write("A");
+    // Enter before the answer: it is waited for.
+    await finder.enter();
+    // Only towns are found.
+    expect(finder.news).toEqual({ message: "place.added", name: "Aby" });
+    const [aby] = editor.selection;
+    close(geoOf(editor, aby!), [43, 42]);
+    expect(nameOf(editor, aby!)).toBe("Aby\n");
+    expect(stored(editor, map).names.get("p:77")).toEqual({ hide: true });
+    // The next, with the place selected and not the map.
+    finder.write("A");
+    await vi.waitFor(() => expect(finder.state.places).toHaveLength(2));
+    finder.step(1);
+    await finder.enter();
+    expect(finder.news).toEqual({ message: "place.outside", name: "Afar" });
+    expect(editor.selection).toEqual([aby]);
+    finder.write("42,5 N 44,25 Ø");
+    expect(finder.state.places).toHaveLength(1);
+    await finder.enter();
+    close(geoOf(editor, editor.selection[0]!), [44.25, 42.5]);
+    expect(standings(editor)).toHaveLength(2);
+    check(editor, "places");
+    // In quick mode, coordinates are text like any other.
+    editor.services.mode.set("quick");
+    maker.places = [];
+    finder.write("42.5 44");
+    await vi.waitFor(() => expect(finder.state.isMissing).toBe(true));
+  });
+
+  it("is made with a click, its name written at once, and stays without one", async () => {
+    const editor = open();
+    const { frame } = insert(editor);
+    editor.tools.select(PLACE_TOOL);
+    editor.pointerDown(press(300, 200));
+    editor.pointerUp(press(300, 200));
+    const { id } = editor.textEdit;
+    expect(editor.live.get(id!)!.type).toBe("galatsa.map/place");
+    expect(editor.live.parentOf(id!)).toBe(frame);
+    const at = middle(editor, id!);
+    expect([at.x, at.y]).toEqual([expect.closeTo(200, 6), expect.closeTo(100, 6)]);
+    await microtasks();
+    expect(editor.tools.current).toBe("galatsa.select/select");
+    editor.textEdit.end();
+    expect(editor.selection).toEqual([id]);
+    expect(editor.live.isGone(id!)).toBe(false);
+    // On the canvas beside the map it is one too, and lies on no map.
+    editor.tools.select(PLACE_TOOL);
+    editor.pointerDown(press(900, 700));
+    editor.pointerUp(press(900, 700));
+    const { id: beside } = editor.textEdit;
+    expect(editor.live.parentOf(beside!)).toBeNull();
+    expect(pinOn(elementsNow(editor), beside!)).toBeNull();
+    check(editor, "clicked");
+  });
+
+  it("has its name on another side, larger, in another colour, each one step; and grows about its middle", () => {
+    const editor = open();
+    const { frame } = insert(editor);
+    const made = editor.run<ElementId>(MAP_COMMANDS.insertPlace, {
+      parent: frame,
+      x: 200,
+      y: 100,
+      name: "Slaget ved elva",
+    });
+    if (!made.ok) throw new Error(made.reason);
+    const id = made.value;
+    const ids = [id];
+    const geo = geoOf(editor, id);
+    run(editor, MAP_COMMANDS.putName, { id, side: "w", move: [0.5, -1] });
+    expect(placeOf(editor, id)).toMatchObject({ side: "w", move: [0.5, -1] });
+    // Another side is that side, not as far from it.
+    run(editor, MAP_COMMANDS.setPlace, { ids, key: "side", value: "n" });
+    expect(placeOf(editor, id)).toMatchObject({ side: "n", move: [0, 0] });
+    const { scale } = placeOf(editor, id) as { scale: number };
+    run(editor, MAP_COMMANDS.setPlace, { ids, key: "size", value: 24 * 2 * scale });
+    expect(placeOf(editor, id)["scale"]).toBeCloseTo(2 * scale, 9);
+    run(editor, MAP_COMMANDS.setPlace, { ids, key: "symbol", value: "star" });
+    run(editor, MAP_COMMANDS.setPlace, { ids, key: "color", value: "#b91c1c" });
+    for (const [key, value] of [
+      ["symbol", "castle"],
+      ["color", "red"],
+      ["side", "up"],
+      ["size", 0],
+      ["text", "x"],
+      ["toString", "x"],
+    ])
+      expect(editor.run(MAP_COMMANDS.setPlace, { ids, key, value }).ok).toBe(false);
+    expect(
+      editor.run(MAP_COMMANDS.setPlace, { ids: [frame], key: "side", value: "n" }).ok,
+    ).toBe(false);
+    close(geoOf(editor, id), geo);
+    // The handle that makes the symbol larger, 26 line units under its middle.
+    const { w } = editor.live.get(id)!.size!;
+    const { look } = readPlace(placeOf(editor, id) as never, () => {});
+    const from = [300, 200 + w / 2 + look.fontSize] as const;
+    editor.pointerDown(press(...from));
+    editor.pointerMove(press(from[0], 200 + 2 * (from[1] - 200)));
+    editor.pointerUp(press(from[0], 200 + 2 * (from[1] - 200)));
+    expect(editor.live.get(id)!.size!.w).toBeCloseTo(2 * w, 6);
+    close(geoOf(editor, id), geo);
+    check(editor, "larger");
+  });
+});
+
+describe("what is loosened from the map", () => {
+  it("stays where it is in the frame, until it is fastened again where it stands", () => {
+    const editor = open();
+    const made = insert(editor);
+    const title = put(editor, made, [44, 42]);
+    const legend = [put(editor, made, [43, 41]), put(editor, made, [43.2, 41.1])];
+    run(editor, "galatsa.basics/group", { ids: legend });
+    const [group] = editor.selection;
+    const visible = (command: string): boolean =>
+      editor.host.commands.isVisible(command, editor.environment());
+    editor.services.selection.set([title, group!]);
+    expect([visible(MAP_COMMANDS.loosen), visible(MAP_COMMANDS.fasten)]).toEqual([
+      true,
+      false,
+    ]);
+    const places = () => [title, ...legend].map((id) => editor.live.worldOrigin(id));
+    const before = places();
+    const steps = editor.undo.undoStack.length;
+    run(editor, MAP_COMMANDS.loosen, { ids: [title, group!] });
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    expect([visible(MAP_COMMANDS.loosen), visible(MAP_COMMANDS.fasten)]).toEqual([
+      false,
+      true,
+    ]);
+    setView(editor, made.map, viewOf([46, 43], 0.3));
+    expect(places()).toEqual(before);
+    // Moved, it is still loose; larger with the whole map.
+    run(editor, "galatsa.basics/move", { ids: [title], dx: 10, dy: 0 });
+    expect(pinOn(elementsNow(editor), title)).toEqual({ form: "off" });
+    run(editor, "galatsa.basics/scale", {
+      ids: [made.frame],
+      anchor: { x: 100, y: 100 },
+      factor: 2,
+    });
+    expect(editor.live.localPosition(title).x).toBeCloseTo(
+      2 * (before[0]!.x - 100 + 10),
+      6,
+    );
+    run(editor, MAP_COMMANDS.fasten, { ids: [title] });
+    const geo = geoOf(editor, title);
+    setView(editor, made.map, viewOf([44, 42], 0.2));
+    close(geoOf(editor, title), geo);
+    check(editor, "fastened");
+    // Off a map there is nothing to loosen from, and nothing is kept.
+    run(editor, "galatsa.basics/move", { ids: [group!], dx: 3000, dy: 0, target: null });
+    for (const id of legend) expect(pinOn(elementsNow(editor), id)).toBeNull();
+    editor.services.selection.set([group!]);
+    expect([visible(MAP_COMMANDS.loosen), visible(MAP_COMMANDS.fasten)]).toEqual([
+      false,
+      false,
+    ]);
+  });
+});
+
+describe("while it is chosen what a map shows", () => {
+  it("all on it is drawn where it goes, and is there when the user is done", async () => {
+    await pageKit();
+    const editor = open();
+    const made = insert(editor);
+    const town = put(editor, made, [44, 42], { kind: "ellipse", w: 20, h: 20 });
+    const area = put(editor, made, [44.5, 41.5], FREE);
+    const from = { params: { fromEl: town } };
+    const line = put(editor, made, [44.5, 42.5], { kind: "arrow", w: 80, h: 0, ...from });
+    editor.services.selection.set([made.frame]);
+    run(editor, MAP_COMMANDS.changeView, { ids: [made.frame] });
+    const chooser = chooserOf(editor.doc)!;
+    const before = Y.encodeStateAsUpdate(editor.doc);
+    chooser.zoom(1.5);
+    chooser.pan(0.1, 0.05);
+    expect(Y.encodeStateAsUpdate(editor.doc)).toEqual(before);
+    const ids = [town, area, line];
+    const shown = ids.map((id) => {
+      const { size } = editor.scene.element(id)!;
+      return { ...editor.scene.localPosition(id), ...size! };
+    });
+    expect(shown[0]).not.toMatchObject(editor.live.localPosition(town));
+    chooser.finish();
+    ids.forEach((id, i) => {
+      const { x, y } = editor.live.localPosition(id);
+      const { w, h } = editor.live.get(id)!.size!;
+      for (const [key, value] of Object.entries({ x, y, w, h }))
+        expect(shown[i]![key as "x"], `${key} of ${i}`).toBeCloseTo(value, 4);
+    });
+    check(editor, "done");
+    // Escape has all of it where it was.
+    run(editor, MAP_COMMANDS.changeView, { ids: [made.frame] });
+    const at = editor.live.localPosition(town);
+    chooserOf(editor.doc)!.zoom(2);
+    chooserOf(editor.doc)!.cancel();
+    expect(editor.scene.localPosition(town)).toEqual(at);
   });
 });

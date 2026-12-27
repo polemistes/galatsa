@@ -71,6 +71,18 @@ export function open(doc?: Y.Doc, assetStore = memoryAssets()): Editor {
     schedule: () => () => {},
     defaultTool: "galatsa.select/select",
     assetStore,
+    // Nothing is typed here: the browser's part has tests of its own.
+    textSessions: (id) => ({
+      id,
+      element: { focus() {} } as unknown as HTMLElement,
+      composing: false,
+      setContent() {},
+      setTarget() {},
+      selection: () => null,
+      select() {},
+      contentHeight: () => 0,
+      end() {},
+    }),
   });
   editor.attach(nullContext(), { width: 1000, height: 800, devicePixelRatio: 1 });
   editor.services.camera.set({ space: null, cx: 500, cy: 400, zoom: 1 });
@@ -124,3 +136,17 @@ export function random(seed: number): () => number {
     return state / 2 ** 32;
   };
 }
+
+/** A press of the mouse at a point of the canvas. */
+export const press = (x: number, y: number) =>
+  ({
+    x,
+    y,
+    pointerType: "mouse",
+    button: 0,
+    pressure: 0.5,
+    shiftKey: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+  }) as const;

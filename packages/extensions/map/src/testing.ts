@@ -21,6 +21,7 @@ import { equip, pageKit, type Maker } from "./workshop.ts";
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
 export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
 export { namesPanelState } from "./names-panel.ts";
+export { PlaceFinder } from "./place-search.ts";
 export type { FoundPlace };
 
 /** A maker the tests hold back, and look into. */

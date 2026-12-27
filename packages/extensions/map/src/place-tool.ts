@@ -29,6 +29,7 @@ export const placeTool: ToolDefinition = {
   label: mapLabel("place.tool"),
   description: mapLabel("place.tool.description"),
   icon: "map-place",
+  shortcuts: ["s"],
   quick: true,
   group: "insert",
   insert: true,

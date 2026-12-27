@@ -48,6 +48,7 @@ import {
   memoryAssets,
   microtasks,
   open,
+  press,
   random,
   run,
   shown,
@@ -1412,18 +1413,6 @@ describe("the terrain of a map", () => {
   });
 });
 
-const press = (x: number, y: number) =>
-  ({
-    x,
-    y,
-    pointerType: "mouse",
-    button: 0,
-    pressure: 0.5,
-    shiftKey: false,
-    altKey: false,
-    ctrlKey: false,
-    metaKey: false,
-  }) as const;
 const key = (name: string) => ({
   key: name,
   code: name,

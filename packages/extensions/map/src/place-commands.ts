@@ -63,11 +63,11 @@ import { DEFAULT_SYMBOL, SYMBOLS } from "./symbols.ts";
 import { contrast, themeOf } from "./theme.ts";
 import { mapLabel } from "./view.ts";
 
-/** How large a new place's symbol and name are, in line units: as a large town's on the map. */
-const SYMBOL_SIZE = 13;
-const NAME_SIZE = 20;
+/** How large a new place's symbol and name are, in line units: larger than the towns of the map. */
+const SYMBOL_SIZE = 18;
+const NAME_SIZE = 26;
 /** The same where there is no map under it, in pixels on the screen. */
-const PIXELS = { symbol: 14, name: 20 } as const;
+const PIXELS = { symbol: 16, name: 22 } as const;
 /** The longest name a place gets when it is made. */
 const LONGEST = 1000;
 
@@ -439,6 +439,7 @@ function charToggle(name: "bold" | "italic") {
     undoLabel: textLabel(`${name}.step`),
     icon: name,
     quick: true,
+    internal: true,
     textToolbar: {},
     enabled: (ctx) => target(ctx) !== null,
     active(ctx) {
