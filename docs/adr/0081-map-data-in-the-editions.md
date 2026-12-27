@@ -60,7 +60,7 @@ One program is built for Linux: the packages and the portable edition have the s
 
 ### The Linux packages
 
-`galatsa` recommends `galatsa-map-data` (Debian and Fedora `Recommends`, Arch `optdepends`), which is the same for every kind of machine. **It has a version of its own,** `5.1.2.1` now: Natural Earth's version and our count of changes, in `packages/map-data/edition.json`. With the program's version, every update of the program would bring down 77 MB that had not changed. A test fails when the files change and the version does not.
+`galatsa` recommends `galatsa-map-data` (Debian and Fedora `Recommends`, Arch `optdepends`), which is the same for every kind of machine. **It has a version of its own,** `5.1.2.2` now: Natural Earth's version and our count of changes, in `packages/map-data/edition.json`. With the program's version, every update of the program would bring down 77 MB that had not changed. A test fails when the files change and the version does not.
 
 The Arch package takes the files from the repository with a script that needs Node and no build; the Debian and Fedora ones are made from the same script's folder, and the workflow checks that it has the very files the program was built to ask for.
 

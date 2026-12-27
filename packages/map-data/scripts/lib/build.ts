@@ -31,8 +31,15 @@ import {
   lineLayer,
   placeLayer,
 } from "./layers.ts";
+import {
+  leaveOutPoints,
+  movePlaces,
+  type PlacePosition,
+  type SeaPoints,
+} from "./moves.ts";
 import { type Named, namesFiles } from "./names-files.ts";
 import { type Names, namesOf, type OwnName } from "./names.ts";
+import { checkOwnNames, ownNamesById, parseOwnNames } from "./own-names.ts";
 import { type Feature, number, polygons, readFeatures, text } from "./natural-earth.ts";
 import { riverIds } from "./rivers.ts";
 import type { Labels } from "./wikidata.ts";
@@ -92,7 +99,6 @@ export interface AreasFile {
 }
 
 export interface NamesFile {
-  readonly names: readonly OwnName[];
   /** Countries that have no land but disputed areas. */
   readonly landless: readonly {
     readonly id: string;
@@ -114,6 +120,10 @@ export interface FixesFile {
     readonly en: string;
   }[];
   readonly placeClasses: readonly { readonly id: string; readonly class: string }[];
+  /** Towns that Natural Earth has in the wrong place. */
+  readonly placePositions: readonly PlacePosition[];
+  /** Seas that Natural Earth has going into another water. */
+  readonly seaPoints: readonly SeaPoints[];
 }
 
 export interface BuildSources {
@@ -122,6 +132,8 @@ export interface BuildSources {
   readonly labels: (ids: readonly string[]) => Promise<ReadonlyMap<string, Labels>>;
   /** One of our own files. */
   readonly read: <T>(name: string) => Promise<T>;
+  /** Our own list of names; see own-names.ts. */
+  readonly ownNames: () => Promise<string>;
 }
 
 export interface Built {
@@ -160,13 +172,23 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
   const load = async (name: string): Promise<Feature[]> =>
     readFeatures(await sources.text(`ne_10m_${name}.geojson`));
   const areas = await sources.read<AreasFile>("areas.json");
-  const ownNames = await sources.read<NamesFile>("names.json");
+  const notNames = await sources.read<NamesFile>("names.json");
+  const ownNames = parseOwnNames(await sources.ownNames());
   const fixes = await sources.read<FixesFile>("fixes.json");
 
   const countries = await load("admin_0_countries");
   const provinces = await load("admin_1_states_provinces");
-  const places = await load("populated_places");
-  const seas = (await load("geography_marine_polys")).filter(
+  const places = movePlaces(
+    await load("populated_places"),
+    fixes.placePositions,
+    placeId,
+  );
+  const allSeas = leaveOutPoints(
+    await load("geography_marine_polys"),
+    fixes.seaPoints,
+    idOf("m"),
+  );
+  const seas = allSeas.filter(
     // This layer is only for names, so what has none is left out; and the mouths of
     // great rivers, which are in the layer of rivers.
     (sea) => text(sea, "name") !== "" && text(sea, "featurecla") !== "river",
@@ -444,7 +466,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
   addThings(regions, idOf("g"));
   addThings(rivers, (river) => riverIdOf.get(river));
 
-  const wrong = new Set(ownNames.wrongWikidata.map(({ id }) => id));
+  const wrong = new Set(notNames.wrongWikidata.map(({ id }) => id));
   const itemOf = (id: string, features: readonly Feature[]): string =>
     wrong.has(id)
       ? ""
@@ -465,8 +487,8 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
     if (!called.some((label) => label.includes(name))) items.set(id, "");
   }
 
-  const own = new Map<string, Omit<OwnName, "source">>([
-    ...ownNames.names.map((name) => [name.id, name] as const),
+  const own = new Map<string, OwnName>([
+    ...ownNamesById(ownNames),
     ...fixes.mergedProvinces.map((province) => [province.id, province] as const),
     ...areas.land.flatMap(({ area, names }) =>
       names ? [[area, { id: area, ...names }] as const] : [],
@@ -477,6 +499,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
   const wholeOf = (country: string): string[] =>
     land.areas.filter((area) => partOf(area) === country);
   const entries: Named[] = [];
+  const notNeeded: string[] = [];
   const ids: KnownId[] = areas.recognitions
     // The set of a single state has the state's own id, which is given out below.
     .filter(({ id }) => !id.startsWith("c:"))
@@ -487,6 +510,8 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
     const wikidata = items.get(id)!;
     const isOther = wikidata === "" && text(feature, "wikidataid") !== "";
     const names = namesOf(feature, labels.get(wikidata), own.get(id), isOther);
+    const lines = ownNames.filter((line) => line.id === id);
+    notNeeded.push(...checkOwnNames(lines, feature, labels.get(wikidata), isOther));
     ids.push({ id, name: names.en || whereIs(feature), wikidata });
     if (names.en === "") continue;
     const inside =
@@ -523,7 +548,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
       box: boxes.ofAreas([id]),
     });
   }
-  for (const country of ownNames.landless) {
+  for (const country of notNames.landless) {
     const its = areas.disputed.filter((area) => area.country === country.id);
     if (its.length === 0) throw new Error(`${country.id} has no disputed area.`);
     const natural = countries.find(
@@ -542,13 +567,13 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
 
   const known = new Set(ids.map(({ id }) => id));
   for (const id of present) if (!known.has(id)) throw new Error(`${id} has no entry.`);
-  for (const { id } of [
-    ...ownNames.names,
-    ...ownNames.wrongWikidata,
-    ...fixes.placeClasses,
-  ]) {
+  for (const { id } of [...ownNames, ...notNames.wrongWikidata, ...fixes.placeClasses]) {
     if (!known.has(id))
       throw new Error(`Our own files have ${id}, which the data lacks.`);
+  }
+  if (notNeeded.length > 0) {
+    const list = notNeeded.map((line) => `\n  ${line}`).join("");
+    throw new Error(`Lines of own-names.tsv to look at again:${list}`);
   }
   for (const [name, bytes] of namesFiles(entries, coarse, land.areas))
     files.set(name, bytes);
