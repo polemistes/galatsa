@@ -34,6 +34,7 @@ What stays as it is in the code:
 | territory (of a map)           | område                       | `area`, `CutItem`; `d:` ids for disputed ones                      | A country, a disputed area or a province that can be picked and coloured. Not "area" in English, which is the part of the world shown. |
 | name (on a map)                | navn (på kartet)             | `names`, `MapName`; `name/<id>` as a part that is picked           | What is written on a map: of a country, a sea, a town, mountains. A town is named together with its symbol.                            |
 | place                          | sted                         | the element type `galatsa.map/place`                               | A symbol with a name that the user puts on a map. The map's own are towns, countries and so on.                                        |
+| symbol                         | symbol                       | `symbol`, `SYMBOLS`; `image` for one of the user's own             | What a place is drawn as: one of the program's, by its name, or an image file.                                                         |
 | fasten to, loosen from the map | feste til, løsne fra kartet  | `pin`, the slot `galatsa.map.pin`; `fasten`, `loosen`              | Whether what lies on a map follows its place on Earth when the map shows another area.                                                 |
 
 ## Where the words are kept
