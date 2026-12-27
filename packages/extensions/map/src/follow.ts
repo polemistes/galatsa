@@ -432,8 +432,10 @@ export const writePins: AfterCommand = {
     const { before } = command;
     const byCommand = new Set([...command.moved, ...command.edited]);
     const touched = new Set([...moved, ...edited]);
-    for (const id of now.resolver.ids())
-      if (!touched.has(id) && refersTo(doc, id, byCommand)) touched.add(id);
+    // What was fastened to something that was deleted is pinned where it stands.
+    const gone = new Set([...byCommand].filter((id) => now.resolver.isGone(id)));
+    if (gone.size > 0)
+      for (const id of now.resolver.ids()) if (refersTo(doc, id, gone)) touched.add(id);
     const done = settled.get(before);
     const pins = new Map<ElementId, Pin | null>();
     for (const frame of framesTouched(ctx, now, touched)) {

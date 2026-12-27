@@ -6,7 +6,7 @@
 // users do at the same time is not lost.
 
 import { FRAME_TYPE, GROUP_TYPE, type ElementId, type Point } from "@galatsa/core";
-import { forkDoc, setExt, syncDocs } from "@galatsa/core/ydoc";
+import { dataMap, edit, forkDoc, setExt, syncDocs } from "@galatsa/core/ydoc";
 import type { Editor } from "@galatsa/editor";
 import {
   GRID,
@@ -560,6 +560,15 @@ describe("a map that shows something else", () => {
     check(other, "pinned");
   });
 
+  it("moves what is locked too: a place is no less where it is", () => {
+    const editor = open();
+    const made = insert(editor);
+    const id = put(editor, made, [44, 42]);
+    run(editor, "galatsa.basics/lock", { ids: [id] });
+    setView(editor, made.map, viewOf([45, 41], 0.3));
+    close(geoOf(editor, id), [44, 42]);
+  });
+
   it("leaves a map in a projection of a later version alone, with all on it", () => {
     const editor = open();
     const made = insert(editor);
@@ -796,6 +805,41 @@ describe("several users", () => {
     syncDocs(second.doc, third.doc);
     syncDocs(first.doc, third.doc);
     for (const editor of [first, second, third]) check(editor, "all of them");
+  });
+
+  it("keep what each does to a place, whatever the other does to the map or to it", () => {
+    const first = open();
+    const { frame, map } = insert(first);
+    const args = { parent: frame, x: 200, y: 100, name: "Slag" };
+    const made = first.run<ElementId>(MAP_COMMANDS.insertPlace, args);
+    if (!made.ok) throw new Error(made.reason);
+    const id = made.value;
+    const second = open(forkDoc(first.doc));
+    const ids = [id];
+    run(first, MAP_COMMANDS.setPlace, { ids, key: "color", value: "#b91c1c" });
+    run(first, MAP_COMMANDS.putName, { id, side: "s", move: [0, 0] });
+    run(second, MAP_COMMANDS.setPlace, { ids, key: "symbol", value: "star" });
+    run(second, "galatsa.basics/move", { ids, dx: 40, dy: 0 });
+    // Letters at each end of the name.
+    const write = (editor: Editor, at: number, letters: string): void =>
+      edit(editor.doc, () => {
+        const text = dataMap(editor.doc, id).get("text") as Y.Text;
+        text.insert(at, letters);
+      });
+    write(first, 0, "Et ");
+    write(second, 4, " her");
+    setView(first, map, viewOf([44.5, 42], 0.1));
+    const geo = geoOf(second, id);
+    syncDocs(first.doc, second.doc);
+    run(second, MAP_COMMANDS.setPlace, { ids, key: "side", value: "n" });
+    syncDocs(first.doc, second.doc);
+    for (const editor of [first, second]) {
+      const data = elementsNow(editor).data(id) as Record<string, unknown>;
+      expect(data).toMatchObject({ color: "#b91c1c", symbol: "star", side: "n" });
+      expect(data["text"]).toEqual({ $y: "text", delta: [{ insert: "Et Slag her\n" }] });
+      close(geoOf(editor, id), geo);
+      check(editor, "merged");
+    }
   });
 
   it("end with everything at its place after any commands at once, with undo and redo", () => {

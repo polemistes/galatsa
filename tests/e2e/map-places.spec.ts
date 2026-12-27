@@ -89,11 +89,12 @@ async function insertMap(page: Page, country: string): Promise<void> {
             const id = [...live.ids()].find(
               (one) => live.get(one)?.type === "galatsa.map/map",
             );
-            const data = (id === undefined ? {} : scene.stored(id).data) as {
-              cut?: { for: string } | null;
-              view?: { id: string };
+            if (id === undefined || derived.running > 0) return false;
+            const { cut, view } = scene.stored(id).data as {
+              cut: { for: string } | null;
+              view: { id: string };
             };
-            return derived.running === 0 && data.cut?.for === data.view?.id;
+            return cut?.for === view.id;
           },
           null,
         ),
@@ -220,7 +221,7 @@ for (const [language, words] of Object.entries(WORDS))
     await page.keyboard.press("Enter");
     await expect(panel.getByRole("status")).toHaveText(words.added);
     await expect(field).toHaveValue("");
-    await page.keyboard.type("Tromsø");
+    await page.keyboard.type("Trondheim");
     // Before the list has it.
     await page.keyboard.press("Enter");
     await expect.poll(async () => Object.keys(await places(page))).toHaveLength(2);
@@ -234,14 +235,14 @@ for (const [language, words] of Object.entries(WORDS))
       "at" in place.pin ? place.pin.at : [NaN, NaN];
     expect(at(first["Bergen"]!)[0]).toBeCloseTo(5.32, 0);
     expect(at(first["Bergen"]!)[1]).toBeCloseTo(60.39, 0);
-    expect(at(first["Tromsø"]!)[1]).toBeCloseTo(69.65, 0);
+    expect(at(first["Trondheim"]!)[1]).toBeCloseTo(63.43, 0);
 
     // The key, a click, and a name.
     await page.keyboard.press("Escape");
     await page.keyboard.press("s");
     await expect(panel).toBeVisible();
     const bergen = first["Bergen"]!.on;
-    const click = { x: bergen.x + 60, y: bergen.y - 40 };
+    const click = { x: bergen.x - 50, y: bergen.y - 50 };
     await page.mouse.click(click.x, click.y);
     await expect
       .poll(() => withEditor(page, ({ textEdit }) => textEdit.id !== null, null))
@@ -288,11 +289,11 @@ for (const [language, words] of Object.entries(WORDS))
     await expect.poll(() => steps(page)).toBe(++made);
 
     // One is loosened from the map, from the menu of a right click.
-    const tromso = (await places(page))["Tromsø"]!;
-    await page.mouse.click(tromso.on.x, tromso.on.y, { button: "right" });
+    const trondheim = (await places(page))["Trondheim"]!;
+    await page.mouse.click(trondheim.on.x, trondheim.on.y, { button: "right" });
     await page.getByRole("menuitem", { name: words.loosen }).click();
     await expect.poll(() => steps(page)).toBe(++made);
-    expect((await places(page))["Tromsø"]!.pin).toEqual({ off: true });
+    expect((await places(page))["Trondheim"]!.pin).toEqual({ off: true });
 
     // Another area: what is pinned follows, as it is chosen and when it is done.
     const before = await places(page);
@@ -327,16 +328,19 @@ for (const [language, words] of Object.entries(WORDS))
       );
     expect(apart(after) / apart(before)).toBeGreaterThan(1.2);
     expect(apart(after) / apart(before)).toBeLessThan(1.3);
-    const { x, y } = before["Tromsø"]!;
-    expect(after["Tromsø"]).toMatchObject({ x, y });
+    const { x, y } = before["Trondheim"]!;
+    expect(after["Trondheim"]).toMatchObject({ x, y });
 
     // Fastened, it belongs where it now stands. Then all of it back, step by step.
-    await page.mouse.click(after["Tromsø"]!.on.x, after["Tromsø"]!.on.y, {
+    await page.mouse.click(after["Trondheim"]!.on.x, after["Trondheim"]!.on.y, {
       button: "right",
     });
     await page.getByRole("menuitem", { name: words.fasten }).click();
     await expect.poll(() => steps(page)).toBe(++made);
-    expect(at((await places(page))["Tromsø"]!)[1]).not.toBeCloseTo(at(tromso)[1], 1);
+    expect(at((await places(page))["Trondheim"]!)[1]).not.toBeCloseTo(
+      at(trondheim)[1],
+      1,
+    );
     await withEditor(page, ({ undo }) => undo.undo(), null);
     await withEditor(page, ({ undo }) => undo.undo(), null);
     expect(await places(page)).toEqual(before);
@@ -363,10 +367,11 @@ test("ten places are shown one at a time in a presentation", async ({ page }) =>
           at: [8 + 0.7 * i, 59 + 1.1 * i],
           name: `${i + 1}`,
         });
-        if (!outcome.ok) throw new Error("add-place did not run");
+        if (!outcome.ok) throw new Error(`add-place ${i}: ${JSON.stringify(outcome)}`);
         ids.push(outcome.value as string);
       }
       editor.run("galatsa.map/set-place", { ids, key: "color", value: "#ff00ff" });
+      editor.run("galatsa.routes/add-stops-from-elements", { ids: [frame] });
       const slide = editor.run("galatsa.routes/show-one-at-a-time", { ids });
       if (!slide.ok) throw new Error("show-one-at-a-time did not run");
       return ids;
