@@ -8,6 +8,7 @@
 <script lang="ts">
   import type { Editor } from "../editor.ts";
   import Panels from "./Panels.svelte";
+  import { overCanvas } from "./over-canvas.ts";
   import { overSide } from "./panels.ts";
   import { editorChanges, Watched } from "./reactive.ts";
 
@@ -19,7 +20,7 @@
   );
 </script>
 
-<div class="over {watched.current}" bind:offsetHeight={height}>
+<div class="over {watched.current}" {@attach overCanvas} bind:offsetHeight={height}>
   <Panels {editor} column="over" />
 </div>
 

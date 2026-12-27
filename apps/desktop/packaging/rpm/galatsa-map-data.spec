@@ -38,5 +38,5 @@ cp -a usr %{buildroot}/
 %{_datadir}/galatsa/
 
 %changelog
-* Sun Dec 27 2026 Robert Emil Berge <post@robertemilberge.no> - 5.1.2.1-1
+* Sun Dec 27 2026 Robert Emil Berge <post@robertemilberge.no> - 5.1.2.2-1
 - The fine map data, in a package of its own.
