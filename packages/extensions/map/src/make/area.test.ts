@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { makeArea, type AreaRequest } from "./area.ts";
 import { joined, thinned, withPoints, type GeoRing } from "./rings.ts";
 import type { Position } from "./source.ts";
+import { WORLD_VIEW } from "../model.ts";
 import { MissingFile, WorldSource } from "./world.ts";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -163,6 +164,38 @@ describe("the points of an outline", () => {
     expect(thinned(rings, 8)).toEqual({ rings, off: 0 });
     const few = thinned(rings, 1);
     expect(count(few.rings)).toBeGreaterThan(2);
+  });
+});
+
+describe("areas of what a map of details has of them", () => {
+  const view = { ...WORLD_VIEW, center: [10, 45] as const, width: 40 / 6371 };
+  /** A rectangle in widths of the map, clockwise as seen. */
+  const box = (x0: number, y0: number, x1: number, y1: number) =>
+    Float64Array.of(x0, y0, x1, y0, x1, y1, x0, y1);
+  const areas = [
+    { id: "c:AAA", rings: [box(0, 0, 0.5, 0.5), box(0.8, 0.1, 0.9, 0.2)] },
+    {
+      id: "d:hills",
+      class: "disputed",
+      placements: { un: "of:c:AAA", "c:BBB": "of:c:BBB" },
+      rings: [box(0.5, 0, 0.7, 0.5)],
+    },
+    { id: "c:BBB", rings: [box(0.7, 0, 1, 0.5)] },
+  ] as const;
+  const onMap = { view, aspect: 0.5, areas };
+  const KM2 = EARTH / 40 ** 2;
+
+  it("are where they are on the globe, put together as the map shows them", async () => {
+    const un = await make(["c:AAA"], { onMap });
+    // The country with the hills, without a line between them, and the island.
+    expect(un.rings).toHaveLength(2);
+    expect(shareOf(un.rings) * KM2).toBeCloseTo(0.7 * 0.5 + 0.01, 3);
+    expect(has(un.rings, [10, 45])).toBe(true);
+    const other = await make(["c:AAA"], { onMap, recognition: "c:BBB" });
+    expect(shareOf(other.rings) * KM2).toBeCloseTo(0.5 * 0.5 + 0.01, 3);
+    const hills = await make(["d:hills"], { onMap });
+    expect(shareOf(hills.rings) * KM2).toBeCloseTo(0.2 * 0.5, 3);
+    expect(await make(["c:ZZZ"], { onMap })).toBeNull();
   });
 });
 

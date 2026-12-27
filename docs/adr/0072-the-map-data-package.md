@@ -27,7 +27,7 @@ What is hard to change later is small: **the ids**, the ids of the sets of borde
 | `seas`, `regions`    | Areas that only say where a name goes                                                 | 491   | 394   | 69     |
 | `names`, `languages` | Names in Norwegian and English; in 25 other languages                                 | 1 120 | 1 168 | –      |
 
-Sizes in kB, 21 MB in all. `names-50m` has the names of everything in the two coarser levels, `names-10m` those of the rest. What only the finest level needs has `-10m` in its file name, so that the web edition can keep the others for use without a network. Since [0081](0081-map-data-in-the-editions.md) seven of its layers are divided into files by region, in folders of their own. Forest and heights come later as more files of the same kind.
+Sizes in kB, 21 MB in all. `names-50m` has the names of everything in the two coarser levels, `names-10m` those of the rest. What only the finest level needs has `-10m` in its file name, so that the web edition can keep the others for use without a network. Since [0081](0081-map-data-in-the-editions.md) seven of its layers are divided into files by region, in folders of their own. Forest and heights come later as more files of the same kind, and so do the fine outlines of the disputed areas (`outlines-10m`, 280 kB), which are not made of Natural Earth and have a licence of their own ([0090](0090-fine-borders.md)).
 
 ### The coarser levels are made from the finest
 

@@ -2,7 +2,7 @@
 
 - Status: proposed
 - Date: 2026-12-27
-- Code: `packages/extensions/map/src/tiles`: `service.ts` (`OPENFREEMAP` and its editions), `fetch.ts` (`newestEdition`), `kept.ts` (`edition`, `editions`), `mvt.ts` (the reader of vector tiles), `level.ts` (`detailLevel`); in the worker `make/details.ts` (the cut from tiles), `make/plane.ts` (lines and areas on the flat map), `make/fetched-details.ts` (what a view needs, fetches and has), `landUnder` in `make/relief.ts`, `disputedIn` and `seasIn` in `make/world.ts`, `netOnMap` in `make/lines.ts`; in the editing part `finer.ts` (the commands) and `FinerData.svelte` (the box in the panel), for the heights of [0088](0088-finer-heights.md) too, `cutRequest` and `terrainOf` in `derive.ts`, `lines-of-details.ts`; in the viewing part `detailsFrom` and `level` (`model.ts`), the sea in `ground.ts`. `packages/map-data`: `src/details.ts` (who is named). `apps/web/src/about.ts`. `connect-src` in `tauri.conf.json` and `user_agent` in `lib.rs` of the desktop app.
+- Code: `packages/extensions/map/src/tiles`: `service.ts` (`OPENFREEMAP` and its editions), `fetch.ts` (`newestEdition`), `kept.ts` (`edition`, `editions`), `mvt.ts` (the reader of vector tiles), `level.ts` (`detailLevel`); in the worker `make/details.ts` (the cut from tiles), `make/plane.ts` (lines and areas on the flat map), `make/fetched-details.ts` (what a view needs, fetches and has), `landUnder` in `make/relief.ts`, `seasIn` in `make/world.ts`, `netOnMap` in `make/lines.ts`; in the editing part `finer.ts` (the commands) and `FinerData.svelte` (the box in the panel), for the heights of [0088](0088-finer-heights.md) too, `cutRequest` and `terrainOf` in `derive.ts`, `lines-of-details.ts`; in the viewing part `detailsFrom` and `level` (`model.ts`), the sea in `ground.ts`. `packages/map-data`: `src/details.ts` (who is named). `apps/web/src/about.ts`. `connect-src` in `tauri.conf.json` and `user_agent` in `lib.rs` of the desktop app.
 - Tests: beside each file in `tiles` and `make`; `lines-of-details.test.ts`; `apps/web/src/details-in-editor.test.ts`; `scripts/lib/desktop-policy.test.ts`; `tests/e2e/map-details.spec.ts`. No test asks the service for anything, and nothing of OpenStreetMap's is in the repository: the tests make tiles of a small country of their own (`tiles/test-vector.ts`).
 
 ## Context
@@ -74,10 +74,7 @@ What is drawn on such a map follows the map's own coast, shores, rivers, borders
 
 ### Countries, areas and borders
 
-The tiles have borders as lines and no countries. So on a map with details:
-
-- **There is nothing to colour or to make an area of.** The button "Colour" and the list of countries are not there, and the box says why. Areas drawn by hand, areas of map files, places and arrows work as ever. An area made of a country before the details came is as coarse as it was.
-- **The borders are OpenStreetMap's,** and the user cannot choose whose to follow. When one of the 66 disputed areas ([0072](0072-the-map-data-package.md)) is in view, or within four kilometres of it, the map says so when the details come, and in the panel for as long as it is so.
+The tiles have borders as lines and no countries. Until [0090](0090-fine-borders.md) a map with details had the borders as OpenStreetMap has them, with nothing to colour or to choose, and a message when one of the 66 disputed areas ([0072](0072-the-map-data-package.md)) was in view or within four kilometres of it. **Now it follows the borders that are chosen, like any other map.** The older way is still there for when the countries cannot be told. An area made of a country before the details came is as coarse as it was.
 
 What the tiles have (looked at in a dozen places):
 
@@ -89,7 +86,7 @@ What the tiles have (looked at in a dozen places):
 | `claimed_by`       | On some of them: `IL`, `UA`, `EG`, `SY;IL;JO`, `Republic of Abkhazia`. Neither one form nor complete                              |
 | `disputed_name`    | A name without its spaces, in the languages of the place                                                                          |
 
-**So fine borders cannot be made of the tiles alone.** The line west of the Golan is missing altogether. What can be built on: `adm0_l` and `adm0_r` say what is on each side of an undisputed border, for a colour for each country and for `between` in the cut; and `disputed` tells which lines to replace by outlines of the 66 areas from elsewhere (0077). `disputed` in the cut has the ids and names of those in view, and `make/plane.ts` can cut and join their lines.
+**So fine borders cannot be made of the tiles alone.** The line west of the Golan is missing altogether. 0090 lays fine outlines of the disputed areas over them.
 
 ### Who is named
 
@@ -122,13 +119,12 @@ From "Get" to the finished map with its heights took 3 to 5 seconds with the til
 3. All or nothing: if one of the two cannot be had, the map is as it was. The user can leave that one out and try again, and what came is not fetched again.
 4. Details and heights can be taken off one by one, each as one undo step.
 5. A map that is moved is never fetched for by itself. The user is told once for each view.
-6. Disputed areas are mentioned once when the details come, and always in the panel.
+6. A disputed area that the map cannot show as it is to is mentioned once when the details come, and always in the panel (since 0090 seldom).
 7. "Change area" says that a small map can have details, once the area is chosen.
 8. What was fetched is kept until the user removes it, with a line in the settings for each service.
 
 ## Known limitations
 
-- No colour for each country, and no choice of borders, until there are fine borders.
 - Names the user has moved, hidden or rewritten are kept by the data's ids, which are others in OpenStreetMap: they are as new on a map that gets details, and back when the details are taken off.
 - A place name in OpenStreetMap is what people there write. In Norwegian most places abroad have no name of their own.
 - Newer data than what is kept is only fetched after "Remove" in the settings, or when a view needs more.
@@ -146,4 +142,4 @@ From "Get" to the finished map with its heights took 3 to 5 seconds with the til
 - **A library for vector tiles** (`@mapbox/vector-tile`, `pbf`): made for tiles from a known source, and throws or loops on others.
 - **The world's lines for following, moved to the nearest of the map's:** near is not the same line.
 - **Off the lines altogether on such maps:** drawing along a coast or a river is what a map of a small area is used for.
-- **The disputed areas' coarse borders drawn over the fine ones:** two lines, kilometres apart.
+- **The disputed areas' coarse borders drawn over the fine ones:** two lines, kilometres apart. Fine ones came with 0090.

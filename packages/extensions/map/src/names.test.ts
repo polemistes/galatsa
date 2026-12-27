@@ -125,6 +125,20 @@ describe("what is named", () => {
     expect(marked.crimea).toMatchObject({ text: "Krim", face: "sans" });
   });
 
+  it("is no country across a small area that is all in it, and every one where a border is seen", async () => {
+    const countriesOn = async (view: MapView): Promise<(string | undefined)[]> => {
+      const plan = namesOn(model(view), await cutOf(view), BOX);
+      return plan.names.filter(({ id }) => id.startsWith("c:")).map(({ text }) => text);
+    };
+    expect(await countriesOn(near(10.4, 63.3, 60))).toEqual([]);
+    expect((await countriesOn(near(12.1, 63.3, 60))).sort()).toEqual([
+      "Norge",
+      "Sverige",
+    ]);
+    // A larger map says which country it is of.
+    expect(await countriesOn(near(8.5, 60.5, 320))).toEqual(["Norge"]);
+  });
+
   it("is a country by the areas shown as it, though it has no other land", async () => {
     const view = near(35.2, 31.7, 400);
     const plan = namesOn(model(view), await cutOf(view), BOX);

@@ -1,6 +1,6 @@
 # 0077 Finer map data for small areas: a study
 
-- Status: **a study.** The users said yes to its terms on 2026-12-27. The drawing of such maps is built ([0087](0087-drawing-fine-maps.md)); finer heights ([0088](0088-finer-heights.md)) and the rest ([0089](0089-details-for-a-map.md)) are fetched for them when the user asks. Fine borders are not built.
+- Status: **a study.** The users said yes to its terms on 2026-12-27. The drawing of such maps is built ([0087](0087-drawing-fine-maps.md)); finer heights ([0088](0088-finer-heights.md)) and the rest ([0089](0089-details-for-a-map.md)) are fetched for them when the user asks. They have fine borders since [0090](0090-fine-borders.md).
 - Date: 2026-12-26
 - Code: a prototype, not kept here, that made maps of a town, a valley, a place with poor data and a disputed border, at 10, 40 and 150 km, with the program's own maker of cuts and renderer.
 
@@ -91,7 +91,7 @@ Pictures were made of all twelve maps and looked at.
 
 ### Borders
 
-**The tiles do not have the borders the users chose** (the United Nations', unless the user says otherwise). West of the Golan there is no line at all, only the ceasefire line to the east. LSIB is the same. Natural Earth has the area, but too coarsely. Overture's `divisions` has the missing line, marked as disputed (read from one tile). So the 66 areas of [0072](0072-the-map-data-package.md) need fine outlines of their own, taken once from there, to be drawn as the chosen set of borders says. Until then a fine map with one of them in view must say that its borders may differ. The tiles have borders as lines only, so a colour for each country also waits for this.
+**The tiles do not have the borders the users chose** (the United Nations', unless the user says otherwise). West of the Golan there is no line at all, only the ceasefire line to the east. LSIB is the same. Natural Earth has the area, but too coarsely. Overture's `divisions` has the missing line, marked as disputed (read from one tile). So the 66 areas of [0072](0072-the-map-data-package.md) need fine outlines of their own, to be drawn as the chosen set of borders says; the tiles have borders as lines only, so a colour for each country needs the same. Built since, of OpenStreetMap's own relations and not of Overture's extract from them ([0090](0090-fine-borders.md)).
 
 ### Time to draw
 
@@ -114,7 +114,7 @@ In order; each about the size of the packages of the map track, the second the l
 1. **Drawing:** roads by class, rivers under lakes, large areas in pieces, and the credit on the map. Good for Natural Earth's maps as well.
 2. **"Fetch details for this map":** the tiles, a reader that never throws, the plane projection, joining and leaving out; size first, progress, cancelling; what happens offline; the address in one place, with another to fall back on. The cut's format needs nothing new but the layer for the sea as areas. Built since ([0089](0089-details-for-a-map.md)).
 3. **Heights for small views** from Mapterhorn. Built since ([0088](0088-finer-heights.md)); the way tiles are fetched and kept there can be used for the details too.
-4. **Borders:** the fine outlines of the 66 areas, and land by country.
+4. **Borders:** the fine outlines of the 66 areas, and land by country. Built since ([0090](0090-fine-borders.md)).
 
 **Afterwards:** no server and no data of ours to keep. What can happen is that OpenFreeMap changes its terms or stops. Maps already made are not touched; new ones need another address with the same layers, at worst a server of our own with a file of the world (67 GB at VersaTiles, 134.5 at Protomaps). Someone must look at the terms once a year, and before each release.
 
