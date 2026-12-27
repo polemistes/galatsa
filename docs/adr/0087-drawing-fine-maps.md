@@ -45,7 +45,7 @@ Held to by `theme.test.ts`, with the colour blindness simulated as in [0078](007
 
 ### Water
 
-- **Rivers lie under all water,** also those that are not marked as running through a lake: where a river is an area too, the line in its middle was seen on it. A `stream` is three quarters as wide as a river.
+- **Rivers lie under all water,** also those that are not marked as running through a lake: where a river is an area too, the line in its middle was seen on it. A `stream` is three quarters as wide as a river. In Natural Earth 0.2 to 0.6 % of the rivers' length lies in a lake without being marked (measured in four regions). What is drawn on a map goes along its rivers ([0085](0085-following-lines-on-a-map.md)), so these stretches are now hidden there as well: not pointed at, but passed through.
 - **The sea can be areas** over the land: a new layer of the cut, `ocean`, for data that does not have the land by its coast. It has the sea's colour (`sea/fill`) and is no lake: it cannot be picked, nor named as one.
 
 ### The faint lines between tiles
@@ -82,7 +82,7 @@ Where it is on and cannot be drawn, the panel says why. A map made before this h
 
 ### Where they stand
 
-The credit is at the bottom right and the scale at the bottom left. The map does not know what the user has put on it (places and arrows are elements over it), so it cannot keep clear of that by itself. **The user can move each to another corner** (`corner`: `se`, `sw`, `ne`, `nw`, in advanced mode). Two in one corner stand over each other.
+Both are at the bottom right, the scale over the credit. **The bottom left is left free:** the source of a map file is written there, as a text of the user's own ([0086](0086-importing-map-files.md)), in the left half, and the credit takes no more than 45 % of the map's width. So the two do not meet, whichever comes first. Otherwise the map does not know what the user has put on it (places and arrows are elements over it), and cannot keep clear of it by itself. **The user can move each to another corner** (`corner`: `se`, `sw`, `ne`, `nw`, in advanced mode). Two in one corner stand over each other.
 
 **No name is under them.** They are treated as names the user has moved ([0080](0080-names-on-a-map.md)): what is in the way finds another place or is left out, and the rest stay.
 
@@ -174,6 +174,7 @@ For whatever fetches fine data (0077, part 5). The formats are those of 0073; ne
 - **The tiles' zoom** is one less than `zoomOf` of the view, rounded down, and no more than 14.
 - **`sources`** with `required: true` and the words each asks for. OpenFreeMap's [own page](https://openfreemap.org/) requires OpenMapTiles and OpenStreetMap to be named, and itself not. OpenStreetMap's guideline asks that the text also says where the licence is, by a link or, "for a printed map and similar media (that is ebooks, PDFs and so on)", with "the URL to openstreetmap.org/copyright … printed out". A map here can end as any of these, and its credit is no link, so the address belongs in the text: `© OpenStreetMap, openstreetmap.org/copyright` and `© OpenMapTiles`.
 - **`kilometres`** from `kilometresAcross(view, aspect)`.
+- **Following lines** ([0085](0085-following-lines-on-a-map.md)) reads the world's data, not the map's. On a fine map it would go along the coarse coast and rivers beside those that are drawn, so it must read the map's own lines there, or be off.
 - **The relief must come from fine heights, or be off.** On a map of 10 km a cell of the present heights is a fifth of the map, and the relief a white haze over half of it.
 
 The twelve maps made so are 24 to 570 kB and take 0.05 to 1.2 s to make in Node.

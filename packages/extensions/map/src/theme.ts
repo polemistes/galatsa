@@ -131,7 +131,8 @@ function layersWith(colours: {
     lakeNames: { on: false, ...onWater },
     placeNames: { on: true, ...onLand },
     grid: { on: false, color: colours.grid },
-    scale: { on: false, color: names, corner: "sw" },
+    // Both at the right: the source of a map file is written at the left (files/insert.ts).
+    scale: { on: false, color: names, corner: "se" },
     // On by itself where a source asks for it (notes.ts).
     credit: { on: false, color: names, corner: "se" },
   };

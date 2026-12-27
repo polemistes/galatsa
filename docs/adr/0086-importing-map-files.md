@@ -31,7 +31,7 @@ A file is dropped on a map, pasted, or picked with "Insert from a file…". It i
 - **The year**, where the things of the file are for different years. It has the keyboard from the start.
 - **Which map**, where there is one; a click on a map chooses it too. The one it is, is selected on the canvas.
 - **Which field is the name**, with examples from the file.
-- **The source**, written at the bottom of the map as a text that is loosened from it. It is filled in where the file says whom it is from. Beside the field it says that the user is responsible for the terms.
+- **The source**, written at the bottom left of the map (its own source and scale are at the right, [0087](0087-drawing-fine-maps.md)) as a text that is loosened from it. It is filled in where the file says whom it is from. Beside the field it says that the user is responsible for the terms.
 - **Only what the map shows**, with both numbers; **the names in the areas**; **today's borders and names of countries hidden**.
 - **Which of them**, as a list with a tick for each.
 

@@ -36,7 +36,7 @@ The worker reads the lines and puts them together once (`make/lines.ts`): parted
 
 - **The same kind of line first.** From one point on a coast to another it goes by the coast, though it is shorter along the border across the country. Between two kinds, or where there is no such way, it goes over all of them, but not on a way more than four times as long as the straight one: a point that landed on a river beside the border is not to be come to by the sea.
 - **Which of several lines is meant** is decided by the way: where a border and a coast are both near, the point goes to the one that leads on from the point before.
-- **The gaps in rivers** at dams and small lakes, and between a river and what it runs out in, are gone over where they are less than a kilometre. A river goes on through a lake, by the line the data has there.
+- **The gaps in rivers** at dams and small lakes, and between a river and what it runs out in, are gone over where they are less than a kilometre. A river goes on through a lake, by the line the data has there. What is in a lake that is shown is only passed through, also a stretch the data does not mark, since lakes are drawn over rivers ([0087](0087-drawing-fine-maps.md)).
 - **A way the map cannot show in one piece** (behind the globe, over the edge of the world) is no way.
 
 ### The shapes know nothing of maps
