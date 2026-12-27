@@ -23,7 +23,7 @@ import {
   type Path as PathInterface,
   type StrokeStyle,
 } from "@galatsa/extension-api";
-import type { CanvasState } from "./canvas.ts";
+import type { Canvas2D, CanvasState } from "./canvas.ts";
 import { setFill } from "./paint.ts";
 import { fillPattern } from "./pattern.ts";
 import type { Matrix } from "./transform.ts";
@@ -128,6 +128,29 @@ export class RecordedPath implements PathInterface {
   }
 }
 
+/**
+ * A path that is drawn in frame after frame (`DrawContext.keptPath`): its bounds are
+ * worked out once, and the browser has it as a path of its own, in the element's
+ * coordinates, so that its points are not handed over one by one in each frame.
+ */
+export class KeptPath extends RecordedPath {
+  #bounds: Rect | null = null;
+  #browsers: Path2D | null = null;
+
+  /** Its bounds, in its own coordinates. */
+  get bounds(): Rect {
+    return (this.#bounds ??= localBounds(this));
+  }
+
+  get browsers(): Path2D {
+    if (this.#browsers === null) {
+      this.#browsers = new Path2D();
+      emit(this.#browsers, this, IDENTITY);
+    }
+    return this.#browsers;
+  }
+}
+
 /** Visits each command with its opcode and the offset of its arguments. */
 function each(ops: readonly number[], visit: (op: number, at: number) => void): void {
   for (let i = 0; i < ops.length;) {
@@ -158,6 +181,20 @@ export function deviceBounds(
   path: RecordedPath,
   m: Matrix,
 ): [number, number, number, number] {
+  if (path instanceof KeptPath && m !== IDENTITY) {
+    // Of a turned path, the rectangle round its turned bounds.
+    const { x, y, w, h } = path.bounds;
+    const xs = [m.a * x + m.c * y, m.a * (x + w) + m.c * (y + h)];
+    xs.push(m.a * (x + w) + m.c * y, m.a * x + m.c * (y + h));
+    const ys = [m.b * x + m.d * y, m.b * (x + w) + m.d * (y + h)];
+    ys.push(m.b * (x + w) + m.d * y, m.b * x + m.d * (y + h));
+    return [
+      Math.min(...xs) + m.e,
+      Math.min(...ys) + m.f,
+      Math.max(...xs) + m.e,
+      Math.max(...ys) + m.f,
+    ];
+  }
   const k = Math.hypot(m.a, m.b);
   let minX = Infinity;
   let minY = Infinity;
@@ -220,14 +257,31 @@ export function deviceBounds(
 
 /** Hands the path to the canvas as it is, with points mapped to device pixels. */
 function emitDirect(state: CanvasState, path: RecordedPath, m: Matrix): void {
-  const ctx = state.ctx;
+  state.ctx.beginPath();
+  emit(state.ctx, path, m);
+}
+
+/** Gives the commands of a path to a canvas, or to a path of the browser's. */
+function emit(
+  ctx: Pick<
+    Canvas2D,
+    | "moveTo"
+    | "lineTo"
+    | "quadraticCurveTo"
+    | "bezierCurveTo"
+    | "arc"
+    | "ellipse"
+    | "closePath"
+  >,
+  path: RecordedPath,
+  m: Matrix,
+): void {
   const k = Math.hypot(m.a, m.b);
   const theta = Math.atan2(m.b, m.a);
   const o = path.ops;
   const X = (x: number, y: number): number => m.a * x + m.c * y + m.e;
   const Y = (x: number, y: number): number => m.b * x + m.d * y + m.f;
   const { a, b, c, d, e, f } = m;
-  ctx.beginPath();
   for (let i = 0; i < o.length;) {
     const op = o[i++]!;
     // Straight lines first, as in `deviceBounds`.
@@ -791,6 +845,11 @@ export function paintPath(
     maxX + pad <= SAFE_COORD &&
     minY - pad >= -SAFE_COORD &&
     maxY + pad <= SAFE_COORD;
+  const { browser } = state;
+  if (direct && browser !== null && path instanceof KeptPath && isPlain(paint)) {
+    paintKept(state, browser, path, m, paint);
+    return true;
+  }
   state.identity();
   const pattern = stroke?.dash ? dashPattern(stroke.dash.map((d) => d * k)) : null;
   if (stroke && thick) {
@@ -830,6 +889,39 @@ export function paintPath(
   }
   if (pattern) ctx.setLineDash([]);
   return true;
+}
+
+/** Whether what is drawn has one colour: gradients and patterns are laid out in device pixels. */
+const isPlain = (paint: PathPaint): boolean =>
+  paint.kind !== "fill" || typeof paint.fill === "string";
+
+/** Draws a path the browser has already, in the element's coordinates. */
+function paintKept(
+  state: CanvasState,
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  path: KeptPath,
+  m: Matrix,
+  paint: PathPaint,
+): void {
+  state.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+  if (paint.kind === "clip") {
+    ctx.clip(path.browsers);
+    return;
+  }
+  if (paint.kind === "fill") {
+    if (typeof paint.fill === "string") state.fill(paint.fill);
+    ctx.fill(path.browsers);
+    return;
+  }
+  const { color, width, dash, join = "miter", cap = "butt" } = paint.style;
+  state.stroke(color);
+  state.lineWidth(width);
+  ctx.lineJoin = join;
+  ctx.lineCap = cap;
+  const pattern = dash ? dashPattern(dash) : null;
+  if (pattern) ctx.setLineDash(pattern);
+  ctx.stroke(path.browsers);
+  if (pattern) ctx.setLineDash([]);
 }
 
 function finish(

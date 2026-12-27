@@ -186,6 +186,7 @@ function recorder() {
     detail: "full",
     view: { x: 0, y: 0, w: 800, h: 600 },
     createPath: path,
+    keptPath: path,
     fill: (_p, color) => calls.push(`fill ${color}`),
     stroke: (_p, style) => calls.push(`stroke ${style.color}`),
     withOpacity: (_a, draw) => draw(),

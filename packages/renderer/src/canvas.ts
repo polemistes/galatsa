@@ -84,6 +84,18 @@ export interface Canvas2D {
   ): void;
 }
 
+function isBrowsers(
+  ctx: object,
+): ctx is CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
+  return (
+    typeof Path2D !== "undefined" &&
+    ((typeof CanvasRenderingContext2D !== "undefined" &&
+      ctx instanceof CanvasRenderingContext2D) ||
+      (typeof OffscreenCanvasRenderingContext2D !== "undefined" &&
+        ctx instanceof OffscreenCanvasRenderingContext2D))
+  );
+}
+
 /**
  * Canvas state the renderer sets often, cached so that each value is assigned
  * only when it changes. Assigning a colour or a font makes the browser parse it,
@@ -93,6 +105,11 @@ export interface Canvas2D {
  */
 export class CanvasState {
   readonly ctx: Canvas2D;
+  /**
+   * The context as a browser's own, which draws paths that were made before
+   * (`KeptPath` in path.ts); null for what only looks like one (an SVG, a test).
+   */
+  readonly browser: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   /**
    * The presentation's palette, which colours of the palette ("palette:<n>",
    * docs/adr/0059) are drawn in. The renderer sets it for each frame.
@@ -108,6 +125,7 @@ export class CanvasState {
 
   constructor(ctx: Canvas2D) {
     this.ctx = ctx;
+    this.browser = isBrowsers(ctx) ? ctx : null;
     this.reset();
   }
 

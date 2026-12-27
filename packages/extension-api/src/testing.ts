@@ -136,6 +136,11 @@ export function createRecordingDrawContext(
     detail: options.detail ?? "full",
     view: options.view ?? { x: -1e9, y: -1e9, w: 2e9, h: 2e9 },
     createPath,
+    keptPath: (_owner, _version, build) => {
+      const path = createPath();
+      build(path);
+      return path;
+    },
     fill: (path, color, box) =>
       calls.push({ op: "fill", path: opsOf(path), color, ...(box ? { box } : {}) }),
     stroke: (path, style) => calls.push({ op: "stroke", path: opsOf(path), style }),

@@ -31,6 +31,7 @@ import {
   type Arcs,
   type CutItem,
   type CutPart,
+  type GridBox,
   type MapCut,
 } from "./cut.ts";
 import { draftOf } from "./drafts.ts";
@@ -78,6 +79,11 @@ const ROUND_PX = 3;
  */
 const SMALLEST_ROUGH_PX = 4;
 const ROUGH_LEVELS = 2;
+/**
+ * How much of what is drawn as one path must be seen for all of it to be drawn, as a
+ * path that is kept from frame to frame, and not only what is seen (`#pathOf`).
+ */
+const MOST_SEEN = 0.6;
 /** How many small areas are filled at a time. */
 const BATCH = 50;
 /**
@@ -274,7 +280,9 @@ export function mapScene(model: MapModel, cut: MapCut): MapScene {
       readonly least?: number;
     },
   ): void => {
-    const kept = items.filter((item) => item.kind === "line" && item.box !== null);
+    // The same list again where it can be: what is drawn of it is kept by it.
+    const isDrawn = (item: CutItem): boolean => item.kind === "line" && item.box !== null;
+    const kept = items.every(isDrawn) ? items : items.filter(isDrawn);
     const width = theme.widths[layer] * (style.width ?? 1);
     if (kept.length > 0 && width > 0)
       steps.push({
@@ -631,6 +639,25 @@ function batchesOf(items: readonly CutItem[]): readonly (readonly CutItem[])[] {
   return all;
 }
 
+const boxes = new WeakMap<readonly CutItem[], GridBox | null>();
+
+/** The bounds of some items together; null for none in view. */
+function boxOf(items: readonly CutItem[]): GridBox | null {
+  let box = boxes.get(items);
+  if (box === undefined) {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const { box: one } of items)
+      if (one !== null) {
+        x0 = Math.min(x0, one[0]);
+        y0 = Math.min(y0, one[1]);
+        x1 = Math.max(x1, one[2]);
+        y1 = Math.max(y1, one[3]);
+      }
+    boxes.set(items, (box = x0 <= x1 ? [x0, y0, x1, y1] : null));
+  }
+  return box;
+}
+
 /** Draws the part of a cut that is seen, at the detail of the screen. */
 export class CutPainter {
   readonly #ctx: DrawContext;
@@ -642,6 +669,10 @@ export class CutPainter {
   readonly #pixel: number;
   /** The detail of the arcs (`Arcs.at`): what is smaller than a pixel is left out. */
   readonly #level: number;
+  /** A pixel at that level, in the grid's steps: what is left out for its size changes only when it does. */
+  readonly #step: number;
+  /** While a path is made that is kept: all is taken to be seen (`#pathOf`). */
+  #isAll = false;
 
   constructor(ctx: DrawContext, arcs: Arcs, at: Placed) {
     this.#ctx = ctx;
@@ -656,22 +687,70 @@ export class CutPainter {
     ];
     this.#pixel = 1 / (at.k * ctx.scale);
     this.#level = Math.min(40, Math.max(-1, Math.floor(2 * Math.log2(this.#pixel))));
+    this.#step = Math.min(this.#pixel, 2 ** (this.#level / 2));
   }
 
   /** Whether a rectangle is seen, with `reach` steps to spare. */
   #sees(box: ArrayLike<number>, at: number, reach: number): boolean {
     const [x0, y0, x1, y1] = this.#view;
     return (
-      box[at]! <= x1 + reach &&
-      box[at + 2]! >= x0 - reach &&
-      box[at + 1]! <= y1 + reach &&
-      box[at + 3]! >= y0 - reach
+      this.#isAll ||
+      (box[at]! <= x1 + reach &&
+        box[at + 2]! >= x0 - reach &&
+        box[at + 1]! <= y1 + reach &&
+        box[at + 3]! >= y0 - reach)
     );
   }
 
+  /** Whether so much of a rectangle is seen that all in it can as well be drawn. */
+  #seesMost([x0, y0, x1, y1]: GridBox): boolean {
+    const [left, top, right, bottom] = this.#view;
+    const wide = Math.min(x1, right) - Math.max(x0, left);
+    const tall = Math.min(y1, bottom) - Math.max(y0, top);
+    return wide >= 0 && tall >= 0 && wide * tall >= MOST_SEEN * (x1 - x0) * (y1 - y0);
+  }
+
   #small({ box }: CutPart, pixels = SMALLEST_PX): boolean {
-    const least = pixels * this.#pixel;
+    const least = pixels * this.#step;
     return box[2] - box[0] < least && box[3] - box[1] < least;
+  }
+
+  /**
+   * One path of some items, made of their parts by `add`; null for none. Where most
+   * of them are seen it is all of them, and the same in every frame until the camera
+   * is so much nearer that they are drawn with more points: then the renderer keeps it
+   * (`DrawContext.keptPath`), and the points are gone through once. `version` says what
+   * `add` does with them, beside where the map is and its detail.
+   */
+  #pathOf(
+    items: readonly CutItem[],
+    reach: number,
+    pixels: number,
+    version: string,
+    add: (path: Path, part: CutPart) => void,
+  ): Path | null {
+    const all = boxOf(items);
+    if (all === null || !this.#sees(all, 0, reach)) return null;
+    if (this.#seesMost(all)) {
+      const { k, dx, dy } = this.#at;
+      if (!items.some(({ parts }) => parts.some((part) => !this.#small(part, pixels))))
+        return null;
+      const now = [version, this.#level, this.#step, k, dx, dy].join(" ");
+      return this.#ctx.keptPath(items, now, (path) => {
+        this.#isAll = true;
+        for (const { parts } of items)
+          for (const part of parts) if (!this.#small(part, pixels)) add(path, part);
+        this.#isAll = false;
+      });
+    }
+    let path: Path | null = null;
+    for (const { box, parts } of items) {
+      if (box === null || !this.#sees(box, 0, reach)) continue;
+      for (const part of parts)
+        if (this.#sees(part.box, 0, reach) && !this.#small(part, pixels))
+          add((path ??= this.#ctx.createPath()), part);
+    }
+    return path;
   }
 
   /**
@@ -732,14 +811,9 @@ export class CutPainter {
     const least = rough ? SMALLEST_ROUGH_PX : SMALLEST_PX;
     const level = rough ? Math.min(40, this.#level + ROUGH_LEVELS) : this.#level;
     for (const batch of apart ? batchesOf(items) : [items]) {
-      let path: Path | null = null;
-      for (const { box, parts } of batch) {
-        if (box === null || !this.#sees(box, 0, 0)) continue;
-        for (const part of parts) {
-          if (!this.#sees(part.box, 0, 0) || this.#small(part, least)) continue;
-          this.#ring((path ??= this.#ctx.createPath()), part, level);
-        }
-      }
+      const path = this.#pathOf(batch, 0, least, `area ${level}`, (to, part) =>
+        this.#ring(to, part, level),
+      );
       if (path !== null) paint(path);
     }
   }
@@ -792,14 +866,9 @@ export class CutPainter {
     // whole and always through the same points: they would creep along it as
     // the camera moves otherwise.
     const whole = dash !== "solid";
-    let path: Path | null = null;
-    for (const item of items) {
-      if (item.box === null || !this.#sees(item.box, 0, reach)) continue;
-      for (const part of item.parts) {
-        if (!this.#sees(part.box, 0, reach) || this.#small(part)) continue;
-        this.#line((path ??= this.#ctx.createPath()), part, reach, whole);
-      }
-    }
+    const path = this.#pathOf(items, reach, SMALLEST_PX, `line ${whole}`, (to, part) =>
+      this.#line(to, part, reach, whole),
+    );
     const round = width * this.#ctx.scale >= ROUND_PX;
     if (path !== null)
       this.#ctx.stroke(path, {
@@ -813,14 +882,7 @@ export class CutPainter {
 
   /** The bounds of items in the box's units. */
   bounds(items: readonly CutItem[]): Rect {
-    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const { box } of items)
-      if (box !== null) {
-        x0 = Math.min(x0, box[0]);
-        y0 = Math.min(y0, box[1]);
-        x1 = Math.max(x1, box[2]);
-        y1 = Math.max(y1, box[3]);
-      }
+    const [x0, y0, x1, y1] = boxOf(items) ?? [0, 0, 0, 0];
     const { k, dx, dy } = this.#at;
     return { x: x0 * k + dx, y: y0 * k + dy, w: (x1 - x0) * k, h: (y1 - y0) * k };
   }

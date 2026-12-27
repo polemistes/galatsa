@@ -259,6 +259,15 @@ export interface DrawContext {
   readonly view: Rect;
   createPath(): Path;
   /**
+   * Since 2.13. A path that is the same in many frames, for one of thousands of points:
+   * `build` makes it the first time, and it is kept for as long as `owner` is, an object
+   * of the element type's own that the path belongs to. `version` says which of the
+   * owner's paths it is, and must be another whenever the points are: the last few
+   * are kept. The renderer goes through the points once, and not in every frame. For
+   * a path that is made of what is seen (`view`), `createPath` is right.
+   */
+  keptPath(owner: object, version: string, build: (path: Path) => void): Path;
+  /**
    * Fills `path` with a colour or a gradient (fill.ts). A gradient spans
    * `box`, in the coordinates being drawn (an element's whole box, say), or
    * the path's bounds when no box is given.
