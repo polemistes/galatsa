@@ -49,6 +49,7 @@
     "@galatsa/extension-text": "workspace:*",
     "@galatsa/i18n": "workspace:*",
     "@galatsa/map-data": "workspace:*",
+    "@galatsa/renderer": "workspace:*",
     "d3-geo": "3.1.2",
     "svelte": "5.57.3",
     "yjs": "13.6.33"

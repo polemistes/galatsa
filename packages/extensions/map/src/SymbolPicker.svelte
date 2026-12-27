@@ -41,7 +41,6 @@
   let written = $state("");
   let toggle: HTMLButtonElement | undefined = $state();
   let field: HTMLInputElement | undefined = $state();
-  let files: HTMLInputElement | undefined = $state();
 
   const names = $derived(symbolsCalled(written, (label: Label) => t(label)));
   const own = $derived(isOpen ? ownSymbols(context.doc) : []);
@@ -69,8 +68,8 @@
     isOpen = false;
     toggle?.focus();
   }
-  function choose(choice: SymbolChoice): void {
-    onchoose(choice);
+  function choose(choice: SymbolChoice, give = onchoose): void {
+    give(choice);
     if (floats) shut();
   }
 
@@ -92,15 +91,30 @@
     event.stopPropagation();
   }
 
-  function read(): void {
-    const file = files?.files?.[0];
-    if (files !== undefined) files.value = "";
-    if (file === undefined) return;
+  /** Opens the system's file picker, as the editor does: with a field nobody sees, that is made for it. */
+  function pickFile(): void {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = SYMBOL_FILES;
+    picker.style.display = "none";
+    picker.addEventListener("change", () => {
+      const file = picker.files?.[0];
+      picker.remove();
+      if (file !== undefined) read(file);
+    });
+    picker.addEventListener("cancel", () => picker.remove());
+    document.body.append(picker);
+    picker.click();
+  }
+
+  function read(file: File): void {
+    // For what was selected when the file was chosen.
+    const give = onchoose;
     context.services.imports.start({
       async read(work) {
         const found: OwnSymbol | Notice = await readSymbolFile(file, work);
         if ("message" in found) return { command: null, notices: [found] };
-        choose({ image: found });
+        choose({ image: found }, give);
         return { command: null, notices: [] };
       },
     });
@@ -173,18 +187,9 @@
           {/each}
         </div>
       {/if}
-      <button type="button" class="file" onclick={() => files?.click()}
+      <button type="button" class="file" onclick={pickFile}
         >{t(mapLabel("symbols.file"))}</button
       >
-      <input
-        bind:this={files}
-        class="files"
-        type="file"
-        accept={SYMBOL_FILES}
-        tabindex="-1"
-        aria-hidden="true"
-        onchange={read}
-      />
     </div>
   {/if}
 </div>
@@ -326,8 +331,5 @@
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     background: #fff;
-  }
-  .files {
-    display: none;
   }
 </style>

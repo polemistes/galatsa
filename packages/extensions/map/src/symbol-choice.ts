@@ -20,6 +20,7 @@ import {
   type Notice,
 } from "@galatsa/extension-api/editing";
 import { imageFacts } from "@galatsa/extension-image/view";
+import { svgAtSize } from "@galatsa/renderer";
 import type * as Y from "yjs";
 import { PLACE_TYPE } from "./place.ts";
 import { DEFAULT_SYMBOL, SYMBOLS, symbolOf, type SymbolName } from "./symbols.ts";
@@ -194,13 +195,22 @@ export async function readSymbolFile(
   return { message: mapLabel("symbols.noSize"), values: { name } };
 }
 
-/** The file of an asset, for showing it in a list; only what is an image. */
+/** How large a vector image is made for a list, in pixels: more than it is shown at. */
+const LISTED = 96;
+
+/**
+ * The file of an image, for showing it in a list. An SVG file is made safe first, as
+ * before the program draws one on the canvas (docs/adr/0012).
+ */
 export const symbolFile: AssetDecoder<Blob> = {
   decode(bytes) {
     const facts = imageFacts(bytes, "", "");
-    return facts === null
-      ? null
-      : new Blob([new Uint8Array(bytes)], { type: facts.mediaType });
+    if (facts === null) return null;
+    const { mediaType: type, width = 1, height = 1 } = facts;
+    if (type !== "image/svg+xml") return new Blob([new Uint8Array(bytes)], { type });
+    const k = LISTED / Math.max(width, height);
+    const svg = svgAtSize(new TextDecoder().decode(bytes), width * k, height * k);
+    return svg === null ? null : new Blob([svg], { type });
   },
   bytes: ({ size }) => size,
 };

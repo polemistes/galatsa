@@ -10,7 +10,8 @@
 // To draw the stored picture again, look at it, and check it in:
 //   GALATSA_DRAW_SYMBOLS=1 pnpm --filter @galatsa/e2e exec playwright test map-symbols --project chromium
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
@@ -127,10 +128,14 @@ const SHEET = { width: COLUMNS * CELL.w, height: 3 * CELL.h };
 const STORED = join(import.meta.dirname, "fixtures", "symbols.png");
 /**
  * How many of a hundred pixels round a symbol may look different (a channel by more
- * than 40 of 255). Each engine smooths edges its own way: 0 in Firefox and in WebKit
- * when this was written. A battle with one sword is 4.
+ * than 64 of 255). Each engine smooths edges its own way. Measured: none in Firefox,
+ * at most 0.2 in WebKit; the two symbols that are most alike, a ring and a capital,
+ * are 4.9 from each other.
  */
-const MOST_DIFFERING = 1;
+const MOST_DIFFERING = 0.5;
+
+// A pixel of the canvas is one of the picture, also where a browser is run as on a sharper screen.
+test.use({ deviceScaleFactor: 1 });
 
 test("every symbol looks the same in every browser, in three sizes", async ({
   page,
@@ -223,7 +228,7 @@ test("every symbol looks the same in every browser, in three sizes", async ({
             const most = Math.max(
               ...[0, 1, 2].map((k) => Math.abs(a[at + k]! - b[at + k]!)),
             );
-            if (most > 40) differing++;
+            if (most > 64) differing++;
           }
         return (100 * differing) / (w * h);
       });
@@ -362,7 +367,13 @@ for (const [language, words] of Object.entries(WORDS))
       "aria-pressed",
       "true",
     );
-    await expect(own.locator("img")).toHaveJSProperty("complete", true);
+    // Drawn, and not only there. (Not with `toHaveJSProperty`, which makes the page of
+    // Playwright's Firefox 159 crash on any element.)
+    await expect
+      .poll(() =>
+        own.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBeGreaterThan(0);
     await expect(color).toHaveCount(0);
     await settled(page);
     expect(
@@ -590,6 +601,8 @@ async function fly(page: Page): Promise<{ from: Heights; way: Heights[]; to: Hei
     const seen: { phase: string; at: string; heights: Heights }[] = [];
     (window as unknown as { __seen: unknown }).__seen = seen;
     const frame = (): void => {
+      // Until the presentation is closed.
+      if (!player.isConnected) return;
       const { phase = "", position = "" } = player.dataset;
       const { data, width, height } = canvas
         .getContext("2d")!
@@ -708,6 +721,21 @@ test("a symbol keeps its size on the screen in a flight to it, and in every file
     expect(Math.abs(held - flown.to.held), name).toBeLessThan(0.004);
     expect(growing / held, name).toBeGreaterThan(6);
   }
+
+  // The second slide's page in a PDF: one that has the other symbol grown.
+  const pdf = await exported(page, testInfo, "The path as PDF", "Talk.pdf");
+  const picture = testInfo.outputPath("page");
+  execFileSync("pdftoppm", ["-r", "80", "-png", pdf.path, picture]);
+  const pages: Heights[] = [];
+  for (const file of readdirSync(testInfo.outputPath())
+    .filter((name) => /^page-\d+\.png$/.test(name))
+    .sort())
+    pages.push(
+      await heightsOf(page, readFileSync(testInfo.outputPath(file)), "image/png"),
+    );
+  const [slide] = pages.filter(({ held, growing }) => growing > 6 * held && held > 0);
+  expect(slide, JSON.stringify(pages)).toBeDefined();
+  expect(Math.abs(slide!.held - flown.to.held)).toBeLessThan(0.006);
 
   // The HTML file, from the disk: the same flight.
   const { path } = await exported(

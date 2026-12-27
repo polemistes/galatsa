@@ -29,7 +29,7 @@ The program's symbols are drawn in the largest square in the middle of the box, 
 
 ### An image as a symbol
 
-`image` holds an asset, as an image element's does ([0012](0012-images-and-assets.md)), and is drawn in place of the symbol. So it is saved, copied, exported, kept with a reusable ([0044](0044-library-part-2.md)) and tidied up as every other image, by the same code: assets are found by their ids wherever they stand. It is also drawn by the same code, in reduced versions, with its colours right where it is seen through, and an SVG file without its scripts and without anything it would fetch.
+`image` holds an asset, as an image element's does ([0012](0012-images-and-assets.md)), and is drawn in place of the symbol. So it is saved, copied, exported, kept with a reusable ([0044](0044-library-part-2.md)) and tidied up as every other image, by the same code: assets are found by their ids wherever they stand. It is also drawn by the same code, in reduced versions, with its colours right where it is seen through, and an SVG file without its scripts and without anything it would fetch. The library's small pictures of such files go through the same cleaning (`svgAtSize`).
 
 - **The box gets the image's shape**, about the same middle, with as large an area as before; one of the program's symbols makes it square again. So an image is not drawn out of its proportions, and a wide one is not seen as much larger than others. A place keeps its shape when one of its sides is given by a number.
 - `symbol` stays under the image, and is drawn where the image is missing.
@@ -74,7 +74,7 @@ SEEBELOW
 ## Known limitations
 
 - In a window of another shape than the slides, the camera shows more than the slide. A symbol that keeps its size is then as large on the screen as it should be, and a little larger on the map than in the exported picture.
-- What lines itself up with others, and what a rubber band or the rulers take, goes by the whole box, also where the place is seen smaller.
+- What lines itself up with others, what a rubber band or the rulers take, and where a line fastened to a place ([0063](0063-lines-fastened-to-elements.md)) ends, go by the whole box, also where the place is seen smaller. Close up there is then a gap between an arrow and the symbol it points to.
 - An image as a symbol has no line round it, and is hard to see on a map of its own colours; it can be given one in the file.
 - Own images are offered in the presentation that has them. To another they come with a copy or a reusable.
 - If two users give a place images of different shapes at the same moment, it may have the one's image in the other's shape until a symbol is chosen again.

@@ -2,11 +2,11 @@
 <!--
   A symbol as a small picture in a panel (docs/adr/0083-symbols.md): one of the
   program's, drawn from the same outlines as on the canvas, or an image of the
-  user's. An image element draws an SVG file without its scripts, and fetches
-  nothing for it.
+  user's.
 -->
 <script lang="ts">
   import type { CommandContext } from "@galatsa/extension-api/editing";
+  import { untrack } from "svelte";
   import { symbolFile, symbolPicture, type SymbolChoice } from "./symbol-choice.ts";
 
   let { choice, context }: { choice: SymbolChoice; context: CommandContext } = $props();
@@ -18,7 +18,8 @@
   $effect(() => {
     const id = asset;
     if (id === null) return;
-    const { decoded } = context.services;
+    // Not made again with every change of the presentation: it would flicker.
+    const { decoded } = untrack(() => context.services);
     let made: string | null = null;
     let isWanted = true;
     const show = (tries: number): void => {

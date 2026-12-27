@@ -3,6 +3,7 @@
 <script lang="ts">
   import { MAP_COMMANDS } from "./commands.ts";
   import { symbolOfPlaces } from "./place-commands.ts";
+  import type { SymbolChoice } from "./symbol-choice.ts";
   import SymbolPicker from "./SymbolPicker.svelte";
   import { translator, type ViewPanelProps } from "./view-panel.ts";
   import { mapLabel } from "./view.ts";
@@ -10,20 +11,17 @@
   let { context, i18n }: ViewPanelProps = $props();
 
   const label = $derived(translator(i18n)(mapLabel("place.symbol")));
+  const onchoose = $derived.by(() => {
+    const ids = [...context.services.selection.get()];
+    return (choice: SymbolChoice) => {
+      context.run(MAP_COMMANDS.setSymbol, { ids, ...choice });
+    };
+  });
 </script>
 
 <section class="symbol-panel" aria-label={label}>
   <h2>{label}</h2>
-  <SymbolPicker
-    {context}
-    {i18n}
-    chosen={symbolOfPlaces(context)}
-    onchoose={(choice) =>
-      context.run(MAP_COMMANDS.setSymbol, {
-        ids: [...context.services.selection.get()],
-        ...choice,
-      })}
-  />
+  <SymbolPicker {context} {i18n} chosen={symbolOfPlaces(context)} {onchoose} />
 </section>
 
 <style>
