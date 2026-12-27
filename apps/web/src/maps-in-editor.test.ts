@@ -1158,6 +1158,9 @@ describe("the names on a map", () => {
       { part: NAME, text: "Aland" },
       { part: "name/c:BBB", text: "Bland" },
     ]);
+    // A name that was picked, of something the map's data no longer has.
+    actions.pick(panelState(context())!, "name/p:gone");
+    expect(state().picked).toEqual([]);
     actions.pick(panelState(context())!, NAME);
     expect(state().picked).toEqual([
       { part: NAME, text: "Aland", known: "Aland", choice: undefined },
