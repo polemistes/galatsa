@@ -322,7 +322,9 @@ export class WorldSource implements MapSource, HeightSource, AreaSource, LineSou
     for (const layer of lakes)
       for (const item of layer.items)
         if (item.rank <= request.lakes!)
-          for (const places of (layer.geometry(item).coordinates as Position[][][]).flat())
+          for (const places of (
+            layer.geometry(item).coordinates as Position[][][]
+          ).flat())
             out.push({ kind: "lake", places });
     for (const layer of rivers)
       for (const item of layer.items)

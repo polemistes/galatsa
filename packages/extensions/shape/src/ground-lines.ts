@@ -16,7 +16,6 @@ import {
   type ToolSession,
 } from "@galatsa/extension-api/editing";
 import { frameIds } from "@galatsa/extension-basics";
-import { simplified } from "./band.ts";
 
 /** A way along lines, or null for a straight line where none leads (`LineWay`). */
 export interface Way {
@@ -145,34 +144,58 @@ export function drawSpot(ctx: DrawContext, { x, y }: Point, zoom: number): void 
   ctx.stroke(ring, { color: MARK, width: 2 * px });
 }
 
+/** How far a point is from the straight line between two others. */
+function offLine(p: Point, a: Point, b: Point): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const long = dx * dx + dy * dy;
+  const along = long === 0 ? 0 : ((p.x - a.x) * dx + (p.y - a.y) * dy) / long;
+  const t = Math.max(0, Math.min(1, along));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+
 /**
- * Lines with no more than `most` points between their ends in all: those that matter
- * least are left out, by how far the line is from them without them.
+ * How far off a line would be without each of its points, in the order they matter
+ * (Douglas and Peucker, as the outlines of countries are thinned, docs/adr/0084).
+ */
+function weights(points: readonly Point[]): Float64Array {
+  const offs = new Float64Array(points.length).fill(Infinity);
+  const parts: [from: number, to: number, most: number][] = [
+    [0, points.length - 1, Infinity],
+  ];
+  for (let part = parts.pop(); part !== undefined; part = parts.pop()) {
+    const [from, to, most] = part;
+    let [at, away] = [-1, -1];
+    for (let i = from + 1; i < to; i++) {
+      const off = offLine(points[i]!, points[from]!, points[to]!);
+      if (off > away) [at, away] = [i, off];
+    }
+    if (at < 0) continue;
+    // Never more than the point it is found after, so that those over any limit are a line.
+    offs[at] = Math.min(most, away);
+    parts.push([from, at, offs[at]!], [at, to, offs[at]!]);
+  }
+  return offs;
+}
+
+/**
+ * Lines with no more than `most` points in all: those that matter least are left out,
+ * wherever they are, by how far the line is from them without them.
  */
 export function thinnedWays(
   ways: readonly (readonly Point[])[],
   most: number,
 ): readonly (readonly Point[])[] {
-  const count = (lines: readonly (readonly Point[])[]): number =>
-    lines.reduce((sum, line) => sum + line.length, 0);
-  if (count(ways) <= most) return ways;
-  const thinned = (tolerance: number): (readonly Point[])[] =>
-    ways.map((points) =>
-      points.length < 2
-        ? points
-        : simplified({ closed: false, points }, tolerance).points,
-    );
-  const extent = ways
-    .flat()
-    .reduce((far, { x, y }) => Math.max(far, Math.abs(x), Math.abs(y)), 0);
-  // The least tolerance that is enough, to within a tenth of itself.
-  let [low, high] = [extent * 1e-12, extent * 2];
-  while (high / low > 1.1) {
-    const middle = Math.sqrt(low * high);
-    if (count(thinned(middle)) > most) low = middle;
-    else high = middle;
+  const count = ways.reduce((sum, { length }) => sum + length, 0);
+  if (count <= most) return ways;
+  const all = ways.map(weights);
+  const sorted = new Float64Array(count);
+  let at = 0;
+  for (const offs of all) {
+    sorted.set(offs, at);
+    at += offs.length;
   }
-  return thinned(high);
+  const limit = sorted.sort()[count - Math.floor(most) - 1]!;
+  return ways.map((points, n) => points.filter((_, i) => all[n]![i]! > limit));
 }
 
 /**
@@ -190,7 +213,7 @@ export function inSteps(line: readonly Point[], step: number): readonly Point[] 
   const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
   const end = line.at(-1)!;
   const out: Point[] = [];
-  for (let i = 0; i < line.length - 1; ) {
+  for (let i = 0; i < line.length - 1;) {
     const from = line[i]!;
     // The last point within a step, however the line has been about before it.
     let last = i;

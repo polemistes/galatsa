@@ -196,8 +196,7 @@ export class LineNet {
     const least = Math.min(straight, ...by);
     if (!Number.isFinite(least)) return null;
     const stretches: Stretch[] = [];
-    if (least === straight)
-      stretches.push({ line: from.line, from: from.at, to: to.at });
+    if (least === straight) stretches.push({ line: from.line, from: from.at, to: to.at });
     else {
       const end = by[0] <= by[1] ? 0 : 1;
       const lastOf = (line: number): number => this.count(line) - 1;
@@ -207,7 +206,7 @@ export class LineNet {
         to: to.at,
       });
       // Back to where it began. A place is come to by a line, or from the spot itself.
-      for (let place = ends[2 * to.line + end]!; ; ) {
+      for (let place = ends[2 * to.line + end]!; ;) {
         const came = tree.by[place]!;
         const line = came >> 1;
         if (came < 0) {

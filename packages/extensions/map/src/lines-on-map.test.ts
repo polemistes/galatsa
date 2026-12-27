@@ -87,15 +87,25 @@ const NORTH: Geo = [14.1, 65.3];
 /** The nearest place on a border, on a map that shows a part of the world close to. */
 async function onLine(place: Geo): Promise<Geo> {
   const { lines, plane } = await linesOf(viewOf({ center: place, width: 0.02 }));
-  const spot = lines.near({ x: W / 2, y: H / 2 }, W).find(({ net }) => net?.kind === "border")!;
+  const spot = lines
+    .near({ x: W / 2, y: H / 2 }, W)
+    .find(({ net }) => net?.kind === "border")!;
   return plane.toGeo(spot.at)!;
 }
 
 it.each([
   ["as close", { center: [13, 64.2], width: 0.12 }, { center: [13, 64], width: 0.09 }],
-  ["then closer", { center: [13, 64], width: 0.6 }, { center: [13.4, 64.4], width: 0.03 }],
+  [
+    "then closer",
+    { center: [13, 64], width: 0.6 },
+    { center: [13.4, 64.4], width: 0.03 },
+  ],
   // Of 1:50m, which is coarser than what is followed.
-  ["then all of Europe", { center: [13, 64.2], width: 0.12 }, { center: [15, 52], width: 1.02 }],
+  [
+    "then all of Europe",
+    { center: [13, 64.2], width: 0.12 },
+    { center: [15, 52], width: 1.02 },
+  ],
   [
     "from a map of the world",
     { projection: "world", center: [11, 0], width: 5.6 },
@@ -124,12 +134,14 @@ it.each([
   const [bottom, top] = [line[0]!.y, line.at(-1)!.y];
   let [worst, count] = [0, 0];
   for (const { between, parts } of cut.layers.get("borders")!) {
-    if (![...(between ?? [])].sort().every((id, i) => id === ["c:NOR", "c:SWE"][i])) continue;
+    if (![...(between ?? [])].sort().every((id, i) => id === ["c:NOR", "c:SWE"][i]))
+      continue;
     for (const ref of parts.flatMap(({ arcs }) => arcs)) {
       const { points: all, start, count: length } = cut.arcs.at(-1, ref < 0 ? ~ref : ref);
       for (let i = start; i < start + length; i++) {
         const [x, y] = [(all[2 * i]! * W) / GRID, (all[2 * i + 1]! * W) / GRID];
-        if (y > bottom - 1 || y < top + 1 || x < 1 || x > W - 1 || y < 1 || y > H - 1) continue;
+        if (y > bottom - 1 || y < top + 1 || x < 1 || x > W - 1 || y < 1 || y > H - 1)
+          continue;
         worst = Math.max(worst, off(x, y));
         count++;
       }

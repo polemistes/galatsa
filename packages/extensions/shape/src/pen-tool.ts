@@ -146,8 +146,7 @@ function fastened(
     laid[1]?.way == null ? first.put.over : null,
     last.way === null && last !== first ? last.put.over : null,
   ] as const;
-  if (points.length < 2 || (over[0] === null && over[1] === null))
-    return { points };
+  if (points.length < 2 || (over[0] === null && over[1] === null)) return { points };
   const fast = over.map((o): Fastening | null =>
     o === null ? null : { el: o.id, at: o.at },
   ) as [Fastening | null, Fastening | null];
@@ -316,7 +315,9 @@ export function penHandler(
       if (isClosing) lines.near(put.at, put.reach);
       const more = isClosing ? laid : layNext(laid, put, lines);
       const { laid: ends, way } =
-        isClosing || closes ? closed(more, closingTurn, lines) : { laid: more, way: null };
+        isClosing || closes
+          ? closed(more, closingTurn, lines)
+          : { laid: more, way: null };
       next = { laid: ends, way, isClosing };
     }
     session.requestOverlay();
@@ -470,7 +471,11 @@ export function penHandler(
       const z = zoom();
       contextIn(ctx, inSpace, services().scene, parent, (c) => {
         if (laid.length > 0)
-          drawDrawing(c, { table, typeId, kind, laid, next, area: closes ? look : null }, z);
+          drawDrawing(
+            c,
+            { table, typeId, kind, laid, next, area: closes ? look : null },
+            z,
+          );
         if (over !== null) drawFastening(c, over, z);
         else if (isOnSpot) drawSpot(c, spot.at, z);
       });

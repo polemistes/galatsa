@@ -70,11 +70,7 @@ export interface Closed {
 }
 
 /** Closes a drawing: along a line, where one leads from its last point to its first. */
-export function closed(
-  laid: readonly Laid[],
-  turn: number,
-  lines: GroundLines,
-): Closed {
+export function closed(laid: readonly Laid[], turn: number, lines: GroundLines): Closed {
   const [first, last] = [laid[0], laid.at(-1)];
   const none: Closed = { laid, way: null };
   if (first === undefined || last === undefined || laid.length < 2) return none;

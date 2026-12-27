@@ -202,8 +202,7 @@ export class LinesOfMap implements LinesOn {
     this.#note();
     const spots: (MapSpot & { readonly far: number })[] = [];
     for (const place of this.#placesNow()) {
-      const far =
-        place.box !== null && isIn(place.box, at) ? 0 : hypot(place.at, at);
+      const far = place.box !== null && isIn(place.box, at) ? 0 : hypot(place.at, at);
       if (far <= reach) spots.push({ kind: "place", at: place.at, far });
     }
     const { net } = this.#read;
@@ -337,8 +336,7 @@ export class LinesOfMap implements LinesOn {
           if (torn.has(i)) return null;
       // From the first point after the one end up to the last before the other.
       let i = isOn ? Math.floor(from) + 1 : Math.ceil(from) - 1;
-      for (; isOn ? i < to : i > to; i += isOn ? 1 : -1)
-        if (!add(points[i])) return null;
+      for (; isOn ? i < to : i > to; i += isOn ? 1 : -1) if (!add(points[i])) return null;
       // Where it goes on along another line: the place they meet in.
       if (n < stretches.length - 1 && !add(points[to])) return null;
     }
