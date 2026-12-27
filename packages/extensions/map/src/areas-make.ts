@@ -13,7 +13,6 @@ import {
   insertElement,
   throwIfCancelled,
   type CommandContext,
-  type EditorServices,
   type ToolDefinition,
 } from "@galatsa/extension-api/editing";
 import { isOpenContainer } from "@galatsa/extension-basics";
@@ -149,9 +148,8 @@ const makeArea = defineCommand<unknown, boolean>({
       most: AREA_POINTS,
     };
     const name = namesOf(picked, model.language).slice(0, LONGEST);
-    const tell = (
-      key: "territory.none" | "territory.failed" | "territory.simpler" | "territory.part",
-    ): void => services.notices.show(mapLabel(key));
+    const tell = (key: "territory.none" | "territory.failed"): void =>
+      services.notices.show(mapLabel(key));
     return services.imports.start({
       async read({ cancellation }) {
         const nothing = { command: null, notices: [] };
@@ -167,13 +165,19 @@ const makeArea = defineCommand<unknown, boolean>({
           return nothing;
         }
         const off = (made.off / model.view.width) * FULL_HD;
-        if (made.coarser !== false) sayCoarser(services, made.coarser);
-        else if (off > SEEN) tell("territory.simpler");
-        if (own !== null && reachesOut(picked)) tell("territory.part");
+        // Given with the shape: what is told before that is in goes when it comes.
+        const notice =
+          made.coarser !== false
+            ? areaText((key) => services.language.t(key), made.coarser)
+            : own !== null && reachesOut(picked)
+              ? { message: mapLabel("territory.part") }
+              : off > SEEN
+                ? { message: mapLabel("territory.simpler") }
+                : null;
         return {
           command: MAP_COMMANDS.insertArea,
           args: { frame, rings: made.rings, name } satisfies InsertAreaArgs,
-          notices: [],
+          notices: notice === null ? [] : [notice],
         };
       },
     });
@@ -225,14 +229,6 @@ const reachesOut = ({ model, cut, ids }: Picked): boolean =>
 /** Names for a line of a menu: not all of ten provinces. */
 function shortened(names: string): string {
   return names.length <= 40 ? names : `${names.slice(0, 38).trimEnd()} …`;
-}
-
-function sayCoarser(
-  { notices, language }: EditorServices,
-  why: Parameters<typeof areaText>[1],
-): void {
-  const { message, values } = areaText((key) => language.t(key), why);
-  notices.show(message, values);
 }
 
 // ---------------------------------------------------------------------------
