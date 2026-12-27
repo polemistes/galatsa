@@ -8,6 +8,7 @@
 import {
   geoAzimuthalEqualArea,
   geoConicConformal,
+  geoDistance,
   geoEqualEarth,
   geoMercator,
   geoOrthographic,
@@ -73,6 +74,45 @@ export function projectionOf(
         [1 + margin, aspect + margin],
       ])
   );
+}
+
+/** The radius of the globe that maps are measured with, in kilometres: the mean one. */
+const EARTH_KM = 6371.0088;
+/** How many places each way the scale of a window is looked at in, and how far, in widths of the map, each look goes. */
+const PLACES = 7;
+const LOOK = 0.01;
+
+/**
+ * How many kilometres the whole width of a window would be at the largest and at the
+ * smallest scale there is in it, in any direction; null where it goes past the edge
+ * of the globe. In rising order.
+ */
+export function kilometresAcross(
+  view: MapWindow,
+  aspect: number,
+): readonly [least: number, most: number] | null {
+  const project = projectionOf(view, aspect, Infinity);
+  const place = (x: number, y: number): [number, number] | null => {
+    const found = project.invert?.([x, y]);
+    const back = found?.every(Number.isFinite) ? project(found) : null;
+    return !found || !back || Math.hypot(back[0] - x, back[1] - y) > 1e-6 ? null : found;
+  };
+  let [least, most] = [Infinity, 0];
+  for (let i = 0; i < PLACES; i++)
+    for (let j = 0; j < PLACES; j++) {
+      const [x, y] = [i / (PLACES - 1), (j / (PLACES - 1)) * aspect];
+      const from = place(x, y);
+      if (from === null) return null;
+      for (let turn = 0; turn < 8; turn++) {
+        const angle = (turn * Math.PI) / 8;
+        const to = place(x + LOOK * Math.cos(angle), y + LOOK * Math.sin(angle));
+        if (to === null) return null;
+        const across = (geoDistance(from, to) * EARTH_KM) / LOOK;
+        least = Math.min(least, across);
+        most = Math.max(most, across);
+      }
+    }
+  return [Number(least.toPrecision(6)), Number(most.toPrecision(6))];
 }
 
 /** Points along each side of the window that are looked up on the globe. */

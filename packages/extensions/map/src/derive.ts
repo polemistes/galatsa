@@ -14,6 +14,7 @@ import {
   type EditorServices,
 } from "@galatsa/extension-api/editing";
 import { coarserText, languageText, type Coarser } from "./coarser.ts";
+import type { CutSource } from "./cut.ts";
 import { layersOf } from "./draw.ts";
 import type { MissingData } from "./make/source.ts";
 import {
@@ -154,7 +155,10 @@ function terrainAsset(
     aspect: number,
     signal: AbortSignal,
   ) => Promise<
-    Pick<DerivedMade, "content" | "info"> & { readonly coarser: MissingData | false }
+    Pick<DerivedMade, "content" | "info"> & {
+      readonly coarser: MissingData | false;
+      readonly sources: readonly CutSource[];
+    }
   >,
 ): DerivedAsset<MapModel> {
   return {
@@ -166,7 +170,7 @@ function terrainAsset(
       // The map's lines first: they are what is looked for.
       await cutsOnTheirWay.get(view.id)?.catch(() => {});
       if (cancellation.cancelled) throw new CancelledError();
-      const { content, info, coarser } = await make(
+      const { content, info, coarser, sources } = await make(
         view,
         aspect,
         signalOf(cancellation),
@@ -178,14 +182,19 @@ function terrainAsset(
       return {
         content,
         info,
-        value: madeFor(view.id, aspect, coarser),
+        value: (asset) => ({
+          ...madeFor(view.id, aspect, coarser)(asset),
+          ...(sources.length === 0
+            ? {}
+            : { sources: sources.map((one) => ({ ...one })) }),
+        }),
       };
     },
   };
 }
 
 export const reliefAsset = terrainAsset("relief", async (view, aspect, signal) => {
-  const { bytes, width, height, coarser } = await mapMaker().relief(
+  const { bytes, width, height, coarser, sources } = await mapMaker().relief(
     { view, aspect },
     signal,
   );
@@ -193,14 +202,20 @@ export const reliefAsset = terrainAsset("relief", async (view, aspect, signal) =
     content: new Blob([bytes], { type: RELIEF_MEDIA_TYPE }),
     info: { mediaType: RELIEF_MEDIA_TYPE, width, height },
     coarser,
+    sources,
   };
 });
 
 export const heightsAsset = terrainAsset("heights", async (view, aspect, signal) => {
-  const { bytes, coarser } = await mapMaker().bands({ view, aspect }, signal);
+  const {
+    bytes,
+    coarser,
+    sources = [],
+  } = await mapMaker().bands({ view, aspect }, signal);
   return {
     content: new Blob([bytes], { type: CUT_MEDIA_TYPE }),
     info: { mediaType: CUT_MEDIA_TYPE },
     coarser,
+    sources,
   };
 });

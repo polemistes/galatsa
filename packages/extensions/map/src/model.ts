@@ -7,8 +7,8 @@
 // | ------------- | ---------------------------------------------------------------------- | ---------------- |
 // | `view`        | The part of the world shown (`MapView`), one value                     | The whole world  |
 // | `cut`         | `{asset, for, aspect}`: the map's own piece of the data, the `view.id` it was made for and the shape of the box then (height by width); `language`: the one its names are in beside Bokmål, Nynorsk and English | null: no data yet |
-// | `relief`      | `{asset, for, aspect}`: shaded relief as a picture over the box        | null             |
-// | `heights`     | `{asset, for, aspect}`: height bands, a cut with one layer             | null             |
+// | `relief`      | `{asset, for, aspect, sources}`: shaded relief as a picture over the box, and where the heights come from (`DataSource`) | null |
+// | `heights`     | `{asset, for, aspect, sources}`: height bands, a cut with one layer    | null             |
 // | `theme`       | The name of a colour set                                               | `"atlas"`        |
 // | `layers`      | Shared map of flat keys `"<layer>/<property>"`                         | The theme's      |
 // | `areas`       | Shared map: area id -> `{fill}`                                        | The theme's      |
@@ -147,12 +147,17 @@ interface LayerValues {
   readonly strength: number;
   readonly by: "one" | "country";
   readonly capitals: boolean;
+  readonly corner: Corner;
 }
+
+/** The corners of a map: top or bottom ("n", "s"), left or right ("w", "e"). */
+export const CORNERS = ["se", "sw", "ne", "nw"] as const;
+export type Corner = (typeof CORNERS)[number];
 
 const LINE = ["on", "color", "width", "dash"] as const;
 const AREA = ["on", "fill"] as const;
 const NAMES = ["on", "size", "color"] as const;
-const NOTE = ["on", "color"] as const;
+const NOTE = ["on", "color", "corner"] as const;
 
 /** Every layer, and the properties it has. */
 export const LAYERS = {
@@ -180,7 +185,7 @@ export const LAYERS = {
   riverNames: NAMES,
   lakeNames: NAMES,
   placeNames: NAMES,
-  grid: NOTE,
+  grid: ["on", "color"],
   scale: NOTE,
   credit: NOTE,
 } as const satisfies { readonly [layer: string]: readonly (keyof LayerValues)[] };
@@ -216,6 +221,7 @@ const FITS: { readonly [P in keyof LayerValues]: (value: unknown) => boolean } =
   strength: (v) => between(v, 0, 1),
   by: (v) => v === "one" || v === "country",
   capitals: (v) => typeof v === "boolean",
+  corner: (v) => (CORNERS as readonly unknown[]).includes(v),
 };
 
 /** Whether `value` can be stored under a layer's property. */
@@ -232,6 +238,32 @@ export function isLayerValue(layer: string, property: string, value: unknown): b
 // The model
 // ---------------------------------------------------------------------------
 
+/** Where some of a map's data comes from: who is named on a map, and why. */
+export interface DataSource {
+  readonly name: string;
+  readonly license: string;
+  /** What to write on a map that names its sources. */
+  readonly credit: string;
+  /**
+   * The source asks to be named wherever the map is shown, so it is, unless the user
+   * says otherwise (docs/adr/0087-drawing-fine-maps.md).
+   */
+  readonly required?: true;
+}
+
+/** Reads a list of sources; what is none is left out. */
+export function readSources(value: unknown): DataSource[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((source: unknown) => {
+    if (!isRecord(source)) return [];
+    const { name, license, credit, required } = source;
+    if (![name, license, credit].every((one) => typeof one === "string")) return [];
+    return [
+      { name, license, credit, ...(required === true ? { required } : {}) } as DataSource,
+    ];
+  });
+}
+
 /** An asset made from the map's view, and which view that was. */
 export interface MadeFor {
   readonly asset: AssetId;
@@ -247,6 +279,8 @@ export interface MadeFor {
   readonly language?: string;
   /** Made of coarser data than the view asks for, since the fine was not to be had. */
   readonly coarse?: true;
+  /** Of a relief and of height bands: where the heights come from. A cut says it itself. */
+  readonly sources?: readonly DataSource[];
 }
 
 /**
@@ -382,6 +416,7 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
     typeof value["for"] === "string"
   ) {
     const { aspect, language } = value;
+    const sources = readSources(value["sources"]);
     const known = typeof aspect === "number" && Number.isFinite(aspect) && aspect > 0;
     if (!known && aspect !== undefined)
       report(`${key}.aspect`, "must be a number above 0, read as not known");
@@ -393,6 +428,7 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
       aspect: known ? aspect : 0,
       ...(isLanguage(language) ? { language } : {}),
       ...(value["coarse"] === true ? { coarse: true as const } : {}),
+      ...(sources.length > 0 ? { sources } : {}),
     };
   }
   report(key, "must be an asset and the view it is for, or null; read as null");

@@ -36,6 +36,7 @@ import {
 import { draftOf } from "./drafts.ts";
 import { drawNames, hasNames } from "./draw-names.ts";
 import { mapMessages } from "./messages/index.ts";
+import { drawNotes } from "./notes.ts";
 import {
   ALL_MARKED,
   DEFAULT_RECOGNITION,
@@ -909,6 +910,8 @@ export function drawMap(model: MapModel, ctx: DrawContext, box: ElementBox): voi
     // The names of the best of them: a draft has none.
     const named = cuts.findLast(hasNames);
     if (named !== undefined) drawNames(model, ctx, box, named);
+    const best = cuts[cuts.length - 1]!;
+    drawNotes(model, ctx, box, best, placeCut(model.view, best, box).k);
   });
 }
 

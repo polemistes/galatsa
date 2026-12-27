@@ -15,10 +15,11 @@ import type {
   TextStyle,
 } from "@galatsa/extension-api";
 import { cutDecoder, type MapCut } from "./cut.ts";
-import { landFill, layersOf, lineUnit, shownAs } from "./draw.ts";
+import { landFill, layersOf, lineUnit, placeCut, shownAs } from "./draw.ts";
 import { FACE_STYLES, lineWidth } from "./letters.ts";
 import type { MapModel } from "./model.ts";
 import { namesOn, type NamesOnMap } from "./names-on-map.ts";
+import { noteLayout, notesOn } from "./notes.ts";
 import type { MapName, MapTown, NameBox } from "./place-names.ts";
 import { contrast, themeOf } from "./theme.ts";
 
@@ -68,7 +69,7 @@ export function lineLayout(
 export const hasNames = ({ languages }: Pick<MapCut, "languages">): boolean =>
   languages.length > 0;
 
-/** Every name that is written on a map, whatever its size: the letters an exported page must have. */
+/** Every name and note that is written on a map, whatever its size: the letters an exported page must have. */
 export function nameTexts(
   model: MapModel,
   box: ElementBox,
@@ -76,13 +77,25 @@ export function nameTexts(
 ): readonly DrawnText[] {
   if (model.cut === null) return [];
   const read = decoded(model.cut.asset, cutDecoder);
-  if (read.state !== "ready" || !hasNames(read.value)) return [];
-  return namesOn(model, read.value, box).names.flatMap((name) =>
-    name.lines.map(({ text }) => ({
-      content: text,
-      style: lineLayout(name, text, "#000000").style,
-    })),
-  );
+  if (read.state !== "ready") return [];
+  const cut = read.value;
+  const { k } = placeCut(model.view, cut, box);
+  const unit = lineUnit(box);
+  const sheet = { w: box.w / unit, h: box.h / unit };
+  return [
+    ...(hasNames(cut) ? namesOn(model, cut, box).names : []).flatMap((name) =>
+      name.lines.map(({ text }) => ({
+        content: text,
+        style: lineLayout(name, text, "#000000").style,
+      })),
+    ),
+    ...notesOn(model, cut, k / unit, sheet).flatMap((note) =>
+      note.lines.map(({ text }) => ({
+        content: text,
+        style: noteLayout(note, text, "#000000").style,
+      })),
+    ),
+  ];
 }
 
 // ---------------------------------------------------------------------------

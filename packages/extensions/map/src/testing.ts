@@ -85,7 +85,11 @@ export function equipForTests(): TestMaker {
     },
     async bands(request, signal) {
       if (maker.isHung) await never(signal);
-      return { bytes: await makeBands(request, HEIGHTS, signal), coarser: maker.missing };
+      return {
+        bytes: await makeBands(request, HEIGHTS, signal),
+        coarser: maker.missing,
+        sources: HEIGHTS.heightSources,
+      };
     },
     async area(request, signal) {
       if (maker.isHung) await never(signal);

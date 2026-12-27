@@ -21,7 +21,14 @@
 
 import type { AssetDecoder } from "@galatsa/extension-api";
 import { breather } from "./breather.ts";
-import { isWindow, isPlacing, type MapWindow, type Placing } from "./model.ts";
+import {
+  isWindow,
+  isPlacing,
+  readSources,
+  type DataSource,
+  type MapWindow,
+  type Placing,
+} from "./model.ts";
 
 export const CUT_MAGIC = "GMC1";
 export const CUT_VERSION = 1;
@@ -70,12 +77,8 @@ export function zoomOf(width: number): number {
 /** An arc as a ring or a line uses it: `n` as it runs, `~n` backwards. */
 export type ArcRef = number;
 
-export interface CutSource {
-  readonly name: string;
-  readonly license: string;
-  /** What to write on a map that names its sources. */
-  readonly credit: string;
-}
+/** Where a cut's data comes from. */
+export type CutSource = DataSource;
 
 /** A set of borders, after who recognizes them. */
 export interface CutRecognition {
@@ -138,6 +141,12 @@ export interface CutHeader {
   readonly projection: MapWindow;
   /** The height of the view divided by its width. */
   readonly aspect: number;
+  /**
+   * How many kilometres the whole width of the map would be at the largest and at
+   * the smallest scale there is anywhere on it: no projection has the same scale all
+   * over (../make/project.ts). Missing where it goes past the edge of the world.
+   */
+  readonly kilometres?: readonly [least: number, most: number];
   /** The languages the names are in. */
   readonly languages: readonly string[];
   /** The sets of borders its areas are placed in, the default one first. */
@@ -492,16 +501,10 @@ function readItem(raw: unknown, arcs: Arcs): CutItem | null | undefined {
   return { ...facts(raw), kind, rank, parts, box };
 }
 
-function readSources(value: unknown): CutSource[] {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((source: unknown) =>
-    isRecord(source) &&
-    isText(source["name"]) &&
-    isText(source["license"]) &&
-    isText(source["credit"])
-      ? [{ name: source["name"], license: source["license"], credit: source["credit"] }]
-      : [],
-  );
+function readKilometres(value: unknown): Pick<CutHeader, "kilometres"> {
+  if (!Array.isArray(value) || value.length !== 2 || !value.every(isNumber)) return {};
+  const [least, most] = value as [number, number];
+  return least > 0 && most >= least ? { kilometres: [least, most] } : {};
 }
 
 function readRecognitions(value: unknown): CutRecognition[] {
@@ -551,6 +554,7 @@ export async function readCut(bytes: Uint8Array): Promise<MapCut | null> {
       sources: readSources(header["sources"]),
       projection,
       aspect,
+      ...readKilometres(header["kilometres"]),
       languages: isTexts(languages) ? languages : [],
       recognitions: readRecognitions(header["recognitions"]),
       layers: read,

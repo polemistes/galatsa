@@ -7,6 +7,7 @@
 
 import { geoStream, type GeoStream } from "d3-geo";
 import { breather } from "../breather.ts";
+import type { CutSource } from "../cut.ts";
 import type { MapWindow } from "../model.ts";
 import { RELIEF_PIXELS } from "../topography.ts";
 import { Coverage } from "./coverage.ts";
@@ -66,6 +67,8 @@ export const RELIEF_COLOURS = Uint8Array.from({ length: 4 * 256 }, (_, i) => {
 
 export interface MadeRelief extends Raster {
   readonly bytes: Uint8Array<ArrayBuffer>;
+  /** Where the heights come from. */
+  readonly sources: readonly CutSource[];
 }
 
 /** Makes the relief of a view. */
@@ -91,7 +94,7 @@ export async function makeRelief(
   const pixels = shade(heights, cover, raster, metres);
   signal?.throwIfAborted();
   const bytes = await writePng(pixels, raster.width, raster.height, RELIEF_COLOURS);
-  return { bytes, ...raster };
+  return { bytes, ...raster, sources: source.heightSources };
 }
 
 /** How much of each pixel is land. */

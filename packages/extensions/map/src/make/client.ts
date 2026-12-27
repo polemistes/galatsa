@@ -4,6 +4,7 @@
 // Nothing of the maker is loaded with the page: the projections and the map data
 // come with the worker, when the first map is made.
 
+import type { CutSource } from "../cut.ts";
 import type { AreaRequest, MadeArea } from "./area.ts";
 import type { CutRequest } from "./cut.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
@@ -16,6 +17,8 @@ export interface MadeCut {
   readonly bytes: Uint8Array<ArrayBuffer>;
   /** The finest data was not to be had, and why. */
   readonly coarser: MissingData | false;
+  /** Of height bands: where the heights come from. */
+  readonly sources?: readonly CutSource[];
 }
 
 /** The places a search found. */
@@ -59,7 +62,8 @@ export class CutMaker {
   async bands(bands: TerrainRequest, signal?: AbortSignal): Promise<MadeCut> {
     const answer = await this.#ask((id) => ({ id, bands }), signal);
     if (!("bytes" in answer)) throw new Error("Not height bands");
-    return { bytes: answer.bytes, coarser: answer.coarser };
+    const { bytes, coarser, sources = [] } = answer;
+    return { bytes, coarser, sources };
   }
 
   /** Finds places by what is written. */

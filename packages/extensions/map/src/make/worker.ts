@@ -6,6 +6,7 @@
 // from memory; that is why it is told to stop what nobody waits for, and not
 // ended.
 
+import type { CutSource } from "../cut.ts";
 import { makeArea, type AreaRequest, type MadeArea } from "./area.ts";
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
@@ -28,6 +29,8 @@ export type WorkerAnswer =
       readonly bytes: Uint8Array<ArrayBuffer>;
       /** The finest data was not to be had, and why. */
       readonly coarser: MissingData | false;
+      /** Of height bands: where the heights come from. */
+      readonly sources?: readonly CutSource[];
     }
   | {
       readonly id: number;
@@ -101,7 +104,8 @@ const bands = (id: number, request: TerrainRequest): Promise<void> =>
   stoppable(id, async (signal) => {
     const heights = notedHeights();
     const bytes = await makeBands(request, heights, signal);
-    scope.postMessage({ id, bytes, coarser: heights.coarser }, [bytes.buffer]);
+    const { coarser, heightSources: sources } = heights;
+    scope.postMessage({ id, bytes, coarser, sources }, [bytes.buffer]);
   });
 
 async function makesCut(

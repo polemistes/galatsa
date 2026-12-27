@@ -131,8 +131,9 @@ function layersWith(colours: {
     lakeNames: { on: false, ...onWater },
     placeNames: { on: true, ...onLand },
     grid: { on: false, color: colours.grid },
-    scale: { on: false, color: names },
-    credit: { on: false, color: names },
+    scale: { on: false, color: names, corner: "sw" },
+    // On by itself where a source asks for it (notes.ts).
+    credit: { on: false, color: names, corner: "se" },
   };
 }
 
