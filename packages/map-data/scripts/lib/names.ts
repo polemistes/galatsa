@@ -194,6 +194,8 @@ export function namesOf(
     inNynorsk(nb);
   const spellings = [
     whole,
+    // People still write the name that ours stands instead of: "Biscayabukten".
+    (own?.nb === undefined || isProvince ? undefined : label("nb")) ?? "",
     ...["name_long", "name_alt", "namealt", "nameascii"].flatMap((key) =>
       fromCapitals(text(feature, key)).split(/[|/;]/u),
     ),

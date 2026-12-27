@@ -2056,12 +2056,12 @@
     "sha256": "46bda8a16ab13255b57532794b0c8ed51e31d802809b20b0f1057435849513f7"
   },
   "names-10m.gmd": {
-    "bytes": 280159,
-    "sha256": "9700aef634d5a1a5d2e83fa230a395e749228a204567fb45e3a67e3b582dc09c"
+    "bytes": 280825,
+    "sha256": "bf9de4fdd80b1cfe13fb3f39e292879b9c1d2441168e06a671a07f5ffe235e15"
   },
   "names-50m.gmd": {
-    "bytes": 220796,
-    "sha256": "a24dccddea9bd3564141a20fdac794d4fd52244f9b9c012216a4afdf71e94c39"
+    "bytes": 221388,
+    "sha256": "882d121d55364ed0207231a22c3d8e61aff40b45bc5075df5c0885f0a797ab79"
   },
   "places-10m.gmd": {
     "bytes": 100310,

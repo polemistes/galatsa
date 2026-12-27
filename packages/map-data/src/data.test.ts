@@ -751,6 +751,8 @@ describe("the names", () => {
     expect(first("Tromso")).toBe("Tromsø");
     expect(first("Kiev")).toBe("Kyiv");
     expect(first("Middelhavet")).toBe("Mediterranean Sea");
+    // Also by the name that our own list has another for.
+    expect(first("Biscayabukten")).toBe("Bay of Biscay");
     expect(first("elfenben")).toBe("Ivory Coast");
     expect(first("sao paulo")).toBe("São Paulo");
     expect(first("Europa")).toBe("Europe");
