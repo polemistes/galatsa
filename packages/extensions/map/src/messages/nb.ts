@@ -22,7 +22,7 @@ export default {
   "terrain.blurred":
     "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Velg «Hent finere høyder» øverst for å gjøre dem skarpe.",
   "terrain.blurred.small":
-    "Fjellene blir uskarpe når kartet viser så lite av jorda. Knappen for detaljer øverst henter finere høyder også.",
+    "Fjellene blir uskarpe når kartet viser så lite av jorda. Du kan hente finere høyder med knappen for detaljer øverst.",
   "panel.blurred":
     "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Du kan hente finere høyder når utsnittet er valgt.",
   "terrain.coarser": "Fjellene er tegnet grovere. {why}",
@@ -48,9 +48,9 @@ export default {
   "details.step": "bytte av kartdata",
   "finer.offers": "Dette kan hentes til kartet:",
   "details.offer":
-    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Omtrent {size} MB fra {name} ({host}).",
+    "Veier, vann, skog, byområder og stedsnavn fra OpenStreetMap. Omtrent {size} MB fra {name} ({host}).",
   "details.kept":
-    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Det er hentet før og ligger på denne maskina.",
+    "Veier, vann, skog, byområder og stedsnavn fra OpenStreetMap. Det er hentet før og ligger på denne maskina.",
   "heights.offer":
     "Finere høyder, så fjellene blir skarpe. Omtrent {size} MB fra {name} ({host}).",
   "heights.kept":

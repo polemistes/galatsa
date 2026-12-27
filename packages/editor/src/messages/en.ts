@@ -478,7 +478,7 @@ export default {
   "guide.mapPlaces.draw":
     "With “{drawArea}” you draw one yourself. Click for each corner, and click the first point when you are done.",
   "guide.mapPlaces.follow":
-    "Put two points on the same border, coast or river, and what you draw follows the line between them. This goes for the lines that are shown on the map. {tab} gives another way or a straight line. Hold {mod} to put a point anywhere. Untick “{follow}” over the canvas if you only want straight lines.",
+    "Put two points on the same border, coast or river, and what you draw follows the line between them. This goes for the lines that are shown on the map, and for the larger roads on a map with details. {tab} gives another way or a straight line. Hold {mod} to put a point anywhere. Untick “{follow}” over the canvas if you only want straight lines.",
   "guide.campaign": "A campaign on the map, step by step",
   "guide.campaign.map":
     "Insert the map, with room for all that is to happen. Turn off roads, towns and today’s borders if they are in the way.",
@@ -496,7 +496,7 @@ export default {
     "Click what is to come first, hold {shift}, and click the rest in order. Press “{oneAtATime}” in the toolbar over what you have selected. When you present, one thing appears for each press of “next”. Their order is under the slide in the path panel, where you can drag them up and down.",
   "guide.campaign.closer":
     "To take the camera closer to a place on the map, zoom in there and press “{fromView}” at the bottom of the path panel.",
-  "guide.mapData": "Map files, finer heights and sources",
+  "guide.mapData": "Map files, details and sources",
   "guide.mapData.files":
     "Old borders do not come with Galatsa, but you can get them in a map file. Drag the file onto the map, or choose “{fromFile}” in the menu “{insert}”. Choose the year and what is to come, and press “{insertButton}”. The borders become territories, which you can give other colours and use “{oneAtATime}” on.",
   "guide.mapData.where":
@@ -505,10 +505,14 @@ export default {
     "Read the terms where you get the file. Write who made it in the field “{credit}” when you insert it, and it stands on the map. Cliopatria requires it. For historical-basemaps it is unclear what the terms mean for maps you show to others.",
   "guide.mapData.tracks":
     "You can also insert a trip from a sports watch (GPX), places and lines from Google Earth (KML or KMZ), and a Shapefile in a zip file. If Galatsa says that the places are not given in degrees, the file is often in UTM. It must then be saved again in a map program, with longitudes and latitudes (WGS 84).",
+  "guide.mapData.details":
+    "When the map shows a town, a valley or another place less than about 290 km across, you can press “{details}” in the map’s panel. Tick what you want: roads, water, forest, built-up land and place names from OpenStreetMap, and finer heights, so that the mountains are sharp. Press “{start}”.",
   "guide.mapData.heights":
-    "When the map shows less than about 400 km, the mountains are blurred. Press “{fetch}” in the map’s panel to make them sharp. The heights come from the service Mapterhorn, which gets to see what part of the world the map shows, and the network address of your machine. Nothing is fetched before you press “{start}”. Afterwards the heights are part of the map, so those who see the presentation need no network.",
+    "When the map shows more than that, the button is called “{fetch}”. You need it when the map shows less than about 400 km, since the mountains are blurred then.",
+  "guide.mapData.fetched":
+    "Nothing is fetched before you press “{start}”. The details come from the service OpenFreeMap, and the heights from Mapterhorn. They get to see what part of the world the map shows, and the network address of your machine. Afterwards all of it is part of the map, so those who see the presentation need no network. When the map shows another part of the world, open “{again}” in the panel and get them again.",
   "guide.mapData.notes":
-    "Turn on “{scale}” and “{credit}” under “{layers}” to have them in a corner of the map. If you have fetched finer heights, their source comes on the map by itself.",
+    "Turn on “{scale}” and “{credit}” under “{layers}” to have them in a corner of the map. If you have fetched details or finer heights, their source comes on the map by itself. Leave it there when others see the map: the licence of OpenStreetMap asks for it.",
   "guide.mapData.data":
     "Borders, towns and roads are from {naturalEarth}, as they were in the spring of 2022. The data is free for everyone to use. The other sources are in “{about}” under {settings}.",
   "guide.mapData.offline":

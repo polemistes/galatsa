@@ -25,7 +25,7 @@
 // interface shows, so a renamed button is renamed here too.
 //
 // Maps have four parts: the map itself, places and territories on it, a campaign
-// step by step, and files, heights and sources. What the guide links to is opened
+// step by step, and files, details and sources. What the guide links to is opened
 // only when the user presses the link.
 //
 // Plain TypeScript over the editor, tested in Node; GuideDialog.svelte draws it.
@@ -639,7 +639,7 @@ export function guideModel(
     ),
   );
 
-  // Files, finer data and sources (docs/adr/0081, 0086, 0088).
+  // Files, finer data and sources (docs/adr/0081, 0086, 0088, 0089).
   const mapData = lines(
     when([IDS.map, IDS.oneAtATime], () =>
       line(
@@ -666,9 +666,19 @@ export function guideModel(
     when([IDS.map], () => line("guide.mapData.tracks")),
     when([IDS.map], () =>
       line(
-        "guide.mapData.heights",
+        "guide.mapData.details",
         {},
-        { fetch: map("heights.fetch"), start: map("heights.start") },
+        { details: map("details.fetch"), start: map("finer.start") },
+      ),
+    ),
+    when([IDS.map], () =>
+      line("guide.mapData.heights", {}, { fetch: map("heights.fetch") }),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapData.fetched",
+        {},
+        { start: map("finer.start"), again: map("details.open") },
       ),
     ),
     when([IDS.map], () =>

@@ -27,7 +27,7 @@ export default {
   "terrain.blurred":
     "The mountains are blurred when the map shows less than 400 km. Choose “Get finer heights” at the top to make them sharp.",
   "terrain.blurred.small":
-    "The mountains are blurred when the map shows so little of the globe. The button for details at the top gets finer heights too.",
+    "The mountains are blurred when the map shows so little of the globe. You can get finer heights with the button for details at the top.",
   "panel.blurred": `The mountains are blurred when the map shows less than 400 km. You can get finer heights once the ${AREA} is chosen.`,
   "terrain.coarser": "The mountains are drawn from coarser heights. {why}",
   "heights.fetch": "Get finer heights …",
@@ -53,12 +53,12 @@ export default {
   "details.offer":
     "Roads, water, forest, built-up land and place names from OpenStreetMap. About {size} MB from {name} ({host}).",
   "details.kept":
-    "Roads, water, forest, built-up land and place names from OpenStreetMap. They have been fetched before and are on this computer.",
+    "Roads, water, forest, built-up land and place names from OpenStreetMap. They have been fetched before and are on this machine.",
   "heights.offer":
     "Finer heights, so that the mountains are sharp. About {size} MB from {name} ({host}).",
   "heights.kept":
-    "Finer heights, so that the mountains are sharp. They have been fetched before and are on this computer.",
-  "finer.sees": `{name} will see which ${AREA} the map shows, that it is Galatsa that asks, and your computer’s address on the network (the IP address). Nothing is fetched before you press “Get”.`,
+    "Finer heights, so that the mountains are sharp. They have been fetched before and are on this machine.",
+  "finer.sees": `{name} will see which ${AREA} the map shows, that it is Galatsa that asks, and the network address of this machine (the IP address). Nothing is fetched before you press “Get”.`,
   "finer.privacy": "What {name} keeps",
   "finer.after":
     "It becomes part of the map, so those who watch the presentation need no network. The source is written in a corner.",

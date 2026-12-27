@@ -478,7 +478,7 @@ export default {
   "guide.mapPlaces.draw":
     "Med «{drawArea}» tegner du et område selv. Klikk for hvert hjørne, og klikk på det første punktet når du er ferdig.",
   "guide.mapPlaces.follow":
-    "Setter du to punkter på samme grense, kyst eller elv, følger streken linja mellom dem. Det gjelder linjene som vises på kartet. {tab} gir en annen vei eller en rett strek. Hold {mod} for å sette et punkt fritt. Ta bort krysset ved «{follow}» over lerretet hvis du bare vil ha rette streker.",
+    "Setter du to punkter på samme grense, kyst eller elv, følger streken linja mellom dem. Det gjelder linjene som vises på kartet, og på et kart med detaljer også de større veiene. {tab} gir en annen vei eller en rett strek. Hold {mod} for å sette et punkt fritt. Ta bort krysset ved «{follow}» over lerretet hvis du bare vil ha rette streker.",
   "guide.campaign": "Et felttog på kartet, steg for steg",
   "guide.campaign.map":
     "Sett inn kartet, og velg et utsnitt med plass til alt som skal skje. Slå av veier, byer og dagens grenser hvis de forstyrrer.",
@@ -496,7 +496,7 @@ export default {
     "Klikk på det som skal komme fram først, hold {shift}, og klikk på resten i tur og orden. Trykk «{oneAtATime}» på verktøylinja over det du har valgt. Når du presenterer, kommer det fram én ting for hvert trykk på «neste». Rekkefølgen står under bildet i stipanelet, og der kan du dra tingene opp og ned.",
   "guide.campaign.closer":
     "Skal kameraet gå nærmere et sted på kartet, zoom inn dit og trykk «{fromView}» nederst i stipanelet.",
-  "guide.mapData": "Kartfiler, finere høyder og kilder",
+  "guide.mapData": "Kartfiler, detaljer og kilder",
   "guide.mapData.files":
     "Gamle grenser følger ikke med Galatsa, men du kan hente dem i en kartfil. Dra fila inn på kartet, eller velg «{fromFile}» i menyen «{insert}». Velg år og hva som skal være med, og trykk «{insertButton}». Grensene blir områder, som du kan gi andre farger og bruke «{oneAtATime}» på.",
   "guide.mapData.where":
@@ -505,10 +505,14 @@ export default {
     "Les vilkårene der du henter fila. Skriv hvem som har laget den, i feltet «{credit}» når du setter den inn, så står det på kartet. Cliopatria krever det. For historical-basemaps er det uklart hva vilkårene betyr for kart du viser fram.",
   "guide.mapData.tracks":
     "Du kan også sette inn en tur fra en turklokke (GPX), steder og linjer fra Google Earth (KML eller KMZ), og en Shapefile i en zip-fil. Sier Galatsa at stedene ikke er oppgitt i grader, er fila ofte i UTM. Da må den lagres på nytt i et kartprogram, med lengdegrader og breddegrader (WGS 84).",
+  "guide.mapData.details":
+    "Viser kartet en by, et dalføre eller et annet område på mindre enn omtrent 290 km, kan du trykke «{details}» i panelet til kartet. Kryss av for det du vil ha: veier, vann, skog, byområder og stedsnavn fra OpenStreetMap, og finere høyder, så fjellene blir skarpe. Trykk «{start}».",
   "guide.mapData.heights":
-    "Når kartet viser mindre enn omtrent 400 km, blir fjellene uskarpe. Trykk «{fetch}» i panelet til kartet for å gjøre dem skarpe. Høydene kommer fra tjenesten Mapterhorn, som får se hvilket område kartet viser, og nettadressen til maskina. Ingenting blir hentet før du trykker «{start}». Etterpå er høydene en del av kartet, så de som ser presentasjonen, trenger ikke nett.",
+    "Viser kartet et større område, heter knappen «{fetch}». Du får bruk for den når kartet viser mindre enn omtrent 400 km, for da blir fjellene uskarpe.",
+  "guide.mapData.fetched":
+    "Ingenting blir hentet før du trykker «{start}». Detaljene kommer fra tjenesten OpenFreeMap og høydene fra Mapterhorn. De får se hvilket område kartet viser, og nettadressen til maskina. Etterpå er alt en del av kartet, så de som ser presentasjonen, trenger ikke nett. Får kartet et nytt utsnitt, åpner du «{again}» i panelet og henter på nytt.",
   "guide.mapData.notes":
-    "Slå på «{scale}» og «{credit}» under «{layers}» for å få dem i et hjørne av kartet. Har du hentet finere høyder, kommer kilden på kartet av seg selv.",
+    "Slå på «{scale}» og «{credit}» under «{layers}» for å få dem i et hjørne av kartet. Har du hentet detaljer eller finere høyder, kommer kilden på kartet av seg selv. La den stå der når andre ser kartet: lisensen til OpenStreetMap krever det.",
   "guide.mapData.data":
     "Grenser, byer og veier er fra {naturalEarth}, slik de var våren 2022. Alle kan bruke dataene fritt. De andre kildene står i «{about}» under {settings}.",
   "guide.mapData.offline":
