@@ -205,6 +205,72 @@ test("the start page: from a presentation and back, new, rename, duplicate, sear
     return [...editor.live.ids()].filter((id) => !editor.live.isGone(id)).length;
   });
   expect(shapes).toBe(1);
+  // All of it is in view, between the panels that came with it.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        interface Box {
+          readonly x: number;
+          readonly y: number;
+          readonly w: number;
+          readonly h: number;
+        }
+        const editor = (window as unknown as Dev).galatsaDev.editor() as unknown as {
+          live: {
+            ids(): Iterable<string>;
+            isGone(id: string): boolean;
+            bounds(id: string): Box | null;
+          };
+          services: { camera: { viewport(): Box } };
+        };
+        const [id] = [...editor.live.ids()].filter((id) => !editor.live.isGone(id));
+        const [box, seen] = [editor.live.bounds(id!)!, editor.services.camera.viewport()];
+        return (
+          box.x >= seen.x &&
+          box.y >= seen.y &&
+          box.x + box.w <= seen.x + seen.w &&
+          box.y + box.h <= seen.y + seen.h
+        );
+      }),
+    )
+    .toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("what is drawn at once in an empty presentation from the start page is not gone to", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  await page.goto(URL);
+  await editorReady(page);
+  await addShape(page);
+  await page.getByRole("button", { name: "My presentations" }).click();
+  await expect(startPage(page)).toBeVisible();
+  const camera = await page.evaluate(async () => {
+    interface Opener {
+      readonly storage: {
+        create(init: {
+          title: string;
+        }): Promise<{ slot: string; close(): Promise<void> }>;
+      };
+      openStored(slot: string): Promise<{ ok: boolean }>;
+    }
+    const dev = (window as unknown as Dev).galatsaDev;
+    const app = (await dev.ready) as unknown as Opener;
+    const session = await app.storage.create({ title: "Empty" });
+    await session.close();
+    if (!(await app.openStored(session.slot)).ok) throw new Error("not opened");
+    // Before the panels have taken their room beside the canvas.
+    const editor = dev.editor()!;
+    const box = { kind: "rect", x: 0, y: 0, w: 50, h: 40 };
+    if (!editor.run("galatsa.shape/insert", box).ok) throw new Error("refused");
+    for (let i = 0; i < 10; i++) await new Promise((done) => requestAnimationFrame(done));
+    const { services } = editor as unknown as {
+      services: { camera: { get(): object } };
+    };
+    return services.camera.get();
+  });
+  expect(camera).toEqual({ space: null, cx: 0, cy: 0, zoom: 1 });
   expect(errors).toEqual([]);
 });
 
@@ -285,7 +351,10 @@ test("200 stored presentations are listed from their descriptions and pictures",
   await page.waitForFunction(
     () => {
       const images = [
-        ...document.querySelectorAll<HTMLImageElement>(".galatsa-library img"),
+        // Theirs: the program's examples have pictures of their own under them.
+        ...document.querySelectorAll<HTMLImageElement>(
+          ".galatsa-library li[data-slot] img",
+        ),
       ];
       return (
         images.length === 200 &&

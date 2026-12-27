@@ -24,6 +24,10 @@
 // programs and Prezi. They name buttons and menus by the messages that the
 // interface shows, so a renamed button is renamed here too.
 //
+// Maps have four parts: the map itself, places and territories on it, a campaign
+// step by step, and files, details and sources. What the guide links to is opened
+// only when the user presses the link.
+//
 // Plain TypeScript over the editor, tested in Node; GuideDialog.svelte draws it.
 
 import type { ContributionId, Shortcut } from "@galatsa/extension-api";
@@ -43,6 +47,13 @@ export interface GuideLine {
   readonly keys: { readonly [name: string]: readonly string[] };
   /** Placeholders that name something else of the interface (a button, a setting). */
   readonly names: { readonly [name: string]: string };
+  /** Placeholders that name a page of others on the web, opened when the user presses it. */
+  readonly links: { readonly [name: string]: GuideLink };
+}
+
+export interface GuideLink {
+  readonly text: string;
+  readonly address: string;
 }
 
 export interface GuideSection {
@@ -53,6 +64,10 @@ export interface GuideSection {
     | "advanced"
     | "tables"
     | "drawing"
+    | "maps"
+    | "mapPlaces"
+    | "campaign"
+    | "mapData"
     | "text"
     | "layout"
     | "media"
@@ -63,6 +78,8 @@ export interface GuideSection {
     | "app";
   readonly heading: string;
   readonly lines: readonly GuideLine[];
+  /** The lines are steps, done one after another. */
+  readonly isSteps?: boolean;
 }
 
 export interface GuideModel {
@@ -70,8 +87,22 @@ export interface GuideModel {
   readonly sections: readonly GuideSection[];
 }
 
-/** A part of a line as it is shown: text, or a key. */
-export type GuidePart = { readonly text: string } | { readonly key: string };
+/** A part of a line as it is shown: text, a key, or a link. */
+export type GuidePart = { readonly text: string } | { readonly key: string } | GuideLink;
+
+/** The collections of old borders the guide tells of (docs/adr/0086), and the maps' own source. */
+const CLIOPATRIA: GuideLink = {
+  text: "Cliopatria", // i18n-ignore: a name
+  address: "https://github.com/Seshat-Global-History-Databank/cliopatria",
+};
+const HISTORICAL_BASEMAPS: GuideLink = {
+  text: "historical-basemaps", // i18n-ignore: a name
+  address: "https://github.com/aourednik/historical-basemaps/tree/master/geojson",
+};
+const NATURAL_EARTH: GuideLink = {
+  text: "Natural Earth", // i18n-ignore: a name
+  address: "https://www.naturalearthdata.com/",
+};
 
 /** Ids the guide names, from extensions the editor does not depend on. */
 const IDS = {
@@ -102,6 +133,9 @@ const IDS = {
   textSizes: "galatsa.routes/toggle-text-sizes",
   media: "galatsa.media/insert",
   toShapes: "galatsa.svg/replace",
+  map: "galatsa.map/new-map",
+  addToPath: "galatsa.routes/add-visit",
+  oneAtATime: "galatsa.routes/show-one-at-a-time",
 } as const;
 
 /** Space held moves the canvas: the editor's own key (`EDITOR_KEYS`, "editor:hand"). */
@@ -191,7 +225,10 @@ function asShortcut(key: string): string {
  * marked as on this platform, and the lines for the user's navigation
  * setting. `t` looks up the editor's messages (key names, button names).
  */
-export function guideModel(editor: Editor, t: (key: string) => string): GuideModel {
+export function guideModel(
+  editor: Editor,
+  t: (key: string, values?: { [name: string]: string }) => string,
+): GuideModel {
   const navigation = editor.settings.get(NAVIGATION_SETTING);
   const shortcuts = shortcutsOf(editor);
   let advancedShortcuts: Map<ContributionId, Shortcut> | null = null;
@@ -228,6 +265,9 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     return platform.mac ? text.slice(0, -1) : text.slice(0, -2);
   };
 
+  const insert = t("editor:toolbar.insert");
+  /** A file is picked with this, in the menu `insert`. */
+  const fromFile = t("editor:toolbar.insertFileMenu");
   const names = {
     settings: t("editor:settings.open"),
     mouse: t("editor:settings.navigation.mouse"),
@@ -252,13 +292,14 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     message: string,
     keys: { readonly [name: string]: string[] | undefined } = {},
     lineNames: { readonly [name: string]: string } = {},
+    links: { readonly [name: string]: GuideLink } = {},
   ): GuideLine | null => {
     const out: { [name: string]: string[] } = {};
     for (const [name, value] of Object.entries(keys)) {
       if (value === undefined) return null;
       out[name] = value;
     }
-    return { messageKey: `editor:${message}`, keys: out, names: lineNames };
+    return { messageKey: `editor:${message}`, keys: out, names: lineNames, links };
   };
   const lines = (...list: (GuideLine | null)[]): GuideLine[] =>
     list.filter((l): l is GuideLine => l !== null);
@@ -302,7 +343,7 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     line("guide.canvas.select", { shift: [modifier("Shift")] }),
     line("guide.canvas.text", { tool: command(IDS.textTool) }),
     line("guide.canvas.shapes"),
-    line("guide.canvas.images", { paste: command(IDS.paste) }),
+    line("guide.canvas.images", { paste: command(IDS.paste) }, { insert, fromFile }),
     line("guide.canvas.frames", { tool: command(IDS.frameTool) }),
     line("guide.canvas.undo", { undo: command(IDS.undo), redo: command(IDS.redo) }),
     line("guide.canvas.search", { search: command(SHELL.search) }),
@@ -346,7 +387,6 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
   ): GuideLine | null => (ids.every(loaded) ? make() : null);
 
   // Advanced mode (F3-02): where the switch is, and what it gives.
-  const insert = t("editor:toolbar.insert");
   const advanced = lines(
     line("guide.advanced.what"),
     line(
@@ -468,6 +508,207 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
     when([IDS.pen], () => line("guide.drawing.pressure")),
   );
 
+  // Maps (docs/adr/0074, 0078, 0080).
+  const map = (key: string, values?: { [name: string]: string }): string =>
+    t(`galatsa.map:${key}`, values);
+  const shift = [modifier("Shift")];
+  const enter = [mark("Enter")];
+  const maps = lines(
+    when([IDS.map], () =>
+      line(
+        "guide.maps.insert",
+        { enter },
+        { map: map("tool"), insert, done: map("panel.done") },
+      ),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.maps.view",
+        {},
+        { changeView: map("change-view"), done: map("panel.done") },
+      ),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.maps.look",
+        {},
+        {
+          theme: map("theme"),
+          layers: map("layers"),
+          relief: map("layer.relief"),
+          heights: map("layer.heights"),
+        },
+      ),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.maps.colour",
+        { shift },
+        { byCountry: map("layers.by"), layers: map("layers") },
+      ),
+    ),
+    when([IDS.map], () =>
+      line("guide.maps.disputed", {}, { borders: map("borders.set") }),
+    ),
+    when([IDS.map], () => line("guide.maps.names", {}, { names: map("names") })),
+  );
+
+  // Places and territories on a map (docs/adr/0082, 0083, 0084, 0085).
+  const makeArea = (): string => map("territory.make.of", { names: "…" });
+  const mapPlaces = lines(
+    when([IDS.map], () =>
+      line("guide.mapPlaces.place", {}, { addPlace: map("place.add") }),
+    ),
+    when([IDS.map], () =>
+      line("guide.mapPlaces.symbol", {}, { file: map("symbols.file") }),
+    ),
+    when([IDS.map], () =>
+      line("guide.mapPlaces.size", {}, { holds: map("place.holds") }),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapPlaces.territory",
+        { shift },
+        {
+          makeArea: makeArea(),
+          writeName: t("galatsa.shape:name.write"),
+          provinces: map("layer.provinces"),
+          layers: map("layers"),
+        },
+      ),
+    ),
+    when([IDS.map], () =>
+      line("guide.mapPlaces.draw", {}, { drawArea: map("territory.draw") }),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapPlaces.follow",
+        { tab: [mark(TABLE_NEXT_CELL)], mod: [modifier("Mod")] },
+        { follow: map("follow") },
+      ),
+    ),
+  );
+
+  // A campaign, step by step.
+  const campaign = lines(
+    when([IDS.map], () => line("guide.campaign.map")),
+    when([IDS.map], () =>
+      line(
+        "guide.campaign.battles",
+        { enter },
+        { addPlace: map("place.add"), battle: map("symbol.battle") },
+      ),
+    ),
+    when([IDS.map, IDS.sweep], () =>
+      line(
+        "guide.campaign.arrows",
+        { tool: anyMode(IDS.sweep) },
+        { sweep: t("galatsa.shape:kind.sweep") },
+      ),
+    ),
+    when([IDS.map, IDS.front], () =>
+      line(
+        "guide.campaign.front",
+        { tool: anyMode(IDS.front), enter },
+        { front: t("galatsa.shape:kind.front") },
+      ),
+    ),
+    when([IDS.map, IDS.sweep], () =>
+      line(
+        "guide.campaign.area",
+        {},
+        { makeArea: makeArea(), drawArea: map("territory.draw") },
+      ),
+    ),
+    when([IDS.map, IDS.addToPath], () =>
+      line("guide.campaign.slide", {}, { addToPath: t("galatsa.routes:add-visit") }),
+    ),
+    when([IDS.map, IDS.oneAtATime], () =>
+      line(
+        "guide.campaign.steps",
+        { shift },
+        { oneAtATime: t("galatsa.routes:show-one-at-a-time") },
+      ),
+    ),
+    when([IDS.map, IDS.oneAtATime], () =>
+      line(
+        "guide.campaign.closer",
+        {},
+        { fromView: t("galatsa.routes:add-stop-from-view") },
+      ),
+    ),
+  );
+
+  // Files, finer data and sources (docs/adr/0081, 0086, 0088, 0089).
+  const mapData = lines(
+    when([IDS.map, IDS.oneAtATime], () =>
+      line(
+        "guide.mapData.files",
+        {},
+        {
+          ...{ insert, fromFile },
+          insertButton: map("file.insert"),
+          oneAtATime: t("galatsa.routes:show-one-at-a-time"),
+        },
+      ),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapData.where",
+        {},
+        {},
+        { cliopatria: CLIOPATRIA, basemaps: HISTORICAL_BASEMAPS },
+      ),
+    ),
+    when([IDS.map], () =>
+      line("guide.mapData.terms", {}, { credit: map("file.credit") }),
+    ),
+    when([IDS.map], () => line("guide.mapData.tracks")),
+    when([IDS.map], () =>
+      line(
+        "guide.mapData.details",
+        {},
+        { details: map("details.fetch"), start: map("finer.start") },
+      ),
+    ),
+    when([IDS.map], () =>
+      line("guide.mapData.heights", {}, { fetch: map("heights.fetch") }),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapData.fetched",
+        {},
+        { start: map("finer.start"), again: map("details.open") },
+      ),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapData.notes",
+        {},
+        {
+          scale: map("layer.scale"),
+          credit: map("layer.credit"),
+          layers: map("layers"),
+        },
+      ),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapData.data",
+        {},
+        { about: t("editor:about.heading"), settings: names.settings },
+        { naturalEarth: NATURAL_EARTH },
+      ),
+    ),
+    when([IDS.map], () =>
+      line(
+        "guide.mapData.offline",
+        {},
+        { keep: t("editor:settings.maps.keep"), settings: names.settings },
+      ),
+    ),
+  );
+
   // Text, fonts and colours (F3-08, F3-15, F3-16).
   const files = t("editor:assets.title");
   const text = lines(
@@ -530,9 +771,7 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
 
   // Video and sound (F3-09a, F3-09c, F3-09b), and what to copy along.
   const media = lines(
-    when([IDS.media], () =>
-      line("guide.media.insert", {}, { insertFile: t("editor:toolbar.insertFile") }),
-    ),
+    when([IDS.media], () => line("guide.media.insert", {}, { insert, fromFile })),
     when([IDS.media], () => line("guide.media.formats")),
     when([IDS.media], () =>
       line(
@@ -606,6 +845,15 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
         { id: "advanced", heading: "editor:guide.advanced", lines: advanced },
         { id: "tables", heading: "editor:guide.tables", lines: tables },
         { id: "drawing", heading: "editor:guide.drawing", lines: drawing },
+        { id: "maps", heading: "editor:guide.maps", lines: maps },
+        { id: "mapPlaces", heading: "editor:guide.mapPlaces", lines: mapPlaces },
+        {
+          id: "campaign",
+          heading: "editor:guide.campaign",
+          lines: campaign,
+          isSteps: true,
+        },
+        { id: "mapData", heading: "editor:guide.mapData", lines: mapData },
         { id: "text", heading: "editor:guide.text", lines: text },
         { id: "layout", heading: "editor:guide.layout", lines: layout },
         { id: "media", heading: "editor:guide.media", lines: media },
@@ -619,24 +867,27 @@ export function guideModel(editor: Editor, t: (key: string) => string): GuideMod
   };
 }
 
-/** Markers of a key placeholder in a formatted line: characters of the private use area. */
+/** Markers of a placeholder for keys or a link in a formatted line: characters of the private use area. */
 const OPEN = "\uE000";
 const CLOSE = "\uE001";
 
 /**
  * A line as it is shown: its message formatted with the names of the
- * interface, and each key placeholder as one or more keys of their own, in
- * the place the message gives them.
+ * interface, and each placeholder for keys as one or more keys of their own,
+ * and for a link as that, in the place the message gives them.
  */
 export function guideParts(
   line: GuideLine,
   t: (key: string, values?: { [name: string]: string }) => string,
 ): GuidePart[] {
-  const keyLists: (readonly string[])[] = [];
+  const inserted: (readonly string[] | GuideLink)[] = [];
   const values: { [name: string]: string } = { ...line.names };
-  for (const [name, keys] of Object.entries(line.keys)) {
-    values[name] = `${OPEN}${keyLists.length}${CLOSE}`;
-    keyLists.push(keys);
+  for (const [name, part] of [
+    ...Object.entries(line.keys),
+    ...Object.entries(line.links),
+  ]) {
+    values[name] = `${OPEN}${inserted.length}${CLOSE}`;
+    inserted.push(part);
   }
   const text = t(line.messageKey, values);
   const parts: GuidePart[] = [];
@@ -644,8 +895,10 @@ export function guideParts(
   let at = 0;
   for (const match of text.matchAll(marker)) {
     if (match.index > at) parts.push({ text: text.slice(at, match.index) });
-    const keys = keyLists[Number(match[1])] ?? [];
+    const part = inserted[Number(match[1])] ?? [];
+    if ("address" in part) parts.push(part);
     // Keys that do the same: "A, B or C", in the language's words.
+    const keys = "address" in part ? [] : part;
     keys.forEach((key, i) => {
       if (i > 0)
         parts.push({

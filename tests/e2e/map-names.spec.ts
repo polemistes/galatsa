@@ -182,7 +182,7 @@ const WORDS = {
     advanced: "Advanced",
     norway: "Norway",
     sea: "Norwegian Sea",
-    back: "Back to the map's name and place",
+    back: "Back to the map’s name and place",
   },
 } as const;
 

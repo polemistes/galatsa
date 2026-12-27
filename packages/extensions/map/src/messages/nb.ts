@@ -22,7 +22,7 @@ export default {
   "terrain.blurred":
     "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Velg «Hent finere høyder» øverst for å gjøre dem skarpe.",
   "terrain.blurred.small":
-    "Fjellene blir uskarpe når kartet viser så lite av jorda. Knappen for detaljer øverst henter finere høyder også.",
+    "Fjellene blir uskarpe når kartet viser så lite av jorda. Du kan hente finere høyder med knappen for detaljer øverst.",
   "panel.blurred":
     "Fjellene blir uskarpe når kartet viser mindre enn 400 km. Du kan hente finere høyder når utsnittet er valgt.",
   "terrain.coarser": "Fjellene er tegnet grovere. {why}",
@@ -33,7 +33,7 @@ export default {
   "heights.off":
     "Kartet viser verken skyggerelieff eller høydefarger. Slå på ett av dem i lista over lag, så kan du hente finere høyder.",
   "heights.wide":
-    "Dette kartet viser så mye av jorda at finere høyder ikke ville synes. De gjør fjellene skarpere på kart som viser mindre enn omtrent {kilometres, number} km.",
+    "Dette kartet viser så mye av jorda at du ikke ville sett forskjell med finere høyder. De gjør fjellene skarpere på kart som viser mindre enn omtrent {kilometres, number} km.",
   "heights.none": "{name} har ikke høyder så nær polene.",
   "heights.gone":
     "Det er ikke hentet finere høyder for alt kartet viser nå, så fjellene er tegnet grovere.",
@@ -48,9 +48,9 @@ export default {
   "details.step": "bytte av kartdata",
   "finer.offers": "Dette kan hentes til kartet:",
   "details.offer":
-    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Omtrent {size} MB fra {name} ({host}).",
+    "Veier, vann, skog, byområder og stedsnavn fra OpenStreetMap. Omtrent {size} MB fra {name} ({host}).",
   "details.kept":
-    "Veier, vann, skog, bebyggelse og stedsnavn fra OpenStreetMap. Det er hentet før og ligger på denne maskina.",
+    "Veier, vann, skog, byområder og stedsnavn fra OpenStreetMap. Det er hentet før og ligger på denne maskina.",
   "heights.offer":
     "Finere høyder, så fjellene blir skarpe. Omtrent {size} MB fra {name} ({host}).",
   "heights.kept":
@@ -119,7 +119,7 @@ export default {
   // The map's own panel: areas, colour sets, borders and layers.
   "areas.tool": "Fargelegg",
   "areas.tool.description":
-    "Klikk på land og områder i kartet og gi dem farger. Med Shift velger du flere, og et drag velger alt det går over.",
+    "Klikk på land og områder i kartet og gi dem farger. Hold Skift for å velge flere, eller dra over dem.",
   "areas.find": "Velg et land eller område på kartet",
   "areas.find.none": "Velg et land eller område …",
   "areas.several": "{count, plural, one {# område valgt} other {# områder valgt}}",
@@ -127,9 +127,9 @@ export default {
   "areas.disputed": "Omstridte områder",
   "areas.provinces": "Provinser",
   "areas.lakes": "Innsjøer",
-  "areas.hint": "Eller klikk på det i kartet. Hold Shift for å velge flere.",
+  "areas.hint": "Eller klikk på det i kartet. Hold Skift for å velge flere.",
   "areas.hint.tool":
-    "Klikk på land og områder i kartet, eller dra over dem. Escape når du er ferdig.",
+    "Klikk på land og områder i kartet, eller dra over dem. Esc når du er ferdig.",
   "areas.palette": "Farge {number} i paletten",
   "areas.colour": "Farge",
   "areas.colour.step": "farge på område",
@@ -367,7 +367,7 @@ export default {
   "file.nowhere":
     "{count, plural, one {# ting i fila har ikke noe sted på jorda og ble ikke med.} other {# ting i fila har ikke noe sted på jorda og ble ikke med.}}",
   "file.undrawn":
-    "{count, plural, one {# form dekker mer enn halve jorda eller har ingen utstrekning, og ble ikke med.} other {# former dekker mer enn halve jorda eller har ingen utstrekning, og ble ikke med.}}",
+    "{count, plural, one {# form dekker mer enn halve jorda eller har ingen størrelse, og ble ikke med.} other {# former dekker mer enn halve jorda eller har ingen størrelse, og ble ikke med.}}",
   "file.left":
     "{count, plural, one {# ting ble ikke med, siden det var for mange.} other {# ting ble ikke med, siden det var for mange.}}",
   "file.simpler":
@@ -402,8 +402,8 @@ export default {
   "names.show": "Vis alle igjen",
   "names.towns": "Hvor mange byer",
   "names.size": "Størrelse",
-  "names.capitals": "Hovedstader for seg",
-  "names.symbols": "Størrelse på bytegnene",
+  "names.capitals": "Eget symbol for hovedstader",
+  "names.symbols": "Størrelse på bysymbolene",
   "names.countries": "Land",
   "names.seas": "Hav",
   "names.places": "Byer",
@@ -473,7 +473,7 @@ export default {
   "panel.hint.new":
     "Skriv et sted og trykk Enter, velg under, eller dra på lerretet der kartet skal være.",
   "panel.hint.view":
-    "Dra i kartet for å flytte det, rull for å zoome. Enter når du er ferdig, Escape for å angre.",
+    "Dra i kartet for å flytte det, rull for å zoome. Enter når du er ferdig, Esc for å angre.",
   "panel.quick": "Velg en del av verden",
   "panel.done": "Ferdig",
   "panel.cancel": "Avbryt",
@@ -519,7 +519,7 @@ export default {
   "projection.mercator": "Mercator",
   "projection.globe": "Globus",
   "projection.auto.about":
-    "Programmet velger: flatetro for alt opp til en halvkule, og en egen for hele verden.",
+    "Galatsa velger: flatetro for kart opp til halve jorda, og en egen projeksjon for hele verden.",
   "projection.equal-area.about":
     "Alle land får riktig størrelse i forhold til hverandre. Best for de fleste kart.",
   "projection.world.about":

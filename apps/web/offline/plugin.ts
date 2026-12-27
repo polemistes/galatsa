@@ -9,8 +9,8 @@
 // - the icons (icons/*.svg and the PNGs drawn from them, see
 //   tests/e2e/render-icons.ts);
 // - sw.js, the service worker (src/service-worker.ts), with the list of files
-//   it keeps and their version, and the list of the map data that is fetched
-//   when it is needed.
+//   it keeps and their version, and the lists of the map data and the
+//   examples that are fetched when they are needed.
 //
 // The development server serves the manifests and icons too, but no service
 // worker is registered there.
@@ -20,7 +20,13 @@ import { join } from "node:path";
 import { transformWithOxc, type HtmlTagDescriptor, type Plugin } from "vite";
 import en from "../src/messages/en.ts";
 import nb from "../src/messages/nb.ts";
-import { mapFiles, precacheFiles, precacheVersion, type BundleItem } from "./precache.ts";
+import {
+  exampleFiles,
+  mapFiles,
+  precacheFiles,
+  precacheVersion,
+  type BundleItem,
+} from "./precache.ts";
 
 const APP_DIR = join(import.meta.dirname, "..");
 const ICON_DIR = join(APP_DIR, "icons");
@@ -189,7 +195,7 @@ export function offline(options: { leaveOut: (moduleId: string) => boolean }): P
         const all = { ...(bundle as unknown as Record<string, BundleItem>), ...added };
         const { coarse, fine } = mapFiles(all);
         const maps = coarse.map(({ file }) => file);
-        const whenUsed = fine.map(({ file }) => file);
+        const whenUsed = [...fine.map(({ file }) => file), ...exampleFiles(all)];
         add(MAP_LIST, `${JSON.stringify(fine)}\n`);
         all[MAP_LIST] = added[MAP_LIST]!;
         const files = precacheFiles(all, {

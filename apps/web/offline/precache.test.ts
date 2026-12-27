@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { mapFiles, precacheFiles, precacheVersion, type BundleItem } from "./precache.ts";
+import {
+  exampleFiles,
+  mapFiles,
+  precacheFiles,
+  precacheVersion,
+  type BundleItem,
+} from "./precache.ts";
 
 function chunk(
   fileName: string,
@@ -99,6 +105,16 @@ describe("precacheFiles", () => {
       `maps/names-10m.${sum}.gmd`,
     ]);
     expect(fine[0]!.bytes).toBe(fine[0]!.file.length);
+  });
+
+  it("leaves the examples to be kept when they are opened, and has their pictures", () => {
+    const example = "assets/england-1066.nb-Ab12Cd34.galatsa";
+    const picture = "assets/england-1066.nb-Ef56Gh78.jpg";
+    const all = { ...bundle, ...bundleOf([asset(example), asset(picture)]) };
+    const files = precacheFiles(all, { leaveOut });
+    expect(files).not.toContain(example);
+    expect(files).toContain(picture);
+    expect(exampleFiles(all)).toEqual([example]);
   });
 
   it("leaves out a named module's chunk and what only it imports, not what others share", () => {

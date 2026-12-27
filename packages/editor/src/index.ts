@@ -142,6 +142,7 @@ export {
   type DocumentState,
 } from "./document.ts";
 export type { About, Credit } from "./about.ts";
+export type { Example, ExampleOutcome } from "./examples.ts";
 export type { FetchedData, KeptData, KeptDataState } from "./kept-data.ts";
 export { EditorApp, type AppPhase, type AppState, type EditorAppOptions } from "./app.ts";
 export { renderEditorUi } from "./ui/mount.ts";

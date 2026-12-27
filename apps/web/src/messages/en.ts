@@ -43,12 +43,15 @@ export default {
     "Galatsa will now make a presentation of 40 large image files in a library of its own, show each of them twice, and measure how much memory the program uses. It takes a few minutes. Leave the window open and use the machine as little as you can until it says it is done.",
   "desktop.measure.done":
     "Done. The most memory used was {peak}. The figures are saved in {path}.",
+  "example.england": "Example: England 1066",
+  "example.england.about":
+    "Three maps that tell who fought for England in 1066, step by step.",
   "about.publicDomain": "Free for everyone (public domain)",
   "about.noRestrictions": "No restrictions on use",
   "about.openfreemap":
     "Gives out the details from OpenStreetMap for maps of small areas. They are fetched only when you ask for them",
   "about.mapterhorn":
-    "Finer heights, fetched only when you ask for them. All who have measured them are there, with their terms",
+    "Finer heights, fetched only when you ask for them. The page lists all who have measured them, with their terms",
   "about.copernicus":
     "The heights from Mapterhorn where countries have none of their own. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30",
 };

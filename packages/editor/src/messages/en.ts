@@ -167,8 +167,9 @@ export default {
   "settings.maps.remove.detail":
     "The maps in your presentations stay as they are. The data is fetched again when a map needs it.",
   "settings.maps.network":
-    "Not all of it came, since the network did not answer. Galatsa goes on when it is back.",
-  "settings.maps.room": "Not all of it came, since the browser has no room for more.",
+    "Not all of it was fetched, since the network did not answer. Galatsa goes on when it works again.",
+  "settings.maps.room":
+    "Not all of it was fetched, since the browser has no room for more.",
   "settings.fetched": "Fetched from {name}",
   "settings.fetched.detail":
     "{size} MB fetched for maps are on this machine, so that they need not be downloaded again when you change the maps. The maps in your presentations stay as they are if you remove it.",
@@ -362,7 +363,7 @@ export default {
   "guide.canvas.shapes":
     "Shapes: choose a shape in the toolbar, and drag on the canvas to draw it.",
   "guide.canvas.images":
-    "Images: press “Insert from a file” in the toolbar, drag the file onto the canvas, or paste with {paste}.",
+    "Images: choose “{fromFile}” in the menu “{insert}”, drag the file onto the canvas, or paste with {paste}.",
   "guide.canvas.frames":
     "Frames hold content together. Choose Frame ({tool}) and drag around what it should hold. You can also right-click something you have selected and choose “Put a frame around”.",
   "guide.canvas.undo": "Undo with {undo}, and redo with {redo}.",
@@ -451,6 +452,74 @@ export default {
     "Draw by hand with “{pen}” ({penKey}), “{highlighter}” ({highlighterKey}) and “{eraser}” ({eraserKey}). They are behind one button in the toolbar. Choose the colour and width in the panel “{panel}” on the right. The eraser removes whole strokes.",
   "guide.drawing.pressure":
     "With a pen on a tablet the line gets wider as you press harder. A finger then moves the canvas instead of drawing.",
+  // Maps. {…} are buttons, choices and layers as the map's panel names them.
+  "guide.maps": "Maps",
+  "guide.maps.insert":
+    "Choose “{map}” in the menu “{insert}”. Type a country, a town, a sea or mountains, and press {enter}. The map comes in the middle of the canvas. To choose where it goes, first drag on the canvas where the map is to be, find the place, and press “{done}”.",
+  "guide.maps.view":
+    "To show something else on the map, select it and press “{changeView}” in the panel at the right. Search for a place, or drag the map to move it and scroll to zoom. Small places are not in the search: search for something near, and zoom in. Press “{done}” at the end. What you have put on the map goes along to its right place.",
+  "guide.maps.look":
+    "Under “{theme}” you choose between four looks. Under “{layers}” you turn forest, rivers, roads, borders and more on and off, and change their colours. “{relief}” and “{heights}” show the mountains.",
+  "guide.maps.colour":
+    "Click a country on the map, and choose a colour in the panel. Hold {shift} to choose more countries. Tick “{byCountry}” under “{layers}” to give all of the countries colours.",
+  "guide.maps.disputed":
+    "Some borders are disputed. The map follows those the UN recognizes, until you choose something else under “{borders}”. The choice is there when the map shows a disputed territory. Click the territory to see who holds it and who claims it, and to change only that one.",
+  "guide.maps.names":
+    "Click a name on the map to move it, write it in another way or hide it. Under “{names}” you choose what is to have names, how many towns are shown, and the language.",
+  "guide.mapPlaces": "Places and territories on the map",
+  "guide.mapPlaces.place":
+    "Press “{addPlace}” in the map’s panel. Look up a town, and it is put where it is. Or click the map where the place is, type its name, and click outside when you are done.",
+  "guide.mapPlaces.symbol":
+    "A new place gets a dot. In the list beside the search you choose another symbol, such as a battle, a fortress or a harbour. With “{file}” at the end of the list you use an image of your own. You can change the symbol afterwards too, in the properties panel.",
+  "guide.mapPlaces.size":
+    "Select the place and drag the handle by the symbol to make it larger. Symbols and names also become larger on the screen when the camera flies closer. If you do not want that, select the place and tick “{holds}” in the properties panel in advanced mode.",
+  "guide.mapPlaces.territory":
+    "Click a country on the map, and hold {shift} and click others if you like. Press “{makeArea}”. You get one territory on top of the map, with no borders inside. Select it to give it a colour or to use “{writeName}”. To make it of provinces, turn on “{provinces}” under “{layers}” in advanced mode first.",
+  "guide.mapPlaces.draw":
+    "With “{drawArea}” you draw one yourself. Click for each corner, and click the first point when you are done.",
+  "guide.mapPlaces.follow":
+    "Put two points on the same border, coast or river, and what you draw follows the line between them. This goes for the lines that are shown on the map, and for the larger roads on a map with details. {tab} gives another way or a straight line. Hold {mod} to put a point anywhere. Untick “{follow}” over the canvas if you only want straight lines.",
+  "guide.campaign": "A campaign on the map, step by step",
+  "guide.campaign.map":
+    "Insert the map, with room for all that is to happen. Turn off roads, towns and today’s borders if they are in the way.",
+  "guide.campaign.battles":
+    "Insert the places with “{addPlace}”, with the symbol “{battle}” where there was a battle. Press {enter} after the name to write the date on the line below.",
+  "guide.campaign.arrows":
+    "Draw the movements with the “{sweep}” ({tool}): drag from one place to another. The arrow is fastened to the places, and goes along when you move them. Drag the handle in the middle of the arrow to bend it. Where the arrow lies over the symbol, click the name to select the place.",
+  "guide.campaign.front":
+    "Draw a front with the “{front}” ({tool}) in advanced mode. Click where it went, along a border or a river for example, and press {enter} at the end.",
+  "guide.campaign.area":
+    "Show who held what with territories: “{makeArea}” or “{drawArea}”.",
+  "guide.campaign.slide":
+    "Select the map, and press “{addToPath}” in the toolbar over it. The map is now a slide in the path.",
+  "guide.campaign.steps":
+    "Click what is to come first, hold {shift}, and click the rest in order. Press “{oneAtATime}” in the toolbar over what you have selected. When you present, one thing appears for each press of “next”. Their order is under the slide in the path panel, where you can drag them up and down.",
+  "guide.campaign.closer":
+    "To take the camera closer to a place on the map, zoom in there and press “{fromView}” at the bottom of the path panel.",
+  "guide.mapData": "Map files, details and sources",
+  "guide.mapData.files":
+    "Old borders do not come with Galatsa, but you can get them in a map file. Drag the file onto the map, or choose “{fromFile}” in the menu “{insert}”. Choose the year and what is to come, and press “{insertButton}”. The borders become territories, which you can give other colours and use “{oneAtATime}” on.",
+  "guide.mapData.where":
+    "{cliopatria} has states and empires from 3400 BCE to 2024 in one file. {basemaps} has a file for each of many years, such as “world_1914.geojson”. Click the file on the web page, and press the button “Download raw file”. You need not unpack a zip file. Old borders are uncertain, so compare them with other sources.",
+  "guide.mapData.terms":
+    "Read the terms where you get the file. Write who made it in the field “{credit}” when you insert it, and it stands on the map. Cliopatria requires it. For historical-basemaps it is unclear what the terms mean for maps you show to others.",
+  "guide.mapData.tracks":
+    "You can also insert a trip from a sports watch (GPX), places and lines from Google Earth (KML or KMZ), and a Shapefile in a zip file. If Galatsa says that the places are not given in degrees, the file is often in UTM. It must then be saved again in a map program, with longitudes and latitudes (WGS 84).",
+  "guide.mapData.details":
+    "When the map shows a town, a valley or another place less than about 290 km across, you can press “{details}” in the map’s panel. Tick what you want: roads, water, forest, built-up land and place names from OpenStreetMap, and finer heights, so that the mountains are sharp. Press “{start}”.",
+  "guide.mapData.heights":
+    "When the map shows more than that, the button is called “{fetch}”. You need it when the map shows less than about 400 km, since the mountains are blurred then.",
+  "guide.mapData.fetched":
+    "Nothing is fetched before you press “{start}”. The details come from the service OpenFreeMap, and the heights from Mapterhorn. They get to see what part of the world the map shows, and the network address of your machine. Afterwards all of it is part of the map, so those who see the presentation need no network. When the map shows another part of the world, open “{again}” in the panel and get them again.",
+  "guide.mapData.notes":
+    "Turn on “{scale}” and “{credit}” under “{layers}” to have them in a corner of the map. If you have fetched details or finer heights, their source comes on the map by itself. Leave it there when others see the map: the licence of OpenStreetMap asks for it.",
+  "guide.mapData.data":
+    "Borders, towns and roads are from {naturalEarth}, as they were in the spring of 2022. The data is free for everyone to use. The other sources are in “{about}” under {settings}.",
+  "guide.mapData.offline":
+    "Maps you have made never need a network. You can make maps without one too. If you use Galatsa in the browser, the finest map data is fetched the first time a map needs it. To have all of it ready beforehand, choose “{keep}” under {settings}.",
+  // An example, under the part of the guide it belongs to: a picture, this and a button.
+  "guide.example":
+    "{title}. {about} The example opens as a presentation of its own. The one you have open now stays in My presentations.",
   "guide.text": "Text, fonts and colours",
   "guide.text.styles":
     "Text styles: select a text and press “{editStyle}” in the properties panel. This opens “{panel}”. Change a style there, and every text that uses it changes.",
@@ -485,7 +554,7 @@ export default {
     "In advanced mode, “{textSizes}” under “{more}” in the path panel shows whether titles and other texts have different sizes in different slides. “{equalize}” makes them equal.",
   "guide.media": "Video and sound",
   "guide.media.insert":
-    "Insert a video or a sound file the way you insert an image: with “{insertFile}”, by dragging the file onto the canvas, or by pasting it.",
+    "Insert a video or a sound file the way you insert an image: with “{fromFile}” in the menu “{insert}”, by dragging the file onto the canvas, or by pasting it.",
   "guide.media.formats":
     "MP4 video with H.264 plays almost everywhere. If this machine cannot play the file, Galatsa tells you.",
   "guide.media.play":
@@ -602,6 +671,12 @@ export default {
   "export.zipTooLarge":
     "The files are too large together for a ZIP file (4 GB at most). Export fewer or smaller pictures.",
   "search.exporter": "Export",
+  // Finished presentations that come with the program (docs/adr/0091).
+  "examples.heading": "Examples",
+  "examples.open": "Open the example",
+  "examples.openNamed": "Open “{name}”",
+  "examples.absent":
+    "The example could not be fetched. The first time it is opened in the browser, you must be online.",
   "library.open": "My presentations",
   "library.heading": "My presentations",
   "library.new": "New presentation",

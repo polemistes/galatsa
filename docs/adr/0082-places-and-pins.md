@@ -133,7 +133,7 @@ The goal was less than 100 ms for the 300, beside making the map's data. Most of
 3. "Fasten to the map" fastens it where it stands, not where it once was.
 4. An element keeps its size when the map shows more or less of the world. Lines, free shapes and strokes grow and shrink with it, since each of their points has its place.
 5. A frame on the map that can be seen is one thing. One that cannot is as a group.
-6. A town that is looked up and lies outside what the map shows is not added; the panel says so. The map is not moved by itself.
+6. A town that is looked up and lies outside what the map shows is not added; the panel says so. The map is not moved by itself. Those that are on the map come first in the list: "York" is the one in England on a map of England.
 7. A place whose name is left empty stays, as a symbol.
 8. Enter in a name begins a new line, as in every text; Escape or a click beside it is the end. Empty lines at the end do not move the name.
 9. With the place tool, a click outside a map makes a place there too: on an image of an old map, say.

@@ -43,12 +43,15 @@ export default {
     "Galatsa lager nå en presentasjon med 40 store bildefiler i et eget bibliotek, viser hver av dem to ganger, og måler hvor mye minne programmet bruker. Det tar noen minutter. La vinduet være åpent og bruk maskina minst mulig til det står at det er ferdig.",
   "desktop.measure.done":
     "Ferdig. Mest minne brukt var {peak}. Tallene er lagret i {path}.",
+  "example.england": "Eksempel: England 1066",
+  "example.england.about":
+    "Tre kart som forteller hvem som kjempet om England i 1066, steg for steg.",
   "about.publicDomain": "Fritt for alle (public domain)",
   "about.noRestrictions": "Ingen begrensninger på bruken",
   "about.openfreemap":
     "Gir ut detaljene fra OpenStreetMap til kart over små områder. De hentes bare når du ber om det",
   "about.mapterhorn":
-    "Finere høyder, som bare hentes når du ber om det. Der står alle som har målt dem, og vilkårene deres",
+    "Finere høyder, som bare hentes når du ber om det. Siden viser hvem som har målt dem, og vilkårene deres",
   "about.copernicus":
     "Høydene fra Mapterhorn der landene ikke har egne. De som driver Copernicus-programmet, har ikke noe ansvar for bruken av dem",
 };

@@ -17,6 +17,7 @@
   import { tick } from "svelte";
   import type { EditorApp } from "../app.ts";
   import type { Editor } from "../editor.ts";
+  import type { Example } from "../examples.ts";
   import {
     END_PANEL_WIDTH_SETTING,
     FOLDED_PANELS_SETTING,
@@ -250,6 +251,12 @@
       !(noticeShown?.current ?? false) &&
       (canvasEmpty?.current ?? false),
   );
+
+  /** Opens an example from the guide; what was open is found on the start page. */
+  async function openExample(editor: Editor, example: Example): Promise<void> {
+    if ((await app.openExample(example)) === "absent")
+      editor.services.notices.show("editor:examples.absent");
+  }
 
   // F1 is the guide's wherever the keyboard is in the editor: on the canvas
   // (where the keyboard map runs the command too), in a panel, in a text being
@@ -579,6 +586,8 @@
     {@const editor = shellEditor}
     <GuideDialog
       {editor}
+      examples={app.examples}
+      onexample={(example) => void openExample(editor, example)}
       onclose={(opener) => {
         editor.services.panels.close(GUIDE);
         // Back to where the keyboard was: the text being edited, or what had

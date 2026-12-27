@@ -263,7 +263,9 @@
   .library.floats {
     position: absolute;
     z-index: 1;
-    top: calc(100% + 4px);
+    /* Upwards where the panel stands at the bottom (the editor's FloatingPanels.svelte). */
+    top: var(--galatsa-drop-top, calc(100% + 4px));
+    bottom: var(--galatsa-drop-bottom, auto);
     right: 0;
     box-sizing: border-box;
     width: max(100%, 19rem);
