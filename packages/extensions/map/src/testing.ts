@@ -21,6 +21,9 @@ import { forgetLines } from "./lines-on-map.ts";
 import { TEST_AREAS, TEST_LINES, TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
+export { MapFile } from "./files/file.ts";
+export { fileChooserOf, type FileChooser } from "./files/choice.ts";
+export { openWith as openFilesWith } from "./files/client.ts";
 export { chooserOf, pageKit, PlaceSearch, showsTerrain };
 export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
 export { following } from "./following.ts";

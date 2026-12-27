@@ -35,6 +35,7 @@ import {
   type FieldDefinition,
   type FitCause,
   type FittedSize,
+  type NewTypedElement,
   type TextStyle,
 } from "@galatsa/extension-api/editing";
 import { canTarget, isOpenContainer } from "@galatsa/extension-basics";
@@ -158,20 +159,41 @@ interface NewPlace {
   readonly side?: Side;
   /** Instead of what suits the map under it. */
   readonly look?: Partial<NewLook>;
+  /** `look` says all of it: the map is not asked. */
+  readonly isWhole?: boolean;
+  readonly ext?: ElementData;
 }
 
-function makePlace(ctx: CommandContext, place: NewPlace): ElementId {
+/** New places on the map of a frame, each a dot with a name, for `insertElements`: what they look as is found once. */
+export function placesOn(
+  ctx: CommandContext,
+  map: MapInFrame,
+): (at: Point, name: string, ext: ElementData) => NewTypedElement {
+  const look = lookOn(ctx, map);
+  return (at, name, ext) =>
+    newPlace(ctx, { at, parent: map.frame, name, look, isWhole: true, ext });
+}
+
+const makePlace = (ctx: CommandContext, place: NewPlace): ElementId =>
+  insertElement(ctx, newPlace(ctx, place));
+
+/** A new place, for `insertElement`; an image it has as its symbol is described in the document. */
+function newPlace(ctx: CommandContext, place: NewPlace): NewTypedElement {
   const { at, parent, name, choice = { symbol: DEFAULT_SYMBOL }, side = "e" } = place;
-  const look = { ...lookOn(ctx, mapUnder(ctx, parent)), ...place.look };
+  const look =
+    place.isWhole === true
+      ? (place.look as NewLook)
+      : { ...lookOn(ctx, mapUnder(ctx, parent)), ...place.look };
   const { w, h } = boxFor(look.symbol ** 2, choice);
   if ("image" in choice) addAsset(ctx.doc, choice.image.asset, choice.image.info);
   const body = readStyle(documentSettings(ctx), "body").fontSize;
-  return insertElement(ctx, {
+  return {
     type: PLACE_TYPE,
     parent,
     x: at.x - w / 2,
     y: at.y - h / 2,
     size: { w, h },
+    ...(place.ext === undefined ? {} : { ext: place.ext }),
     data: {
       ...look.data,
       ...("image" in choice
@@ -183,7 +205,7 @@ function makePlace(ctx: CommandContext, place: NewPlace): ElementId {
       style: "body",
       scale: look.name / body,
     } as ElementData,
-  });
+  };
 }
 
 /** What a command is told of the symbol a place is to have. */
