@@ -408,8 +408,13 @@ describe("the names as they are drawn", () => {
       ),
     ))!;
     /** The colour of the line round each name; undefined where there is none. */
-    const outlines = (data: Record<string, unknown>, layers: object = {}) => {
-      const ctx = createRecordingDrawContext({ decoded: { [ASSET]: cut } });
+    const outlines = (
+      data: Record<string, unknown>,
+      layers: object = {},
+      view = TEST_VIEW,
+      from = cut,
+    ) => {
+      const ctx = createRecordingDrawContext({ decoded: { [ASSET]: from } });
       const found: Record<string, string | undefined> = {};
       let text = "";
       const { layoutText } = ctx;
@@ -420,11 +425,7 @@ describe("the names as they are drawn", () => {
       ctx.drawText = (_layout, _x, _y, options) => {
         found[text] = options?.outline?.color;
       };
-      drawMap(
-        model(TEST_VIEW, { language: "en", ...data, layers: map(layers) }),
-        ctx,
-        BOX,
-      );
+      drawMap(model(view, { language: "en", ...data, layers: map(layers) }), ctx, BOX);
       return found;
     };
     const { land } = THEMES.atlas.layers;
@@ -432,9 +433,10 @@ describe("the names as they are drawn", () => {
     const plain = Object.entries(outlines({}, small));
     const on = plain.filter(([, colour]) => colour === land.fill);
     expect(on.map(([text]) => text).sort()).toEqual(["Acity", "Aland", "Bcity", "Bland"]);
-    // Nothing but water under the rest: nothing to part it from.
-    const none = plain.filter(([, colour]) => colour === undefined);
-    expect(none.map(([text]) => text).join(" ")).toBe("The southern sea");
+    // Nothing but water under it: nothing to part it from. A town's name may be over a coast.
+    const seas = outlines({}, {}, EUROPE, await cutOf(EUROPE));
+    expect(seas).toHaveProperty("North Atlantic Ocean", undefined);
+    expect(Object.values(seas)).toContain(THEMES.atlas.layers.sea.fill);
     const areas = map({ "c:AAA": { fill: "#f0d0d0" }, "c:BBB": { fill: "#301010" } });
     const coloured = outlines({ areas }, small);
     expect(coloured["Aland"]).toBe("#f0d0d0");
