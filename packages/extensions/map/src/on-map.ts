@@ -158,6 +158,25 @@ export function liesOn(state: ElementsThen, frame: ElementId): ElementId[] {
   return out;
 }
 
+/**
+ * What an element is on the map it lies on: itself, and what is in a group, or in a
+ * frame that draws nothing. Not what lies on a map of its own.
+ */
+export function liesIn(state: ElementsThen, id: ElementId): ElementId[] {
+  const { resolver: r } = state;
+  if (r.get(id) === undefined || r.isGone(id)) return [];
+  const own = mapFrameOf(state, id);
+  if (r.get(id)!.type !== GROUP_TYPE && own === null) return [];
+  const frame = own ?? mapFrameAround(state, id);
+  const inside = r.isContainer(id) ? r.descendants(id) : [];
+  return [id, ...inside].filter(
+    (one) =>
+      frame !== null &&
+      r.get(one)?.size !== undefined &&
+      mapFrameOf(state, one) === frame,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Where an element is
 // ---------------------------------------------------------------------------
@@ -216,6 +235,21 @@ const middleOf = (rect: Rect): Point => ({
 });
 const apart = (a: Point, b: Point): number =>
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/** Some elements as they lie in the space of `frame`, each frame before what is in it. */
+export function itemsOn(
+  env: Env,
+  state: ElementsThen,
+  ids: readonly ElementId[],
+  frame: ElementId,
+): Map<ElementId, OnMap> {
+  const items = new Map<ElementId, OnMap>();
+  for (const id of ids) {
+    const item = onMap(env, state, id, frame);
+    if (item !== null) items.set(id, item);
+  }
+  return items;
+}
 
 /** An end that follows what it is fastened to, so its pin does not say where it is. */
 export type Fastened = readonly [first: ElementId | null, last: ElementId | null];
@@ -397,20 +431,14 @@ export interface Followed {
  * stays where it is in its container. `fitting` gets what the pins fit.
  */
 export function followPins(
-  env: Env,
   state: ElementsThen,
   { frame, box }: Pick<MapInFrame, "frame" | "box">,
   plane: MapPlane,
-  ids: readonly ElementId[],
+  items: ReadonlyMap<ElementId, OnMap>,
   pinOf: (item: OnMap) => Pin | null,
   fitting?: Set<ElementId>,
 ): Map<ElementId, Followed> {
   const { resolver: r } = state;
-  const items = new Map<ElementId, OnMap>();
-  for (const id of ids) {
-    const item = onMap(env, state, id, frame);
-    if (item !== null) items.set(id, item);
-  }
   /** Where what has a pin belongs. */
   const puts = new Map<ElementId, Put>();
   const none: Point = { x: 0, y: 0 };

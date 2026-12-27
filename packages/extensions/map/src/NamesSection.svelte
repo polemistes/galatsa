@@ -130,6 +130,17 @@
             focusCanvas();
           }}>{t(mapLabel("names.hide"))}</button
         >
+        {#if now.towns.length > 0}
+          <button
+            type="button"
+            class="button"
+            data-command={MAP_COMMANDS.ownPlaces}
+            onclick={() => {
+              actions.ownPlaces(id, now.towns);
+              focusCanvas();
+            }}>{t(mapLabel("place.own"))}</button
+          >
+        {/if}
         {#if isChanged}
           <button
             type="button"

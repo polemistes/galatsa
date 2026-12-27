@@ -122,10 +122,10 @@ export function withParts(
   ].slice(0, FOUND_PLACES);
 }
 
-export interface SearchState {
+export interface SearchState<Place = Found> {
   /** What is written in the field. */
   readonly text: string;
-  readonly places: readonly Found[];
+  readonly places: readonly Place[];
   /** The place the arrow keys have come to. */
   readonly active: number;
   /** The list is shown: something was written since a place was chosen. */
@@ -136,7 +136,8 @@ export interface SearchState {
   readonly hasFailed: boolean;
 }
 
-const NOTHING: SearchState = {
+/** Nothing is written. */
+export const EMPTY_SEARCH: SearchState<never> = {
   text: "",
   places: [],
   active: 0,
@@ -150,7 +151,7 @@ export class PlaceSearch {
   readonly #doc: Y.Doc;
   readonly #t: (key: Label) => string;
   readonly #changed: () => void;
-  #state = NOTHING;
+  #state: SearchState = EMPTY_SEARCH;
   /** The answer to what is written now. */
   #answer: Promise<void> = Promise.resolve();
   #asked = 0;
@@ -174,7 +175,7 @@ export class PlaceSearch {
   write(text: string): void {
     const asked = ++this.#asked;
     if (text.trim() === "") {
-      this.#set({ ...NOTHING, text });
+      this.#set({ ...EMPTY_SEARCH, text });
       return;
     }
     // The list stays as it was until the answer comes: it would flicker.
@@ -205,7 +206,7 @@ export class PlaceSearch {
    */
   async choose(place: Found): Promise<void> {
     this.#asked++;
-    this.#set({ ...NOTHING, text: place.name });
+    this.#set({ ...EMPTY_SEARCH, text: place.name });
     try {
       const chooser = chooserOf(this.#doc);
       if ("quick" in place) await chooser?.chooseQuick(place.quick, place.name);
@@ -217,7 +218,7 @@ export class PlaceSearch {
 
   async chooseQuick(key: QuickKey, name: string): Promise<void> {
     this.#asked++;
-    this.#set(NOTHING);
+    this.#set(EMPTY_SEARCH);
     try {
       await chooserOf(this.#doc)?.chooseQuick(key, name);
     } catch {
@@ -257,15 +258,17 @@ export class PlaceSearch {
   /** Another map's view is chosen: nothing is written yet. */
   clear(): void {
     this.#asked++;
-    this.#set(NOTHING);
+    this.#set(EMPTY_SEARCH);
   }
 }
 
 /** What a place is, in words: "town in Georgia". */
 export function placeText(
   t: (key: Label, values?: MessageValues) => string,
-  place: Found,
+  place: Found | { readonly at: unknown },
 ): string {
+  // Coordinates say it themselves.
+  if ("at" in place) return "";
   if ("quick" in place) return t(mapLabel("kind.part"));
   const { kind, in: where } = place;
   const what = t(mapLabel(`kind.${kind}`));

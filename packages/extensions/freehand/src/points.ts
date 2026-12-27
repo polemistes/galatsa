@@ -14,9 +14,7 @@ export const strokePoints: ElementPoints<StrokeModel> = {
     if (!isPoints(data["points"])) return null;
     const run = [];
     for (let i = 0; i < points.length; i += POINT_VALUES)
-      run.push(
-        outOfBox(place, { x: points[i]! * place.w, y: points[i + 1]! * place.h }),
-      );
+      run.push(outOfBox(place, { x: points[i]! * place.w, y: points[i + 1]! * place.h }));
     return { form: "runs", runs: [run] };
   },
   moveTo({ points }, place, runs) {

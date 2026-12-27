@@ -26,7 +26,9 @@ export function shapePoints(table: KindTable): ElementPoints<ShapeModel> {
       const ends = kind && endsOf(kind);
       const [first, last] = fastenings(params);
       const fastenedTo =
-        ends === undefined ? {} : { fastenedTo: [first?.el ?? null, last?.el ?? null] as const };
+        ends === undefined
+          ? {}
+          : { fastenedTo: [first?.el ?? null, last?.el ?? null] as const };
       if (nodesParam(kind) !== undefined) {
         if (!nodesEditable(data, kind)) return null;
         const nodes = nodesToLocal(params[NODES_KEY] as PathNodes, place.w, place.h);

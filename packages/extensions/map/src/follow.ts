@@ -26,6 +26,7 @@ import {
   updateElementData,
   type AfterCommand,
   type CommandContext,
+  type ElementPreview,
   type ElementsThen,
 } from "@galatsa/extension-api/editing";
 import * as Y from "yjs";
@@ -36,6 +37,7 @@ import {
   elementsNow,
   followPins,
   heldBy,
+  itemsOn,
   liesOn,
   mapFrameAround,
   mapFrameOf,
@@ -410,8 +412,8 @@ export const keepPinned: AfterCommand = {
         fresh.set(item.id, made);
         return made;
       };
-      const ids = toLookAt(ctx, now, looked, touched);
-      const to = followPins(ctx, now, map, plane, ids, pinOf, done);
+      const items = itemsOn(ctx, now, toLookAt(ctx, now, looked, touched), frame);
+      const to = followPins(now, map, plane, items, pinOf, done);
       if (to.size === 0 && fresh.size === 0) continue;
       edit(ctx.doc, () => {
         for (const [id, pin] of fresh) writePinOf(ctx, id, pin);
@@ -492,10 +494,55 @@ function settle(ctx: CommandContext, pins: ReadonlyMap<ElementId, Pin | null>): 
   for (const [frame, ids] of frames) {
     const map = mapIn(now, frame)!;
     const plane = planeOf(map)!;
-    const to = followPins(ctx, now, map, plane, ids, ({ id }) => pins.get(id) ?? null);
+    const items = itemsOn(ctx, now, ids, frame);
+    const to = followPins(now, map, plane, items, ({ id }) => pins.get(id) ?? null);
     if (to.size > 0)
       edit(ctx.doc, () => {
         for (const [id, place] of to) write(ctx, id, place);
       });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// While it is chosen what a map shows
+// ---------------------------------------------------------------------------
+
+/** What lies on a map, to be drawn where it goes while the map is made to show something else. */
+export class Riders {
+  readonly #map: MapInFrame | null;
+  readonly #state: ElementsThen;
+  readonly #items: ReadonlyMap<ElementId, OnMap>;
+  readonly #pins = new Map<ElementId, Pin>();
+
+  constructor(env: Pick<CommandContext, "doc" | "extensions">, map: ElementId) {
+    const state = elementsNow(env);
+    const frame = state.resolver.parentOf(map);
+    const found = frame === null ? null : mapIn(state, frame);
+    this.#state = state;
+    this.#map = found?.id === map ? found : null;
+    const plane = this.#map === null ? null : planeOf(this.#map);
+    this.#items =
+      this.#map === null || plane === null
+        ? new Map()
+        : itemsOn(env, state, liesOn(state, this.#map.frame), this.#map.frame);
+    for (const [id, item] of this.#items) {
+      const pin = pinOn(state, id) ?? pinned(state, item, this.#map!, plane!, null);
+      this.#pins.set(id, pin);
+    }
+  }
+
+  /** Where each is drawn when the map shows `view`. */
+  under(view: MapView): { [id: ElementId]: ElementPreview } {
+    const out: { [id: ElementId]: ElementPreview } = {};
+    if (this.#map === null || this.#items.size === 0) return out;
+    const plane = planeOf({ view, box: this.#map.box });
+    if (plane === null) return out;
+    const pins = this.#pins;
+    const to = followPins(this.#state, this.#map, plane, this.#items, ({ id }) =>
+      pins.get(id)!,
+    );
+    for (const [id, { data, ...place }] of to)
+      out[id] = data === null ? { x: place.x, y: place.y } : { ...place, data };
+    return out;
   }
 }

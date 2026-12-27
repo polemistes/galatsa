@@ -711,6 +711,9 @@ importers:
       '@galatsa/extension-select':
         specifier: workspace:*
         version: link:../select
+      '@galatsa/extension-text':
+        specifier: workspace:*
+        version: link:../text
       '@galatsa/i18n':
         specifier: workspace:*
         version: link:../../i18n

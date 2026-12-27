@@ -71,6 +71,12 @@ export interface TextEditTarget {
    * anywhere in the box is a press in the text, and does not end the editing.
    */
   readonly fill?: boolean;
+  /**
+   * Since 2.8. The element is something without this text too (a place on a map
+   * is a symbol, docs/adr/0082): it stays when the text is left empty, where a
+   * text box is removed.
+   */
+  readonly optional?: boolean;
 }
 
 /**

@@ -44,6 +44,9 @@ export const ICONS: { readonly [name: string]: string } = {
   // A map with a drop of colour (docs/adr/0078).
   "map-colour":
     "M12 18l-3-1.500-6 3V4.500l6-3 6 3 6-3V10M9 1.500v15M15 4.500V9M18 12.500c2 2.300 3 3.800 3 5.200a3 3 0 0 1-6 0c0-1.400 1-2.900 3-5.200Z",
+  // A pin (docs/adr/0082).
+  "map-place":
+    "M12 21.500s6.500-5.700 6.500-11.500a6.500 6.500 0 0 0-13 0c0 5.800 6.500 11.500 6.500 11.500ZM12 7.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z",
   "map-view":
     "M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M12 17.5s4-4 4-7a4 4 0 0 0-8 0c0 3 4 7 4 7ZM12 10v.5",
   image:

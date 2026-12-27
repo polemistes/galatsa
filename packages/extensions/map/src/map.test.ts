@@ -20,6 +20,7 @@ import {
 import { EditorHost, type CommandEnvironment } from "@galatsa/extension-api/editing";
 import { createTestServices } from "@galatsa/extension-api/testing";
 import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
+import { textExtension } from "@galatsa/extension-text";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import {
@@ -52,7 +53,7 @@ function setup(doc = new Y.Doc(), init = true) {
   const undo = createUndoManager(doc);
   const i18n = createI18n({ dev: false, locale: "en", storage: memoryLocaleStorage() });
   const host = new EditorHost({ i18n });
-  const problems = host.load([mapExtension]);
+  const problems = host.load([textExtension, mapExtension]);
   const services = createTestServices(doc, { locale: "nb" });
   const env = (): CommandEnvironment => ({ doc, undo, services });
   const run = (args: unknown) =>

@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import type { Json } from "@galatsa/core";
-  import { MAP_COMMANDS, AREAS_TOOL } from "./commands.ts";
+  import { AREAS_TOOL, MAP_COMMANDS, PLACE_TOOL } from "./commands.ts";
   import {
     layerFields,
     layerRows,
@@ -231,6 +231,12 @@
             actions.pickAreas(state.ids);
             focusCanvas();
           }}>{t(mapLabel("areas.tool"))}</button
+        >
+        <button
+          type="button"
+          data-tool={PLACE_TOOL}
+          title={t(mapLabel("place.tool.description"))}
+          onclick={() => actions.addPlaces()}>{t(mapLabel("place.add"))}</button
         >
       </div>
     {/if}
