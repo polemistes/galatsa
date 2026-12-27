@@ -39,6 +39,9 @@ import {
   type ImageSource,
 } from "@galatsa/renderer";
 import { frameStats, type FrameStats } from "@galatsa/bench";
+// The program's own fonts, as main.ts has them: without them names are drawn in
+// whatever the system has, which is Noto Sans on some machines and not on others.
+import "@galatsa/renderer/fonts.css";
 
 const near = (longitude: number, latitude: number, kilometres: number): MapView => ({
   ...WORLD_VIEW,
@@ -239,13 +242,14 @@ const WARM_UP = 5;
 
 /**
  * Draws again until all of it is there: a version of a picture is decoded when it
- * is drawn, and data that took too long is asked for again when it is drawn.
+ * is drawn, data that took too long is asked for again when it is drawn, and a
+ * font is loaded when something is first written with it.
  */
 async function settled(): Promise<void> {
   do {
     await new Promise((next) => setTimeout(next, 50));
     renderer.render();
-  } while (renderer.stats.imagesIncomplete);
+  } while (renderer.stats.imagesIncomplete || document.fonts.status === "loading");
 }
 const ready = Promise.all([first, reduced, heights]).then(settled);
 window.galatsaMap = {

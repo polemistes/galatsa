@@ -4,7 +4,7 @@
 # (tests/e2e/README.md lists them). Playwright's WebKit needs the libraries
 # of the Ubuntu release it was built for, which GitHub's Ubuntu runners have.
 #
-# Two jobs:
+# Two jobs, each in parts on machines of their own:
 # - "editor" must pass: the main flow (main-flow.spec.ts: text, shape and
 #   image, a path of three slides, saved, opened and presented) and the
 #   editor's tests that have been seen to pass in all three browsers; and
@@ -54,10 +54,15 @@ concurrency:
 
 jobs:
   editor:
-    name: editor (Chromium, Firefox, WebKit)
+    name: editor (Chromium, Firefox, WebKit) ${{ matrix.part }}/2
     if: ${{ !inputs.measure && !inputs.html }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # In parts, on a machine each: together the tests take three quarters of an hour.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       # The same pinned actions as check.yml.
       - name: Check out the repository
@@ -98,20 +103,26 @@ jobs:
           /path-editing.spec.ts /routes.spec.ts /presentation.spec.ts /frame-styles.spec.ts
           /text-edit-more.spec.ts /guide.spec.ts /text-engines.spec.ts /standalone-player.spec.ts /export.spec.ts /library.spec.ts /export-images.spec.ts /export-html.spec.ts /export-pdf.spec.ts /file-size.spec.ts
           /map-insert.spec.ts /map-style.spec.ts /map-terrain.spec.ts /map-names.spec.ts /map-visual.spec.ts
-          /image-transparency.spec.ts
+          /image-transparency.spec.ts /late-fonts.spec.ts
           --project=chromium --project=editor-firefox --project=editor-webkit
+          --shard=${{ matrix.part }}/2
 
       # The production build without a network, its manifest and a new
       # version (docs/adr/0027); it builds the web app itself.
       - name: Run the tests of the web edition without a network
+        if: matrix.part == 1
         run: pnpm --filter @galatsa/e2e exec playwright test offline.spec.ts --project=chromium --project=editor-firefox
 
   all:
-    name: all editor tests (Chromium, Firefox, WebKit; for information)
+    name: all editor tests (Chromium, Firefox, WebKit; for information) ${{ matrix.part }}/3
     if: ${{ !inputs.measure && !inputs.html }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,13 +163,13 @@ jobs:
       # The editor's projects, without the web edition without a network
       # (the "editor" job runs it) and without comparing stored pictures.
       - name: Run every editor test
-        run: pnpm --filter @galatsa/e2e exec playwright test --project=chromium --project=editor-firefox --project=storage-firefox --project=editor-webkit --ignore-snapshots --grep-invert "the web edition without a network"
+        run: pnpm --filter @galatsa/e2e exec playwright test --project=chromium --project=editor-firefox --project=storage-firefox --project=editor-webkit --ignore-snapshots --grep-invert "the web edition without a network" --shard=${{ matrix.part }}/3
 
       - name: Keep the traces of failed tests
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces
+          name: e2e-traces-${{ matrix.part }}
           path: tests/e2e/test-results/
           retention-days: 7
 
