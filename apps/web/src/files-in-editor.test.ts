@@ -319,6 +319,8 @@ describe("a map file without a map for it", () => {
     await editor.importFiles([fileOf()], { x: 400, y: 300 });
     const chooser = await asked(editor);
     expect(chooser.state).toMatchObject({ target: null, isBeside: true });
+    // Another file, or another year, may be there to be seen.
+    expect(chooser.state.targets).toHaveLength(1);
     chooser.setTarget(frame);
     await vi.waitFor(() => expect(chooser.state.seen).not.toBeNull());
     expect(chooser.state).toMatchObject({ target: frame, isBeside: true });
@@ -327,6 +329,36 @@ describe("a map file without a map for it", () => {
     await inserted(editor);
     expect(alive(editor, null)).toEqual([frame]);
     check(editor, frame);
+  });
+
+  it("goes on the map again when a year is chosen that it shows something of", async () => {
+    const editor = open();
+    const { frame } = insert(editor);
+    const old = feature("Point", [-70, -30], { name: "Old", from: -900, to: -800 });
+    await editor.importFiles([fileOf([...FEATURES, old])], { x: 400, y: 300 });
+    const chooser = await asked(editor);
+    for (const [year, target] of [
+      [-850, null],
+      [1914, frame],
+      [-850, null],
+      [1950, frame],
+    ] as const) {
+      chooser.setYear(year);
+      await vi.waitFor(() =>
+        expect([chooser.state.target, chooser.state.isBeside]).toEqual([
+          target,
+          target === null,
+        ]),
+      );
+    }
+    // The map is deleted meanwhile: the user is asked about a new one, and nothing is lost.
+    run(editor, "galatsa.basics/delete", { ids: [frame] });
+    expect(chooser.insert()).toBe(false);
+    await vi.waitFor(() => expect(chooser.state).toMatchObject({ target: null, targets: [] })); // prettier-ignore
+    await vi.waitFor(() => expect(chooser.canInsert).toBe(true));
+    expect(chooser.insert()).toBe(true);
+    await inserted(editor);
+    expect(alive(editor, null)).toHaveLength(1);
   });
 
   it("goes on the map that is selected, where it was picked from a menu", async () => {

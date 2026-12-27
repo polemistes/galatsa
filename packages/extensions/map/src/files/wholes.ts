@@ -104,7 +104,8 @@ export function wholesIn(things: readonly Pick<Thing, "polygons">[]): Set<number
       for (const piece of part.pieces) {
         if (piece.size <= least) continue;
         if (!piece.inside.every((at) => large.some((one) => holds(one, at)))) continue;
-        const key = `${piece.size.toPrecision(6)} ${piece.inside[1]![1].toFixed(5)}`;
+        const [x, y] = piece.inside[1]!;
+        const key = [piece.size.toPrecision(6), x.toFixed(5), y.toFixed(5)].join(" ");
         if (found.has(key)) continue;
         found.add(key);
         covered += piece.size;

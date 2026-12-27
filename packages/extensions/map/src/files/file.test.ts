@@ -211,15 +211,18 @@ describe("what comes of a choice", () => {
     const file = open([
       area({ name: "England" }, -5, 50, 2, 55),
       area({ name: "(Empire)" }, -5, 50, 2, 59),
-      area({ name: "Scotland" }, -5, 55, 2, 59),
+      area({ name: "Scotland" }, -5, 55, -2, 59),
+      // As large as the one beside it.
+      area({ name: "Fife" }, -2, 55, 1, 59),
+      area({ name: "Angus" }, 1, 55, 2, 59),
       // The same again, by another name.
-      area({ name: "Scots" }, -5, 55, 2, 59),
+      area({ name: "Scots" }, -5, 55, -2, 59),
       area({ name: "France" }, -2, 43, 7, 50),
     ]);
     const { wholes, areas } = file.count(ALL);
-    expect([wholes, areas]).toEqual([2, 3]);
-    expect(namesOf(file)).toEqual(["England", "France", "Scots"]);
-    expect(namesOf(file, { wholes: true })).toHaveLength(5);
+    expect([wholes, areas]).toEqual([2, 5]);
+    expect(namesOf(file)).toEqual(["Angus", "England", "Fife", "France", "Scots"]);
+    expect(namesOf(file, { wholes: true })).toHaveLength(7);
     // Under what is in it.
     const order = file.make({ ...ALL, wholes: true }).areas.map(({ name }) => name);
     expect(order.indexOf("(Empire)")).toBeLessThan(order.indexOf("England"));

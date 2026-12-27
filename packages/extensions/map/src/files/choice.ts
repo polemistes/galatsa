@@ -131,6 +131,9 @@ const SEEN = 0.5;
 /** The longest name a new map gets from a file. */
 const LONGEST = 100;
 
+const hasMap = (targets: readonly Target[], frame: ElementId | null): boolean =>
+  targets.some(({ id }) => id === frame);
+
 export const totalOf = ({ areas, lines, places }: Counted): number =>
   areas + lines + places;
 
@@ -142,7 +145,8 @@ export class FileChooser {
   #asked = 0;
   /** What the user said of taking only what the map shows; null: nothing. */
   #wantsSeen: boolean | null = null;
-  /** The user chose the map. */
+  /** The map it goes on when it can be seen there; the user can choose another. */
+  #meant: ElementId | null = null;
   #isTargetChosen = false;
   #isDone = false;
   /** The next file is asked about when this one is done. */
@@ -160,13 +164,14 @@ export class FileChooser {
     this.#room = room;
     this.#read = file;
     const targets = this.#maps();
+    this.#meant = this.#mapMeant(targets);
     this.#state = {
       name: file.name,
       facts: null,
       year: null,
       field: null,
       targets,
-      target: this.#mapMeant(targets),
+      target: this.#meant,
       isBeside: false,
       all: null,
       seen: null,
@@ -231,14 +236,12 @@ export class FileChooser {
     const { doc, services } = this.#env;
     const { at } = this.#read;
     const r = new Resolver(yLookup(doc));
-    const isTarget = (id: ElementId | null): id is ElementId =>
-      targets.some((one) => one.id === id);
     if (at === null) {
       const [selected, ...more] = services.selection.get();
       if (selected !== undefined && more.length === 0) {
         const own = mapOf(this.#env, [selected])?.frame ?? null;
         const around = mapFrameAround(elementsNow({ doc }), selected);
-        for (const frame of [own, around]) if (isTarget(frame)) return frame;
+        for (const frame of [own, around]) if (hasMap(targets, frame)) return frame;
       }
     }
     const { x, y, w, h } = services.camera.viewport();
@@ -268,8 +271,7 @@ export class FileChooser {
     if (hit === null) return;
     const frame =
       mapOf(this.#env, [hit])?.frame ?? mapFrameAround(elementsNow(this.#env), hit);
-    if (frame !== null && this.#maps().some(({ id }) => id === frame))
-      this.setTarget(frame);
+    if (hasMap(this.#maps(), frame)) this.setTarget(frame);
   }
 
   // -------------------------------------------------------------------------
@@ -302,8 +304,8 @@ export class FileChooser {
   }
 
   /** What the file is asked for now, all of it or only what the map shows. */
-  #choice(isSeenOnly: boolean): FileChoice {
-    const { year, field, without, target, takesWholes } = this.#state;
+  #choice(isSeenOnly: boolean, target: ElementId | null): FileChoice {
+    const { year, field, without, takesWholes } = this.#state;
     const map = target === null ? null : mapOf(this.#env, [target]);
     let window: FileChoice["window"] = null;
     if (isSeenOnly && map !== null) {
@@ -323,10 +325,10 @@ export class FileChooser {
   async #count(): Promise<void> {
     const asked = ++this.#asked;
     const { file } = this.#read;
+    const target = this.#isTargetChosen ? this.#state.target : this.#meant;
     try {
-      const all = await file.count(this.#choice(false));
-      const seen =
-        this.#state.target === null ? null : await file.count(this.#choice(true));
+      const all = await file.count(this.#choice(false, target));
+      const seen = target === null ? null : await file.count(this.#choice(true, target));
       if (this.#isDone || asked !== this.#asked) return;
       const isBeside = seen !== null && totalOf(seen) === 0 && totalOf(all) > 0;
       if (isBeside && !this.#isTargetChosen) {
@@ -337,9 +339,10 @@ export class FileChooser {
       const isMostlyOutside =
         seen !== null && !isBeside && totalOf(seen) < SHARE * totalOf(all);
       this.#set({
+        target,
         all,
         seen,
-        isBeside: isBeside || (this.#state.isBeside && this.#state.target === null),
+        isBeside,
         isSeenOnly: seen !== null && (this.#wantsSeen ?? isMostlyOutside),
       });
     } catch {
@@ -422,9 +425,18 @@ export class FileChooser {
   insert(): boolean {
     if (!this.canInsert || this.#isDone) return false;
     const { file, name } = this.#read;
+    const targets = this.#maps();
+    if (this.#state.target !== null && !hasMap(targets, this.#state.target)) {
+      // It was deleted or locked meanwhile, by another user perhaps: asked again.
+      this.#isTargetChosen = false;
+      this.#meant = null;
+      this.#set({ targets });
+      void this.#count();
+      return false;
+    }
     const { target, isSeenOnly, writesNames, hidesCountries, credit, facts } =
       this.#state;
-    const choice = this.#choice(isSeenOnly);
+    const choice = this.#choice(isSeenOnly, target);
     const { imports } = this.#env.services;
     const place = target === null ? this.#newPlace() : null;
     const width =
