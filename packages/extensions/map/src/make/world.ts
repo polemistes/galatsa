@@ -538,8 +538,7 @@ export class WorldSource
       if (list === undefined) layers.set(layer, [item]);
       else list.push(item);
     };
-    for (const item of landItems(land, box, (id) => named(id).names))
-      put("land", item);
+    for (const item of landItems(land, box, (id) => named(id).names)) put("land", item);
     for (const item of land.inside(box))
       if (item.kind !== "area")
         put(item.class === "coast" ? "coast" : "borders", itemOf(land, item));
@@ -626,8 +625,7 @@ function landItems(
   const out = [...found].flatMap((item): SourceItem[] => {
     const { id, kind, class: name, rank, tint } = item;
     if (kind !== "area") return [];
-    const standing =
-      id !== undefined && Object.hasOwn(areas, id) ? areas[id] : undefined;
+    const standing = id !== undefined && Object.hasOwn(areas, id) ? areas[id] : undefined;
     if (id !== undefined) here.add(id);
     if (standing !== undefined) for (const one of partiesOf(standing)) wanted.add(one);
     return [

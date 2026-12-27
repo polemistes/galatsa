@@ -9,13 +9,7 @@ import { DETAIL_SOURCES } from "@galatsa/map-data";
 import { isSmallArea, type CutItemData, type CutSource } from "../cut.ts";
 import type { MapWindow } from "../model.ts";
 import { TilesMissing, fetchTiles, missingTiles, newestEdition } from "../tiles/fetch.ts";
-import {
-  ShownPlaces,
-  TILE_EDGE,
-  latitudeAt,
-  tilesOn,
-  type Tile,
-} from "../tiles/grid.ts";
+import { ShownPlaces, TILE_EDGE, latitudeAt, tilesOn, type Tile } from "../tiles/grid.ts";
 import { KeptTiles } from "../tiles/kept.ts";
 import { detailLevel, widestDetails } from "../tiles/level.ts";
 import { readVectorTile, unpacked } from "../tiles/mvt.ts";
@@ -235,7 +229,10 @@ export class FetchedDetails {
     const { tiles, level, edition } = found;
     // Without the program's own data there is only less to say.
     const [near, seas] = await Promise.all([
-      this.#near(request, tiles.map(([tile]) => tile)),
+      this.#near(
+        request,
+        tiles.map(([tile]) => tile),
+      ),
       this.#seas(request).catch(() => []),
     ]);
     signal?.throwIfAborted();

@@ -139,13 +139,35 @@ describe("details for a map", () => {
     },
   );
 
-  it("say what is disputed in view, once", async () => {
+  const valley = {
+    id: "d:valley",
+    kind: "area",
+    class: "disputed",
+    names: ["Den disputerte dalen", "", "The disputed valley"],
+    placements: { un: "of:c:AAA", "c:BBB": "of:c:BBB" },
+  } as const;
+
+  it("say what is disputed in view, once, where they have no countries", async () => {
     const editor = open();
     const made = await smallMap(editor);
-    maker.disputed = [["Den disputerte dalen", "", "The disputed valley"]];
+    maker.undrawn = { areas: [valley], hasCountries: false };
     await fetchAll(editor, made);
     expect(editor.notice).toMatchObject({
       message: "galatsa.map:details.disputed.notice",
+      values: { areas: expect.stringContaining("isputed valley") as unknown },
+    });
+  });
+
+  it("say what they have no lines for only where the map is to show it otherwise than the UN", async () => {
+    const editor = open();
+    const made = await smallMap(editor);
+    maker.undrawn = { areas: [valley], hasCountries: true };
+    await fetchAll(editor, made);
+    expect(editor.notice).toBeNull();
+    run(editor, MAP_COMMANDS.setRecognition, { ids: [made.map], recognition: "c:BBB" });
+    await fetchAll(editor, made);
+    expect(editor.notice).toMatchObject({
+      message: "galatsa.map:details.unlined",
       values: { areas: expect.stringContaining("isputed valley") as unknown },
     });
   });

@@ -136,8 +136,7 @@ export class Lines2D {
   #inOrder(a: number, b: number, via: ReadonlySet<number>): number[] {
     const { xs, ys } = this;
     const [dx, dy] = [xs[b]! - xs[a]!, ys[b]! - ys[a]!];
-    const along = (p: number): number =>
-      (xs[p]! - xs[a]!) * dx + (ys[p]! - ys[a]!) * dy;
+    const along = (p: number): number => (xs[p]! - xs[a]!) * dx + (ys[p]! - ys[a]!) * dy;
     return [...via].sort((p, q) => along(p) - along(q) || p - q);
   }
 
@@ -175,7 +174,8 @@ export class Lines2D {
       for (let p = firstNew; p < xs.length; p++)
         open.add(cellOf(Math.floor(xs[p]! / CELL), Math.floor(ys[p]! / CELL)));
       for (let s = 0; s < from.length; s++)
-        if (fresh[s] === 1) for (const cell of this.#cellsOf(s)) open.add(cellOf(...cell));
+        if (fresh[s] === 1)
+          for (const cell of this.#cellsOf(s)) open.add(cellOf(...cell));
     }
     const want = (segment: number, point: number): void => {
       if (from[segment] === point || to[segment] === point) return;

@@ -49,7 +49,9 @@ const tilesFor = (view: MapWindow, things: readonly TestThing[]): DetailTiles =>
   ]),
   data: "osm-20261220",
   sources: [SOURCE],
-  disputed: [],
+  countries: null,
+  recognitions: [],
+  disputed: () => [],
   seas: [],
 });
 

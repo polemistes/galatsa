@@ -150,8 +150,7 @@ const makeArea = defineCommand<unknown, boolean>({
     };
     const name = namesOf(picked, model.language).slice(0, LONGEST);
     const tell = (
-      key:
-        "territory.none" | "territory.failed" | "territory.simpler" | "territory.part",
+      key: "territory.none" | "territory.failed" | "territory.simpler" | "territory.part",
     ): void => services.notices.show(mapLabel(key));
     return services.imports.start({
       async read({ cancellation }) {

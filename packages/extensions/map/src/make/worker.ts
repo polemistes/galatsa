@@ -11,7 +11,11 @@ import type { MapWindow } from "../model.ts";
 import { makeArea, type AreaRequest, type MadeArea } from "./area.ts";
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
-import { FetchedDetails, type DetailsPlan, type UndrawnAreas } from "./fetched-details.ts";
+import {
+  FetchedDetails,
+  type DetailsPlan,
+  type UndrawnAreas,
+} from "./fetched-details.ts";
 import { FetchedHeights, type HeightPlan } from "./fetched-heights.ts";
 import {
   buffersOf,

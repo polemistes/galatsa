@@ -73,8 +73,7 @@ export function wronglyShown<T extends Pick<CutItem, "id" | "placements" | "clas
 ): T[] {
   if (!isWithCountries) return [...areas];
   return areas.filter(
-    (item) =>
-      !same(shownAs(model, item), shownAs(following(DEFAULT_RECOGNITION), item)),
+    (item) => !same(shownAs(model, item), shownAs(following(DEFAULT_RECOGNITION), item)),
   );
 }
 

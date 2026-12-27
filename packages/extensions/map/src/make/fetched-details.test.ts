@@ -20,7 +20,8 @@ import { WorldSource } from "./world.ts";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const world = new WorldSource(async (file) => new Uint8Array(await readFile(file)));
+const read = async (file: URL) => new Uint8Array(await readFile(file));
+const world = new WorldSource(read);
 const ASPECT = 0.5625;
 const HERE: [number, number] = [10.4, 63.42];
 const at = (center: [number, number], km: number): MapWindow => ({
@@ -35,7 +36,7 @@ const NEXT = "20261227_080001_pt";
 afterEach(() => vi.unstubAllGlobals());
 
 /** Fetched details, from a service that has the small country in every tile. */
-function setting(center = HERE) {
+function setting(center = HERE, own = world) {
   const asked: string[] = [];
   const now = { edition: FIRST, answer: (_: string): Response | null => null };
   const things = smallCountry(center);
@@ -57,7 +58,7 @@ function setting(center = HERE) {
     return new Response(tileOf({ z: Number(z), x: Number(x), y: Number(y) }, things));
   });
   const kept = new KeptTiles(OPENFREEMAP, null);
-  const details = new FetchedDetails(world, OPENFREEMAP, kept);
+  const details = new FetchedDetails(own, OPENFREEMAP, kept);
   const fetchAll = (view: MapWindow, signal = new AbortController().signal) =>
     details.fetch({ view, aspect: ASPECT }, { signal, progress: () => {} });
   const plan = (view: MapWindow) => details.plan({ view, aspect: ASPECT });
@@ -124,8 +125,13 @@ describe("a map of what was fetched", () => {
     const view = at(HERE, 40);
     expect(await make(view)).toBeNull();
     await fetchAll(view);
-    const { cut, level, disputed } = (await make(view))!;
-    expect([level, disputed, cut.data]).toEqual([11, [], "osm-20261220"]);
+    const { cut, level, undrawn } = (await make(view))!;
+    expect([level, cut.data]).toEqual([11, "osm-20261220"]);
+    expect(undrawn).toEqual({ areas: [], hasCountries: true });
+    // No border in sight: all of it is in one country, and that has its name.
+    expect(layer(cut, "land").map(({ id, names }) => [id, names![0]])).toEqual([
+      ["c:NOR", "Norge"],
+    ]);
     expect(cut.sources.map(({ credit, required }) => [credit, required])).toEqual([
       ["© OpenStreetMap, openstreetmap.org/copyright", true],
       ["© OpenMapTiles.org", true],
@@ -169,18 +175,56 @@ describe("a map of what was fetched", () => {
     expect(asked).toHaveLength(count);
   });
 
-  it("says which disputed areas are in view, also on the edge of it", async () => {
+  it("has the disputed areas in their fine outlines, and how every set of borders has them", async () => {
     const golan: [number, number] = [35.72, 33];
     const { fetchAll, make } = setting(golan);
     await fetchAll(at(golan, 40));
-    const { cut, disputed } = (await make(at(golan, 40)))!;
-    expect(disputed.map(([name]) => name)).toEqual(["Golanhøydene"]);
-    const [area] = layer(cut, "disputed");
-    expect([area!.names![2], area!.kind, area!.box]).toEqual([
-      "Golan Heights",
-      "area",
-      null,
+    const { cut, undrawn } = (await make(at(golan, 40)))!;
+    expect(undrawn).toEqual({ areas: [], hasCountries: true });
+    const land = layer(cut, "land");
+    // Of borders the made-up tiles have none: these are the outline's own.
+    expect(land.map(({ id }) => id).sort()).toEqual([
+      "c:ISR",
+      "c:SYR",
+      "d:golan-heights",
     ]);
+    const heights = land.find(({ id }) => id === "d:golan-heights")!;
+    expect(heights.names).toEqual(["Golanhøydene", "Golanhøgdene", "Golan Heights"]);
+    expect(heights.placements).toMatchObject({ un: "of:c:SYR", "c:USA": "of:c:ISR" });
+    expect(cut.recognitions).toHaveLength(51);
+    expect(layer(cut, "borders").map(({ between }) => between)).toContainEqual([
+      "c:ISR",
+      "d:golan-heights",
+    ]);
+  });
+
+  it("says which disputed areas it has no lines for, and has them as the United Nations do", async () => {
+    const junagadh: [number, number] = [70.5, 21.5];
+    const { fetchAll, make } = setting(junagadh);
+    await fetchAll(at(junagadh, 40));
+    const { cut, undrawn } = (await make(at(junagadh, 40)))!;
+    expect(undrawn.hasCountries).toBe(true);
+    expect(undrawn.areas.map(({ id }) => id)).toEqual(["d:junagadh"]);
+    const [area] = layer(cut, "disputed");
+    expect(area).toMatchObject({ id: "d:junagadh", class: "disputed", box: null });
+    expect(area!.placements).toMatchObject({ un: "of:c:IND", "c:PAK": "of:c:PAK" });
+    const land = layer(cut, "land").filter(({ box }) => box !== null);
+    expect(land.map(({ id }) => id)).toEqual(["c:IND"]);
+    // Pakistan is there by its name, for whoever asks who claims it.
+    expect(layer(cut, "land").map(({ id }) => id)).toContain("c:PAK");
+  });
+
+  it("is without countries where the outlines are not to be had, and says so of all that is disputed", async () => {
+    const golan: [number, number] = [35.72, 33];
+    const without = new WorldSource((file) =>
+      file.href.includes("outlines") ? Promise.reject(new Error("gone")) : read(file),
+    );
+    const { fetchAll, make } = setting(golan, without);
+    await fetchAll(at(golan, 40));
+    const { cut, undrawn } = (await make(at(golan, 40)))!;
+    expect(undrawn.hasCountries).toBe(false);
+    expect(undrawn.areas.map(({ id }) => id)).toEqual(["d:golan-heights"]);
+    expect(layer(cut, "land").map(({ id }) => id)).toEqual([undefined]);
   });
 
   it("has light and shade on its own land", async () => {

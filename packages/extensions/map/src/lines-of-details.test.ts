@@ -61,7 +61,15 @@ async function setting(layers: Record<string, unknown> = {}) {
   const cut = (await readCut(
     await makeDetails(
       { view: VIEW, aspect, languages: ["en"] },
-      { tiles, data: "osm-20261220", sources: [], disputed: [], seas: [] },
+      {
+        tiles,
+        data: "osm-20261220",
+        sources: [],
+        countries: null,
+        recognitions: [],
+        disputed: () => [],
+        seas: [],
+      },
     ),
   ))!;
   const model = readMap(

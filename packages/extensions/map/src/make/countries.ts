@@ -140,10 +140,7 @@ export class CountryLines {
   /** How many tiles right of and below the first a tile is, the short way round the globe. */
   #squareOf({ x, y }: Tile): readonly [number, number] {
     const across = x - this.#origin.x;
-    return [
-      across - this.#count * Math.round(across / this.#count),
-      y - this.#origin.y,
-    ];
+    return [across - this.#count * Math.round(across / this.#count), y - this.#origin.y];
   }
 
   #placed(tile: Tile, extent: number, line: Line): number[] {
@@ -466,7 +463,7 @@ class Along {
       if (part.length >= 4) out.push(part);
       part = [];
     };
-    for (let i = 0; i < count; ) {
+    for (let i = 0; i < count;) {
       if (near[i] === null) {
         part.push(places[2 * i]!, places[2 * i + 1]!);
         i++;
@@ -744,7 +741,11 @@ class Votes {
   }
 
   /** The word with the most, and how many the next has. */
-  get best(): { readonly word: string; readonly count: number; readonly next: number } | null {
+  get best(): {
+    readonly word: string;
+    readonly count: number;
+    readonly next: number;
+  } | null {
     const [first, second] = [...this.#votes].sort(
       ([a, m], [b, n]) => n - m || (a < b ? -1 : 1),
     );
@@ -966,8 +967,7 @@ class Telling {
       if (isBorder) borders.push(s);
     }
     const open = new Set<number>();
-    for (const s of looseEnds(lines, this.#owners).values())
-      open.add(this.#sides(s)[0]);
+    for (const s of looseEnds(lines, this.#owners).values()) open.add(this.#sides(s)[0]);
     const seen = this.#look();
     const sides = new Sides(this.#faces, this.#owners);
 
@@ -1020,7 +1020,10 @@ class Telling {
       const [a, b] = [told[right]!, told[left]!];
       if (a.id === null || a.id !== b.id) continue;
       if (!isOther(s) && (isRound.has(right) || isRound.has(left))) continue;
-      if (a.by === "coarse" && (b.by !== "coarse" || this.#size[right]! < this.#size[left]!))
+      if (
+        a.by === "coarse" &&
+        (b.by !== "coarse" || this.#size[right]! < this.#size[left]!)
+      )
         told[right] = NOBODY;
       else if (b.by === "coarse") told[left] = NOBODY;
     }
@@ -1047,7 +1050,8 @@ class Telling {
       } else if (nearest[at]! >= 0) known.votes.add(ids[nearest[at]!]!, BESIDE);
     };
     for (const [at, face] of this.#faces.at(grid).entries())
-      if (this.#isOn[face] === 1 && this.#isWater[face] === 0) note(this.#piece.of(face), at);
+      if (this.#isOn[face] === 1 && this.#isWater[face] === 0)
+        note(this.#piece.of(face), at);
     const { lines, faceOf } = this.#faces;
     for (let half = 0; half < faceOf.length; half++) {
       const face = faceOf[half]!;
@@ -1062,11 +1066,7 @@ class Telling {
     return seen;
   }
 
-  #byCoarse(
-    looked: Looked | undefined,
-    isOpen: boolean,
-    waters: string | null,
-  ): Told {
+  #byCoarse(looked: Looked | undefined, isOpen: boolean, waters: string | null): Told {
     const best = looked?.votes.best;
     if (looked === undefined || best == null) return NOBODY;
     const { word: id, count } = best;
@@ -1103,7 +1103,9 @@ class Telling {
     };
     /** What is on the right of a half in one word: "" for all that is not land. */
     const words = told.map(({ id }, face) =>
-      this.#isOn[face] === 0 || this.#isWater[face] === 1 ? "" : (id ?? `?${this.#piece.of(face)}`),
+      this.#isOn[face] === 0 || this.#isWater[face] === 1
+        ? ""
+        : (id ?? `?${this.#piece.of(face)}`),
     );
     const word = (half: number): string => words[faceOf[half]!]!;
 
@@ -1149,7 +1151,10 @@ class Telling {
       const isWater = this.#isWater[right]! + this.#isWater[left]!;
       const [a, b] = [told[left]!, told[right]!];
       // In a fjord the border is drawn too, where it is known whose waters it parts.
-      if (isWater === 1 || (isWater === 2 && !(isDrawn && a.id !== null && b.id !== null)))
+      if (
+        isWater === 1 ||
+        (isWater === 2 && !(isDrawn && a.id !== null && b.id !== null))
+      )
         continue;
       if (isWater === 0 ? !isEdge(2 * s) : a.id === b.id) continue;
       // The line as it runs from the area with the first name, always the same way.
@@ -1173,8 +1178,7 @@ class Telling {
           const line = points.map(place);
           // What the tiles say is only for where there is nobody to ask: they have the
           // whole border between Belgium and the Netherlands as disputed.
-          const kind =
-            nearestKind(line, kinds) ?? (isDisputed ? "unsettled" : "border");
+          const kind = nearestKind(line, kinds) ?? (isDisputed ? "unsettled" : "border");
           return { between, class: kind, line };
         });
       }),

@@ -6,8 +6,18 @@ import { describe, expect, it } from "vitest";
 import { Faces, Lines2D, TooTangled, type Grid } from "./faces.ts";
 
 /** A square, clockwise as seen on a screen: what is in it is on the right. */
-const square = (x: number, y: number, side: number): number[] =>
-  [x, y, x + side, y, x + side, y + side, x, y + side, x, y];
+const square = (x: number, y: number, side: number): number[] => [
+  x,
+  y,
+  x + side,
+  y,
+  x + side,
+  y + side,
+  x,
+  y + side,
+  x,
+  y,
+];
 
 function facesOf(...all: readonly (readonly number[])[]): Faces {
   const lines = new Lines2D();
@@ -42,13 +52,16 @@ describe("dividing a plane", () => {
     });
     expect(shared).toHaveLength(2);
     // The one goes down it and the other up.
-    for (const [[, one], [, other]] of shared as [number, boolean][][])
-      expect(one).toBe(!other);
+    for (const [one, other] of shared) expect(one![1]).toBe(!other![1]);
     expect(sizes(new Faces(lines))).toEqual([10_000, 10_000]);
   });
 
   it("knows an island from the sea round it, however deep they lie in each other", () => {
-    const faces = facesOf(square(0, 0, 900), square(100, 100, 500), square(200, 200, 100));
+    const faces = facesOf(
+      square(0, 0, 900),
+      square(100, 100, 500),
+      square(200, 200, 100),
+    );
     expect(sizes(faces)).toEqual([10_000, 240_000, 560_000]);
     expect(at(faces, 700, 700)).toBe(at(faces, 50, 50));
     expect(at(faces, 700, 700)).not.toBe(at(faces, 150, 150));
@@ -125,8 +138,7 @@ describe("dividing a plane", () => {
 
   it("gives up on more than a map can have", () => {
     const lines = new Lines2D();
-    for (let i = 0; i < 4000; i++)
-      lines.add([i * 7, 0, 28_000 - i * 7, 28_000], 0);
+    for (let i = 0; i < 4000; i++) lines.add([i * 7, 0, 28_000 - i * 7, 28_000], 0);
     expect(() => lines.cut()).toThrow(TooTangled);
     expect(() => new Lines2D().add([0, 0, 1e9, 0], 0)).toThrow(TooTangled);
     expect(() => new Lines2D().add([0, 0, NaN, 0], 0)).toThrow(TooTangled);
