@@ -32,6 +32,7 @@ import { yLookup } from "@galatsa/core/ydoc";
 import { resolveEnds } from "./connect.ts";
 import { drawShape, placedContext } from "./draw.ts";
 import { drawFastening, fasteningUnder, type Over } from "./end-handles.ts";
+import { drawSpot, GroundLines } from "./ground-lines.ts";
 import { endsOf, fastenWrites, type Fastening } from "./kinds/ends.ts";
 import type { ShapeKind } from "./kind.ts";
 import {
@@ -179,6 +180,8 @@ interface Drag {
   /** What the line's start is fastened to, and its end (kinds drawn from point to point). */
   readonly fromOver: Over | null;
   toOver: Over | null;
+  /** The line's end is on a line or a place of what it is drawn on. */
+  isOnSpot: boolean;
   readonly parent: ElementId | null;
   /** What the corners snap to (docs/adr/0025); null with guides off. */
   readonly targets: SnapTargets | null;
@@ -214,6 +217,14 @@ export function shapeTool(
     start(session): ToolHandler {
       const services = () => session.environment().services;
       let drag: Drag | null = null;
+      /** The lines and places a line's ends go to (docs/adr/0085); none for a shape drawn as a box. */
+      const lines = new GroundLines(session, () => session.requestOverlay());
+      /** Before the press: where on one of them the pointer is, and in which container. */
+      let hover: { readonly at: Point; readonly parent: ElementId | null } | null = null;
+      const spotAt = (event: ToolPointerEvent, at: Point): Point | null =>
+        line && snapping(services(), event.modifiers) && !event.modifiers.shift
+          ? (lines.near(at, snapDistances(zoomOf(session)).tolerance)[0]?.at ?? null)
+          : null;
 
       const ends = endsOf(kind);
       /** The box, and for a line the parameters of its fastened ends and of its kind. */
@@ -283,8 +294,11 @@ export function shapeTool(
         const s = services();
         let to = pointIn(s.scene, event, d.parent);
         let guides: Guide[] = [];
+        const spot = d.toOver === null ? spotAt(event, to) : null;
+        d.isOnSpot = spot !== null;
         // A line held to its angle steps (Shift) does not snap.
-        if (
+        if (spot !== null) to = spot;
+        else if (
           d.targets !== null &&
           snapping(s, event.modifiers) &&
           !(line && event.modifiers.shift)
@@ -333,7 +347,12 @@ export function shapeTool(
           const parent = drawingParent(env.doc, s, event);
           const targets = s.guides.enabled() ? snapTargets(env.doc, s, parent, []) : null;
           let from = pointIn(s.scene, event, parent);
-          if (targets !== null && snapping(s, event.modifiers)) {
+          const fromOver = overAt(event, parent);
+          hover = null;
+          if (line) lines.open(parent);
+          const spot = fromOver === null ? spotAt(event, from) : null;
+          if (spot !== null) from = spot;
+          else if (targets !== null && snapping(s, event.modifiers)) {
             const { tolerance } = snapDistances(zoomOf(session));
             from = {
               x: from.x + snapValue(from.x, "x", targets, tolerance),
@@ -342,8 +361,9 @@ export function shapeTool(
           }
           drag = {
             start: event,
-            fromOver: overAt(event, parent),
+            fromOver,
             toOver: null,
+            isOnSpot: false,
             parent,
             targets,
             from,
@@ -354,8 +374,13 @@ export function shapeTool(
           session.requestOverlay();
         },
         pointerMove(event) {
-          if (drag === null) return;
-          follow(drag, event);
+          if (drag !== null) return follow(drag, event);
+          if (!line) return;
+          const parent = lines.hover(event);
+          const at = spotAt(event, pointIn(services().scene, event, parent));
+          if (at === null && hover === null) return;
+          hover = at === null ? null : { at, parent };
+          session.requestOverlay();
         },
         pointerUp(event) {
           const d = drag;
@@ -385,6 +410,12 @@ export function shapeTool(
         keyUp: modifiersChanged,
         drawOverlay(ctx, inSpace) {
           const d = drag;
+          if (d === null && hover !== null) {
+            const { at, parent } = hover;
+            contextIn(ctx, inSpace, services().scene, parent, (c) =>
+              drawSpot(c, at, zoomOf(session)),
+            );
+          }
           if (d === null || moved(d) < CLICK_SLOP) return;
           const p = placed(d);
           const rot = p.rot ?? 0;
@@ -414,13 +445,18 @@ export function shapeTool(
             drawGuides(c, d.guides, zoom);
             if (d.fromOver !== null) drawFastening(c, d.fromOver, zoom);
             if (d.toOver !== null) drawFastening(c, d.toOver, zoom);
+            if (d.isOnSpot) drawSpot(c, d.to, zoom);
           });
         },
-        stop: reset,
+        stop() {
+          reset();
+          hover = null;
+          lines.close();
+        },
       };
     },
   };
 }
 
 /** Keys whose press or release changes what a drag does. */
-const MODIFIER_KEYS = new Set(["Control", "Meta", "Shift", "Alt"]);
+export const MODIFIER_KEYS = new Set(["Control", "Meta", "Shift", "Alt"]);

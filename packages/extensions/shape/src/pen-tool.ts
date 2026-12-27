@@ -11,31 +11,54 @@
 // goes into the frame the first click is in, placed from the pointer in
 // that frame's own space, so it is exact at any zoom.
 
-import type { ElementId, Point } from "@galatsa/core";
+import { Resolver, type ElementId, type Json, type Point } from "@galatsa/core";
+import { yLookup } from "@galatsa/core/ydoc";
 import type {
   DrawContext,
   ToolDefinition,
   ToolHandler,
+  ToolKeyEvent,
   ToolPointerEvent,
   ToolSession,
 } from "@galatsa/extension-api/editing";
-import { contextIn, drawingParent, pointIn } from "@galatsa/extension-select";
+import {
+  contextIn,
+  drawingParent,
+  pointIn,
+  snapDistances,
+} from "@galatsa/extension-select";
 import { lookOfArea, styleOfArea } from "./areas.ts";
+import { resolveEnds } from "./connect.ts";
 import { drawShape } from "./draw.ts";
+import { drawFastening, fasteningUnder } from "./end-handles.ts";
+import { drawSpot, GroundLines, sparse, thinnedWays } from "./ground-lines.ts";
 import { shapeLabel, type ShapeKind } from "./kind.ts";
 import { isCourse } from "./kinds/course.ts";
+import { fastenWrites, type Fastening } from "./kinds/ends.ts";
 import { NODES_KEY } from "./kinds/path.ts";
+import {
+  areOnLines,
+  closed,
+  layNext,
+  pointsOf,
+  type Closed,
+  type Laid,
+  type Put,
+} from "./laid.ts";
 import { newShapeData, readShape, type KindTable, type ShapeStyle } from "./model.ts";
 import {
   fitNodes,
+  MAX_POINTS,
   nodesJson,
   smoothPoint,
   type NodePoint,
+  type NodeXY,
   type SubPath,
 } from "./nodes.ts";
 import {
   ANGLE_STEP,
   CLICK_SLOP,
+  MODIFIER_KEYS,
   newStyleAt,
   shapeTool,
   type InsertShapeArgs,
@@ -48,9 +71,8 @@ export const PEN_HIT_PX = 8;
 /** Points are drawn this many CSS pixels across. */
 const POINT_PX = 7;
 const ACCENT = "#2563eb";
-
-/** A point of the drawing, in the space of the frame it goes in. */
-type PenPoint = NodePoint;
+/** A line that follows nothing, though both its ends are on lines. */
+const APART = "#b45309";
 
 /** Where a point goes from the last one, with Shift held to steps of ANGLE_STEP. */
 function snapAngle(from: Point, to: Point): Point {
@@ -66,7 +88,7 @@ function snapAngle(from: Point, to: Point): Point {
  * two points. `kind` is a kind with points of its own.
  */
 export function penShape(
-  points: readonly PenPoint[],
+  points: readonly NodePoint[],
   closed: boolean,
   parent: ElementId | null,
   kind = "path",
@@ -83,13 +105,79 @@ export function penShape(
   };
 }
 
-/** Points with a smooth line through them: handles at the points that have none. */
-function through(points: readonly PenPoint[]): readonly PenPoint[] {
+/** Points with a smooth line through them: handles at those that have none and are no corners. */
+function through({
+  points,
+  corners,
+}: ReturnType<typeof pointsOf>): readonly NodePoint[] {
   if (points.length < 3) return points;
   const run: SubPath = { closed: false, points };
   return points.map((p, i) =>
-    p.in === undefined && p.out === undefined ? smoothPoint(run, i) : p,
+    p.in === undefined && p.out === undefined && !corners.has(p) ? smoothPoint(run, i) : p,
   );
+}
+
+/**
+ * The points of a front line whose ends are put on elements: they stand on those, as
+ * a line's ends do (docs/adr/0063). Not an end that follows something else there.
+ */
+function fastened(
+  laid: readonly Laid[],
+  points: readonly NodePoint[],
+): {
+  readonly points: readonly NodePoint[];
+  /** The parameters that fasten the ends. */
+  readonly fast?: Readonly<Record<string, Json>>;
+} {
+  const [first, last] = [laid[0]!, laid.at(-1)!];
+  const over = [
+    laid[1]?.way == null ? first.put.over : null,
+    last.way === null && last !== first ? last.put.over : null,
+  ] as const;
+  if (points.length < 2 || (over[0] === null && over[1] === null))
+    return { points };
+  const fast = over.map((o): Fastening | null =>
+    o === null ? null : { el: o.id, at: o.at },
+  ) as [Fastening | null, Fastening | null];
+  const ends = resolveEnds([points[0]!, points.at(-1)!], fast, [
+    over[0]?.box,
+    over[1]?.box,
+  ]).points;
+  const moved = (p: NodePoint, to: Point): NodePoint => {
+    const by = (q: NodeXY): NodeXY => ({ x: q.x + to.x - p.x, y: q.y + to.y - p.y });
+    return {
+      ...to,
+      ...(p.in === undefined ? {} : { in: by(p.in) }),
+      ...(p.out === undefined ? {} : { out: by(p.out) }),
+    };
+  };
+  return {
+    points: points.map((p, i) =>
+      i === 0 ? moved(p, ends[0]) : i === points.length - 1 ? moved(p, ends[1]) : p,
+    ),
+    fast: { ...fastenWrites(0, fast[0]), ...fastenWrites(1, fast[1]) },
+  };
+}
+
+/** The most points a drawing is made with; the rest is for the edge of the world, where a map cuts it. */
+const MOST = MAX_POINTS * 0.95;
+
+/** A drawing with ways of fewer points, where there are more than a shape can have. */
+function withFewerPoints({ laid, way }: Closed): Closed {
+  const [first, last] = [laid[0], laid.at(-1)];
+  if (first === undefined || last === undefined) return { laid, way };
+  /** The ways with their ends, which stay. */
+  const ways = laid.flatMap((one, i) =>
+    one.way === null ? [] : [[laid[i - 1]!.at, ...one.way, one.at]],
+  );
+  if (way !== null) ways.push([last.at, ...way, first.at]);
+  const room = MOST - laid.length;
+  const thin = thinnedWays(ways, room).map((points) => points.slice(1, -1));
+  let next = 0;
+  return {
+    laid: laid.map((one) => (one.way === null ? one : { ...one, way: thin[next++]! })),
+    way: way === null ? null : thin[next]!,
+  };
 }
 
 /** The pen tool, which runs `insertCommand` with InsertShapeArgs. */
@@ -117,6 +205,12 @@ export interface PenHandler extends ToolHandler {
   drawing(): boolean;
 }
 
+/** What a click would make: the drawing with the point that comes, and what closes it. */
+interface Next extends Closed {
+  /** The pointer is on the first point: a click closes the shape and ends the drawing. */
+  readonly isClosing: boolean;
+}
+
 /**
  * What the pen does with the pointer and the keys, drawing a free shape or
  * the line of a course. A course (a front line) is never closed, and goes
@@ -137,58 +231,136 @@ export function penHandler(
     const z = services().camera.get().zoom;
     return z > 0 && Number.isFinite(z) ? z : 1;
   };
-  /** The points so far, and the frame they go in. */
-  let points: PenPoint[] = [];
+  /** The points as they were put down, and where they came to be; and the frame they go in. */
+  let puts: Put[] = [];
+  let laid: readonly Laid[] = [];
+  /** `laid` as it was before each of them, which can move the one before it to a line. */
+  let before: (readonly Laid[])[] = [];
   let parent: ElementId | null = null;
   /** The point being put down while the button is held, and where the press was. */
-  let press: { at: Point; screen: Point; dragged: boolean } | null = null;
-  /** Where the pointer is, in `parent`, for the line to it. */
-  let hover: Point | null = null;
+  let press: { screen: Point; dragged: boolean } | null = null;
+  /** Where the pointer is, for the line to it. */
+  let hover: ToolPointerEvent | null = null;
   /** How an area looks where the drawing began; null where nothing there says how. */
   let look: Partial<ShapeStyle> | null = null;
+  /** Which way is wanted to the next point, and which to close the shape. */
+  let turn = 0;
+  let closingTurn = 0;
+  let next: Next | null = null;
 
+  /** Puts a point down. */
+  const add = (put: Put): void => {
+    puts.push(put);
+    before.push(laid);
+    laid = layNext(laid, put, lines);
+  };
+  // The lines may come when something is drawn already: then it goes to them.
+  const lines = new GroundLines(session, () => {
+    const again = puts;
+    [puts, before, laid] = [[], [], []];
+    again.forEach(add);
+    changed();
+  });
   const at = (event: ToolPointerEvent): Point => pointIn(services().scene, event, parent);
   const near = (a: Point, b: Point): boolean =>
     Math.hypot(a.x - b.x, a.y - b.y) * zoom() <= PEN_HIT_PX;
+  /** Whether a press is on a point: where it was put, or where it came to be. */
+  const isOn = (point: Point, one: Laid | undefined): boolean =>
+    one !== undefined && (near(point, one.at) || near(point, one.put.at));
 
-  const reset = (): void => {
-    points = [];
-    press = null;
-    hover = null;
+  /** A point as a press of `event` puts it down. */
+  const putAt = (event: ToolPointerEvent, way = turn): Put => {
+    const point = at(event);
+    const last = laid.at(-1);
+    const { shift, mod } = event.modifiers;
+    const env = session.environment();
+    const over =
+      course && !shift
+        ? fasteningUnder(
+            session,
+            table,
+            { id: "", parent },
+            event,
+            new Resolver(yLookup(env.doc)),
+          )
+        : null;
+    return {
+      // With Shift it keeps its angle, and goes to nothing.
+      at: shift && last !== undefined ? snapAngle(last.at, point) : point,
+      reach: mod || (shift && last !== undefined) ? 0 : snapDistances(zoom()).tolerance,
+      turn: way,
+      over,
+    };
+  };
+
+  /** What a click where the pointer is would make: worked out when something it depends on changes. */
+  const changed = (): void => {
+    next = null;
+    if (hover !== null && press === null) {
+      const point = at(hover);
+      const closes_ = !course && laid.length >= 2 && isOn(point, laid[0]);
+      const more = closes_ ? laid : layNext(laid, putAt(hover), lines);
+      const { laid: ends, way } =
+        closes_ || closes ? closed(more, closingTurn, lines) : { laid: more, way: null };
+      next = { laid: ends, way, isClosing: closes_ };
+    }
     session.requestOverlay();
   };
 
+  const reset = (): void => {
+    puts = [];
+    before = [];
+    laid = [];
+    press = null;
+    hover = null;
+    next = null;
+    turn = 0;
+    closingTurn = 0;
+    session.requestOverlay();
+  };
+
+  /** A modifier pressed or let go: what is shown follows it without waiting for the pointer. */
+  const modifiersChanged = ({ key, modifiers }: ToolKeyEvent): boolean => {
+    if (hover === null || !MODIFIER_KEYS.has(key)) return false;
+    hover = { ...hover, modifiers };
+    changed();
+    return false;
+  };
+
   const finish = (ends: boolean): void => {
-    const closed = ends || closes;
+    const isClosed = ends || closes;
+    const whole = isClosed ? closed(laid, closingTurn, lines) : { laid, way: null };
+    const { laid: all, way } = withFewerPoints(whole);
+    const drawn = pointsOf(all, way);
     // Two points are no area.
     const isNothing =
-      closes && points.length < 3 && !points.some((p) => p.in !== undefined);
-    const shape = isNothing
-      ? undefined
-      : penShape(course ? through(points) : points, closed, parent, kind.kind);
-    const isArea = closed && look !== null;
+      closes && drawn.points.length < 3 && !drawn.points.some((p) => p.in !== undefined);
+    const { points, fast = {} } = course
+      ? fastened(all, through(drawn))
+      : { points: drawn.points };
+    const shape = isNothing ? undefined : penShape(points, isClosed, parent, kind.kind);
+    const isArea = isClosed && look !== null;
+    const style = isArea ? look! : newStyleAt(kind, zoom());
     reset();
+    lines.close();
     if (shape !== undefined)
       session.run(insertCommand, {
         ...shape,
-        style: isArea ? look! : newStyleAt(kind, zoom()),
+        params: { ...shape.params, ...fast },
+        style,
         ...(isArea ? { area: true } : {}),
       } satisfies InsertShapeArgs);
     session.done();
   };
 
-  /** Where a point being put down goes, from the press, with Shift. */
-  const placed = (point: Point, shift: boolean): Point => {
-    const last = points[points.length - 1];
-    return shift && last !== undefined ? snapAngle(last, point) : point;
-  };
-
   return {
     pointerDown(event) {
       if (event.button !== 0) return;
-      if (points.length === 0) {
+      hover = event;
+      if (laid.length === 0) {
         const env = session.environment();
         parent = drawingParent(env.doc, env.services, event);
+        lines.open(parent);
         const { x, y } = at(event);
         const from = { x, y, w: 0, h: 0 };
         const found = course
@@ -203,19 +375,19 @@ export function penHandler(
         look = found === null ? null : styleOfArea(found);
       }
       const point = at(event);
-      if (!course && points.length >= 2 && near(point, points[0]!)) return finish(true);
-      if (points.length >= 2 && near(point, points[points.length - 1]!))
-        return finish(false);
+      if (!course && laid.length >= 2 && isOn(point, laid[0])) return finish(true);
+      if (laid.length >= 2 && isOn(point, laid.at(-1))) return finish(false);
       // A double click to begin with is one point.
-      if (course && points.length === 1 && near(point, points[0]!)) return;
-      const p = placed(point, event.modifiers.shift);
-      press = { at: p, screen: event.screen, dragged: false };
-      points.push({ x: p.x, y: p.y });
+      if (course && laid.length === 1 && isOn(point, laid[0])) return;
+      add(putAt(event));
+      press = { screen: event.screen, dragged: false };
+      turn = 0;
+      next = null;
       session.requestOverlay();
     },
     pointerMove(event) {
-      const point = at(event);
-      hover = placed(point, event.modifiers.shift);
+      hover = event;
+      if (laid.length === 0) parent = lines.hover(event);
       if (press !== null) {
         const moved = Math.hypot(
           event.screen.x - press.screen.x,
@@ -223,55 +395,74 @@ export function penHandler(
         );
         if (press.dragged || moved >= CLICK_SLOP) {
           press.dragged = true;
-          const p = press.at;
           // The handle out follows the pointer; the one in mirrors it.
-          points[points.length - 1] = {
-            x: p.x,
-            y: p.y,
-            in: { x: 2 * p.x - point.x, y: 2 * p.y - point.y },
-            out: { x: point.x, y: point.y },
-          };
+          const out = at(event);
+          const { at: p, ...put } = puts.at(-1)!;
+          const into = { x: 2 * p.x - out.x, y: 2 * p.y - out.y };
+          puts[puts.length - 1] = { ...put, at: p, in: into, out };
+          laid = [...laid.slice(0, -1), { ...laid.at(-1)!, put: puts.at(-1)! }];
         }
       }
-      session.requestOverlay();
+      changed();
     },
     pointerUp() {
       press = null;
-      session.requestOverlay();
+      changed();
     },
     pointerCancel() {
       press = null;
-      session.requestOverlay();
+      changed();
     },
     keyDown(event) {
       switch (event.key) {
         case "Escape":
-          if (points.length === 0) return false;
+          if (laid.length === 0) return false;
           reset();
           return true;
         case "Enter":
-          if (points.length === 0) return false;
+          if (laid.length === 0) return false;
           finish(false);
           return true;
         case "Backspace":
-          if (points.length === 0 || press !== null) return false;
-          points.pop();
-          session.requestOverlay();
+          if (laid.length === 0 || press !== null) return false;
+          puts.pop();
+          laid = before.pop()!;
+          turn = 0;
+          changed();
           return true;
+        case "Tab": {
+          if (laid.length === 0) return false;
+          // The way to the pointer, or, where it follows nothing, the one that closes the shape.
+          const [first, last] = [next?.laid[0], next?.laid.at(-1)];
+          if (next?.isClosing !== true && areOnLines(laid.at(-1), last)) turn++;
+          else if (areOnLines(first, last)) closingTurn++;
+          changed();
+          return true;
+        }
         default:
-          return false;
+          return modifiersChanged(event);
       }
     },
-    ownsPress: () => points.length > 0,
+    keyUp: modifiersChanged,
+    ownsPress: () => laid.length > 0,
     drawOverlay(ctx, inSpace) {
-      if (points.length === 0) return;
+      const spot = next?.isClosing === true ? undefined : next?.laid.at(-1);
+      const isOnSpot = spot !== undefined && spot.spots.length > 0;
+      const over = spot === undefined || spot.way !== null ? null : spot.put.over;
+      if (laid.length === 0 && !isOnSpot && over === null) return;
       const z = zoom();
       contextIn(ctx, inSpace, services().scene, parent, (c) => {
-        drawDrawing(c, table, typeId, kind, points, hover, z, closes ? look : null);
+        if (laid.length > 0)
+          drawDrawing(c, { table, typeId, kind, laid, next, area: closes ? look : null }, z);
+        if (over !== null) drawFastening(c, over, z);
+        else if (isOnSpot) drawSpot(c, spot.at, z);
       });
     },
-    stop: reset,
-    drawing: () => points.length > 0,
+    stop() {
+      reset();
+      lines.close();
+    },
+    drawing: () => laid.length > 0,
   };
 }
 
@@ -341,26 +532,41 @@ export function pointByPointTool(
   };
 }
 
+/** What `drawDrawing` draws. */
+interface Drawing {
+  readonly table: KindTable;
+  readonly typeId: string;
+  readonly kind: ShapeKind;
+  readonly laid: readonly Laid[];
+  readonly next: Next | null;
+  /** The style of an area, where one is drawn. */
+  readonly area: Partial<ShapeStyle> | null;
+}
+
 /** The shape drawn so far in its real style, the line on to the pointer, and the points. */
 function drawDrawing(
   ctx: DrawContext,
-  table: KindTable,
-  typeId: string,
-  kind: ShapeKind,
-  points: readonly PenPoint[],
-  hover: Point | null,
+  { table, typeId, kind, laid, next, area }: Drawing,
   zoom: number,
-  area: Partial<ShapeStyle> | null,
 ): void {
   const px = 1 / zoom;
   const course = isCourse(kind);
+  const isClosed = area !== null || next?.isClosing === true;
+  const more = next?.laid.at(-1);
+  // The next point can move the one before it to the line that is followed.
+  const now = next === null ? laid : next.isClosing ? next.laid : next.laid.slice(0, -1);
   // A course and an area are drawn on to the pointer, as a click there would make them.
   const isOn = course || area !== null;
-  const drawn =
-    hover === null || !isOn ? points : [...points, { x: hover.x, y: hover.y }];
+  const shown = isOn ? (next?.laid ?? laid) : now;
+  const seen = (way: readonly Point[] | null): readonly Point[] | null =>
+    way === null ? null : sparse(way, px / 2);
+  const drawn = pointsOf(
+    shown.map((one) => ({ ...one, way: seen(one.way) })),
+    isClosed ? seen(next?.way ?? null) : null,
+  );
   const shape = penShape(
-    course ? through(drawn) : drawn,
-    area !== null && drawn.length > 2,
+    course ? fastened(shown, through(drawn)).points : drawn.points,
+    isClosed && drawn.points.length > 2,
     null,
     kind.kind,
   );
@@ -373,22 +579,31 @@ function drawDrawing(
     );
     ctx.withOffset(shape.x, shape.y, () => drawShape(table, typeId, model, ctx, shape));
   }
-  const last = points[points.length - 1]!;
-  if (hover !== null && !isOn) {
+  const last = now.at(-1)!;
+  if (next !== null && !next.isClosing && more !== undefined && (!isOn || more.isApart)) {
     const line = ctx.createPath();
-    line.moveTo(last.x, last.y);
-    if (last.out !== undefined)
-      line.bezierCurveTo(last.out.x, last.out.y, hover.x, hover.y, hover.x, hover.y);
-    else line.lineTo(hover.x, hover.y);
-    ctx.stroke(line, { color: ACCENT, width: px, dash: [4 * px, 3 * px] });
+    const { x, y } = more.at;
+    const { out } = pointsOf(now).points.at(-1)!;
+    line.moveTo(last.at.x, last.at.y);
+    if (more.way !== null) for (const p of seen(more.way)!) line.lineTo(p.x, p.y);
+    if (more.way === null && out !== undefined)
+      line.bezierCurveTo(out.x, out.y, x, y, x, y);
+    else line.lineTo(x, y);
+    // Dashed where it goes straight, and in another colour where it follows nothing though both ends are on lines.
+    ctx.stroke(line, {
+      color: more.isApart ? APART : ACCENT,
+      width: (more.isApart || more.way !== null ? 2 : 1) * px,
+      ...(more.way === null ? { dash: [4 * px, 3 * px] } : {}),
+    });
   }
-  if (last.in !== undefined && last.out !== undefined) {
+  const { in: into, out } = pointsOf(now).points.at(-1)!;
+  if (into !== undefined && out !== undefined) {
     const handles = ctx.createPath();
-    handles.moveTo(last.in.x, last.in.y);
-    handles.lineTo(last.out.x, last.out.y);
+    handles.moveTo(into.x, into.y);
+    handles.lineTo(out.x, out.y);
     ctx.stroke(handles, { color: ACCENT, width: px });
   }
-  points.forEach((p, i) => {
+  now.forEach(({ at: p }, i) => {
     const half = (POINT_PX / 2) * px;
     const mark = ctx.createPath();
     mark.rect(p.x - half, p.y - half, 2 * half, 2 * half);

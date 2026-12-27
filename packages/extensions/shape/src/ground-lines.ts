@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The lines and places of what is drawn on (docs/adr/0085): the borders, coasts and
+// towns of a map, which points drawn on it go to when they are near and which a shape
+// follows from one point to the next. What has them says so itself
+// (`ElementTypeEditing.linesOn`); here they are in the space of the container that is
+// drawn in, and there are none where nothing under the drawing has any.
+
+import type { ElementId, Point, Rect } from "@galatsa/core";
+import {
+  frameFillers,
+  linesUnder,
+  type DrawContext,
+  type LineSpot,
+  type ToolPointerEvent,
+  type ToolSession,
+} from "@galatsa/extension-api/editing";
+import { frameIds } from "@galatsa/extension-basics";
+import { simplified } from "./band.ts";
+
+/** A way along lines, or null for a straight line where none leads (`LineWay`). */
+export interface Way {
+  readonly from: LineSpot;
+  readonly to: LineSpot;
+  readonly points: readonly Point[] | null;
+}
+
+const MARK = "#2563eb";
+/** How large the ring round a point that is on a line or a place is, in CSS pixels. */
+const RING_PX = 5;
+
+/** The lines under a drawing tool, for as long as it is the tool. */
+export class GroundLines {
+  readonly #session: ToolSession;
+  readonly #changed: () => void;
+  #under: ReturnType<typeof linesUnder> = null;
+  #container: ElementId | null = null;
+  /** What was given is in the container's space; what it was in the frame's. */
+  readonly #spots = new WeakMap<LineSpot, LineSpot>();
+  readonly #ways = new WeakMap<readonly Point[], readonly Point[]>();
+  #frames: readonly ElementId[] | null = null;
+
+  /** `changed` is called when there are other lines than when they were last asked for. */
+  constructor(session: ToolSession, changed: () => void) {
+    this.#session = session;
+    this.#changed = changed;
+  }
+
+  /** The lines there are for what is drawn in a container, as it is now. */
+  open(container: ElementId | null): void {
+    this.close();
+    this.#container = container;
+    const { extensions } = this.#session;
+    const { doc, services } = this.#session.environment();
+    this.#under = linesUnder({ doc, services, extensions }, container, this.#changed);
+  }
+
+  /** The same, for the container under the pointer before anything is drawn. */
+  hover(event: ToolPointerEvent): ElementId | null {
+    const container = this.#frameAt(event);
+    if (this.#under === null ? container !== null : container !== this.#container)
+      this.open(container);
+    return container;
+  }
+
+  /** The frame under a point that has lines, by its box; the press itself looks closer. */
+  #frameAt({ world }: ToolPointerEvent): ElementId | null {
+    const { extensions } = this.#session;
+    const { doc, services } = this.#session.environment();
+    this.#frames ??= frameIds(doc).filter((id) =>
+      frameFillers({ doc, extensions }, id).some(
+        ({ type }) => type.editing?.linesOn !== undefined,
+      ),
+    );
+    const holds = (box: Rect | null): boolean =>
+      box !== null &&
+      world.x >= box.x &&
+      world.y >= box.y &&
+      world.x <= box.x + box.w &&
+      world.y <= box.y + box.h;
+    return this.#frames.findLast((id) => holds(services.scene.bounds(id))) ?? null;
+  }
+
+  close(): void {
+    this.#under?.lines.close();
+    this.#under = null;
+  }
+
+  /** From the container's space to the frame's. */
+  #offset(): Point {
+    const { scene } = this.#session.environment().services;
+    return this.#under === null || this.#under.frame === this.#container
+      ? { x: 0, y: 0 }
+      : scene.offset(this.#container, this.#under.frame);
+  }
+
+  /** What a point goes to within `reach`, the nearest first; nothing for a reach of 0. */
+  near(at: Point, reach: number): readonly LineSpot[] {
+    if (this.#under === null || !(reach > 0)) return [];
+    const by = this.#offset();
+    return this.#under.lines
+      .near({ x: at.x + by.x, y: at.y + by.y }, reach)
+      .map((spot) => this.#here(spot, by));
+  }
+
+  #here(spot: LineSpot, by: Point): LineSpot {
+    const { x, y } = spot.at;
+    const here = { kind: spot.kind, at: { x: x - by.x, y: y - by.y } };
+    this.#spots.set(here, spot);
+    return here;
+  }
+
+  /** The way from one of some spots to one of some others (`LinesOn.way`). */
+  way(
+    from: readonly LineSpot[],
+    to: readonly LineSpot[],
+    turn: number,
+    drawn?: readonly (readonly Point[])[],
+  ): Way | null {
+    if (this.#under === null || from.length === 0 || to.length === 0) return null;
+    const there = (spots: readonly LineSpot[]): LineSpot[] =>
+      spots.map((spot) => this.#spots.get(spot) ?? spot);
+    const way = this.#under.lines.way(
+      there(from),
+      there(to),
+      turn,
+      drawn?.map((points) => this.#ways.get(points) ?? points),
+    );
+    if (way === null) return null;
+    const spotOf = (spot: LineSpot, among: readonly LineSpot[]): LineSpot =>
+      among.find((one) => this.#spots.get(one) === spot) ?? among[0]!;
+    const by = this.#offset();
+    const points = way.points?.map(({ x, y }) => ({ x: x - by.x, y: y - by.y })) ?? null;
+    if (points !== null) this.#ways.set(points, way.points!);
+    return { from: spotOf(way.from, from), to: spotOf(way.to, to), points };
+  }
+}
+
+/** Shows that a point is on a line or a place. */
+export function drawSpot(ctx: DrawContext, { x, y }: Point, zoom: number): void {
+  const px = 1 / zoom;
+  const ring = ctx.createPath();
+  ring.arc(x, y, RING_PX * px, 0, 2 * Math.PI);
+  ctx.stroke(ring, { color: "#ffffff", width: 4 * px });
+  ctx.stroke(ring, { color: MARK, width: 2 * px });
+}
+
+/**
+ * Lines with no more than `most` points between their ends in all: those that matter
+ * least are left out, by how far the line is from them without them.
+ */
+export function thinnedWays(
+  ways: readonly (readonly Point[])[],
+  most: number,
+): readonly (readonly Point[])[] {
+  const count = (lines: readonly (readonly Point[])[]): number =>
+    lines.reduce((sum, line) => sum + line.length, 0);
+  if (count(ways) <= most) return ways;
+  const thinned = (tolerance: number): (readonly Point[])[] =>
+    ways.map((points) =>
+      points.length < 2
+        ? points
+        : simplified({ closed: false, points }, tolerance).points,
+    );
+  const extent = ways
+    .flat()
+    .reduce((far, { x, y }) => Math.max(far, Math.abs(x), Math.abs(y)), 0);
+  // The least tolerance that is enough, to within a tenth of itself.
+  let [low, high] = [extent * 1e-12, extent * 2];
+  while (high / low > 1.1) {
+    const middle = Math.sqrt(low * high);
+    if (count(thinned(middle)) > most) low = middle;
+    else high = middle;
+  }
+  return thinned(high);
+}
+
+/** Without the points that cannot be told from the one before them on the screen. */
+export function sparse(points: readonly Point[], pixel: number): readonly Point[] {
+  if (points.length < 200) return points;
+  let last = points[0]!;
+  return points.filter((point, i) => {
+    if (i > 0 && Math.hypot(point.x - last.x, point.y - last.y) < pixel) return false;
+    last = point;
+    return true;
+  });
+}

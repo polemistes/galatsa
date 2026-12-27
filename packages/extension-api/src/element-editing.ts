@@ -15,6 +15,7 @@ import type {
   Rect,
   Size,
 } from "@galatsa/core";
+import type { CommandContext } from "./command.ts";
 import type { ElementBox, ElementTypeView } from "./element-type.ts";
 import type { DrawContext, TextStyle } from "./draw.ts";
 import type { FieldDefinition } from "./fields.ts";
@@ -232,6 +233,14 @@ export interface ElementTypeEditing<M> {
    */
   areaLook?(model: M, box: Rect, area: Rect, others: readonly AreaThere[]): AreaLook;
 
+  /**
+   * Since 2.11. For a type that may be what a frame shows (`fillsFrame`) and that
+   * has lines and places of its own, as a map has borders, coasts and towns
+   * (docs/adr/0085): what a tool that draws on it can go to and go along. Asked for
+   * once for each drawing, with `box` in the space of the frame. Null: it has none.
+   */
+  linesOn?(model: M, box: Rect, use: LinesUse): LinesOn | null;
+
   /** Limits on what the user may do; the default allows resizing and rotating. */
   readonly capabilities?: Partial<Pick<ElementCapabilities, "resize" | "rotate">>;
 
@@ -417,6 +426,56 @@ export interface AreaLook {
 export interface AreaThere {
   readonly box: Rect;
   readonly fill: Fill | null;
+}
+
+/** Since 2.11. Who asks for the lines something has (`ElementTypeEditing.linesOn`). */
+export interface LinesUse {
+  readonly ctx: Pick<CommandContext, "doc" | "services" | "extensions">;
+  /** The frame that shows it: the space of all points here. */
+  readonly frame: ElementId;
+  /** There are more lines now than when they were last asked for, or other ones. */
+  changed(): void;
+}
+
+/**
+ * Since 2.11. The lines and places of something that is drawn on
+ * (`ElementTypeEditing.linesOn`). Every answer is given at once, so that a tool can
+ * ask with each move of the pointer; before the lines have been read there are none.
+ */
+export interface LinesOn {
+  /** The lines and places within `reach` of a point, one spot on each, the nearest first. */
+  near(at: Point, reach: number): readonly LineSpot[];
+  /**
+   * The way along the lines from one of some spots to one of some others: the nearest
+   * that a way leads between. Of several ways the shortest; `turn` asks for another:
+   * 1 for the next and so on, then none, and then the first again. Null where nothing
+   * is followed: what is nearest is on no line, or the user does not want it.
+   *
+   * `drawn` is given for the side that closes a shape: the ways (`LineWay.points`) that
+   * are in it already, which it does not go back over.
+   */
+  way(
+    from: readonly LineSpot[],
+    to: readonly LineSpot[],
+    turn: number,
+    drawn?: readonly (readonly Point[])[],
+  ): LineWay | null;
+  /** The tool is done with them. */
+  close(): void;
+}
+
+/** Since 2.11. A point on a line, or a place, that what is drawn goes to. */
+export interface LineSpot {
+  readonly at: Point;
+  readonly kind: "line" | "place";
+}
+
+/** Since 2.11. A way along lines (`LinesOn.way`). */
+export interface LineWay {
+  readonly from: LineSpot;
+  readonly to: LineSpot;
+  /** What lies between the two; null: both are on lines, and none leads from one to the other. */
+  readonly points: readonly Point[] | null;
 }
 
 /** Since 2.8. An element's box in some space: top-left corner of the unturned box, size, rotation. */

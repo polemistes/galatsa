@@ -33,6 +33,7 @@ import {
   type MapLevel,
 } from "@galatsa/map-data/files";
 import type { CutRecognition, CutSource } from "../cut.ts";
+import { shownAs } from "../draw.ts";
 import type {
   AreaShape,
   AreaShapes,
@@ -40,11 +41,14 @@ import type {
   HeightField,
   HeightSource,
   LayerRequest,
+  LinesRequest,
+  LineSource,
   MapSource,
   MissingData,
   Position,
   SourceGeometry,
   SourceItem,
+  SourceLine,
   TerrainArea,
 } from "./source.ts";
 
@@ -141,7 +145,7 @@ interface Names {
   readonly languages: readonly MapLanguages[];
 }
 
-export class WorldSource implements MapSource, HeightSource, AreaSource {
+export class WorldSource implements MapSource, HeightSource, AreaSource, LineSource {
   readonly data = DATA_SET;
   readonly sources = sourcesNamed([...SOURCES, FOREST_SOURCE]);
   readonly heightSources = sourcesNamed([HEIGHT_SOURCE]);
@@ -257,6 +261,78 @@ export class WorldSource implements MapSource, HeightSource, AreaSource {
       provinces: provinces.map(([layer, item]) => shape(layer, item)),
       lakes: lakes.map(([layer, item]) => shape(layer, item)),
     };
+  }
+
+  async lines(request: LinesRequest): Promise<{
+    readonly lines: readonly SourceLine[];
+    readonly coarser: MissingData | false;
+  }> {
+    try {
+      return { lines: await this.#lines(request, "10m"), coarser: false };
+    } catch (error) {
+      // As for an area: of the next level, which is always there.
+      if (!(error instanceof MissingFile)) throw error;
+      return { lines: await this.#lines(request, "50m"), coarser: error.why };
+    }
+  }
+
+  async #lines(request: LinesRequest, level: MapLevel): Promise<SourceLine[]> {
+    const { box, recognition, disputed, borders } = request;
+    const parts = (layer: DataLayer, isAsked: boolean): Promise<MapLayer[]> =>
+      isAsked ? this.#parts(layer, level, box) : Promise.resolve([]);
+    const [land, provinces, lakes, rivers] = await Promise.all([
+      this.#layer("land", level),
+      parts("provinces", request.provinces),
+      parts("lakes", request.lakes !== null),
+      parts("rivers", request.rivers !== null),
+    ]);
+    const { areas } = standings(land);
+    const model = { recognition, disputed: new Map(disputed) };
+    const shows = new Map(
+      land.items.flatMap(({ kind, id, class: name }) =>
+        kind !== "area" || id === undefined
+          ? []
+          : [
+              [
+                id,
+                shownAs(model, {
+                  id,
+                  class: name,
+                  ...(Object.hasOwn(areas, id) ? standingOf(areas[id]) : {}),
+                }).as,
+              ] as const,
+            ],
+      ),
+    );
+    const as = (id: string | undefined): string | undefined =>
+      id === undefined ? undefined : (shows.get(id) ?? id);
+    /** Not a border between two areas that the map shows as one. */
+    const isDrawn = ({ between: [a, b] = [undefined, undefined] }: MapItem): boolean =>
+      borders && (a === undefined || b === undefined || as(a) !== as(b));
+    const out: SourceLine[] = [];
+    const add = (layer: MapLayer, item: MapItem, line: Omit<SourceLine, "places">) => {
+      for (const ref of layer.lines(item)) out.push({ ...line, places: layer.arc(ref) });
+    };
+    for (const item of land.items)
+      if (item.kind !== "line") continue;
+      else if (item.class === "coast") add(land, item, { kind: "coast" });
+      else if (isDrawn(item)) add(land, item, { kind: "border" });
+    for (const layer of provinces)
+      for (const item of layer.items) add(layer, item, { kind: "province" });
+    for (const layer of lakes)
+      for (const item of layer.items)
+        if (item.rank <= request.lakes!)
+          for (const places of (layer.geometry(item).coordinates as Position[][][]).flat())
+            out.push({ kind: "lake", places });
+    for (const layer of rivers)
+      for (const item of layer.items)
+        if (item.rank <= request.rivers!)
+          add(layer, item, {
+            kind: "river",
+            // Under the lake it runs through, where lakes are shown.
+            isHidden: item.class === "lake-centerline" && request.lakes !== null,
+          });
+    return out;
   }
 
   /** The items of a layer with some ids, where the level has them. Only the files they are in are read. */
