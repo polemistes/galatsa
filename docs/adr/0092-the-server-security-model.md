@@ -1,6 +1,6 @@
 # 0092 The server: security model
 
-- Status: proposed
+- Status: **set aside.** Whoever runs a server must not be able to read what is on it, which this does not give. It has to be written anew before anything is built
 - Date: 2026-12-27
 - Code: none yet. The server will be `packages/server`, the client part `packages/sync`; the technical choices are in [0093](0093-the-server-and-synchronisation.md)
 

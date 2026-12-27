@@ -1,6 +1,6 @@
 # 0093 The server and synchronisation: technical choices
 
-- Status: proposed
+- Status: **set aside.** Whoever runs a server must not be able to read what is on it, which this does not give. It has to be written anew before anything is built
 - Date: 2026-12-27
 - Code: none yet. `packages/server` (the server, AGPL), `packages/sync` (the messages and the client, GPL), with changes in `packages/core/src/ydoc`, `packages/storage`, `packages/editor` and the desktop app named below. Who may do what is in [0092](0092-the-server-security-model.md)
 
