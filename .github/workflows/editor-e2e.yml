@@ -9,6 +9,8 @@
 #   image, a path of three slides, saved, opened and presented) and the
 #   editor's tests that have been seen to pass in all three browsers; and
 #   the web edition without a network in Chromium and Firefox.
+#   The pictures of maps are among them (map-visual.spec.ts): every browser is
+#   held to the same ones.
 # - "all" runs every editor test in all three browsers, for information, so
 #   a failure there does not fail the workflow (continue-on-error). Faults of
 #   the program that a test meets in one browser or on one system are marked
@@ -95,7 +97,7 @@ jobs:
           /guides.spec.ts /recovery.spec.ts /language.spec.ts /shell.spec.ts
           /path-editing.spec.ts /routes.spec.ts /presentation.spec.ts /frame-styles.spec.ts
           /text-edit-more.spec.ts /guide.spec.ts /text-engines.spec.ts /standalone-player.spec.ts /export.spec.ts /library.spec.ts /export-images.spec.ts /export-html.spec.ts /export-pdf.spec.ts /file-size.spec.ts
-          /map-insert.spec.ts /map-style.spec.ts /map-terrain.spec.ts
+          /map-insert.spec.ts /map-style.spec.ts /map-terrain.spec.ts /map-visual.spec.ts /image-transparency.spec.ts
           --project=chromium --project=editor-firefox --project=editor-webkit
 
       # The production build without a network, its manifest and a new
