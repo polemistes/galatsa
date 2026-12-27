@@ -206,6 +206,10 @@ describe("readCut", () => {
     expect(cut.layers.has("wrong")).toBe(false);
     expect(cut).toMatchObject({ languages: [], sources: [], recognitions: [] });
     expect(cut.kilometres).toBeUndefined();
+    for (const kilometres of [[0, 1], [1, 1e300], [1e-300, 1], ["1", "2"], [1], 5]) {
+      const wrong = { ...HEADER, kilometres } as unknown as CutHeader;
+      expect((await readCut(await writeCut(wrong, ARCS)))!.kilometres).toBeUndefined();
+    }
     expect(draws(cut)).toBeGreaterThan(0);
   });
 

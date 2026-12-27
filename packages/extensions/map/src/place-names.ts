@@ -16,8 +16,9 @@
 //    room, and is given another place where there is none, or smaller letters. The
 //    towns are the same in every language.
 // 3. What the user has moved or rewritten, and the map's notes (notes.ts), have
-//    their places, whatever is there, and what is in the way of them finds another. The rest stay where they were, and so
-//    they do when a name is hidden: no other takes its place.
+//    their places, whatever is there, and what is in the way of them finds
+//    another. The rest stay where they were, and so they do when a name is hidden:
+//    no other takes its place.
 
 import { CELL, Counts, OUTSIDE, WATER, type Ground, type Spot } from "./ground.ts";
 import {

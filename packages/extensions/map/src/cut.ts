@@ -504,7 +504,9 @@ function readItem(raw: unknown, arcs: Arcs): CutItem | null | undefined {
 function readKilometres(value: unknown): Pick<CutHeader, "kilometres"> {
   if (!Array.isArray(value) || value.length !== 2 || !value.every(isNumber)) return {};
   const [least, most] = value as [number, number];
-  return least > 0 && most >= least ? { kilometres: [least, most] } : {};
+  // A map is no wider than the widest view, and no narrower than a hand.
+  const fits = least >= 1e-4 && most >= least && most <= 1e6;
+  return fits ? { kilometres: [least, most] } : {};
 }
 
 function readRecognitions(value: unknown): CutRecognition[] {
