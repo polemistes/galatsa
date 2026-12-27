@@ -30,6 +30,11 @@ export interface SourceItem extends Omit<CutItemData, "kind" | "arcs" | "at" | "
   readonly nameOnly?: boolean;
 }
 
+/** A country or a disputed area, with whether it has a border on land. */
+export interface LandItem extends SourceItem {
+  readonly hasLandBorder?: boolean;
+}
+
 /** How fine data is: Natural Earth's levels, the finest first. */
 export type SourceLevel = "10m" | "50m" | "110m";
 
@@ -104,13 +109,34 @@ export interface HeightSource {
   }): Promise<Float32Array | null>;
 }
 
+/** The fine outline of a disputed area: polygons, each an outer ring and its holes. */
+export interface FineOutline {
+  readonly id: string;
+  readonly polygons: readonly (readonly (readonly Position[])[])[];
+}
+
 /** What a map of fetched details has from the world's data all the same (fetched-details.ts). */
 export interface BesideDetails {
-  /** The disputed areas in or near a rectangle, with their shapes and their names in `languages`. */
-  disputedIn(
+  /**
+   * The countries and disputed areas in or near a rectangle, with their shapes and what a
+   * cut says of them, and without a shape those that one of these can be shown as part of.
+   * Those of `also` too, wherever they are.
+   */
+  landIn(
     area: TerrainArea,
     languages: readonly string[],
-  ): Promise<readonly SourceItem[]>;
+    also: ReadonlySet<string>,
+  ): Promise<readonly LandItem[]>;
+  /** The sets of borders, with their names in `languages`, the default one first. */
+  recognitions(languages: readonly string[]): Promise<readonly CutRecognition[]>;
+  /**
+   * The fine outlines there are of disputed areas in or near a rectangle, and the ids of
+   * all there is one of. Rejects where they are not to be had.
+   */
+  outlinesIn(area: TerrainArea): Promise<{
+    readonly outlines: readonly FineOutline[];
+    readonly ids: ReadonlySet<string>;
+  }>;
   /** The seas and fjords there, the same way. */
   seasIn(area: TerrainArea, languages: readonly string[]): Promise<readonly SourceItem[]>;
 }

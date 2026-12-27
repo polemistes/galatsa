@@ -28,6 +28,7 @@ import {
   languagesFile,
   layerFiles,
   namesFile,
+  OUTLINES_FILE,
   type HeightLevel,
   type LayerName as DataLayer,
   type MapLevel,
@@ -35,14 +36,16 @@ import {
 import type { CutRecognition, CutSource } from "../cut.ts";
 import type { PlaceIn } from "../tiles/credits.ts";
 import { Lakes } from "./lines.ts";
-import { isDisputed, shownAs } from "../draw.ts";
+import { shownAs } from "../draw.ts";
 import type {
   AreaShape,
   AreaShapes,
   AreaSource,
   BesideDetails,
+  FineOutline,
   HeightField,
   HeightSource,
+  LandItem,
   LayerRequest,
   LinesRequest,
   LineSource,
@@ -252,24 +255,40 @@ export class WorldSource
     });
   }
 
-  async disputedIn(
+  async landIn(
     { box, width }: TerrainArea,
     languages: readonly string[],
-  ): Promise<readonly SourceItem[]> {
+    also: ReadonlySet<string>,
+  ): Promise<readonly LandItem[]> {
     const land = await this.#finestLand(width);
-    const items = land
-      .inside(box)
-      .filter((item) => item.kind === "area" && isDisputed(item));
-    if (items.length === 0) return [];
     // The coarser levels name the countries and the areas already.
     const names = await this.#names("50m", languages);
-    return items.map((item) => ({
-      class: item.class,
-      ...(item.id === undefined
-        ? {}
-        : { id: item.id, names: namesOf(item.id, names, languages) }),
-      geometry: land.geometry(item, box),
+    const onLand = new Set(
+      land.items.flatMap(({ between: [a, b] = [undefined, undefined] }) =>
+        a === undefined || b === undefined ? [] : [a, b],
+      ),
+    );
+    const named = (id: string) => namesOf(id, names, languages);
+    return landItems(land, box, named, { also }).map((item) => ({
+      ...item,
+      hasLandBorder: item.id !== undefined && onLand.has(item.id),
     }));
+  }
+
+  async outlinesIn({ box }: TerrainArea): Promise<{
+    readonly outlines: readonly FineOutline[];
+    readonly ids: ReadonlySet<string>;
+  }> {
+    const layer = await this.#open(OUTLINES_FILE, openLayer);
+    return {
+      ids: new Set(layer.items.flatMap(({ id }) => id ?? [])),
+      outlines: layer.inside(box).flatMap((item) => {
+        const { coordinates } = layer.geometry(item, box);
+        return item.id === undefined
+          ? []
+          : [{ id: item.id, polygons: coordinates as Position[][][] }];
+      }),
+    };
   }
 
   async seasIn(
@@ -512,31 +531,11 @@ export class WorldSource
       if (list === undefined) layers.set(layer, [item]);
       else list.push(item);
     };
-    const { areas } = standings(land);
-    const here = new Set<string>();
-    const wanted = new Set<string>();
-    for (const item of land.inside(box)) {
-      if (item.kind === "area") {
-        const standing =
-          item.id !== undefined && Object.hasOwn(areas, item.id)
-            ? areas[item.id]
-            : undefined;
-        if (item.id !== undefined) here.add(item.id);
-        if (standing !== undefined) for (const id of partiesOf(standing)) wanted.add(id);
-        put("land", { ...itemOf(land, item), ...standingOf(standing) });
-      } else put(item.class === "coast" ? "coast" : "borders", itemOf(land, item));
-    }
-    // The countries an area here can be shown as part of, wherever they are;
-    // also one that has no land but its disputed areas (Palestine).
-    for (const id of [...wanted].sort()) {
-      if (here.has(id) || !id.startsWith("c:")) continue;
-      const tint = land.find(id)?.tint ?? freeTint(land, areas, id);
-      put("land", {
-        ...named(id),
-        ...(tint === undefined ? {} : { tint }),
-        geometry: null,
-      });
-    }
+    for (const item of landItems(land, box, (id) => named(id).names))
+      put("land", item);
+    for (const item of land.inside(box))
+      if (item.kind !== "area")
+        put(item.class === "coast" ? "coast" : "borders", itemOf(land, item));
     for (const layer of provinces)
       for (const item of layer.inside(box)) put("provinces", itemOf(layer, item));
     for (const layer of plain.flat())
@@ -586,6 +585,64 @@ export class WorldSource
     ]);
     return { names, languages: more };
   }
+}
+
+/**
+ * The countries and disputed areas in a rectangle, and the countries one of them can be
+ * shown as part of, wherever they are; also one that has no land but its disputed areas
+ * (Palestine). `near`: of the shapes only what is near the rectangle, and all that is
+ * `also` asked for.
+ */
+function landItems(
+  land: MapLayer,
+  box: DegreeBox,
+  names: (id: string) => readonly string[] | undefined,
+  near?: { readonly also: ReadonlySet<string> },
+): SourceItem[] {
+  const { areas } = standings(land);
+  const here = new Set<string>();
+  const wanted = new Set<string>();
+  const named = (id: string | undefined): Pick<SourceItem, "id" | "names"> => {
+    const own = id === undefined ? undefined : names(id);
+    return {
+      ...(id === undefined ? {} : { id }),
+      ...(own === undefined ? {} : { names: own }),
+    };
+  };
+  const tinted = (tint: number | undefined): Pick<SourceItem, "tint"> =>
+    tint === undefined ? {} : { tint };
+  const found = new Set(land.inside(box));
+  for (const id of near?.also ?? []) {
+    const item = land.find(id);
+    if (item !== undefined) found.add(item);
+  }
+  const out = [...found].flatMap((item): SourceItem[] => {
+    const { id, kind, class: name, rank, tint } = item;
+    if (kind !== "area") return [];
+    const standing =
+      id !== undefined && Object.hasOwn(areas, id) ? areas[id] : undefined;
+    if (id !== undefined) here.add(id);
+    if (standing !== undefined) for (const one of partiesOf(standing)) wanted.add(one);
+    return [
+      {
+        ...named(id),
+        ...(name === land.layer ? {} : { class: name }),
+        rank,
+        ...tinted(tint),
+        geometry: near === undefined ? land.geometry(item) : land.geometry(item, box),
+        ...standingOf(standing),
+      },
+    ];
+  });
+  for (const id of [...wanted].sort()) {
+    if (here.has(id) || !id.startsWith("c:")) continue;
+    out.push({
+      ...named(id),
+      ...tinted(land.find(id)?.tint ?? freeTint(land, areas, id)),
+      geometry: null,
+    });
+  }
+  return out;
 }
 
 /**

@@ -6,7 +6,14 @@
 // files: what makes no sense in them is left out.
 
 import { breather } from "../breather.ts";
-import { CUT_VERSION, GRID, zoomOf, type CutItemData, type CutSource } from "../cut.ts";
+import {
+  CUT_VERSION,
+  GRID,
+  zoomOf,
+  type CutItemData,
+  type CutRecognition,
+  type CutSource,
+} from "../cut.ts";
 import type { MapWindow } from "../model.ts";
 import type { RoadClass } from "../theme.ts";
 import { TILE_EDGE, latitudeAt, type Tile } from "../tiles/grid.ts";
@@ -18,8 +25,10 @@ import {
 } from "../tiles/mvt.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { areasOf, ringsOf } from "./contour.ts";
+import { CountryLines, type Countries, type CountrySource } from "./countries.ts";
 import { Coverage } from "./coverage.ts";
-import { SPARE_RANKS } from "./cut.ts";
+import { SPARE_RANKS, partiesOf } from "./cut.ts";
+import { TooTangled } from "./faces.ts";
 import {
   joined,
   lengthOf,
@@ -31,6 +40,7 @@ import {
   type Line,
 } from "./plane.ts";
 import { kilometresAcross, projectionOf } from "./project.ts";
+import type { Position } from "./source.ts";
 import { writeCut } from "./write.ts";
 
 export interface DetailsRequest {
@@ -48,8 +58,12 @@ export interface DetailTiles {
   /** What the data is called ("osm-20261220"). */
   readonly data: string;
   readonly sources: readonly CutSource[];
-  /** The disputed areas in view (`disputed` in the cut's layers): the tiles do not have the borders the user chose. */
-  readonly disputed: readonly CutItemData[];
+  /** The land about the view and its fine outlines; null where they are not to be had. */
+  readonly countries: CountrySource | null;
+  /** The sets of borders its areas are placed in. */
+  readonly recognitions: readonly CutRecognition[];
+  /** The disputed areas in view that the map cannot have right (`disputed` in the cut's layers), with the land as `CountrySource` has it or without. */
+  disputed(hasCountries: boolean): readonly CutItemData[];
   /** The seas and fjords of the program's own data, on the flat map: the tiles do not name them all. */
   readonly seas: readonly NamedArea[];
 }
@@ -206,6 +220,10 @@ export function namesOf(
   });
 }
 
+/** A country as the tiles write it: three capital letters. */
+const codeIn = (value: TagValue | undefined): string | null =>
+  typeof value === "string" && /^[A-Z]{3}$/.test(value) ? value : null;
+
 // ---------------------------------------------------------------------------
 // Gathering
 // ---------------------------------------------------------------------------
@@ -236,9 +254,12 @@ class Gathered {
   readonly #request: DetailsRequest;
   readonly #project: (place: [number, number]) => [number, number] | null;
   readonly #most: number;
+  readonly #countries: CountryLines | null;
 
-  constructor(request: DetailsRequest) {
+  /** `countries` gets the shores and borders as well, as the tiles have them. */
+  constructor(request: DetailsRequest, countries: CountryLines | null = null) {
     this.#request = request;
+    this.#countries = countries;
     const { view, aspect } = request;
     this.#project = projectionOf(view, aspect, Infinity);
     this.#most = zoomOf(view.width) + SPARE_RANKS;
@@ -250,7 +271,13 @@ class Gathered {
     );
   }
 
-  tile({ z, x, y }: Tile, layers: readonly VectorLayer[]): void {
+  /** Places in degrees, on the flat map. */
+  plane(places: readonly Position[]): number[] {
+    return places.flatMap((place) => this.#project([...place]) ?? []);
+  }
+
+  tile(tile: Tile, layers: readonly VectorLayer[]): void {
+    const { z, x, y } = tile;
     const count = 2 ** z;
     for (const { name, extent, features } of layers) {
       const plane = (points: Line): number[] => {
@@ -263,11 +290,12 @@ class Gathered {
         }
         return out;
       };
-      this.#layer(name, extent, features, plane);
+      this.#layer(tile, name, extent, features, plane);
     }
   }
 
   #layer(
+    tile: Tile,
     name: string,
     extent: number,
     features: readonly VectorFeature[],
@@ -310,6 +338,7 @@ class Gathered {
         const rings = feature.parts();
         const isSea = kind === "ocean";
         area(isSea ? "ocean" : "lakes", rings);
+        if (isSea) this.#countries?.sea(tile, extent, within(rings, square));
         // The line along the shore, to be followed (docs/adr/0085): in the square only,
         // where no edge of the area is one that a tile was cut at.
         const shore = rings.flatMap((ring) => ringWithin(ring, square));
@@ -358,14 +387,24 @@ class Gathered {
           line("rail", { rank: 9 }, inside(feature));
       } else if (name === "boundary" && type === "line") {
         const level = tag("admin_level");
-        if (tag("maritime") === 1 || typeof level !== "number") continue;
+        if (typeof level !== "number" || level > 4) continue;
+        const parts = inside(feature);
+        const isAtSea = tag("maritime") === 1;
+        const isDisputed = tag("disputed") === 1;
+        if (level <= 2) {
+          const [left, right] = [codeIn(tag("adm0_l")), codeIn(tag("adm0_r"))];
+          for (const part of parts)
+            this.#countries?.border(tile, extent, part, {
+              left,
+              right,
+              isAtSea,
+              isDisputed,
+            });
+        } else for (const part of parts) this.#countries?.province(tile, extent, part);
+        if (isAtSea) continue;
         if (level <= 2)
-          line(
-            "borders",
-            { class: tag("disputed") === 1 ? "disputed" : "border" },
-            inside(feature),
-          );
-        else if (level <= 4) line("provinces", {}, inside(feature));
+          line("borders", { class: isDisputed ? "unsettled" : "border" }, parts);
+        else line("provinces", {}, parts);
       } else if (name === "place" && type === "point")
         this.#place(feature, kind, extent, plane);
       else if (name === "water_name") this.#water(feature, kind, extent, plane);
@@ -582,11 +621,15 @@ export async function makeDetails(
     signal?.throwIfAborted();
   };
   const window: Box = [-MARGIN, -MARGIN, 1 + MARGIN, aspect + MARGIN];
-  const found = new Gathered(request);
+  const borders =
+    from.countries === null ? null : new CountryLines(from.tiles.map(([tile]) => tile));
+  const found = new Gathered(request, borders);
   for (const [tile, file] of from.tiles) {
     if (file !== null) found.tile(tile, readVectorTile(file, DETAIL_LAYERS) ?? []);
     await breathe();
   }
+  const countries = borders === null ? null : countriesOf(borders, from.countries!);
+  await breathe();
 
   const lines = new Lines();
   const add = (points: Line, isRing: boolean): number[] => {
@@ -596,6 +639,8 @@ export async function makeDetails(
     return line === null ? [] : [line];
   };
   const layers = new Map<string, CutItemData[]>();
+  /** Countries that are not in view. */
+  const away: CutItemData[] = [];
   /** The items with lines, whose arcs are known at the end. */
   const drawn: {
     readonly layer: string;
@@ -606,9 +651,35 @@ export async function makeDetails(
     if (own.length > 0) drawn.push({ layer, item, lines: own });
   };
 
-  // The land is all of the map, and the sea lies over it.
-  const [x0, y0, x1, y1] = window;
-  keep("land", { kind: "area" }, add([x0, y0, x1, y0, x1, y1, x0, y1], true));
+  if (countries === null) {
+    // The land is all of the map, and the sea lies over it.
+    const [x0, y0, x1, y1] = window;
+    keep("land", { kind: "area" }, add([x0, y0, x1, y0, x1, y1, x0, y1], true));
+  } else {
+    found.lines.forEach(({ layer }, word) => {
+      if (layer === "borders") found.lines.delete(word);
+    });
+    for (const [item, rings] of landOf(countries, from.countries!)) {
+      const own = within(
+        rings.map((ring) => found.plane(ring)),
+        window,
+      ).filter((ring) => Math.abs(sizeOf(ring)) >= LEAST * LEAST);
+      const drawn = own.flatMap((ring) => add(ring, true));
+      if (drawn.length > 0) keep("land", item, drawn);
+      else away.push(item);
+      await breathe();
+    }
+    for (const { between, isDisputed, line } of countries.borders)
+      keep(
+        "borders",
+        {
+          kind: "line",
+          class: isDisputed ? "unsettled" : "border",
+          ...(between[0] === null && between[1] === null ? {} : { between }),
+        },
+        lineWithin(found.plane(line), window).flatMap((piece) => add(piece, false)),
+      );
+  }
 
   const rows = Math.ceil(aspect / PIECE);
   const inPieces = async (layer: string, rings: readonly Line[]): Promise<void> => {
@@ -732,7 +803,8 @@ export async function makeDetails(
   }
   for (const [layer, items] of Object.entries(waters))
     if (items.length > 0) layers.set(layer, items);
-  if (from.disputed.length > 0) layers.set("disputed", [...from.disputed]);
+  const disputed = from.disputed(countries !== null);
+  if (disputed.length > 0) layers.set("disputed", [...disputed]);
   await breathe();
 
   const { arcs, refs } = shareArcs(lines);
@@ -741,6 +813,15 @@ export async function makeDetails(
     layers.set(layer, list);
     list.push({ ...item, arcs: own.map((line) => refs[line]!) });
   }
+  // The countries that an area here can be shown as part of, though none of them is in view.
+  const land = layers.get("land") ?? [];
+  const inView = new Set(land.map(({ id }) => id));
+  const wanted = new Set([...land, ...disputed].flatMap((item) => [...partiesOf(item)]));
+  const others = away.filter(
+    ({ id }) => id !== undefined && wanted.has(id) && !inView.has(id),
+  );
+  if (others.length > 0)
+    layers.set("land", [...land, ...others.map((item) => ({ ...item, arcs: [] }))]);
   const kilometres = kilometresAcross(view, aspect);
   const { projection, center, turn, parallels, width, offset } = view;
   return writeCut(
@@ -752,11 +833,38 @@ export async function makeDetails(
       aspect,
       ...(kilometres === null ? {} : { kilometres }),
       languages,
-      recognitions: [],
+      recognitions: from.recognitions,
       layers: Object.fromEntries(layers),
     },
     arcs,
   );
+}
+
+/** The countries on a map; null where its borders are more than can be told apart. */
+function countriesOf(borders: CountryLines, source: CountrySource): Countries | null {
+  try {
+    return borders.solve(source);
+  } catch (error) {
+    if (!(error instanceof TooTangled)) throw error;
+    console.warn(error.message);
+    return null;
+  }
+}
+
+/** What a cut says of each piece of land, with its rings; without any for a country that is elsewhere. */
+function* landOf(
+  { land }: Countries,
+  source: CountrySource,
+): Generator<readonly [CutItemData, readonly (readonly Position[])[]]> {
+  const here = new Map(land.map(({ id, rings }) => [id, rings]));
+  for (const item of source.land) {
+    const { geometry: _, hasLandBorder: _on, rank: _rank, ...facts } = item;
+    if (item.id !== undefined)
+      yield [{ ...facts, kind: "area" }, here.get(item.id) ?? []];
+  }
+  // Nobody can tell whose this is.
+  const rest = here.get(null);
+  if (rest !== undefined) yield [{ kind: "area" }, rest];
 }
 
 /** The longer side of the rectangle round a line. */
