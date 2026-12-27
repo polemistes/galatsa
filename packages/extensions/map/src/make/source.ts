@@ -60,12 +60,19 @@ export interface MapSource {
   layers(request: LayerRequest): Promise<ReadonlyMap<string, readonly SourceItem[]>>;
 }
 
+/**
+ * Why a map is made of coarser data than it should be: there is no network to
+ * fetch the fine data over (or the server does not answer), or the fine data is
+ * not where the program looks for it, not installed or gone from the site.
+ */
+export type MissingData = "offline" | "absent";
+
 /** Heights, in metres above the sea; the sea is 0, but so is some of the land. */
 export interface HeightField {
   /** How long a cell of the data is, in degrees of latitude. */
   readonly cell: number;
-  /** The finest data was not to be had: there is no network. */
-  readonly coarser: boolean;
+  /** The fine data was not to be had, and why; false where it was, or was not needed. */
+  readonly coarser: MissingData | false;
   at(longitude: number, latitude: number): number;
 }
 

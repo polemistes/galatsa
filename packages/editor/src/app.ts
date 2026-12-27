@@ -38,6 +38,8 @@ import {
   type StorageSession,
   type WorkerLike,
 } from "@galatsa/storage";
+import type { About } from "./about.ts";
+import type { KeptData } from "./kept-data.ts";
 import { mountEditor } from "./dom.ts";
 import { acceptsInput, EditorDocument } from "./document.ts";
 import { Editor } from "./editor.ts";
@@ -121,6 +123,10 @@ export interface EditorAppOptions {
   readonly onEditor?: (editor: Editor) => void;
   /** The user's settings; default those kept in the browser's localStorage. */
   readonly settings?: UserSettings;
+  /** The fine map data the user can keep on the machine; left out where all of it is there. */
+  readonly mapData?: KeptData;
+  /** What "About Galatsa" tells; without it the settings do not offer it. */
+  readonly about?: About;
 }
 
 /** Notices of a file that opened damaged: it does not become the place saves go without asking. */
@@ -181,6 +187,9 @@ export class EditorApp {
   readonly recentFiles: Promise<RecentFiles | null>;
   /** The user's settings (user-settings.ts), for every document. */
   readonly settings: UserSettings;
+  /** What the settings show beside the user's choices. */
+  readonly mapData: KeptData | null;
+  readonly about: About | null;
   /** Reads of original image files by the renderer, for the open document (tests, diagnosis). */
   readonly imageStats = { originalReads: 0 };
   readonly #options: EditorAppOptions;
@@ -216,6 +225,8 @@ export class EditorApp {
     );
     this.#ownSettings = options.settings === undefined;
     this.settings = options.settings ?? new UserSettings(browserSettingsStorage());
+    this.mapData = options.mapData ?? null;
+    this.about = options.about ?? null;
     this.#loaded = loadExtensions(options.i18n, options.extensions);
     const root = options.root;
     root.replaceChildren();

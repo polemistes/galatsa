@@ -2,7 +2,8 @@
 <!--
   The user's settings (user-settings.ts): the language, quick or advanced
   mode (docs/adr/0047), how the wheel navigates, and whether the camera may
-  move. They belong to the user, not to
+  move; and in the web edition the map data kept on the machine
+  (docs/adr/0081), and "About Galatsa". They belong to the user, not to
   the presentation, and are kept in the browser. A modal dialog: the keyboard
   stays in it, Escape or "Close" closes it, and focus goes back to where it
   was.
@@ -13,6 +14,8 @@
   import type { Mode } from "@galatsa/extension-api";
   import type { Navigation } from "@galatsa/player";
   import type { EditorApp } from "../app.ts";
+  import AboutDialog from "./AboutDialog.svelte";
+  import MapDataSetting from "./MapDataSetting.svelte";
   import { MODE_SETTING, MOTION_SETTING, NAVIGATION_SETTING } from "../user-settings.ts";
   import { translator, Watched } from "./reactive.ts";
 
@@ -34,6 +37,7 @@
   const MOTION_CHOICES: readonly MotionPreference[] = ["system", "reduce", "allow"];
 
   let dialog: HTMLDialogElement | undefined = $state();
+  let isAboutOpen = $state(false);
 
   $effect(() => {
     if (dialog !== undefined && !dialog.open) dialog.showModal();
@@ -117,11 +121,23 @@
     <p class="detail">{t("editor:settings.motion.detail")}</p>
   </fieldset>
 
+  {#if app.mapData !== null}
+    <MapDataSetting {i18n} data={app.mapData} />
+  {/if}
+
   <div class="buttons">
-    <button type="button" onclick={() => dialog?.close()}>
+    {#if app.about !== null}
+      <button type="button" data-action="about" onclick={() => (isAboutOpen = true)}>
+        {t("editor:about.heading")}
+      </button>
+    {/if}
+    <button type="button" class="close" onclick={() => dialog?.close()}>
       {t("editor:settings.close")}
     </button>
   </div>
+  {#if isAboutOpen && app.about !== null}
+    <AboutDialog {i18n} about={app.about} onclose={() => (isAboutOpen = false)} />
+  {/if}
 </dialog>
 
 <style>
@@ -198,6 +214,8 @@
   }
   .buttons {
     display: flex;
-    justify-content: flex-end;
+  }
+  .close {
+    margin-inline-start: auto;
   }
 </style>

@@ -76,6 +76,8 @@ jobs:
           cp apps/desktop/src-tauri/target/release/galatsa out/galatsa/
           cp LICENSE out/galatsa/
           cp -r apps/web/dist/licenses out/galatsa/licenses
+          # The fine map data, beside the program (docs/adr/0081).
+          cp -r apps/desktop/dist/maps out/galatsa/maps
           tar -C out -czf galatsa-linux-x86_64.tar.gz galatsa
 
       - name: Pack (Windows)
@@ -86,6 +88,8 @@ jobs:
           Copy-Item apps/desktop/src-tauri/target/release/galatsa.exe out/galatsa/
           Copy-Item LICENSE out/galatsa/
           Copy-Item -Recurse apps/web/dist/licenses out/galatsa/licenses
+          # The fine map data, beside the program (docs/adr/0081).
+          Copy-Item -Recurse apps/desktop/dist/maps out/galatsa/maps
           Compress-Archive -Path out/galatsa -DestinationPath galatsa-windows-x86_64.zip
 
       - name: Pack (macOS)

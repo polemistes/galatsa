@@ -6,36 +6,32 @@
 //
 // Importing this module makes a build take all of them along, so only the part of the
 // editor that makes maps does. Files with "-10m" in their name are the finest level and
-// its names; the others are enough for maps of a continent and up, and to find every
-// country and large town. The web edition keeps those for use without a network.
+// its names, and those of the rectangles in heights-60s/ the fine heights; the others are
+// enough for maps of a continent and up, and to find every country and large town. Those
+// are always there, and the fine ones where they are wanted: a package of their own on
+// Linux, fetched when they are used in the web edition (docs/adr/0081).
 
 import { HEIGHT_TILES } from "./height-files.ts";
-import type { DegreeBox } from "./layer.ts";
+import { boxesMeet, type DegreeBox } from "./layer.ts";
+import { LAYER_PARTS } from "./layer-parts.ts";
 
 const LAYERS = {
   "land-10m": new URL("../data/land-10m.gmd", import.meta.url),
   "land-50m": new URL("../data/land-50m.gmd", import.meta.url),
   "land-110m": new URL("../data/land-110m.gmd", import.meta.url),
-  "provinces-10m": new URL("../data/provinces-10m.gmd", import.meta.url),
   "provinces-50m": new URL("../data/provinces-50m.gmd", import.meta.url),
   "lakes-10m": new URL("../data/lakes-10m.gmd", import.meta.url),
   "lakes-50m": new URL("../data/lakes-50m.gmd", import.meta.url),
   "lakes-110m": new URL("../data/lakes-110m.gmd", import.meta.url),
-  "ice-10m": new URL("../data/ice-10m.gmd", import.meta.url),
   "ice-50m": new URL("../data/ice-50m.gmd", import.meta.url),
   "ice-110m": new URL("../data/ice-110m.gmd", import.meta.url),
-  "forest-10m": new URL("../data/forest-10m.gmd", import.meta.url),
   "forest-50m": new URL("../data/forest-50m.gmd", import.meta.url),
-  "urban-10m": new URL("../data/urban-10m.gmd", import.meta.url),
   "urban-50m": new URL("../data/urban-50m.gmd", import.meta.url),
-  "rivers-10m": new URL("../data/rivers-10m.gmd", import.meta.url),
   "rivers-50m": new URL("../data/rivers-50m.gmd", import.meta.url),
   "rivers-110m": new URL("../data/rivers-110m.gmd", import.meta.url),
-  "roads-10m": new URL("../data/roads-10m.gmd", import.meta.url),
   "roads-50m": new URL("../data/roads-50m.gmd", import.meta.url),
   "ferries-10m": new URL("../data/ferries-10m.gmd", import.meta.url),
   "ferries-50m": new URL("../data/ferries-50m.gmd", import.meta.url),
-  "rail-10m": new URL("../data/rail-10m.gmd", import.meta.url),
   "rail-50m": new URL("../data/rail-50m.gmd", import.meta.url),
   "places-10m": new URL("../data/places-10m.gmd", import.meta.url),
   "places-50m": new URL("../data/places-50m.gmd", import.meta.url),
@@ -65,13 +61,21 @@ const LANGUAGES = {
 export const LEVELS = ["10m", "50m", "110m"] as const;
 export type MapLevel = (typeof LEVELS)[number];
 
-export type LayerFileName = keyof typeof LAYERS;
+export type LayerFileName = keyof typeof LAYERS | keyof typeof LAYER_PARTS;
 export type LayerName = LayerFileName extends `${infer Name}-${MapLevel}` ? Name : never;
 
-/** The address of a layer at a level; undefined when the level does not have it. */
-export function layerFile(layer: LayerName, level: MapLevel): URL | undefined {
+/**
+ * The files of a layer at a level with what is in a rectangle, or all of them. The large
+ * layers of the finest level are divided by region. None when the level does not have
+ * the layer, or the layer nothing there.
+ */
+export function layerFiles(layer: LayerName, level: MapLevel, box?: DegreeBox): URL[] {
   const name = `${layer}-${level}`;
-  return Object.hasOwn(LAYERS, name) ? LAYERS[name as LayerFileName] : undefined;
+  if (Object.hasOwn(LAYERS, name)) return [LAYERS[name as keyof typeof LAYERS]];
+  if (!Object.hasOwn(LAYER_PARTS, name)) return [];
+  return LAYER_PARTS[name as keyof typeof LAYER_PARTS]
+    .filter((part) => box === undefined || boxesMeet(part.box, box))
+    .map(({ file }) => file);
 }
 
 export const namesFile = (part: "50m" | "10m"): URL => NAMES[part];

@@ -4,10 +4,10 @@
   "version": "../../../package.json",
   "identifier": "org.galatsa.app",
   "build": {
-    "frontendDist": "../../web/dist",
+    "frontendDist": "../dist/page",
     "devUrl": "http://localhost:5198",
     "beforeDevCommand": "pnpm --filter @galatsa/web exec vite --port 5198 --strictPort",
-    "beforeBuildCommand": "pnpm --filter @galatsa/web run build"
+    "beforeBuildCommand": "pnpm --filter @galatsa/web run build && pnpm --filter @galatsa/desktop run page"
   },
   "app": {
     "windows": [],
@@ -28,6 +28,7 @@
   "bundle": {
     "active": true,
     "targets": ["app"],
+    "resources": { "../dist/maps/": "maps/" },
     "license": "GPL-3.0-or-later",
     "category": "Productivity",
     "shortDescription": "Presentations on an infinite canvas",

@@ -3,7 +3,7 @@
 // From the source files to the data files: which layers there are, what goes into them,
 // and what our own files in sources/ change.
 
-import { DATA_SET } from "../../src/format.ts";
+import { SOURCE_SET } from "../../src/format.ts";
 import { foldName } from "../../src/names.ts";
 import {
   DEFAULT_RECOGNITION,
@@ -13,6 +13,7 @@ import {
 } from "../../src/standings.ts";
 import { AreaFinder, type Place, ViewBoxes } from "./finding.ts";
 import { joinBoxes } from "./boxes.ts";
+import { putLayer } from "./divide.ts";
 import { POLE, toSteps, wrap } from "./grid.ts";
 import type { KnownId } from "./ids.ts";
 import {
@@ -35,7 +36,7 @@ import { type Names, namesOf, type OwnName } from "./names.ts";
 import { type Feature, number, polygons, readFeatures, text } from "./natural-earth.ts";
 import { riverIds } from "./rivers.ts";
 import type { Labels } from "./wikidata.ts";
-import { type LayerFile, writeLayer } from "./write.ts";
+import type { LayerFile } from "./write.ts";
 
 // ---------------------------------------------------------------------------------------
 // Our own files
@@ -289,7 +290,7 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
   /** Ids the two coarser levels have; their names are in a file with those. */
   const coarse = new Set<string>();
   const write = (file: Omit<LayerFile, "data">): void => {
-    files.set(`${file.layer}-${file.level}.gmd`, writeLayer({ data: DATA_SET, ...file }));
+    putLayer(files, { data: SOURCE_SET, ...file });
     for (const { id } of file.items) {
       if (id === undefined) continue;
       present.add(id);

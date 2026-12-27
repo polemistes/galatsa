@@ -36,6 +36,7 @@ import { nameCommands } from "./name-commands.ts";
 import { mapPicking } from "./name-parts.ts";
 import { MAP_TYPE } from "./model.ts";
 import { styleCommands } from "./style.ts";
+import { updateCommands } from "./update.ts";
 import { dropHiddenTerrain } from "./terrain.ts";
 import { newMapTool, viewTool } from "./tools.ts";
 import { mapLabel, mapView, mapViewExtension } from "./view.ts";
@@ -62,6 +63,7 @@ export type {
   SetThemeArgs,
 } from "./style.ts";
 export { cutLanguages } from "./derive.ts";
+export { mapDataIsInstalled } from "./coarser.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
 
@@ -127,7 +129,7 @@ export const mapExtension: EditExtension = defineEditExtension({
   view: mapViewExtension,
   contributes: {
     elementTypes: [mapEditing],
-    commands: [...mapCommands, ...styleCommands, ...nameCommands],
+    commands: [...mapCommands, ...styleCommands, ...nameCommands, ...updateCommands],
     afterCommands: [keepFilled, dropHiddenTerrain],
     tools: [newMapTool, viewTool, areasTool],
     panels: [
@@ -160,6 +162,7 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.rename,
           MAP_COMMANDS.resetNames,
           MAP_COMMANDS.setLanguage,
+          MAP_COMMANDS.updateData,
         ],
       },
       {

@@ -1145,6 +1145,36 @@ describe("the names on a map", () => {
     check(editor, stored, "after other languages");
   });
 
+  it("are not fetched at the cost of coarser lines, but for a map that is coarse", async () => {
+    for (const [missing, message] of [
+      ["offline", "galatsa.map:language.offline"],
+      ["absent", "galatsa.map:language.absent"],
+    ] as const) {
+      const { editor, map } = await ready();
+      const { cut } = stored(editor, map);
+      maker.missing = missing;
+      run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+      await editor.settled();
+      expect(stored(editor, map).cut).toEqual(cut);
+      expect(editor.notice).toMatchObject({ message });
+      maker.missing = false;
+    }
+    maker.missing = "absent";
+    const { editor, map } = await ready();
+    expect(stored(editor, map).cut).toMatchObject({ coarse: true });
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    await editor.settled();
+    expect(stored(editor, map).cut).toMatchObject({ coarse: true, language: "de" });
+    // The finer data has the names in the same language, and the map keeps it.
+    maker.missing = false;
+    run(editor, MAP_COMMANDS.updateData, { ids: [map] });
+    await vi.waitFor(() => expect(editor.services.imports.running()).toBe(false));
+    await editor.settled();
+    const finer = stored(editor, map);
+    expect(finer.cut).toMatchObject({ language: "de" });
+    expect(finer.cut?.coarse).toBeUndefined();
+  });
+
   it("keep all work where the names never come: saving, the map and what is on it", async () => {
     const assets = memoryAssets();
     const { editor, map } = await ready(open(undefined, assets));
@@ -1239,6 +1269,159 @@ describe("a map opened with the data of another view", () => {
     editor.undo.undo();
     await microtasks();
     check(editor, stored, "after the undo of it");
+  });
+});
+
+describe("a map made of other data than there is now", () => {
+  /** What is asked of the map data, and what the panel offers. */
+  const outdated = (editor: Editor, { frame }: MadeMap): string | null => {
+    editor.services.selection.set([frame]);
+    return panelState(editor.host.commands.context(editor.environment()))!.outdated;
+  };
+  const isOffered = (editor: Editor): boolean =>
+    editor.host.commands.isVisible(MAP_COMMANDS.updateData, editor.environment());
+  const dataOf = async (editor: Editor, id: ElementId): Promise<string> => {
+    const { cut } = stored(editor, id);
+    editor.services.decoded.get(cut!.asset, cutDecoder);
+    await editor.services.decoded.settled();
+    const read = editor.services.decoded.get(cut!.asset, cutDecoder);
+    if (read.state !== "ready") throw new Error(read.state);
+    return read.value.data;
+  };
+  /** Runs what the user asks for, until the map has what it wants. */
+  const update = async (editor: Editor, { frame }: MadeMap): Promise<void> => {
+    run(editor, MAP_COMMANDS.updateData, { ids: [frame] });
+    await vi.waitFor(() => expect(editor.services.imports.running()).toBe(false));
+    await editor.settled();
+  };
+
+  it("gets the data there is now as one undo step, and keeps all the user has chosen", async () => {
+    maker.data = "ne5.1.2-1";
+    const editor = open();
+    const one = insert(editor);
+    const other = insert(editor, viewOf([10, 50]), { x: 900, y: 100, w: 640, h: 360 });
+    await editor.settled();
+    run(editor, MAP_COMMANDS.colourAreas, {
+      id: one.map,
+      parts: ["c:GEO"],
+      fill: "#ff0000",
+    });
+    run(editor, MAP_COMMANDS.setLayer, {
+      ids: [one.map],
+      layer: "roads",
+      values: { on: false },
+    });
+    await editor.settled();
+    maker.data = "ne5.1.2-2";
+    const before = [stored(editor, one.map), stored(editor, other.map)] as const;
+    expect(await dataOf(editor, one.map)).toBe("ne5.1.2-1");
+    expect(outdated(editor, one)).toBe("older");
+    expect(isOffered(editor)).toBe(true);
+    // In quick mode nobody is asked to think of it.
+    editor.services.mode.set("quick");
+    expect(isOffered(editor)).toBe(false);
+    editor.services.mode.set("advanced");
+
+    const steps = editor.undo.undoStack.length;
+    await update(editor, one);
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    check(editor, stored, "updated");
+    const now = stored(editor, one.map);
+    expect(await dataOf(editor, one.map)).toBe("ne5.1.2-2");
+    expect(outdated(editor, one)).toBeNull();
+    // The same view, and all else as it was.
+    const { cut: _c, relief: _r, heights: _h, view, ...rest } = now;
+    const { cut: _c2, relief: _r2, heights: _h2, view: was, ...restBefore } = before[0];
+    expect({ ...view, id: "" }).toEqual({ ...was, id: "" });
+    expect(rest).toEqual(restBefore);
+    expect(rest.areas.get("c:GEO")).toEqual({ fill: "#ff0000" });
+    // The other map is not touched, and has old data still.
+    expect(stored(editor, other.map)).toEqual(before[1]);
+    expect(await dataOf(editor, other.map)).toBe("ne5.1.2-1");
+    expect(outdated(editor, other)).toBe("older");
+
+    // The very data it had is back, and not the same made of the new.
+    editor.undo.undo();
+    await microtasks();
+    expect(stored(editor, one.map)).toEqual(before[0]);
+    editor.undo.redo();
+    await microtasks();
+    expect(stored(editor, one.map)).toEqual(now);
+  });
+
+  it("is not offered what is no newer: the same data, or a later version's", async () => {
+    for (const data of ["ne5.1.2-2", "ne6.0.0-1", undefined]) {
+      maker.data = data;
+      const editor = open();
+      const map = insert(editor);
+      await editor.settled();
+      await dataOf(editor, map.map);
+      expect(outdated(editor, map)).toBeNull();
+      expect(isOffered(editor)).toBe(false);
+      expect(editor.run(MAP_COMMANDS.updateData, { ids: [map.frame] }).ok).toBe(false);
+    }
+  });
+
+  it("is told of coarse data, in quick mode too, and gets the fine once it is to be had", async () => {
+    maker.missing = "offline";
+    const editor = open();
+    const map = insert(editor);
+    await editor.settled();
+    // Said once, for the lines and the mountains together.
+    expect(editor.notice).toMatchObject({ message: "galatsa.map:coarser" });
+    expect(stored(editor, map.map).cut).toMatchObject({ coarse: true });
+    expect(stored(editor, map.map).relief).toMatchObject({ coarse: true });
+    editor.services.mode.set("quick");
+    expect(outdated(editor, map)).toBe("coarse");
+    expect(isOffered(editor)).toBe(true);
+
+    // Still without: the map is left as it is, with no undo step, and that is said.
+    const before = stored(editor, map.map);
+    const steps = editor.undo.undoStack.length;
+    await update(editor, map);
+    expect(stored(editor, map.map)).toEqual(before);
+    expect(editor.undo.undoStack).toHaveLength(steps);
+    expect(editor.notice).toMatchObject({ message: "galatsa.map:update.coarser" });
+
+    maker.missing = false;
+    await update(editor, map);
+    check(editor, stored, "finer");
+    const now = stored(editor, map.map);
+    expect([now.cut, now.relief].map((made) => made?.coarse)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(outdated(editor, map)).toBeNull();
+    // In the document there is nothing to say so but where it is coarse.
+    const { cut } = editor.scene.stored(map.map)!.data as { cut: object };
+    expect(Object.keys(cut).sort()).toEqual(["aspect", "asset", "for"]);
+  });
+
+  it("is told before the view is taken that the map will be coarse", async () => {
+    const editor = open();
+    const map = insert(editor);
+    await editor.settled();
+    maker.missing = "absent";
+    editor.services.selection.set([map.frame]);
+    editor.services.tools.pick(VIEW_TOOL);
+    const chooser = chooserOf(editor.doc)!;
+    // The names tell, before anything is made for a view.
+    await vi.waitFor(() => expect(chooser.coarser).toBe("absent"));
+    await pageKit();
+    // The whole world is made of the coarse data anyway.
+    await chooser.chooseQuick("world", "");
+    expect(chooser.coarser).toBe(false);
+    await chooser.chooseQuick("nordic", "Nordic");
+    expect(chooser.coarser).toBe("absent");
+    // What was kept of the fine data is enough here.
+    maker.missing = false;
+    chooser.zoom(2);
+    await vi.waitFor(() => expect(chooser.coarser).toBe(false));
+    chooser.cancel();
+    // Of a map to come, already before a place is chosen.
+    maker.missing = "offline";
+    editor.services.tools.pick(NEW_MAP_TOOL);
+    await vi.waitFor(() => expect(chooserOf(editor.doc)!.coarser).toBe("offline"));
   });
 });
 

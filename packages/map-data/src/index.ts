@@ -3,7 +3,7 @@
 // Reads the map data: for the part of the editor that makes maps, in a worker or not.
 // The addresses of the files are in "@galatsa/map-data/files".
 
-export { DATA_SET, STEPS } from "./format.ts";
+export { DATA_SET, isOlderData, STEPS } from "./format.ts";
 export { Heights, HeightTile, openHeights } from "./heights.ts";
 export {
   type ArcRef,

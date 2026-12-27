@@ -63,7 +63,7 @@ export default {
     "“{name}” was inserted, but the storage is full, so Galatsa cannot keep it automatically. Save the presentation as a file, and free some space.",
   "import.tooMany": "Only the first {count} files were inserted.",
   "import.workFailed": "That could not be done.",
-  "import.running": "Inserting…",
+  "import.running": "Working…",
   "import.progress": "How far the insert has come",
   "import.cancel": "Cancel",
   "import.report.heading": "What was not kept",
@@ -154,6 +154,28 @@ export default {
   "settings.navigation.trackpad": "Trackpad",
   "settings.navigation.trackpad.detail":
     "Two fingers move the canvas, and a pinch zooms. With a mouse, the wheel moves the canvas, and Ctrl with the wheel zooms.",
+  "settings.maps": "Map data",
+  "settings.maps.detail":
+    "Galatsa fetches the finest map data when a map needs it, and keeps it. To make maps of any place without a network, you can fetch all of it now: {all} MB.",
+  "settings.maps.here": "{here} MB of it are here already.",
+  "settings.maps.all":
+    "All map data is on this machine ({all} MB). You can make maps of any place without a network.",
+  "settings.maps.keep": "Keep all map data on this machine",
+  "settings.maps.progress": "How much of the map data has come",
+  "settings.maps.cancel": "Cancel",
+  "settings.maps.remove": "Remove",
+  "settings.maps.remove.detail":
+    "The maps in your presentations stay as they are. The data is fetched again when a map needs it.",
+  "settings.maps.network":
+    "Not all of it came, since the network did not answer. Galatsa goes on when it is back.",
+  "settings.maps.room": "Not all of it came, since the browser has no room for more.",
+  "about.heading": "About Galatsa",
+  "about.version": "Version {version}.",
+  "about.license": "Galatsa is free software under GPL-3.0-or-later. Its source is here:",
+  "about.maps": "Map data",
+  "about.maps.detail":
+    "Thanks to those who have made this data and given it freely to everyone. The borders of disputed areas, and some of the names, are put together by us.",
+  "about.fonts": "Fonts",
   "settings.motion": "Motion",
   "settings.motion.system": "Follow the system",
   "settings.motion.reduce": "Always without motion",

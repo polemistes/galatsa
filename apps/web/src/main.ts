@@ -20,10 +20,19 @@
 // dialogs instead (@galatsa/desktop, docs/adr/0036-desktop-shell.md), and
 // has no service worker.
 
-import { EditorApp, renderEditorUi, type Editor } from "@galatsa/editor";
+import {
+  EditorApp,
+  UserSettings,
+  browserSettingsStorage,
+  renderEditorUi,
+  type Editor,
+} from "@galatsa/editor";
+import { mapDataIsInstalled } from "@galatsa/extension-map";
 import "@galatsa/renderer/fonts.css";
 import { browserLocaleStorage, createI18n, isLocale } from "@galatsa/i18n";
+import { aboutGalatsa } from "./about.ts";
 import { PROGRAM_EXTENSIONS } from "./extensions.ts";
+import { keptMaps, startKeepingMaps } from "./kept-maps.ts";
 import { webMessages } from "./messages/index.ts";
 import { linkManifest, reopenNoted, startOffline } from "./offline.ts";
 
@@ -60,9 +69,15 @@ i18n.subscribe(showLanguage);
 // The desktop app's side, only where the page runs in it.
 const desktop = "__TAURI_INTERNALS__" in window ? await import("@galatsa/desktop") : null;
 const desktopStart = desktop?.installDesktop() ?? null;
+// The app has its map data with it, or on Linux in a package beside it.
+if (desktop !== null) mapDataIsInstalled();
 
 const root = document.getElementById("app");
 if (root === null) throw new Error("The page has no #app element");
+
+/** All of the map data on this machine if the user wants it; the app has it beside it. */
+const settings = new UserSettings(browserSettingsStorage());
+const mapData = desktop === null ? keptMaps(settings) : null;
 
 let app: EditorApp | null = null;
 const ready = EditorApp.start({
@@ -70,6 +85,9 @@ const ready = EditorApp.start({
   i18n,
   // The program's extensions (extensions.ts).
   extensions: PROGRAM_EXTENSIONS,
+  settings,
+  about: aboutGalatsa(),
+  ...(mapData === null ? {} : { mapData }),
   ...(desktopStart !== null
     ? {
         backend: desktopStart.backend,
@@ -118,6 +136,7 @@ const ready = EditorApp.start({
 });
 
 if (desktop === null) startOffline({ i18n, app: ready });
+if (mapData !== null) startKeepingMaps(mapData, ready);
 
 window.galatsaDev = {
   ready,

@@ -4,6 +4,7 @@
 // and the version they make up (docs/adr/0027).
 
 import { createHash } from "node:crypto";
+import { isFineMapData, isMapData } from "./map-files.ts";
 
 /** The parts of a bundle entry (Rolldown's output chunk or asset) used here. */
 export type BundleItem =
@@ -33,35 +34,43 @@ export interface PrecacheOptions {
 }
 
 /**
- * The map data (`.gmd`) that comes with the first visit: the two coarser
- * levels and their names, the coarse heights of the whole globe among them, some
- * 9.5 MB, enough to make a map of any place without a network
- * (docs/adr/0074-inserting-a-map.md, docs/adr/0079-map-topography.md), in any
- * language a map may have (docs/adr/0080-names-on-a-map.md).
- */
-const COARSE_MAPS = /(?:^|\/)[a-z]+-(?:50m|110m|240s)\b[^/]*\.gmd$/;
-/** The rest: kept once a map has needed them. The fine heights are in rectangles, named by a corner. */
-const MAPS = /(?:^|\/)(?:[a-z]+-(?:10m|50m|110m)|[NS]\d\d[EW]\d{3})\b[^/]*\.gmd$/;
-
-/**
- * Files not kept from the first visit: source maps; fonts in WOFF, which every
- * browser that can run the program reads as WOFF2 instead (the stylesheets
- * list WOFF2 first); and the map data, but for the coarser levels: all of it is
- * 84 MB, which would come down with the first visit of everyone, map or not.
- * Maps in a presentation carry their own piece of it and need none of these.
+ * Files not kept: source maps, and fonts in WOFF, which every browser that can
+ * run the program reads as WOFF2 instead (the stylesheets list WOFF2 first).
+ * The map data has a list of its own (`mapFiles`).
  */
 function unwanted(fileName: string): boolean {
-  if (fileName.endsWith(".gmd")) return !COARSE_MAPS.test(fileName);
-  return [".map", ".woff"].some((ending) => fileName.endsWith(ending));
+  return (
+    isMapData(fileName) || [".map", ".woff"].some((ending) => fileName.endsWith(ending))
+  );
 }
 
-/** The files that are kept when they are first used, sorted: the finer map data. */
-export function filesKeptWhenUsed(
-  bundle: Readonly<Record<string, BundleItem>>,
-): string[] {
-  return Object.keys(bundle)
-    .filter((fileName) => MAPS.test(fileName) && unwanted(fileName))
-    .sort();
+/** A file of the map data, and how large it is. */
+export interface MapFile {
+  readonly file: string;
+  readonly bytes: number;
+}
+
+/**
+ * The map data, sorted. The coarse part comes with the first visit: enough to
+ * make a map of any place without a network, some 9.5 MB. The fine part, 76 MB,
+ * is fetched when a map needs it, or when the user asks for all of it in the
+ * settings. Maps in a presentation carry their own piece and need none of it.
+ */
+export function mapFiles(bundle: Readonly<Record<string, BundleItem>>): {
+  readonly coarse: readonly MapFile[];
+  readonly fine: readonly MapFile[];
+} {
+  const files = Object.values(bundle)
+    .filter(({ fileName }) => isMapData(fileName))
+    .map((item): MapFile => ({
+      file: item.fileName,
+      bytes: item.type === "asset" ? item.source.length : 0,
+    }))
+    .sort((a, b) => (a.file < b.file ? -1 : 1));
+  return {
+    coarse: files.filter(({ file }) => !isFineMapData(file)),
+    fine: files.filter(({ file }) => isFineMapData(file)),
+  };
 }
 
 /**
@@ -95,10 +104,14 @@ export function precacheFiles(
   return files.sort();
 }
 
-/** A version that changes whenever a kept file's name or content does. */
+/**
+ * A version that changes whenever a kept file's name or content does, and with
+ * the map data there is, whose names say what is in them.
+ */
 export function precacheVersion(
   bundle: Readonly<Record<string, BundleItem>>,
   files: readonly string[],
+  maps: readonly string[] = [],
 ): string {
   const hash = createHash("sha256");
   for (const fileName of files) {
@@ -109,5 +122,6 @@ export function precacheVersion(
     hash.update(item.type === "chunk" ? item.code : item.source);
     hash.update("\0");
   }
+  for (const fileName of maps) hash.update(`${fileName}\0`);
   return hash.digest("hex").slice(0, 16);
 }

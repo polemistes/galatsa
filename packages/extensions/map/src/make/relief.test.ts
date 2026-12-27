@@ -166,7 +166,7 @@ describe("the relief of the real world", () => {
     });
     const area = { box: [40, 40, 46, 44] as const, width: 0.1 };
     const field = await offline.heights(area);
-    expect(field).toMatchObject({ coarser: true, cell: 1 / 15 });
+    expect(field).toMatchObject({ coarser: "offline", cell: 1 / 15 });
     const fine = await source.heights(area);
     expect(fine).toMatchObject({ coarser: false, cell: 1 / 60 });
     expect(Math.abs(field.at(44, 40.9) - fine.at(44, 40.9))).toBeLessThan(300);

@@ -28,16 +28,21 @@
 //   version before, is answered from there; anything else goes to the
 //   network as it would without a worker. Nothing from other sites is
 //   touched, and nothing is stored that is not on one of the lists.
-// - The finer map data (`whenUsed`) is not fetched at the first visit, but kept
-//   once a map has needed it (docs/adr/0074), in a cache of its own that lasts
-//   through updates: a file's name changes when its content does. Those that a
-//   new version no longer has are removed.
+// - The map data has a cache of its own that lasts through updates, since a
+//   file's name changes when its content does (docs/adr/0081): a new version
+//   fetches only what it does not have. The coarser part (`maps`) comes with
+//   the first visit, like the program; the finer (`whenUsed`) is kept once a map
+//   has needed it. The browser may have thrown any of it away: then it is
+//   fetched and kept again. What neither the version in use nor the one before
+//   has is removed.
 
 /** The files to keep, relative to the worker's folder, and the version they make up. */
 export interface Precache {
   readonly version: string;
   readonly files: readonly string[];
-  /** Files kept when they are first used. */
+  /** Files whose names change with their content, there from the first visit and kept through updates. */
+  readonly maps: readonly string[];
+  /** The same, kept when they are first used. */
   readonly whenUsed: readonly string[];
 }
 
@@ -92,8 +97,13 @@ export function metaCacheName(scopeUrl: string): string {
   return `${sitePrefix(scopeUrl)}meta`;
 }
 
-/** The cache of the files the site at `scopeUrl` keeps when they are used. */
-export function usedCacheName(scopeUrl: string): string {
+/**
+ * The cache of the map data the site at `scopeUrl` has, whatever its version. The
+ * settings put all of it there when the user asks (src/kept-maps.ts). Called
+ * "used" since it first had only what maps had used; another name would leave the
+ * old one behind in every browser that has it.
+ */
+export function mapsCacheName(scopeUrl: string): string {
   return `${sitePrefix(scopeUrl)}used`;
 }
 
@@ -120,23 +130,69 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
   const pageUrl = new URL("index.html", scope.scopeUrl).href;
   const noteKey = (entry: string) => new URL(`__galatsa/${entry}`, scope.scopeUrl).href;
   const scopePath = new URL(scope.scopeUrl).pathname;
-  const used = usedCacheName(scope.scopeUrl);
-  const whenUsed = new Set(
-    precache.whenUsed.map((file) => new URL(file, scope.scopeUrl).href),
-  );
+  const mapsCache = mapsCacheName(scope.scopeUrl);
+  const maps = precache.maps.map((file) => new URL(file, scope.scopeUrl).href);
+  const mapData = new Set([
+    ...maps,
+    ...precache.whenUsed.map((file) => new URL(file, scope.scopeUrl).href),
+  ]);
 
-  /** A file that is kept when it is used: from the cache, else fetched and put there. */
-  const fromUsed = async (key: string, event: WorkerFetchEvent): Promise<Response> => {
-    const cache = await scope.caches.open(used).catch(() => null);
+  /** The file itself, and not a page some servers give in place of one they lack. */
+  const isFile = (response: Response): boolean =>
+    response.status === 200 &&
+    !(response.headers.get("Content-Type") ?? "").startsWith("text/html");
+
+  /** A file of the map data: from the cache, else fetched and put there. */
+  const fromMaps = async (key: string, event: WorkerFetchEvent): Promise<Response> => {
+    const cache = await scope.caches.open(mapsCache).catch(() => null);
     const kept = await cache?.match(key).catch(() => undefined);
     if (kept !== undefined) return kept;
     const response = await scope.fetch(event.request);
-    // Where there is no room for it, it is only fetched again next time.
-    if (response.status === 200 && cache !== null) {
+    // Where there is no room for it, it is only fetched again next time. With
+    // "no-store" the page keeps it itself, to know whether there was room.
+    if (isFile(response) && cache !== null && event.request.cache !== "no-store") {
       const copy = response.clone();
       event.waitUntil(cache.put(key, copy).catch(() => {}));
     }
     return response;
+  };
+
+  /** Fetches the coarser map data that is not there from a version before. */
+  const fetchMaps = async (): Promise<void> => {
+    const cache = await scope.caches.open(mapsCache);
+    await Promise.all(
+      maps.map(async (url) => {
+        if ((await cache.match(url)) !== undefined) return;
+        const response = await scope.fetch(new Request(url));
+        if (!isFile(response)) throw new TypeError(`${url} was not found`);
+        await cache.put(url, response);
+      }),
+    );
+  };
+
+  /** Where the note has the map data of a version. */
+  const mapsKey = (version: string): string =>
+    noteKey(`maps/${encodeURIComponent(version)}`);
+
+  /**
+   * Notes the map data of this version, and removes what neither it nor the
+   * version before has: a page still running that one may need its own.
+   */
+  const removeOldMaps = async (note: Cache, before: string | null): Promise<void> => {
+    await note.put(mapsKey(current), new Response(JSON.stringify([...mapData])));
+    const noted = before === null ? undefined : await note.match(mapsKey(before));
+    const theirs = noted === undefined ? [] : ((await noted.json()) as string[]);
+    const wanted = new Set([...mapData, ...theirs]);
+    const files = await scope.caches.open(mapsCache);
+    const gone = (await files.keys()).filter(({ url }) => !wanted.has(url));
+    await Promise.all(gone.map((request) => files.delete(request)));
+    const versions = [current, before].flatMap((version) =>
+      version === null ? [] : mapsKey(version),
+    );
+    const old = (await note.keys()).filter(
+      ({ url }) => url.startsWith(noteKey("maps/")) && !versions.includes(url),
+    );
+    await Promise.all(old.map((request) => note.delete(request)));
   };
 
   /** The cache of the version in use before this one, once read from the note. */
@@ -157,8 +213,10 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
           // Past the HTTP cache: a page from before the update would name
           // files this version does not have.
           await cache.addAll(urls.map((url) => new Request(url, { cache: "reload" })));
+          await fetchMaps();
         } catch (error) {
-          // No half-filled cache is left behind.
+          // No half-filled cache is left behind. What came of the map data is
+          // whole files, and is there the next time.
           await scope.caches.delete(current);
           throw error;
         }
@@ -190,11 +248,8 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
         if (kept === null) await note.delete(noteKey(PREVIOUS_ENTRY));
         else await note.put(noteKey(PREVIOUS_ENTRY), new Response(kept));
         previous = Promise.resolve(kept);
-        if (await scope.caches.has(used)) {
-          const files = await scope.caches.open(used);
-          const gone = (await files.keys()).filter(({ url }) => !whenUsed.has(url));
-          await Promise.all(gone.map((request) => files.delete(request)));
-        }
+        // Tidying: nothing that goes wrong here is worth not taking over for.
+        await removeOldMaps(note, kept).catch(() => {});
         await scope.claimClients();
       })(),
     );
@@ -215,8 +270,8 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
       request.mode === "navigate" &&
       (url.pathname === scopePath || url.pathname === `${scopePath}index.html`);
     const key = isPage ? pageUrl : `${url.origin}${url.pathname}${url.search}`;
-    if (whenUsed.has(key)) {
-      event.respondWith(fromUsed(key, event));
+    if (mapData.has(key)) {
+      event.respondWith(fromMaps(key, event));
       return;
     }
     event.respondWith(
@@ -229,7 +284,12 @@ export function installServiceWorker(scope: WorkerScope, precache: Precache): vo
           before !== null && (await scope.caches.has(before))
             ? await (await scope.caches.open(before)).match(key)
             : undefined;
-        return kept ?? scope.fetch(request);
+        if (kept !== undefined) return kept;
+        // Its map data is with this version's.
+        const map = (await scope.caches.has(mapsCache))
+          ? await (await scope.caches.open(mapsCache)).match(key)
+          : undefined;
+        return map ?? scope.fetch(request);
       })(),
     );
   });

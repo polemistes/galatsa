@@ -7,13 +7,21 @@
 import type { CutRequest } from "./cut.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
+import type { MissingData } from "./source.ts";
 import type { WorkerAnswer, WorkerRequest } from "./worker.ts";
 
 /** What the worker makes of a view: its cut, or its height bands. */
 export interface MadeCut {
   readonly bytes: Uint8Array<ArrayBuffer>;
-  /** The finest data was not to be had: there is no network. */
-  readonly coarser: boolean;
+  /** The finest data was not to be had, and why. */
+  readonly coarser: MissingData | false;
+}
+
+/** The places a search found. */
+export interface Places {
+  readonly found: readonly FoundPlace[];
+  /** Only the larger ones were looked among, and why: so will the map be coarser. */
+  readonly coarser: MissingData | false;
 }
 
 type Answer = Exclude<WorkerAnswer, { readonly error: string }>;
@@ -40,7 +48,7 @@ export class CutMaker {
   async relief(
     relief: TerrainRequest,
     signal?: AbortSignal,
-  ): Promise<MadeRelief & { readonly coarser: boolean }> {
+  ): Promise<MadeRelief & { readonly coarser: MissingData | false }> {
     const answer = await this.#ask((id) => ({ id, relief }), signal);
     if (!("relief" in answer)) throw new Error("Not a relief");
     return { ...answer.relief, coarser: answer.coarser };
@@ -54,9 +62,10 @@ export class CutMaker {
   }
 
   /** Finds places by what is written. */
-  async search(search: SearchRequest): Promise<readonly FoundPlace[]> {
+  async search(search: SearchRequest): Promise<Places> {
     const answer = await this.#ask((id) => ({ id, search }));
-    return "found" in answer ? answer.found : [];
+    if (!("found" in answer)) throw new Error("Not places");
+    return { found: answer.found, coarser: answer.coarser };
   }
 
   #ask(message: (id: number) => WorkerRequest, signal?: AbortSignal): Promise<Answer> {

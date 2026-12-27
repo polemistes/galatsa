@@ -14,8 +14,24 @@
 
 export const MAGIC = "GMD1";
 
-/** Name of the data set: Natural Earth's version, and our own count of changes to it. */
-export const DATA_SET = "ne5.1.2-1";
+/** What the files say they were built from. Another name is a rebuild of them all. */
+export const SOURCE_SET = "ne5.1.2-1";
+
+/**
+ * The names of the data sets there have been, the oldest first: Natural Earth's version,
+ * and our own count of changes. A map says which it is made of. There is a new one when
+ * maps get something they did not, or something else: a layer, a border, a name.
+ *
+ * - `-1`: land, water, roads and names, with the sets of borders.
+ * - `-2`: forest, relief and height colours too.
+ */
+export const DATA_SETS = ["ne5.1.2-1", "ne5.1.2-2"] as const;
+/** The one that maps are made of now. */
+export const DATA_SET = DATA_SETS[DATA_SETS.length - 1]!;
+
+/** Whether something was made of an earlier data set than there is now. */
+export const isOlderData = (data: string): boolean =>
+  data !== DATA_SET && DATA_SETS.some((name) => name === data);
 
 /** Steps round the globe in the files; the same step is used from south to north. */
 export const STEPS = 10_000_000;
@@ -24,7 +40,7 @@ export type ItemKind = "area" | "line" | "point";
 
 export interface Header {
   readonly v: 1;
-  /** Name of the data set, which maps carry along. */
+  /** What it was built from. */
   readonly data: string;
   readonly layer: string;
   readonly level: string;

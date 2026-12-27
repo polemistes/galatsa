@@ -12,6 +12,8 @@ The plan has a desktop app with Tauri 2 (T4, T12) and the same editor as the web
 
 ### One page, two programs
 
+Since [0081](0081-map-data-in-the-editions.md) the page is `apps/desktop/dist/page`, the web edition's build without the fine map data, which lies beside the program and is found by `maps.rs`.
+
 The app shows the web edition's own build (`apps/web/dist`). The page sees that it runs in the app (`__TAURI_INTERNALS__`) and then loads `@galatsa/desktop`, which gives the program the store on the file system, the system's file dialogs, full screen through the window and the files given to the app, and starts no service worker. Everything else is the same code, tested in three browsers. In a browser, the module is never loaded.
 
 ### The store on the file system (`store.rs`)

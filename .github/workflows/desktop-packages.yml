@@ -13,7 +13,8 @@
 # - macOS: the portable edition, the same way as on Windows (first, while
 #   the machine has never had Galatsa). Then the disk image mounted and
 #   Galatsa.app copied to Applications; the file type in the app; the
-#   installed app runs its checks.
+#   installed app runs its checks. Only for a release, or when started by hand
+#   with `mac` set: GitHub has too few such machines for every run to wait for one.
 #
 # The builds are kept as the run's artifacts. Nothing is published here.
 
@@ -28,8 +29,17 @@ on:
       - "scripts/files-outside.ts"
       - ".github/workflows/desktop-packages.yml"
   workflow_dispatch:
-  # The release (release.yml) builds the packages with this.
+    inputs:
+      mac:
+        description: Also on macOS (left out while GitHub has few machines for it)
+        type: boolean
+        default: false
+  # The release (release.yml) builds the packages with this, those for macOS too.
   workflow_call:
+    inputs:
+      mac:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -133,6 +143,7 @@ jobs:
 
   macos:
     name: macOS (disk image, portable edition)
+    if: ${{ inputs.mac }}
     runs-on: macos-latest
     timeout-minutes: 60
     steps:

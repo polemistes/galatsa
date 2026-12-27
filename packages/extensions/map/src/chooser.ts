@@ -39,10 +39,18 @@ import { newViewId, worldLook } from "./fit.ts";
 import type { At, Look, Place } from "./make/look.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { QuickKey } from "./make/quick.ts";
+import type { MissingData } from "./make/source.ts";
 import type { MapModel, MapView } from "./model.ts";
 import { coarseTerrain } from "./terrain.ts";
 import { layersOf, mapLabel, themeOf } from "./view.ts";
-import { betterDraft, mapMaker, pageKit, readyKit, shelvedCut } from "./workshop.ts";
+import {
+  FINEST_WIDTH,
+  betterDraft,
+  mapMaker,
+  pageKit,
+  readyKit,
+  shelvedCut,
+} from "./workshop.ts";
 
 /** How long the world must stand still before better data is made for it, in milliseconds. */
 const STILL_MS = 150;
@@ -159,6 +167,10 @@ export class Chooser {
   #still: AbortController | null = null;
   #isHeld = false;
   #moving: ReturnType<typeof setTimeout> | undefined;
+  /** Why the fine data is not to be had, as the names tell; false where it is, or is not known yet. */
+  #missing: MissingData | false = false;
+  /** The same of the last view that data was made for. */
+  #made: { readonly view: string; readonly coarser: MissingData | false } | null = null;
   #closed = false;
 
   /** Opens the chooser of the selected map, or with `isNew` of one to come; null where there is none. */
@@ -197,6 +209,10 @@ export class Chooser {
     mapMaker()
       // i18n-ignore: a search nobody sees, that has the names read and ready
       .search({ text: "a", language: this.#language, limit: 1 })
+      .then(({ coarser }) => {
+        this.#missing = coarser;
+        if (coarser !== false) this.#tell();
+      })
       .catch(() => {});
   }
 
@@ -217,6 +233,24 @@ export class Chooser {
   /** So little of the world is shown that the heights there are look coarse. */
   get isTerrainCoarse(): boolean {
     return this.#model !== null && coarseTerrain(this.#model, this.#look.width) !== null;
+  }
+
+  /**
+   * Why the map will be coarser than it should be, if the user is done now:
+   * known when its data is made, and mostly before, from the names. Before
+   * anything is chosen (`isUntouched`), why maps of countries and smaller places
+   * will be.
+   */
+  get coarser(): MissingData | false {
+    const view = this.#shown;
+    if (view === null) return this.#missing;
+    if (view.width > FINEST_WIDTH) return false;
+    return this.#made?.view === view.id ? this.#made.coarser : this.#missing;
+  }
+
+  /** There is no map yet, or it shows what it did. */
+  get isUntouched(): boolean {
+    return this.#shown === null;
   }
 
   /** Where the map is, as the document has it; null when it is gone. */
@@ -363,8 +397,11 @@ export class Chooser {
     try {
       if ((await betterDraft(request, still.signal)) && isMeant()) this.#preview();
       if (!isMeant()) return;
-      const cut = await readCut((await shelvedCut(request, still.signal)).bytes);
+      const { bytes, coarser } = await shelvedCut(request, still.signal);
+      const cut = await readCut(bytes);
       if (cut === null || !isMeant()) return;
+      this.#made = { view: view.id, coarser };
+      this.#tell();
       keepDraft(view.id, { cut, beside: false });
       this.#preview();
     } catch {
@@ -376,8 +413,14 @@ export class Chooser {
   // Finding a place
   // -------------------------------------------------------------------------
 
-  search(text: string): Promise<readonly FoundPlace[]> {
-    return mapMaker().search({ text, language: this.#language, limit: FOUND_PLACES });
+  async search(text: string): Promise<readonly FoundPlace[]> {
+    const { found, coarser } = await mapMaker().search({
+      text,
+      language: this.#language,
+      limit: FOUND_PLACES,
+    });
+    this.#missing = coarser;
+    return found;
   }
 
   /** Shows a place that was found. A map that is not there yet is made with it. */

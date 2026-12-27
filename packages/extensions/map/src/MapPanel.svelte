@@ -235,6 +235,21 @@
       </div>
     {/if}
 
+    {#if state.outdated === "coarse" || (state.outdated === "older" && isAdvanced)}
+      <div class="outdated" data-part="outdated">
+        <p class="hint">{t(mapLabel(`update.${state.outdated}`))}</p>
+        <button
+          type="button"
+          data-command={MAP_COMMANDS.updateData}
+          onclick={() => {
+            actions.updateData(state.ids);
+            focusCanvas();
+          }}
+          >{t(mapLabel(state.outdated === "coarse" ? "update.finer" : "update"))}</button
+        >
+      </div>
+    {/if}
+
     {#if listed !== null}
       <div class="areas" data-part="areas">
         <select
@@ -699,6 +714,19 @@
   p {
     margin: 4px 0;
     font-size: 13px;
+  }
+  .outdated {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .outdated button {
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
   }
   .hint,
   .others,

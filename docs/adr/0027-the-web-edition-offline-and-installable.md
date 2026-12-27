@@ -22,6 +22,8 @@ The build turns the file into `sw.js` at the root of the site: a Vite plugin (`o
 
 Since [0074](0074-inserting-a-map.md) also the coarser map data with its names, some 8.5 MB with the coarse heights of the whole globe ([0079](0079-map-topography.md)), so that a map can be made without a network. The finer map data is kept from the first time a map needs it, in a cache of its own (`galatsa:<scope URL>:used`) that lasts through updates; what a new version no longer has is removed when it takes over.
 
+Since [0081](0081-map-data-in-the-editions.md) all of the map data is in that cache, the coarser part too, so that a new version fetches only what has changed; the files are in `maps/`, named after their content; what the version before had stays as long as that version does; and the user can ask for all of it in the settings.
+
 **The version** is a hash of the kept files' names and contents. Any change to a kept file changes `sw.js`, which is how the browser finds a new version.
 
 **What it does:**

@@ -23,11 +23,25 @@
 // only, which can tell whether a page can be installed).
 
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 import { OFFLINE_PORT } from "./playwright.config.ts";
 import { presentationReady } from "./start-page";
 
@@ -51,6 +65,8 @@ const TYPES: Record<string, string> = {
 let first = "";
 let next = "";
 let work = "";
+/** The map data that the new version has otherwise. */
+const CHANGED = "ferries-50m.0123456789ab.gmd";
 
 /** The site's server: serves `root` under /galatsa/, as GitHub Pages does. */
 class Site {
@@ -145,6 +161,20 @@ test.beforeAll(() => {
     worker,
     readFileSync(worker, "utf8").replace(/"version":"([0-9a-f]+)"/, '"version":"$1next"'),
   );
+  // One file of the map data has changed, and so has its name.
+  const [old] = readdirSync(join(next, "maps")).filter((name) =>
+    name.startsWith("ferries-50m."),
+  );
+  renameSync(join(next, "maps", old!), join(next, "maps", CHANGED));
+  for (const file of [
+    worker,
+    ...readdirSync(join(next, "assets"))
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => join(next, "assets", name)),
+  ]) {
+    const text = readFileSync(file, "utf8");
+    if (text.includes(old!)) writeFileSync(file, text.replaceAll(old!, CHANGED));
+  }
 });
 
 test.afterAll(() => {
@@ -313,6 +343,55 @@ test.describe("the web edition without a network", () => {
     await site.stop();
   });
 
+  /** The map data the page and its worker asked the server for: the files' names, without their checksums. */
+  const mapData = (): string[] =>
+    site.requests
+      .filter((path) => path.endsWith(".gmd"))
+      .map((path) => path.replace(/^.*\/([^/.]+)\.[^/]+$/, "$1"));
+  const isFine = (name: string): boolean => /-(10m|60s)\b/.test(name);
+  const isCoarser = "The map is drawn with coarser lines";
+
+  /** Whether every map has what is made for the view it shows, and how many are made of coarse data. */
+  const mapsOf = (page: Page): Promise<{ done: boolean; coarse: number }> =>
+    page.evaluate(() => {
+      const editor = (window as unknown as Dev).galatsaDev.editor()!;
+      type Made = { for: string; coarse?: true } | undefined;
+      const maps = [...editor.live.ids()]
+        .filter((id) => !editor.live.isGone(id))
+        .map((id) => editor.scene.element(id) as { type: string; data?: unknown })
+        .filter(({ type }) => type === "galatsa.map/map")
+        .map(
+          ({ data }) => data as Record<"cut" | "relief", Made> & { view: { id: string } },
+        );
+      return {
+        done:
+          maps.length > 0 &&
+          maps.every(
+            ({ cut, relief, view }) => cut?.for === view.id && relief?.for === view.id,
+          ),
+        coarse: maps.filter(({ cut, relief }) => cut?.coarse || relief?.coarse).length,
+      };
+    });
+
+  /** Insert, Map, the name of a place, Enter; `before` looks at the panel first. */
+  const makeMap = async (
+    page: Page,
+    place: string,
+    before?: (panel: Locator) => Promise<void>,
+  ): Promise<void> => {
+    await page.getByRole("button", { name: "Insert", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Map" }).click();
+    const panel = page.getByRole("region", { name: "What the map shows" });
+    await expect(panel).toBeVisible();
+    await before?.(panel);
+    await page.keyboard.type(place);
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeHidden();
+    await expect
+      .poll(async () => (await mapsOf(page)).done, { timeout: 60_000 })
+      .toBe(true);
+  };
+
   test("after one visit, a map is made with the network off, of the coarser data that came with it", async ({
     browser,
   }) => {
@@ -325,61 +404,44 @@ test.describe("the web edition without a network", () => {
     await editorReady(page);
     await workerReady(page);
     // The finer map data and heights did not come with the visit, the coarse did.
-    const fetched = site.requests.filter((path) => path.endsWith(".gmd"));
-    expect(fetched.some((path) => path.includes("land-50m"))).toBe(true);
-    expect(fetched.some((path) => path.includes("heights-240s"))).toBe(true);
-    expect(fetched.filter((path) => !/-(50m|110m|240s)\b/.test(path))).toEqual([]);
+    expect(mapData()).toEqual(
+      expect.arrayContaining(["land-50m", "names-50m", "forest-50m", "heights-240s"]),
+    );
+    expect(mapData().filter(isFine)).toEqual([]);
 
     await context.setOffline(true);
     await site.stop();
     await page.reload();
     await editorReady(page);
-    const make = async (place: string): Promise<void> => {
-      await page.getByRole("button", { name: "Insert", exact: true }).click();
-      await page.getByRole("menuitemradio", { name: "Map" }).click();
-      await page.keyboard.type(place);
-      await page.keyboard.press("Enter");
-      await expect(page.getByRole("region", { name: "What the map shows" })).toBeHidden();
-      // Selected, with its data made for what it shows.
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const editor = (window as unknown as Dev).galatsaDev.editor()!;
-              const maps = [...editor.live.ids()]
-                .filter((id) => !editor.live.isGone(id))
-                .map((id) => editor.scene.element(id) as { type: string; data?: unknown })
-                .filter(({ type }) => type === "galatsa.map/map")
-                .map(
-                  ({ data }) =>
-                    data as Record<"cut" | "relief", { for: string } | undefined> & {
-                      view: { id: string };
-                    },
-                );
-              return (
-                maps.length > 0 &&
-                maps.every(
-                  ({ cut, relief, view }) =>
-                    cut?.for === view.id && relief?.for === view.id,
-                )
-              );
-            }),
-          { timeout: 60_000 },
-        )
-        .toBe(true);
-    };
-    await make("Caucasus");
-    // The user is told why the lines are coarse.
-    await expect(page.getByText("The map is drawn with coarser lines")).toBeVisible();
+    // The user is told why the lines will be coarse before a place is chosen,
+    // and when the map is there.
+    await makeMap(page, "Caucasus", (panel) =>
+      expect(panel.getByText(/drawn with coarser lines\. You are offline/)).toBeVisible(),
+    );
+    await expect(page.getByText(isCoarser)).toBeVisible();
+    expect((await mapsOf(page)).coarse).toBe(1);
 
-    // With the network back, the finer data is fetched when a map needs it, and
-    // kept for the next time without.
+    // With the network back, the map gets the finer data when the user asks, of
+    // its own part of the world and not of the rest.
     await site.start();
     await context.setOffline(false);
-    await make("Norway");
+    site.requests.length = 0;
+    await page.getByRole("button", { name: "Get finer map data" }).click();
     await expect
-      .poll(() => site.requests.some((path) => path.includes("land-10m")))
-      .toBe(true);
+      .poll(() => mapsOf(page), { timeout: 60_000 })
+      .toEqual({
+        done: true,
+        coarse: 0,
+      });
+    await expect(page.getByRole("button", { name: "Get finer map data" })).toBeHidden();
+    expect(mapData()).toContain("land-10m");
+    expect(mapData().filter((name) => name.startsWith("forest-10m")).length).toBeLessThan(
+      5,
+    );
+    // Nothing that came with the first visit is fetched again.
+    expect(mapData().every(isFine)).toBe(true);
+
+    // What a map has used is kept for the next time without.
     await context.setOffline(true);
     await site.stop();
     await page.reload();
@@ -388,12 +450,13 @@ test.describe("the web edition without a network", () => {
     await expect(offer).toBeVisible({ timeout: 90_000 });
     await offer.getByRole("button", { name: "Not now" }).click();
     await editorReady(page);
-    await make("Georgia");
-    await expect(page.getByText("The map is drawn with coarser lines")).toBeHidden();
-    // The heights are kept by the part of the world: there were none of Georgia.
-    await expect(
-      page.getByText("The mountains are drawn from coarser heights"),
-    ).toBeVisible();
+    await makeMap(page, "Caucasus");
+    expect((await mapsOf(page)).coarse).toBe(0);
+    await expect(page.getByText(isCoarser)).toBeHidden();
+    // The other side of the globe has not been seen.
+    await makeMap(page, "New Zealand");
+    await expect(page.getByText(isCoarser)).toBeVisible();
+    expect((await mapsOf(page)).coarse).toBe(1);
     // The page's own pictures, the relief among them, have addresses of its own.
     const outside = requests.filter(
       (url) => !url.replace("blob:", "").startsWith(ORIGIN),
@@ -403,6 +466,70 @@ test.describe("the web edition without a network", () => {
     expect(errors.filter((error) => !/Failed to load|fetch|ERR_/i.test(error))).toEqual(
       [],
     );
+    await context.close();
+  });
+
+  test("all of the map data is kept when the user asks, and any map is then made with the network off", async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(PAGE);
+    await editorReady(page);
+    await workerReady(page);
+    await page.getByRole("button", { name: "Settings" }).click();
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const maps = settings.getByRole("group", { name: "Map data" });
+    await expect(maps).toContainText("you can fetch all of it now");
+    await expect(maps).not.toContainText("here already");
+    // Who made the map data is told from here too.
+    await settings.getByRole("button", { name: "About Galatsa" }).click();
+    const about = page.getByRole("dialog", { name: "About Galatsa" });
+    for (const source of ["Natural Earth", "Wikidata", "MODIS", "ETOPO 2022"])
+      await expect(about.getByRole("link", { name: source })).toBeVisible();
+    await about.getByRole("button", { name: "Close" }).click();
+    await expect(settings).toBeVisible();
+
+    site.requests.length = 0;
+    await maps.getByRole("button", { name: "Keep all map data on this machine" }).click();
+    await expect(maps).toContainText("All map data is on this machine", {
+      timeout: 120_000,
+    });
+    // Each file once, and nothing that was here.
+    expect(new Set(mapData()).size).toBe(mapData().length);
+    expect(mapData().every(isFine)).toBe(true);
+    await settings.getByRole("button", { name: "Close" }).click();
+
+    await context.setOffline(true);
+    await site.stop();
+    await page.reload();
+    await editorReady(page);
+    await makeMap(page, "New Zealand");
+    await makeMap(page, "Norway");
+    expect((await mapsOf(page)).coarse).toBe(0);
+    await expect(page.getByText(isCoarser)).toBeHidden();
+
+    // Taken away, as when the browser needs the room: a map is coarser again,
+    // and fine again with the network, with no word of an error.
+    await page.getByRole("button", { name: "Settings" }).click();
+    await maps.getByRole("button", { name: "Remove" }).click();
+    await expect(maps.getByRole("button", { name: "Remove" })).toBeHidden();
+    await expect(maps).not.toContainText("here already");
+    await settings.getByRole("button", { name: "Close" }).click();
+    await page.reload();
+    const offer = page.getByRole("dialog", { name: "Unsaved work" });
+    await expect(offer).toBeVisible({ timeout: 90_000 });
+    await offer.getByRole("button", { name: "Not now" }).click();
+    await editorReady(page);
+    await makeMap(page, "Norway");
+    expect((await mapsOf(page)).coarse).toBe(1);
+    await site.start();
+    await context.setOffline(false);
+    await page.getByRole("button", { name: "Get finer map data" }).click();
+    await expect
+      .poll(async () => (await mapsOf(page)).coarse, { timeout: 60_000 })
+      .toBe(0);
     await context.close();
   });
 
@@ -659,6 +786,7 @@ test.describe("the web edition without a network", () => {
 
     // A new version is published, and the page finds it.
     site.root = next;
+    site.requests.length = 0;
     await page.evaluate(() => {
       (window as unknown as Dev).galatsaMark = "the first page";
     });
@@ -712,6 +840,14 @@ test.describe("the web edition without a network", () => {
     const after = await workerReady(page);
     expect(after).toHaveLength(2);
     expect(after).toEqual(expect.arrayContaining(before));
+    // Of the map data only what had changed was fetched, though all of the
+    // program was.
+    expect(site.requests.filter((path) => path.endsWith(".js")).length).toBeGreaterThan(
+      1,
+    );
+    expect(site.requests.filter((path) => path.endsWith(".gmd"))).toEqual([
+      `/galatsa/maps/${CHANGED}`,
+    ]);
     expect(errors).toEqual([]);
     await context.close();
   });

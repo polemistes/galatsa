@@ -12,6 +12,8 @@ F2-12a: an Arch package, a deb and an rpm that use the system's web engine and o
 
 ### One set of files
 
+Since [0081](0081-map-data-in-the-editions.md) there is a second package, `galatsa-map-data`, with the fine map data for every kind of machine, which this one recommends; the portable edition has it in its folder `maps`; and the checks run both without it and with it.
+
 `install-files.sh` lays out what every package installs: `/usr/bin/galatsa`, `galatsa.desktop` (with the file type, `Office;Presentation`), the shared-mime-info file type `application/vnd.galatsa.presentation+zip` for `*.galatsa` (a kind of zip), the icon in the hicolor sizes from 32 to 512 and as SVG, and the licences (GPL, and the fonts' OFL). The distributions' own hooks or triggers update the desktop, MIME and icon caches, so the packages have no scripts of their own.
 
 ### Arch: from the source

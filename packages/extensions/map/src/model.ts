@@ -17,6 +17,10 @@
 // | `names`       | Shared map of flat keys `"<id>/hide"`, `"<id>/move"`, `"<id>/text"` (`NameChoice`) | Shown, placed by the program |
 // | `language`    | The language of the names                                              | `"en"`           |
 //
+// `cut`, `relief` and `heights` also have `coarse: true` where they were made of
+// coarser data than the view asks for, for want of the fine
+// (docs/adr/0081-map-data-in-the-editions.md).
+//
 // Unknown keys, layers and properties are kept and read without a report, and
 // so are a theme, a projection and a set of borders this version does not know
 // (docs/adr/0005, section 3.2).
@@ -241,6 +245,8 @@ export interface MadeFor {
   readonly aspect: number;
   /** Of a cut: the language its names are in beside those every cut has them in. */
   readonly language?: string;
+  /** Made of coarser data than the view asks for, since the fine was not to be had. */
+  readonly coarse?: true;
 }
 
 /**
@@ -386,6 +392,7 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
       for: value["for"],
       aspect: known ? aspect : 0,
       ...(isLanguage(language) ? { language } : {}),
+      ...(value["coarse"] === true ? { coarse: true as const } : {}),
     };
   }
   report(key, "must be an asset and the view it is for, or null; read as null");

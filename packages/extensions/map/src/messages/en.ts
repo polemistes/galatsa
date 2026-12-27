@@ -17,14 +17,28 @@ export default {
   "data.relief": "Shaded relief for {name}",
   "data.heights": "Height colours for {name}",
   missing: "The data of this map is missing",
-  coarser: `The map is drawn with coarser lines, as you are offline. Change its ${AREA} a little once you are online again, and it will be fine.`,
+  coarser: "The map is drawn with coarser lines. {why}",
+  "coarser.offline":
+    "You are offline. Once you are online again, choose “Get finer map data” in the map’s panel.",
+  "coarser.not-installed":
+    "The fine map data is not on this machine. On Linux it is in the package galatsa-map-data.",
+  "coarser.old-page":
+    "The site has a newer version of Galatsa. Load the page again to get the fine map data.",
   "terrain.blurred": "The mountains are blurred when the map shows less than 400 km.",
-  "terrain.coarser": `The mountains are drawn from coarser heights, as you are offline. Change the map's ${AREA} a little once you are online again, and they will be fine.`,
+  "terrain.coarser": "The mountains are drawn from coarser heights. {why}",
   text: "Map",
   "text.named": "Map: {name}",
   "text.places": "{map}. Shows {places}.",
   tool: "Map",
   "tool.description": "A map of any place in the world",
+  update: "Update the map data",
+  "update.finer": "Get finer map data",
+  "update.step": "update of map data",
+  "update.older":
+    "The map is made of older map data than Galatsa has now. Your colours, borders and names stay as they are.",
+  "update.coarse": "The map is made of coarse map data.",
+  "update.coarser":
+    "The map has not been changed: the fine map data was not to be had. {why}",
   "change-view": `Change the ${AREA}`,
   "change-view.step": `change of ${AREA}`,
   "change-view.failed": `The ${AREA} could not be changed. The frame may be locked.`,
@@ -121,6 +135,7 @@ export default {
   "language.step": "change of language",
   "language.offline":
     "The names in this language are not kept on this machine. They come when you are online again.",
+  "language.absent": "The names in this language are not to be had. {why}",
   "language.nb": "Norwegian (Bokmål)",
   "language.nn": "Norwegian (Nynorsk)",
   "language.en": "English",
@@ -184,6 +199,9 @@ export default {
   "panel.zoomOut": "Zoom out",
   "panel.none": "Could not find “{text}”",
   "panel.failed": "The map data could not be read. Try again.",
+  "panel.coarser": "The map will be drawn with coarser lines. {why}",
+  "panel.coarser.any":
+    "Maps of countries and smaller places will be drawn with coarser lines. {why}",
   "panel.found":
     "{count, plural, one {# place found} other {# places found}}. Use the arrow keys.",
   "panel.projection": "Projection",

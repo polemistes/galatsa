@@ -9,6 +9,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { chooserOf, onChooser } from "./chooser.ts";
+  import { coarserText } from "./coarser.ts";
   import { onTyped } from "./tools.ts";
   import {
     PROJECTION_CHOICES,
@@ -48,6 +49,8 @@
       turn: Math.round(chooser?.look.turn ?? 0),
       isMoving: chooser?.isMoving ?? false,
       isTerrainCoarse: chooser?.isTerrainCoarse ?? false,
+      coarser: chooser?.coarser ?? false,
+      isUntouched: chooser?.isUntouched ?? true,
     };
   });
   const advanced = $derived(context.mode === "advanced");
@@ -283,6 +286,14 @@
       {t(mapLabel("panel.hint.view"))}
     {/if}
   </p>
+  {#if now.coarser !== false}
+    {@const { message, values } = coarserText(
+      t,
+      now.isUntouched ? "panel.coarser.any" : "panel.coarser",
+      now.coarser,
+    )}
+    <p class="hint" role="status" data-part="coarser">{t(message, values)}</p>
+  {/if}
   {#if now.isTerrainCoarse}
     <p class="hint">{t(mapLabel("terrain.blurred"))}</p>
   {/if}

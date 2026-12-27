@@ -4,7 +4,7 @@
 // source has the bottom of the sea and of some lakes; maps want the land, and the level
 // of the water beside it.
 
-import { DATA_SET, fold } from "../../src/format.ts";
+import { SOURCE_SET, fold } from "../../src/format.ts";
 import { HEIGHT_MARGIN, HEIGHT_STEP, predictedHeight } from "../../src/heights.ts";
 import type { MapLayer, Position } from "../../src/layer.ts";
 import { cellsInside, widened } from "./raster.ts";
@@ -190,7 +190,7 @@ export function heightFile(
   return pack(
     {
       v: 1,
-      data: DATA_SET,
+      data: SOURCE_SET,
       layer: "heights",
       level,
       ids: [],

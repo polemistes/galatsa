@@ -12,6 +12,8 @@ F2-12b: installation on Windows and macOS, and the portable edition there: a fol
 
 ### Windows
 
+Since [0081](0081-map-data-in-the-editions.md) the fine map data lies beside the program: the installer puts it in `maps` in the program's folder, the portable edition has the same folder, and on macOS it is in `Galatsa.app/Contents/Resources/maps`.
+
 - **The installer** is Tauri's NSIS installer (`galatsa-windows-x86_64-setup.exe`), for the current user (`installMode: currentUser`): no administrator, the program in `%LOCALAPPDATA%\Galatsa`, an entry in the Start menu, the `.galatsa` file type in the user's part of the registry, and an uninstaller in Windows' list of programs. In English or Norwegian after the system's language (Tauri carries the installer's Norwegian texts).
 - **WebView2.** The app shows its page in Microsoft Edge WebView2. Microsoft: it is part of Windows 11, and "the vast majority of Windows 10 devices have the WebView2 Runtime installed already"; "a small number of Windows 10 devices don't" ([Distribute your app and the WebView2 Runtime](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)). Where it is missing, the installer fetches and installs it (Tauri's default, `downloadBootstrapper`), which needs a network at that moment.
 - **The portable edition** (`galatsa-portable-windows-x86_64.zip`): a folder `Galatsa` with `galatsa.exe`, `galatsa-data`, a README and the licences. It cannot install WebView2. So before anything else the program asks for it (`GetAvailableCoreWebView2BrowserVersionString`, through Tauri), and if it is missing it says so in a message box, in Norwegian or English after the system's language, with Microsoft's page for getting it, and ends.
@@ -25,7 +27,7 @@ F2-12b: installation on Windows and macOS, and the portable edition there: a fol
 
 ### Tests (`desktop-packages.yml`)
 
-On GitHub's clean machines (`windows-latest`, `macos-latest`), in this order:
+On GitHub's clean machines (`windows-latest`, `macos-latest`; the latter for a release, or when started by hand with `mac` set, since GitHub has few of them), in this order:
 
 1. **The portable edition**, while the machine has never had Galatsa. On Windows first with an empty folder as WebView2 (`WEBVIEW2_BROWSER_EXECUTABLE_FOLDER`): it must end and say why. Then, with the network blocked for the program and the web view's processes (Windows' firewall), the app's checks (`scripts/desktop-check.ts --portable`). Before and after, the files under the home folder (and on Windows `ProgramData`, on macOS the user's cache and temporary folders) are listed (`scripts/files-outside.ts`): of the new or changed files, none may be the program's own (a path with "galatsa" in it below the listed folder), except, on macOS, the GPU shaders that WebKit's own system processes compile and cache under the app's name in the user's cache folder (`/var/folders/…/C/com.apple.WebKit.GPU+org.galatsa.app/…/com.apple.metal`); the app has no say over them (see the limitations). The system writes in these folders all the time (on macOS some hundreds of files in a run), so they cannot be required to stay unchanged, as the home folder on Linux is.
 2. **The installer** on Windows run silently (`/S`); the program, the Start menu entry and the file type must be there; the installed app runs its checks; the uninstaller removes it. **The disk image** on macOS mounted, the app copied to Applications, its signature (ad hoc) verified, the file type in the app; the installed app runs its checks.
