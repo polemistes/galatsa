@@ -10,7 +10,7 @@ import { moveElement, setExt, yLookup } from "@galatsa/core/ydoc";
 import { Resolver } from "@galatsa/core";
 import {
   defineCommand,
-  insertElement,
+  insertElements,
   type AreaLook,
   type CommandContext,
   type NewTypedElement,
@@ -202,50 +202,49 @@ export const insertFile = defineCommand<unknown, ElementId[]>({
       }
     const model = modelOf(ctx, map.id);
     const unit = lineUnit(map.box);
-    const made: ElementId[] = [];
-    let index = areaIndex(ctx, frame);
-    for (const { name, rings, tint } of areas) {
+    const shapes = areas.flatMap(({ name, rings, tint }): NewTypedElement[] => {
       const runs = rings.map(pinned);
       const drawn = runs.flatMap((run) => plane.toRings(run));
       const look = lookIn(model, map.box, tint, true);
-      const shape = areaOf(ctx, frame, drawn, areaPlace(ctx, index, look));
-      if (shape === null) continue;
+      const shape = areaOf(ctx, frame, drawn, areaPlace(ctx, look));
+      if (shape === null) return [];
       const written =
         how.writesNames && name !== ""
           ? fitted(name, roomIn(shape), look.textSize, SMALLEST * unit)
           : null;
       const named: AreaLook =
         written === null ? look : { ...look, textSize: written.size };
-      const { name: letters } = areaPlace(ctx, index, named, written?.letters);
-      made.push(
-        insertElement(ctx, {
+      const { name: letters } = areaPlace(ctx, named, written?.letters);
+      return [
+        {
           ...shape,
           data: { ...shape.data, ...letters },
           name,
           ext: { [PIN_SLOT]: writePin({ form: "runs", runs, isArea: true }) },
-        }),
-      );
-      index++;
-    }
+        },
+      ];
+    });
     const { colours, text } = coloursOn(model);
-    for (const { name, runs } of lines) {
+    const roads = lines.flatMap(({ name, runs }): NewTypedElement[] => {
       const parts = partedOn(plane, map, runs).map(pinned);
       const line = lineOf(
         frame,
         parts.map((run) => run.map(plane.toDrawn)),
         { fill: null, stroke: colours[0]!, strokeWidth: LINE_WIDTH * unit },
       );
-      if (line === null) continue;
       const ext = { [PIN_SLOT]: writePin({ form: "runs", runs: parts }) };
-      made.push(insertElement(ctx, { ...line, name, ext }));
-    }
-    const put = placesOn(ctx, map);
-    for (const { name, at } of places)
-      made.push(
-        put(spotOf(plane, map, at), name, {
-          [PIN_SLOT]: writePin({ form: "whole", at, edge: "middle" }),
-        }),
-      );
+      return line === null ? [] : [{ ...line, name, ext }];
+    });
+    const placeOn = placesOn(ctx, map);
+    const spots = places.map(({ name, at }) =>
+      placeOn(spotOf(plane, map, at), name, {
+        [PIN_SLOT]: writePin({ form: "whole", at, edge: "middle" }),
+      }),
+    );
+    const made = [
+      ...insertElements(ctx, shapes, { parent: frame, index: areaIndex(ctx, frame) }),
+      ...insertElements(ctx, [...roads, ...spots], { parent: frame }),
+    ];
     if (how.credit.trim() !== "") writeCredit(ctx, map, how.credit.trim(), text);
     ctx.services.selection.set(made);
     return made;

@@ -13,8 +13,12 @@ import {
   Problems,
   Resolver,
   envelopeField,
+  keysBetween,
+  newId,
+  readElement,
   readLink,
   type DataValue,
+  type Element,
   type ElementData,
   type ElementId,
   type Json,
@@ -29,6 +33,7 @@ import {
   dataMap,
   edit,
   moveElement,
+  pasteFragment,
   resizeElement,
   roots,
   setData,
@@ -611,6 +616,71 @@ export function insertElement(ctx: CommandContext, init: NewTypedElement): Eleme
   if (problems.length > 0) throw new InvalidDocumentError("data", problems);
   const refs = referencesOf(type, init.data) ?? [];
   return addElement(ctx.doc, { ...init, typeVersion: type.view.typeVersion, refs });
+}
+
+/**
+ * Since 2.12. Creates many elements in one container, back to front, each as
+ * `insertElement` does: in front of what is there, or at `index` among it. Written all
+ * at once, since each `insertElement` is told to all that follow the document: two
+ * thousand of them took fifteen seconds one by one. Their own `parent` and `index` are
+ * not looked at. Throws InvalidDocumentError, and writes nothing, if the data of one
+ * does not read cleanly.
+ */
+export function insertElements(
+  ctx: CommandContext,
+  inits: readonly NewTypedElement[],
+  at: { readonly parent: ElementId | null; readonly index?: number },
+): ElementId[] {
+  const orders = keysBetween(null, null, inits.length);
+  const elements: { [id: ElementId]: Element } = {};
+  const roots = inits.map((init, i): ElementId => {
+    const type = ctx.extensions.elementType(init.type);
+    if (!type) throw new Error(`Element type ${init.type} is not loaded`);
+    const problems = dataProblems(type.view, init.data);
+    if (problems.length > 0) throw new InvalidDocumentError("data", problems);
+    const id = newId();
+    const found = new Problems();
+    const element = readElement(
+      {
+        type: init.type,
+        typeVersion: type.view.typeVersion,
+        parent: null,
+        order: orders[i]!,
+        pos: { x: init.x, y: init.y, space: null },
+        rebase: null,
+        ...(init.size === undefined ? {} : { size: init.size }),
+        rot: init.rot ?? 0,
+        name: init.name ?? "",
+        locked: init.locked ?? false,
+        rev: {},
+        deleted: {},
+        dissolved: false,
+        purged: false,
+        refs: [...(referencesOf(type, init.data) ?? [])].sort(),
+        ext: init.ext ?? {},
+        data: init.data,
+      },
+      found,
+    );
+    if (element === null || found.count > 0)
+      throw new InvalidDocumentError("element", found.list);
+    elements[id] = element;
+    return id;
+  });
+  const fragment = {
+    elements,
+    roots,
+    stops: {},
+    routes: {},
+    fallbackViews: {},
+    assets: {},
+  };
+  const { parent, index } = at;
+  const { ids } = pasteFragment(ctx.doc, fragment, {
+    parent,
+    ...(index === undefined ? {} : { index }),
+  });
+  return roots.map((id) => ids.get(id)!);
 }
 
 /**

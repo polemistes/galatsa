@@ -371,7 +371,8 @@ function pastedContainer(fragment: Fragment, space: ElementId | null): boolean {
 
 /**
  * Pastes a fragment with new ids (section 3.5). Roots go into `parent` (default:
- * the root), moved by (dx, dy), in front of what is there. Inside each element,
+ * the root), moved by (dx, dy), in front of what is there, or at `index` among it as
+ * `addElement` counts. Inside each element,
  * strings equal to an id the element lists in `refs` are remapped if that id was
  * pasted too; so are parents, position spaces, frame stops, stop spaces,
  * visibility entries and route entries. Undo removes the pasted records softly.
@@ -379,7 +380,7 @@ function pastedContainer(fragment: Fragment, space: ElementId | null): boolean {
 export function pasteFragment(
   doc: Y.Doc,
   fragment: Fragment,
-  target: { parent?: ElementId | null; dx?: number; dy?: number } = {},
+  target: { parent?: ElementId | null; dx?: number; dy?: number; index?: number } = {},
   options?: OpOptions,
 ): PasteResult {
   assertWritable(doc);
@@ -402,9 +403,14 @@ export function pasteFragment(
   }
   const mapId = (id: string | null) => (id === null ? null : (ids.get(id) ?? id));
 
-  // In front of everything the user sees in the target container.
-  const front = slotsOf(currentResolver(doc), parent).pop();
-  const rootKeys = keysBetween(front?.order ?? null, null, fragment.roots.length);
+  // In front of everything the user sees in the target container, unless it is said where.
+  const slots = slotsOf(currentResolver(doc), parent);
+  const index = Math.min(slots.length, Math.max(0, target.index ?? slots.length));
+  const rootKeys = keysBetween(
+    slots[index - 1]?.order ?? null,
+    slots[index]?.order ?? null,
+    fragment.roots.length,
+  );
   const rootIndex = new Map(fragment.roots.map((id, i) => [id, i]));
   // Each root is created removed, with a mark that covers what is pasted inside it.
   const inside = new Map<ElementId, ElementId[]>();

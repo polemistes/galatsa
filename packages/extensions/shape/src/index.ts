@@ -1079,7 +1079,7 @@ export const isAreaData = (data: ElementData): boolean => isArea(parts.table, da
  * A new area of closed runs in a container, given to `insertElement`
  * (docs/adr/0084): under what else lies there, with the look areas have on what is
  * under it. Null where it cannot be drawn. For many at the same time, `given` says how
- * each looks and where it lies (`areaPlace`): each of them would else be compared with
+ * each looks (`areaPlace`), and they are put in together at `areaIndex`: each of them would else be compared with
  * all the others.
  */
 export const areaOf = (
@@ -1096,13 +1096,12 @@ export const areaIndex = (
   container: ElementId | null,
 ): number => firstIndex(ctx, parts.table, SHAPE_TYPE, container);
 
-/** One of them, at its place, with its look and the letters of its name (none: to be written). */
+/** How one of them is made: with its look, and the letters of its name (none: to be written). */
 export const areaPlace = (
   ctx: Pick<CommandContext, "doc" | "extensions">,
-  index: number,
   look: AreaLook,
   letters = "",
-): AreaPlace => ({ index, style: styleOfArea(look), name: newName(ctx, look, letters) });
+): AreaPlace => ({ style: styleOfArea(look), name: newName(ctx, look, letters) });
 
 /** A new line of open runs in a container, given to `insertElement`; null where it cannot be drawn. */
 export const lineOf = (
