@@ -66,13 +66,24 @@ function box(path: Path, at: At, x0: number, y0: number, x1: number, y1: number)
 }
 
 /** A door or a window with a round top. */
-function arch(path: Path, at: At, x: number, half: number, top: number, foot: number): void {
+function arch(
+  path: Path,
+  at: At,
+  x: number,
+  half: number,
+  top: number,
+  foot: number,
+): void {
   const spring = top + half;
   const k = ROUND * half;
   path.moveTo(...at(x - half, foot));
   path.lineTo(...at(x - half, spring));
   path.bezierCurveTo(...at(x - half, spring - k), ...at(x - k, top), ...at(x, top));
-  path.bezierCurveTo(...at(x + k, top), ...at(x + half, spring - k), ...at(x + half, spring));
+  path.bezierCurveTo(
+    ...at(x + k, top),
+    ...at(x + half, spring - k),
+    ...at(x + half, spring),
+  );
   path.lineTo(...at(x + half, foot));
   path.closePath();
 }

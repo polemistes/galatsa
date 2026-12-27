@@ -44,9 +44,10 @@ import { nameCommands } from "./name-commands.ts";
 import { mapPicking } from "./name-parts.ts";
 import { MAP_TYPE } from "./model.ts";
 import { pinCommands } from "./pin-commands.ts";
-import { placeCommands, placeEditing } from "./place-commands.ts";
+import { hasPlaces, placeCommands, placeEditing } from "./place-commands.ts";
 import { placeTool } from "./place-tool.ts";
 import PlacePanel from "./PlacePanel.svelte";
+import SymbolPanel from "./SymbolPanel.svelte";
 import { styleCommands } from "./style.ts";
 import { updateCommands } from "./update.ts";
 import { dropHiddenTerrain } from "./terrain.ts";
@@ -80,7 +81,12 @@ export { mapDataIsInstalled } from "./coarser.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
 export { PIN_SLOT } from "./pin.ts";
-export type { AddPlaceArgs, InsertPlaceArgs, PutNameArgs } from "./place-commands.ts";
+export type {
+  AddPlaceArgs,
+  InsertPlaceArgs,
+  PutNameArgs,
+  SetSymbolArgs,
+} from "./place-commands.ts";
 
 export const mapEditing = defineElementEditing(mapView, {
   assetLabel: (model, asset) =>
@@ -191,6 +197,17 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.updateData,
           MAP_COMMANDS.ownPlaces,
         ],
+      },
+      {
+        name: "symbol",
+        label: mapLabel("place.symbol"),
+        quick: true,
+        location: "side",
+        side: "end",
+        first: true,
+        visible: hasPlaces,
+        content: svelte(SymbolPanel),
+        commands: [MAP_COMMANDS.setSymbol],
       },
       {
         name: "place",

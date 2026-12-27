@@ -44,6 +44,7 @@
     "@galatsa/core": "workspace:*",
     "@galatsa/extension-api": "workspace:*",
     "@galatsa/extension-basics": "workspace:*",
+    "@galatsa/extension-image": "workspace:*",
     "@galatsa/extension-select": "workspace:*",
     "@galatsa/extension-text": "workspace:*",
     "@galatsa/i18n": "workspace:*",
