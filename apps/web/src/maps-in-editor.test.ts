@@ -11,17 +11,9 @@
 // (docs/adr/0080-names-on-a-map.md).
 
 import { FRAME_TYPE, type ElementId } from "@galatsa/core";
-import {
-  dataMap,
-  edit,
-  forkDoc,
-  initDocument,
-  syncDocs,
-  toSnapshot,
-  trackWork,
-} from "@galatsa/core/ydoc";
-import { Editor, loadExtensions } from "@galatsa/editor";
-import { BACKGROUND_SLOT, type AssetStore } from "@galatsa/extension-api/editing";
+import { dataMap, edit, forkDoc, syncDocs, toSnapshot } from "@galatsa/core/ydoc";
+import type { Editor } from "@galatsa/editor";
+import { BACKGROUND_SLOT } from "@galatsa/extension-api/editing";
 import {
   AREAS_TOOL,
   MAP_COMMANDS,
@@ -33,7 +25,6 @@ import {
   namesOn,
   readMap,
   type MapModel,
-  type MapView,
 } from "@galatsa/extension-map";
 import {
   MapPanelActions,
@@ -49,113 +40,31 @@ import {
   type FoundPlace,
   type TestMaker,
 } from "@galatsa/extension-map/testing";
-import { createI18n, memoryLocaleStorage } from "@galatsa/i18n";
 import { DATA_SET } from "@galatsa/map-data";
-import type { Canvas2D } from "@galatsa/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
-import { PROGRAM_EXTENSIONS } from "./extensions.ts";
+import {
+  closeEditors,
+  insert,
+  memoryAssets,
+  microtasks,
+  open,
+  press,
+  random,
+  run,
+  shown,
+  stored,
+  viewOf,
+  type MadeMap,
+} from "./test-editor.ts";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-/** A 2D context that accepts every call and draws nothing. */
-function nullContext(): Canvas2D {
-  const state: Record<string | symbol, unknown> = {};
-  return new Proxy(state, {
-    get(target, key) {
-      if (key in target) return target[key];
-      if (key === "measureText") return (text: string) => ({ width: text.length * 8 });
-      return () => {};
-    },
-    set(target, key, value) {
-      target[key] = value;
-      return true;
-    },
-  }) as unknown as Canvas2D;
-}
-
-/** Keeps the assets in memory; an asset's id is made of its bytes. */
-function memoryAssets(): AssetStore {
-  const kept = new Map<string, Blob>();
-  return {
-    async put(content, info) {
-      const digest = await crypto.subtle.digest("SHA-256", await content.arrayBuffer());
-      const id = `sha256-${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
-      kept.set(id, content);
-      return { id: id as never, info: { ...info, byteLength: content.size } };
-    },
-    get: async (id) => kept.get(id),
-  };
-}
-
-const editors: Editor[] = [];
 let maker: TestMaker;
 beforeEach(() => {
   maker = equipForTests();
 });
-afterEach(() => {
-  for (const editor of editors.splice(0)) editor.dispose();
-});
-
-function open(doc?: Y.Doc, assetStore = memoryAssets()): Editor {
-  if (doc === undefined) initDocument((doc = new Y.Doc()));
-  trackWork(doc);
-  const i18n = createI18n({ locale: "en", dev: false, storage: memoryLocaleStorage() });
-  const { host, problems } = loadExtensions(i18n, PROGRAM_EXTENSIONS);
-  expect(problems).toEqual([]);
-  const editor = new Editor({
-    doc,
-    host,
-    i18n,
-    platform: { mac: false },
-    mode: "advanced",
-    schedule: () => () => {},
-    defaultTool: "galatsa.select/select",
-    assetStore,
-  });
-  editor.attach(nullContext(), { width: 1000, height: 800, devicePixelRatio: 1 });
-  editor.services.camera.set({ space: null, cx: 500, cy: 400, zoom: 1 });
-  editors.push(editor);
-  return editor;
-}
-
-let views = 0;
-/** A view of the small world of the tests. */
-const viewOf = (center: readonly [number, number], width = 0.15): MapView => ({
-  id: `view-${views++}`,
-  projection: "equal-area",
-  auto: true,
-  center,
-  turn: 0,
-  parallels: null,
-  width,
-  offset: [0, 0],
-});
-
-interface MadeMap {
-  readonly frame: ElementId;
-  readonly map: ElementId;
-}
-
-function insert(
-  editor: Editor,
-  view = viewOf([44, 42]),
-  rect = { x: 100, y: 100, w: 640, h: 360 },
-): MadeMap {
-  const outcome = editor.run<MadeMap>(MAP_COMMANDS.new, { view, rect });
-  if (!outcome.ok) throw new Error(outcome.reason);
-  return outcome.value;
-}
-
-const stored = (editor: Editor, id: ElementId): MapModel =>
-  readMap(editor.scene.stored(id)!.data, () => {});
-const shown = (editor: Editor, id: ElementId): MapModel =>
-  readMap(editor.scene.element(id)!.data, () => {});
-const run = (editor: Editor, command: string, args?: unknown): void =>
-  expect(editor.run(command, args).ok, `${command} ${JSON.stringify(args)}`).toBe(true);
-const microtasks = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await Promise.resolve();
-};
+afterEach(closeEditors);
 
 /** The maps that are seen, by what they are in. */
 function mapsOf(editor: Editor): { id: ElementId; frame: ElementId | null }[] {
@@ -212,15 +121,6 @@ function check(
       }
     }
   }
-}
-
-/** Numbers from 0 to 1, the same every time. */
-function random(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 2 ** 32;
-  };
 }
 
 describe("a map in the document", () => {
@@ -1514,18 +1414,6 @@ describe("the terrain of a map", () => {
   });
 });
 
-const press = (x: number, y: number) =>
-  ({
-    x,
-    y,
-    pointerType: "mouse",
-    button: 0,
-    pressure: 0.5,
-    shiftKey: false,
-    altKey: false,
-    ctrlKey: false,
-    metaKey: false,
-  }) as const;
 const key = (name: string) => ({
   key: name,
   code: name,

@@ -57,6 +57,8 @@ Each stores lines for its own version; after the merge neither key is for the me
 
 Chromium 158 answers `document.fonts.check()` with true for Greek text before the Greek face of Noto Sans has loaded (seen here; Firefox answers false), so the text was laid out, and would have been stored, with a fallback font. The font waiter now also waits for the faces whose `unicode-range` covers the text (`fonts.ts`).
 
+WebKit (Playwright's 27.2, December 2026) answers true as well, and gives a face the status "error" while it loads, as soon as text may be shown in a fallback font: at once, with the `font-display: swap` of the Fontsource packages. The waiter took that for a face that could not be loaded, so every text after the first in a face was laid out in a fallback font, drawn in the right one, and stood in the wrong place for as long as the layout was kept: names on a map beside their towns, centred text off its middle. It was hidden where the system has Noto Sans itself, and where the fonts come before the text does. A face now counts as done with only when it is loaded, or when `document.fonts.load` has settled for the text without loading it (`tests/e2e/late-fonts.spec.ts` holds the font files back).
+
 ### Extension interface (since 1.20)
 
 `DrawContext.layoutText(…, options?)` with `stored`; `TextEditingService.layout` (`{ height, stored }`); `fitSize` may return `FittedSize` with `data`, written by `fitElementSize` with the size, which is also called after resize, scale and each edit in place.

@@ -75,6 +75,13 @@ export const MAP_COMMANDS = {
   removeParts: `${MAP_EXTENSION}/remove-parts`,
   updateData: `${MAP_EXTENSION}/update-data`,
   renewData: `${MAP_EXTENSION}/renew-data`,
+  loosen: `${MAP_EXTENSION}/loosen`,
+  fasten: `${MAP_EXTENSION}/fasten`,
+  insertPlace: `${MAP_EXTENSION}/insert-place`,
+  addPlace: `${MAP_EXTENSION}/add-place`,
+  ownPlaces: `${MAP_EXTENSION}/own-places`,
+  setPlace: `${MAP_EXTENSION}/set-place`,
+  putName: `${MAP_EXTENSION}/put-name`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;
@@ -83,6 +90,9 @@ export const MAP_COMMANDS = {
 export const NEW_MAP_TOOL = `${MAP_EXTENSION}/new-map`;
 /** Chooses what the selected map shows. */
 export const VIEW_TOOL = `${MAP_EXTENSION}/view`;
+
+/** Puts places on a map (place-tool.ts). */
+export const PLACE_TOOL = `${MAP_EXTENSION}/place`;
 
 /** Picks countries and other areas of the selected map (areas-tool.ts). */
 export const AREAS_TOOL = `${MAP_EXTENSION}/areas`;

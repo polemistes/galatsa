@@ -36,6 +36,7 @@ import { readCut } from "./cut.ts";
 import { cutLanguages } from "./derive.ts";
 import { keepDraft } from "./drafts.ts";
 import { newViewId, worldLook } from "./fit.ts";
+import { Riders } from "./follow.ts";
 import type { At, Look, Place } from "./make/look.ts";
 import type { FoundPlace } from "./make/search.ts";
 import type { QuickKey } from "./make/quick.ts";
@@ -166,6 +167,11 @@ export class Chooser {
   #timer: ReturnType<typeof setTimeout> | undefined;
   #still: AbortController | null = null;
   #isHeld = false;
+  /** What lies on the map, as the document has it; found when it is needed. */
+  #riders: Riders | null = null;
+  readonly #forgetRiders = (): void => {
+    this.#riders = null;
+  };
   #moving: ReturnType<typeof setTimeout> | undefined;
   /** Why the fine data is not to be had, as the names tell; false where it is, or is not known yet. */
   #missing: MissingData | false = false;
@@ -200,6 +206,7 @@ export class Chooser {
       this.#look = look;
     }
     this.#room.chooser = this;
+    doc.on("update", this.#forgetRiders);
     this.#tell();
     // Loaded now, so that the first drag finds it; the search's names too.
     pageKit().then(
@@ -376,7 +383,15 @@ export class Chooser {
     const view = this.#shown;
     if (view === null || this.map === null || this.#closed) return;
     if (this.#gesture?.active !== true) this.#gesture = this.#session.gesture();
-    this.#gesture.preview({ [this.map.id]: { data: { view } as never } });
+    // What lies on the map goes with the world (docs/adr/0082).
+    this.#riders ??= new Riders(
+      { ...this.#session.environment(), extensions: this.#session.extensions },
+      this.map.id,
+    );
+    this.#gesture.preview({
+      ...this.#riders.under(view),
+      [this.map.id]: { data: { view } as never },
+    });
   }
 
   /** The world moves again, or is done: what was being made for where it stood is given up. */
@@ -526,6 +541,7 @@ export class Chooser {
     if (this.#closed) return;
     this.settle();
     this.#closed = true;
+    this.#session.environment().doc.off("update", this.#forgetRiders);
     clearTimeout(this.#moving);
     if (this.#room.chooser === this) this.#room.chooser = null;
     this.#tell();

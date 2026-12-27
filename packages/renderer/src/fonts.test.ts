@@ -54,6 +54,44 @@ describe("waiting for fonts", () => {
     expect(waiter.ready([FONT], "Γεια σου")).toBe(true);
   });
 
+  it("waits for a face that says error while it loads, as WebKit's do", async () => {
+    const { set } = faces({ latin: "loaded", greek: "error" });
+    let arrive = (): void => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    const load = set.load;
+    let loaded = 0;
+    const waiter = documentFontWaiter(
+      { ...set, load: (font, text) => arrived.then(() => load(font, text)) },
+      () => loaded++,
+    );
+    expect(waiter.ready([FONT], "Γεια")).toBe(false);
+    expect(waiter.ready([FONT], "σου")).toBe(false);
+    arrive();
+    await waiter.settled?.();
+    expect(loaded).toBe(2);
+    expect(waiter.ready([FONT], "Γεια")).toBe(true);
+    expect(waiter.ready([FONT], "σου")).toBe(true);
+  });
+
+  it("asks once for each text for a face that could not be loaded, and does with the fallback", async () => {
+    for (const load of [
+      () => Promise.reject(new Error("no such file")),
+      () => Promise.resolve([]),
+    ]) {
+      const { set } = faces({ latin: "loaded", greek: "error" });
+      let asked = 0;
+      const waiter = documentFontWaiter(
+        { ...set, load: () => (asked++, load()) },
+        () => {},
+      );
+      expect(waiter.ready([FONT], "Γεια")).toBe(false);
+      await waiter.settled?.();
+      expect(waiter.ready([FONT], "Γεια")).toBe(true);
+      expect(waiter.ready([FONT], "Γεια")).toBe(true);
+      expect(asked).toBe(1);
+    }
+  });
+
   it("does not wait for faces of another weight, style or family", () => {
     const { set } = faces({ latin: "loaded", greek: "unloaded" });
     const waiter = documentFontWaiter(set, () => {});

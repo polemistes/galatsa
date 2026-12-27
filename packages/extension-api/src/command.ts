@@ -4,9 +4,20 @@
 // goes through a command, and one command is one undo step. See
 // docs/adr/0005-extension-interface.md, section 4.
 
-import { roots, type DocumentUndoManager } from "@galatsa/core/ydoc";
-import type { ElementId, Point } from "@galatsa/core";
-import type * as Y from "yjs";
+import {
+  roots,
+  valueFromY,
+  yLookupBefore,
+  type DocumentUndoManager,
+} from "@galatsa/core/ydoc";
+import {
+  Resolver,
+  type DataValue,
+  type ElementData,
+  type ElementId,
+  type Point,
+} from "@galatsa/core";
+import * as Y from "yjs";
 import type { ElementCapabilities, RegisteredElementType } from "./element-editing.ts";
 import type { ElementFacts } from "./host.ts";
 import {
@@ -300,18 +311,54 @@ export interface FollowUpArgs<A = unknown, R = unknown> {
  * data or `ext` it changed (`edited`; a created element is in `moved`),
  * and so also after a command that moved none (`moved` is then empty). Not
  * after one that did neither. It
- * writes through the operations a command uses; what it writes is not given
- * to it or to the others again. If it throws, the command is done again
- * without it, as when a follow-up fails (`FollowUpError`).
+ * writes through the operations a command uses. If it throws, the command is
+ * done again without it, as when a follow-up fails (`FollowUpError`).
+ *
+ * Since 2.8 (docs/adr/0082) they run in stages, and each is given what those
+ * before it moved and changed as well: a place on a map that shows another part
+ * of the world is moved first, and then the end of a line that is fastened to
+ * it. What one writes is not given to it again, nor to those before it.
  */
 export interface AfterCommand {
   /** Its name; its id is "<extension id>/<name>". */
   readonly name: string;
+  /**
+   * Since 2.8. "first": decides where elements are. "last": writes down where
+   * they came to be. Without it, between the two: follows what was moved.
+   * Within a stage, in the order they were registered.
+   */
+  readonly stage?: "first" | "last";
   run(
     ctx: CommandContext,
     moved: ReadonlySet<ElementId>,
     edited: ReadonlySet<ElementId>,
+    command: CommandDone,
   ): void;
+}
+
+/** Since 2.8. What `AfterCommand` may ask about the command it ends. */
+export interface CommandDone {
+  /** What the command itself moved and changed, without what was done after it. */
+  readonly moved: ReadonlySet<ElementId>;
+  readonly edited: ReadonlySet<ElementId>;
+  /** The document's elements as they were before the command. */
+  readonly before: ElementsThen;
+}
+
+/** Since 2.8. The elements of a document at some moment. */
+export interface ElementsThen {
+  /**
+   * Which there were, where, and what they were in. Before a command, what it
+   * deleted is as after it: the delete marks are read as they are now.
+   */
+  readonly resolver: Resolver;
+  /**
+   * An element's data. Before a command, a shared text or map that it changed
+   * inside is as after it; a value put in whole is the one from before.
+   */
+  data(id: ElementId): ElementData;
+  /** A value of an element's `ext`, or null. */
+  ext(id: ElementId, slot: string): DataValue;
 }
 
 /** A follow-up that cannot work as written (`CommandRegistry.followProblems`). */
@@ -411,6 +458,116 @@ const PLACE_KEYS: ReadonlySet<string> = new Set([
 
 /** The keys that hold what an element is made of, and what extensions keep on it. */
 const CONTENT_KEYS: ReadonlySet<string> = new Set(["data", "ext"]);
+
+const STAGES = ["first", undefined, "last"] as const;
+
+/** The elements that changed while a command ran, and what they were before. */
+class ElementsNoted {
+  #moved = new Set<ElementId>();
+  #edited = new Set<ElementId>();
+  /** The first value of each key that changed; null for elements that were not there. */
+  readonly #own = new Map<ElementId, Map<string, unknown> | null>();
+  readonly #content = new Map<string, Map<string, unknown>>();
+  readonly #doc: Y.Doc;
+  #before: ElementsThen | null = null;
+
+  constructor(doc: Y.Doc) {
+    this.#doc = doc;
+  }
+
+  readonly note = (events: Y.YEvent<Y.AbstractType<unknown>>[]): void => {
+    const { elements } = roots(this.#doc);
+    for (const event of events) {
+      const [id, key] = event.path;
+      if (event.target === elements) {
+        for (const [made, { action }] of event.keys) {
+          this.#moved.add(made);
+          if (action === "add" && !this.#own.has(made)) this.#own.set(made, null);
+        }
+      } else if (typeof id !== "string") continue;
+      else if (key === undefined) {
+        // The element's own keys: those of where it is, and its content
+        // put in whole.
+        for (const [k, { oldValue }] of event.keys) {
+          if (PLACE_KEYS.has(k)) this.#moved.add(id);
+          else if (CONTENT_KEYS.has(k)) this.#edited.add(id);
+          if (this.#own.get(id) === null) continue;
+          remember(this.#own as Map<string, Map<string, unknown>>, id, k, oldValue);
+        }
+      } else if (key === "deleted") this.#moved.add(id);
+      else if (typeof key === "string" && CONTENT_KEYS.has(key)) {
+        this.#edited.add(id);
+        if (event.path.length > 2) continue;
+        for (const [k, { oldValue }] of event.keys)
+          remember(this.#content, `${key} ${id}`, k, oldValue);
+      }
+    }
+  };
+
+  /** What was moved and edited since the last time it was asked. */
+  take(): { readonly moved: Set<ElementId>; readonly edited: Set<ElementId> } {
+    const taken = { moved: this.#moved, edited: this.#edited };
+    this.#moved = new Set();
+    this.#edited = new Set();
+    return taken;
+  }
+
+  /** The elements as they were before the first change; to be asked once the command is done. */
+  get before(): ElementsThen {
+    if (this.#before !== null) return this.#before;
+    const doc = this.#doc;
+    // What is written from now on is after the command too, and is noted: the
+    // lookup reads the notes when it is asked.
+    const own = this.#own;
+    const content = this.#content;
+    const map = (id: ElementId, key: "data" | "ext"): Y.Map<unknown> | undefined => {
+      const old = own.get(id);
+      const value =
+        old?.has(key) === true ? old.get(key) : roots(doc).elements.get(id)?.get(key);
+      return old !== null && value instanceof Y.Map ? value : undefined;
+    };
+    let resolver: Resolver | null = null;
+    this.#before = {
+      get resolver() {
+        return (resolver ??= new Resolver(yLookupBefore(doc, own)));
+      },
+      data(id) {
+        const out: ElementData = {};
+        const old = content.get(`data ${id}`);
+        const put = (key: string, value: unknown): void => {
+          Object.defineProperty(out, key, {
+            value: valueFromY(value),
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+        };
+        for (const [key, value] of map(id, "data")?.entries() ?? [])
+          if (old?.has(key) !== true) put(key, value);
+        for (const [key, value] of old ?? []) if (value !== undefined) put(key, value);
+        return out;
+      },
+      ext(id, slot) {
+        const old = content.get(`ext ${id}`);
+        const value = old?.has(slot) === true ? old.get(slot) : map(id, "ext")?.get(slot);
+        return value === undefined ? null : valueFromY(value);
+      },
+    };
+    return this.#before;
+  }
+}
+
+/** Keeps the first value noted for a key. */
+function remember(
+  all: Map<string, Map<string, unknown>>,
+  id: string,
+  key: string,
+  value: unknown,
+): void {
+  let known = all.get(id);
+  if (known === undefined) all.set(id, (known = new Map<string, unknown>()));
+  if (!known.has(key)) known.set(key, value);
+}
 
 /** Key of a step's command and label in the meta map of a Yjs stack item. */
 const STEP_META = "galatsa:step";
@@ -691,41 +848,31 @@ export class CommandRegistry {
    */
   #settled<R>(env: CommandEnvironment, execute: () => R): R {
     if (this.#after.size === 0 || this.#followUpsOff.has(env.undo)) return execute();
-    const elements = roots(env.doc).elements;
-    const moved = new Set<ElementId>();
-    const edited = new Set<ElementId>();
-    const note = (events: Y.YEvent<Y.AbstractType<unknown>>[]): void => {
-      for (const event of events) {
-        const [id, key] = event.path;
-        if (event.target === elements)
-          for (const made of (event as Y.YMapEvent<unknown>).keysChanged) moved.add(made);
-        else if (typeof id !== "string") continue;
-        else if (key === undefined) {
-          // The element's own keys: those of where it is, and its content
-          // put in whole.
-          for (const k of (event as Y.YMapEvent<unknown>).keysChanged)
-            if (PLACE_KEYS.has(k)) moved.add(id);
-            else if (CONTENT_KEYS.has(k)) edited.add(id);
-        } else if (key === "deleted") moved.add(id);
-        else if (typeof key === "string" && CONTENT_KEYS.has(key)) edited.add(id);
-      }
-    };
-    elements.observeDeep(note);
-    let result: R;
+    const { elements } = roots(env.doc);
+    const noted = new ElementsNoted(env.doc);
+    elements.observeDeep(noted.note);
     try {
-      result = execute();
+      const result = execute();
+      const own = noted.take();
+      let { moved, edited } = own;
+      if (moved.size === 0 && edited.size === 0) return result;
+      const command: CommandDone = { ...own, before: noted.before };
+      for (const stage of STAGES)
+        for (const [id, { extension, definition }] of this.#after) {
+          if (definition.stage !== stage) continue;
+          try {
+            definition.run(this.context(env, extension), moved, edited, command);
+          } catch (error) {
+            throw new FollowUpError(id, error);
+          }
+          const more = noted.take();
+          moved = new Set([...moved, ...more.moved]);
+          edited = new Set([...edited, ...more.edited]);
+        }
+      return result;
     } finally {
-      elements.unobserveDeep(note);
+      elements.unobserveDeep(noted.note);
     }
-    if (moved.size === 0 && edited.size === 0) return result;
-    for (const [id, { extension, definition }] of this.#after) {
-      try {
-        definition.run(this.context(env, extension), moved, edited);
-      } catch (error) {
-        throw new FollowUpError(id, error);
-      }
-    }
-    return result;
   }
 
   /**

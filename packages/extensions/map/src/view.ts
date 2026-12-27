@@ -21,6 +21,7 @@ import { nameTexts } from "./draw-names.ts";
 import { mapText } from "./text.ts";
 import { mapMessages } from "./messages/index.ts";
 import { MAP_EXTENSION, readMap, type MapModel } from "./model.ts";
+import { placeView } from "./place.ts";
 
 export * from "./cut.ts";
 export * from "./model.ts";
@@ -39,6 +40,18 @@ export {
 } from "./draw.ts";
 export { namesOn, type NamesOnMap } from "./names-on-map.ts";
 export type { MapName, MapTown, NamePlan } from "./place-names.ts";
+export {
+  PLACE_TYPE,
+  SIDES,
+  namePlace,
+  nameText,
+  placeView,
+  readPlace,
+  sideNear,
+  type PlaceModel,
+  type Side,
+} from "./place.ts";
+export { SYMBOLS, symbolOf, type PlaceSymbol } from "./symbols.ts";
 export { THEMES, themeOf, type LineLayer, type MapTheme } from "./theme.ts";
 export { mapMessages } from "./messages/index.ts";
 
@@ -80,5 +93,5 @@ export const mapViewExtension = defineViewExtension({
   version: "0.0.0",
   api: EXTENSION_API_VERSION,
   messages: [mapMessages],
-  elementTypes: [mapView],
+  elementTypes: [mapView, placeView],
 });

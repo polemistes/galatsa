@@ -62,6 +62,8 @@ export interface NamesPanelState {
     readonly layer: NameLayer;
     readonly names: readonly { readonly part: string; readonly text: string }[];
   }[];
+  /** Those of the names that are picked that are towns on the map, and can be places of their own. */
+  readonly towns: readonly string[];
   readonly hidden: number;
   /** The language of the maps; null where they differ. */
   readonly language: string | null;
@@ -92,8 +94,8 @@ export function namesPanelState(
     : null;
   const at = cut === null ? null : services.scene.placement(ids[0]!);
   if (cut === null || at === null || !(at.w > 0 && at.h > 0))
-    return { picked: [], listed: [], hidden, language };
-  const { names } = namesOn(model, cut, at);
+    return { picked: [], listed: [], towns: [], hidden, language };
+  const { names, towns: shown } = namesOn(model, cut, at);
   const parts = services.parts.get();
   const itemOf = (id: string): CutItem | undefined =>
     cut.layers.get(LAYER_OF[id[0]!] ?? "")?.find((item) => item.id === id);
@@ -113,5 +115,7 @@ export function namesPanelState(
     layer,
     names: list.sort((a, b) => compare(a.text, b.text)),
   }));
-  return { picked, listed, hidden, language };
+  const isTown = new Set(shown.map(({ id }) => namePart(id)));
+  const towns = picked.map(({ part }) => part).filter((part) => isTown.has(part));
+  return { picked, listed, towns, hidden, language };
 }

@@ -212,21 +212,23 @@ Commands are synchronous; making a cut takes 0.1 s for 1 000 km and 1.2 s for Eu
 
 Only a change of the view has to move what lies on the map. So each element on a map has a **pin**: an `ext` slot `galatsa.map.pin`, one JSON value:
 
-| Form                                                               | For                                                                                                      |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `{view, at: [lon, lat]}`                                           | An element as a whole; the point is its box's centre. It keeps its size and turn                         |
-| `{view, ends: [[lon, lat], [lon, lat]]}`                           | A line or an arrow                                                                                       |
-| `{view, runs: [[[lon, lat, inLon, inLat, outLon, outLat], …], …]}` | A free shape, one entry per point of its `nodes` ([0053](0053-free-shapes.md)); the handles are optional |
-| `{off: true}`                                                      | The user has loosened it from the map (a title, a legend)                                                |
+| Form                                                         | For                                                                                                               |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `{at: [lon, lat]}`                                           | An element as a whole; the point is its box's centre. It keeps its size and turn                                  |
+| `{top: [lon, lat]}`                                          | The same for a text or a table, which grows downwards: the middle of its upper edge                               |
+| `{ends: [[lon, lat], [lon, lat]]}`                           | A line or an arrow                                                                                                |
+| `{runs: [[[lon, lat, inLon, inLat, outLon, outLat], …], …]}` | A free shape or a stroke, one entry per point ([0053](0053-free-shapes.md)); `[lon, lat]` for one without handles |
+| `{off: true}`                                                | The user has loosened it from the map (a title, a legend)                                                         |
+| `{away: true}`                                               | It was put beside the Earth, and stays there until it is moved                                                    |
 
-The pin is the truth about where on Earth something is; the element's place is worked out from it and stored, as a fastened line's is ([0063](0063-lines-fastened-to-elements.md)). `view` is the `id` of the view the place was worked out for. The map is found from the frame: the backmost map in the nearest frame around the element that has one, so a pin needs no reference and a copy needs no remapping.
+The pin is the truth about where on Earth something is; the element's place is worked out from it and stored, as a fastened line's is ([0063](0063-lines-fastened-to-elements.md)). The map is found from the frame: the backmost map in the nearest frame around the element that has one, so a pin needs no reference and a copy needs no remapping. How it was built, and why the `view` that stood in the pins here is gone, is in [0082](0082-places-and-pins.md).
 
 After each command, in the same undo step (`AfterCommand`):
 
 1. If the frame's size is no longer the map's, the map takes it, and the view widens or narrows with it: **a side handle shows more or less of the world**, and what is on the map stays put. The corner handles already scale a frame with everything in it, so **a corner makes the whole map larger**.
 2. If the view changed, everything pinned is moved to its longitude and latitude, and free shapes and lines are drawn anew point by point.
 3. If an element in the frame was added, moved or reshaped, its pin is written from its place. Taken out of the frame, it loses the pin.
-4. A pin whose `view` is not the map's was left behind by a merge of two users' work: the element is put where its pin says.
+4. What stands elsewhere than its pin says, and was not moved by the command, was left behind by a merge of two users' work: it is put where its pin says.
 
 **A point that cannot be shown** in the new view (the far side of the globe) is put just outside the frame, which clips it; its pin is unchanged, so it comes back with the view.
 
@@ -241,7 +243,7 @@ After each command, in the same undo step (`AfterCommand`):
 | `side`             | Where the name stands: `"e"`, `"ne"`, `"n"`, … or `"none"`                                                                                               | `"e"`                   |
 | `move`             | `[dx, dy]` from there, in units of the text's size                                                                                                       | `[0, 0]`                |
 | `style`, `scale`   | Text style and scale, as a text box's                                                                                                                    | Body text, 1            |
-| `layout`           | The stored line breaking (0032)                                                                                                                          | –                       |
+| `textColor`        | The name's colour, or null                                                                                                                               | The style's             |
 | `hold`             | null, or the symbol's height as a part of the height of the picture shown: the symbol then never grows past that on the screen, however far one zooms in | null                    |
 
 `hold` is measured against the height of the view, not in pixels, so that a 4K export looks as the screen does; and the element's box is the largest it gets, so culling and hits need not know the zoom.

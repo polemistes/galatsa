@@ -243,6 +243,7 @@ class LiveEnvelope implements ElementEnvelope {
   private _size: Size | undefined | Unread = UNREAD;
   private _rot: number | undefined | Unread = UNREAD;
   private _background: boolean | Unread = UNREAD;
+  private _clips: boolean | Unread = UNREAD;
 
   constructor(map: Y.Map<unknown>, type: string) {
     this.map = map;
@@ -326,6 +327,14 @@ class LiveEnvelope implements ElementEnvelope {
     return this._background;
   }
 
+  get clips(): boolean {
+    if (this._clips === UNREAD) {
+      const data = this.map.get("data");
+      this._clips = data instanceof Y.Map && data.get("clip") === true;
+    }
+    return this._clips;
+  }
+
   get rot(): number | undefined {
     if (this._rot === UNREAD) {
       this._rot =
@@ -357,6 +366,40 @@ export function yLookup(doc: Y.Doc): ElementLookup {
     },
     *ids() {
       for (const id of elements.keys()) if (ID_PATTERN.test(id)) yield id;
+    },
+  };
+}
+
+/**
+ * The keys some changes gave elements, with the values from before, as
+ * `Y.YMapEvent.keys` tells of them (undefined for a key that was not there);
+ * null for an element that was not there itself.
+ */
+export type ElementsBefore = ReadonlyMap<string, ReadonlyMap<string, unknown> | null>;
+
+/**
+ * As `yLookup`, but as the elements were before the changes in `before`, to which
+ * more may be added while it is used, each before the document is asked again.
+ * What is not a key of the element itself, the entries of its delete marks, is
+ * as it is now.
+ */
+export function yLookupBefore(doc: Y.Doc, before: ElementsBefore): ElementLookup {
+  const now = yLookup(doc);
+  const elements = roots(doc).elements as Y.Map<unknown>;
+  return {
+    get(id) {
+      if (before.get(id) === null || !ID_PATTERN.test(id)) return undefined;
+      const map = elements.get(id);
+      if (!(map instanceof Y.Map)) return undefined;
+      // Read when it is asked for, and `before` with it, which may have grown.
+      const get = (key: string): unknown => {
+        const old = before.get(id);
+        return old?.has(key) === true ? old.get(key) : (map as Y.Map<unknown>).get(key);
+      };
+      return envelopeFromY({ get } as Y.Map<unknown>);
+    },
+    *ids() {
+      for (const id of now.ids()) if (before.get(id) !== null) yield id;
     },
   };
 }
