@@ -15,6 +15,7 @@ import {
   detailsState,
   equipForTests,
   heightsState,
+  panelState,
   type DetailsState,
   type TestMaker,
 } from "@galatsa/extension-map/testing";
@@ -220,6 +221,17 @@ describe("details for a map", () => {
     await microtasks();
     expect(stored(other, map).cut).toEqual(before.cut);
     expect(stored(other, map).relief).toEqual(before.relief);
+  });
+
+  it("are not lost for newer or finer data of the program's own", async () => {
+    const editor = open();
+    const made = await smallMap(editor);
+    // The fine heights were not to be had when it was made.
+    maker.missing = "offline";
+    maker.fetchedFor.details.add(stored(editor, made.map).view.id);
+    await fetchAll(editor, made, { details: true, heights: false });
+    expect(stored(editor, made.map).relief).toMatchObject({ coarse: true });
+    expect(panelState(context(editor))!.outdated).toBeNull();
   });
 
   it("cannot be fetched for a locked map, nor without saying what, nor be written as what they are not", async () => {

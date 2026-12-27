@@ -406,12 +406,12 @@ test("another view is not fetched by itself, and what is disputed in view is sai
 
   // How much there is of each, and away with it. The map keeps what it has.
   await page.getByRole("button", { name: "Innstillinger" }).click();
-  const kept = page.locator('[data-setting="fetched-data"]');
-  await expect(kept).toContainText("Hentet fra OpenFreeMap");
-  await expect(kept).toContainText("Hentet fra Mapterhorn");
-  for (const _ of ["OpenFreeMap", "Mapterhorn"])
-    await kept.getByRole("button", { name: "Fjern" }).first().click();
-  await expect(kept).toHaveCount(0);
+  for (const name of ["OpenFreeMap", "Mapterhorn"]) {
+    const kept = page.getByRole("group", { name: `Hentet fra ${name}` });
+    await expect(kept).toContainText(/\d/);
+    await kept.getByRole("button", { name: "Fjern" }).click();
+    await expect(kept).toHaveCount(0);
+  }
   await page.getByRole("button", { name: "Lukk", exact: true }).click();
   expect((await settled(page)).cut).toEqual(cut);
   await show("sixth", [35.73, 33], 40);
