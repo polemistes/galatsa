@@ -469,9 +469,6 @@ export class EditorApp {
       if (!result.ok) return "absent";
       await this.#replaceWith(result);
     }
-    // All of it is in view once the panels have taken their room beside the canvas.
-    for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
-    this.#state.editor?.fitAll();
     return "opened";
   }
 
@@ -611,7 +608,29 @@ export class EditorApp {
     });
     this.#set({ phase: "editing", editor, document: doc, problem: null });
     editor.fitAll();
+    this.#fitWhenPlaced(editor);
     this.#options.onEditor?.(editor);
+  }
+
+  /**
+   * All of a presentation is to be in view when it is opened. On the way from the start
+   * page the panels take their room beside the canvas only once it is there, and it is
+   * then shown anew, unless the user has begun to look around.
+   */
+  #fitWhenPlaced(editor: Editor): void {
+    const { camera } = editor.services;
+    const [first, width] = [camera.get(), editor.screen.width];
+    let frames = 2;
+    const look = (): void => {
+      if (this.#state.editor !== editor) return;
+      if (--frames > 0) requestAnimationFrame(look);
+      else {
+        const { space, zoom } = camera.get();
+        const isAsItWas = space === first.space && zoom === first.zoom;
+        if (isAsItWas && editor.screen.width !== width) editor.fitAll();
+      }
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(look);
   }
 
   /**

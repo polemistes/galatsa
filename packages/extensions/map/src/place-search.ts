@@ -139,15 +139,27 @@ export class PlaceFinder {
       .then(
         ({ found }) => {
           if (asked !== this.#asked) return;
-          const towns = found
-            .filter(({ kind }) => kind === "town")
-            .slice(0, FOUND_PLACES);
-          this.#set({ places: towns, active: 0, isMissing: towns.length === 0 });
+          const towns = this.#nearestFirst(found.filter(({ kind }) => kind === "town"));
+          this.#set({
+            places: towns.slice(0, FOUND_PLACES),
+            active: 0,
+            isMissing: towns.length === 0,
+          });
         },
         () => {
           if (asked === this.#asked) this.#set({ places: [], hasFailed: true });
         },
       );
+  }
+
+  /** Those that are on the map come before the others: York is in England on a map of it. */
+  #nearestFirst(towns: readonly FoundPlace[]): FoundPlace[] {
+    const ctx = this.#context();
+    const frame = placeTarget(ctx);
+    const isOn = ({ box: [x, y] }: FoundPlace): boolean =>
+      frame !== null && pointOnMap(ctx, frame, [x, y]) !== null;
+    const on = new Set(towns.filter(isOn));
+    return [...on, ...towns.filter((town) => !on.has(town))];
   }
 
   /** An arrow key in the list. */

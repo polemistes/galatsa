@@ -205,6 +205,35 @@ test("the start page: from a presentation and back, new, rename, duplicate, sear
     return [...editor.live.ids()].filter((id) => !editor.live.isGone(id)).length;
   });
   expect(shapes).toBe(1);
+  // All of it is in view, between the panels that came with it.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        interface Box {
+          readonly x: number;
+          readonly y: number;
+          readonly w: number;
+          readonly h: number;
+        }
+        const editor = (window as unknown as Dev).galatsaDev.editor() as unknown as {
+          live: {
+            ids(): Iterable<string>;
+            isGone(id: string): boolean;
+            bounds(id: string): Box | null;
+          };
+          services: { camera: { viewport(): Box } };
+        };
+        const [id] = [...editor.live.ids()].filter((id) => !editor.live.isGone(id));
+        const [box, seen] = [editor.live.bounds(id!)!, editor.services.camera.viewport()];
+        return (
+          box.x >= seen.x &&
+          box.y >= seen.y &&
+          box.x + box.w <= seen.x + seen.w &&
+          box.y + box.h <= seen.y + seen.h
+        );
+      }),
+    )
+    .toBe(true);
   expect(errors).toEqual([]);
 });
 

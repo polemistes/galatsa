@@ -993,8 +993,9 @@ describe("a place", () => {
     editor.services.selection.set([frame]);
     maker.places = [
       { id: "c:AAA", name: "Aland", kind: "country", box: [41, 40, 44, 43] },
-      { id: "p:77", name: "Aby", kind: "town", in: "Aland", box: [43, 42, 43, 42] },
+      // The likeliest by its name is not on the map, and comes after the one that is.
       { id: "p:78", name: "Afar", kind: "town", box: [-70, 10, -70, 10] },
+      { id: "p:77", name: "Aby", kind: "town", in: "Aland", box: [43, 42, 43, 42] },
     ];
     maker.searchTakes = 3;
     const finder = new PlaceFinder(
