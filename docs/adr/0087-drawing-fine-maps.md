@@ -78,7 +78,7 @@ A line with a tick at both ends and a round number over it: 1, 2 or 5 times a po
 | `mercator` of Norway                                      | No: twice as large in the north       |
 | The world, the globe                                      | No                                    |
 
-Where it is on and cannot be drawn, the panel says why. A map made before this has no `kilometres` and no scale until its area is changed or its data updated.
+Where it is on and cannot be drawn, the panel says why. A map made before this has no `kilometres`, and gets a scale when its area is changed.
 
 ### Where they stand
 

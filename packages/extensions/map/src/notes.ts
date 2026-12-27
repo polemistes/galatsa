@@ -10,7 +10,7 @@ import type { DrawContext, ElementBox, TextStyle } from "@galatsa/extension-api"
 import { GRID, type MapCut } from "./cut.ts";
 import { layersOf, lineUnit } from "./draw.ts";
 import { ASCENT, FACE_STYLES, LEADING, broken, lineWidth } from "./letters.ts";
-import type { Corner, DataSource, MapModel } from "./model.ts";
+import { MAX_NAME, type Corner, type DataSource, type MapModel } from "./model.ts";
 import type { NameBox } from "./place-names.ts";
 import { contrast, themeOf } from "./theme.ts";
 
@@ -70,7 +70,8 @@ export function sourcesOf(
 
 /**
  * What is written as the credit: those who ask to be named; or everybody, where
- * nobody asks for it and the user wants it all the same. "" for no sources.
+ * nobody asks for it and the user wants it all the same. "" for no sources, and no
+ * longer than a name can be.
  */
 export function creditText(sources: readonly DataSource[]): string {
   const asking = sources.filter(({ required }) => required);
@@ -82,7 +83,8 @@ export function creditText(sources: readonly DataSource[]): string {
     .reduce(
       (all, one) => all + (all === "" ? "" : one.startsWith("©") ? " " : " · ") + one,
       "",
-    );
+    )
+    .slice(0, MAX_NAME);
 }
 
 /** Whether a map names its sources: as the user has said, else where one of them asks for it. */

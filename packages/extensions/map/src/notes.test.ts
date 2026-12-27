@@ -111,6 +111,7 @@ describe("the credit", () => {
   it("parts those without a sign of their own, and goes over more lines where it is long", () => {
     expect(creditText([FREE, { ...FREE, credit: "Hand" }, FREE])).toBe("Made up · Hand");
     expect(creditText([{ ...FREE, credit: " " }])).toBe("");
+    expect(creditText([{ ...FREE, credit: "x".repeat(5000) }])).toHaveLength(1000);
     const long = Array.from({ length: 12 }, (_, i) => ({
       ...FREE,
       credit: `The survey of maps number ${i}`,
