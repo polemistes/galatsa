@@ -156,7 +156,8 @@ export default {
     "Two fingers move the canvas, and a pinch zooms. With a mouse, the wheel moves the canvas, and Ctrl with the wheel zooms.",
   "settings.maps": "Map data",
   "settings.maps.detail":
-    "Galatsa fetches the finest map data when a map needs it, and keeps it. To make maps of any place without a network, you can fetch all of it now: {all} MB. {here} MB of it are here already.",
+    "Galatsa fetches the finest map data when a map needs it, and keeps it. To make maps of any place without a network, you can fetch all of it now: {all} MB.",
+  "settings.maps.here": "{here} MB of it are here already.",
   "settings.maps.all":
     "All map data is on this machine ({all} MB). You can make maps of any place without a network.",
   "settings.maps.keep": "Keep all map data on this machine",

@@ -153,7 +153,8 @@ export default {
     "To fingre flytter lerretet, og knip zoomer. Med mus flytter hjulet lerretet, og Ctrl + hjul zoomer.",
   "settings.maps": "Kartdata",
   "settings.maps.detail":
-    "Galatsa henter de fineste kartdataene når et kart trenger dem, og tar vare på dem. Vil du kunne lage kart over hvilket som helst sted uten nett, kan du hente alle nå: {all} MB. {here} MB av dem er her allerede.",
+    "Galatsa henter de fineste kartdataene når et kart trenger dem, og tar vare på dem. Vil du kunne lage kart over hvilket som helst sted uten nett, kan du hente alle nå: {all} MB.",
+  "settings.maps.here": "{here} MB av dem er her allerede.",
   "settings.maps.all":
     "Alle kartdata er på denne maskina ({all} MB). Du kan lage kart over hvilket som helst sted uten nett.",
   "settings.maps.keep": "Ta vare på alle kartdata på denne maskina",

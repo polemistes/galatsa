@@ -30,10 +30,10 @@
       {#if isAll}
         {t("editor:settings.maps.all", { all: megabytes(state.all) })}
       {:else}
-        {t("editor:settings.maps.detail", {
-          all: megabytes(state.all),
-          here: megabytes(state.here),
-        })}
+        {t("editor:settings.maps.detail", { all: megabytes(state.all) })}
+        {#if state.here > 0}
+          {t("editor:settings.maps.here", { here: megabytes(state.here) })}
+        {/if}
       {/if}
     </p>
     {#if state.isFetching}

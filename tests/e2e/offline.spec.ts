@@ -481,7 +481,8 @@ test.describe("the web edition without a network", () => {
     await page.getByRole("button", { name: "Settings" }).click();
     const settings = page.getByRole("dialog", { name: "Settings" });
     const maps = settings.getByRole("group", { name: "Map data" });
-    await expect(maps).toContainText("0 MB of it are here already");
+    await expect(maps).toContainText("you can fetch all of it now");
+    await expect(maps).not.toContainText("here already");
     // Who made the map data is told from here too.
     await settings.getByRole("button", { name: "About Galatsa" }).click();
     const about = page.getByRole("dialog", { name: "About Galatsa" });
@@ -513,7 +514,8 @@ test.describe("the web edition without a network", () => {
     // and fine again with the network, with no word of an error.
     await page.getByRole("button", { name: "Settings" }).click();
     await maps.getByRole("button", { name: "Remove" }).click();
-    await expect(maps).toContainText("0 MB of it are here already");
+    await expect(maps.getByRole("button", { name: "Remove" })).toBeHidden();
+    await expect(maps).not.toContainText("here already");
     await settings.getByRole("button", { name: "Close" }).click();
     await page.reload();
     const offer = page.getByRole("dialog", { name: "Unsaved work" });
