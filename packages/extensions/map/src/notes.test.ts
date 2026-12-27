@@ -190,6 +190,21 @@ describe("where the notes stand", () => {
     expect(above[0]!.box.slice(0, 2)).toEqual([14, 14]);
   });
 
+  it("is nowhere on a map without a size", () => {
+    const map = model({ "scale/on": true });
+    for (const none of [0, NaN])
+      expect(notesOn(map, asking, none, { w: none, h: 1080 })).toEqual([]);
+    expect(
+      nameTexts(
+        map,
+        { id: "m", w: 0, h: 0 },
+        {
+          decoded: () => ({ state: "ready", value: asking }) as never,
+        },
+      ),
+    ).toEqual([]);
+  });
+
   it("is clear of the names, which find another place", () => {
     // A name the credit falls on: the town in the south, with the credit where it is.
     const plain = namesOn(model(), free, BOX);
