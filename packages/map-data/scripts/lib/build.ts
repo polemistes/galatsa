@@ -31,6 +31,12 @@ import {
   lineLayer,
   placeLayer,
 } from "./layers.ts";
+import {
+  leaveOutPoints,
+  movePlaces,
+  type PlacePosition,
+  type SeaPoints,
+} from "./moves.ts";
 import { type Named, namesFiles } from "./names-files.ts";
 import { type Names, namesOf, type OwnName } from "./names.ts";
 import { checkOwnNames, ownNamesById, parseOwnNames } from "./own-names.ts";
@@ -114,6 +120,10 @@ export interface FixesFile {
     readonly en: string;
   }[];
   readonly placeClasses: readonly { readonly id: string; readonly class: string }[];
+  /** Towns that Natural Earth has in the wrong place. */
+  readonly placePositions: readonly PlacePosition[];
+  /** Seas that Natural Earth has going into another water. */
+  readonly seaPoints: readonly SeaPoints[];
 }
 
 export interface BuildSources {
@@ -168,8 +178,17 @@ export async function buildFiles(sources: BuildSources): Promise<Built> {
 
   const countries = await load("admin_0_countries");
   const provinces = await load("admin_1_states_provinces");
-  const places = await load("populated_places");
-  const seas = (await load("geography_marine_polys")).filter(
+  const places = movePlaces(
+    await load("populated_places"),
+    fixes.placePositions,
+    placeId,
+  );
+  const allSeas = leaveOutPoints(
+    await load("geography_marine_polys"),
+    fixes.seaPoints,
+    idOf("m"),
+  );
+  const seas = allSeas.filter(
     // This layer is only for names, so what has none is left out; and the mouths of
     // great rivers, which are in the layer of rivers.
     (sea) => text(sea, "name") !== "" && text(sea, "featurecla") !== "river",

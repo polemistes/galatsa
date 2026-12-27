@@ -24,8 +24,9 @@ export const SOURCE_SET = "ne5.1.2-1";
  *
  * - `-1`: land, water, roads and names, with the sets of borders.
  * - `-2`: forest, relief and height colours too.
+ * - `-3`: some thousand names put right, and towns that were in the wrong place.
  */
-export const DATA_SETS = ["ne5.1.2-1", "ne5.1.2-2"] as const;
+export const DATA_SETS = ["ne5.1.2-1", "ne5.1.2-2", "ne5.1.2-3"] as const;
 /** The one that maps are made of now. */
 export const DATA_SET = DATA_SETS[DATA_SETS.length - 1]!;
 

@@ -60,6 +60,9 @@ export const OTHER_LANGUAGES = [
 /** Letters that Norwegian and English names are written with, and signs like the ʻokina. */
 const LATIN = /^[\p{Script=Latin}\p{Lm}\p{Mark}\p{Number}\p{Punctuation}\p{Symbol}\s]*$/u;
 
+/** Where something is, after its name: "i Frankrike". */
+const BESIDE = /(?<=\p{Letter}['’]?\p{Letter}?) (?:i|på|ved) \p{Lu}.*$/u;
+
 /**
  * A Wikidata label as a name on a map. Some have something beside the name to tell two
  * places apart ("Sinop, Tyrkia", "Rusken (innsjø)", "Elva Lot"); that is not part of
@@ -73,8 +76,10 @@ export function asName(label: string | undefined, whole = false): string | undef
       .replace(/\s*\([^)]*\)$/u, "")
       .replace(/, [^,]*$/u, "")
       // In Nynorsk it is often written out: "Brest i Frankrike", "Byen Puebla".
-      .replace(/(?<=\p{Letter}{2}) (?:i|på|ved) \p{Lu}.*$/u, "")
-      .replace(/^(?:Byen|Elva|Innsjøen|Øya|Øygruppa) (?=\p{Lu})/u, "");
+      .replace(BESIDE, "")
+      .replace(/^(?:Byen|Elva|Innsjøen|Øya|Øygruppa|Pulau) (?=\p{Lu})/u, "")
+      // The word for a town in Japanese and Korean.
+      .replace(/(?<=\p{Ll})-(?:shi|si)$/u, "");
   }
   if (name === "") return undefined;
   return name[0]!.toLocaleUpperCase("nb") + name.slice(1);
@@ -84,7 +89,7 @@ export function asName(label: string | undefined, whole = false): string | undef
 const KIND_BEFORE =
   /^(?:Delstaten|Departementet|Distriktet|Emiratet|Forbundslandet|Fylket|Guvernementet|Provinsen|Prefekturet|Regionen|Den autonome republikken|Republikken|Periferien|City of|Municipality of|(?:London|Metropolitan|Royal) Borough of) (?=\p{L})/u;
 const KIND_AFTER =
-  /(?:[ -](?:departementet|distriktet|fylket|guvernementet|prefekturet|provinsen|regionen|staten|voivodskapet)| (?:\p{Ll}*kommune|departement|department|distrikt|district|fylke?|comarca|county|grevskapsdistrikt|guvernement|kanton|kraj|len|län|maakond|municipality|novads|oblast|okres|okrug|parish|prefektur|province|provins|region|sone|state|voblast(?:s|ć)|voblasć|voivodskap))$/iu;
+  /(?:[ -](?:departementet|distriktet|fylket|guvernementet|prefekturet|provinsen|regionen|staten|voivodskapet)| (?:\p{Ll}*kommune|departement|department|distrikt|district|fylke?|comarca|county|governorate|grevskapsdistrikt|guvernement|kanton|kraj|len|län|maakond|municipality|novads|oblast|okres|okrug|parish|prefektur|province|provins|quarter|region|sone|state|voblast(?:s|ć)|voblasć|voivodskap))$/iu;
 /** What is no name without the word for the kind: "Sør", "Schlesiske", "Den jødiske autonome". */
 const NOT_ALONE =
   /^(?:(?:Nord|Sør|Øst|Aust|Vest|Sentral)(?:re|lige?|lege)?|(?:De[nti]|De) .*)$|(?:ske|skij|skaja)$/u;
@@ -99,6 +104,17 @@ export function ofProvince(name: string, natural: string): string {
   if (alone === "" || NOT_ALONE.test(alone)) return name;
   // Swedish counties: "Hallands län".
   return alone === `${natural}s` ? natural : alone;
+}
+
+/**
+ * A name in Bokmål with the endings of Nynorsk: "Batuøyene" is Batuøyane, and
+ * "Mitumbafjellene" Mitumbafjella. Undefined where the two are the same, and where
+ * more than the ending is another.
+ */
+function inNynorsk(name: string | undefined): string | undefined {
+  if (name === undefined || name.includes(" ")) return undefined;
+  const written = name.replace(/(?<=øy)ene$/u, "ane").replace(/(?<=fjell)ene$/u, "a");
+  return written === name ? undefined : written;
 }
 
 /** What the label of a district or a municipality has that the town's name has not. */
@@ -139,11 +155,13 @@ export function namesOf(
     /populated place|capital/i.test(text(feature, "featurecla")) &&
     NOT_A_TOWN.test(label) &&
     !NOT_A_TOWN.test(natural);
+  // "Mo i Rana" is the whole name, and Natural Earth has it so.
+  const isWhole = natural.includes(",") || BESIDE.test(natural);
   const isProvince = text(feature, "adm1_code") !== "";
   const label = (language: keyof Labels): string | undefined => {
     const found = labels?.[language];
     if (isDistrict(found)) return undefined;
-    const name = asName(found, natural.includes(","));
+    const name = asName(found, isWhole);
     return name !== undefined && isProvince && language !== "en"
       ? ofProvince(name, natural)
       : name;
@@ -158,8 +176,20 @@ export function namesOf(
     label("en") ??
     label("mul") ??
     (isBroken || given === "" ? natural : given);
-  const nb = own?.nb ?? label("nb") ?? label("mul") ?? label("no") ?? label("nn");
-  const nn = own?.nn ?? label("nn") ?? (own?.nb === undefined ? label("mul") : undefined);
+  // "Khulna District" without a name in Norwegian is Khulna, like the others.
+  const kindless = isProvince ? ofProvince(en, natural) : en;
+  const nb =
+    own?.nb ??
+    label("nb") ??
+    label("mul") ??
+    label("no") ??
+    label("nn") ??
+    (kindless === en ? undefined : kindless);
+  const nn =
+    own?.nn ??
+    label("nn") ??
+    (own?.nb === undefined ? label("mul") : undefined) ??
+    inNynorsk(nb);
   const spellings = [
     whole,
     ...["name_long", "name_alt", "namealt", "nameascii"].flatMap((key) =>

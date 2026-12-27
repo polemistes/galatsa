@@ -2048,24 +2048,24 @@
     "sha256": "a9058fd80162f7c9c7643e5541a89d1b808735fa0aa558d0ed17d436e1da1476"
   },
   "languages-10m.gmd": {
-    "bytes": 866534,
-    "sha256": "4572c25a958848061c32dc6d23dc7d0d7eb5ac2867a2b75d8fbfa1942440c3a1"
+    "bytes": 864299,
+    "sha256": "b135836848fd5dad27bffcda2cb8aa77148de0f0e562db526cc302d60b7d9d9b"
   },
   "languages-50m.gmd": {
-    "bytes": 963569,
-    "sha256": "e6e8f0ce8b5e14812a24643626ea6325b3aca968fd74e8948fddab991fe8c736"
+    "bytes": 962792,
+    "sha256": "46bda8a16ab13255b57532794b0c8ed51e31d802809b20b0f1057435849513f7"
   },
   "names-10m.gmd": {
-    "bytes": 281267,
-    "sha256": "2f77a729ac1de88424130feaa549b02e57e981df3139b26fb4c68608deaf5a09"
+    "bytes": 280108,
+    "sha256": "1f97c33a58f67aa0508ea841515ba8e374ce1b6e5764a76ac40c63e10dba98b4"
   },
   "names-50m.gmd": {
-    "bytes": 221819,
-    "sha256": "dff09bd8ca55903fd9670d0728d04648be6a3096fff46e6f2a79c4cc7e113f33"
+    "bytes": 220807,
+    "sha256": "5312f8b9d40339943f2ce075495ccc6693f8f834e9de615d4a9ef3171d4af9b2"
   },
   "places-10m.gmd": {
-    "bytes": 100304,
-    "sha256": "1708a22b56b71cb5881b19e4bf37a3a8d4801ef99b9456366511049b83b98a98"
+    "bytes": 100310,
+    "sha256": "931348abcf31230e65bfbb211c206dc4afce818a725cfd9ac928536c7b289837"
   },
   "places-110m.gmd": {
     "bytes": 5453,
@@ -2073,7 +2073,7 @@
   },
   "places-50m.gmd": {
     "bytes": 19033,
-    "sha256": "62a63bd713f1afd1e4471909b4514cb0b8b4a191e0c2530900badaf7cf8403a9"
+    "sha256": "a1b12aa67aad142295bf94c964c8b8aa42bbd70667d8e1ccca92012bd1d593e8"
   },
   "provinces-10m/01.gmd": {
     "bytes": 168830,
@@ -2424,8 +2424,8 @@
     "sha256": "4920fd7d6dcb9f0d6096eddc823a7ab2520405d3940617793f37409703749c90"
   },
   "seas-10m.gmd": {
-    "bytes": 139858,
-    "sha256": "edbdb46f2fa4a8c8b70e0cffa7ea2378db265a9bf49facb76015d170864aec59"
+    "bytes": 139826,
+    "sha256": "fd3c1737a5bab0d5629f8173a18af15bcf368d1bf72c298fd0da0768e3deb887"
   },
   "seas-110m.gmd": {
     "bytes": 22127,

@@ -82,6 +82,141 @@
       "id": "p:1159139161",
       "name": "Pyongsan",
       "item": "Pyongyang"
+    },
+    {
+      "id": "p:1159131947",
+      "name": "San Lorenzo",
+      "item": "a commune in Corsica"
+    },
+    {
+      "id": "p:1159132241",
+      "name": "Betanzos",
+      "item": "the town in Galicia"
+    },
+    {
+      "id": "p:1159136069",
+      "name": "Rosario",
+      "item": "Puerto del Rosario in the Canary Islands"
+    },
+    {
+      "id": "p:1159144877",
+      "name": "Ascensión",
+      "item": "the town in Mexico"
+    },
+    {
+      "id": "p:1159149783",
+      "name": "Bose",
+      "item": "Baicheng, a town far away in China"
+    },
+    {
+      "id": "p:1159145911",
+      "name": "Letpadan",
+      "item": "a village in the north of Myanmar"
+    },
+    {
+      "id": "p:1159138425",
+      "name": "Aldama",
+      "item": "Maclovio Herrera, a village"
+    },
+    {
+      "id": "p:1159130209",
+      "name": "Hangu",
+      "item": "Lunan, a district of Tangshan"
+    },
+    {
+      "id": "p:1159146993",
+      "name": "Jianmen",
+      "item": "Jingmen, the neighbour"
+    },
+    {
+      "id": "p:1159139827",
+      "name": "Kuta",
+      "item": "Denpasar, the neighbour"
+    },
+    {
+      "id": "g:1159102705",
+      "name": "Cheju I.",
+      "item": "Chuk-to, an islet"
+    },
+    {
+      "id": "g:1730073243",
+      "name": "Archipel des Comores",
+      "item": "Grande Comore, one of them"
+    },
+    {
+      "id": "l:1159123871",
+      "name": "Réservoir de La Grande 2",
+      "item": "a bay of another lake"
+    },
+    {
+      "id": "l:1159125969",
+      "name": "Represa Furnas",
+      "item": "a small lake"
+    },
+    {
+      "id": "l:1159116693",
+      "name": "Lago di Como (Lago Maggiore)",
+      "item": "Lake Como"
+    },
+    {
+      "id": "l:1159118119",
+      "name": "Lago di Bracciano (Lake Bolsena)",
+      "item": "Lake Bracciano"
+    },
+    {
+      "id": "r:1159109809",
+      "name": "Tana River",
+      "item": "Karasjohka, which runs into it"
+    },
+    {
+      "id": "r:1159119763",
+      "name": "Blackwater",
+      "item": "the Bann"
+    },
+    {
+      "id": "r:1159117617",
+      "name": "Guadiana Menor",
+      "item": "the Guadalquivir"
+    },
+    {
+      "id": "r:1159113523",
+      "name": "Göta (Femundselva)",
+      "item": "Göta älv, far to the south"
+    },
+    {
+      "id": "r:1159120767",
+      "name": "Jökulsá í Fljótsdal (Jökulsá á Fjöllum)",
+      "item": "another river in Iceland"
+    },
+    {
+      "id": "r:1159107657",
+      "name": "Oka (an arm of the Volga)",
+      "item": "the Oka"
+    },
+    {
+      "id": "r:1159110073",
+      "name": "Ljubljanica (Sava)",
+      "item": "the Ljubljanica"
+    },
+    {
+      "id": "r:1159110091",
+      "name": "Msta (Volkhov)",
+      "item": "the Msta"
+    },
+    {
+      "id": "r:1159107833",
+      "name": "Karasu (in Iran)",
+      "item": "the Karasu in Turkey"
+    },
+    {
+      "id": "s:1159308983",
+      "name": "Centre (in Togo)",
+      "item": "the region in Burkina Faso"
+    },
+    {
+      "id": "s:1159309399",
+      "name": "Shusha",
+      "item": "Lankaran"
     }
   ]
 }

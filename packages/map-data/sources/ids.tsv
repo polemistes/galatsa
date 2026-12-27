@@ -447,7 +447,7 @@ g:1159102695	Marajó	Q193264
 g:1159102697	Wiese Island	Q387757
 g:1159102699	Ushakov Island	Q1320517
 g:1159102703	Bely Island	Q548594
-g:1159102705	Chuk-to	Q27296123
+g:1159102705	Jeju Island
 g:1159102707	West Falkland	Q733338
 g:1159102709	East Falkland	Q642226
 g:1159102711	Groote Eylandt	Q21891506
@@ -591,7 +591,7 @@ g:1159103095	Sudetes	Q152131
 g:1159103099	Ore Mountains	Q4198
 g:1159103101	Ardennes	Q151985
 g:1159103103	Jura Mountains	Q178611
-g:1159103105	Grampian Mts.
+g:1159103105	Grampian Mountains
 g:1159103107	Cambrian Mountains	Q1028218
 g:1159103109	Vatnajökull	Q179734
 g:1159103113	Caribou Mountains	Q3658589
@@ -721,7 +721,7 @@ g:1159103527	Serra Geral	Q22041906
 g:1159103531	Serra da Mantiquiera	Q22071997
 g:1159103533	Sierra Madre de Chiapas	Q27036
 g:1159103535	Selwyn Mountains	Q7448930
-g:1159103537	Columbia Mts.
+g:1159103537	Columbia Mountains
 g:1159103543	Khangai Mountains	Q747843
 g:1159103545	Hamgyong Mountains	Q5644542
 g:1159103549	Sredinny Range	Q1429556
@@ -864,7 +864,7 @@ g:1159103955	Chugach Mountains	Q1089367
 g:1159103957	Mackenzie Mountains	Q1817102
 g:1159103963	Cordillera Real	Q1132302
 g:1159103969	Cordillera Occidental	Q8463325
-g:1159103971	Cord. Central
+g:1159103971	Cordillera Central
 g:1159103973	Cordillera Oriental	Q4794486
 g:1159103975	Mississippi River Delta	Q1528035
 g:1159103977	Niger Delta	Q29412
@@ -1179,11 +1179,11 @@ g:1730071293	Tubuai Islands
 g:1730071301	New Caledonia	Q33788
 g:1730071307	Tuvalu	Q672
 g:1730071319	Society Islands	Q118920
-g:1730071357	Aru Islands Regency
+g:1730071357	Aru Islands
 g:1730071369	Riau Islands
 g:1730071373	Batu Islands
 g:1730071379	Batu Islands
-g:1730071403	Batu Islands
+g:1730071403	Bear Islands
 g:1730071409	Bolshoy Lyakhovsky Island
 g:1730071415	Maly Lyakhovsky Island
 g:1730071457	Frisian Islands
@@ -1306,7 +1306,7 @@ g:1730073003	Vychegda Lowland
 g:1730073011	Banaadir	Q806070
 g:1730073065	Entre Ríos
 g:1730073191	Marshall Islands	Q709
-g:1730073243	Grande Comore	Q244978
+g:1730073243	Comoro Islands
 g:1730073253	Mergui Archipelago
 g:1730073279	Balearic Islands	Q5765
 g:1730073309	Parry Islands
@@ -1327,7 +1327,7 @@ g:1730073633	Allegheny Plateau	Q654947
 g:1730073637	Cumberland Plateau	Q1143656
 g:1730073675	Chaco Boreal	Q3820265
 g:1730073679	Chaco Austral	Q3775198
-g:1730073787	Knud Ramussen Land
+g:1730073787	Knud Rasmussen Land
 g:1730073913	Annamite Range	Q842139
 g:1730073981	Pontic-Caspian steppe	Q599529
 g:1730073989	Central Lowlands
@@ -1440,7 +1440,7 @@ l:1159106523	Pääjärvi	Q7264607
 l:1159106527	(-164.23, 60.47)
 l:1159106529	Feren	Q1772651
 l:1159106533	(-163.88, 60.12)
-l:1159106537	Landsjn
+l:1159106537	Landösjön
 l:1159106541	Kukaklek Lake	Q1791343
 l:1159106543	(14.19, 63.35)
 l:1159106547	Kulik Lake
@@ -1459,9 +1459,9 @@ l:1159106591	Aurejärvi	Q11853517
 l:1159106595	Agassiz Pool
 l:1159106597	Locknesjön	Q3377937
 l:1159106601	Lac La Croix	Q13856352
-l:1159106603	Lngelmenjärvi
+l:1159106603	Längelmäenjärvi
 l:1159106609	Hungry Horse Reservoir	Q35040299
-l:1159106611	Hottjen
+l:1159106611	Hottöjen
 l:1159106617	(15.83, 63.18)
 l:1159106623	Sysmä	Q7362795
 l:1159106629	Basswood Lake	Q14638469
@@ -2163,7 +2163,7 @@ l:1159109443	Lacul Isacov
 l:1159109449	Presa Lázaro Cárdenas
 l:1159109455	(-100.14, 55.73)
 l:1159109459	(12.12, 44.58)
-l:1159109463	Balta Bistre?
+l:1159109463	Balta Bistreț
 l:1159109467	Laguna El Barril
 l:1159109471	(-110.00, 64.57)
 l:1159109477	(6.34, 44.47)
@@ -2312,7 +2312,7 @@ l:1159110147	(-125.28, 67.03)
 l:1159110151	(16.10, 41.38)
 l:1159110155	Stanwell-Fletcher Lake	Q22380131
 l:1159110157	(-96.86, 63.60)
-l:1159110165	Limni Vilvi
+l:1159110165	Volvi
 l:1159110175	Lake Koroneia	Q1472501
 l:1159110177	Campsall Lake
 l:1159110179	(-90.85, 49.92)
@@ -2873,7 +2873,7 @@ l:1159112953	Chesuncook Lake	Q3214801
 l:1159112957	(36.53, 61.28)
 l:1159112959	Antoine Lake
 l:1159112965	Suuri-Onkamo	Q7362767
-l:1159112967	Lac Tte d'Ours
+l:1159112967	Lac Tête d'Ours
 l:1159112969	(-65.91, 52.58)
 l:1159112981	(59.20, 53.57)
 l:1159112989	Duncan Lake	Q316043
@@ -3458,7 +3458,7 @@ l:1159116653	Namur Lake
 l:1159116667	Lac Tikirartuuq
 l:1159116675	(20.82, 41.11)
 l:1159116685	Lacs des Loups Marins	Q1799816
-l:1159116693	Lake Como	Q15523
+l:1159116693	Lake Maggiore
 l:1159116699	Lake Garda	Q6414
 l:1159116703	Tezzeron Lake
 l:1159116717	(29.15, 69.23)
@@ -3616,7 +3616,7 @@ l:1159118083	Lake Mweru Wantipa	Q651162
 l:1159118103	Aibi Lake	Q31845317
 l:1159118105	Lac Musquaro	Q17692601
 l:1159118113	Kazan Lake
-l:1159118119	Lake Bracciano	Q896551
+l:1159118119	Lake Bolsena
 l:1159118129	(21.03, 40.84)
 l:1159118139	Kaegudeck Lake
 l:1159118147	(21.03, 40.84)
@@ -4184,11 +4184,11 @@ l:1159123037	Lac Rochefort
 l:1159123047	Bhadra Reservoir
 l:1159123053	(-74.06, 58.49)
 l:1159123057	Tungabhadra Reservoir
-l:1159123069	Andr Lake
+l:1159123069	André Lake
 l:1159123075	Novosibirsk Reservoir	Q1542594
 l:1159123085	Sims Lake
 l:1159123091	Lake Zaysan	Q216621
-l:1159123101	Lac Herv
+l:1159123101	Lac Hervé
 l:1159123107	Lake Habbaniyah	Q2539972
 l:1159123111	(-63.04, 52.04)
 l:1159123125	Lake Tharthar	Q1640519
@@ -4280,7 +4280,7 @@ l:1159123835	Seseganaga Lake	Q7359481
 l:1159123839	Lake St. John	Q979922
 l:1159123849	Lac Malartic	Q3215036
 l:1159123857	Lac Péribonka	Q6477455
-l:1159123871	Lac Awapakamich	Q22617464
+l:1159123871	Réservoir de La Grande 2
 l:1159123879	Kempt Lake	Q6387133
 l:1159123883	Saratov Reservoir	Q1431535
 l:1159123891	Lac Fournière	Q22433888
@@ -4454,7 +4454,7 @@ l:1159125923	Gandhi Sagar Dam
 l:1159125929	Bhumphol K. K. Nam
 l:1159125943	Sirikit Dam
 l:1159125955	Água Vermelha Reservoir	Q22072124
-l:1159125969	Lagoa dos Bois	Q22048562
+l:1159125969	Represa Furnas
 l:1159125983	Chavantes Dam
 l:1159125997	Capivara Dam
 l:1159126009	Senanayaka Samudra
@@ -4953,7 +4953,7 @@ m:1159119915	Seno Otway	Q4169149
 m:1159119925	Inútil Bay	Q750763
 m:1159119943	Patos Lagoon
 m:1159119983	Bras d'Or Lake	Q898989
-m:1159120003	Kaliningrad
+m:1159120003	Curonian Lagoon
 m:1159120015	Matochkin Strait	Q908356
 m:1159120037	Mogotoyevo Lake	Q2639916
 m:1159120055	Guba Gusinaya
@@ -6295,7 +6295,7 @@ p:1159130189	Luohe	Q404599
 p:1159130193	Beipiao	Q814826
 p:1159130199	Wafangdian	Q616048
 p:1159130203	Zhucheng	Q198184
-p:1159130209	Lunan	Q1196666
+p:1159130209	Hangu
 p:1159130213	Xinyi	Q1344902
 p:1159130217	Yangzhou	Q57906
 p:1159130221	Linhai	Q713317
@@ -6326,12 +6326,12 @@ p:1159130333	Suiling	Q13992688
 p:1159130337	Linkou
 p:1159130341	Toyama	Q204266
 p:1159130345	Takaoka	Q502988
-p:1159130353	Ōtsu-shi	Q202907
+p:1159130353	Ōtsu	Q202907
 p:1159130357	Maebashi	Q201613
 p:1159130361	Kawasaki	Q164234
 p:1159130365	Kawagoe	Q319740
 p:1159130371	Utsunomiya	Q200589
-p:1159130375	Hachiōji-shi	Q208863
+p:1159130375	Hachiōji	Q208863
 p:1159130379	Kōriyama	Q264206
 p:1159130383	San Luis	Q1020572
 p:1159130389	Cobán	Q867077
@@ -6683,7 +6683,7 @@ p:1159131929	Villa Ángela	Q1657303
 p:1159131935	Ingeniero Juárez	Q106075
 p:1159131939	Comandante Fontana	Q106069
 p:1159131943	Doctor Pedro P. Peña	Q5287369
-p:1159131947	San-Lorenzo	Q549987
+p:1159131947	San Lorenzo
 p:1159131953	Corrientes	Q44211
 p:1159131957	Concepción del Uruguay	Q727464
 p:1159131961	Victoria	Q1905080
@@ -6748,7 +6748,7 @@ p:1159132223	Llallaguita	Q283043
 p:1159132229	Uncía	Q1642052
 p:1159132231	Uyuni	Q1014511
 p:1159132235	Colcha "K"	Q1002020
-p:1159132241	Betanzos	Q671341
+p:1159132241	Betanzos
 p:1159132245	Portachuelo	Q1626079
 p:1159132251	Samaipata	Q1014461
 p:1159132255	Cuevo	Q1143259
@@ -7531,7 +7531,7 @@ p:1159135755	Muhanga	Q668180
 p:1159135759	Butare	Q509739
 p:1159135763	Gisenyi	Q830631
 p:1159135769	Cyangugu	Q782857
-p:1159135773	Byumba hospital	Q391747
+p:1159135773	Byumba	Q391747
 p:1159135777	Ruhengeri	Q246145
 p:1159135781	Rivas	Q1757609
 p:1159135787	San Juan de Nicaragua	Q2063725
@@ -7595,7 +7595,7 @@ p:1159136049	Mayor Pablo Lagerenza	Q302441
 p:1159136053	La Victoria
 p:1159136059	Horqueta	Q2639236
 p:1159136065	Belén	Q1990186
-p:1159136069	Puerto del Rosario	Q540185
+p:1159136069	Rosario
 p:1159136075	Itá	Q1093448
 p:1159136077	Pilar	Q135970
 p:1159136083	Pedro Juan Caballero	Q849292
@@ -7613,7 +7613,7 @@ p:1159136133	Faro	Q159457
 p:1159136139	Coimbra	Q45412
 p:1159136141	Makeni	Q42678
 p:1159136149	Diourbel	Q910973
-p:1159136153	Nguer Malal	Q280243
+p:1159136153	Louga	Q280243
 p:1159136157	Thiès	Q600693
 p:1159136161	Kolda	Q1011890
 p:1159136167	Tambacounda	Q977305
@@ -8122,7 +8122,7 @@ p:1159138407	Matehuala	Q665723
 p:1159138411	Tamuín	Q2655761
 p:1159138417	Tamazunchale	Q2471832
 p:1159138421	Ciudad Tula	Q2000148
-p:1159138425	Maclovio Herrera	Q3851217
+p:1159138425	Aldama
 p:1159138429	San Fernando	Q745811
 p:1159138435	Tecomán	Q3850513
 p:1159138439	Puerto Vallarta	Q853258
@@ -8249,7 +8249,7 @@ p:1159138981	Zawiya	Q221503
 p:1159138985	Gharyan	Q867102
 p:1159138993	Mizda	Q2266662
 p:1159138997	Bani Walid	Q244230
-p:1159139001	Campament of Al Marj	Q427646
+p:1159139001	Marj	Q427646
 p:1159139005	Al Bayda	Q35784
 p:1159139011	Shahhat	Q2217718
 p:1159139015	El Agheila	Q41339
@@ -8429,7 +8429,7 @@ p:1159139809	Bekasi	Q10392
 p:1159139813	Singkawang	Q14169
 p:1159139819	Bandar Lampung	Q8156
 p:1159139823	Prabumulih	Q8133
-p:1159139827	Denpasar	Q11506
+p:1159139827	Kuta
 p:1159139831	Singaraja	Q1013537
 p:1159139837	Sumenep	Q11137
 p:1159139841	Banyuwangi	Q4857377
@@ -8469,7 +8469,7 @@ p:1159139989	Tunja	Q236744
 p:1159139993	Chiquinquirá	Q951897
 p:1159139999	Duitama	Q1011125
 p:1159140003	Ayapel	Q2430087
-p:1159140007	Vereda El Campano	Q775761
+p:1159140007	Lorica	Q775761
 p:1159140013	Socorro	Q979980
 p:1159140019	Riohacha	Q826566
 p:1159140023	Cienfuegos	Q190005
@@ -8712,7 +8712,7 @@ p:1159141087	Shulan	Q1205127
 p:1159141091	Jiutai	Q1015907
 p:1159141097	Kitakyūshū	Q188806
 p:1159141101	Kumamoto	Q199889
-p:1159141105	Ōita-shi	Q199609
+p:1159141105	Ōita	Q199609
 p:1159141109	Alxa Left Banner	Q1367222
 p:1159141115	Linxi Town	Q11106980
 p:1159141117	Kailu
@@ -9292,7 +9292,7 @@ p:1159143781	Burwash Landing	Q1001811
 p:1159143785	Caracaraí	Q772563
 p:1159143791	Porto Santana	Q2105236
 p:1159143797	Orangeville	Q2470087
-p:1159143801	Northeastern Manitoulin and the Islands	Q4859960
+p:1159143801	Little Current	Q4859960
 p:1159143805	Chapleau	Q2957549
 p:1159143809	Wawa	Q1284782
 p:1159143815	Hearst	Q2270394
@@ -9533,7 +9533,7 @@ p:1159144859	Piso Firme
 p:1159144863	Roboré	Q941418
 p:1159144867	Puerto Quijarro	Q2117434
 p:1159144871	San Ignacio de Velasco	Q995752
-p:1159144877	Ascensión	Q2450325
+p:1159144877	Ascensión
 p:1159144881	San Javier	Q281844
 p:1159144885	San Rafael de Velasco	Q746773
 p:1159144889	Vallegrande	Q735765
@@ -9755,7 +9755,7 @@ p:1159145893	Pabna	Q1004048
 p:1159145897	Nawabganj	Q7223092
 p:1159145903	Saidpur	Q3347049
 p:1159145907	Myingyan	Q974965
-p:1159145911	Let Pan Tan	Q6533488
+p:1159145911	Letpadan
 p:1159145915	Taungoo	Q1193412
 p:1159145921	Thongwa Township	Q16901597
 p:1159145925	Mudon	Q6931858
@@ -9950,7 +9950,7 @@ p:1159146389	Şanlıurfa	Q133118
 p:1159146391	Kasese	Q1232016
 p:1159146393	Pamplona	Q10282
 p:1159146395	Svolvær	Q145948
-p:1159146397	Mo	Q59169
+p:1159146397	Mo i Rana	Q59169
 p:1159146399	Narvik	Q59101
 p:1159146401	Bodø	Q39383
 p:1159146403	Chiclayo	Q260911
@@ -10215,7 +10215,7 @@ p:1159146985	Tongchuan	Q514608
 p:1159146987	Linfen	Q73156
 p:1159146989	Yuci
 p:1159146991	Datong	Q72877
-p:1159146993	Jingmen	Q71323
+p:1159146993	Tianmen
 p:1159146995	Yichang	Q71266
 p:1159146997	Xiantao	Q71455
 p:1159147001	Macheng	Q1016939
@@ -10655,7 +10655,7 @@ p:1159147975	Atbarah	Q753906
 p:1159147977	Wadi Halfa	Q740865
 p:1159147979	Merowe	Q2784541
 p:1159147981	Kosti	Q587715
-p:1159147983	Sengs	Q611867
+p:1159147983	Sennar	Q611867
 p:1159147985	Al-Fashir	Q311204
 p:1159147987	Kaduqli	Q1011819
 p:1159147991	Abha	Q190948
@@ -11455,7 +11455,7 @@ p:1159149775	Tianshui	Q533157
 p:1159149777	Dulan
 p:1159149779	Golmud	Q858250
 p:1159149781	Yulin	Q571918
-p:1159149783	Baicheng	Q92381
+p:1159149783	Baise
 p:1159149785	Wuzhou	Q571652
 p:1159149787	Liupanshui	Q485918
 p:1159149791	Quanzhou	Q68695
@@ -11522,7 +11522,7 @@ p:1159149925	Ningbo	Q42780
 p:1159149927	Fukuoka	Q26600
 p:1159149929	Miyazaki	Q204308
 p:1159149931	Naha	Q181966
-p:1159149935	Kōchi-shi	Q200251
+p:1159149935	Kōchi	Q200251
 p:1159149937	Gorontalo	Q14525
 p:1159149939	Tongliao	Q570884
 p:1159149941	Hohhot	Q535534
@@ -12351,7 +12351,7 @@ r:1011	South Nahanni
 r:1012	Keele
 r:1013	Miramichi
 r:1014	Harricana
-r:1015	Purificacin
+r:1015	Purificación
 r:1016	Cauca
 r:1018	Cojedes
 r:102	Aldan
@@ -12403,7 +12403,7 @@ r:1062	Dora Baltea
 r:1063	Durance
 r:1064	Tarn
 r:1065	Ofanto
-r:1066	Ialomita
+r:1066	Ialomița
 r:1067	Truma
 r:1068	Seym
 r:1069	Marne
@@ -12527,7 +12527,7 @@ r:1159107603	Powell River	Q206710
 r:1159107623	Rapidan Dam Canal of the Rappahannock Navigation	Q7294242
 r:1159107641	Rappahannock River	Q1333499
 r:1159107647	North Branch Potomac River	Q14006686
-r:1159107657	Oka	Q172089
+r:1159107657	Volga
 r:1159107667	Youghiogheny River	Q1470734
 r:1159107681	Conemaugh River	Q1124709
 r:1159107685	Oka	Q172089
@@ -12541,7 +12541,7 @@ r:1159107755	Calfpasture River	Q5019586
 r:1159107769	Tundzha	Q731777
 r:1159107785	Ohře	Q155045
 r:1159107797	Snov	Q1540215
-r:1159107833	Karasu River	Q1728989
+r:1159107833	Karasu
 r:1159107845	Ilovlya	Q2557120
 r:1159107861	South Fork South Branch Potomac River	Q35319342
 r:1159107875	Jackson River	Q6117354
@@ -12551,7 +12551,7 @@ r:1159107893	Waldnaab	Q447783
 r:1159107901	Greenbrier River	Q1544689
 r:1159107915	Shavers Fork	Q2277445
 r:1159107929	Elk River	Q5364110
-r:1159107941	Esse river	Q254701
+r:1159107941	Ähtävänjoki	Q254701
 r:1159107943	Little Kanawha River	Q671902
 r:1159107955	Levisa Fork	Q1821920
 r:1159107969	Tug Fork	Q1160000
@@ -12658,7 +12658,7 @@ r:1159109059	Nazas River	Q2328855
 r:1159109067	Merkys	Q1419589
 r:1159109069	Santiago River	Q7420343
 r:1159109081	El Alamo
-r:1159109099	Hossanj
+r:1159109099	Hossanjoki
 r:1159109113	Los Lagos River	Q35426309
 r:1159109139	Timiș River	Q214894
 r:1159109153	Aguanaval River	Q4694484
@@ -12693,7 +12693,7 @@ r:1159109457	Bacoachi
 r:1159109465	Vjosa	Q81503
 r:1159109473	Bacanuchi
 r:1159109485	San Miguel
-r:1159109495	Kokemaen
+r:1159109495	Kokemäenjoki
 r:1159109529	San Simon River	Q16899736
 r:1159109543	San Pedro River	Q2451378
 r:1159109557	Santa Cruz River	Q2343949
@@ -12716,7 +12716,7 @@ r:1159109763	Niobrara River	Q1124558
 r:1159109767	Neretva	Q190777
 r:1159109771	White River	Q2126786
 r:1159109783	Salto	Q71609
-r:1159109809	Karasjohka	Q1728986
+r:1159109809	Tana River
 r:1159109817	Little Missouri River	Q927116
 r:1159109831	Moreau River	Q1367713
 r:1159109841	South Fork Grand River	Q7567278
@@ -12736,16 +12736,16 @@ r:1159109985	Latorica	Q603664
 r:1159109987	Devils River	Q5267445
 r:1159110001	El Caballo	Q27806838
 r:1159110011	Rio San Rodrigo	Q7335325
-r:1159110013	Mane
+r:1159110013	Måna
 r:1159110023	Alamos
 r:1159110037	Rio Sabinas	Q7414617
 r:1159110049	Sado River	Q16669
 r:1159110051	Rio Sabinas	Q7414617
-r:1159110073	Ljubljanica	Q339990
+r:1159110073	Sava
 r:1159110077	San Lorenzo
 r:1159110079	Ljubljanica	Q339990
 r:1159110089	Rio Conchos	Q1970278
-r:1159110091	Msta	Q1139404
+r:1159110091	Volkhov
 r:1159110103	Guayalejo
 r:1159110115	El Salto
 r:1159110119	Volturno	Q572191
@@ -12853,8 +12853,8 @@ r:1159111327	North Fork Powder
 r:1159111343	Mologa	Q1133858
 r:1159111383	Shelon	Q1047568
 r:1159111415	S. Fk. Shoshone
-r:1159111433	Carsamba
-r:1159111453	Goksu
+r:1159111433	Çarşamba
+r:1159111453	Göksu
 r:1159111487	Grote Gete	Q690960
 r:1159111507	Black Elster	Q149182
 r:1159111561	Clarks Fk. Yellowstone
@@ -13016,7 +13016,7 @@ r:1159113473	Eagle River	Q22611714
 r:1159113491	Aragón	Q20357
 r:1159113505	Goose Creek	Q16891790
 r:1159113507	Göta älv	Q214748
-r:1159113523	Göta älv	Q214748
+r:1159113523	Femundselva
 r:1159113615	Notakwanon
 r:1159113647	Siorak Brook	Q22630651
 r:1159113665	Rivière à la Baleine	Q94271
@@ -13245,7 +13245,7 @@ r:1159117297	Big
 r:1159117303	Pripyat River	Q157042
 r:1159117315	Spruce
 r:1159117333	Nipekamew
-r:1159117341	Verkselv
+r:1159117341	Nidelva
 r:1159117367	McCusker
 r:1159117381	Shagan	Q1111259
 r:1159117397	Dillon River	Q22631539
@@ -13261,7 +13261,7 @@ r:1159117573	Barduelva	Q185819
 r:1159117585	Brazeau River	Q903023
 r:1159117599	Belaya River	Q815250
 r:1159117609	McLeod River	Q1915292
-r:1159117617	Guadalquivir	Q14309
+r:1159117617	Guadiana Menor
 r:1159117627	Pembina River	Q2068478
 r:1159117645	Swan River	Q2372020
 r:1159117653	Moldova River	Q539053
@@ -13287,7 +13287,7 @@ r:1159117909	Mudjatik
 r:1159117933	West Morava	Q378985
 r:1159117975	Owl River	Q7114861
 r:1159117993	Mirror
-r:1159117997	Lilla Lule
+r:1159117997	Lilla Luleälven
 r:1159118041	Douglas
 r:1159118051	William
 r:1159118063	Teteriv	Q162741
@@ -13394,7 +13394,7 @@ r:1159119695	Dnieper	Q40855
 r:1159119713	Lord Lindsay River	Q22659451
 r:1159119743	Lusatian Nysa	Q5602
 r:1159119749	Pasley
-r:1159119763	River Bann	Q19691
+r:1159119763	Blackwater
 r:1159119817	Ounasjoki	Q476153
 r:1159119851	Segura	Q18612
 r:1159119941	Sluch River	Q1548111
@@ -13424,7 +13424,7 @@ r:1159120677	Reuss	Q4015
 r:1159120695	Thielle	Q24792
 r:1159120731	Hvítá	Q410410
 r:1159120749	Hvítá	Q1303762
-r:1159120767	Jökulsá í Fljótsdal	Q14865199
+r:1159120767	Jökulsá á Fjöllum
 r:1159120785	Jökulsá á Dal	Q1715173
 r:1159120797	Jungersen River	Q22491462
 r:1159120819	Blanda	Q593129
@@ -13442,7 +13442,7 @@ r:1159121867	Storkerson
 r:1159121883	Parker
 r:1159121899	Dissection
 r:1159121915	Thomsen River	Q7795847
-r:1159121923	Ahtavan
+r:1159121923	Ähtävänjoki
 r:1159121945	Kellett
 r:1159121957	Big River	Q859175
 r:1159121991	Davies River	Q22563404
@@ -13457,9 +13457,9 @@ r:1159122205	Horton River	Q1162665
 r:1159122247	Brock
 r:1159122283	Big Salmon River	Q859207
 r:1159122293	Magundy
-r:1159122301	Faxa
+r:1159122301	Faxälven
 r:1159122305	Tay River	Q22467988
-r:1159122313	Faxa
+r:1159122313	Faxälven
 r:1159122319	Swift River	Q2372735
 r:1159122335	Rancheria River	Q7290792
 r:1159122351	Little Rancheria River	Q269983
@@ -13574,7 +13574,7 @@ r:1159124753	Kokwok River	Q3198421
 r:1159124763	Swift River	Q667197
 r:1159124777	Holitna River	Q1624702
 r:1159124791	Iditarod River	Q1656844
-r:1159124799	Ahtavan
+r:1159124799	Ähtävänjoki
 r:1159124803	Dishna River	Q3030256
 r:1159124817	Innoko River	Q1664161
 r:1159124819	Nowitna River	Q1430047
@@ -14772,7 +14772,7 @@ r:228	Dalälven
 r:229	Jordan
 r:23	St. Lawrence
 r:231	Dniester
-r:232	Ro Grande de Santiago
+r:232	Río Grande de Santiago
 r:234	Kuskokwim
 r:235	N. Fork Kuskokwim
 r:236	Copper
@@ -14893,7 +14893,7 @@ r:342	Mamberamo
 r:343	Kheta
 r:344	Chulyshman
 r:345	Brazos
-r:347	Pnuco
+r:347	Pánuco
 r:348	Konqi
 r:349	Tarim
 r:35	Za
@@ -14975,14 +14975,14 @@ r:420	Ping
 r:421	Ile
 r:422	Sanggan
 r:423	Roanoke
-r:424	ngermanlven
+r:424	Ångermanälven
 r:425	Lotta
 r:426	Wujia
 r:427	Trombetas
 r:428	Nizhnyaya Taymyra
 r:429	Pripyat
 r:43	Congo
-r:430	Stora Lule lv
+r:430	Stora Lule älv
 r:431	Gambia
 r:432	Apure
 r:433	Jari
@@ -15038,7 +15038,7 @@ r:478	Betsiboka
 r:479	Courantyne
 r:48	Bratul Chillia
 r:480	Haw
-r:481	Kiz?lirmak
+r:481	Kızılırmak
 r:482	Mazoe
 r:483	Sreng
 r:484	Tumbes
@@ -15083,7 +15083,7 @@ r:52	Borcea
 r:520	Salado
 r:521	Guainía
 r:522	Velhas
-r:523	Ro Grande de Matagalpa
+r:523	Río Grande de Matagalpa
 r:524	Connecticut
 r:525	Clark Fork
 r:526	Winisk
@@ -15125,12 +15125,12 @@ r:559	Shebele
 r:56	Indus
 r:560	Tugela
 r:561	Penner
-r:562	Zncara
+r:562	Záncara
 r:563	Weser
 r:564	Rogue
 r:565	Eel
 r:566	Stanislaus
-r:567	Skelleftelven
+r:567	Skellefteälven
 r:568	Deseado
 r:569	Minnesota
 r:570	Mattagami
@@ -15139,7 +15139,7 @@ r:573	Ivindo
 r:574	Rufiji
 r:575	Shilka
 r:576	Torne
-r:577	Mlzes
+r:577	Mélèzes
 r:578	Suriname
 r:579	Corantijn
 r:580	Cape Fear River	Q1034421
@@ -15150,7 +15150,7 @@ r:588	Logone
 r:589	Mbini
 r:59	Niger
 r:590	Maroni
-r:591	Grande Rivire de la Baleine
+r:591	Grande Rivière de la Baleine
 r:592	Rivière Eastmain	Q1968809
 r:593	Altamaha
 r:594	Papaloapan
@@ -15161,7 +15161,7 @@ r:6	Kagera
 r:60	Ubangi
 r:600	Brahmani
 r:601	Sepik
-r:602	Sio
+r:602	Sió
 r:603	Platte
 r:604	Moose
 r:605	Aruwimi
@@ -15178,7 +15178,7 @@ r:614	Koksoak
 r:615	Bani
 r:616	Tsiribihina
 r:617	White
-r:618	Lule lv
+r:618	Lule älv
 r:619	Hindiyah Channel
 r:62	Euphrates
 r:620	Shatt al Hillah
@@ -15232,8 +15232,8 @@ r:673	Mahaweli
 r:674	Ngun
 r:675	Macquarie
 r:676	Qumar
-r:677	Klarlven
-r:678	Motala strm
+r:677	Klarälven
+r:678	Motala ström
 r:68	Volga
 r:680	Yalu
 r:681	Corumba
@@ -15374,8 +15374,8 @@ r:802	Ocoña
 r:803	Yapacani
 r:804	Una
 r:805	Piauí
-r:806	Santa Mara
-r:807	Chirrip del Atlntico
+r:806	Santa María
+r:807	Chirripó del Atlántico
 r:808	Mico
 r:809	Atoyac
 r:81	Kasai
@@ -15440,12 +15440,12 @@ r:863	Adige	Q13696
 r:864	Luza
 r:865	Sura
 r:866	Vishera
-r:867	Byk Menderes
+r:867	Büyük Menderes
 r:868	Haliacmon
 r:869	Doubs
 r:87	Mamoré
 r:870	Severn
-r:871	Mures
+r:871	Mureș
 r:872	Drina
 r:873	Wei
 r:874	Vakh
@@ -15537,7 +15537,7 @@ r:963	Verde
 r:965	Luapula
 r:966	Malagarasi
 r:967	Di’er Songhua
-r:968	Sane
+r:968	Saône
 r:969	Kolidam
 r:974	Santee
 r:976	Rungwa
@@ -16175,7 +16175,7 @@ s:1159308973	Mbomou Prefecture	Q848582
 s:1159308975	Plateaux Region	Q316306
 s:1159308977	Maritime	Q316291
 s:1159308979	Kara Region	Q316216
-s:1159308983	Kadiogo	Q515655
+s:1159308983	Centre
 s:1159308985	Savanes Region	Q279945
 s:1159308987	Bolama region	Q151909
 s:1159308989	South Caribbean Coast Autonomous Region	Q291279
@@ -16360,7 +16360,7 @@ s:1159309389	Sidi Bouzid Governorate	Q327097
 s:1159309391	Siliana Governorate	Q328115
 s:1159309393	Mahdia Governorate	Q328164
 s:1159309397	Khojavend District	Q330813
-s:1159309399	Lankaran	Q228811
+s:1159309399	Lankaran
 s:1159309401	Gubadly District	Q644048
 s:1159309403	Province of Caserta	Q16153
 s:1159309405	Syunik Province	Q2523428
@@ -18632,7 +18632,7 @@ s:1159314519	Centar Župa Municipality	Q1779085
 s:1159314521	Debar Municipality	Q1344996
 s:1159314523	Drugovo Municipality	Q1996439
 s:1159314527	Kičevo Municipality	Q2018957
-s:1159314529	Mavrovo	Q1323332
+s:1159314529	Mavrovo and Rostusa	Q1323332
 s:1159314531	Oslomej Municipality	Q2001785
 s:1159314533	Tearce Municipality	Q2282274
 s:1159314535	Tetovo Municipality	Q3245456

@@ -8,7 +8,7 @@
 # the program does not bring them down again. GALATSA_GIT as in ../arch/PKGBUILD.
 
 pkgname=galatsa-map-data
-pkgver=5.1.2.1
+pkgver=5.1.2.2
 pkgrel=1
 pkgdesc="Fine map data for Galatsa: coasts, borders, roads, forest and mountains close up"
 arch=('any')
