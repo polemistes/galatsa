@@ -1,0 +1,15 @@
+Package: galatsa-map-data
+Version: @VERSION@-1
+Architecture: all
+Maintainer: Robert Emil Berge <post@robertemilberge.no>
+Installed-Size: @SIZE@
+Enhances: galatsa
+Section: graphics
+Priority: optional
+Homepage: https://github.com/polemistes/galatsa
+Description: fine map data for Galatsa
+ The maps in Galatsa are made of map data that comes with the program. This is
+ the finest of it: coasts, borders, lakes, rivers, roads, railways, towns and
+ forest for maps of countries and regions, and the heights that mountains are
+ drawn from. Without it, maps can be made of any place in the world, but with
+ coarser lines.

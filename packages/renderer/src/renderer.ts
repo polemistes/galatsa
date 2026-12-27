@@ -50,6 +50,7 @@ import {
 } from "./decoded.ts";
 import { ImageCache, type ImageCacheOptions, type ImageSource } from "./images.ts";
 import type { MediaFrames } from "./media.ts";
+import { OutlinePictures } from "./outlines.ts";
 import { paintScreen } from "./paint.ts";
 import { RecordedPath, paintPath } from "./path.ts";
 import type { SceneAssets, SceneSource } from "./scene.ts";
@@ -263,6 +264,10 @@ export class CanvasRenderer {
   /** The page's faces of the presentation's fonts, once one was asked for. */
   #faces: DocumentFontFaces | null = null;
   #stopFaces: (() => void) | null = null;
+  /** The lines round letters that frames on screen are drawn with. */
+  readonly #outlines = new OutlinePictures((font, text) =>
+    this.#fontWaiter().ready([font], text),
+  );
   /** The linked text the screen's last frame drew (linkAt). */
   #links: LinkArea[] = [];
   readonly #stored: StoredLayouts;
@@ -595,7 +600,7 @@ export class CanvasRenderer {
         stored: this.#stored,
         textEngine: this.#engine(),
         t: (label, values) => this.#options.t?.(label, values) ?? label,
-        ...(target.screen === true ? { links } : {}),
+        ...(target.screen === true ? { links, outlines: this.#outlines } : {}),
         ...(media !== undefined ? { media } : {}),
       },
       counters,
@@ -1437,6 +1442,7 @@ export class CanvasRenderer {
     this.#images?.dispose();
     this.#decoded?.dispose();
     this.#layouts.clear();
+    this.#outlines.clear();
   }
 }
 

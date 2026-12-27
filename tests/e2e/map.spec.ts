@@ -243,6 +243,8 @@ test("a map is made from the map data that comes with the program, or stopped on
             width: radii,
             offset: [0, 0],
           },
+          // The land's own colour is looked for.
+          layers: { "relief/on": false, "forest/on": false },
         }).ok,
       [MAP, center, width] as const,
     );

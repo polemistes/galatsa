@@ -6,11 +6,15 @@
 import {
   MAP_DATA_SOURCES,
   DATA_SET,
+  Heights,
   nameIn,
+  openHeights,
   openLanguages,
   openLayer,
   openNames,
   standings,
+  type DegreeBox,
+  type HeightTile,
   type MapItem,
   type MapLanguages,
   type MapLayer,
@@ -20,28 +24,61 @@ import {
   type Standing,
 } from "@galatsa/map-data";
 import {
+  heightFiles,
   languagesFile,
-  layerFile,
+  layerFiles,
   namesFile,
+  type HeightLevel,
   type LayerName as DataLayer,
   type MapLevel,
 } from "@galatsa/map-data/files";
 import type { CutRecognition, CutSource } from "../cut.ts";
-import type { LayerRequest, MapSource, SourceItem } from "./source.ts";
+import type {
+  HeightField,
+  HeightSource,
+  LayerRequest,
+  MapSource,
+  MissingData,
+  SourceGeometry,
+  SourceItem,
+  TerrainArea,
+} from "./source.ts";
 
-/** A data file that is not to be had: there is no network, and it is not kept. */
-export class MissingFile extends Error {}
+/** A data file that is not to be had, or cannot be read. */
+export class MissingFile extends Error {
+  readonly why: MissingData;
+
+  constructor(message: string, why: MissingData = "offline") {
+    super(message);
+    this.why = why;
+  }
+}
+
+/** What a server says of a file it does not have. */
+const NOT_THERE = [404, 410];
 
 /** Reads a data file in a page or a worker. */
 export async function readFile(file: URL): Promise<Uint8Array> {
-  let response: Response;
   try {
-    response = await fetch(file);
+    const response = await fetch(file);
+    if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    const why = NOT_THERE.includes(response.status) ? "absent" : "offline";
+    throw new MissingFile(`${file.href}: ${response.status}`, why);
   } catch (error) {
+    // Also a network that went while the file came.
+    if (error instanceof MissingFile) throw error;
     throw new MissingFile(`${file.href}: ${String(error)}`);
   }
-  if (!response.ok) throw new MissingFile(`${file.href}: ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+}
+
+/**
+ * What a data file has. One that is something else, or damaged, is as good as
+ * not there: the desktop app gives its page in place of a file it lacks
+ * (docs/adr/0081).
+ */
+function valueOf<T>(file: URL, result: Result<T>): T {
+  if (result.ok) return result.value;
+  throw new MissingFile(`Map data ${file.href}: ${result.problem}`, "absent");
 }
 
 /**
@@ -56,6 +93,7 @@ const OWN_LANGUAGES: readonly string[] = ["nb", "nn", "en"] satisfies NameLangua
 
 /** The cut's layers that are a layer of the data as it is, in the cut's order. */
 const PLAIN = [
+  "forest",
   "lakes",
   "ice",
   "urban",
@@ -70,11 +108,28 @@ const PLAIN = [
 /** Those the data has shapes for only to tell where a name goes. */
 const NAMES_ONLY: readonly string[] = ["seas", "regions"];
 
-/**
- * What the layers here come from: a map names nobody it has nothing from. The
- * forest and the heights, which are not in cuts yet, have sources of their own.
- */
+/** Areas that can reach far outside a map, with points there that it can do without. */
+const WIDE: readonly string[] = ["forest", "lakes", "ice"];
+
+/** What the layers here come from, but the forest: a map names nobody it has nothing from. */
 const SOURCES: readonly string[] = ["Natural Earth", "Wikidata"];
+const FOREST_SOURCE = "MODIS Land Cover Type (MCD12Q1)";
+const HEIGHT_SOURCE = "ETOPO 2022";
+
+/** The length of a cell of the heights in degrees. */
+const CELLS: { readonly [L in HeightLevel]: number } = { "60s": 1 / 60, "240s": 1 / 15 };
+
+/**
+ * How many rectangles of heights are kept for the next map, 0.7 MB each: some
+ * more than one map as large as is made of the finest has.
+ */
+const TILES_KEPT = 64;
+
+function sourcesNamed(names: readonly string[]): readonly CutSource[] {
+  return MAP_DATA_SOURCES.filter(({ name }) => names.includes(name)).map(
+    ({ name, license, credit }) => ({ name, license, credit }),
+  );
+}
 
 /** The names of a data level: a file of what the coarser levels have, and one of the rest. */
 interface Names {
@@ -82,13 +137,14 @@ interface Names {
   readonly languages: readonly MapLanguages[];
 }
 
-export class WorldSource implements MapSource {
+export class WorldSource implements MapSource, HeightSource {
   readonly data = DATA_SET;
-  readonly sources: readonly CutSource[] = MAP_DATA_SOURCES.filter(({ name }) =>
-    SOURCES.includes(name),
-  ).map(({ name, license, credit }) => ({ name, license, credit }));
+  readonly sources = sourcesNamed([...SOURCES, FOREST_SOURCE]);
+  readonly heightSources = sourcesNamed([HEIGHT_SOURCE]);
   readonly #read: (file: URL) => Promise<Uint8Array>;
   readonly #opened = new Map<string, Promise<unknown>>();
+  /** The last rectangles of heights, by their file. */
+  readonly #tiles = new Map<string, Promise<HeightTile>>();
 
   /** `read` gives the bytes of a data file; with MissingFile where it is not to be had. */
   constructor(read: (file: URL) => Promise<Uint8Array>) {
@@ -105,14 +161,22 @@ export class WorldSource implements MapSource {
     }));
   }
 
-  /** The names there are to search in: all, or those of the coarser levels. */
-  async names(): Promise<readonly MapNames[]> {
+  /**
+   * The names there are to search in: all, or those of the coarser levels, and
+   * then why. That also tells, before a map is made, that the fine data is
+   * hardly to be had.
+   */
+  async names(): Promise<{
+    readonly files: readonly MapNames[];
+    readonly coarser: MissingData | false;
+  }> {
     const own = await this.#open(namesFile("50m"), openNames);
     try {
-      return [own, await this.#open(namesFile("10m"), openNames)];
+      const rest = await this.#open(namesFile("10m"), openNames);
+      return { files: [own, rest], coarser: false };
     } catch (error) {
       if (!(error instanceof MissingFile)) throw error;
-      return [own];
+      return { files: [own], coarser: error.why };
     }
   }
 
@@ -125,32 +189,83 @@ export class WorldSource implements MapSource {
   /** The layers, and whether they are coarser than they should be, for want of files. */
   async found(request: LayerRequest): Promise<{
     readonly layers: ReadonlyMap<string, readonly SourceItem[]>;
-    readonly coarser: boolean;
+    readonly coarser: MissingData | false;
   }> {
     const level = request.level ?? (request.width <= FINEST_WIDTH ? "10m" : "50m");
     try {
       return { layers: await this.#layers(request, level), coarser: false };
     } catch (error) {
       // Without a network the web edition has the finest level only where it
-      // was used before; the next one is always there (docs/adr/0074).
+      // was used before, and on Linux it is a package of its own; the next one
+      // is always there (docs/adr/0074, docs/adr/0081).
       if (!(error instanceof MissingFile) || level !== "10m") throw error;
-      return { layers: await this.#layers(request, "50m"), coarser: true };
+      return { layers: await this.#layers(request, "50m"), coarser: error.why };
     }
+  }
+
+  async land({ box, width }: TerrainArea): Promise<readonly SourceGeometry[]> {
+    const shapes = async (level: MapLevel): Promise<readonly SourceGeometry[]> => {
+      const land = await this.#layer("land", level);
+      const areas = land.inside(box).filter(({ kind }) => kind === "area");
+      return areas.map((item) => land.geometry(item, box));
+    };
+    if (width > FINEST_WIDTH) return shapes("50m");
+    try {
+      return await shapes("10m");
+    } catch (error) {
+      if (!(error instanceof MissingFile)) throw error;
+      return shapes("50m");
+    }
+  }
+
+  async heights({ box, width }: TerrainArea): Promise<HeightField> {
+    const field = async (level: HeightLevel): Promise<Omit<HeightField, "coarser">> => {
+      const files = heightFiles(box, level);
+      const tiles = await Promise.all(files.map((file) => this.#tile(file)));
+      for (const oldest of this.#tiles.keys()) {
+        if (this.#tiles.size <= Math.max(TILES_KEPT, files.length)) break;
+        this.#tiles.delete(oldest);
+      }
+      const heights = new Heights(tiles);
+      return {
+        cell: CELLS[level],
+        at: (longitude, latitude) => heights.at(longitude, latitude),
+      };
+    };
+    if (width > FINEST_WIDTH) return { ...(await field("240s")), coarser: false };
+    try {
+      return { ...(await field("60s")), coarser: false };
+    } catch (error) {
+      // As for the lines: the coarse ones are always there, the fine ones where
+      // they were used before (docs/adr/0079).
+      if (!(error instanceof MissingFile)) throw error;
+      return { ...(await field("240s")), coarser: error.why };
+    }
+  }
+
+  #tile(file: URL): Promise<HeightTile> {
+    const known = this.#tiles.get(file.href);
+    const tile =
+      known ??
+      this.#read(file).then(async (bytes) => valueOf(file, await openHeights(bytes)));
+    // The last used is let go of last.
+    this.#tiles.delete(file.href);
+    this.#tiles.set(file.href, tile);
+    if (known === undefined) tile.catch(() => this.#tiles.delete(file.href));
+    return tile;
   }
 
   async #layers(
     { box, rank, languages }: LayerRequest,
     level: MapLevel,
   ): Promise<ReadonlyMap<string, readonly SourceItem[]>> {
-    // The coarsest level does not have every layer.
-    const there = PLAIN.filter((layer) => layerFile(layer, level) !== undefined);
+    // The coarsest level does not have every layer; of the finest, the large
+    // ones are in files by region (docs/adr/0081).
     const [land, provinces, names, ...plain] = await Promise.all([
       this.#layer("land", level),
-      layerFile("provinces", level) === undefined
-        ? undefined
-        : this.#layer("provinces", level),
+      this.#parts("provinces", level, box),
       this.#names(level, languages),
-      ...there.map((layer) => this.#layer(layer, level)),
+      ...PLAIN.map((layer) => this.#parts(layer, level, box)),
     ]);
     const named = (id: string | undefined): Pick<SourceItem, "id" | "names"> =>
       id === undefined
@@ -167,7 +282,9 @@ export class WorldSource implements MapSource {
         : { between: [item.between[0] ?? null, item.between[1] ?? null] }),
       ...(item.in === undefined ? {} : { in: item.in }),
       ...(item.tint === undefined ? {} : { tint: item.tint }),
-      geometry: layer.geometry(item),
+      geometry: WIDE.includes(layer.layer)
+        ? layer.geometry(item, box)
+        : layer.geometry(item),
     });
 
     const layers = new Map<string, SourceItem[]>();
@@ -201,9 +318,9 @@ export class WorldSource implements MapSource {
         geometry: null,
       });
     }
-    if (provinces !== undefined)
-      for (const item of provinces.inside(box)) put("provinces", itemOf(provinces, item));
-    for (const layer of plain)
+    for (const layer of provinces)
+      for (const item of layer.inside(box)) put("provinces", itemOf(layer, item));
+    for (const layer of plain.flat())
       for (const item of layer.inside(box))
         if (item.rank <= rank)
           put(layer.layer, {
@@ -217,18 +334,23 @@ export class WorldSource implements MapSource {
   #open<T>(file: URL, open: (bytes: Uint8Array) => Promise<Result<T>>): Promise<T> {
     const known = this.#opened.get(file.href);
     if (known !== undefined) return known as Promise<T>;
-    const opened = this.#read(file).then(async (bytes) => {
-      const result = await open(bytes);
-      if (!result.ok) throw new Error(`Map data ${file.href}: ${result.problem}`);
-      return result.value;
-    });
+    const opened = this.#read(file).then(async (bytes) =>
+      valueOf(file, await open(bytes)),
+    );
     this.#opened.set(file.href, opened);
     opened.catch(() => this.#opened.delete(file.href));
     return opened;
   }
 
-  async #layer(layer: DataLayer, level: MapLevel): Promise<MapLayer> {
-    const file = layerFile(layer, level);
+  /** The files of a layer with what is in a rectangle. */
+  #parts(layer: DataLayer, level: MapLevel, box: DegreeBox): Promise<MapLayer[]> {
+    const files = layerFiles(layer, level, box);
+    return Promise.all(files.map((file) => this.#open(file, openLayer)));
+  }
+
+  /** The land, which is one file at every level. */
+  async #layer(layer: "land", level: MapLevel): Promise<MapLayer> {
+    const [file] = layerFiles(layer, level);
     if (file === undefined) throw new Error(`No map data for ${layer} at 1:${level}`);
     return this.#open(file, openLayer);
   }

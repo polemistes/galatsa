@@ -11,9 +11,11 @@
 // - WebCodecs ImageDecoder (Chromium, Firefox): off the main thread, and able to
 //   decode an original at reduced size (Chromium picks 1/2, 1/4 or 1/8, Firefox
 //   the exact size), so a large original is never decoded at full size unless it
-//   is that large on screen;
-// - otherwise createImageBitmap in a worker (WebKit), so decoding never blocks
-//   the main thread;
+//   is that large on screen. Where it gives images with transparency the wrong
+//   colours (WebKit 27, `imageDecoderKeepsColours`), it decodes only JPEG, which
+//   has none, and the others go the next way;
+// - otherwise createImageBitmap in a worker (WebKit before it had ImageDecoder),
+//   so decoding never blocks the main thread;
 // - otherwise createImageBitmap on the main thread.
 //
 // A version with a colour matrix (docs/adr/0051-image-adjustments-and-masks.md)
@@ -103,6 +105,49 @@ function fromBitmap(bitmap: ImageBitmap): Decoded {
     height: bitmap.height,
     close: () => bitmap.close(),
   };
+}
+
+/** One white pixel, a quarter opaque, as a PNG file. */
+const FAINT_PIXEL =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//+/AwAJPAM+W75algAAAABJRU5ErkJggg==";
+
+let keepsColours: Promise<boolean> | null = null;
+
+/**
+ * Whether ImageDecoder gives an image with transparency its right colours. In
+ * WebKit 27.2 it does not: the colours come multiplied by how opaque they are,
+ * marked as if they were not, and are multiplied again when they are drawn, so
+ * faint white comes out as grey. Found out once, from one pixel, and not by the
+ * browser's name: so it is used again where that has been put right.
+ */
+export function imageDecoderKeepsColours(): Promise<boolean> {
+  return (keepsColours ??= drawFaintPixel().catch(() => false));
+}
+
+async function drawFaintPixel(): Promise<boolean> {
+  const data = Uint8Array.from(atob(FAINT_PIXEL), (char) => char.charCodeAt(0));
+  const decoder = new ImageDecoder({ data, type: "image/png" });
+  try {
+    const { image } = await decoder.decode();
+    try {
+      const ctx = makeCanvas(1, 1).getContext("2d") as
+        CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+      if (!ctx) return false;
+      ctx.drawImage(image, 0, 0);
+      // 255 where it is right, about 64 where it was multiplied twice.
+      return ctx.getImageData(0, 0, 1, 1).data[0]! > 200;
+    } finally {
+      image.close();
+    }
+  } finally {
+    decoder.close();
+  }
+}
+
+/** Whether ImageDecoder is there and right for files of this media type. */
+export async function imageDecoderIsRightFor(type: string): Promise<boolean> {
+  if (typeof ImageDecoder !== "function") return false;
+  return type === "image/jpeg" || (await imageDecoderKeepsColours());
 }
 
 /** WebCodecs: decodes at reduced size where the format allows it. */
@@ -495,9 +540,9 @@ export async function decodeOnMainThread(blob: Blob): Promise<Decoded> {
 
 const WORKER_SOURCE = `
 self.onmessage = async (event) => {
-  const { id, blob } = event.data;
+  const { id, blob, size } = event.data;
   try {
-    const bitmap = await createImageBitmap(blob);
+    const bitmap = await createImageBitmap(blob, size);
     self.postMessage({ id, bitmap }, [bitmap]);
   } catch (error) {
     self.postMessage({ id, error: String(error) });
@@ -523,6 +568,8 @@ export interface WorkerDecoderOptions {
   readonly create?: () => WorkerLike;
   /** Where decodes go when the worker cannot be used. Default the main thread. */
   readonly fallback?: DecodeFn;
+  /** Gives the size asked for, and not the file's own. Default false. */
+  readonly resize?: boolean;
   readonly startTimeoutMs?: number;
   readonly decodeTimeoutMs?: number;
 }
@@ -624,7 +671,8 @@ export function workerDecoder(options: WorkerDecoderOptions = {}): {
           },
           answered ? decodeTimeout : startTimeout,
         );
-        w.postMessage({ id, blob });
+        const size = options.resize ? resizeTo(width, height) : undefined;
+        w.postMessage({ id, blob, size });
       });
     },
     dispose() {
@@ -638,6 +686,25 @@ export function workerDecoder(options: WorkerDecoderOptions = {}): {
       waiting.clear();
     },
   };
+}
+
+const resizeTo = (width: number, height: number): ImageBitmapOptions => ({
+  resizeWidth: width,
+  resizeHeight: height,
+  resizeQuality: "medium",
+});
+
+/**
+ * Decodes what ImageDecoder gets wrong (`imageDecoderKeepsColours`), at the size
+ * asked for as it does: in a worker, but on the main thread in a page without an
+ * origin of its own, as one opened from a disk (the standalone player): WebKit
+ * lets it start no worker made from a string.
+ */
+function decoderBesideImageDecoder(): { decode: DecodeFn; dispose(): void } {
+  const onMainThread: DecodeFn = async (blob, width, height) =>
+    fromBitmap(await createImageBitmap(blob, resizeTo(width, height)));
+  if (self.origin === "null") return { decode: onMainThread, dispose: () => {} };
+  return workerDecoder({ resize: true, fallback: onMainThread });
 }
 
 /** A version the cache can decode: a stored level, at its own or a reduced size. */
@@ -954,9 +1021,17 @@ export class ImageCache {
       const kind = options.decoder ?? defaultDecoderKind();
       this.decoderKind = kind;
       if (kind === "imagedecoder") {
-        this.#decode = decodeWithImageDecoder;
+        // Made on first use: only where ImageDecoder is wrong about transparency.
+        let other: ReturnType<typeof decoderBesideImageDecoder> | null = null;
+        this.#decode = async (blob, width, height) => {
+          if (await imageDecoderIsRightFor(blob.type))
+            return decodeWithImageDecoder(blob, width, height);
+          if (this.#disposed) throw new Error("disposed");
+          other ??= decoderBesideImageDecoder();
+          return other.decode(blob, width, height);
+        };
         this.#reduced = true;
-        this.#dispose = undefined;
+        this.#dispose = () => other?.dispose();
       } else if (kind === "worker") {
         const worker = workerDecoder();
         this.#decode = worker.decode;

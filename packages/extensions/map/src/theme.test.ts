@@ -9,10 +9,11 @@
 import { readFile } from "node:fs/promises";
 import { isColorValue } from "@galatsa/extension-api";
 import { openLayer } from "@galatsa/map-data";
-import { layerFile } from "@galatsa/map-data/files";
+import { layerFiles } from "@galatsa/map-data/files";
 import { describe, expect, it } from "vitest";
 import { LAYERS, isLayerValue } from "./model.ts";
-import { HEIGHT_BANDS, THEMES, THEME_NAMES, themeOf } from "./theme.ts";
+import { HEIGHT_BANDS } from "./model.ts";
+import { THEMES, THEME_NAMES, themeOf } from "./theme.ts";
 
 type Triple = readonly [number, number, number];
 const linear = (hex: string): Triple =>
@@ -107,12 +108,16 @@ describe.each(THEME_NAMES)("the colour set %s", (name) => {
       layers.regionNames,
       layers.placeNames,
     ];
+    // On the sea too: the names of towns by the coast, and of small islands.
+    const sea = plain(layers.sea.fill);
     for (const { color } of names)
-      for (const ground of [...land, ...theme.tints, ...theme.heights])
+      for (const ground of [...land, ...theme.tints, ...theme.heights, sea])
         expect(contrast(color, ground), `${color} on ${ground}`).toBeGreaterThan(4.5);
     for (const [{ color }, ground] of [
       [layers.seaNames, layers.sea],
       [layers.lakeNames, layers.lakes],
+      [layers.lakeNames, layers.land],
+      [layers.lakeNames, layers.forest],
       [layers.riverNames, layers.land],
       [layers.riverNames, layers.forest],
     ] as const)
@@ -141,7 +146,7 @@ describe.each(THEME_NAMES)("the colour set %s", (name) => {
 describe("the colour sets", () => {
   it("have a colour for every tint of the map data", async () => {
     const read = await openLayer(
-      new Uint8Array(await readFile(layerFile("land", "50m")!)),
+      new Uint8Array(await readFile(layerFiles("land", "50m")[0]!)),
     );
     if (!read.ok) throw new Error(read.problem);
     const most = Math.max(...read.value.items.map(({ tint }) => tint ?? 0));

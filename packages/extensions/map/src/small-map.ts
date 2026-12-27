@@ -25,7 +25,7 @@ export interface SmallMap {
 
 /** Rings smaller than this both ways, in units of the picture, are left out. */
 const SMALLEST = 1;
-/** Rivers, roads and towns would be a haze at this size. */
+/** Rivers, roads, towns and mountains would be a haze at this size. */
 const LEFT_OUT = { on: false } as const;
 
 /** A sketch where there is no map yet: a coast from corner to corner, and a border. */
@@ -70,7 +70,14 @@ export function smallMap(
     relief: null,
     heights: null,
     theme,
-    layers: { rivers: LEFT_OUT, roads: LEFT_OUT, urban: LEFT_OUT, forest: LEFT_OUT },
+    layers: {
+      rivers: LEFT_OUT,
+      roads: LEFT_OUT,
+      urban: LEFT_OUT,
+      forest: LEFT_OUT,
+      relief: LEFT_OUT,
+      heights: LEFT_OUT,
+    },
     areas: new Map(),
     names: new Map(),
     language: "en",
@@ -109,7 +116,7 @@ export function smallMap(
   const sea_ = String(seaFill);
   if (sea !== null) shapes.push({ d: all(sea, true), fill: sea_ });
   for (const step of steps) {
-    if (step.kind === "hatch") continue;
+    if (step.kind !== "fill" && step.kind !== "line") continue;
     const d = all(step.items, step.kind === "fill");
     if (d === "") continue;
     if (step.kind === "fill") shapes.push({ d, fill: String(step.fill) });

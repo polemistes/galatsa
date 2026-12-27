@@ -354,6 +354,28 @@ export interface PartPicking<M> {
    * place of deleting the element. Without it, Delete does nothing then.
    */
   readonly remove?: ContributionId;
+  /**
+   * Since 2.7. Parts that are moved by themselves: the names on a map. A drag
+   * of one that is picked moves those that are, and so do the arrow keys; a
+   * drag of any other moves the element.
+   */
+  readonly move?: PartMoving<M>;
+}
+
+/** Since 2.7. How picked parts are moved (`PartPicking.move`). */
+export interface PartMoving<M> {
+  /** Whether this part can be moved; the others that are picked stay where they are. */
+  can(part: string): boolean;
+  /** The command that moves them: `{ id, parts, by: [dx, dy] }`, in the box's units. */
+  readonly command: ContributionId;
+  /** What the element is drawn with while they are dragged, over its data; null where they cannot be. */
+  preview(
+    model: M,
+    box: ElementBox,
+    parts: readonly string[],
+    by: readonly [dx: number, dy: number],
+    decoded: DecodedService,
+  ): ElementData | null;
 }
 
 export type AnyElementEditing = ElementTypeEditing<unknown>;

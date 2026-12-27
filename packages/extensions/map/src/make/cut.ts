@@ -22,6 +22,7 @@ import {
 import type { MapWindow } from "../model.ts";
 import { Lines, shareArcs } from "./arcs.ts";
 import { middleOf } from "./middle.ts";
+import { piecesOf } from "./pieces.ts";
 import { boundsOf, projectionOf, type DegreeBox } from "./project.ts";
 import type {
   MapSource,
@@ -57,6 +58,9 @@ export const SPARE_RANKS = 3;
 
 /** Layers that are whole or nothing: an area without its neighbour would be a hole in the land. */
 const WHOLE: readonly string[] = ["land", "borders", "coast", "provinces"];
+
+/** Layers whose areas can have thousands of rings: they are cut in pieces. */
+const IN_PIECES: readonly string[] = ["forest"];
 
 /** An item, and the lines its shape was made into. */
 interface Drawn {
@@ -166,6 +170,14 @@ class Projector {
     return this.#points[0];
   }
 
+  /** Keeps a ring, x and y in turn. Its line; none where it is nothing at this grid. */
+  keep(ring: readonly number[]): number[] {
+    for (let i = 0; i < ring.length; i += 2)
+      this.lines.add(Math.round(ring[i]!), Math.round(ring[i + 1]!));
+    const line = this.lines.end(true);
+    return line === null ? [] : [line];
+  }
+
   /** The rings of an area, not kept. */
   rings(geometry: SourceGeometry): number[][] {
     this.#rings = [];
@@ -200,6 +212,15 @@ function draw(item: SourceItem, projector: Projector): Drawn | null {
   const lines = projector.shape(geometry);
   const kind = geometry.type === "MultiPolygon" ? "area" : "line";
   return lines.length === 0 ? null : { item, kind, lines };
+}
+
+/** An area projected, in pieces. */
+function drawInPieces(item: SourceItem, projector: Projector): Drawn[] {
+  if (item.geometry === null) return [];
+  return piecesOf(projector.rings(item.geometry))
+    .map((rings) => rings.flatMap((ring) => projector.keep(ring)))
+    .filter((lines) => lines.length > 0)
+    .map((lines) => ({ item, kind: "area", lines }));
 }
 
 /** The countries an area's placements and parties name. */
@@ -254,6 +275,10 @@ function* projected(
     for (const item of items) {
       if ((item.rank ?? 0) > rank && !WHOLE.includes(name)) continue;
       yield;
+      if (IN_PIECES.includes(name)) {
+        list.push(...drawInPieces(item, projector));
+        continue;
+      }
       const drawn = draw(item, projector);
       if (drawn !== null && item.geometry !== null) {
         list.push(drawn);

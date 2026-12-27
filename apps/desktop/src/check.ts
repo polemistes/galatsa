@@ -36,7 +36,11 @@
 //   and the page may compile WebAssembly, which pdf.js decodes with.
 // - map: a map made as the user makes one, with the name of a place and Enter
 //   (docs/adr/0074): the worker and the map data that come with the app are
-//   found under its rules, and it is made without any network.
+//   found under its rules, and it is made without any network. Of the fine
+//   data, which lies beside the program (docs/adr/0081); with "coarse" in
+//   GALATSA_CHECK_VALUE there is none (a Linux package without
+//   galatsa-map-data), and the map is made of the coarse, with a word about
+//   it both before the view is taken and after.
 // - pptx: a PowerPoint file of two slides imported (docs/adr/0055) is two
 //   frames with their titles and a path through them with the notes: the
 //   reader, loaded on first use, runs under the app's rules.
@@ -614,8 +618,9 @@ async function pdf(app: EditorApp): Promise<Record<string, unknown>> {
   };
 }
 
-/** The map tool, "Kaukasus" and Enter give a map with its data; how long each part took. */
+/** The map tool, "Kaukasus" and Enter give a map with its data and its relief; how long each part took. */
 async function map(app: EditorApp): Promise<Record<string, unknown>> {
+  const isCoarse = (await invoke<string | null>("check_value")) === "coarse";
   if (app.state.editor === null) await app.newPresentation();
   const editor = await until(() => app.state.editor);
   const began = performance.now();
@@ -623,6 +628,8 @@ async function map(app: EditorApp): Promise<Record<string, unknown>> {
   const field = await until(() =>
     document.querySelector<HTMLInputElement>('.view-panel input[role="combobox"]'),
   );
+  if (isCoarse)
+    await until(() => document.querySelector('.view-panel [data-part="coarser"]'));
   field.value = "Kaukasus";
   field.dispatchEvent(new Event("input", { bubbles: true }));
   field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -635,17 +642,35 @@ async function map(app: EditorApp): Promise<Record<string, unknown>> {
   const stored = () =>
     editor.scene.stored(found)!.data as unknown as {
       view: { id: string };
-      cut: { for: string; asset: string } | null;
+      cut: { for: string; asset: string; coarse?: true } | null;
+      relief?: { for: string; asset: string; coarse?: true } | null;
     };
   await until(() => (stored().cut?.for === stored().view.id ? true : null));
-  const { asset } = stored().cut!;
-  const info = roots(editor.doc).assets.get(asset) as { byteLength?: number } | undefined;
+  const done = performance.now() - began;
+  await until(() => (stored().relief?.for === stored().view.id ? true : null));
+  const bytesOf = (asset: string): number =>
+    (roots(editor.doc).assets.get(asset) as { byteLength?: number } | undefined)
+      ?.byteLength ?? 0;
+  const bytes = bytesOf(stored().cut!.asset);
+  // The picture of the light and the shade, made of the heights that come with the app.
+  const reliefBytes = bytesOf(stored().relief!.asset);
+  const { cut, relief } = stored();
+  const coarse = [cut?.coarse === true, relief?.coarse === true];
+  const notice = editor.notice?.message ?? null;
   return {
-    ok: (info?.byteLength ?? 0) > 10_000 && editor.notice === null,
-    bytes: info?.byteLength ?? null,
-    notice: editor.notice?.message ?? null,
+    ok:
+      bytes > 10_000 &&
+      reliefBytes > 20_000 &&
+      coarse.every((is) => is === isCoarse) &&
+      notice === (isCoarse ? "galatsa.map:coarser" : null),
+    bytes,
+    reliefBytes,
+    coarse,
+    notice,
+    noticeText: editor.notice === null ? null : JSON.stringify(editor.notice.values),
     thereMs: Math.round(there),
-    doneMs: Math.round(performance.now() - began),
+    doneMs: Math.round(done),
+    reliefMs: Math.round(performance.now() - began),
   };
 }
 

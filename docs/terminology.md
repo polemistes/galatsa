@@ -27,8 +27,12 @@ What stays as it is in the code:
 | still picture              | stillbilde                   | `poster`, the reduced version of a video                           | The picture a video or sound shows while it does not play, in thumbnails and in exports.                                               |
 | map                        | kart                         | the element type of `galatsa.map`                                  | A map of a part of the world, drawn from the data it carries.                                                                          |
 | map data for (a map)       | kartdata for (et kart)       | `cut`, `MapCut`                                                    | The map's own piece of the map data, a file in the presentation.                                                                       |
+| fine, coarse map data      | fine, grove kartdata         | `isFine`, `coarse` on a map; "level"                               | The finest data, which may have to be fetched or installed, and the data that is always with the program.                              |
 | area (of a map)            | utsnitt                      | `view`, `MapView`; `Look` while it is chosen                       | The part of the world a map shows.                                                                                                     |
+| shaded relief              | skyggerelieff                | `relief`                                                           | Mountains on a map as light and shade.                                                                                                 |
+| height colours             | høydefarger                  | `heights`, "bands"                                                 | The land of a map coloured by how high it lies.                                                                                        |
 | territory (of a map)       | område                       | `area`, `CutItem`; `d:` ids for disputed ones                      | A country, a disputed area or a province that can be picked and coloured. Not "area" in English, which is the part of the world shown. |
+| name (on a map)            | navn (på kartet)             | `names`, `MapName`; `name/<id>` as a part that is picked           | What is written on a map: of a country, a sea, a town, mountains. A town is named together with its symbol.                            |
 
 ## Where the words are kept
 

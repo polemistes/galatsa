@@ -11,7 +11,7 @@
 // docs/adr/0035-html-export.md.
 
 import { referencedAssets, type AssetId, type DocumentSnapshot } from "@galatsa/core";
-import { isProgramData, mediaFileName } from "@galatsa/format";
+import { isProgramData, mediaFileName, pictureType } from "@galatsa/format";
 import {
   FONT_FACES,
   fontIdOfKey,
@@ -90,16 +90,15 @@ export function mediaAssetsOf(snapshot: DocumentSnapshot): MediaAsset[] {
 /**
  * The program's own data that elements are drawn from (a map's piece of the map
  * data, docs/adr/0073-the-map-element.md): carried as it is, whatever the
- * quality of the images, since the page can get it from nowhere else.
+ * quality of the images, since the page can get it from nowhere else. Not a
+ * picture among them (a map's relief): that goes with the images.
  */
 export function dataAssetsOf(snapshot: DocumentSnapshot): AssetId[] {
-  return [...referencedAssets(snapshot)]
-    .sort()
-    .filter(
-      (asset) =>
-        Object.hasOwn(snapshot.assets, asset) &&
-        isProgramData(snapshot.assets[asset]!.mediaType),
-    );
+  return [...referencedAssets(snapshot)].sort().filter((asset) => {
+    if (!Object.hasOwn(snapshot.assets, asset)) return false;
+    const { mediaType } = snapshot.assets[asset]!;
+    return isProgramData(mediaType) && pictureType(mediaType) === mediaType;
+  });
 }
 
 /** The code point ranges of a CSS unicode-range ("U+0-FF, U+131, U+4??"). */
@@ -233,7 +232,8 @@ export async function imagePartsFor(
         });
       continue;
     }
-    if (!IMAGE_MEDIA_TYPES.includes(info.mediaType)) continue;
+    const mediaType = pictureType(info.mediaType);
+    if (!IMAGE_MEDIA_TYPES.includes(mediaType)) continue;
     const { width, height } = info;
     if (
       typeof width !== "number" ||
@@ -246,10 +246,10 @@ export async function imagePartsFor(
       out.push({
         asset,
         source: { kind: "original" },
-        level: { mediaType: info.mediaType, width, height },
+        level: { mediaType, width, height },
       });
     };
-    if (info.mediaType === "image/svg+xml") {
+    if (mediaType === "image/svg+xml") {
       original();
       continue;
     }
@@ -289,11 +289,7 @@ export async function imagePartsFor(
     }
     let made: ReducedImage | undefined;
     try {
-      made = await assets.reduced(
-        asset,
-        { mediaType: info.mediaType, width, height },
-        quality,
-      );
+      made = await assets.reduced(asset, { mediaType, width, height }, quality);
     } catch {
       made = undefined;
     }
@@ -356,7 +352,14 @@ export async function writePresentation(
   const text = (value: string): Promise<void> => input.write(encoder.encode(value));
 
   // The fonts the text needs, and the image versions, numbered as parts.
-  const uses = fontsUsed(snapshot);
+  const uses = await fontsUsed(snapshot, {
+    bytes: async (asset) => {
+      throwIfCancelled(cancellation);
+      const file = await input.assets.get(asset);
+      return file === undefined ? undefined : new Uint8Array(await file.arrayBuffer());
+    },
+  });
+  throwIfCancelled(cancellation);
   let files: readonly FontFile[] = [];
   let fontsRead = true;
   if (uses.length > 0) {

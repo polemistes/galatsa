@@ -7,7 +7,8 @@
 // undo has the map as it was at once; two users who change it at the same time
 // end with one whole map; the tool that chooses what it shows; and how it looks:
 // its colours, its layers, and the countries picked in it
-// (docs/adr/0078-layers-colours-and-disputed-areas.md).
+// (docs/adr/0078-layers-colours-and-disputed-areas.md), and the names on it
+// (docs/adr/0080-names-on-a-map.md).
 
 import { FRAME_TYPE, type ElementId } from "@galatsa/core";
 import {
@@ -28,6 +29,8 @@ import {
   NEW_MAP_TOOL,
   VIEW_TOOL,
   cutDecoder,
+  lineUnit,
+  namesOn,
   readMap,
   type MapModel,
   type MapView,
@@ -36,8 +39,10 @@ import {
   MapPanelActions,
   PlaceSearch,
   chooserOf,
+  showsTerrain,
   equipForTests,
   layerValue,
+  namesPanelState,
   pageKit,
   panelState,
   placeOnMap,
@@ -91,7 +96,7 @@ afterEach(() => {
   for (const editor of editors.splice(0)) editor.dispose();
 });
 
-function open(doc?: Y.Doc): Editor {
+function open(doc?: Y.Doc, assetStore = memoryAssets()): Editor {
   if (doc === undefined) initDocument((doc = new Y.Doc()));
   trackWork(doc);
   const i18n = createI18n({ locale: "en", dev: false, storage: memoryLocaleStorage() });
@@ -105,7 +110,7 @@ function open(doc?: Y.Doc): Editor {
     mode: "advanced",
     schedule: () => () => {},
     defaultTool: "galatsa.select/select",
-    assetStore: memoryAssets(),
+    assetStore,
   });
   editor.attach(nullContext(), { width: 1000, height: 800, devicePixelRatio: 1 });
   editor.services.camera.set({ space: null, cx: 500, cy: 400, zoom: 1 });
@@ -165,8 +170,17 @@ function mapsOf(editor: Editor): { id: ElementId; frame: ElementId | null }[] {
   return out;
 }
 
-/** What always holds of every map: `look` gives the map as it is stored, or shown. */
-function check(editor: Editor, look: typeof stored, why: string): void {
+/**
+ * What always holds of every map: `look` gives the map as it is stored, or
+ * shown. After a merge (`merged`), a layer one user turned off can have what the
+ * other user's change made for it, until the next change of the map.
+ */
+function check(
+  editor: Editor,
+  look: typeof stored,
+  why: string,
+  merged: "merged" | null = null,
+): void {
   const snapshot = toSnapshot(editor.doc);
   for (const { id, frame } of mapsOf(editor)) {
     const { size } = editor.live.get(id)!;
@@ -186,6 +200,16 @@ function check(editor: Editor, look: typeof stored, why: string): void {
     expect(model.cut?.for, `${why}: data for what it shows`).toBe(model.view.id);
     expect(model.cut!.aspect).toBeCloseTo(size!.h / size!.w, 5);
     expect(Object.hasOwn(snapshot.assets, model.cut!.asset) || look === shown).toBe(true);
+    for (const layer of ["relief", "heights"] as const) {
+      const made = model[layer];
+      if (!showsTerrain(model, layer)) {
+        if (merged === null)
+          expect(made, `${why}: no ${layer} where it is off`).toBeNull();
+      } else {
+        expect(made?.for, `${why}: ${layer} for what it shows`).toBe(model.view.id);
+        expect(made!.aspect).toBeCloseTo(size!.h / size!.w, 5);
+      }
+    }
   }
 }
 
@@ -300,11 +324,14 @@ describe("a map in the document", () => {
       const picture = (): string =>
         JSON.stringify(
           mapsOf(editor).map(({ id }) => {
-            const { view, cut } = shown(editor, id);
+            const { view, cut, relief, heights, layers } = shown(editor, id);
             return [
               id,
               view,
               cut,
+              relief,
+              heights,
+              layers,
               editor.live.get(id)!.size,
               editor.live.worldOrigin(id),
             ];
@@ -365,6 +392,22 @@ describe("a map in the document", () => {
               MAP_COMMANDS.setView,
               { id: chosen.id, view: viewOf([43 + 2 * next(), 41 + 2 * next()]) },
             ],
+            [
+              MAP_COMMANDS.setLayer,
+              {
+                ids: [chosen.id],
+                layer: pick(["relief", "heights", "forest"]),
+                values: { on: next() < 0.5 },
+              },
+            ],
+            [
+              MAP_COMMANDS.setLayer,
+              { ids: [chosen.id], layer: "relief", values: { strength: next() } },
+            ],
+            [
+              MAP_COMMANDS.setTheme,
+              { ids: [chosen.id], theme: pick(["atlas", "political", "plain", "dark"]) },
+            ],
             ["galatsa.basics/duplicate", { ids: [target] }],
             ["galatsa.basics/delete", { ids: [target] }],
             ["galatsa.basics/remove-frame", { ids: [target] }],
@@ -410,7 +453,13 @@ describe("two users", () => {
           for (let i = 0; i < 2; i++) {
             const size = editor.live.get(frame)!.size!;
             const kind = next();
-            if (kind < 0.4)
+            if (kind < 0.15)
+              editor.run(MAP_COMMANDS.setLayer, {
+                ids: [map],
+                layer: next() < 0.5 ? "relief" : "heights",
+                values: { on: next() < 0.5 },
+              });
+            else if (kind < 0.4)
               run(editor, MAP_COMMANDS.setView, {
                 id: map,
                 view: viewOf([43 + 2 * next(), 41 + 2 * next()], 0.1 + next() / 10),
@@ -440,8 +489,8 @@ describe("two users", () => {
         await b.settled();
         expect(toSnapshot(a.doc)).toEqual(toSnapshot(b.doc));
         const before = [a, b].map((editor) => Y.encodeStateAsUpdate(editor.doc));
-        check(a, shown, `${why}, first`);
-        check(b, shown, `${why}, second`);
+        check(a, shown, `${why}, first`, "merged");
+        check(b, shown, `${why}, second`, "merged");
         // The same map for both, and nothing is written by looking at it.
         expect(shown(a, map).view).toEqual(shown(b, map).view);
         await microtasks();
@@ -450,7 +499,14 @@ describe("two users", () => {
       // The next change of one of them takes along what was shown from memory.
       run(a, "galatsa.basics/rename", { id: frame, name: "Ours" });
       await a.settled();
-      check(a, stored, `seed ${seed}, after the next change`);
+      check(a, stored, `seed ${seed}, after the next change`, "merged");
+      run(a, MAP_COMMANDS.setLayer, {
+        ids: [map],
+        layer: "coast",
+        values: { width: 1 + next() },
+      });
+      await a.settled();
+      check(a, stored, `seed ${seed}, after the next change of the map`);
       syncDocs(a.doc, b.doc);
       await b.settled();
       check(b, stored, `seed ${seed}, at the other's`);
@@ -903,6 +959,294 @@ describe("how a map looks", () => {
   });
 });
 
+describe("the names on a map", () => {
+  const ALAND: [number, number] = [42, 41];
+  const NAME = "name/c:AAA";
+  /** A map as large as the canvas, whose data has been read. */
+  async function ready(editor = open(), map?: MadeMap) {
+    const made =
+      map ?? insert(editor, viewOf([44, 42]), { x: 20, y: 130, w: 960, h: 540 });
+    await read(editor, made.map);
+    editor.services.selection.set([made.frame]);
+    return { editor, ...made };
+  }
+  async function read(editor: Editor, map: ElementId): Promise<void> {
+    await editor.settled();
+    editor.services.decoded.get(shown(editor, map).cut!.asset, cutDecoder);
+    await editor.services.decoded.settled();
+  }
+  /** What is written on the map as it is seen now. */
+  const written = (editor: Editor, map: ElementId) => {
+    const { w, h } = editor.live.get(map)!.size!;
+    const model = shown(editor, map);
+    const cut = editor.services.decoded.get(model.cut!.asset, cutDecoder);
+    if (cut.state !== "ready") throw new Error(cut.state);
+    return namesOn(model, cut.value, { w, h }).names;
+  };
+  /** Where a name is on the screen. */
+  const placeOf = (editor: Editor, map: ElementId, id: string): [number, number] => {
+    const { box } = written(editor, map).find((name) => name.id === id)!;
+    const unit = lineUnit(editor.live.get(map)!.size!);
+    return [20 + ((box[0] + box[2]) / 2) * unit, 130 + ((box[1] + box[3]) / 2) * unit];
+  };
+  const parts = (editor: Editor) => editor.services.parts.get()?.parts;
+  const click = (editor: Editor, [x, y]: readonly [number, number]): void => {
+    vi.advanceTimersByTime(1000);
+    editor.pointerDown(press(x, y));
+    editor.pointerUp(press(x, y));
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("change by one undo step each, and no new data is made for it", async () => {
+    const { editor, map } = await ready();
+    const { asked } = maker;
+    const id = map;
+    const ids = [map];
+    const first = stored(editor, map);
+    const names = (entries: readonly (readonly [string, object])[]) => ({
+      names: new Map(entries),
+    });
+    const before: MapModel[] = [];
+    for (const [command, args, wanted] of [
+      [MAP_COMMANDS.setLanguage, { ids, language: "nn" }, { language: "nn" }],
+      [MAP_COMMANDS.setLanguage, { ids, language: "nb" }, { language: "nb" }],
+      [
+        MAP_COMMANDS.setLayers,
+        { ids, entries: { "countryNames/size": 2, "places/size": 2 } },
+        { layers: { countryNames: { size: 2 }, places: { size: 2 } } },
+      ],
+      [
+        MAP_COMMANDS.rename,
+        { id, part: NAME, text: " Vårt land " },
+        names([["c:AAA", { text: "Vårt land" }]]),
+      ],
+      [
+        MAP_COMMANDS.hideNames,
+        { id, parts: [NAME, "name/p:2"] },
+        names([
+          ["c:AAA", { text: "Vårt land", hide: true }],
+          ["p:2", { hide: true }],
+        ]),
+      ],
+      [
+        MAP_COMMANDS.resetNames,
+        { ids, onlyHidden: true },
+        names([["c:AAA", { text: "Vårt land" }]]),
+      ],
+      [MAP_COMMANDS.resetNames, { ids, parts: [NAME] }, names([])],
+      [MAP_COMMANDS.rename, { id, part: "name/p:1", text: "X" }, {}],
+      [MAP_COMMANDS.resetNames, { ids }, names([])],
+    ] as const) {
+      before.push(stored(editor, map));
+      const steps = editor.undo.undoStack.length;
+      run(editor, command, args);
+      expect(editor.undo.undoStack.length, command).toBe(steps + 1);
+      expect(stored(editor, map), command).toMatchObject(wanted);
+    }
+    await editor.settled();
+    for (const model of before.reverse()) {
+      editor.undo.undo();
+      expect(stored(editor, map)).toEqual(model);
+    }
+    expect(maker.asked).toBe(asked);
+    expect(stored(editor, map)).toEqual(first);
+    for (const [command, args] of [
+      [MAP_COMMANDS.setLanguage, { ids, language: "<b>" }],
+      [MAP_COMMANDS.rename, { id, part: "c:AAA", text: "x" }],
+      [MAP_COMMANDS.rename, { id, part: NAME, text: 3 }],
+      [MAP_COMMANDS.hideNames, { id, parts: [] }],
+      [MAP_COMMANDS.hideNames, { id, parts: ["name/x"] }],
+      [MAP_COMMANDS.moveNames, { id, parts: ["name/c:ZZZ"], by: [1, 1] }],
+      [MAP_COMMANDS.moveNames, { id, parts: [NAME], by: [NaN, 1] }],
+      [MAP_COMMANDS.setLayers, { ids, entries: { "sea/size": 2 } }],
+      [MAP_COMMANDS.setLayers, { ids, entries: {} }],
+    ] as const)
+      expect(editor.run(command, args).ok, `${command} ${JSON.stringify(args)}`).toBe(
+        false,
+      );
+  });
+
+  it("are picked with a click before the land under them, moved with a drag, and hidden with Delete", async () => {
+    const { editor, frame, map } = await ready();
+    const [x, y] = placeOf(editor, map, "c:AAA");
+    click(editor, [x, y]);
+    expect(parts(editor)).toEqual([NAME]);
+    // The land beside it is the land.
+    const { w, h } = editor.live.get(map)!.size!;
+    const [u, v] = placeOnMap(stored(editor, map).view, { w, h }, ALAND);
+    click(editor, [20 + u, 130 + v]);
+    expect(parts(editor)).toEqual(["c:AAA"]);
+    // A drag of a name that is not picked moves the map; picked, it is the name's.
+    click(editor, [x, y]);
+    editor.pointerDown(press(x, y));
+    editor.pointerMove(press(x + 5, y + 20));
+    editor.pointerMove(press(x + 30, y + 50));
+    // Shown, and not written before it is let go.
+    expect(placeOf(editor, map, "c:AAA")[0]).toBeCloseTo(x + 30, 1);
+    expect(stored(editor, map).names.size).toBe(0);
+    const steps = editor.undo.undoStack.length;
+    editor.pointerUp(press(x + 30, y + 50));
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    expect(editor.live.localPosition(frame)).toEqual({ x: 20, y: 130 });
+    const moved = placeOf(editor, map, "c:AAA");
+    expect(moved[0]).toBeCloseTo(x + 30, 1);
+    expect(moved[1]).toBeCloseTo(y + 50, 1);
+    // The arrow keys move it too, and Escape in a drag puts it back.
+    editor.keyDown(key("ArrowLeft"));
+    expect(placeOf(editor, map, "c:AAA")[0]).toBeCloseTo(moved[0] - 1, 1);
+    const now = placeOf(editor, map, "c:AAA");
+    vi.advanceTimersByTime(1000);
+    editor.pointerDown(press(...now));
+    editor.pointerMove(press(now[0] + 100, now[1]));
+    editor.keyDown(key("Escape"));
+    editor.pointerUp(press(now[0] + 100, now[1]));
+    expect(placeOf(editor, map, "c:AAA")).toEqual(now);
+    // Delete hides it and lets go of it; the map stays.
+    editor.keyDown(key("Delete"));
+    expect(stored(editor, map).names.get("c:AAA")).toMatchObject({ hide: true });
+    expect(written(editor, map).some(({ id }) => id === "c:AAA")).toBe(false);
+    expect(parts(editor)).toBeUndefined();
+    expect(editor.live.isGone(frame)).toBe(false);
+  });
+
+  it("are not in the way of the tool that colours countries", async () => {
+    const { editor, frame, map } = await ready();
+    run(editor, MAP_COMMANDS.pickAreas, { ids: [frame] });
+    click(editor, placeOf(editor, map, "c:AAA"));
+    expect(parts(editor)).toEqual(["c:AAA"]);
+  });
+
+  it("are fetched for a language the map has none in, while the map stays as it is", async () => {
+    const { editor, map } = await ready();
+    const { asked } = maker;
+    const before = stored(editor, map);
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    // At once with the names there are, in English; nothing else is changed.
+    expect(shown(editor, map).cut).toEqual(before.cut);
+    expect(written(editor, map).map(({ text }) => text)).toContain("Aland");
+    await read(editor, map);
+    expect(maker.asked).toBe(asked + 1);
+    const after = stored(editor, map);
+    expect(after.view).toEqual(before.view);
+    expect(after.cut).toMatchObject({ for: before.view.id, language: "de" });
+    // One step back and forth; Norwegian and English are in that data too.
+    editor.undo.undo();
+    expect(stored(editor, map).language).toBe("en");
+    editor.undo.redo();
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "nb" });
+    await editor.settled();
+    expect(maker.asked).toBe(asked + 1);
+    check(editor, stored, "after other languages");
+  });
+
+  it("are not fetched at the cost of coarser lines, but for a map that is coarse", async () => {
+    for (const [missing, message] of [
+      ["offline", "galatsa.map:language.offline"],
+      ["absent", "galatsa.map:language.absent"],
+    ] as const) {
+      const { editor, map } = await ready();
+      const { cut } = stored(editor, map);
+      maker.missing = missing;
+      run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+      await editor.settled();
+      expect(stored(editor, map).cut).toEqual(cut);
+      expect(editor.notice).toMatchObject({ message });
+      maker.missing = false;
+    }
+    maker.missing = "absent";
+    const { editor, map } = await ready();
+    expect(stored(editor, map).cut).toMatchObject({ coarse: true });
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    await editor.settled();
+    expect(stored(editor, map).cut).toMatchObject({ coarse: true, language: "de" });
+    // The finer data has the names in the same language, and the map keeps it.
+    maker.missing = false;
+    run(editor, MAP_COMMANDS.updateData, { ids: [map] });
+    await vi.waitFor(() => expect(editor.services.imports.running()).toBe(false));
+    await editor.settled();
+    const finer = stored(editor, map);
+    expect(finer.cut).toMatchObject({ language: "de" });
+    expect(finer.cut?.coarse).toBeUndefined();
+  });
+
+  it("keep all work where the names never come: saving, the map and what is on it", async () => {
+    const assets = memoryAssets();
+    const { editor, map } = await ready(open(undefined, assets));
+    const { cut } = stored(editor, map);
+    maker.isHung = true;
+    run(editor, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    run(editor, MAP_COMMANDS.rename, { id: map, part: NAME, text: "Unser Land" });
+    await microtasks();
+    expect(editor.derived.running).toBe(1);
+    const saved = readMap(toSnapshot(editor.doc).elements[map]!.data, () => {});
+    expect(saved).toMatchObject({ language: "de", cut });
+    expect(saved.names.get("c:AAA")).toEqual({ text: "Unser Land" });
+    // Opened by another, where they can be had: seen in that language, nothing written.
+    maker = equipForTests();
+    const other = open(forkDoc(editor.doc), assets);
+    await read(other, map);
+    expect(stored(other, map).cut).toEqual(cut);
+    expect(shown(other, map).cut).toMatchObject({ language: "de" });
+  });
+
+  it("are both users' where they change them at the same time", async () => {
+    const assets = memoryAssets();
+    const { editor: a, map, frame } = await ready(open(undefined, assets));
+    const { editor: b } = await ready(open(forkDoc(a.doc), assets), { map, frame });
+    run(a, MAP_COMMANDS.setLanguage, { ids: [map], language: "de" });
+    run(a, MAP_COMMANDS.hideNames, { id: map, parts: ["name/p:2"] });
+    run(b, MAP_COMMANDS.rename, { id: map, part: NAME, text: "Vårt" });
+    run(b, MAP_COMMANDS.moveNames, { id: map, parts: [NAME, "name/p:1"], by: [5, 5] });
+    await a.settled();
+    syncDocs(a.doc, b.doc);
+    await b.settled();
+    expect(stored(a, map)).toEqual(stored(b, map));
+    const { names, language, cut } = stored(a, map);
+    expect(language).toBe("de");
+    expect(cut).toMatchObject({ language: "de" });
+    expect(names.get("p:2")).toEqual({ hide: true });
+    expect(names.get("c:AAA")).toMatchObject({ text: "Vårt", move: expect.any(Array) });
+    expect(names.get("p:1")).toMatchObject({ move: expect.any(Array) });
+  });
+
+  it("are said by the panel: what is picked, what there is, and what is hidden", async () => {
+    const { editor, map } = await ready();
+    const context = () => editor.host.commands.context(editor.environment());
+    const actions = new MapPanelActions(context);
+    const state = () => namesPanelState(panelState(context())!, context());
+    expect(state()).toMatchObject({ picked: [], hidden: 0, language: "en" });
+    expect(state().listed.find(({ layer }) => layer === "countryNames")!.names).toEqual([
+      { part: NAME, text: "Aland" },
+      { part: "name/c:BBB", text: "Bland" },
+    ]);
+    actions.pick(panelState(context())!, NAME);
+    expect(state().picked).toEqual([
+      { part: NAME, text: "Aland", known: "Aland", choice: undefined },
+    ]);
+    actions.rename(map, NAME, "Our land");
+    expect(state().picked).toMatchObject([{ text: "Our land", known: "Aland" }]);
+    actions.hideNames(map, [NAME]);
+    expect(state()).toMatchObject({ picked: [], hidden: 1 });
+    actions.showNames([map]);
+    expect(state().hidden).toBe(0);
+    expect(stored(editor, map).names.get("c:AAA")).toEqual({ text: "Our land" });
+    // All names larger in one step, and back.
+    actions.sizeNames([map], 1.5);
+    expect(actions.nameSize(panelState(context())!)).toEqual({
+      value: 1.5,
+      isMixed: false,
+    });
+    actions.resetLayers(panelState(context())!, ["placeNames"]);
+    expect(actions.nameSize(panelState(context())!).isMixed).toBe(true);
+  });
+});
+
 describe("a map opened with the data of another view", () => {
   it("is shown right from memory, the document untouched until the user's next change", async () => {
     const first = open();
@@ -925,6 +1269,247 @@ describe("a map opened with the data of another view", () => {
     editor.undo.undo();
     await microtasks();
     check(editor, stored, "after the undo of it");
+  });
+});
+
+describe("a map made of other data than there is now", () => {
+  /** What is asked of the map data, and what the panel offers. */
+  const outdated = (editor: Editor, { frame }: MadeMap): string | null => {
+    editor.services.selection.set([frame]);
+    return panelState(editor.host.commands.context(editor.environment()))!.outdated;
+  };
+  const isOffered = (editor: Editor): boolean =>
+    editor.host.commands.isVisible(MAP_COMMANDS.updateData, editor.environment());
+  const dataOf = async (editor: Editor, id: ElementId): Promise<string> => {
+    const { cut } = stored(editor, id);
+    editor.services.decoded.get(cut!.asset, cutDecoder);
+    await editor.services.decoded.settled();
+    const read = editor.services.decoded.get(cut!.asset, cutDecoder);
+    if (read.state !== "ready") throw new Error(read.state);
+    return read.value.data;
+  };
+  /** Runs what the user asks for, until the map has what it wants. */
+  const update = async (editor: Editor, { frame }: MadeMap): Promise<void> => {
+    run(editor, MAP_COMMANDS.updateData, { ids: [frame] });
+    await vi.waitFor(() => expect(editor.services.imports.running()).toBe(false));
+    await editor.settled();
+  };
+
+  it("gets the data there is now as one undo step, and keeps all the user has chosen", async () => {
+    maker.data = "ne5.1.2-1";
+    const editor = open();
+    const one = insert(editor);
+    const other = insert(editor, viewOf([10, 50]), { x: 900, y: 100, w: 640, h: 360 });
+    await editor.settled();
+    run(editor, MAP_COMMANDS.colourAreas, {
+      id: one.map,
+      parts: ["c:GEO"],
+      fill: "#ff0000",
+    });
+    run(editor, MAP_COMMANDS.setLayer, {
+      ids: [one.map],
+      layer: "roads",
+      values: { on: false },
+    });
+    await editor.settled();
+    maker.data = "ne5.1.2-2";
+    const before = [stored(editor, one.map), stored(editor, other.map)] as const;
+    expect(await dataOf(editor, one.map)).toBe("ne5.1.2-1");
+    expect(outdated(editor, one)).toBe("older");
+    expect(isOffered(editor)).toBe(true);
+    // In quick mode nobody is asked to think of it.
+    editor.services.mode.set("quick");
+    expect(isOffered(editor)).toBe(false);
+    editor.services.mode.set("advanced");
+
+    const steps = editor.undo.undoStack.length;
+    await update(editor, one);
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    check(editor, stored, "updated");
+    const now = stored(editor, one.map);
+    expect(await dataOf(editor, one.map)).toBe("ne5.1.2-2");
+    expect(outdated(editor, one)).toBeNull();
+    // The same view, and all else as it was.
+    const { cut: _c, relief: _r, heights: _h, view, ...rest } = now;
+    const { cut: _c2, relief: _r2, heights: _h2, view: was, ...restBefore } = before[0];
+    expect({ ...view, id: "" }).toEqual({ ...was, id: "" });
+    expect(rest).toEqual(restBefore);
+    expect(rest.areas.get("c:GEO")).toEqual({ fill: "#ff0000" });
+    // The other map is not touched, and has old data still.
+    expect(stored(editor, other.map)).toEqual(before[1]);
+    expect(await dataOf(editor, other.map)).toBe("ne5.1.2-1");
+    expect(outdated(editor, other)).toBe("older");
+
+    // The very data it had is back, and not the same made of the new.
+    editor.undo.undo();
+    await microtasks();
+    expect(stored(editor, one.map)).toEqual(before[0]);
+    editor.undo.redo();
+    await microtasks();
+    expect(stored(editor, one.map)).toEqual(now);
+  });
+
+  it("is not offered what is no newer: the same data, or a later version's", async () => {
+    for (const data of ["ne5.1.2-2", "ne6.0.0-1", undefined]) {
+      maker.data = data;
+      const editor = open();
+      const map = insert(editor);
+      await editor.settled();
+      await dataOf(editor, map.map);
+      expect(outdated(editor, map)).toBeNull();
+      expect(isOffered(editor)).toBe(false);
+      expect(editor.run(MAP_COMMANDS.updateData, { ids: [map.frame] }).ok).toBe(false);
+    }
+  });
+
+  it("is told of coarse data, in quick mode too, and gets the fine once it is to be had", async () => {
+    maker.missing = "offline";
+    const editor = open();
+    const map = insert(editor);
+    await editor.settled();
+    // Said once, for the lines and the mountains together.
+    expect(editor.notice).toMatchObject({ message: "galatsa.map:coarser" });
+    expect(stored(editor, map.map).cut).toMatchObject({ coarse: true });
+    expect(stored(editor, map.map).relief).toMatchObject({ coarse: true });
+    editor.services.mode.set("quick");
+    expect(outdated(editor, map)).toBe("coarse");
+    expect(isOffered(editor)).toBe(true);
+
+    // Still without: the map is left as it is, with no undo step, and that is said.
+    const before = stored(editor, map.map);
+    const steps = editor.undo.undoStack.length;
+    await update(editor, map);
+    expect(stored(editor, map.map)).toEqual(before);
+    expect(editor.undo.undoStack).toHaveLength(steps);
+    expect(editor.notice).toMatchObject({ message: "galatsa.map:update.coarser" });
+
+    maker.missing = false;
+    await update(editor, map);
+    check(editor, stored, "finer");
+    const now = stored(editor, map.map);
+    expect([now.cut, now.relief].map((made) => made?.coarse)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(outdated(editor, map)).toBeNull();
+    // In the document there is nothing to say so but where it is coarse.
+    const { cut } = editor.scene.stored(map.map)!.data as { cut: object };
+    expect(Object.keys(cut).sort()).toEqual(["aspect", "asset", "for"]);
+  });
+
+  it("is told before the view is taken that the map will be coarse", async () => {
+    const editor = open();
+    const map = insert(editor);
+    await editor.settled();
+    maker.missing = "absent";
+    editor.services.selection.set([map.frame]);
+    editor.services.tools.pick(VIEW_TOOL);
+    const chooser = chooserOf(editor.doc)!;
+    // The names tell, before anything is made for a view.
+    await vi.waitFor(() => expect(chooser.coarser).toBe("absent"));
+    await pageKit();
+    // The whole world is made of the coarse data anyway.
+    await chooser.chooseQuick("world", "");
+    expect(chooser.coarser).toBe(false);
+    await chooser.chooseQuick("nordic", "Nordic");
+    expect(chooser.coarser).toBe("absent");
+    // What was kept of the fine data is enough here.
+    maker.missing = false;
+    chooser.zoom(2);
+    await vi.waitFor(() => expect(chooser.coarser).toBe(false));
+    chooser.cancel();
+    // Of a map to come, already before a place is chosen.
+    maker.missing = "offline";
+    editor.services.tools.pick(NEW_MAP_TOOL);
+    await vi.waitFor(() => expect(chooserOf(editor.doc)!.coarser).toBe("offline"));
+  });
+});
+
+describe("the terrain of a map", () => {
+  const set = (editor: Editor, id: ElementId, key: string, value: unknown): void => {
+    const [layer, property] = key.split("/") as [string, string];
+    run(editor, MAP_COMMANDS.setLayer, {
+      ids: [id],
+      layer,
+      values: { [property]: value },
+    });
+  };
+
+  it("is made when it is turned on, and out of the document in the step that turns it off", async () => {
+    const editor = open();
+    const { map } = insert(editor);
+    await editor.settled();
+    check(editor, stored, "inserted");
+    const { relief, view } = stored(editor, map);
+    expect(relief).not.toBeNull();
+    expect(stored(editor, map).heights).toBeNull();
+    const steps = editor.undo.undoStack.length;
+
+    set(editor, map, "relief/on", false);
+    expect(stored(editor, map).relief).toBeNull();
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    editor.undo.undo();
+    expect(stored(editor, map).relief).toEqual(relief);
+    editor.undo.redo();
+    expect(stored(editor, map).relief).toBeNull();
+    await editor.settled();
+    check(editor, stored, "off");
+
+    set(editor, map, "heights/on", true);
+    await editor.settled();
+    check(editor, stored, "height colours");
+    // On again: remembered, not made again; and the same map all along.
+    set(editor, map, "relief/on", true);
+    await microtasks();
+    expect(stored(editor, map).relief).toEqual(relief);
+    expect(maker.reliefs).toBe(1);
+    expect(stored(editor, map).view).toEqual(view);
+
+    // A colour set without relief takes it out as well, and an undo has it back.
+    set(editor, map, "relief/on", null);
+    run(editor, MAP_COMMANDS.setTheme, { ids: [map], theme: "plain" });
+    expect(stored(editor, map).relief).toBeNull();
+    editor.undo.undo();
+    expect(stored(editor, map).relief).toEqual(relief);
+  });
+
+  it("gets no new picture for another strength, which is one undo step", async () => {
+    const editor = open();
+    const { map } = insert(editor);
+    await editor.settled();
+    const steps = editor.undo.undoStack.length;
+    const { relief, cut } = stored(editor, map);
+    set(editor, map, "relief/strength", 0.2);
+    await editor.settled();
+    expect(stored(editor, map)).toMatchObject({
+      relief,
+      cut,
+      layers: { relief: { strength: 0.2 } },
+    });
+    expect(editor.undo.undoStack).toHaveLength(steps + 1);
+    expect([maker.reliefs, maker.asked]).toEqual([1, 2]);
+  });
+
+  it("is not written when it comes after the layer was turned off, nor waited for by a save", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const editor = open();
+      maker.isHung = true;
+      const { map } = insert(editor);
+      const saved = editor.settleForSave();
+      await vi.advanceTimersByTimeAsync(5000);
+      await saved;
+      expect(stored(editor, map).relief).toBeNull();
+      set(editor, map, "relief/on", false);
+      maker.isHung = false;
+      run(editor, MAP_COMMANDS.setView, { id: map, view: viewOf([45, 42]) });
+      vi.useRealTimers();
+      await editor.settled();
+      check(editor, stored, "with its lines and no relief");
+      expect(maker.reliefs).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

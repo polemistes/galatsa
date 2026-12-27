@@ -22,6 +22,7 @@ import type {
   Path,
   StrokeStyle,
   TextContent,
+  TextDrawOptions,
   TextLayout,
   TextLayoutOptions,
   TextStyle,
@@ -31,6 +32,7 @@ import type { CanvasState } from "./canvas.ts";
 import type { DecodedCache } from "./decoded.ts";
 import type { ImageCache } from "./images.ts";
 import type { MediaFrames } from "./media.ts";
+import type { OutlinePictures } from "./outlines.ts";
 import { paintPath, RecordedPath } from "./path.ts";
 import type { StoredLayouts } from "./stored-layout.ts";
 import type { DomTextEngine } from "./text-dom.ts";
@@ -52,6 +54,15 @@ const fits = new WeakMap<
   LayoutFragment,
   { readonly px: number; readonly ratio: number }
 >();
+
+/**
+ * Text with a line round its letters is not stretched to the width of its layout
+ * when it is this near (a share of it): a browser keeps the letters it has made
+ * for one text for the next, but only in the same shape, and a line round a
+ * letter takes it ten times as long to make as the letter. A hundred names on a
+ * map took Firefox 30 ms in each frame of a flight, and 6 without.
+ */
+const SAME_WIDTH = 0.01;
 
 /** Elements smaller than this many device pixels get detail "box". */
 export const BOX_BELOW_PX = 4;
@@ -87,6 +98,8 @@ export interface DrawEnvironment {
   readonly measurer: TextMeasurer;
   readonly families: FontFamilies;
   readonly layouts: LayoutCache;
+  /** The lines round letters as pictures, for frames on screen; left out, each is drawn as it is. */
+  readonly outlines?: OutlinePictures;
   /** Line breaking stored with texts, read (stored-layout.ts). */
   readonly stored: StoredLayouts;
   /** The browser's text layout, where there is a document (text-dom.ts). */
@@ -392,15 +405,21 @@ export class CanvasDrawContext implements DrawContext {
     return layout;
   }
 
-  drawText(layout: TextLayout, x: number, y: number): void {
+  drawText(layout: TextLayout, x: number, y: number, options?: TextDrawOptions): void {
     if (!(layout instanceof RichTextLayout) || layout.lineCount === 0) return;
     // The element's text is being edited in place: the editing element shows it.
     if (this.#skipText === true || this.#skipped.has(layout)) return;
     const env = this.#env;
     const state = env.state;
     const ctx = state.ctx;
-    const m = translate(this.#matrix, x, y);
-    const s = this.#scale;
+    const times = options?.scale ?? 1;
+    if (!(times > 0) || !Number.isFinite(times)) return;
+    const at = translate(this.#matrix, x, y);
+    const m: Matrix =
+      times === 1
+        ? at
+        : { ...at, a: at.a * times, b: at.b * times, c: at.c * times, d: at.d * times };
+    const s = this.#scale * times;
     // Paragraphs of their own style have lines of their own size
     // (docs/adr/0057): the largest decides whether the text is read at all.
     let largest = 0;
@@ -431,10 +450,17 @@ export class CanvasDrawContext implements DrawContext {
     };
     const links = env.links;
     const owner = this.#owner;
+    // The line round the letters comes under all of them, so that it covers
+    // no letter beside its own.
+    const outline =
+      options?.outline !== undefined && options.outline.width > 0
+        ? options.outline
+        : null;
+    let isUnder = outline !== null;
     const draw = (f: LayoutFragment, line: Line): void => {
       const baseline = line.baseline;
       if (f.x > view.x + view.w || f.x + f.width < view.x) return;
-      if (f.link !== null && links !== undefined && owner !== undefined)
+      if (f.link !== null && links !== undefined && owner !== undefined && !isUnder)
         links.push({
           owner,
           link: f.link,
@@ -445,8 +471,36 @@ export class CanvasDrawContext implements DrawContext {
           h: line.height,
         });
       state.font(`${f.prefix}${drawPx}px ${f.family}`);
-      state.fill(f.color ?? lineColor ?? layout.color);
-      const fit = this.#fit(f, drawPx, s, k);
+      const ratio = this.#fit(f, drawPx, s, k);
+      const fit = outline !== null && Math.abs(ratio - 1) < SAME_WIDTH ? 1 : ratio;
+      if (isUnder) {
+        const picture = env.outlines?.get({
+          text: f.text,
+          prefix: f.prefix,
+          family: f.family,
+          px: sizedFor,
+          color: state.color(outline!.color),
+          line: (outline!.width * this.#scale) / sizedFor,
+        });
+        if (picture !== undefined && picture !== null) {
+          // As wide as the letters are drawn over it, and as large.
+          const wide = (f.width * s * fit) / ratio / picture.advance;
+          const high = sizedFor / picture.px;
+          state.transform(
+            (m.a / s) * wide,
+            (m.b / s) * wide,
+            -(m.b / s) * high,
+            (m.a / s) * high,
+            m.a * f.x + m.c * baseline + m.e,
+            m.b * f.x + m.d * baseline + m.f,
+          );
+          const { image, width, height, left, top } = picture;
+          ctx.drawImage(image, 0, 0, width, height, -left, -top, width, height);
+          return;
+        }
+        state.stroke(outline!.color);
+        state.lineWidth((outline!.width * this.#scale) / k);
+      } else state.fill(f.color ?? lineColor ?? layout.color);
       state.transform(
         cos * fit,
         sin * fit,
@@ -455,6 +509,10 @@ export class CanvasDrawContext implements DrawContext {
         m.a * f.x + m.c * baseline + m.e,
         m.b * f.x + m.d * baseline + m.f,
       );
+      if (isUnder) {
+        ctx.strokeText(f.text, 0, 0);
+        return;
+      }
       ctx.fillText(f.text, 0, 0);
       this.counters.fillText++;
       // A line under it, a little below the baseline, as wide as the
@@ -474,6 +532,7 @@ export class CanvasDrawContext implements DrawContext {
       const px = f.fontSize * s;
       if (px < BAR_BELOW_PX) {
         // Too small to read beside larger text: a bar where it is.
+        if (isUnder) return;
         if (f.x > view.x + view.w || f.x + f.width < view.x) return;
         this.#drawFragmentBar(f, line, m, f.color ?? lineColor ?? layout.color);
         return;
@@ -481,18 +540,28 @@ export class CanvasDrawContext implements DrawContext {
       if (px !== sizedFor) sized(px);
       draw(f, line);
     };
-    for (const line of layout.lines) {
-      if (line.top > view.y + view.h || line.top + line.height < view.y) continue;
-      const px = line.fontSize * s;
-      lineColor = line.color;
-      if (px < BAR_BELOW_PX) {
-        // Too small to read beside larger lines: a bar where it is.
-        this.#drawLineBar(line, m, line.color ?? layout.color);
-        continue;
+    const drawLines = (): void => {
+      for (const line of layout.lines) {
+        if (line.top > view.y + view.h || line.top + line.height < view.y) continue;
+        const px = line.fontSize * s;
+        lineColor = line.color;
+        if (px < BAR_BELOW_PX) {
+          // Too small to read beside larger lines: a bar where it is.
+          if (!isUnder) this.#drawLineBar(line, m, line.color ?? layout.color);
+          continue;
+        }
+        if (line.marker) drawSized(line.marker, line);
+        for (const f of line.fragments) drawSized(f, line);
       }
-      if (line.marker) drawSized(line.marker, line);
-      for (const f of line.fragments) drawSized(f, line);
+    };
+    if (isUnder) {
+      // Round, or the sharp corners of letters stand out as thorns. A path
+      // sets its own when it is drawn.
+      ctx.lineJoin = "round";
+      drawLines();
+      isUnder = false;
     }
+    drawLines();
   }
 
   /** A fragment too small to read, on a line that is not: a faint bar. */

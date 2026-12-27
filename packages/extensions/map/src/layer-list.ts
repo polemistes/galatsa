@@ -18,7 +18,7 @@ export interface LayerField {
   readonly control: Control;
   /** For a box to tick, where the property is not true or false: what it is without and with the tick. */
   readonly values?: readonly [off: string, on: string];
-  /** Shown in quick mode too, always under the row. */
+  /** Shown in quick mode too, under the row for as long as the layer is on. */
   readonly quick?: boolean;
 }
 
@@ -32,8 +32,6 @@ export interface LayerRow {
   /** The property its colour is in, and whether it may be more than a colour. */
   readonly colour?: "fill" | "color";
   readonly fields?: readonly LayerField[];
-  /** The program does not draw it yet: not in the list. */
-  readonly isToCome?: boolean;
 }
 
 /** A share of the colour set's own: from a quarter of it to four times. */
@@ -64,7 +62,6 @@ const strength: LayerField = {
   property: "strength",
   label: mapLabel("layers.strength"),
   control: { kind: "range", min: 0, max: 1, step: 0.05, percent: true },
-  quick: true,
 };
 
 const area = { toggles: true, colour: "fill" } as const;
@@ -101,15 +98,8 @@ export const LAYER_ROWS: readonly LayerRow[] = [
     quick: true,
     toggles: true,
     fields: [strength],
-    isToCome: true,
   },
-  {
-    layer: "forest",
-    label: mapLabel("layer.forest"),
-    quick: true,
-    ...area,
-    isToCome: true,
-  },
+  { layer: "forest", label: mapLabel("layer.forest"), quick: true, ...area },
   { layer: "urban", label: mapLabel("layer.urban"), quick: true, ...area },
   { layer: "ice", label: mapLabel("layer.ice"), quick: true, ...area },
   {
@@ -117,8 +107,7 @@ export const LAYER_ROWS: readonly LayerRow[] = [
     label: mapLabel("layer.relief"),
     quick: true,
     toggles: true,
-    fields: [strength],
-    isToCome: true,
+    fields: [{ ...strength, quick: true }],
   },
   { layer: "lakes", label: mapLabel("layer.lakes"), quick: true, ...area },
   { layer: "rivers", label: mapLabel("layer.rivers"), quick: true, ...ranked },
@@ -138,9 +127,43 @@ export const LAYER_ROWS: readonly LayerRow[] = [
   { layer: "grid", label: mapLabel("layer.grid"), toggles: true, colour: "color" },
 ];
 
+/** A layer of names: its box and colour, and how large it is written, as the others. */
+export interface NameRow {
+  readonly layer: Extract<LayerName, "places" | `${string}Names`>;
+  readonly label: Label;
+  readonly quick?: boolean;
+}
+
+/** The names a map can have (NamesSection.svelte). `places` are the towns, with their names. */
+export const NAME_ROWS: readonly NameRow[] = [
+  { layer: "countryNames", label: mapLabel("names.countries"), quick: true },
+  { layer: "seaNames", label: mapLabel("names.seas"), quick: true },
+  { layer: "places", label: mapLabel("names.places"), quick: true },
+  { layer: "regionNames", label: mapLabel("names.regions"), quick: true },
+  { layer: "provinceNames", label: mapLabel("names.provinces") },
+  { layer: "lakeNames", label: mapLabel("names.lakes") },
+  { layer: "riverNames", label: mapLabel("names.rivers") },
+];
+
+/** How large names are written: a share of the colour set's own. */
+export const NAME_SIZE = {
+  kind: "range",
+  min: 0.5,
+  max: 3,
+  step: 0.05,
+  percent: true,
+} as const satisfies Control;
+/** How many towns there are: doublings of the scale beyond what a map has room for (`SPARE_RANKS`). */
+export const TOWN_RANK = {
+  kind: "range",
+  min: -3,
+  max: 3,
+  step: 0.5,
+} as const satisfies Control;
+
 /** The rows of a mode. */
 export function layerRows(isAdvanced: boolean): readonly LayerRow[] {
-  return LAYER_ROWS.filter(({ quick, isToCome }) => !isToCome && (isAdvanced || quick));
+  return LAYER_ROWS.filter(({ quick }) => isAdvanced || quick);
 }
 
 /** The properties a row has beside its box and its colour, in a mode. */

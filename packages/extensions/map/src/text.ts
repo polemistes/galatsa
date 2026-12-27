@@ -2,7 +2,8 @@
 
 // A map in words, for those who cannot see it (`ElementTypeView.text`,
 // docs/adr/0074-inserting-a-map.md): its name, the countries that take the most
-// of it, and the largest towns, in the map's own language.
+// of it, and the largest towns, in the map's own language and as the user has
+// written them; not those the user has hidden (docs/adr/0080-names-on-a-map.md).
 
 import { messageKey, type TextAbout } from "@galatsa/extension-api";
 import { GRID, cutDecoder, nameIn, type CutItem, type MapCut } from "./cut.ts";
@@ -26,8 +27,11 @@ function shareOf(item: CutItem, cut: MapCut): number {
 
 /** The names of what a map shows most of, the most important first. */
 export function placesOn(model: MapModel, cut: MapCut): string[] {
-  const name = ({ names }: CutItem): string =>
-    nameIn(names, cut.languages, model.language);
+  // As it is written on the map: in the user's words, and nothing for what is hidden.
+  const name = ({ id = "", names }: CutItem): string => {
+    const { hide, text } = model.names.get(id) ?? {};
+    return hide ? "" : text?.trim() || nameIn(names, cut.languages, model.language);
+  };
   const land = cut.layers.get("land") ?? [];
   const byId = new Map(land.map((item) => [item.id, item]));
   /** By the country each area is shown as part of. */

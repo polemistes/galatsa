@@ -41,9 +41,6 @@ export interface MapTheme {
   readonly heights: readonly ColorValue[];
 }
 
-/** Where each band of height begins, in metres. */
-export const HEIGHT_BANDS = [0, 200, 500, 1000, 1500, 2000, 3000, 4000] as const;
-
 /** What every set shows unless it says otherwise: what is on, and how. */
 function layersWith(colours: {
   readonly sea: ColorValue;
@@ -62,6 +59,11 @@ function layersWith(colours: {
   readonly coast: ColorValue;
   readonly disputed: ColorValue;
   readonly grid: ColorValue;
+  /**
+   * How strong the relief is. Weaker where the borders are thin or light: they
+   * are to be followed over mountains too (docs/adr/0079).
+   */
+  readonly relief?: number;
   /** Names on land, and on water. */
   readonly names: ColorValue;
   readonly waterNames: ColorValue;
@@ -89,13 +91,13 @@ function layersWith(colours: {
     borders: { on: true, color: colours.borders, ...solid },
     coast: { on: true, color: colours.coast, ...solid },
     disputed: { color: colours.disputed, dash: "dash" },
-    relief: { on: on("forest"), strength: 0.6 },
+    relief: { on: on("forest"), strength: colours.relief ?? 0.6 },
     heights: { on: false, strength: 1 },
     places: { on: true, rank: 0, capitals: true, size: 1 },
     countryNames: { on: true, ...onLand },
     provinceNames: { on: false, ...onLand },
     seaNames: { on: true, ...onWater },
-    regionNames: { on: false, ...onLand },
+    regionNames: { on: on("forest"), ...onLand },
     riverNames: { on: false, ...onWater },
     lakeNames: { on: false, ...onWater },
     placeNames: { on: true, ...onLand },
@@ -117,7 +119,16 @@ const WIDTHS: MapTheme["widths"] = {
   grid: 0.7,
 };
 // A road map is not what most want behind a talk: the larger roads only.
-const RANKS: MapTheme["ranks"] = { roads: -1.5, rail: -1.5, rivers: -0.5 };
+const RANKS: MapTheme["ranks"] = {
+  roads: -1.5,
+  rail: -1.5,
+  rivers: -0.5,
+  places: -0.5,
+  // Only the largest landscapes, lakes and rivers have their names among the towns'.
+  regionNames: -2,
+  lakeNames: -1.5,
+  riverNames: -1.5,
+};
 
 /** Muted colours of nature: what a new map has. */
 const ATLAS: MapTheme = {
@@ -185,6 +196,7 @@ const POLITICAL: MapTheme = {
     coast: "#7f98a8",
     disputed: "#4a4452",
     grid: "#9db2c0",
+    relief: 0.5,
     names: "#2c2833",
     waterNames: "#295875",
     off: ["forest", "urban", "ice", "roads"],
@@ -233,6 +245,7 @@ const PLAIN: MapTheme = {
     coast: "#a3b3be",
     disputed: "#9b9499",
     grid: "#c6d0d7",
+    relief: 0.3,
     names: "#3f3c44",
     waterNames: "#4c6677",
     off: ["forest", "urban", "rivers", "roads"],
@@ -281,6 +294,7 @@ const DARK: MapTheme = {
     coast: "#5f7586",
     disputed: "#e0b663",
     grid: "#35495a",
+    relief: 0.4,
     names: "#eef2f5",
     waterNames: "#97bfdc",
   }),
@@ -306,7 +320,7 @@ const DARK: MapTheme = {
     "#695f45",
     "#736251",
     "#786a64",
-    "#5f6f7c",
+    "#526170",
   ],
 };
 
@@ -328,4 +342,21 @@ export const isThemeName = (name: unknown): name is ThemeName =>
 /** A theme by its name; one this version does not have is drawn as `atlas`. */
 export function themeOf(name: string): MapTheme {
   return isThemeName(name) ? THEMES[name] : ATLAS;
+}
+
+/** How bright a colour is, from 0 to 1 (https://www.w3.org/TR/WCAG22/#dfn-relative-luminance). */
+function luminance(color: string): number {
+  const hex = /^#([0-9a-f]{6}|[0-9a-f]{3})/i.exec(color)?.[1] ?? "000000";
+  const full = hex.length === 3 ? hex.replace(/./g, "$&$&") : hex;
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((at) => {
+    const part = parseInt(full.slice(at, at + 2), 16) / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** The contrast of two colours, 1 to 21 (https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio). */
+export function contrast(a: string, b: string): number {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high! + 0.05) / (low! + 0.05);
 }

@@ -2,7 +2,8 @@
 #
 # Makes the portable Galatsa for Windows: a folder "Galatsa" with the
 # program, the galatsa-data folder that makes it portable (the program keeps
-# its library and its web view's data there), a README and the licences;
+# its library and its web view's data there), the fine map data, a README and
+# the licences;
 # packed as a zip.
 #
 # Usage: make-portable.ps1 <program (galatsa.exe)> <output folder>
@@ -23,6 +24,10 @@ Copy-Item "$repo/LICENSE" "$folder/LICENSE.txt"
 foreach ($font in "noto-sans", "noto-serif", "noto-sans-mono") {
   Copy-Item "$repo/apps/web/dist/licenses/fonts/$font.txt" "$folder/licenses/fonts/$font.txt"
 }
+Copy-Item "$repo/apps/web/dist/licenses/map-data.txt" "$folder/licenses/map-data.txt"
+# The fine map data beside the program, where it looks for it
+# (docs/adr/0081-map-data-in-the-editions.md).
+Copy-Item -Recurse "$repo/apps/desktop/dist/maps" "$folder/maps"
 New-Item -ItemType Directory -Force $Out | Out-Null
 Compress-Archive -Path $folder -DestinationPath (Join-Path $Out "galatsa-portable-windows-x86_64.zip") -Force
 Remove-Item -Recurse -Force $work

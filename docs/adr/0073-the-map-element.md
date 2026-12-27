@@ -67,7 +67,7 @@ The renderer's source of bytes, `fontFiles`, is now `assetBytes`: the same reade
 
 What is drawn, in which order and colours is worked out once for a map's data and its cut (`mapScene`); each frame then draws what is seen of it.
 
-- **Order:** sea, land, forest, towns, coast, ice, the hatching of disputed areas, lakes, rivers, ferries, roads, railways, provinces, borders, grid (the coast under the ice since [0078](0078-layers-colours-and-disputed-areas.md)). Symbols, names, relief and height bands come with later packages and go in between.
+- **Order:** sea, land, forest, towns, coast, ice, the hatching of disputed areas, lakes, rivers, ferries, roads, railways, provinces, borders, grid (the coast under the ice since [0078](0078-layers-colours-and-disputed-areas.md)). The bands of height lie on the land and the relief on the ice ([0079](0079-map-topography.md)). The towns and all names are over the rest ([0080](0080-names-on-a-map.md)).
 - **Areas of one colour are one path,** so no line shows where two countries of the same colour meet, nor where a country is made of several areas: Ukraine and Crimea, or the ice of Antarctica, which the data divides along the claims there. An area placed as part of a country has that country's colour, also one the user gave it, and no border to it.
 - **A border** between two areas shown as one country is not drawn. One beside an area marked as disputed is dashed, in the disputed colour. One the data calls a ceasefire line or unsettled is dashed too, unless an area beside it has been placed: its borders are then borders like others.
 - **What is left out:** points that span less than a pixel's area with their neighbours (the thinned arcs are kept, two levels for each doubling of the zoom); rings and lines under two pixels; everything outside the view. An arc outside the view that belongs to a ring in view is drawn as the straight line between its ends. Both lie in the arc's own rectangle, which does not meet the view, so nothing in the view changes side.
@@ -142,7 +142,7 @@ Europe is larger than the 2.3 MB 0071 measured with throwaway code; why was not 
 ## Known limitations
 
 - The commands `galatsa.map/insert` and `galatsa.map/make` are for tests; the user's way is in [0074](0074-inserting-a-map.md).
-- Names, towns' symbols, relief, height bands, the scale and the credit are read and kept but not drawn yet.
+- The scale and the credit are read and kept but not drawn yet (names and towns are, [0080](0080-names-on-a-map.md)).
 - A map flown to for the first time is sea until its data is read (some 0.1 s for a continent).
 - Lines in the picture of a slide a few hundred pixels wide are thinner than a pixel, and faint.
 - Dashed lines are drawn at full detail also far away, so a map with very many of them is slower.

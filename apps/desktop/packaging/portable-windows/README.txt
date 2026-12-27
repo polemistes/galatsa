@@ -5,6 +5,9 @@ Start Galatsa with galatsa.exe in this folder. Your presentations are kept in
 the folder galatsa-data next to it, so the whole folder can be moved or kept
 on a USB stick, and Galatsa keeps nothing of its own elsewhere on the machine.
 
+The folder maps holds the map data. Leave it beside the program: without it,
+maps are drawn with coarser lines.
+
 The program is not signed yet. The first time, Windows may say "Windows
 protected your PC": choose "More info" and then "Run anyway".
 
@@ -17,6 +20,9 @@ Galatsa, bærbar utgave for Windows
 Start Galatsa med galatsa.exe i denne mappa. Presentasjonene dine ligger i
 mappa galatsa-data ved siden av, så hele mappa kan flyttes eller ligge på en
 minnepinne, og Galatsa legger ikke noe av sitt eget andre steder på maskina.
+
+Mappa maps har kartdataene. La den ligge ved siden av programmet: uten den
+blir kart tegnet med grovere linjer.
 
 Programmet er ikke signert ennå. Første gang kan Windows si «Windows beskyttet
 PC-en»: velg «Mer informasjon» og så «Kjør likevel».

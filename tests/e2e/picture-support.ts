@@ -14,17 +14,20 @@ export interface Picture {
  * The share of pixels that differ by more than `threshold` in pixelmatch's YIQ
  * distance (as export-images.spec.ts), of two pictures as the page draws them
  * at `size`. Worked out in the page: millions of numbers would take far longer
- * to bring out of it than to compare.
+ * to bring out of it than to compare. With `square`, squares of so many pixels
+ * across are compared by their mean colour instead: each engine smooths the edges
+ * of letters its own way, and what is in the wrong place or colour is still seen.
  */
 export async function differingShare(
   page: Page,
   pictures: readonly [Picture, Picture],
   size: { readonly width: number; readonly height: number },
   threshold: number,
+  square = 1,
 ): Promise<number> {
   return page.evaluate(
-    async ([sources, { width, height }, limit]) => {
-      const pixels = async (source: string): Promise<Uint8ClampedArray> => {
+    async ([sources, { width, height }, limit, across]) => {
+      const pixels = async (source: string): Promise<ArrayLike<number>> => {
         const image = new Image();
         image.src = source;
         await image.decode();
@@ -35,7 +38,19 @@ export async function differingShare(
         canvas.height = height;
         const ctx = canvas.getContext("2d")!;
         ctx.drawImage(image, 0, 0, width, height);
-        return ctx.getImageData(0, 0, width, height).data;
+        const { data } = ctx.getImageData(0, 0, width, height);
+        if (across === 1) return data;
+        const columns = Math.floor(width / across);
+        const mean = new Float64Array(4 * columns * Math.floor(height / across));
+        for (let i = 0; i < mean.length; i++) {
+          const x = across * ((i >> 2) % columns);
+          const y = across * Math.floor((i >> 2) / columns);
+          for (let j = 0; j < across * across; j++) {
+            const at = (y + Math.floor(j / across)) * width + x + (j % across);
+            mean[i]! += data[4 * at + (i & 3)]! / (across * across);
+          }
+        }
+        return mean;
       };
       const [a, b] = [await pixels(sources[0]!), await pixels(sources[1]!)];
       const most = 35215 * limit * limit;
@@ -49,7 +64,7 @@ export async function differingShare(
         const v = r * 0.21147017 - g * 0.52261711 + bl * 0.31114694;
         if (0.5053 * y * y + 0.299 * u * u + 0.1957 * v * v > most) count++;
       }
-      return count / (width * height);
+      return (4 * count) / a.length;
     },
     [
       pictures.map(
@@ -57,6 +72,7 @@ export async function differingShare(
       ),
       size,
       threshold,
+      square,
     ] as const,
   );
 }

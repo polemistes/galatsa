@@ -17,7 +17,7 @@ import type { Drafter } from "./make/draft.ts";
 import type { MapView } from "./model.ts";
 
 export type PageKit = typeof import("./make/page.ts") & { readonly drafter: Drafter };
-export type Maker = Pick<CutMaker, "make" | "search">;
+export type Maker = Pick<CutMaker, "make" | "relief" | "bands" | "search">;
 
 let maker: Maker | null = null;
 let loading: Promise<PageKit> | null = null;
@@ -89,7 +89,7 @@ export function ensureDraft(
 }
 
 /** Views up to this many radii wide are made of finer data than 1:50m (make/world.ts). */
-const FINEST_WIDTH = 1;
+export const FINEST_WIDTH = 1;
 
 /**
  * Makes a draft of 1:50m in the worker, for a view whose own data takes longer:

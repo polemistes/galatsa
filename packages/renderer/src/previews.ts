@@ -8,10 +8,17 @@
 // levels of detail").
 //
 // The original is decoded once, at the size of the largest version where the
-// browser can (ImageDecoder decodes JPEG at reduced size), and each smaller
+// browser can (ImageDecoder decodes JPEG at reduced size; where it gets
+// transparency wrong it is not used for other files), and each smaller
 // version is scaled from the next larger one.
 
-import { SVG_TYPE, decodeSvg, makeCanvas, type Decoded } from "./images.ts";
+import {
+  SVG_TYPE,
+  decodeSvg,
+  imageDecoderIsRightFor,
+  makeCanvas,
+  type Decoded,
+} from "./images.ts";
 
 /** One encoded reduced version. */
 export interface MadePreview {
@@ -67,7 +74,7 @@ export function previewSizes(
 /** Decodes an image file at (width, height), as cheaply as the browser allows. */
 async function decodeAt(blob: Blob, width: number, height: number): Promise<Decoded> {
   if (blob.type === SVG_TYPE) return decodeSvg(blob, width, height);
-  if (typeof ImageDecoder === "function" && blob.type !== "") {
+  if (blob.type !== "" && (await imageDecoderIsRightFor(blob.type))) {
     try {
       if (await ImageDecoder.isTypeSupported(blob.type)) {
         const decoder = new ImageDecoder({

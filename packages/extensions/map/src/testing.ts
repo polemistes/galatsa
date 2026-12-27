@@ -6,24 +6,35 @@
 
 import { PlaceSearch } from "./view-panel.ts";
 import { chooserOf } from "./chooser.ts";
+import { showsTerrain } from "./derive.ts";
 import type { MadeCut } from "./make/client.ts";
+import { makeBands } from "./make/bands.ts";
 import { makeCut } from "./make/cut.ts";
 import { projectionOf } from "./make/project.ts";
+import { makeRelief } from "./make/relief.ts";
 import type { FoundPlace } from "./make/search.ts";
+import type { MissingData } from "./make/source.ts";
 import type { MapView } from "./model.ts";
-import { TEST_SOURCE } from "./test-world.ts";
+import { TEST_SOURCE, testHeights } from "./test-world.ts";
 import { equip, pageKit, type Maker } from "./workshop.ts";
 
-export { chooserOf, pageKit, PlaceSearch };
+export { chooserOf, pageKit, PlaceSearch, showsTerrain };
 export { MapPanelActions, layerValue, panelState } from "./map-panel.ts";
+export { namesPanelState } from "./names-panel.ts";
 export type { FoundPlace };
 
 /** A maker the tests hold back, and look into. */
 export interface TestMaker extends Maker {
   /** How many cuts it was asked for. */
   asked: number;
+  /** How many reliefs. */
+  reliefs: number;
   /** While true it answers nothing, as a worker that hangs. */
   isHung: boolean;
+  /** Why the fine data is not to be had; false: it is. */
+  missing: MissingData | false;
+  /** The name of the data set, instead of the test world's. */
+  data: string | undefined;
   /** What a search finds, after `searchTakes` turns of the event loop. */
   places: readonly FoundPlace[];
   searchTakes: number;
@@ -38,26 +49,46 @@ async function fromDisk(file: URL): Promise<Uint8Array> {
   return new Uint8Array(await readFile(file));
 }
 
+/** What a worker that hangs gives: nothing, until it is stopped. */
+function never(signal?: AbortSignal): Promise<never> {
+  return new Promise((_, reject) =>
+    signal?.addEventListener("abort", () => reject(new Error("Stopped"))),
+  );
+}
+
+/** Few heights, so that a relief takes no time. */
+const HEIGHTS = testHeights(1 / 6);
+
 /** Puts a maker for tests in the place of the worker, and reads the map data from the disk. */
 export function equipForTests(): TestMaker {
   const maker: TestMaker = {
     asked: 0,
+    reliefs: 0,
     isHung: false,
+    missing: false,
+    data: undefined,
     places: [],
     searchTakes: 0,
     async make(request, signal): Promise<MadeCut> {
       maker.asked++;
-      if (maker.isHung)
-        await new Promise((_, reject) =>
-          signal?.addEventListener("abort", () => reject(new Error("Stopped"))),
-        );
-      return { bytes: await makeCut(request, TEST_SOURCE, signal), coarser: false };
+      if (maker.isHung) await never(signal);
+      const source = { ...TEST_SOURCE, data: maker.data ?? TEST_SOURCE.data };
+      return { bytes: await makeCut(request, source, signal), coarser: maker.missing };
+    },
+    async relief(request, signal) {
+      maker.reliefs++;
+      if (maker.isHung) await never(signal);
+      return { ...(await makeRelief(request, HEIGHTS, signal)), coarser: maker.missing };
+    },
+    async bands(request, signal) {
+      if (maker.isHung) await never(signal);
+      return { bytes: await makeBands(request, HEIGHTS, signal), coarser: maker.missing };
     },
     async search() {
       const { places } = maker;
       for (let i = 0; i < maker.searchTakes; i++)
         await new Promise((resolve) => setTimeout(resolve));
-      return places;
+      return { found: places, coarser: maker.missing };
     },
   };
   equip({ maker, read: fromDisk });

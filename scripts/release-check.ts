@@ -30,13 +30,32 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 
-/** What a release has: one file of each kind. */
-const KINDS: readonly { name: string; match: RegExp }[] = [
+/**
+ * What a release has: one file of each kind. The packages of map data have a
+ * version of their own, and are the same in release after release until the data
+ * changes (docs/adr/0081-map-data-in-the-editions.md).
+ */
+const KINDS: readonly { name: string; match: RegExp; ownVersion?: true }[] = [
   { name: "web edition", match: /-web\.zip$/ },
-  { name: "Debian package", match: /\.deb$/ },
-  { name: "Fedora package", match: /\.rpm$/ },
+  { name: "Debian package", match: /^galatsa_.*\.deb$/ },
+  { name: "Fedora package", match: /^galatsa-(?!map-data-).*\.rpm$/ },
   // makepkg also makes a galatsa-debug package (the debugging symbols): not released.
-  { name: "Arch package", match: /^galatsa-(?!debug-).*\.pkg\.tar\.zst$/ },
+  { name: "Arch package", match: /^galatsa-(?!debug-|map-data-).*\.pkg\.tar\.zst$/ },
+  {
+    name: "map data for Debian",
+    match: /^galatsa-map-data_.*\.deb$/,
+    ownVersion: true,
+  },
+  {
+    name: "map data for Fedora",
+    match: /^galatsa-map-data-.*\.rpm$/,
+    ownVersion: true,
+  },
+  {
+    name: "map data for Arch",
+    match: /^galatsa-map-data-.*\.pkg\.tar\.zst$/,
+    ownVersion: true,
+  },
   { name: "portable edition for Linux", match: /portable-linux-.*\.tar\.gz$/ },
   { name: "installer for Windows", match: /windows-.*-setup\.exe$/ },
   { name: "portable edition for Windows", match: /portable-windows-.*\.zip$/ },
@@ -67,7 +86,7 @@ const SECRETS = [
 ];
 
 /** Files where the maintainer's name and address belong (P15). */
-const METADATA = /(^|\/)(control|\.PKGINFO|PKGBUILD|galatsa\.spec)$/;
+const METADATA = /(^|\/)(control|\.PKGINFO|PKGBUILD|galatsa(-map-data)?\.spec)$/;
 
 function sh(command: string, args: string[], cwd?: string): string {
   return execFileSync(command, args, {
@@ -153,9 +172,10 @@ function main(): void {
       problems.push(`${kind.name}: ${found.length} files, not one`);
       continue;
     }
-    const name = basename(found[0]!).includes(version)
-      ? basename(found[0]!)
-      : basename(found[0]!).replace(/^galatsa[-_]?/, `galatsa-${version}-`);
+    const name =
+      kind.ownVersion === true || basename(found[0]!).includes(version)
+        ? basename(found[0]!)
+        : basename(found[0]!).replace(/^galatsa[-_]?/, `galatsa-${version}-`);
     copyFileSync(found[0]!, join(to, name));
     taken.push(name);
   }

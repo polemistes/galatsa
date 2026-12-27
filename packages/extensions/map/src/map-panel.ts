@@ -41,6 +41,7 @@ import {
   type Placing,
 } from "./model.ts";
 import { themeOf } from "./theme.ts";
+import { outdated } from "./update.ts";
 
 /** The maps that are selected, by themselves or as what their frames show; none where anything else is too. */
 export function selectedMaps(ctx: CommandContext): ElementId[] {
@@ -101,6 +102,8 @@ export interface MapPanelState {
   readonly ownPlacings: readonly string[];
   readonly picked: Picked | null;
   readonly palette: readonly { readonly value: string; readonly colour: string }[];
+  /** Why the map can get better data; null for several maps. */
+  readonly outdated: "coarse" | "older" | null;
 }
 
 /** What does not change with the map's look: worked out once for its data. */
@@ -213,6 +216,7 @@ export function panelState(ctx: CommandContext): MapPanelState | null {
     models,
     model,
     cut,
+    outdated: ids.length > 1 ? null : outdated(model, cut),
     isReading: read?.state === "loading",
     names,
     sets,
@@ -264,6 +268,21 @@ export const hasOwnColours = ({ models }: Pick<MapPanelState, "models">): boolea
 /** The set of borders before every disputed area was marked, by map: where the box goes back to. */
 const setsBefore = new Map<ElementId, string>();
 
+/** The layers that have letters, or the symbols beside them. */
+const SIZED = [
+  "countryNames",
+  "seaNames",
+  "placeNames",
+  "places",
+  "regionNames",
+  "provinceNames",
+  "lakeNames",
+  "riverNames",
+] as const satisfies readonly LayerName[];
+
+const sizesOf = (size: number): Record<string, number> =>
+  Object.fromEntries(SIZED.map((layer) => [`${layer}/size`, size]));
+
 /** What the panel does. Each change is one command, one undo step. */
 export class MapPanelActions {
   readonly #context: () => CommandContext;
@@ -285,6 +304,11 @@ export class MapPanelActions {
 
   changeView(ids: readonly ElementId[]): void {
     this.#run(MAP_COMMANDS.changeView, { ids });
+  }
+
+  /** The map gets the data there is now. */
+  updateData(ids: readonly ElementId[]): void {
+    this.#run(MAP_COMMANDS.updateData, { ids });
   }
 
   pickAreas(ids: readonly ElementId[]): void {
@@ -313,6 +337,55 @@ export class MapPanelActions {
       layer,
       Object.fromEntries([...own].map((property) => [property, null])),
     );
+  }
+
+  /** Takes away all the user has changed of some layers. */
+  resetLayers({ ids, models }: MapPanelState, layers: readonly LayerName[]): boolean {
+    const own = models.flatMap((model) =>
+      layers.flatMap((layer) =>
+        Object.keys(model.layers[layer] ?? {}).map((key) => [`${layer}/${key}`, null]),
+      ),
+    );
+    return this.#run(MAP_COMMANDS.setLayers, { ids, entries: Object.fromEntries(own) });
+  }
+
+  /** How large the names are written: all of them, where they are alike. */
+  nameSize({ models }: MapPanelState): {
+    readonly value: number;
+    readonly isMixed: boolean;
+  } {
+    const sizes = models.flatMap((model) => {
+      const look = layersOf(model, themeOf(model.theme));
+      return SIZED.map((layer) => look[layer].size);
+    });
+    return { value: sizes[0]!, isMixed: sizes.some((size) => size !== sizes[0]) };
+  }
+
+  /** Writes all names, and the towns' symbols, larger or smaller. */
+  sizeNames(ids: readonly ElementId[], size: number): boolean {
+    return this.#run(MAP_COMMANDS.setLayers, { ids, entries: sizesOf(size) });
+  }
+
+  setLanguage(ids: readonly ElementId[], language: string): boolean {
+    return this.#run(MAP_COMMANDS.setLanguage, { ids, language });
+  }
+
+  rename(id: ElementId, part: string, text: string | null): boolean {
+    return this.#run(MAP_COMMANDS.rename, { id, part, text });
+  }
+
+  hideNames(id: ElementId, parts: readonly string[]): boolean {
+    return this.#run(MAP_COMMANDS.hideNames, { id, parts });
+  }
+
+  /** Names as the map has them. */
+  resetNames(ids: readonly ElementId[], parts: readonly string[]): boolean {
+    return this.#run(MAP_COMMANDS.resetNames, { ids, parts });
+  }
+
+  /** Shows all that is hidden again. */
+  showNames(ids: readonly ElementId[]): boolean {
+    return this.#run(MAP_COMMANDS.resetNames, { ids, onlyHidden: true });
   }
 
   colour(id: ElementId, parts: readonly string[], fill: Json): boolean {
@@ -379,6 +452,10 @@ export class MapPanelActions {
     value: Json,
   ): void {
     this.#preview(state.ids, "layers", { [`${layer}/${property}`]: value });
+  }
+
+  previewNameSize(state: MapPanelState, size: number): void {
+    this.#preview(state.ids, "layers", sizesOf(size));
   }
 
   previewAreas(state: MapPanelState, parts: readonly string[], fill: Json): void {

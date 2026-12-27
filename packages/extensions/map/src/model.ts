@@ -6,7 +6,7 @@
 // | Key           | Value                                                                  | Missing or wrong |
 // | ------------- | ---------------------------------------------------------------------- | ---------------- |
 // | `view`        | The part of the world shown (`MapView`), one value                     | The whole world  |
-// | `cut`         | `{asset, for, aspect}`: the map's own piece of the data, the `view.id` it was made for and the shape of the box then (height by width) | null: no data yet |
+// | `cut`         | `{asset, for, aspect}`: the map's own piece of the data, the `view.id` it was made for and the shape of the box then (height by width); `language`: the one its names are in beside Bokmål, Nynorsk and English | null: no data yet |
 // | `relief`      | `{asset, for, aspect}`: shaded relief as a picture over the box        | null             |
 // | `heights`     | `{asset, for, aspect}`: height bands, a cut with one layer             | null             |
 // | `theme`       | The name of a colour set                                               | `"atlas"`        |
@@ -14,8 +14,12 @@
 // | `areas`       | Shared map: area id -> `{fill}`                                        | The theme's      |
 // | `recognition` | Which set of borders is followed: `"un"`, `"eu"` or a country's id; `"marked"`: none, every disputed area is marked | `"un"` |
 // | `disputed`    | Shared map: area id -> `"marked"`, `"own"` or `"of:<country id>"`      | As the set has it |
-// | `names`       | Shared map of flat keys `"<id>/hide"`, `"<id>/move"`, `"<id>/text"`    | Shown, placed by the program |
+// | `names`       | Shared map of flat keys `"<id>/hide"`, `"<id>/move"`, `"<id>/text"` (`NameChoice`) | Shown, placed by the program |
 // | `language`    | The language of the names                                              | `"en"`           |
+//
+// `cut`, `relief` and `heights` also have `coarse: true` where they were made of
+// coarser data than the view asks for, for want of the fine
+// (docs/adr/0081-map-data-in-the-editions.md).
 //
 // Unknown keys, layers and properties are kept and read without a report, and
 // so are a theme, a projection and a set of borders this version does not know
@@ -42,6 +46,19 @@ export const MAP_TYPE = `${MAP_EXTENSION}/map`;
 
 /** The media type of a cut: the map's own piece of the map data (cut.ts). */
 export const CUT_MEDIA_TYPE = "application/vnd.galatsa.map-cut";
+/**
+ * The media type of a map's relief: a PNG picture, but one the program made for
+ * the map, which stays in the file as its other data does
+ * (docs/adr/0079-map-topography.md).
+ */
+export const RELIEF_MEDIA_TYPE = "application/vnd.galatsa.map-relief+png";
+
+/**
+ * Where each height band begins, in metres; the lowest is all the land, also
+ * what lies below the sea. A theme has a colour for each. In `heights`, an area
+ * is all that is at least as high as its `class`, so the bands lie on each other.
+ */
+export const HEIGHT_BANDS = [0, 200, 500, 1000, 1500, 2000, 3000, 4000] as const;
 
 // ---------------------------------------------------------------------------
 // The view
@@ -226,6 +243,10 @@ export interface MadeFor {
    * be the one this was made for and the box another. 0: not known.
    */
   readonly aspect: number;
+  /** Of a cut: the language its names are in beside those every cut has them in. */
+  readonly language?: string;
+  /** Made of coarser data than the view asks for, since the fine was not to be had. */
+  readonly coarse?: true;
 }
 
 /**
@@ -236,7 +257,12 @@ export type Placing = "marked" | "own" | `of:${string}`;
 
 export interface NameChoice {
   readonly hide?: true;
-  /** From where the program puts it, in the size of the name. */
+  /**
+   * In the size of the name, from where it is at home: a town's name to the
+   * right of the town, any other about the middle of what it names. Not from
+   * where the program put it, which follows what else is on the map: a name
+   * the user has moved stays.
+   */
   readonly move?: readonly [dx: number, dy: number];
   readonly text?: string;
 }
@@ -266,6 +292,13 @@ export const DEFAULT_RECOGNITION = "un";
  */
 export const ALL_MARKED = "marked";
 export const DEFAULT_LANGUAGE = "en";
+/**
+ * The languages every cut has names in, and that room is kept for on the map
+ * (place-names.ts): a change between them makes no new data and moves no name.
+ */
+export const OWN_LANGUAGES = ["nb", "nn", "en"] as const;
+export const isOwnLanguage = (language: string): boolean =>
+  (OWN_LANGUAGES as readonly string[]).includes(language);
 /** The longest name the user can write on the map (characters). */
 export const MAX_NAME = 1000;
 
@@ -329,6 +362,10 @@ export function isPlacing(value: unknown): value is Placing {
   );
 }
 
+/** Whether a value names a language, as maps have them: a code of two or three letters. */
+export const isLanguage = (value: unknown): value is string =>
+  typeof value === "string" && LANGUAGE_PATTERN.test(value);
+
 /** Whether a string names a set of borders: `"un"`, `"eu"`, or a country's id. */
 export function isRecognition(value: unknown): value is string {
   return (
@@ -344,14 +381,18 @@ function readMade(value: unknown, key: string, report: DataReport): MadeFor | nu
     ASSET_ID_PATTERN.test(value["asset"]) &&
     typeof value["for"] === "string"
   ) {
-    const { aspect } = value;
+    const { aspect, language } = value;
     const known = typeof aspect === "number" && Number.isFinite(aspect) && aspect > 0;
     if (!known && aspect !== undefined)
       report(`${key}.aspect`, "must be a number above 0, read as not known");
+    if (language !== undefined && !isLanguage(language))
+      report(`${key}.language`, "must be a language, read as not there");
     return {
       asset: value["asset"] as AssetId,
       for: value["for"],
       aspect: known ? aspect : 0,
+      ...(isLanguage(language) ? { language } : {}),
+      ...(value["coarse"] === true ? { coarse: true as const } : {}),
     };
   }
   report(key, "must be an asset and the view it is for, or null; read as null");
@@ -464,6 +505,6 @@ export function readMap(input: ElementData, report: DataReport): MapModel {
     recognition: text("recognition", DEFAULT_RECOGNITION, isRecognition),
     disputed,
     names: readNames(data, report),
-    language: text("language", DEFAULT_LANGUAGE, (v) => LANGUAGE_PATTERN.test(v)),
+    language: text("language", DEFAULT_LANGUAGE, isLanguage),
   };
 }

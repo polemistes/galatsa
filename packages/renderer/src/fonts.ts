@@ -99,7 +99,10 @@ function ranges(unicodeRange: string): [number, number][] {
  * Chromium 158 says true for text in a script whose face has not loaded
  * yet (seen with Greek and Noto Sans, docs/adr/0032-same-text-everywhere.md),
  * and the text would then be laid out, and its lines stored, with a
- * fallback font.
+ * fallback font. Nor does the status "error" say that a face is done with:
+ * WebKit gives a face that one while it loads, as soon as text may be shown in a
+ * fallback font (at once, with `font-display: swap`), and `check` says true. Only
+ * `load` tells the two apart, so the waiter asks it, once for each text.
  */
 function faceUnloaded(fonts: FontSet, font: string, text: string): boolean {
   if (typeof fonts[Symbol.iterator] !== "function") return false;
@@ -111,7 +114,7 @@ function faceUnloaded(fonts: FontSet, font: string, text: string): boolean {
   const points = new Set<number>();
   for (const ch of text) points.add(ch.codePointAt(0)!);
   for (const face of fonts as Iterable<FaceStatus>) {
-    if (face.status === "loaded" || face.status === "error") continue;
+    if (face.status === "loaded") continue;
     if (face.family.replace(/^"|"$/g, "") !== family) continue;
     if ((face.style === "italic") !== italic || face.weight !== weight) continue;
     const covered = ranges(face.unicodeRange || "U+0-10FFFF");

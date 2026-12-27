@@ -51,12 +51,18 @@ beforeAll(async () => {
 });
 
 const entries = (values: Record<string, unknown>) => ({ $y: "map", entries: values });
+/** The names have tests of their own (names.test.ts). */
+const NO_NAMES = Object.fromEntries(
+  ["places", "countryNames", "seaNames", "regionNames"].map((l) => [`${l}/on`, false]),
+);
 function model(data: Record<string, unknown> = {}): MapModel {
+  const { layers } = data as { layers?: { entries: object } };
   return readMap(
     {
       view: TEST_VIEW,
       cut: { asset: ASSET, for: "v1" },
       ...data,
+      layers: entries({ ...NO_NAMES, ...layers?.entries }),
     } as unknown as ElementData,
     (key, problem) => {
       throw new Error(`${key}: ${problem}`);
@@ -76,6 +82,7 @@ const strokes = (calls: readonly DrawCall[]) =>
 /** The ids of the areas filled in each step of a scene, with the fill. */
 const landSteps = (map: MapModel): [unknown, (string | undefined)[]][] =>
   mapScene(map, cut).steps.flatMap((step) => {
+    if (step.kind === "heights" || step.kind === "relief") return [];
     const items = step.items.filter(({ id }) => id?.startsWith("c:") || id === "d:ccc");
     if (items.length === 0 || step.kind === "line") return [];
     return [[step.kind === "fill" ? step.fill : "hatch", items.map((item) => item.id)]];

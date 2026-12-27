@@ -147,6 +147,19 @@ export function isProgramData(mediaType: unknown): boolean {
   );
 }
 
+const PROGRAM_PICTURE = /^application\/vnd\.galatsa\.[a-z0-9.-]+\+(png|webp)$/;
+
+/**
+ * What an image decoder is to be told that an asset is: its media type, but
+ * for a picture that is the program's own data (`isProgramData`), whose type
+ * ends in the kind of picture it is: a map's relief
+ * (docs/adr/0079-map-topography.md) is a PNG file.
+ */
+export function pictureType(mediaType: string): string {
+  const own = PROGRAM_PICTURE.exec(mediaType);
+  return own === null ? mediaType : `image/${own[1]}`;
+}
+
 /** The name of an asset's media file in the folder: its id and an extension. */
 export function mediaFileName(id: AssetId, mediaType: string): string {
   return `${id}.${mediaExtension(mediaType)}`;

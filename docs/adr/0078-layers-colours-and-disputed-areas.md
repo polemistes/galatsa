@@ -34,7 +34,7 @@ A map says only which set it has and what the user has changed. **The colours of
 
 Off in all: ferries, railways, provinces, the grid. All of Europe with provinces is drawn too slowly ([0073](0073-the-map-element.md)).
 
-Each set also has the colour of the forest, and eight colours for the bands of height, which come with the topography, and the names' colours, which come with the names. What was held to (`theme.test.ts`):
+Each set also has the colour of the forest, and eight colours for the bands of height ([0079](0079-map-topography.md)), and the names' colours, which come with the names. What was held to (`theme.test.ts`):
 
 - **Names can be read on every surface,** 4.5 to 1, what [WCAG asks of ordinary text](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html): on land, forest, built-up land, ice, each country's colour and each band of height; names on water on the water, and rivers' on land and in forest.
 - **No two countries' colours look the same to anybody.** The map data gives neighbours different numbers, always the same for a country, so two maps agree. The colours were searched for by a script, with the three kinds of colour blindness [simulated](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html), and then chosen by eye: at the least 9 apart (CIE76; 2 can just be told apart), 5 in `plain`, which is meant to be quiet.
@@ -48,7 +48,7 @@ Each set also has the colour of the forest, and eight colours for the bands of h
 
 ### Picking a country
 
-Interface 2.6 lets a type have **parts that are picked one by one** (`ElementTypeEditing.picking`): the part at a point, how the picked ones are shown, and what Delete does with them. The selection tool does the rest, as a click in an open table goes to its cells: a click on the element that is selected already picks the part there, Shift one more or one less, a drag moves the element as ever. The background a frame is filled with counts as the frame. A double click on a map picks as well: the first of the two selected it, where an empty frame would get a text. Escape lets go of the parts first, and Delete is for them and never for the map.
+Interface 2.6 lets a type have **parts that are picked one by one** (`ElementTypeEditing.picking`): the part at a point, how the picked ones are shown, and what Delete does with them. The selection tool does the rest, as a click in an open table goes to its cells: a click on the element that is selected already picks the part there, Shift one more or one less, a drag moves the element as ever. The background a frame is filled with counts as the frame. A double click on a map picks as well: the first of the two selected it, where an empty frame would get a text. Escape lets go of the parts first, and Delete is for them and never for the map. Since [0080](0080-names-on-a-map.md) names are parts too, and can be dragged.
 
 The parts are in the `parts` service, with a list (`parts`) beside the range that table cells have, and the frame that is selected meanwhile (`frame`).
 
@@ -60,7 +60,7 @@ The parts are in the `parts` service, with a list (`parts`) beside the range tha
 
 A map has a panel of its own over the properties, not fields among them: the layers are a table with a box and a colour at the same place in each row, which a list of fields cannot be. The properties of its frame come after it. `PanelDefinition.first` puts it there, and `PanelProps.Control` gives it the program's own controls.
 
-- **Layers** (`layer-list.ts`): one row for each, with what else can be set under it in advanced mode. A new layer is a new row. Rows that are there but not drawn yet (forest, height colours, relief) are marked `isToCome` and are not shown.
+- **Layers** (`layer-list.ts`): one row for each, with what else can be set under it in advanced mode. A new layer is a new row. Forest, height colours and relief came with [0079](0079-map-topography.md).
 - **The colour sets** are small pictures of the user's own map, from the same scene the map is drawn from.
 - **What is worked out from a map's data** (which sets disagree, on what) is kept with the data and not worked out at each change.
 - Several selected maps are changed together.

@@ -70,6 +70,7 @@ export interface Canvas2D {
   fillRect(x: number, y: number, w: number, h: number): void;
   clearRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
+  strokeText(text: string, x: number, y: number): void;
   drawImage(
     image: CanvasImageSource,
     sx: number,

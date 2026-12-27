@@ -6,7 +6,7 @@
 // across the date line, a lake, a river, a road and a ferry, two towns and a
 // sea that is only a name. Not exported from the package.
 
-import type { MapSource, Position, SourceItem } from "./make/source.ts";
+import type { HeightSource, MapSource, Position, SourceItem } from "./make/source.ts";
 import { WORLD_VIEW, type MapView } from "./model.ts";
 
 /** A line with `count` steps between two points, jagged by `by` degrees, the same each time. */
@@ -280,6 +280,42 @@ export const TEST_SOURCE: MapSource = {
     ]),
   layers: () => Promise.resolve(TEST_LAYERS),
 };
+
+/** The top of the mountain in Aland, 3 000 m high and 1.4 degrees round. */
+export const PEAK: Position = [42.6, 43.4];
+
+/**
+ * A mountain in Aland, a plain in Bland with a hollow below the sea, a cliff
+ * that goes on over the sea in the south, as data that knows another coast has
+ * it, and a hill on each side of the date line.
+ */
+function testHeight(longitude: number, latitude: number): number {
+  const cone = ([x, y]: Position, top: number, wide: number): number => {
+    const across = longitude - x - 360 * Math.round((longitude - x) / 360);
+    const far = Math.hypot(across * Math.cos((latitude * Math.PI) / 180), latitude - y);
+    return Math.max(0, top * (1 - far / wide));
+  };
+  const east = longitude > 44 && longitude < 60;
+  return (
+    cone(PEAK, 3000, 1.4) +
+    cone([180, -17.5], 1200, 1) +
+    (east && latitude > 41
+      ? Math.hypot(longitude - 46, latitude - 43) < 0.5
+        ? -20
+        : 30
+      : 0) +
+    (east && latitude <= 41 && latitude > 39 ? 600 : 0)
+  );
+}
+
+/** The heights and the land of the small world, with a height every `cell` degrees. */
+export const testHeights = (cell: number): HeightSource => ({
+  data: "test-1",
+  heightSources: [{ name: "Hills", license: "CC0-1.0", credit: "Made up" }],
+  heights: () => Promise.resolve({ cell, coarser: false, at: testHeight }),
+  land: () =>
+    Promise.resolve(TEST_LAYERS.get("land")!.flatMap(({ geometry }) => geometry ?? [])),
+});
 
 export const LANGUAGES = ["nb", "nn", "en"];
 

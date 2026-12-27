@@ -163,9 +163,14 @@ export function projectedContext(
       layouts.set(layout, inner);
       return layout;
     },
-    drawText(layout, x, y) {
+    drawText(layout, x, y, options) {
       const inner = layouts.get(layout);
-      if (inner !== undefined) screen.drawText(inner, ...map(x, y));
+      const outline = options?.outline;
+      if (inner !== undefined)
+        screen.drawText(inner, ...map(x, y), {
+          ...options,
+          ...(outline ? { outline: { ...outline, width: outline.width * k } } : {}),
+        });
     },
     t: (label, values) => screen.t(label, values),
   };

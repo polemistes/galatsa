@@ -16,24 +16,29 @@
 // What is written is written outside undo and is not work on the element
 // (docs/adr/0001, section 5.5): it never keeps an element that somebody
 // deleted meanwhile, and an undo passes it. What was made is kept while the
-// document is open, so an undo has it back before the next picture.
+// document is open, and so is what the document had: an undo has it back before
+// the next picture, and as it was, also where it would be made otherwise now
+// (docs/adr/0081-map-data-in-the-editions.md).
 //
 // Nothing waits for this but an export, and a save for a few seconds. A
 // maker that never answers stops nothing else.
 
-import type {
-  AssetId,
-  AssetInfo,
-  DataValue,
-  DocumentSnapshot,
-  ElementData,
-  ElementId,
-  LiveResolver,
+import {
+  ASSET_ID_PATTERN,
+  type AssetId,
+  type AssetInfo,
+  type DataValue,
+  type DocumentSnapshot,
+  type ElementData,
+  type ElementId,
+  type LiveResolver,
 } from "@galatsa/core";
 import {
   ORIGIN,
   addAsset,
+  dataMap,
   edit,
+  jsonFromY,
   roots,
   setData,
   type DocumentUndoManager,
@@ -70,10 +75,9 @@ export interface DerivedHost {
   changed(ids: readonly ElementId[]): void;
 }
 
-/** Something that was made. */
+/** Something that was made: what is stored, and the assets it names. */
 interface Made {
-  readonly asset: AssetId;
-  readonly info: AssetInfo;
+  readonly assets: readonly (readonly [AssetId, AssetInfo])[];
   readonly value: DataValue;
 }
 
@@ -92,7 +96,7 @@ interface Want {
 
 export class DerivedAssets {
   readonly #host: DerivedHost;
-  /** All that was made since the document was opened. The bytes are in the store. */
+  /** All that was made, or was there, since the document was opened. The bytes are in the store. */
   readonly #made = new Map<string, Made>();
   readonly #jobs = new Map<string, Job>();
   readonly #wants = new Map<string, Want>();
@@ -162,7 +166,8 @@ export class DerivedAssets {
         ...element,
         data: { ...element.data, ...this.over(id) },
       } as typeof element;
-      for (const { asset, info } of made.values()) assets[asset] = info;
+      for (const [asset, info] of [...made.values()].flatMap(({ assets }) => assets))
+        assets[asset] = info;
     }
     return { ...snapshot, elements, assets };
   }
@@ -304,12 +309,13 @@ export class DerivedAssets {
         console.error(error);
         continue;
       }
+      const name = `${envelope.type} ${asset.key} ${word}`;
       if (word === null || current) {
+        if (word !== null) this.#remember(name, id, asset.key);
         this.#release(slot);
         this.#lay(id, asset.key, null);
         continue;
       }
-      const name = `${envelope.type} ${asset.key} ${word}`;
       const before = this.#wants.get(slot)?.name;
       // Another user asks for something else here: theirs to write.
       if (before !== undefined && before !== name && !byUser) this.#ours.delete(id);
@@ -331,6 +337,19 @@ export class DerivedAssets {
       else if (!this.#failed.has(name)) this.#make(name, slot, asset, model, box);
     }
     if (!waits && !this.#over.has(id)) this.#ours.delete(id);
+  }
+
+  /** What an element has stored is what would be made: an undo brings that back, not something new. */
+  #remember(name: string, id: ElementId, key: string): void {
+    if (this.#made.has(name)) return;
+    const { doc } = this.#host;
+    const value = jsonFromY(dataMap(doc, id).get(key)) as DataValue;
+    const known = roots(doc).assets;
+    const assets = assetsIn(value).flatMap((asset) => {
+      const info = jsonFromY(known.get(asset) ?? null);
+      return info === null ? [] : [[asset, info as unknown as AssetInfo] as const];
+    });
+    this.#made.set(name, { assets, value });
   }
 
   /** An element is gone, or is nothing that anything is made for. */
@@ -373,7 +392,7 @@ export class DerivedAssets {
       });
       if (cancellation.cancelled) throw new CancelledError();
       const { id, info } = await store.put(made.content, made.info);
-      return { asset: id, info, value: made.value(id) };
+      return { assets: [[id, info]], value: made.value(id) };
     };
     work().then(
       (made) => {
@@ -411,7 +430,8 @@ export class DerivedAssets {
       edit(
         doc,
         () => {
-          if (!roots(doc).assets.has(made.asset)) addAsset(doc, made.asset, made.info);
+          for (const [asset, info] of made.assets)
+            if (!roots(doc).assets.has(asset)) addAsset(doc, asset, info);
           setData(doc, id, key, made.value, { origin: DERIVED_ORIGIN });
         },
         { origin: DERIVED_ORIGIN },
@@ -439,6 +459,15 @@ export class DerivedAssets {
     }
     this.#host.changed([id]);
   }
+}
+
+/** The ids of the assets that a stored value names, wherever in it. */
+function assetsIn(value: unknown): AssetId[] {
+  if (typeof value === "string")
+    return ASSET_ID_PATTERN.test(value) ? [value as AssetId] : [];
+  return value !== null && typeof value === "object"
+    ? Object.values(value).flatMap(assetsIn)
+    : [];
 }
 
 /** A cancellation, and how to cancel it. */

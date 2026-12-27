@@ -19,6 +19,7 @@ import {
   type AssetInfo,
   type ElementData,
   type ElementId,
+  type Json,
 } from "@galatsa/core";
 import { addAsset, renameElement, setData, yLookup } from "@galatsa/core/ydoc";
 import {
@@ -41,9 +42,11 @@ import {
   CUT_MEDIA_TYPE,
   MAP_EXTENSION,
   MAP_TYPE,
+  RELIEF_MEDIA_TYPE,
   isRecognition,
   isView,
   readMap,
+  type MadeFor,
   type MapModel,
   type MapView,
 } from "./model.ts";
@@ -63,6 +66,15 @@ export const MAP_COMMANDS = {
   placeAreas: `${MAP_EXTENSION}/place-areas`,
   setRecognition: `${MAP_EXTENSION}/set-recognition`,
   pickAreas: `${MAP_EXTENSION}/pick-areas`,
+  setLayers: `${MAP_EXTENSION}/set-layers`,
+  moveNames: `${MAP_EXTENSION}/move-names`,
+  hideNames: `${MAP_EXTENSION}/hide-names`,
+  rename: `${MAP_EXTENSION}/rename`,
+  resetNames: `${MAP_EXTENSION}/reset-names`,
+  setLanguage: `${MAP_EXTENSION}/set-language`,
+  removeParts: `${MAP_EXTENSION}/remove-parts`,
+  updateData: `${MAP_EXTENSION}/update-data`,
+  renewData: `${MAP_EXTENSION}/renew-data`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;
@@ -117,12 +129,13 @@ export function modelOf(env: Pick<CommandContext, "doc">, id: ElementId): MapMod
   return readMap(readData(env, id), () => {});
 }
 
-function idsOf(args: unknown): unknown {
+/** The elements a command from a menu or a toolbar is given. */
+export function idsOf(args: unknown): unknown {
   return args !== null && typeof args === "object" ? (args as { ids?: unknown }).ids : [];
 }
 
 /** Whether the user may change what a map shows. */
-function changeable(ctx: CommandContext, id: ElementId): boolean {
+export function changeable(ctx: CommandContext, id: ElementId): boolean {
   const r = new Resolver(yLookup(ctx.doc));
   return r.get(id)?.type === MAP_TYPE && canTarget(ctx, r, id);
 }
@@ -295,10 +308,18 @@ const changeView = defineCommand<unknown, boolean>({
 // Building blocks
 // ---------------------------------------------------------------------------
 
+interface StoredAsset {
+  readonly asset: AssetId;
+  readonly info: AssetInfo;
+}
+
 export interface InsertMapArgs {
   readonly view: MapView;
   /** The cut made for the view: the stored asset, and its description. */
-  readonly cut: { readonly asset: AssetId; readonly info: AssetInfo };
+  readonly cut: StoredAsset;
+  /** Its relief and its height bands, the same way. */
+  readonly relief?: StoredAsset;
+  readonly heights?: StoredAsset;
   /** Top-left corner of the box, in the parent's space (default: the middle of the view). */
   readonly x?: number;
   readonly y?: number;
@@ -310,17 +331,24 @@ export interface InsertMapArgs {
   readonly language?: string;
   /** The set of borders the map follows (default the United Nations'). */
   readonly recognition?: string;
+  /** The entries of `layers` (docs/adr/0071): what the user chose. */
+  readonly layers?: { readonly [key: string]: Json };
 }
 
 /** What `make` gets: as `insert`, without the cut it makes. */
-export type MakeMapArgs = Omit<InsertMapArgs, "cut">;
+export type MakeMapArgs = Omit<InsertMapArgs, "cut" | "relief" | "heights">;
 
 function isInsert(args: unknown): args is InsertMapArgs {
-  const cut = isMake(args) ? (args as Partial<InsertMapArgs>).cut : undefined;
+  if (!isMake(args)) return false;
+  const { cut, relief, heights } = args as Partial<InsertMapArgs>;
+  const isStored = (stored: StoredAsset | undefined, mediaType: string): boolean =>
+    typeof stored?.asset === "string" &&
+    ASSET_ID_PATTERN.test(stored.asset) &&
+    stored.info?.mediaType === mediaType;
   return (
-    typeof cut?.asset === "string" &&
-    ASSET_ID_PATTERN.test(cut.asset) &&
-    cut.info?.mediaType === CUT_MEDIA_TYPE
+    isStored(cut, CUT_MEDIA_TYPE) &&
+    (relief === undefined || isStored(relief, RELIEF_MEDIA_TYPE)) &&
+    (heights === undefined || isStored(heights, CUT_MEDIA_TYPE))
   );
 }
 
@@ -344,10 +372,14 @@ const insert = defineCommand<unknown, ElementId>({
   internal: true,
   enabled: (_ctx, args) => isInsert(args),
   execute(ctx, args) {
-    const { view, cut, x, y, w, h, parent, name, language, recognition } =
+    const { view, cut, relief, heights, x, y, w, h, parent, name, language, ...more } =
       args as InsertMapArgs;
-    // The reference and the description of the asset in one command.
-    addAsset(ctx.doc, cut.asset, cut.info);
+    // The references and the descriptions of the assets in one command.
+    const made = (stored: StoredAsset | undefined): MadeFor | null => {
+      if (stored === undefined) return null;
+      addAsset(ctx.doc, stored.asset, stored.info);
+      return { asset: stored.asset, for: view.id, aspect: h / w };
+    };
     const seen = ctx.services.camera.viewport();
     return insertElement(ctx, {
       type: MAP_TYPE,
@@ -356,12 +388,18 @@ const insert = defineCommand<unknown, ElementId>({
       y: y ?? seen.y + seen.h / 2 - h / 2,
       size: { w, h },
       ...(name !== undefined ? { name } : {}),
-      data: newMapData({
-        view,
-        cut: { asset: cut.asset, aspect: h / w },
-        language: language ?? ctx.services.language.locale(),
-        recognition,
-      }),
+      data: {
+        ...newMapData({
+          view,
+          cut: { asset: cut.asset, aspect: h / w },
+          language: language ?? ctx.services.language.locale(),
+          recognition: more.recognition,
+        }),
+        cut: made(cut),
+        relief: made(relief),
+        heights: made(heights),
+        layers: { $y: "map", entries: more.layers ?? {} },
+      } as unknown as ElementData,
     });
   },
 });

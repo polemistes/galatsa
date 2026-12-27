@@ -3,7 +3,7 @@
 #
 # Makes the portable Galatsa for Linux: a folder "galatsa" with the program,
 # the script that starts it, the empty galatsa-data folder that makes it
-# portable, and the licences; packed as a tar.gz.
+# portable, the fine map data, and the licences; packed as a tar.gz.
 #
 # Usage: make-portable.sh <program> <output folder>
 set -eu
@@ -22,6 +22,10 @@ install -Dm644 "$repo/LICENSE" "$folder/LICENSE"
 for font in noto-sans noto-serif noto-sans-mono; do
   install -Dm644 "$repo/apps/web/dist/licenses/fonts/$font.txt" "$folder/licenses/fonts/$font.txt"
 done
+install -Dm644 "$repo/apps/web/dist/licenses/map-data.txt" "$folder/licenses/map-data.txt"
+# All of the map data (docs/adr/0081-map-data-in-the-editions.md): the fine
+# part beside the program, where it looks for it.
+cp -r "$repo/apps/desktop/dist/maps" "$folder/maps"
 mkdir -p "$out"
 tar -C "$work" -czf "$out/galatsa-portable-linux-x86_64.tar.gz" galatsa
 rm -rf "$work"

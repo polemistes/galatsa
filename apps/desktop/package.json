@@ -14,6 +14,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json",
+    "page": "node packaging/divide-page.ts",
     "tauri": "tauri"
   },
   "dependencies": {

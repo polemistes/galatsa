@@ -17,6 +17,10 @@
       "@galatsa/source": "./src/files.ts",
       "types": "./dist/files.d.ts",
       "default": "./dist/files.js"
+    },
+    "./editions": {
+      "@galatsa/source": "./src/editions.ts",
+      "default": "./src/editions.ts"
     }
   },
   "sideEffects": false,

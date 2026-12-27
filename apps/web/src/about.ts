@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What "About Galatsa" says of the program and of what it carries that others
+// have made (docs/adr/0081-map-data-in-the-editions.md).
+
+import type { About, Credit } from "@galatsa/editor";
+import { MAP_DATA_SOURCES } from "@galatsa/map-data";
+
+/** The root package.json's version, put here by the build (vite.config.ts). */
+declare const __GALATSA_VERSION__: string;
+
+/** The terms of map data that are not a licence with a name, by what sources.ts calls them. */
+const TERMS: Readonly<Record<string, string>> = {
+  "Public domain": "web:about.publicDomain",
+  "No restrictions on use": "web:about.noRestrictions",
+};
+
+/** The fonts the page carries (vite.config.ts), with their makers as their licence names them. */
+const FONTS: readonly Credit[] = ["Noto Sans", "Noto Serif", "Noto Sans Mono"].map(
+  (name) => ({
+    name,
+    by: "The Noto Project Authors",
+    license: "OFL-1.1",
+    address: "https://notofonts.github.io/",
+  }),
+);
+
+export function aboutGalatsa(): About {
+  return {
+    version: __GALATSA_VERSION__,
+    address: "https://github.com/polemistes/galatsa",
+    fonts: FONTS,
+    mapData: MAP_DATA_SOURCES.map(({ name, credit, license, address }): Credit => {
+      const terms = TERMS[license];
+      return {
+        name,
+        by: credit,
+        address,
+        ...(terms === undefined ? { license } : { terms }),
+      };
+    }),
+  };
+}

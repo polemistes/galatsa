@@ -45,7 +45,7 @@ It looks after each transaction, in a microtask: a command, an undo and a redo a
 
 **What is written is not an undo step, and not work on the element** ([0001](0001-document-model-and-file-format.md), section 5.5): it uses the origin of `addAsset`, `ORIGIN.create`. Were it work, a map another user deleted a moment before its data was written would come back. Nothing in `packages/core/src/ydoc`, in the undo manager or in `packages/storage` is changed.
 
-**`cut` has the shape of the box too:** `{asset, for, aspect}`, and so do `relief` and `heights`. 0071 had only the view's id. Two users who change the view and the frame's size at the same time can end with one's view and the other's box, and the data made for that view is then too low or too high for the box, with nothing to tell. A view says how wide it is, the box how high.
+**`cut` has the shape of the box too:** `{asset, for, aspect}` (and since [0080](0080-names-on-a-map.md) the language of its names, where that is not one every map has), and so do `relief` and `heights`. 0071 had only the view's id. Two users who change the view and the frame's size at the same time can end with one's view and the other's box, and the data made for that view is then too low or too high for the box, with nothing to tell. A view says how wide it is, the box how high.
 
 **Saving as a file** waits for what is being made for four seconds at the most (`SAVE_WAIT_MS`, a continent on a slow machine), once the user has said where, and then writes the file as the document is. The recipient's editor makes the rest. The store in the browser gets every change as before, with no wait at all. **An export** waits until it is done, with the dialog's progress and Cancel, since a map in an exported file cannot be made later. Both are tested with a maker that never answers.
 
@@ -69,7 +69,7 @@ While the view is chosen, **nothing is in the document**: a gesture shows it, an
 
 ### Without a network
 
-The web edition keeps the 1:50m and 1:110m levels and their names from the first visit, some 3.5 MB, and the rest of the map data (`whenUsed`, not the heights) from the first time a map needs it, through updates. Where the finest level is not to be had, a map is made of 1:50m, and a message says so. The app has all of it.
+The web edition keeps the 1:50m and 1:110m levels and their names from the first visit, some 3.5 MB (9.5 with the coarse heights and forest, [0079](0079-map-topography.md), and the names in other languages, [0080](0080-names-on-a-map.md)), and the rest of the map data (`whenUsed`) from the first time a map needs it, through updates. Where the finest level is not to be had, a map is made of 1:50m, and a message says so. The app has all of it. [0081](0081-map-data-in-the-editions.md) has what became of this: the user is told before the view is taken as well, on Linux the finest level is a package of its own, and a map can get finer data later.
 
 ### In words
 
@@ -106,7 +106,7 @@ The drafts are slower than the 4 to 5 ms 0071 measured with throwaway code that 
 8. The wheel does over the map what it does on the canvas by the user's setting: with a mouse it zooms, with a trackpad two fingers move the world. Outside the map the canvas moves.
 9. The projection and the turn are in the panel in advanced mode only, with a sentence on what each projection is good for.
 10. A frame filled by a map has no dashed outline in the editor: it looked like a border on the map.
-11. A map made without a network keeps its coarser lines until its view is changed again.
+11. A map made without a network keeps its coarser lines until its view is changed again, or until the user asks for finer data in its panel ([0081](0081-map-data-in-the-editions.md)).
 
 ## Known limitations
 
@@ -117,7 +117,7 @@ The drafts are slower than the 4 to 5 ms 0071 measured with throwaway code that 
 - While the pointer holds the world still, the draft stays at 1:110m. It gets finer when the pointer lets go.
 - Undo and the commands that change the document are off while a view is chosen and not written yet.
 - The data of every view that was stopped at and written stays in the browser's store until the presentation is deleted there, as image files that are taken out do. It is not in the file.
-- Drafts have no towns, roads or names.
+- Drafts drawn while the world is moved have no towns, roads or names; the finer ones, once it stands still, have ([0080](0080-names-on-a-map.md)).
 - A file saved while a map was being made, and opened in a player and not in the editor, shows what there was: the map as it was before, or sea.
 - What stands on the map keeps its place in the frame when the view is chosen anew; following the world comes with the next packages.
 - The iPad's keyboard is not opened when the panel opens; the user taps the field.

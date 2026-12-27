@@ -11,7 +11,9 @@
 //! - full screen through the window (WebKitGTK leaves its own, 0015);
 //! - the folder of media files beside a presentation file
 //!   (`media_folder.rs`, docs/adr/0069), known only when the user picked it
-//!   or it is beside a file the user chose.
+//!   or it is beside a file the user chose;
+//! - the fine map data, which lies beside the program (`maps.rs`,
+//!   docs/adr/0081).
 //!
 //! The data folder, in order: `GALATSA_DATA_DIR` (the library is its `library` folder); a folder
 //! `galatsa-data` next to the program (the portable edition: the program
@@ -23,6 +25,7 @@
 //! sounds played from the program's own server on 127.0.0.1
 //! (`media_server.rs`, docs/adr/0068).
 
+mod maps;
 mod media_engine;
 mod media_folder;
 mod media_server;
@@ -1391,6 +1394,8 @@ pub fn run() {
             std::thread::spawn(move || responder.respond(media_scheme(&app, &request)));
         },
     );
+    let mut context = tauri::generate_context!();
+    maps::add_to(&mut context);
     builder
         .setup(|app| {
             let (data, portable) = data_dir(app.handle())?;
@@ -1567,7 +1572,7 @@ pub fn run() {
             present_on,
             window_labels,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building the Galatsa app")
         .run(|app, event| {
             // macOS gives files opened from the Finder (a double click) as events.

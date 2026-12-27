@@ -7,6 +7,7 @@
 
 import type { AssetId, ElementId } from "@galatsa/core";
 import {
+  addAsset,
   addElement,
   deleteElements,
   forkDoc,
@@ -289,6 +290,35 @@ describe("what a command here changed", () => {
     await soon();
     expect(stored(editor.doc, id)).toEqual({ view: "two", made: forView("two") });
     expect(w.made()).toBe(2);
+  });
+
+  it("comes back as the document had it, not made anew, when a view it was opened with is undone to", async () => {
+    // Made by an earlier version, of other data than there is now.
+    const before = { asset: assetFor("one made before"), for: "one" };
+    const doc = newDoc();
+    trackWork(doc);
+    addAsset(doc, before.asset, { mediaType: "application/x-thing", byteLength: 9 });
+    const id = addElement(doc, {
+      type: THING,
+      x: 0,
+      y: 0,
+      size: { w: 100, h: 100 },
+      data: { view: "one", made: before as never },
+    });
+    const editor = w.open(doc);
+    await soon();
+    w.setView(editor, id, "two");
+    await soon();
+    w.asked[0]!.answer();
+    await soon();
+    expect(stored(editor.doc, id).made).toEqual(forView("two"));
+    editor.undo.undo();
+    await Promise.resolve();
+    expect(stored(editor.doc, id)).toEqual({ view: "one", made: before });
+    editor.undo.redo();
+    await Promise.resolve();
+    expect(stored(editor.doc, id)).toEqual({ view: "two", made: forView("two") });
+    expect(w.asked.map((a) => a.view)).toEqual(["two"]);
   });
 
   it("is given up when it changes again, and a late answer is not written", async () => {

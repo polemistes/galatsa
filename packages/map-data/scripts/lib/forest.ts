@@ -3,11 +3,12 @@
 // Forest as areas, from the land cover (land-cover.ts): how much of the land round each
 // place is forest, and lines where that is one half (docs/adr/0075-forest-and-heights.md).
 
-import { DATA_SET } from "../../src/format.ts";
+import { SOURCE_SET } from "../../src/format.ts";
 import type { MapLayer } from "../../src/layer.ts";
 import { boxOf } from "./boxes.ts";
 import { type Edge, edgesWhere, polygonsWithHoles } from "./clip.ts";
 import { Contour, type Rings } from "./contour.ts";
+import { putLayer } from "./divide.ts";
 import { Points, toSteps } from "./grid.ts";
 import {
   type CoverCollection,
@@ -23,7 +24,7 @@ import type { Downloads } from "./download.ts";
 import { ringSize } from "./shapes.ts";
 import { thin } from "./thin.ts";
 import { ringPoints } from "./topology.ts";
-import { type Item, writeLayer } from "./write.ts";
+import type { Item, LayerFile } from "./write.ts";
 
 /**
  * Evergreen and deciduous, needles and leaves, and mixed; and "woody savannas", which
@@ -173,8 +174,7 @@ export async function buildForest(
   for (const [index, level] of LEVELS.entries()) {
     const land = await sources.layer(`land-${level.name}`);
     const lakes = await sources.layer(`lakes-${level.name}`);
-    const file = forestFile(level, grids[index]!.finish(), land, lakes);
-    files.set(`forest-${level.name}.gmd`, file);
+    putLayer(files, forestFile(level, grids[index]!.finish(), land, lakes));
   }
   return files;
 }
@@ -184,7 +184,7 @@ function forestFile(
   rings: Rings,
   land: MapLayer,
   lakes: MapLayer,
-): Uint8Array {
+): LayerFile {
   const { points, arcs } = edgesWhere(
     [coastOf(land), shoresOf(lakes), thinned(rings, level)],
     ([isLand, isLake, isForest]) => isLand! && !isLake! && isForest!,
@@ -202,15 +202,15 @@ function forestFile(
     });
   }
   items.sort((a, b) => a.rank - b.rank);
-  return writeLayer({
-    data: DATA_SET,
+  return {
+    data: SOURCE_SET,
     layer: "forest",
     level: level.name,
     classes: [["forest", "area"]],
     items,
     arcs: arcs.map((arc) => arc.points),
     points,
-  });
+  };
 }
 
 /**

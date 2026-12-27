@@ -26,15 +26,18 @@ import {
   type EditExtension,
   type PanelContent,
 } from "@galatsa/extension-api/editing";
-import { areaPicking } from "./areas.ts";
 import { areasTool } from "./areas-tool.ts";
 import { MAP_COMMANDS, NEW_MAP_TOOL, VIEW_TOOL, mapCommands } from "./commands.ts";
-import { cutAsset } from "./derive.ts";
+import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
 import { viewFilling } from "./fit.ts";
 import MapPanel from "./MapPanel.svelte";
 import { selectedMaps } from "./map-panel.ts";
+import { nameCommands } from "./name-commands.ts";
+import { mapPicking } from "./name-parts.ts";
 import { MAP_TYPE } from "./model.ts";
 import { styleCommands } from "./style.ts";
+import { updateCommands } from "./update.ts";
+import { dropHiddenTerrain } from "./terrain.ts";
 import { newMapTool, viewTool } from "./tools.ts";
 import { mapLabel, mapView, mapViewExtension } from "./view.ts";
 import ViewPanel from "./ViewPanel.svelte";
@@ -60,15 +63,20 @@ export type {
   SetThemeArgs,
 } from "./style.ts";
 export { cutLanguages } from "./derive.ts";
+export { mapDataIsInstalled } from "./coarser.ts";
 export { viewFilling } from "./fit.ts";
 export { newMapData } from "./new-map.ts";
 
 export const mapEditing = defineElementEditing(mapView, {
   assetLabel: (model, asset) =>
-    model.cut?.asset === asset || model.heights?.asset === asset
+    model.cut?.asset === asset
       ? mapLabel("data")
-      : undefined,
-  derived: [cutAsset],
+      : model.heights?.asset === asset
+        ? mapLabel("data.heights")
+        : model.relief?.asset === asset
+          ? mapLabel("data.relief")
+          : undefined,
+  derived: [cutAsset, reliefAsset, heightsAsset],
   fillsFrame: {
     fill(model, box, frame): ElementData {
       const view = viewFilling(model.view, box, frame);
@@ -77,7 +85,7 @@ export const mapEditing = defineElementEditing(mapView, {
       return { view: view as unknown as DataValue };
     },
   },
-  picking: areaPicking(MAP_COMMANDS.clearAreas),
+  picking: mapPicking,
 });
 
 /**
@@ -121,8 +129,8 @@ export const mapExtension: EditExtension = defineEditExtension({
   view: mapViewExtension,
   contributes: {
     elementTypes: [mapEditing],
-    commands: [...mapCommands, ...styleCommands],
-    afterCommands: [keepFilled],
+    commands: [...mapCommands, ...styleCommands, ...nameCommands, ...updateCommands],
+    afterCommands: [keepFilled, dropHiddenTerrain],
     tools: [newMapTool, viewTool, areasTool],
     panels: [
       {
@@ -148,6 +156,13 @@ export const mapExtension: EditExtension = defineEditExtension({
           MAP_COMMANDS.clearAreas,
           MAP_COMMANDS.placeAreas,
           MAP_COMMANDS.setRecognition,
+          MAP_COMMANDS.setLayers,
+          MAP_COMMANDS.moveNames,
+          MAP_COMMANDS.hideNames,
+          MAP_COMMANDS.rename,
+          MAP_COMMANDS.resetNames,
+          MAP_COMMANDS.setLanguage,
+          MAP_COMMANDS.updateData,
         ],
       },
       {

@@ -25,7 +25,9 @@
     type PlacingRow,
   } from "./map-panel.ts";
   import { ALL_MARKED, LAYERS, type Placing } from "./model.ts";
+  import NamesSection from "./NamesSection.svelte";
   import { smallMap } from "./small-map.ts";
+  import { coarseTerrain } from "./terrain.ts";
   import { THEME_NAMES } from "./theme.ts";
   import { translator, type MapPanelProps } from "./view-panel.ts";
   import { mapLabel } from "./view.ts";
@@ -201,7 +203,8 @@
   let top: HTMLElement | undefined = $state();
   let shownParts = "";
   $effect(() => {
-    const parts = now?.picked?.parts.join() ?? "";
+    void now;
+    const parts = context.services.parts.get()?.parts?.join() ?? "";
     if (parts !== "" && parts !== shownParts) top?.scrollIntoView?.({ block: "nearest" });
     shownParts = parts;
   });
@@ -228,6 +231,21 @@
             actions.pickAreas(state.ids);
             focusCanvas();
           }}>{t(mapLabel("areas.tool"))}</button
+        >
+      </div>
+    {/if}
+
+    {#if state.outdated === "coarse" || (state.outdated === "older" && isAdvanced)}
+      <div class="outdated" data-part="outdated">
+        <p class="hint">{t(mapLabel(`update.${state.outdated}`))}</p>
+        <button
+          type="button"
+          data-command={MAP_COMMANDS.updateData}
+          onclick={() => {
+            actions.updateData(state.ids);
+            focusCanvas();
+          }}
+          >{t(mapLabel(state.outdated === "coarse" ? "update.finer" : "update"))}</button
         >
       </div>
     {/if}
@@ -492,6 +510,8 @@
       </div>
     {/if}
 
+    <NamesSection {context} {state} {actions} {Control} {t} {focusCanvas} />
+
     <h3 class="foldable">
       <button
         type="button"
@@ -504,7 +524,12 @@
         {t(mapLabel("layers"))}
       </button>
     </h3>
-    <div id="{uid}-layers" hidden={isFolded}>
+    <div
+      id="{uid}-layers"
+      role="group"
+      aria-label={t(mapLabel("layers"))}
+      hidden={isFolded}
+    >
       {#each layerRows(isAdvanced) as row (row.layer)}
         {@const { layer } = row}
         {@const id = `${uid}-${layer}`}
@@ -608,9 +633,14 @@
               </div>
             </div>
           {/snippet}
-          {#each quick as field (field.property)}
-            {@render fieldRow(field)}
-          {/each}
+          {#if isUsed || !row.toggles}
+            {#each quick as field (field.property)}
+              {@render fieldRow(field)}
+            {/each}
+          {/if}
+          {#if coarseTerrain(state.model, state.model.view.width) === layer}
+            <p class="blurred">{t(mapLabel("terrain.blurred"))}</p>
+          {/if}
           {#if more.length > 0 && open === layer}
             <div id="{id}-more">
               {#each more as field (field.property)}
@@ -684,6 +714,19 @@
   p {
     margin: 4px 0;
     font-size: 13px;
+  }
+  .outdated {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .outdated button {
+    padding: 4px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
   }
   .hint,
   .others,
@@ -918,6 +961,11 @@
   }
   .field.box .control {
     order: -1;
+  }
+  .blurred {
+    margin: 0 0 6px 22px;
+    font-size: 12px;
+    color: #64748b;
   }
   .control {
     display: flex;

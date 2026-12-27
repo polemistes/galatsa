@@ -4,7 +4,10 @@
 # built and installed in clean containers (Arch, Debian, Fedora), checked
 # with each distribution's own tool (namcap, lintian, rpmlint), and the app
 # started there without a screen to run its checks (scripts/desktop-check.ts:
-# the store, the main flow, a file opened, work offered after a kill). The
+# the store, the main flow, a file opened, work offered after a kill). First
+# without the package with the fine map data, galatsa-map-data, which is only
+# recommended: a map is then made of the coarse data in the program, and the
+# user is told; then with it (docs/adr/0081-map-data-in-the-editions.md). The
 # portable edition runs in a clean Debian without Galatsa and without a
 # network, and must leave nothing outside its folder.
 #
@@ -19,6 +22,7 @@ on:
     branches: [main]
     paths:
       - "apps/desktop/**"
+      - "packages/map-data/**"
       - ".github/workflows/linux-packages.yml"
   workflow_dispatch:
   # The release (release.yml) builds the packages with this.
@@ -74,6 +78,15 @@ jobs:
           cp -r apps/web/dist/licenses out/licenses
           sh apps/desktop/packaging/portable-linux/make-portable.sh \
             apps/desktop/src-tauri/target/release/galatsa out
+      # Laid out by a script that needs no build, as the Arch package does it;
+      # the files must be the very ones the program was built to ask for.
+      - name: Lay out the fine map data
+        run: |
+          data="$(node scripts/version.ts --map-data)"
+          node packages/map-data/scripts/lay-out.ts map-stage licenses/galatsa-map-data
+          diff -r map-stage/usr/share/galatsa/maps apps/desktop/dist/maps
+          install -Dm644 LICENSE map-stage/usr/share/licenses/galatsa-map-data/LICENSE
+          tar -C map-stage -czf "out/galatsa-map-data-$data-files.tar.gz" usr
       # The large file the check "large" makes, with a script that needs no
       # workspace in the containers.
       - name: Build the large file's script
@@ -114,6 +127,11 @@ jobs:
           # The fonts' licences, which the web edition's build makes.
           mkdir -p apps/web/dist && cp -r out/licenses apps/web/dist/licenses
           sh apps/desktop/packaging/deb/build-deb.sh out/galatsa "$VERSION" deb
+      - name: Build the package of map data
+        run: |
+          data="$(node scripts/version.ts --map-data)"
+          mkdir map-stage && tar -C map-stage -xzf "out/galatsa-map-data-$data-files.tar.gz"
+          sh apps/desktop/packaging/deb/build-map-data-deb.sh map-stage "$data" deb
       - name: lintian
         run: lintian --fail-on error --info deb/*.deb
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -121,8 +139,15 @@ jobs:
           name: linux-deb
           path: deb/*.deb
           retention-days: 30
-      - name: Install it
-        run: apt-get install -y ./deb/*.deb
+      # It recommends galatsa-map-data, which no repository has yet.
+      - name: Install it, without the map data
+        run: apt-get install -y ./deb/galatsa_*.deb
+      - name: Without the map data, a map is coarser and the user is told
+        env:
+          GALATSA_DESKTOP_CHECKS: map
+        run: dbus-run-session -- xvfb-run -a node scripts/desktop-check.ts /usr/bin/galatsa --coarse-maps
+      - name: Install the map data
+        run: apt-get install -y ./deb/galatsa-map-data_*.deb
       - name: Start the app and run its checks
         env:
           GALATSA_LARGE_FILE_SCRIPT: out/large-file.mjs
@@ -154,15 +179,25 @@ jobs:
         run: |
           rpmbuild -bb --define "galatsa_version $VERSION" --define "_sourcedir $PWD/out" \
             --define "_rpmdir $PWD/rpm" apps/desktop/packaging/rpm/galatsa.spec
+          rpmbuild -bb --define "map_data_version $(node scripts/version.ts --map-data)" \
+            --define "_sourcedir $PWD/out" --define "_rpmdir $PWD/rpm" \
+            apps/desktop/packaging/rpm/galatsa-map-data.spec
       - name: rpmlint
-        run: rpmlint apps/desktop/packaging/rpm/galatsa.spec rpm/*/*.rpm
+        run: rpmlint apps/desktop/packaging/rpm/*.spec rpm/*/*.rpm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-rpm
           path: rpm/*/*.rpm
           retention-days: 30
-      - name: Install it
-        run: dnf install -y ./rpm/*/*.rpm
+      # It recommends galatsa-map-data, which no repository has yet.
+      - name: Install it, without the map data
+        run: dnf install -y ./rpm/x86_64/galatsa-*.rpm
+      - name: Without the map data, a map is coarser and the user is told
+        env:
+          GALATSA_DESKTOP_CHECKS: map
+        run: dbus-run-session -- xvfb-run -a node scripts/desktop-check.ts /usr/bin/galatsa --coarse-maps
+      - name: Install the map data
+        run: dnf install -y ./rpm/noarch/galatsa-map-data-*.rpm
       - name: Start the app and run its checks
         env:
           GALATSA_LARGE_FILE_SCRIPT: out/large-file.mjs
@@ -196,15 +231,25 @@ jobs:
           mkdir /tmp/pkg
           cp apps/desktop/packaging/arch/PKGBUILD /tmp/pkg/
           sed -i "s/^_commit=.*/_commit=$GITHUB_SHA/; s/^pkgver=.*/pkgver=$VERSION/" /tmp/pkg/PKGBUILD
-          chown -R builder /tmp/pkg
+          mkdir /tmp/map-data
+          cp apps/desktop/packaging/arch-map-data/PKGBUILD /tmp/map-data/
+          sed -i "s/^_commit=.*/_commit=$GITHUB_SHA/" /tmp/map-data/PKGBUILD
+          chown -R builder /tmp/pkg /tmp/map-data
           su builder -c "git config --global --add safe.directory '*' && cd /tmp/pkg && GALATSA_GIT=file://$GITHUB_WORKSPACE makepkg --noconfirm"
+          su builder -c "cd /tmp/map-data && GALATSA_GIT=file://$GITHUB_WORKSPACE makepkg --noconfirm"
       - name: namcap
         run: |
-          namcap /tmp/pkg/PKGBUILD
-          namcap /tmp/pkg/galatsa-*.pkg.tar.zst | tee namcap.txt
-          ! grep -E '^galatsa E:' namcap.txt
-      - name: Install it
+          namcap /tmp/pkg/PKGBUILD /tmp/map-data/PKGBUILD
+          namcap /tmp/pkg/galatsa-*.pkg.tar.zst /tmp/map-data/galatsa-map-data-*.pkg.tar.zst | tee namcap.txt
+          ! grep -E '^galatsa(-map-data)? E:' namcap.txt
+      - name: Install it, without the map data
         run: pacman -U --noconfirm /tmp/pkg/galatsa-*.pkg.tar.zst
+      - name: Without the map data, a map is coarser and the user is told
+        env:
+          GALATSA_DESKTOP_CHECKS: map
+        run: dbus-run-session -- xvfb-run -a node scripts/desktop-check.ts /usr/bin/galatsa --coarse-maps
+      - name: Install the map data
+        run: pacman -U --noconfirm /tmp/map-data/galatsa-map-data-*.pkg.tar.zst
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-build
@@ -212,7 +257,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-arch
-          path: /tmp/pkg/galatsa-*.pkg.tar.zst
+          path: |
+            /tmp/pkg/galatsa-*.pkg.tar.zst
+            /tmp/map-data/galatsa-map-data-*.pkg.tar.zst
           retention-days: 30
       - name: Start the app and run its checks
         env:

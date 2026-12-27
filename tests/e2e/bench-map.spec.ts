@@ -23,6 +23,13 @@ interface MapPage {
     measure(): Promise<{
       readonly made: { readonly first: number; readonly again: number };
       readonly bytes: number;
+      readonly terrain: {
+        readonly [key: string]: {
+          readonly first: number;
+          readonly again: number;
+          readonly bytes: number;
+        };
+      };
       readonly frames: { readonly [movement: string]: FrameStats };
     }>;
   };
@@ -46,10 +53,15 @@ for (const { name, query } of CASES)
       (window as unknown as MapPage).galatsaMap!.measure(),
     );
     const project = testInfo.project.name;
-    const { made, bytes, frames } = result;
+    const { made, bytes, terrain, frames } = result;
     console.log(
       `${project}, ${name}: made in ${made.first.toFixed(0)} ms, again in ${made.again.toFixed(0)} ms, ${(bytes / 1024).toFixed(0)} kB`,
     );
+    // Relief and height bands (docs/adr/0079-map-topography.md), one after the other.
+    for (const [key, { first, again, bytes: size }] of Object.entries(terrain))
+      console.log(
+        `  ${key}: made in ${first.toFixed(0)} ms, again in ${again.toFixed(0)} ms, ${(size / 1024).toFixed(0)} kB`,
+      );
     for (const [movement, { p50, p95, max }] of Object.entries(frames))
       console.log(
         `  ${movement}: median ${p50.toFixed(1)}, 95 % ${p95.toFixed(1)}, most ${max.toFixed(1)} ms`,

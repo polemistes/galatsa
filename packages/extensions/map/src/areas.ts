@@ -17,13 +17,16 @@ import { layersOf, placeCut, shownAs, type Placed } from "./draw.ts";
 import type { MapModel } from "./model.ts";
 import { themeOf } from "./theme.ts";
 
-const ACCENT = "#2563eb";
+export const ACCENT = "#2563eb";
 /** The line round what is picked, and the light line under it that parts it from the map, in CSS pixels. */
 const LINE = 1.75;
 const UNDER = 4.25;
 
 /** The map's data, when it has been read. */
-function cutOfMap(model: Pick<MapModel, "cut">, decoded: DecodedService): MapCut | null {
+export function cutOfMap(
+  model: Pick<MapModel, "cut">,
+  decoded: DecodedService,
+): MapCut | null {
   if (model.cut === null) return null;
   const read = decoded.get(model.cut.asset, cutDecoder);
   return read.state === "ready" ? read.value : null;
@@ -159,7 +162,7 @@ function outline(
 }
 
 /** About a CSS pixel in the coordinates being drawn: overlays are drawn at the screen's scale. */
-function devicePixel(ctx: Pick<DrawContext, "scale">): number {
+export function devicePixel(ctx: Pick<DrawContext, "scale">): number {
   const ratio = (globalThis as { devicePixelRatio?: number }).devicePixelRatio ?? 1;
   return ratio / ctx.scale;
 }
@@ -183,14 +186,11 @@ export function drawPickedAreas(
   });
 }
 
-/** The areas of a map as parts of it that are picked with a click. */
-export function areaPicking(remove: string): PartPicking<MapModel> {
-  return {
-    partAt(model, box, point, reach, decoded) {
-      const cut = cutOfMap(model, decoded);
-      return cut === null ? null : areaAt(model, cut, box, point, reach);
-    },
-    draw: drawPickedAreas,
-    remove,
-  };
-}
+/** The areas of a map as parts of it that are picked with a click, whatever is written there. */
+export const areaPicking: PartPicking<MapModel> = {
+  partAt(model, box, point, reach, decoded) {
+    const cut = cutOfMap(model, decoded);
+    return cut === null ? null : areaAt(model, cut, box, point, reach);
+  },
+  draw: drawPickedAreas,
+};

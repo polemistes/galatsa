@@ -33,7 +33,7 @@ import { isThemeName } from "./theme.ts";
 import { mapLabel } from "./view.ts";
 
 /** The shared maps of a map's data that these commands write. */
-type SharedKey = "layers" | "areas" | "disputed";
+type SharedKey = "layers" | "areas" | "disputed" | "names";
 
 /** The shared map under a key, made where a damaged file has none. */
 function sharedOf(ctx: CommandContext, id: ElementId, key: SharedKey): Y.Map<unknown> {
@@ -45,7 +45,7 @@ function sharedOf(ctx: CommandContext, id: ElementId, key: SharedKey): Y.Map<unk
 }
 
 /** Writes entries of a shared map; null removes one. Only what differs is written. */
-function writeEntries(
+export function writeEntries(
   ctx: CommandContext,
   id: ElementId,
   key: SharedKey,
@@ -60,7 +60,7 @@ function writeEntries(
 }
 
 /** The maps a command is for, all of them there and free to change; else undefined. */
-function mapsIn(ctx: CommandContext, ids: unknown): ElementId[] | undefined {
+export function mapsIn(ctx: CommandContext, ids: unknown): ElementId[] | undefined {
   if (!Array.isArray(ids) || ids.length === 0) return undefined;
   const r = new Resolver(yLookup(ctx.doc));
   return ids.every(
@@ -71,10 +71,13 @@ function mapsIn(ctx: CommandContext, ids: unknown): ElementId[] | undefined {
     : undefined;
 }
 
-const recordOf = (args: unknown): Record<string, unknown> =>
+export const recordOf = (args: unknown): Record<string, unknown> =>
   args !== null && typeof args === "object" ? (args as Record<string, unknown>) : {};
 
-const isTexts = (value: unknown, fits: (text: string) => boolean): value is string[] =>
+export const isTexts = (
+  value: unknown,
+  fits: (text: string) => boolean,
+): value is string[] =>
   Array.isArray(value) &&
   value.length > 0 &&
   value.every((text) => typeof text === "string" && fits(text));
