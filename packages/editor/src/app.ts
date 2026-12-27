@@ -44,6 +44,7 @@ import type { FetchedData, KeptData } from "./kept-data.ts";
 import { mountEditor } from "./dom.ts";
 import { acceptsInput, EditorDocument } from "./document.ts";
 import { Editor } from "./editor.ts";
+import { topLevel } from "./services.ts";
 import { loadExtensions } from "./extensions.ts";
 import { sessionAssetStore } from "./assets.ts";
 import { assetImages } from "./images.ts";
@@ -615,20 +616,25 @@ export class EditorApp {
   /**
    * All of a presentation is to be in view when it is opened. On the way from the start
    * page the panels take their room beside the canvas only once it is there, and it is
-   * then shown anew, unless the user has begun to look around.
+   * then shown anew, unless the camera has been moved since. An empty one has nothing to
+   * show: what is drawn in it at once is not to be gone to.
    */
   #fitWhenPlaced(editor: Editor): void {
     const { camera } = editor.services;
     const [first, width] = [camera.get(), editor.screen.width];
+    if (topLevel(editor.live).length === 0) return;
     let frames = 2;
     const look = (): void => {
       if (this.#state.editor !== editor) return;
-      if (--frames > 0) requestAnimationFrame(look);
-      else {
-        const { space, zoom } = camera.get();
-        const isAsItWas = space === first.space && zoom === first.zoom;
-        if (isAsItWas && editor.screen.width !== width) editor.fitAll();
+      if (--frames > 0) {
+        requestAnimationFrame(look);
+        return;
       }
+      const now = camera.get();
+      const isAsItWas = (["space", "cx", "cy", "zoom"] as const).every(
+        (key) => now[key] === first[key],
+      );
+      if (isAsItWas && editor.screen.width !== width) editor.fitAll();
     };
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(look);
   }

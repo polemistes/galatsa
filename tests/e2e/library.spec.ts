@@ -237,6 +237,43 @@ test("the start page: from a presentation and back, new, rename, duplicate, sear
   expect(errors).toEqual([]);
 });
 
+test("what is drawn at once in an empty presentation from the start page is not gone to", async ({
+  page,
+}) => {
+  const errors = collect(page);
+  await page.goto(URL);
+  await editorReady(page);
+  await addShape(page);
+  await page.getByRole("button", { name: "My presentations" }).click();
+  await expect(startPage(page)).toBeVisible();
+  const camera = await page.evaluate(async () => {
+    interface Opener {
+      readonly storage: {
+        create(init: {
+          title: string;
+        }): Promise<{ slot: string; close(): Promise<void> }>;
+      };
+      openStored(slot: string): Promise<{ ok: boolean }>;
+    }
+    const dev = (window as unknown as Dev).galatsaDev;
+    const app = (await dev.ready) as unknown as Opener;
+    const session = await app.storage.create({ title: "Empty" });
+    await session.close();
+    if (!(await app.openStored(session.slot)).ok) throw new Error("not opened");
+    // Before the panels have taken their room beside the canvas.
+    const editor = dev.editor()!;
+    const box = { kind: "rect", x: 0, y: 0, w: 50, h: 40 };
+    if (!editor.run("galatsa.shape/insert", box).ok) throw new Error("refused");
+    for (let i = 0; i < 10; i++) await new Promise((done) => requestAnimationFrame(done));
+    const { services } = editor as unknown as {
+      services: { camera: { get(): object } };
+    };
+    return services.camera.get();
+  });
+  expect(camera).toEqual({ space: null, cx: 0, cy: 0, zoom: 1 });
+  expect(errors).toEqual([]);
+});
+
 test("a presentation open in another tab cannot be deleted", async ({ browser }) => {
   test.setTimeout(180_000);
   const context = await browser.newContext();
