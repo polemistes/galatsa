@@ -671,9 +671,7 @@ export function workerDecoder(options: WorkerDecoderOptions = {}): {
           },
           answered ? decodeTimeout : startTimeout,
         );
-        const size = options.resize
-          ? { resizeWidth: width, resizeHeight: height, resizeQuality: "medium" }
-          : undefined;
+        const size = options.resize ? resizeTo(width, height) : undefined;
         w.postMessage({ id, blob, size });
       });
     },
@@ -688,6 +686,25 @@ export function workerDecoder(options: WorkerDecoderOptions = {}): {
       waiting.clear();
     },
   };
+}
+
+const resizeTo = (width: number, height: number): ImageBitmapOptions => ({
+  resizeWidth: width,
+  resizeHeight: height,
+  resizeQuality: "medium",
+});
+
+/**
+ * Decodes what ImageDecoder gets wrong (`imageDecoderKeepsColours`), at the size
+ * asked for as it does: in a worker, but on the main thread in a page without an
+ * origin of its own, as one opened from a disk (the standalone player): WebKit
+ * lets it start no worker made from a string.
+ */
+function decoderBesideImageDecoder(): { decode: DecodeFn; dispose(): void } {
+  const onMainThread: DecodeFn = async (blob, width, height) =>
+    fromBitmap(await createImageBitmap(blob, resizeTo(width, height)));
+  if (self.origin === "null") return { decode: onMainThread, dispose: () => {} };
+  return workerDecoder({ resize: true, fallback: onMainThread });
 }
 
 /** A version the cache can decode: a stored level, at its own or a reduced size. */
@@ -1005,16 +1022,16 @@ export class ImageCache {
       this.decoderKind = kind;
       if (kind === "imagedecoder") {
         // Made on first use: only where ImageDecoder is wrong about transparency.
-        let worker: ReturnType<typeof workerDecoder> | null = null;
+        let other: ReturnType<typeof decoderBesideImageDecoder> | null = null;
         this.#decode = async (blob, width, height) => {
           if (await imageDecoderIsRightFor(blob.type))
             return decodeWithImageDecoder(blob, width, height);
           if (this.#disposed) throw new Error("disposed");
-          worker ??= workerDecoder({ resize: true });
-          return worker.decode(blob, width, height);
+          other ??= decoderBesideImageDecoder();
+          return other.decode(blob, width, height);
         };
         this.#reduced = true;
-        this.#dispose = () => worker?.dispose();
+        this.#dispose = () => other?.dispose();
       } else if (kind === "worker") {
         const worker = workerDecoder();
         this.#decode = worker.decode;
