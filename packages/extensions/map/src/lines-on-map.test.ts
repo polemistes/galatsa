@@ -77,7 +77,13 @@ async function linesOf(view: MapView, data: Record<string, unknown> = {}) {
     const { x, y } = plane.toMap(place)!;
     return lines.near({ x: x + off.x, y: y + off.y }, REACH);
   };
-  return { lines, plane, at };
+  /** The coast nearest to a place, however far off. */
+  const coast = (place: Geo): readonly LineSpot[] =>
+    lines
+      .near(plane.toMap(place)!, W)
+      .filter(({ net }) => net?.kind === "coast")
+      .slice(0, 1);
+  return { lines, plane, at, coast };
 }
 
 /** Two places on the border between Norway and Sweden, some 300 km apart. */
@@ -162,4 +168,51 @@ it("gives the ways one after another, then none, and then the first again", asyn
   expect(ways[1]).toBeGreaterThan(2000);
   expect(ways[2]).toBeUndefined();
   expect(ways[3]).toBe(ways[0]);
+});
+
+it("closes a shape round the rest of an island, and not back over what is drawn", async () => {
+  const { lines, coast } = await linesOf(viewOf({ center: [18.6, 57.5], width: 0.03 }));
+  // Some two fifths of it, by the south; Visby is in the west.
+  const [west, east] = [coast([18.27, 57.63]), coast([18.8, 57.45])];
+  const drawn = lines.way(west, east, 0)!;
+  const length = drawn.points!.length;
+  const closing = lines.way([drawn.to], [drawn.from], 0, [drawn.points!])!;
+  expect(closing.points!.some((point) => drawn.points!.includes(point))).toBe(false);
+  expect(closing.points!.length).toBeGreaterThan(length / 4);
+  expect(following()).toBe("along");
+  // Then straight, and round again.
+  expect(lines.way([drawn.to], [drawn.from], 1, [drawn.points!])).toBeNull();
+  expect(lines.way([drawn.to], [drawn.from], 2, [drawn.points!])).toEqual(closing);
+  // Where little of it is drawn, straight before that.
+  const near = lines.way(west, coast([18.12, 57.5]), 0)!;
+  expect(lines.way([near.to], [near.from], 0, [near.points!])).toBeNull();
+  expect(lines.way([near.to], [near.from], 1, [near.points!])!.points).not.toBeNull();
+});
+
+it("goes to towns and places, and to nothing else when the lines are turned off", async () => {
+  const { lines, at } = await linesOf(viewOf({ center: [13, 64.2], width: 0.16 }));
+  const place = await onLine(SOUTH);
+  expect(at(place).map(({ kind }) => kind)).toContain("line");
+  expect(lines.near({ x: -W, y: -H }, REACH)).toEqual([]);
+  expect(lines.near({ x: W / 2, y: H / 2 }, 0)).toEqual([]);
+});
+
+it("follows no line over the edge of the world, nor behind the globe", async () => {
+  // The coast of Siberia, which a map of the world with Greenwich in its middle is cut through.
+  const world = await linesOf(
+    viewOf({ projection: "world", center: [0, 0], width: 5.6 }),
+  );
+  const [this_, that]: [Geo, Geo] = [
+    [178.7, 69.0],
+    [-175.5, 67.4],
+  ];
+  const ways = world.lines.way(world.coast(this_), world.coast(that), 0);
+  expect(ways).toMatchObject({ points: null });
+  const near = await linesOf(viewOf({ center: [-179, 68], width: 0.2 }));
+  const way = near.lines.way(near.coast(this_), near.coast(that), 0);
+  expect(way?.points?.length).toBeGreaterThan(20);
+  const globe = await linesOf(
+    viewOf({ projection: "globe", center: [-20, 20], width: 2.2 }),
+  );
+  expect(globe.lines.near({ x: 5, y: 5 }, REACH)).toEqual([]);
 });

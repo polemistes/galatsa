@@ -145,31 +145,15 @@ interface DrawnLine {
 
 const isShore = (kind: LineKind): boolean => kind === "coast" || kind === "lake";
 
-/** What is left of an island is gone round when it is no more than this many times what is drawn of it. */
+/**
+ * A shape is not closed by going back over what is drawn. Where the shortest way does,
+ * it goes on round an island or a lake when what is left of it is no more than this
+ * many times what is drawn; else straight.
+ */
 const REST = 4;
 
-/**
- * The ways to close a shape by, the first first; null is the straight line. Not one
- * that goes back over what is drawn. Where the shortest does, it goes on round an
- * island or a lake, if most of the way is drawn; else straight.
- */
-function closing(
-  ways: readonly { readonly points: Point[]; readonly length: number }[],
-  drawn: readonly (readonly Point[])[],
-  isRound: boolean,
-): readonly (Point[] | null)[] {
-  const used = new Set(drawn.flat());
-  const isBack = ({ points }: { readonly points: readonly Point[] }): boolean =>
-    points.filter((point) => used.has(point)).length > points.length / 2;
-  const rest = ways.filter((way) => !isBack(way));
-  const others = rest.map(({ points }) => points);
-  const [first] = ways;
-  const isOn =
-    first === undefined ||
-    !isBack(first) ||
-    (isRound && rest.length > 0 && rest[0]!.length <= REST * first.length);
-  return isOn ? [...others, null] : [null, ...others];
-}
+const overDrawn = (points: readonly Point[], used: ReadonlySet<Point>): boolean =>
+  points.filter((point) => used.has(point)).length > points.length / 2;
 
 /** How far apart two places near each other are. */
 function degreesBetween([ax, ay]: Geo, [bx, by]: Geo): number {
@@ -304,17 +288,26 @@ export class LinesOfMap implements LinesOn {
         way === null ? null : this.#pointsOf(net, way, start.at, end.at);
       const points = shown(net.way(a, b));
       if (points === null) continue;
-      if (turn === 0 && drawn === undefined) return { from: start, to: end, points };
+      const found = { from: start, to: end };
+      const used = new Set(drawn?.flat());
+      const isBack = overDrawn(points, used);
+      const isRound = a.kind === b.kind && isShore(a.kind);
+      // Most of the time there is nothing to choose between: it is asked for with each move.
+      if (turn === 0 && !isBack) return { ...found, points };
+      if (turn === 0 && !isRound) return null;
       const ways = net.ways(a, b).flatMap((way) => {
         const one = shown(way);
         return one === null ? [] : [{ points: one, length: way.length }];
       });
-      const choices =
-        drawn === undefined
-          ? [...ways.map((way) => way.points), null]
-          : closing(ways, drawn, a.kind === b.kind && isShore(a.kind));
+      const rest = ways.filter((way) => !overDrawn(way.points, used));
+      const others = rest.map((way) => way.points);
+      const goesOn =
+        !isBack ||
+        (isRound && rest.length > 0 && rest[0]!.length <= REST * ways[0]!.length);
+      // After the last of them the straight line, and then the first again.
+      const choices = goesOn ? [...others, null] : [null, ...others];
       const wanted = choices[turn % choices.length]!;
-      return wanted === null ? null : { from: start, to: end, points: wanted };
+      return wanted === null ? null : { ...found, points: wanted };
     }
     const [a, b] = [from[0], to[0]];
     if (a?.net === undefined || b?.net === undefined) return null;

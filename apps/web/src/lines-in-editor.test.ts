@@ -202,6 +202,30 @@ it("fastens the ends of a front to the places they are clicked on, and keeps the
   });
 });
 
+it("draws arrows from town to town, fastened to neither the map nor an area under them", async () => {
+  const made = await ready();
+  const { editor } = made;
+  run(editor, MAP_COMMANDS.drawArea, { ids: [made.frame] });
+  await read(made);
+  for (const place of [SOUTH, NORTH, [47, 42.4], [47, 40.6]] as Geo[]) click(made, place);
+  await enter(made);
+  const [area] = shapes(made);
+  // Bby, on the small world's map; three pixels beside it.
+  const town: Geo = [46, 41];
+  const [x, y] = at(made, town);
+  editor.tools.select(`${SHAPE_EXTENSION}/sweep`);
+  const from = at(made, [45.2, 42]);
+  editor.pointerDown(press(...from));
+  editor.pointerMove(press(x + 10, y + 10));
+  editor.pointerUp(press(x + 2, y - 2));
+  const arrow = shapes(made).find((id) => id !== area)!;
+  const { runs, fastenedTo } = pointsOf(made, arrow);
+  expect(fastenedTo).toEqual([null, null]);
+  const end = runs[0]!.at(-1)!;
+  expect(end.x).toBeCloseTo(x - RECT.x, 3);
+  expect(end.y).toBeCloseTo(y - RECT.y, 3);
+});
+
 it("draws on while the lines are read, and goes to them when they come", async () => {
   const made = await ready();
   const { editor } = made;

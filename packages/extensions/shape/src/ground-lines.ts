@@ -6,7 +6,8 @@
 // (`ElementTypeEditing.linesOn`); here they are in the space of the container that is
 // drawn in, and there are none where nothing under the drawing has any.
 
-import type { ElementId, Point, Rect } from "@galatsa/core";
+import { Resolver, type ElementId, type Point, type Rect } from "@galatsa/core";
+import { yLookup } from "@galatsa/core/ydoc";
 import {
   frameFillers,
   linesUnder,
@@ -66,11 +67,14 @@ export class GroundLines {
   #frameAt({ world }: ToolPointerEvent): ElementId | null {
     const { extensions } = this.#session;
     const { doc, services } = this.#session.environment();
-    this.#frames ??= frameIds(doc).filter((id) =>
-      frameFillers({ doc, extensions }, id).some(
-        ({ type }) => type.editing?.linesOn !== undefined,
-      ),
-    );
+    if (this.#frames === null) {
+      const r = new Resolver(yLookup(doc));
+      this.#frames = frameIds(doc).filter((id) =>
+        frameFillers({ doc, extensions }, id, r).some(
+          ({ type }) => type.editing?.linesOn !== undefined,
+        ),
+      );
+    }
     const holds = (box: Rect | null): boolean =>
       box !== null &&
       world.x >= box.x &&

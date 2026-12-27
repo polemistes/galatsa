@@ -473,7 +473,14 @@ export function penHandler(
         if (laid.length > 0)
           drawDrawing(
             c,
-            { table, typeId, kind, laid, next, area: closes ? look : null },
+            {
+              table,
+              typeId,
+              kind,
+              laid,
+              next,
+              area: closes || next?.isClosing === true ? look : null,
+            },
             z,
           );
         if (over !== null) drawFastening(c, over, z);
