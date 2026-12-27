@@ -32,7 +32,7 @@ export const tileDown = (latitude: number): number =>
   0.5 - Math.asinh(Math.tan(latitude * RADIANS)) / (2 * Math.PI);
 
 /** The latitude of a place in the world of tiles. */
-const latitudeAt = (down: number): number =>
+export const latitudeAt = (down: number): number =>
   Math.atan(Math.sinh((0.5 - down) * 2 * Math.PI)) / RADIANS;
 
 /** Between so many latitudes that are worked out, places are on straight lines. */
