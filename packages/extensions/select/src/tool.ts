@@ -455,6 +455,8 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     readonly selection: readonly ElementId[];
     readonly doc: number;
     readonly mode: string;
+    /** What handles of an element's own were asked for with (`ElementBox.viewHeight`). */
+    readonly viewHeight: number;
     readonly frame: Frame | null;
   } | null = null;
 
@@ -493,7 +495,7 @@ export function startSelectTool(session: ToolSession): ToolHandler {
     const handles = elementHandles(
       { doc: env().doc, extensions: session.extensions },
       single.id,
-      at,
+      { w: at.w, h: at.h, viewHeight: services().camera.viewport().h },
     );
     if (handles === null) return null;
     const c = Math.cos(at.rot);
@@ -528,13 +530,15 @@ export function startSelectTool(session: ToolSession): ToolHandler {
   const frame = (): Frame | null => {
     const selection = services().selection.get();
     const mode = services().mode.get();
+    const viewHeight = services().camera.viewport().h;
     if (
       cached === null ||
       cached.selection !== selection ||
       cached.doc !== docVersion ||
-      cached.mode !== mode
+      cached.mode !== mode ||
+      (cached.viewHeight !== viewHeight && (cached.frame?.own ?? null) !== null)
     )
-      cached = { selection, doc: docVersion, mode, frame: computeFrame() };
+      cached = { selection, doc: docVersion, mode, viewHeight, frame: computeFrame() };
     return cached.frame;
   };
 

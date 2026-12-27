@@ -1076,6 +1076,7 @@ export class Editor {
       this.#screenPending = false;
       this.#emit("screen");
     }
+    this.textEdit.follow();
     this.renderer.render();
   }
 

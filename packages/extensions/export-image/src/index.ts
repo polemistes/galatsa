@@ -253,12 +253,12 @@ export function planPictures(
     space: ElementId | null,
     rect: Rect,
     file: string,
-    hidden?: ReadonlySet<ElementId>,
+    more: Pick<RegionRequest, "hidden" | "pickedOut"> = {},
   ): void => {
     const size = pictureSize(width, rect.w / rect.h, maxSide);
     pictures.push({
       file: `${file}.${extension}`,
-      request: { space, rect, ...(hidden !== undefined ? { hidden } : {}) },
+      request: { space, rect, ...more },
       ...size,
     });
   };
@@ -273,7 +273,7 @@ export function planPictures(
     const rect = fitToAspect(shown.rect, screenAspect(snapshot));
     const builds = eachStep ? buildsAt(snapshot, route, position).length : 0;
     if (builds === 0) {
-      region(shown.space, rect, file, hiddenAt(snapshot, route, position));
+      region(shown.space, rect, file, { hidden: hiddenAt(snapshot, route, position) });
       return;
     }
     const digits = String(builds + 1).length;
@@ -282,7 +282,7 @@ export function planPictures(
         shown.space,
         rect,
         `${file}${scope.kind === "route" ? "-" : " "}${padNumber(built + 1, digits)}`,
-        hiddenAt(snapshot, route, position, built),
+        { hidden: hiddenAt(snapshot, route, position, built) },
       );
   };
 
@@ -305,7 +305,12 @@ export function planPictures(
     }
     case "selection": {
       const shown = selectionRegion(resolver, scope.elements);
-      if (shown !== null) region(shown.space, shown.rect, name);
+      if (shown === null) break;
+      const { elements } = scope;
+      // One frame is what a slide of it shows; anything else is elements by themselves.
+      const isFrame =
+        elements.length === 1 && resolver.get(elements[0]!)?.type === FRAME_TYPE;
+      region(shown.space, shown.rect, name, isFrame ? {} : { pickedOut: true });
       break;
     }
     case "canvas": {

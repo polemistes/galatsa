@@ -191,12 +191,13 @@ export function capabilitiesOf(
 /**
  * Since 1.38. The handles of an element's own (`ElementTypeEditing.handles`,
  * docs/adr/0063), for a box of size `box`, or null: none, its type is not
- * loaded or older than it, or its content may not be edited.
+ * loaded or older than it, or its content may not be edited. Since 2.9 with how
+ * high what the camera shows is (`ElementBox.viewHeight`).
  */
 export function elementHandles(
   env: Pick<CommandContext, "doc" | "extensions">,
   id: ElementId,
-  box: { readonly w: number; readonly h: number },
+  box: Omit<ElementBox, "id">,
 ): ElementHandles | null {
   try {
     const facts = elementFacts(env, id);
@@ -211,7 +212,13 @@ export function elementHandles(
       () => {},
       typeSettings(type.view, documentSettings(env)),
     );
-    return handles.call(type.editing, model, { id, w: box.w, h: box.h });
+    const { w, h, viewHeight } = box;
+    return handles.call(type.editing, model, {
+      id,
+      w,
+      h,
+      ...(viewHeight === undefined ? {} : { viewHeight }),
+    });
   } catch {
     return null;
   }
