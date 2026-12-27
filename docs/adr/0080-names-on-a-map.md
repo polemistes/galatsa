@@ -78,12 +78,12 @@ On one laptop that others used at the same time, 2026-12-27, no window and no gr
 
 Milliseconds a frame took, the median and what 95 % of the frames were within, for the map of Europe in `atlas` with relief and forest, drawn with and without names in turn, the best of five to eight rounds. The machine was never quiet (a load of 5 to 13), and alone it does better; the difference between the rows is what the names cost.
 
-| | whole map | in, 1 to 30 times |
-| --- | --- | --- |
-| Chromium, with names | 9.3 / 9.9 | 4.8 / 9.2 |
-| Chromium, without | 6.3 / 7.2 | 2.5 / 6.4 |
-| Firefox, with names | 37 / 40 | 18 / 40 |
-| Firefox, without | 32 / 35 | 12 / 32 |
+|                      | whole map | in, 1 to 30 times |
+| -------------------- | --------- | ----------------- |
+| Chromium, with names | 9.3 / 9.9 | 4.8 / 9.2         |
+| Chromium, without    | 6.3 / 7.2 | 2.5 / 6.4         |
+| Firefox, with names  | 37 / 40   | 18 / 40           |
+| Firefox, without     | 32 / 35   | 12 / 32           |
 
 The goal is 95 % within 16.7 ms in Chromium and 33 in Firefox. **Europe in Firefox does not keep it on this machine as busy as it was, and hardly without names**; the same map in `political`, which has no relief, does (28 and 30 with names). The names cost 3 ms in Chromium and 5 to 8 in Firefox, most of it the letters, which have a new size in each frame while the camera zooms. With the lines round them drawn anew in each frame they cost 28 ms in the part of the flight where the most names are seen (1 to 2 times), and 8 to 10 with pictures of the lines. The first frame at a zoom the camera jumps to takes 15 to 35 ms more, once.
 
