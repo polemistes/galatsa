@@ -9,14 +9,17 @@
 
 import { Resolver, type ElementId, type Point } from "@galatsa/core";
 import { yLookup } from "@galatsa/core/ydoc";
-import type {
-  DrawContext,
-  ElementHandles,
-  HandleDrag,
-  ToolPointerEvent,
-  ToolSession,
+import {
+  areaGround,
+  readData,
+  type DrawContext,
+  type ElementHandles,
+  type HandleDrag,
+  type ToolPointerEvent,
+  type ToolSession,
 } from "@galatsa/extension-api/editing";
 import { contextIn, pointIn } from "@galatsa/extension-select";
+import { isArea } from "./areas.ts";
 import {
   endsNow,
   isLineShape,
@@ -40,6 +43,7 @@ import {
 import { NODES_KEY } from "./kinds/path.ts";
 import { nodesToLocal, type PathNodes, type SubPath } from "./nodes.ts";
 import type { KindTable, ShapeModel } from "./model.ts";
+import { SHAPE_TYPE } from "./view.ts";
 
 /** How near (screen pixels) the pointer must be to the middle of a side to fasten there. */
 export const SIDE_REACH = 10;
@@ -57,10 +61,12 @@ export interface Over {
 /**
  * The element under the pointer that an end of `line` may be fastened to,
  * with the middle of a side if the pointer is near one; null for none, and
- * with Mod held down.
+ * with Mod held down. Other lines are looked under, since an arrow may start
+ * where another ends, and so are areas on a map, which lie as the map does under
+ * what is drawn (docs/adr/0085).
  */
 export function fasteningUnder(
-  session: Pick<ToolSession, "environment">,
+  session: Pick<ToolSession, "environment" | "extensions">,
   table: KindTable,
   line: { readonly id: ElementId; readonly parent: ElementId | null },
   event: ToolPointerEvent,
@@ -70,11 +76,23 @@ export function fasteningUnder(
   const env = session.environment();
   const zoom = env.services.camera.get().zoom;
   const k = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
-  const hit = env.services.scene.elementAt(event.world, PICK / k, { except: [line.id] });
-  if (hit === null) return null;
-  const box = targetBox(r, hit, line.parent, line.id, (id) =>
-    isLineShape(env, r, table, id),
-  );
+  const isLine = (id: ElementId): boolean => isLineShape(env, r, table, id);
+  const isGround = (id: ElementId): boolean =>
+    r.get(id)?.type === SHAPE_TYPE &&
+    isArea(table, readData(env, id)) &&
+    areaGround({ doc: env.doc, extensions: session.extensions }, r.parentOf(id), r) !==
+      null;
+  const except = [line.id];
+  const under = (): ElementId | null =>
+    env.services.scene.elementAt(event.world, PICK / k, { except });
+  let hit = under();
+  for (; hit !== null && !except.includes(hit); hit = under()) {
+    if (!isLine(hit) && !isGround(hit)) break;
+    except.push(hit);
+  }
+  // The frame it is drawn in, as a map, is under all of it: that is no thing it goes to.
+  if (hit === null || (line.parent !== null && r.isWithin(line.parent, hit))) return null;
+  const box = targetBox(r, hit, line.parent, line.id, isLine);
   if (box === undefined) return null;
   const p = pointIn(env.services.scene, event, line.parent);
   let at: EndAt | null = null;

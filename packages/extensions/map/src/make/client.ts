@@ -9,9 +9,10 @@ import type { AreaRequest, MadeArea } from "./area.ts";
 import type { CutRequest } from "./cut.ts";
 import type { HeightPlan } from "./fetched-heights.ts";
 import type { FetchProblem } from "../tiles/fetch.ts";
+import type { MadeLines } from "./lines.ts";
 import type { MadeRelief, TerrainRequest } from "./relief.ts";
 import type { FoundPlace, SearchRequest } from "./search.ts";
-import type { MissingData } from "./source.ts";
+import type { LinesRequest, MissingData } from "./source.ts";
 import type { WorkerAnswer, WorkerRequest } from "./worker.ts";
 
 /** What the worker makes of a view: its cut, or its height bands. */
@@ -116,6 +117,13 @@ export class CutMaker {
     const answer = await this.#ask((id) => ({ id, area }), signal);
     if (!("area" in answer)) throw new Error("Not an area");
     return answer.area === null ? null : { ...answer.area, coarser: answer.coarser };
+  }
+
+  /** Puts together the lines a map shows, to be followed. */
+  async lines(lines: LinesRequest): Promise<MadeLines> {
+    const answer = await this.#ask((id) => ({ id, lines }));
+    if (!("lines" in answer)) throw new Error("Not lines");
+    return answer.lines;
   }
 
   #ask(

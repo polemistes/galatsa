@@ -88,6 +88,9 @@ export const MAP_COMMANDS = {
   makeArea: `${MAP_EXTENSION}/make-area`,
   insertArea: `${MAP_EXTENSION}/insert-area`,
   drawArea: `${MAP_EXTENSION}/draw-area`,
+  followLines: `${MAP_EXTENSION}/follow-lines`,
+  chooseFile: `${MAP_EXTENSION}/choose-from-file`,
+  insertFile: `${MAP_EXTENSION}/insert-file`,
   insert: `${MAP_EXTENSION}/insert`,
   make: `${MAP_EXTENSION}/make`,
 } as const;
@@ -105,6 +108,9 @@ export const AREAS_TOOL = `${MAP_EXTENSION}/areas`;
 
 /** Draws an area on a map, point by point (areas-make.ts). */
 export const DRAW_AREA_TOOL = `${MAP_EXTENSION}/draw-area`;
+
+/** Asks what of a map file is to come on a map (files/tool.ts). */
+export const FILE_TOOL = `${MAP_EXTENSION}/from-file`;
 
 /** The longest name a map's frame is given from a place. */
 const LONGEST_NAME = 200;

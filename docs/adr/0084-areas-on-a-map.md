@@ -28,7 +28,7 @@ There is no new element type. An area is a free shape ([0053](0053-free-shapes.m
 - **A point every degree at the least** on long, straight borders. The globe has the shortest way between two points, and a shape a straight line.
 - **Without the fine data** (the web edition without a network, a Linux machine without the package), the area is made of the coarse data, and the user is told so. It is no error.
 
-The command `insert-area` puts it on the map, as the one undo step. It takes any rings of places and knows nothing of countries.
+The command `insert-area` puts it on the map, as the one undo step. It takes any rings of places and knows nothing of countries. The areas of a map file are put in many at a time, by a command of their own ([0086](0086-importing-map-files.md)).
 
 **The border and the outline.** Measured on maps 1 920 pixels wide (`make/area-on-map.test.ts`): how far the farthest point of the border in the map's data is from the area's outline.
 
@@ -64,7 +64,7 @@ A new area is put over the map and the areas that lie lowest, and under everythi
 
 ### Drawn by hand
 
-The map's panel has "Draw a territory" in both modes. It is the pen of [0053](0053-free-shapes.md), but it closes whatever is drawn, and shows the area as it will be. The pen itself (D, advanced mode) gives a closed shape on a map the same look and place; an open one stays a line.
+The map's panel has "Draw a territory" in both modes. It is the pen of [0053](0053-free-shapes.md), but it closes whatever is drawn, and shows the area as it will be. The pen itself (D, advanced mode) gives a closed shape on a map the same look and place; an open one stays a line. Both follow the borders, coasts and rivers of the map ([0085](0085-following-lines-on-a-map.md)).
 
 ### A name in the middle
 
@@ -126,7 +126,7 @@ Some 5 ms a frame for each country of so many points; half of it is the lines of
 - The Vatican is 75 by 130 metres in the map data, and so is the shape.
 - An area that is dragged where the map cuts it in two is fastened in two pieces from then on, with a line where the cut was. One that is dragged off the edge of the world is fastened as one thing.
 - Each country of 9 500 points makes the presentation some 350 kB larger before it is packed, and as much for each view that can be undone.
-- Between its points, an area the user has drawn has straight sides: only what is made of the map data has points enough to follow the globe.
+- Between its points, an area the user has drawn has straight sides: only what is made of the map data, or follows its lines ([0085](0085-following-lines-on-a-map.md)), has points enough to follow the globe.
 - The name cannot be moved from the middle, and has no bold or italic of its own for single words; the text style and the field for the line round it have to do.
 - A name written in an area of a country can lie on the map's own name of that country, which the user hides ([0080](0080-names-on-a-map.md)).
 - The name is not in a PDF's hidden text ([0038](0038-pdf-export.md)).

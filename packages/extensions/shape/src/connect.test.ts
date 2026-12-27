@@ -676,6 +676,12 @@ describe("the drawing tool", () => {
     const free = t.services.selection.get()[0]!;
     expect(free).not.toBe(l);
     expect(t.element(free).data["fromEl"]).toBeNull();
+    // On from where the first one ends: it lies over what is meant.
+    const on = tool.definition.start(session);
+    on.pointerDown!(at(402, 228));
+    on.pointerUp!(at(50, 30));
+    const next = t.element(t.services.selection.get()[0]!).data;
+    expect([next["fromEl"], next["toEl"]]).toEqual([b, a]);
   });
 });
 

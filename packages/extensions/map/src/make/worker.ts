@@ -11,8 +11,9 @@ import { makeArea, type AreaRequest, type MadeArea } from "./area.ts";
 import { makeBands } from "./bands.ts";
 import { makeCut, type CutRequest } from "./cut.ts";
 import { FetchedHeights, type HeightPlan } from "./fetched-heights.ts";
+import { buffersOf, makeLines, type MadeLines } from "./lines.ts";
 import { makeRelief, type MadeRelief, type TerrainRequest } from "./relief.ts";
-import type { HeightSource, MapSource, MissingData } from "./source.ts";
+import type { HeightSource, LinesRequest, MapSource, MissingData } from "./source.ts";
 import { findPlaces, type FoundPlace, type SearchRequest } from "./search.ts";
 import { WorldSource, readFile } from "./world.ts";
 import { TilesMissing, type FetchProblem } from "../tiles/fetch.ts";
@@ -31,6 +32,7 @@ export type WorkerRequest =
   | { readonly id: number; readonly fetch: TerrainRequest }
   /** Lets go of all that has been fetched. */
   | { readonly id: number; readonly forget: true }
+  | { readonly id: number; readonly lines: LinesRequest }
   | { readonly id: number; readonly stop: true };
 export type WorkerAnswer =
   | {
@@ -72,6 +74,7 @@ export type WorkerAnswer =
   /** It is over: null, all is here; else why not. */
   | { readonly id: number; readonly fetched: FetchProblem | null }
   | { readonly id: number; readonly forgotten: true }
+  | { readonly id: number; readonly lines: MadeLines }
   | { readonly id: number; readonly error: string };
 
 /** The parts of a dedicated worker's scope used here (the DOM's types have the page's). */
@@ -202,6 +205,11 @@ async function area(id: number, request: AreaRequest): Promise<void> {
   scope.postMessage({ id, area: made, coarser: made?.coarser ?? false }, []);
 }
 
+async function lines(id: number, request: LinesRequest): Promise<void> {
+  const made = await makeLines(request, source);
+  scope.postMessage({ id, lines: made }, buffersOf(made));
+}
+
 scope.onmessage = ({ data }) => {
   if ("stop" in data) {
     running.get(data.id)?.abort();
@@ -223,6 +231,8 @@ scope.onmessage = ({ data }) => {
                 ? fetchHeights(id, data.fetch)
                 : "forget" in data
                   ? forget(id)
-                  : search(id, data.search);
+                  : "lines" in data
+                    ? lines(id, data.lines)
+                    : search(id, data.search);
   work.catch((error: unknown) => scope.postMessage({ id, error: String(error) }, []));
 };

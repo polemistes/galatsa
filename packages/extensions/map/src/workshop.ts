@@ -27,6 +27,7 @@ export type Maker = Pick<
   | "planHeights"
   | "fetchHeights"
   | "forgetHeights"
+  | "lines"
 >;
 
 let maker: Maker | null = null;

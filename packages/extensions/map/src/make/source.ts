@@ -5,6 +5,7 @@
 // can take the place of @galatsa/map-data later.
 
 import type { CutItemData, CutRecognition, CutSource } from "../cut.ts";
+import type { Placing } from "../model.ts";
 import type { DegreeBox } from "./project.ts";
 
 export type Position = [longitude: number, latitude: number];
@@ -118,4 +119,38 @@ export interface AreaShapes {
 export interface AreaSource {
   /** The land, and the provinces and lakes with these ids. */
   shapes(ids: readonly string[]): Promise<AreaShapes>;
+}
+
+/** What lines a map has that can be followed (docs/adr/0085-following-lines-on-a-map.md). */
+export type LineKind = "coast" | "border" | "lake" | "river" | "province";
+
+/** Which lines are asked for: those a map shows, wherever on Earth they go on to. */
+export interface LinesRequest {
+  /** What the map shows, for the layers that are in files by region. */
+  readonly box: DegreeBox;
+  /** Whose borders the map follows, and the user's own choices. */
+  readonly recognition: string;
+  readonly disputed: readonly (readonly [id: string, placing: Placing])[];
+  readonly borders: boolean;
+  readonly provinces: boolean;
+  /** The highest rank of lakes and rivers that are shown; null for none of them. */
+  readonly lakes: number | null;
+  readonly rivers: number | null;
+}
+
+export interface SourceLine {
+  readonly kind: LineKind;
+  /** It is not seen, and only leads from one line that is to another: a river in a lake. */
+  readonly isHidden?: boolean;
+  /** One after another; the last is the first again where the line goes round. */
+  readonly places: readonly Position[];
+}
+
+export interface LineSource {
+  /** The lines, of the finest data there is. */
+  lines(request: LinesRequest): Promise<{
+    readonly lines: readonly SourceLine[];
+    /** The finest data was not to be had, and why. */
+    readonly coarser: MissingData | false;
+  }>;
 }

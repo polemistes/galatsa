@@ -31,12 +31,12 @@ The nearest of these within the snapping distance wins, an alignment over a spac
 
 What each drag does:
 
-| Drag                               | Snaps                                                                                                    |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Moving the selection               | The box of the selection, by its edges, centre and spacing. With Shift, only along the axis it keeps to. |
-| A side handle; a corner with Shift | The dragged edges, to places and to sizes (with Alt both edges move about the centre).                   |
-| A corner (scaling)                 | The factor: the one nearest that puts an edge or the centre on a place, or gives a target's size.        |
-| Drawing a shape or a frame         | The press point to places; the far corner to places and to sizes (a line's end to places).               |
+| Drag                               | Snaps                                                                                                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Moving the selection               | The box of the selection, by its edges, centre and spacing. With Shift, only along the axis it keeps to.                                                                               |
+| A side handle; a corner with Shift | The dragged edges, to places and to sizes (with Alt both edges move about the centre).                                                                                                 |
+| A corner (scaling)                 | The factor: the one nearest that puts an edge or the centre on a place, or gives a target's size.                                                                                      |
+| Drawing a shape or a frame         | The press point to places; the far corner to places and to sizes (a line's end to places, and before those to the towns and lines of a map, [0085](0085-following-lines-on-a-map.md)). |
 
 A turned element (a single selected element with a rotation) does not snap when resized or scaled: its edges are not along the axes. Moving it snaps its bounding box. Rotating does not snap (Shift already turns in steps of 15 degrees).
 

@@ -39,6 +39,8 @@ What stays as it is in the code:
 | symbol                         | symbol                       | `symbol`, `SYMBOLS`; `image` for one of the user's own             | What a place is drawn as: one of the program's, by its name, or an image file.                                                         |
 | source (on a map)              | kilde                        | `credit`, `sources`; `notes.ts`                                    | What is written in a corner of a map about where its data comes from.                                                                  |
 | scale (of a map)               | målestokk                    | `scale`; `notes.ts`                                                | The line on a map that is a round number of kilometres long.                                                                           |
+| line (on a map), follow        | linje (i kartet), følge      | `linesOn`, `LineSpot`, `LineWay`, `LineNet`; `following`           | A border, coast, shore or river that what is drawn goes along: "Follow the lines on the map".                                          |
+| map file                       | kartfil                      | `MapFile`, `files/` in the map extension                           | A file of borders, roads or places from elsewhere (GeoJSON and others) that is put on a map.                                           |
 | fasten to, loosen from the map | feste til, løsne fra kartet  | `pin`, the slot `galatsa.map.pin`; `fasten`, `loosen`              | Whether what lies on a map follows its place on Earth when the map shows another area.                                                 |
 
 ## Where the words are kept

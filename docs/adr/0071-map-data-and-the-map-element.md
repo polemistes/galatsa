@@ -81,7 +81,7 @@ For views of a few tens of kilometres, none of the sources above is enough. What
 | [LSIB](https://catalog.data.gov/dataset/large-scale-international-boundaries) | Land borders, finely, updated 2025 | CC0; lines only, and "U.S. Government policy on international boundary alignment"                                                                                                                                                                    |
 | ESA WorldCover                                                                | Forest, towns                      | CC BY 4.0                                                                                                                                                                                                                                            |
 
-The GNU project's list of licences calls CC BY 4.0 compatible with the GPL and the ODbL not ([source](https://www.gnu.org/licenses/license-list.en.html)); that is about code and data as one work, while map data beside a program is not part of it (judgement). Until then, users can bring their own: importing GeoJSON is proposed as a package of its own.
+The GNU project's list of licences calls CC BY 4.0 compatible with the GPL and the ODbL not ([source](https://www.gnu.org/licenses/license-list.en.html)); that is about code and data as one work, while map data beside a program is not part of it (judgement). Until then, users can bring their own ([0086](0086-importing-map-files.md)).
 
 ### Historical borders exist in open data
 
@@ -94,7 +94,7 @@ The plan said from memory that they do not. They do:
 | [OpenHistoricalMap](https://www.openhistoricalmap.org/copyright)           | Uneven                                                                | CC0 except what is marked; coastlines and water CC BY-SA 2.0                                                                        |
 | [CShapes 2.0](https://icr.ethz.ch/data/cshapes/)                           | States 1886–2019                                                      | CC BY-NC-SA 4.0: not for a free program                                                                                             |
 
-Importing a GeoJSON file as areas on the map opens all of them to the users at little cost, and leaves the choice of source, and its credit, to them. Proposed after the port, not part of it.
+Importing a GeoJSON file as areas on the map opens all of them to the users at little cost, and leaves the choice of source, and its credit, to them. Done in [0086](0086-importing-map-files.md).
 
 ### The choice
 

@@ -32,16 +32,23 @@ import { areaLook } from "./area-look.ts";
 import { areaCommands, drawAreaTool } from "./areas-make.ts";
 import { areasTool } from "./areas-tool.ts";
 import {
+  FILE_TOOL,
   MAP_COMMANDS,
   NEW_MAP_TOOL,
   PLACE_TOOL,
   VIEW_TOOL,
   mapCommands,
 } from "./commands.ts";
+import FilePanel from "./FilePanel.svelte";
+import { chooseFile, fileTool, mapFileImporter } from "./files/importer.ts";
+import { insertFile } from "./files/insert.ts";
 import { cutAsset, heightsAsset, reliefAsset } from "./derive.ts";
 import { heightCommands } from "./fine-heights.ts";
 import { viewFilling } from "./fit.ts";
+import { canFollow, followLines } from "./following.ts";
+import FollowPanel from "./FollowPanel.svelte";
 import { keepPinned, writePins } from "./follow.ts";
+import { linesOnMap } from "./lines-on-map.ts";
 import MapPanel from "./MapPanel.svelte";
 import { selectedMaps } from "./map-panel.ts";
 import { nameCommands } from "./name-commands.ts";
@@ -64,6 +71,7 @@ export * from "./view.ts";
 export {
   AREAS_TOOL,
   DRAW_AREA_TOOL,
+  FILE_TOOL,
   MAP_COMMANDS,
   NEW_MAP_TOOL,
   PLACE_TOOL,
@@ -82,6 +90,7 @@ export type {
   SetThemeArgs,
 } from "./style.ts";
 export type { InsertAreaArgs } from "./areas-make.ts";
+export type { InsertFileArgs } from "./files/insert.ts";
 export { cutLanguages } from "./derive.ts";
 export { mapDataIsInstalled } from "./coarser.ts";
 export { fetchedHeights } from "./fine-heights.ts";
@@ -115,6 +124,7 @@ export const mapEditing = defineElementEditing(mapView, {
   },
   picking: mapPicking,
   areaLook,
+  linesOn: linesOnMap,
 });
 
 /**
@@ -171,9 +181,13 @@ export const mapExtension: EditExtension = defineEditExtension({
       ...placeCommands,
       ...pinCommands,
       ...areaCommands,
+      followLines,
+      chooseFile,
+      insertFile,
     ],
     afterCommands: [keepFilled, keepPinned, dropHiddenTerrain, writePins],
-    tools: [newMapTool, placeTool, viewTool, areasTool, drawAreaTool],
+    importers: [mapFileImporter],
+    tools: [newMapTool, placeTool, viewTool, areasTool, drawAreaTool, fileTool],
     panels: [
       {
         name: "map",
@@ -231,6 +245,24 @@ export const mapExtension: EditExtension = defineEditExtension({
         visible: (ctx) => ctx.services.tools.current() === PLACE_TOOL,
         content: svelte(PlacePanel),
         commands: [MAP_COMMANDS.addPlace],
+      },
+      {
+        name: "follow",
+        label: mapLabel("follow"),
+        quick: true,
+        location: "floating",
+        visible: canFollow,
+        content: svelte(FollowPanel),
+        commands: [MAP_COMMANDS.followLines],
+      },
+      {
+        name: "file",
+        label: mapLabel("file.panel"),
+        quick: true,
+        location: "floating",
+        visible: (ctx) => ctx.services.tools.current() === FILE_TOOL,
+        content: svelte(FilePanel),
+        commands: [MAP_COMMANDS.insertFile],
       },
       {
         name: "view",

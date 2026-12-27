@@ -19,7 +19,7 @@ import {
 import { canTarget } from "@galatsa/extension-basics";
 import { isColorValue } from "@galatsa/extension-api";
 import { isScale, isStyleName, styleOptions } from "@galatsa/extension-text";
-import { emptyName, isArea, lookOfArea } from "./areas.ts";
+import { isArea, lookOfArea, newName } from "./areas.ts";
 import { shapeLabel } from "./kind.ts";
 import { readShape, type KindTable, type ShapeModel } from "./model.ts";
 import { lettersOf } from "./name.ts";
@@ -119,7 +119,7 @@ export function nameCommands(
         ...{ fill: DARK, outline: DARK, outlineWidth: 0 },
         ...{ textSize: PIXELS * pixel, textColor: DARK, textOutline: "#ffffff" },
       };
-      updateElementData(ctx, id, emptyName(ctx, look));
+      updateElementData(ctx, id, newName(ctx, look));
     },
   });
 

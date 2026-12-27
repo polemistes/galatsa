@@ -35,7 +35,7 @@ export type Coarser =
 /** The message, with why and what can be done about it. */
 export function coarserText(
   t: (key: Label) => string,
-  what: Coarser | "language.absent" | "territory.coarser",
+  what: Coarser | "language.absent" | "territory.coarser" | "follow.coarser",
   why: MissingData,
 ): { readonly message: Label; readonly values: MessageValues } {
   const reason =
@@ -55,6 +55,15 @@ export function areaText(
   // The area is no map: it does not get better data by itself, or by asking for it.
   if (why === "offline") return { message: mapLabel("territory.offline") };
   return coarserText(t, "territory.coarser", why);
+}
+
+/** That what is drawn follows coarser lines than there are, and what can be done about it. */
+export function linesText(
+  t: (key: Label) => string,
+  why: MissingData,
+): { readonly message: Label; readonly values?: MessageValues } {
+  if (why === "offline") return { message: mapLabel("follow.offline") };
+  return coarserText(t, "follow.coarser", why);
 }
 
 /** Why a map does not get its names in the language that was chosen: its lines would be coarser for it. */

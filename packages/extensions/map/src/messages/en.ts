@@ -267,6 +267,87 @@ export default {
     "The shape was made of the coarse map data, since you are offline. Make it again when you are online.",
   "territory.coarser": "The shape was made of the coarse map data. {why}",
 
+  // Following the map's lines.
+  follow: "Follow the lines on the map",
+  "follow.description":
+    "What you draw follows borders, coasts and rivers between points on the same line",
+  "follow.ready":
+    "Put two points on the same border, coast or river to follow it. Hold Ctrl (Cmd on a Mac) to put a point anywhere.",
+  "follow.reading": "Getting the lines on the map …",
+  "follow.failed": "The lines could not be read. You can draw without following them.",
+  "follow.along": "Follows the line. Press Tab for another way or a straight line.",
+  "follow.straight": "No line leads here. It will be a straight line.",
+  "follow.off": "The lines between the points will be straight.",
+  "follow.offline":
+    "What you draw follows coarser lines than usual, since you are offline.",
+  "follow.coarser": "What you draw follows coarser lines than usual. {why}",
+
+  // Map files.
+  "file.name": "Map file",
+  "file.step": "insertion of a map file",
+  "file.panel": "Insert from a map file",
+  "file.reading": "Finding out what is in the file …",
+  "file.areas": "{count, plural, one {# territory} other {# territories}}",
+  "file.lines": "{count, plural, one {# line} other {# lines}}",
+  "file.places": "{count, plural, one {# place} other {# places}}",
+  "file.nothing": "Nothing in the file fits what is chosen.",
+  "file.nothing.year": "The file has nothing for this year.",
+  "file.insert": "Insert",
+  "file.cancel": "Cancel",
+  "file.year": "Year",
+  "file.year.about": "The file goes from {first} to {last}.",
+  "file.year.bc": "{year} BCE",
+  "file.year.minus": "Write years BCE with a minus sign: −500.",
+  "file.field": "Names from",
+  "file.field.none": "No names",
+  "file.field.examples": "{field}: {examples} …",
+  "file.target": "Insert on",
+  "file.target.new": "a new map",
+  "file.target.about": "Or click the map it is to be on.",
+  "file.beside":
+    "The map shows nothing of what is in the file, so there will be a new map.",
+  "file.beside.chosen": `The map shows nothing of what is in the file. Change the ${AREA} afterwards to see it.`,
+  "file.seen": "Only what the map shows ({count} of {all})",
+  "file.names": "Write the names in the territories",
+  "file.names.about":
+    "Where there is room. All of them keep their names in the list of elements.",
+  "file.countries": "Hide today’s borders and names of countries on the map",
+  "file.wholes":
+    "{count, plural, one {Also # territory that is others in the file put together} other {Also # territories that are others in the file put together}}",
+  "file.many":
+    "It is more than the {most} elements that can be inserted at a time. Choose a year, only what the map shows, or the largest.",
+  "file.largest": "Only {most} of them, the largest first",
+  "file.which": "Choose which",
+  "file.which.all": "All",
+  "file.which.none": "None",
+  "file.unnamed": "(no name)",
+  "file.credit": "Source",
+  "file.credit.placeholder": "Who made the file?",
+  "file.credit.about":
+    "Written at the bottom of the map. Many map files are free to use as long as the source is given. You are responsible for keeping to the terms.",
+  "file.busy": "Another file is being read. Try again when it is done.",
+  "file.failed": "The rest of the file could not be read. Insert it again.",
+  "file.cut":
+    "“{name}” ends in the middle of something. What came before has been inserted.",
+  "file.layer": "“{name}” has several maps in it. Only “{layer}” has been inserted.",
+  "file.nowhere":
+    "{count, plural, one {# thing in the file has no place on Earth and was left out.} other {# things in the file have no place on Earth and were left out.}}",
+  "file.undrawn":
+    "{count, plural, one {# shape covers more than half of the Earth, or has no size, and was left out.} other {# shapes cover more than half of the Earth, or have no size, and were left out.}}",
+  "file.left":
+    "{count, plural, one {# thing did not come, since there were too many.} other {# things did not come, since there were too many.}}",
+  "file.simpler":
+    "The outlines have a little less detail than the file, so that the map does not become slow.",
+  "file.problem.not-map":
+    "“{name}” is not a map that Galatsa can read. GeoJSON, TopoJSON, GPX, KML and Shapefiles are.",
+  "file.problem.empty": "“{name}” has nothing with a place on Earth.",
+  "file.problem.damaged": "“{name}” is damaged and could not be read.",
+  "file.problem.coordinates":
+    "The places in “{name}” are not given in degrees. Save the file with longitudes and latitudes (WGS 84, EPSG:4326), and try again.",
+  "file.problem.system":
+    "The places in “{name}” are given in {system}, which Galatsa cannot read. Save the file with longitudes and latitudes (WGS 84, EPSG:4326), and try again.",
+  "file.problem.memory": "There is not enough memory to read “{name}”.",
+
   // The names on the map.
   names: "Names",
   "names.hint": "Click a name on the map to move it, hide it or write it in another way.",

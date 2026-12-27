@@ -2,12 +2,15 @@
 
 // Fragments with frames, groups and routes (buildFragment, since 1.32): what
 // an importer that makes slides (a PDF's pages) or groups (an SVG's shapes)
-// builds, pasted into a document.
+// builds, pasted into a document; and many elements created at once
+// (insertElements, since 2.12).
 
 import { FRAME_TYPE, GROUP_TYPE, Resolver } from "@galatsa/core";
 import { initDocument, pasteFragment, toSnapshot, yLookup } from "@galatsa/core/ydoc";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
+import type { CommandContext } from "./command.ts";
+import { insertElements } from "./element-ops.ts";
 import type { ElementTypeView } from "./element-type.ts";
 import { buildFragment } from "./transfer-ops.ts";
 
@@ -100,5 +103,82 @@ describe("buildFragment with containers and routes", () => {
       { kind: "element", element: first, padding: 0.1 },
     ]);
     expect(snapshot.stops[entries[0]!.stop]!.notes.delta).toEqual([{ insert: "Hello" }]);
+  });
+});
+
+describe("insertElements", () => {
+  const type = {
+    view: {
+      ...view,
+      read(
+        data: { size?: unknown },
+        _version: number,
+        report: (path: string, problem: string) => void,
+      ) {
+        if (typeof data.size !== "number") report("size", "must be a number");
+        return data;
+      },
+    },
+  };
+  const make = () => {
+    const doc = new Y.Doc();
+    initDocument(doc);
+    const extensions = {
+      elementType: (id: string) => (id === "t/box" ? type : undefined),
+    };
+    let updates = 0;
+    doc.on("update", () => updates++);
+    const ctx = { doc, extensions } as unknown as CommandContext;
+    return { doc, ctx, updates: () => updates };
+  };
+  const box = (name: string, size: unknown = 1) => ({
+    type: "t/box",
+    x: 1,
+    y: 2,
+    size: { w: 3, h: 4 },
+    name,
+    data: { size } as never,
+    ext: { "t.slot": name },
+  });
+  const namesIn = (doc: Y.Doc): string[] => {
+    const { elements } = toSnapshot(doc);
+    return new Resolver(yLookup(doc)).children(null).map((id) => elements[id]!.name);
+  };
+
+  it("creates them back to front, in front of what is there or at a place among it", () => {
+    const { doc, ctx, updates } = make();
+    const [a, d] = insertElements(ctx, [box("a"), box("d")], { parent: null });
+    const [b] = insertElements(ctx, [box("b"), box("c")], { parent: null, index: 1 });
+    insertElements(ctx, [box("e")], { parent: null });
+    insertElements(ctx, [box("0")], { parent: null, index: 0 });
+    insertElements(ctx, [], { parent: null, index: 0 });
+    expect(namesIn(doc)).toEqual(["0", "a", "b", "c", "d", "e"]);
+    const { elements } = toSnapshot(doc);
+    expect(elements[a!]).toMatchObject({
+      type: "t/box",
+      pos: { x: 1, y: 2 },
+      size: { w: 3, h: 4 },
+      ext: { "t.slot": "a" },
+      data: { size: 1 },
+    });
+    expect([elements[d!]!.name, elements[b!]!.name]).toEqual(["d", "b"]);
+    // However many there are, those that follow the document are told a few times.
+    const before = updates();
+    const many = Array.from({ length: 500 }, (_, i) => box(String(i)));
+    insertElements(ctx, many, { parent: null });
+    expect(updates() - before).toBeLessThan(5);
+    expect(namesIn(doc).slice(6)).toEqual(many.map(({ name }) => name));
+  });
+
+  it("writes none of them where one cannot be", () => {
+    const { doc, ctx } = make();
+    for (const wrong of [
+      box("b", "large"),
+      { ...box("b"), type: "t/none" },
+      { ...box("b"), x: NaN },
+      { ...box("b"), name: "\ud800" },
+    ])
+      expect(() => insertElements(ctx, [box("a"), wrong], { parent: null })).toThrow();
+    expect(namesIn(doc)).toEqual([]);
   });
 });
