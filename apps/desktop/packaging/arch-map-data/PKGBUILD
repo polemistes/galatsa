@@ -1,0 +1,26 @@
+# Maintainer: Robert Emil Berge <post@robertemilberge.no>
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The fine map data for Galatsa on Arch Linux
+# (docs/adr/0081-map-data-in-the-editions.md): the same files for every kind of
+# machine. They are in the repository as they are; nothing is built. The
+# version is the data's own (packages/map-data/edition.json), so a new version of
+# the program does not bring them down again. GALATSA_GIT as in ../arch/PKGBUILD.
+
+pkgname=galatsa-map-data
+pkgver=5.1.2.1
+pkgrel=1
+pkgdesc="Fine map data for Galatsa: coasts, borders, roads, forest and mountains close up"
+arch=('any')
+url="https://github.com/polemistes/galatsa"
+license=('GPL-3.0-or-later' 'CC0-1.0' 'LicenseRef-Natural-Earth-public-domain')
+makedepends=('git' 'nodejs')
+_commit=0000000000000000000000000000000000000000
+source=("galatsa::git+${GALATSA_GIT:-https://github.com/polemistes/galatsa.git}#commit=${_commit}")
+sha256sums=('SKIP')
+
+package() {
+  cd galatsa
+  node packages/map-data/scripts/lay-out.ts "$pkgdir" "licenses/$pkgname"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

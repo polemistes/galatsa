@@ -4,7 +4,7 @@ Architecture: amd64
 Maintainer: Robert Emil Berge <post@robertemilberge.no>
 Installed-Size: @SIZE@
 Depends: @DEPENDS@, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, hicolor-icon-theme
-Recommends: gstreamer1.0-libav, gstreamer1.0-plugins-bad
+Recommends: galatsa-map-data, gstreamer1.0-libav, gstreamer1.0-plugins-bad
 Section: graphics
 Priority: optional
 Homepage: https://github.com/polemistes/galatsa

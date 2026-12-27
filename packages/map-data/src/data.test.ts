@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type AreasFile as FullAreasFile, standingsOf } from "../scripts/lib/build.ts";
 import { parseIds } from "../scripts/lib/ids.ts";
 import { cellsInside } from "../scripts/lib/raster.ts";
+import { isFine, MAP_DATA_NOTICE } from "./editions.ts";
 import {
   heightFiles,
   languagesFile,
@@ -958,6 +959,29 @@ describe("the heights", () => {
       ] as const;
       expect(Math.abs(coarse.at(...middle) - sum / 16), name).toBeLessThanOrEqual(1.01);
     }
+  });
+});
+
+describe("the packages of fine map data", () => {
+  it("have a new version when the files change, and not else", () => {
+    const manifest = own<Record<string, { sha256: string }>>("../data/manifest.json");
+    const fine = Object.keys(manifest).filter(isFine).sort();
+    expect(fine.length).toBeGreaterThan(500);
+    const sums = fine.map((name) => `${name} ${manifest[name]!.sha256}\n`).join("");
+    const now = createHash("sha256").update(sums).digest("hex");
+    const { version, files } = own<{ version: string; files: string }>("../edition.json");
+    // Natural Earth's version, and our own count of changes to the files.
+    expect(version).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+    expect(
+      files,
+      `The fine map data has changed. Raise "version" in packages/map-data/edition.json (and in apps/desktop/packaging/arch-map-data/PKGBUILD), and set "files" to ${now}`,
+    ).toBe(now);
+  });
+
+  it("name every source and its terms", () => {
+    for (const { name, address, licenseAddress } of MAP_DATA_SOURCES)
+      for (const part of [name, address, licenseAddress])
+        expect(MAP_DATA_NOTICE).toContain(part);
   });
 });
 

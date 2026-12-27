@@ -14,6 +14,36 @@ License: GPL-3.0-or-later
  version 3 can be found in /usr/share/common-licenses/GPL-3.
 
 Files: usr/bin/galatsa
-Copyright: 2022 The Noto Project Authors (the Noto fonts in the program)
+Copyright: The Galatsa authors
+ 2022 The Noto Project Authors (the Noto fonts in the program)
+ Natural Earth (map data, public domain)
+ Wikidata and its contributors (map data, CC0-1.0)
+ NASA LP DAAC, MODIS Land Cover Type MCD12Q1 (map data, no restrictions on use)
+ NOAA National Centers for Environmental Information, ETOPO 2022 (map data, CC0-1.0)
+License: GPL-3.0-or-later and OFL-1.1 and CC0-1.0 and public-domain
+Comment: Thanks to those who have made the fonts and the map data and given them
+ freely to everyone. Of the map data, with more in map-data.txt beside this file:
+ Made with Natural Earth, https://www.naturalearthdata.com/
+ Names from Wikidata, https://www.wikidata.org/
+ Forest from MODIS Land Cover Type (MCD12Q1), https://doi.org/10.5067/MODIS/MCD12Q1.061
+ Heights from ETOPO 2022, https://doi.org/10.25921/fd45-gt74
+
 License: OFL-1.1
  The fonts' licence is in /usr/share/doc/galatsa/fonts/.
+
+License: CC0-1.0
+ To the extent possible under law, those who made the work have waived all
+ copyright and related or neighboring rights to it.
+ .
+ On Debian systems, the complete text of the CC0 1.0 Universal licence can be
+ found in /usr/share/common-licenses/CC0-1.0.
+
+License: public-domain
+ Natural Earth: "No permission is needed to use Natural Earth."
+ https://www.naturalearthdata.com/about/terms-of-use/
+ .
+ NASA LP DAAC: "There are no restrictions on the use of data received from the
+ U.S. Geological Survey's Earth Resources Observation and Science (EROS)
+ Center or NASA's Land Processes Distributed Active Archive Center (LP DAAC),
+ unless expressly identified prior to or at the time of receipt"
+ https://www.usgs.gov/centers/eros/science/usgs-eros-archive-data-use-and-citation

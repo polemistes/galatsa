@@ -22,6 +22,8 @@ cp "$repo/LICENSE" "$folder/LICENSE.txt"
 for font in noto-sans noto-serif noto-sans-mono; do
   cp "$repo/apps/web/dist/licenses/fonts/$font.txt" "$folder/licenses/fonts/$font.txt"
 done
+# The map data itself is in Galatsa.app (docs/adr/0081-map-data-in-the-editions.md).
+cp "$repo/apps/web/dist/licenses/map-data.txt" "$folder/licenses/map-data.txt"
 mkdir -p "$out"
 ditto -c -k --keepParent "$folder" "$out/galatsa-portable-macos-universal.zip"
 rm -rf "$work"

@@ -12,7 +12,7 @@ Name:           galatsa
 Version:        %{galatsa_version}
 Release:        1%{?dist}
 Summary:        Presentations on an infinite canvas
-License:        GPL-3.0-or-later AND OFL-1.1
+License:        GPL-3.0-or-later AND OFL-1.1 AND CC0-1.0 AND LicenseRef-Fedora-Public-Domain
 URL:            https://github.com/polemistes/galatsa
 Source0:        galatsa-%{version}-files.tar.gz
 ExclusiveArch:  x86_64
@@ -20,6 +20,8 @@ Requires:       hicolor-icon-theme
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good
 Recommends:     gstreamer1-plugin-libav
+# Maps are made of coarser data without it (docs/adr/0081).
+Recommends:     galatsa-map-data
 
 %global debug_package %{nil}
 %global __brp_strip /usr/lib/rpm/brp-strip /usr/bin/strip
@@ -42,6 +44,7 @@ cp -a usr %{buildroot}/
 %files
 %license %{_datadir}/licenses/galatsa/LICENSE
 %license %{_datadir}/licenses/galatsa/fonts/
+%license %{_datadir}/licenses/galatsa/map-data.txt
 %{_bindir}/galatsa
 %{_datadir}/applications/galatsa.desktop
 %{_datadir}/mime/packages/galatsa.xml

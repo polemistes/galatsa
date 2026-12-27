@@ -1,0 +1,47 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Galatsa
+Source: https://github.com/polemistes/galatsa
+
+Files: *
+Copyright: The Galatsa authors
+License: GPL-3.0-or-later
+
+Files: usr/share/galatsa/maps/*
+Copyright: Natural Earth (public domain)
+ Wikidata and its contributors (CC0-1.0)
+ NASA LP DAAC, MODIS Land Cover Type MCD12Q1 (no restrictions on use)
+ NOAA National Centers for Environmental Information, ETOPO 2022 (CC0-1.0)
+ The Galatsa authors (the borders of disputed areas, some of the names)
+License: GPL-3.0-or-later and CC0-1.0 and public-domain
+Comment: Thanks to those who have made this data and given it freely to everyone.
+ Made with Natural Earth, https://www.naturalearthdata.com/
+ Names from Wikidata, https://www.wikidata.org/
+ Forest from MODIS Land Cover Type (MCD12Q1), https://doi.org/10.5067/MODIS/MCD12Q1.061
+ Heights from ETOPO 2022, https://doi.org/10.25921/fd45-gt74
+ What was done with them is in packages/map-data in the source.
+
+License: CC0-1.0
+ To the extent possible under law, those who made the work have waived all
+ copyright and related or neighboring rights to it.
+ .
+ On Debian systems, the complete text of the CC0 1.0 Universal licence can be
+ found in /usr/share/common-licenses/CC0-1.0.
+
+License: public-domain
+ Natural Earth: "No permission is needed to use Natural Earth."
+ https://www.naturalearthdata.com/about/terms-of-use/
+ .
+ NASA LP DAAC: "There are no restrictions on the use of data received from the
+ U.S. Geological Survey's Earth Resources Observation and Science (EROS)
+ Center or NASA's Land Processes Distributed Active Archive Center (LP DAAC),
+ unless expressly identified prior to or at the time of receipt"
+ https://www.usgs.gov/centers/eros/science/usgs-eros-archive-data-use-and-citation
+
+License: GPL-3.0-or-later
+ This program is free software: you can redistribute it and/or modify it
+ under the terms of the GNU General Public License as published by the Free
+ Software Foundation, either version 3 of the License, or (at your option)
+ any later version.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in /usr/share/common-licenses/GPL-3.

@@ -28,3 +28,6 @@ for font in noto-sans noto-serif noto-sans-mono; do
   install -Dm644 "$repo/apps/web/dist/licenses/fonts/$font.txt" \
     "$root/usr/share/$licences/fonts/$font.txt"
 done
+# Where the coarse map data in the program comes from. The fine is a package of
+# its own, galatsa-map-data (docs/adr/0081-map-data-in-the-editions.md).
+install -Dm644 "$repo/apps/web/dist/licenses/map-data.txt" "$root/usr/share/$licences/map-data.txt"
