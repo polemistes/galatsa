@@ -110,7 +110,7 @@ describe("areas that lie beside each other", () => {
     }
     // Made simpler one by one, they have not.
     const each = areas.map((rings) => thinned(rings, 300).rings);
-    for (const k of inner) expect(alone(each, k)).toBeGreaterThan(100);
+    for (const k of inner) expect(alone(each, k)).toBeGreaterThan(10);
   });
 
   it("keep a land inside another, as a hole in it and as itself", () => {

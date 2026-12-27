@@ -483,7 +483,8 @@ export class FileChooser {
     const { services } = this.#env;
     this.#goesOn = this.#room.files.length > 0;
     this.#session.done();
-    if (this.#goesOn) services.tools.pick(FILE_TOOL);
+    // The tool is put away when what the user did has been dealt with (`ToolSession.done`).
+    if (this.#goesOn) queueMicrotask(() => services.tools.pick(FILE_TOOL));
   }
 
   /** The tool was put away. */
